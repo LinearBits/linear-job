@@ -261,7 +261,7 @@
     gap: 0.25rem;
     margin-left: 0;
   }
-  .jobs-app .resume-cmd .rstudio-viewswitch__btn {
+  .jobs-app .resume-cmd .jobs-seg__btn {
     padding: 0 0.375rem;
   }
   .jobs-app .resume-cmd__signals {

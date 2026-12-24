@@ -148,7 +148,7 @@ export function JobsExtensionPanel({
         cell: (row) => (
           <span className="flex min-w-0 flex-col">
             <span className="max-w-[12rem] truncate text-ink2">{row.name || 'Unnamed key'}</span>
-            <span className="font-mono text-[10px] text-ink3">{row.tokenPrefix}…</span>
+            <span className="font-mono text-[12px] text-ink3">{row.tokenPrefix}…</span>
           </span>
         ),
       },
@@ -248,7 +248,7 @@ export function JobsExtensionPanel({
           className={cn(inputCls, 'min-h-8 w-72 max-w-full flex-none font-mono')}
         />
         {draftIncomplete ? (
-          <span id="jobs-extension-profile-hint" role="status" className="text-[11px] text-warn">
+          <span id="jobs-extension-profile-hint" role="status" className="text-[12px] text-warn">
             Enter a full profile id
           </span>
         ) : null}
@@ -284,16 +284,16 @@ export function JobsExtensionPanel({
           title: (row) => row.name || 'Unnamed key',
           subtitle: (row) => row.email || row.profileId,
           fields: (row) => [
-            { label: 'Key id', value: <span className="font-mono text-[11px]">{row.id}</span> },
+            { label: 'Key id', value: <span className="font-mono text-[12px]">{row.id}</span> },
             {
               label: 'Prefix',
-              value: <span className="font-mono text-[11px]">{row.tokenPrefix}</span>,
+              value: <span className="font-mono text-[12px]">{row.tokenPrefix}</span>,
             },
             { label: 'Created', value: <When iso={row.createdAt} /> },
             { label: 'Revoked', value: <When iso={row.revokedAt} empty="No" /> },
             {
               label: 'Profile id',
-              value: <span className="font-mono text-[11px]">{row.profileId}</span>,
+              value: <span className="font-mono text-[12px]">{row.profileId}</span>,
             },
           ],
         }}
@@ -301,9 +301,11 @@ export function JobsExtensionPanel({
           <div className={consoleChrome.empty}>
             {profileId
               ? 'This member has no matching extension key.'
-              : scope === 'active'
-                ? 'No active Job Companion connection.'
-                : 'No extension key has been created yet.'}
+              : query
+                ? 'No key matches this search.'
+                : scope === 'active'
+                  ? 'No active Job Companion connection.'
+                  : 'No extension key has been created yet.'}
           </div>
         }
       />

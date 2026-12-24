@@ -95,7 +95,15 @@ export function SavedLettersList({
       ) : letters.length === 0 ? (
         !listError ? (
           <p className="px-3 py-4 text-center text-[12px] text-ink3">
-            No saved letters match your search.
+            No saved letters match your search.{' '}
+            <button
+              tabIndex={0}
+              type="button"
+              className="font-medium text-ink2 underline hover:text-ink"
+              onClick={() => onSavedSearchChange('')}
+            >
+              Clear search
+            </button>
           </p>
         ) : null
       ) : (

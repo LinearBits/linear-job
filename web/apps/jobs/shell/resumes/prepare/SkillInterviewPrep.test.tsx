@@ -152,7 +152,7 @@ describe('SkillInterviewPrep', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Show answer' })[0]!);
     expect(screen.getByText('M:N work-stealing scheduler.')).toBeTruthy();
     expect(screen.getByText('Confusing goroutines with OS threads')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Deep dive' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Deep dive' }));
     expect(screen.getByText(/GMP model with local run queues/)).toBeTruthy();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Mark practised' })[0]!);

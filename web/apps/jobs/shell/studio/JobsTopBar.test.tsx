@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
 import { subscribeGlobalSearch } from '@/lib/search/searchEvents';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { useReportUnsavedEdits, useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { JobsNavDrawer } from './JobsNavDrawer';
 import { JobsStudioProvider } from './JobsStudioContext';
 import { JobsTopBar } from './JobsTopBar';
@@ -387,12 +387,17 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
     expect(document.activeElement).toBe(nav.getByRole('link', { name: 'Hiring' }));
   });
 
-  it('keeps the menu and current page when the user stays with unsaved edits', () => {
+  it('keeps the menu and current page when the user stays with unsaved edits', async () => {
     function Editor() {
+      useUnsavedNavigationGuard();
       useReportUnsavedEdits(true);
       return null;
     }
-    render(<Editor />);
+    render(
+      <MemoryRouter>
+        <Editor />
+      </MemoryRouter>,
+    );
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
     try {
@@ -400,6 +405,7 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
       const apply = screen.getByRole('button', { name: 'Apply · Résumés' });
       fireEvent.click(apply);
       fireEvent.click(screen.getByRole('link', { name: 'AI Apply' }));
+      await act(async () => {});
       expect(confirm).toHaveBeenCalledOnce();
       expect(apply.getAttribute('aria-expanded')).toBe('true');
       expect(screen.getByRole('link', { name: 'Résumés' }).getAttribute('aria-current')).toBe(

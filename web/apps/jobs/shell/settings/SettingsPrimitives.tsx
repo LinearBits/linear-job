@@ -6,6 +6,7 @@ import {
   chromeText,
   cn,
   focusRing,
+  FormCard,
   ResourceItem,
   ResourceList,
   WorkspacePageHeader,
@@ -166,7 +167,7 @@ export function SettingsSectionNav({
   );
 }
 
-/** Bordered settings panel matching ERP's `ErpSection`. */
+/** A titled settings section on the shared form card. */
 export function SettingsPanel({
   id,
   title,
@@ -189,14 +190,12 @@ export function SettingsPanel({
   const autoId = useId();
   const titleId = id ? `${id}-title` : `${autoId}-title`;
   return (
-    <section
+    <FormCard
+      role="region"
       id={id}
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
-      className={cn(
-        'min-w-0 scroll-mt-6 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100',
-        className,
-      )}
+      className={cn('scroll-mt-6 border-border-default bg-surface-100', className)}
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-surface-75 px-4 py-2.5">
         <div className="min-w-0 flex-1">
@@ -205,7 +204,7 @@ export function SettingsPanel({
               {title}
             </h2>
             {typeof count === 'number' ? (
-              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-ink3">
+              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[12px] font-medium tabular-nums text-ink3">
                 {count}
               </span>
             ) : null}
@@ -217,7 +216,7 @@ export function SettingsPanel({
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
       </header>
       <div className={cn(padded && 'p-4')}>{children}</div>
-    </section>
+    </FormCard>
   );
 }
 
@@ -312,58 +311,6 @@ export function ToolbarSwitch({
       <label htmlFor={id} className={cn(chromeText.xs, 'cursor-pointer font-medium text-ink2')}>
         {label}
       </label>
-    </div>
-  );
-}
-
-/** Segmented control matching ERP's `Segments` and `ViewToggle`. */
-export function SettingsSegments<T extends string>({
-  label,
-  options,
-  value,
-  disabled = false,
-  onChange,
-}: {
-  readonly label: string;
-  readonly options: readonly {
-    readonly value: T;
-    readonly label: string;
-    readonly icon?: LucideIcon;
-  }[];
-  readonly value: T;
-  readonly disabled?: boolean;
-  readonly onChange: (next: T) => void;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="inline-flex flex-wrap items-center gap-0.5 rounded-[var(--radius)] border border-edge bg-panel2/70 p-0.5"
-    >
-      {options.map((option) => {
-        const selected = option.value === value;
-        const Icon = option.icon;
-        return (
-          <button
-            tabIndex={disabled ? -1 : 0}
-            key={option.value}
-            type="button"
-            role="radio"
-            aria-checked={selected}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-            className={cn(
-              focusRing,
-              chromeText.xs,
-              'inline-flex min-h-7 items-center gap-1.5 rounded-[calc(var(--radius)-2px)] px-2.5 py-1 font-medium transition-colors disabled:opacity-50',
-              selected ? 'bg-panel text-ink shadow-xs' : 'text-ink3 hover:text-ink',
-            )}
-          >
-            {Icon ? <Icon aria-hidden="true" className="size-3.5" /> : null}
-            {option.label}
-          </button>
-        );
-      })}
     </div>
   );
 }

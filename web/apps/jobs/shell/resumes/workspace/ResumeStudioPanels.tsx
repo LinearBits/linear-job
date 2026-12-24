@@ -29,6 +29,7 @@ import {
 import { hasSourceStyle } from '../source/originalTemplate';
 import { describeSourceStyle } from '../source/sourceReport';
 import { StudioCard, TemplateThumb } from './StudioCard';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export { StudioCard } from './StudioCard';
 
@@ -174,22 +175,18 @@ export function ResumeDesignPanel({
       >
         <div
           className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="Page target"
           title="Recruiters expect one page under ~10 years of experience, two above. Shrink to fit tightens spacing, line height, margins, then type — never your words."
         >
-          {[1, 2, 3].map((count) => (
-            <button
-              tabIndex={0}
-              key={count}
-              type="button"
-              aria-pressed={pageTarget === count}
-              onClick={() => onPageTargetChange(count)}
-              className="resume-focus-chip"
-            >
-              {count} {count === 1 ? 'page' : 'pages'}
-            </button>
-          ))}
+          <JobsSegmented
+            label="Page target"
+            size="sm"
+            value={String(pageTarget)}
+            options={['1', '2', '3'].map((id) => ({
+              id,
+              label: id === '1' ? '1 page' : `${id} pages`,
+            }))}
+            onChange={(id) => onPageTargetChange(Number(id))}
+          />
           {onShrinkToFit ? (
             <button
               tabIndex={0}
@@ -321,30 +318,21 @@ export function ResumeDesignPanel({
               className="h-6 w-8 cursor-pointer rounded border border-edge bg-panel p-0.5"
             />
           </label>
-          <div className="flex items-center gap-1" role="group" aria-label="Header alignment">
-            <button
-              tabIndex={0}
-              type="button"
-              aria-pressed={(presentation.headerAlignment ?? 'left') === 'left'}
-              onClick={() => onPresentationChange({ headerAlignment: 'left' })}
-              className="resume-focus-chip"
-              title="Left-align header"
-            >
-              <AlignLeftIcon className="h-3 w-3" aria-hidden />
-              Left
-            </button>
-            <button
-              tabIndex={0}
-              type="button"
-              aria-pressed={presentation.headerAlignment === 'center'}
-              onClick={() => onPresentationChange({ headerAlignment: 'center' })}
-              className="resume-focus-chip"
-              title="Center-align header"
-            >
-              <AlignCenterIcon className="h-3 w-3" aria-hidden />
-              Center
-            </button>
-          </div>
+          <JobsSegmented
+            label="Header alignment"
+            size="sm"
+            value={presentation.headerAlignment === 'center' ? 'center' : 'left'}
+            options={[
+              { id: 'left', label: 'Left', icon: AlignLeftIcon, title: 'Left-align header' },
+              {
+                id: 'center',
+                label: 'Center',
+                icon: AlignCenterIcon,
+                title: 'Center-align header',
+              },
+            ]}
+            onChange={(headerAlignment) => onPresentationChange({ headerAlignment })}
+          />
         </div>
       </StudioCard>
 

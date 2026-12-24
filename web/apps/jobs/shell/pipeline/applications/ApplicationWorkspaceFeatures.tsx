@@ -11,6 +11,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import {
   addApplicationReminder,
   completeApplicationReminder,
@@ -93,6 +94,7 @@ function PrepEditForm({
   const [rating, setRating] = useState(note.rating ? String(note.rating) : '');
   const [questions, setQuestions] = useState(note.questionsAsked);
   const [notes, setNotes] = useState(note.notes);
+  useUnsavedGuard(notes !== note.notes || questions !== note.questionsAsked);
 
   return (
     <form
@@ -224,6 +226,7 @@ export function ApplicationDetailFeatures({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const busyRef = useRef(false);
+  useUnsavedGuard([remNote, roundName, prepText, questions].some(Boolean));
 
   // One mutation at a time: a double-click otherwise posted the row twice.
   const runOnce = async (action: () => Promise<{ ok: boolean; error?: string }>) => {

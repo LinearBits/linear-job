@@ -747,8 +747,12 @@ describe('EmployerWorkspace', () => {
       target: { value: 'org-2' },
     });
 
-    const secondCadence = await screen.findByLabelText('New applications email cadence');
-    await waitFor(() => expect((secondCadence as HTMLSelectElement).value).toBe('immediate'));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('New applications email cadence').value).toBe(
+        'immediate',
+      ),
+    );
+    const secondCadence = screen.getByLabelText('New applications email cadence');
     // org-1's unsaved "weekly" must not have followed the switch.
     fireEvent.change(secondCadence, { target: { value: 'daily' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save notifications' }));

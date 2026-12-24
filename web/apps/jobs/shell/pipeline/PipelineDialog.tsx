@@ -4,8 +4,15 @@ import { cn } from '@/lib/utils/cn';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { PanelContext } from '@jobs/hooks/panelContext';
+import { useGuardedClose, type GuardedCloseProps } from '@jobs/hooks/useGuardedClose';
 
-/** A centred Jobs dialog: hued head, then the caller's body and footer. */
+export { PanelCancel as PipelineDialogCancel } from './PanelCancel';
+
+/**
+ * A centred Jobs dialog: hued head, then the caller's body and footer. `dirty`,
+ * `discardBody` and `busy` guard its closing the way they do on `SideSheet`.
+ */
 export function PipelineDialog({
   title,
   description,
@@ -13,7 +20,10 @@ export function PipelineDialog({
   onClose,
   className,
   children,
-}: {
+  dirty,
+  discardBody,
+  busy = false,
+}: GuardedCloseProps & {
   title: string;
   description?: ReactNode;
   icon?: LucideIcon;
@@ -24,39 +34,43 @@ export function PipelineDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descriptionId = useId();
-  useFocusTrap(true, panelRef, { onEscape: onClose });
+  const panel = useGuardedClose(onClose, { dirty, discardBody, busy });
+  const close = () => void panel.close();
+  useFocusTrap(true, panelRef, { onEscape: close });
   useBodyScrollLock(true);
 
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-3 sm:p-6">
-      <button
-        type="button"
-        aria-label="Close"
-        tabIndex={-1}
-        onClick={onClose}
-        className="jobs-dialog-backdrop fixed inset-0 cursor-default"
-      />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        className={cn(
-          'jobs-dialog relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-y-auto overscroll-contain',
-          className,
-        )}
-      >
-        <JobsDialogHeader
-          titleId={titleId}
-          title={title}
-          description={description}
-          descriptionId={descriptionId}
-          {...(icon ? { icon } : {})}
-          onClose={onClose}
+    <PanelContext.Provider value={panel}>
+      <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-3 sm:p-6">
+        <button
+          type="button"
+          aria-label="Close"
+          tabIndex={-1}
+          onClick={close}
+          className="jobs-dialog-backdrop fixed inset-0 cursor-default"
         />
-        {children}
+        <div
+          ref={panelRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          className={cn(
+            'jobs-dialog relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-y-auto overscroll-contain',
+            className,
+          )}
+        >
+          <JobsDialogHeader
+            titleId={titleId}
+            title={title}
+            description={description}
+            descriptionId={descriptionId}
+            {...(icon ? { icon } : {})}
+            onClose={close}
+          />
+          {children}
+        </div>
       </div>
-    </div>
+    </PanelContext.Provider>
   );
 }

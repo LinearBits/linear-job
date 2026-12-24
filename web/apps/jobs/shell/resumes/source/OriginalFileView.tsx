@@ -9,6 +9,7 @@ import {
   Loader2Icon,
   RotateCcwIcon,
 } from 'lucide-react';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { fetchResumeSource, type Resume, type ResumeMapping } from '../data/resumesApi';
 import { ResumeEntityPopoverLayer } from '../intel/InteractiveResumePreview';
@@ -186,33 +187,22 @@ export function ResumeViewSwitch({
   readOnly: boolean;
 }) {
   return (
-    <div className="rstudio-viewswitch" role="group" aria-label="Page view">
-      <button
-        tabIndex={0}
-        type="button"
-        className="rstudio-viewswitch__btn"
-        aria-pressed={view === 'file'}
-        onClick={() => onChange('file')}
-        title="Exactly as you uploaded it"
-      >
-        Your file
-      </button>
-      <button
-        tabIndex={0}
-        type="button"
-        className="rstudio-viewswitch__btn"
-        aria-pressed={view === 'edit'}
-        onClick={() => onChange('edit')}
-        aria-label={readOnly ? 'Rebuilt version' : 'Editable version'}
-        title={
-          readOnly
+    <JobsSegmented
+      label="Page view"
+      size="sm"
+      value={view}
+      options={[
+        { id: 'file', label: 'Your file', title: 'Exactly as you uploaded it' },
+        {
+          id: 'edit',
+          label: readOnly ? 'Rebuilt' : 'Editable',
+          title: readOnly
             ? 'Rebuilt from the file'
-            : 'Built from your file — search, matching and tailoring use this version'
-        }
-      >
-        {readOnly ? 'Rebuilt' : 'Editable'}
-      </button>
-    </div>
+            : 'Built from your file — search, matching and tailoring use this version',
+        },
+      ]}
+      onChange={onChange}
+    />
   );
 }
 

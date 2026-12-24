@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LayersIcon, Loader2Icon, PauseIcon, PlayIcon, Trash2Icon } from 'lucide-react';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { contractTypeLabel, employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { getActiveRole, requestActiveRole, setActiveRole } from './activeRole';
@@ -162,6 +162,8 @@ export function RolesDialog({
       description="Search for several kinds of role at once. AI Apply’s daily limit is shared."
       icon={LayersIcon}
       onClose={onClose}
+      dirty={adding && Boolean(name.trim() || titles.trim() || minHourlyRate)}
+      discardBody="The new role search has not been added."
       className="max-w-xl"
     >
       <div className="jobs-dialog__body grid gap-3">
@@ -453,9 +455,7 @@ export function RolesDialog({
               Set the rest under AI Apply › Settings once this role is picked.
             </p>
             <div className="flex justify-end gap-2">
-              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={closeForm}>
-                Cancel
-              </button>
+              <PipelineDialogCancel onCancel={closeForm} />
               <button
                 tabIndex={0}
                 type="submit"

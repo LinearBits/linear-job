@@ -140,6 +140,7 @@ export function ScheduleInterviewDrawer({
       subtitle={[job.title, job.companyName].filter(Boolean).join(' · ')}
       icon={CalendarClockIcon}
       onClose={onClose}
+      busy={busy}
     >
       {phase.kind === 'loading' ? (
         <div className="grid gap-2" role="status" aria-label="Loading scheduling">

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { PanelLoading } from '../PanelLoading';
 import {
   BriefcaseIcon,
@@ -180,21 +180,11 @@ export function ApplyPreferencesPanel({
     return () => window.clearTimeout(id);
   }, [savedAt]);
 
-  useReportUnsavedEdits(dirty);
+  useUnsavedGuard(dirty);
   useEffect(() => {
     onDirtyChange?.(dirty);
     return () => onDirtyChange?.(false);
   }, [dirty, onDirtyChange]);
-  // Guard against a reload/close silently discarding unsaved edits.
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
 
   if (loading || !prefs) return <PanelLoading label="Loading preferences" />;
 
@@ -470,7 +460,8 @@ export function ApplyPreferencesPanel({
           tabIndex={0}
           type="button"
           onClick={() => void handleSave()}
-          disabled={saving || Boolean(loadError)}
+          // Until the first save, the suggested preferences can be saved as they are.
+          disabled={saving || Boolean(loadError) || (!dirty && Boolean(prefs.updatedAt))}
           title={loadError ? 'Resolve the load error before saving.' : undefined}
           className={APPLY_BTN_PRIMARY}
         >

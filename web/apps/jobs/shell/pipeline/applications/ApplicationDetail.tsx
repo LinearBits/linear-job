@@ -154,16 +154,9 @@ export function ApplicationDetail({
     [app.notes, app.sourceUrl, app.canonicalUrl, title, company],
   );
 
-  const keepDraft = async () =>
-    notesState.unsavedNotes && !(await confirmDiscard('Discard your unsaved changes?'));
-
-  const requestClose = async () => {
-    if (notesState.savingNotes || removing || (await keepDraft())) return;
-    onClose();
-  };
-
   const step = async (direction: -1 | 1) => {
-    if (!nav || notesState.savingNotes || removing || (await keepDraft())) return;
+    if (!nav || notesState.savingNotes || removing) return;
+    if (notesState.unsavedNotes && !(await confirmDiscard('Discard your unsaved changes?'))) return;
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };
@@ -544,7 +537,10 @@ export function ApplicationDetail({
         />
       }
       actions={detailActions}
-      onClose={() => void requestClose()}
+      onClose={onClose}
+      dirty={notesState.unsavedNotes}
+      discardBody="Your changes to this application have not been saved."
+      busy={notesState.savingNotes || removing}
       footer={detailFooter}
       size="lg"
     >

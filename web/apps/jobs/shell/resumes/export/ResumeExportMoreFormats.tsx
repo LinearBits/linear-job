@@ -11,6 +11,7 @@ import {
 import type { ResumeMapping } from '../data/resumesApi';
 import { downloadTextFile, jsonResume, resumeLatex, resumeMarkdown } from './resumeMarkdown';
 import { resumeStandaloneHtml } from './resumePortableImport';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export function ResumeExportMoreFormats({
   stem,
@@ -173,28 +174,16 @@ export function ResumeExportMoreFormats({
                 </small>
               </span>
             </button>
-            <div
-              className="inline-flex rounded-lg border border-edge bg-panel p-0.5 text-[11px]"
-              role="group"
-              aria-label="Storage format"
-            >
-              {(['docx', 'pdf'] as const).map((fmt) => (
-                <button
-                  tabIndex={0}
-                  key={fmt}
-                  type="button"
-                  aria-pressed={storageFormat === fmt}
-                  onClick={() => onSetStorageFormat(fmt)}
-                  className={
-                    storageFormat === fmt
-                      ? 'rounded-md bg-[var(--accent)] px-2 py-1 font-medium text-white'
-                      : 'rounded-md px-2 py-1 text-ink3 hover:text-ink'
-                  }
-                >
-                  {fmt.toUpperCase()}
-                </button>
-              ))}
-            </div>
+            <JobsSegmented
+              label="Storage format"
+              size="sm"
+              value={storageFormat}
+              options={[
+                { id: 'docx', label: 'DOCX' },
+                { id: 'pdf', label: 'PDF' },
+              ]}
+              onChange={onSetStorageFormat}
+            />
           </div>
         ) : null}
       </div>

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BellRingIcon,
@@ -58,6 +58,28 @@ const HISTORY_CHANNELS = [
   { id: 'touch', label: 'CRM touch' },
 ] as const;
 
+function EmptyRow({
+  filtered,
+  onClear,
+  children,
+}: {
+  /** The list has rows that the filters hide. */
+  filtered: boolean;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+      <p className="m-0">{filtered ? 'Nothing here matches your filter.' : children}</p>
+      {filtered ? (
+        <Button size="xs" variant="quiet" onClick={onClear}>
+          Clear filter
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function FollowUpsPage() {
   const signedIn = useSignedIn();
   const navigate = useNavigate();
@@ -116,6 +138,11 @@ export function FollowUpsPage() {
   };
 
   const normalizedQuery = query.trim().toLowerCase();
+
+  const clearFilters = () => {
+    setQuery('');
+    setChannelFilter('all');
+  };
 
   const filteredDue = useMemo(() => {
     const list = data?.due ?? [];
@@ -276,7 +303,7 @@ export function FollowUpsPage() {
   const showHistory = view === 'all' || view === 'history';
 
   return (
-    <div className="grid gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <JobsCommandRow
         title="Follow-ups"
         hue="amber"
@@ -335,28 +362,13 @@ export function FollowUpsPage() {
           />
         </label>
         {showHistory ? (
-          <div
-            className="flex flex-wrap items-center gap-1"
-            role="group"
-            aria-label="History channel"
-          >
-            {HISTORY_CHANNELS.map((ch) => (
-              <button
-                tabIndex={0}
-                key={ch.id}
-                type="button"
-                aria-pressed={channelFilter === ch.id}
-                onClick={() => setChannelFilter(ch.id)}
-                className={
-                  channelFilter === ch.id
-                    ? 'rounded-md bg-ink px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-bg'
-                    : 'rounded-md px-2 py-1 text-[length:var(--fs-2xs)] text-ink2 hover:bg-panel2 hover:text-ink'
-                }
-              >
-                {ch.label}
-              </button>
-            ))}
-          </div>
+          <JobsSegmented
+            label="History channel"
+            size="sm"
+            value={channelFilter}
+            options={HISTORY_CHANNELS}
+            onChange={setChannelFilter}
+          />
         ) : null}
         <Link
           to={JOBS_PATHS.pipeline}
@@ -398,9 +410,9 @@ export function FollowUpsPage() {
             </h2>
           </div>
           {filteredDue.length === 0 ? (
-            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+            <EmptyRow filtered={Boolean(data.due.length)} onClear={clearFilters}>
               Nothing overdue right now.
-            </p>
+            </EmptyRow>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
               {filteredDue.map((item) => (
@@ -439,10 +451,10 @@ export function FollowUpsPage() {
             Upcoming Scheduled ({filteredUpcoming.length})
           </h2>
           {filteredUpcoming.length === 0 ? (
-            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+            <EmptyRow filtered={Boolean(data.upcoming.length)} onClear={clearFilters}>
               No future follow-ups scheduled yet. Use +3d / +7d or import a tracker sheet to
               schedule one.
-            </p>
+            </EmptyRow>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
               {filteredUpcoming.map((item) => (
@@ -484,10 +496,10 @@ export function FollowUpsPage() {
             </h2>
           </div>
           {filteredHistory.length === 0 ? (
-            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+            <EmptyRow filtered={Boolean(data.history.length)} onClear={clearFilters}>
               Completed reminders, outreach messages, emails, and CRM touches appear here
               automatically.
-            </p>
+            </EmptyRow>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
               {filteredHistory.map((item) => (

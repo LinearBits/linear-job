@@ -1,11 +1,13 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
 import type { SetURLSearchParams } from 'react-router-dom';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { leaveJustConfirmed } from '@jobs/hooks/useUnsavedEdits';
 import type { Resume, ResumeSummary } from './data/resumesApi';
 import type { ResumeEditorTab } from './ResumeEditor';
@@ -61,30 +63,56 @@ export function useResumeStudioHandlers({
     editorDirtyRef.current = false;
   }, [editorDirtyRef]);
 
-  const confirmDiscard = useCallback((): boolean => {
-    const message = pendingLeaveMessage();
-    if (!message) return true;
-    if (!window.confirm(message)) return false;
-    discardPendingChanges();
-    return true;
-  }, [discardPendingChanges, pendingLeaveMessage]);
+  /** Runs `then` now, or once the reader agrees to drop the unsaved edits. */
+  const afterDiscard = useCallback(
+    (then: () => void) => {
+      const message = pendingLeaveMessage();
+      if (!message) {
+        then();
+        return;
+      }
+      void confirmDiscard(message).then((agreed) => {
+        if (!agreed) return;
+        discardPendingChanges();
+        then();
+      });
+    },
+    [discardPendingChanges, pendingLeaveMessage],
+  );
 
+  const askingRef = useRef(false);
+  /** False keeps the open résumé: the URL goes back to it, and on a yes the wanted address opens. */
   const confirmLeave = useCallback(
-    (target: { view: ResumeStudioView; resumeId: string | null }): boolean => {
+    (target: {
+      view: ResumeStudioView;
+      resumeId: string | null;
+      search: URLSearchParams;
+    }): boolean => {
       const current = viewRef.current;
       const active = activeResumeRef.current;
       if (!active || current !== 'editor') return true;
       if (target.view === current && target.resumeId === active.id) return true;
       const message = pendingLeaveMessage();
       if (!message) return true;
-      if (window.confirm(message)) {
-        discardPendingChanges();
-        return true;
-      }
       syncResumeSearch({ view: current, resumeId: active.id }, { replace: true });
+      if (askingRef.current) return false;
+      askingRef.current = true;
+      void confirmDiscard(message).then((agreed) => {
+        askingRef.current = false;
+        if (!agreed) return;
+        discardPendingChanges();
+        setSearchParams(target.search, { replace: true });
+      });
       return false;
     },
-    [activeResumeRef, discardPendingChanges, pendingLeaveMessage, syncResumeSearch, viewRef],
+    [
+      activeResumeRef,
+      discardPendingChanges,
+      pendingLeaveMessage,
+      setSearchParams,
+      syncResumeSearch,
+      viewRef,
+    ],
   );
 
   const handleEditorDirtyChange = useCallback(
@@ -152,7 +180,7 @@ export function useResumeStudioHandlers({
     syncResumeSearch,
     pendingLeaveMessage,
     discardPendingChanges,
-    confirmDiscard,
+    afterDiscard,
     confirmLeave,
     handleEditorDirtyChange,
     refreshHeldResume,

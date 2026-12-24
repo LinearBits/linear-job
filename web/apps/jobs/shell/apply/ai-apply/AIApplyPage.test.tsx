@@ -281,7 +281,7 @@ function renderPage(entry = '/jobs/apply/ai?view=apply') {
 
 /** Switches the Apply center stage to the Saved jobs builder. */
 async function openSavedStage() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Saved jobs' }));
+  fireEvent.click(await screen.findByRole('radio', { name: 'Saved jobs' }));
 }
 
 beforeEach(() => {
@@ -459,7 +459,7 @@ describe('AIApplyPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Current applications' })).toBeTruthy();
     expect(selected(/Apply/)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Companies' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Companies' }));
     expect(screen.getByRole('heading', { name: 'Companies' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All companies' }).getAttribute('href')).toBe(
       '/jobs/search',
@@ -1532,6 +1532,8 @@ describe('AIApplyPage', () => {
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
     await waitFor(() => expect(api.getAIApplyOpenApplications).toHaveBeenCalledTimes(1));
+    // Only a finished check counts, so let the first one land before the tab returns.
+    await waitFor(() => expect(within(ready).queryByText(/Checking queued jobs/)).toBeNull());
     expect(within(ready).queryByText('Backend Engineer')).toBeNull();
 
     fireEvent(document, new Event('visibilitychange'));

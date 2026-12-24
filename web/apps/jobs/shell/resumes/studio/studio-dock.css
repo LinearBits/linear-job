@@ -421,35 +421,6 @@
   font-size: var(--fs-xs, 0.75rem);
   line-height: 1.45;
 }
-.jobs-app .rstudio-ai__modes {
-  display: flex;
-  gap: 0.125rem;
-  border-radius: 0.5625rem;
-  background: var(--jobs-muted-fill);
-  padding: 0.125rem;
-}
-.jobs-app .rstudio-ai__modes button {
-  display: inline-flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
-  border-radius: 0.4375rem;
-  padding: 0.25rem;
-  color: var(--text-3);
-  font-size: var(--fs-xs, 0.75rem);
-  font-weight: 500;
-}
-.jobs-app .rstudio-ai__modes button:hover {
-  color: var(--text);
-}
-.jobs-app .rstudio-ai__modes button[aria-selected='true'] {
-  background: var(--surface);
-  color: var(--text);
-  box-shadow:
-    0 1px 2px color-mix(in oklab, var(--text) 10%, transparent),
-    inset 0 0 0 1px var(--jobs-hairline);
-}
 .jobs-app .rstudio-ai__target {
   color: var(--text-3);
   font-size: var(--fs-xs, 0.75rem);

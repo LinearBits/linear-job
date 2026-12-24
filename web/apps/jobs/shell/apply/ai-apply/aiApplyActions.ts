@@ -1,3 +1,4 @@
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import {
@@ -51,13 +52,15 @@ function isPermissionError(err: unknown): boolean {
 }
 
 /** Asks whether an earlier AI Apply run might have sent these already. */
-function confirmNothingSent(skips: AIApplySkip[]): boolean {
-  if (typeof window === 'undefined' || typeof window.confirm !== 'function') return false;
+function confirmNothingSent(skips: AIApplySkip[]): Promise<boolean> {
   const what =
     skips.length === 1 ? skips[0]?.title || 'this application' : `${skips.length} applications`;
-  return window.confirm(
-    `An earlier AI Apply run may already have submitted ${what}. Check the employer site and your email first.\n\nQueue it again only if it was not sent.`,
-  );
+  return requestConfirm({
+    title: 'Already submitted?',
+    body: `An earlier AI Apply run may already have submitted ${what}. Check the employer site and your email first.\n\nQueue it again only if it was not sent.`,
+    confirmLabel: 'Not sent, queue again',
+    tone: 'primary',
+  });
 }
 
 export function isAIApplyUpgradeError(err: unknown): boolean {

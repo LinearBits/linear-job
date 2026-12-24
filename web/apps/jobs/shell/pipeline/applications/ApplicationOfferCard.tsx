@@ -20,6 +20,7 @@ import {
   type JobOfferRecord,
   type NegotiationPlan,
 } from '@jobs/shell/jobs/data/featuresApi';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { formatMoney } from '@jobs/lib/format';
 import { PipelineDialog } from '../PipelineDialog';
 
@@ -189,7 +190,7 @@ export function NegotiationPlanContent({
                     Copy script
                   </Button>
                 </div>
-                <div className="text-[11px] text-ink3">Subject: {s.subject}</div>
+                <div className="text-[12px] text-ink3">Subject: {s.subject}</div>
                 <pre className="whitespace-pre-wrap font-sans text-ink2">{s.body}</pre>
               </div>
             ))}
@@ -254,8 +255,11 @@ export function ApplicationOfferCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applicationId]);
 
+  const savedForm = offer ? offerForm(offer) : BLANK_OFFER_FORM;
+  useUnsavedGuard(editing && JSON.stringify(form) !== JSON.stringify(savedForm));
+
   const toggleForm = () => {
-    if (!editing) setForm(offer ? offerForm(offer) : BLANK_OFFER_FORM);
+    if (!editing) setForm(savedForm);
     setEditing((open) => !open);
   };
 

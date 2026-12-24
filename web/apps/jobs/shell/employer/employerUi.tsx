@@ -30,18 +30,6 @@ export function filterChipClass(active: boolean): string {
   );
 }
 
-/** A two-or-three-way switch on a grey track; the picked segment sits on the surface. */
-export const segmentTrackClass =
-  'flex items-center gap-0.5 rounded-lg bg-[var(--jobs-muted-fill)] p-0.5';
-export function segmentClass(active: boolean): string {
-  return cn(
-    'rounded-md outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent',
-    active
-      ? 'bg-panel text-ink shadow-[inset_0_0_0_1px_var(--jobs-hairline)]'
-      : 'text-ink3 hover:text-ink',
-  );
-}
-
 /** The dot a pipeline stage or status reads in; neutral states get a grey one. */
 export function StageDot({ stage, className }: { stage: string; className?: string }) {
   const color = statusColor(stage);

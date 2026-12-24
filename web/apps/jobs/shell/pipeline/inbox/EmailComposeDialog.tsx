@@ -2,7 +2,6 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BriefcaseIcon, CircleSlashIcon, PenSquareIcon, ShieldCheckIcon } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -13,8 +12,7 @@ import {
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { InboxDirectIcon } from '@jobs/design/components/InboxIcons';
 import { cn } from '@/lib/utils/cn';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import { getMailSignature } from './mailActionsApi';
 import { queueMailSend, restoreComposeDraft } from './mailOutbox';
 import { MOD_KEY_LABEL } from './mailUi';
@@ -102,21 +100,6 @@ function ComposeForm({
     to.trim() !== (seed.to ?? '').trim() ||
     subject.trim() !== (seed.subject ?? '').trim() ||
     (touchedBody.current && body.trim() !== '' && body !== (seed.body ?? ''));
-  useReportUnsavedEdits(dirty);
-
-  const requestClose = () => {
-    if (!dirty) {
-      onClose();
-      return;
-    }
-    void requestConfirm({
-      title: 'Discard message?',
-      body: 'Discard this message?',
-      confirmLabel: 'Discard',
-    }).then((accepted) => {
-      if (accepted) onClose();
-    });
-  };
 
   const healthQuery = useQuery(
     {
@@ -260,7 +243,9 @@ function ComposeForm({
           : undefined
       }
       icon={PenSquareIcon}
-      onClose={requestClose}
+      onClose={onClose}
+      dirty={dirty}
+      discardBody="This message has not been sent."
       className="max-w-2xl"
     >
       <div className="flex items-center justify-between gap-3 border-y border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-1.5 text-[12px] text-ink2">
@@ -376,7 +361,7 @@ function ComposeForm({
         {placeholders.length > 0 ? (
           <p
             role={placeholderSendArmed ? 'alert' : undefined}
-            className="px-4 pb-1 text-[11.5px] text-warn"
+            className="px-4 pb-1 text-[12px] text-warn"
           >
             {placeholderSendArmed
               ? `Still has ${placeholders.join(', ')}. Send again to send it as is.`
@@ -386,13 +371,11 @@ function ComposeForm({
         <div className="jobs-dialog__foot !justify-between">
           <TemplateInserter onSelect={handleTemplateSelect} />
           <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1 text-[11.5px] text-ink3 sm:inline-flex">
+            <span className="hidden items-center gap-1 text-[12px] text-ink3 sm:inline-flex">
               <span className="mx-kbd">{MOD_KEY_LABEL}</span>
               <span className="mx-kbd">↵</span>
             </span>
-            <button tabIndex={0} type="button" onClick={requestClose} className="jobs-btn-soft">
-              Cancel
-            </button>
+            <PipelineDialogCancel />
             <button
               tabIndex={sendingOff ? -1 : 0}
               type="submit"

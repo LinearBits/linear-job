@@ -7,6 +7,7 @@ import type { AIApplyBatchAction } from './aiApplyCockpitApi';
 import { canRetryRun, needsReviewBeforeRetry } from './aiApplyHelpers';
 import { awaitingAnswerApproval } from './aiApplyReviewApi';
 import { AIApplyQueueRow } from './AIApplyQueueRow';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export type QueueFilter = 'all' | 'needs_user' | 'running' | 'queued';
 
@@ -152,7 +153,7 @@ export function AIApplyQueueRail({
             >
               Current applications
             </h2>
-            <span className="shrink-0 text-[11px] font-normal tabular-nums text-ink3">
+            <span className="shrink-0 text-[12px] font-normal tabular-nums text-ink3">
               ({activeTotal || allActiveCount})
             </span>
           </div>
@@ -161,7 +162,7 @@ export function AIApplyQueueRail({
               tabIndex={0}
               type="button"
               onClick={onOpenDiscover}
-              className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
+              className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[12px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
               title="Find companies (D)"
             >
               Browse
@@ -170,7 +171,7 @@ export function AIApplyQueueRail({
               tabIndex={0}
               type="button"
               onClick={onOpenSaved}
-              className="inline-flex h-6 items-center gap-0.5 rounded bg-[var(--jobs-muted-fill)] px-1.5 text-[11px] font-medium text-ink transition-colors hover:brightness-95"
+              className="inline-flex h-6 items-center gap-0.5 rounded bg-[var(--jobs-muted-fill)] px-1.5 text-[12px] font-medium text-ink transition-colors hover:brightness-95"
               title="Add from saved jobs"
             >
               <PlusIcon className="size-3" aria-hidden />
@@ -179,26 +180,14 @@ export function AIApplyQueueRail({
           </div>
         </div>
 
-        <div className="flex items-center gap-1" role="tablist" aria-label="Filter queue by status">
-          {filterTabs.map((item) => (
-            <button
-              tabIndex={0}
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={filter === item.id}
-              onClick={() => onSetFilter(item.id)}
-              className={cn(
-                'h-6 flex-1 rounded px-1.5 text-[11px] font-medium transition-colors',
-                filter === item.id
-                  ? 'bg-[var(--jobs-muted-fill)] text-ink'
-                  : 'text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <JobsSegmented
+          label="Filter queue by status"
+          size="sm"
+          fill
+          value={filter}
+          options={filterTabs}
+          onChange={onSetFilter}
+        />
 
         <div className="relative">
           <SearchIcon
@@ -211,7 +200,7 @@ export function AIApplyQueueRail({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter role, company, ATS…"
-            className={cn(APPLY_INPUT, 'h-7 w-full pl-6 pr-2 text-[11px]')}
+            className={cn(APPLY_INPUT, 'h-7 w-full pl-6 pr-2 text-[12px]')}
           />
         </div>
 
@@ -219,7 +208,7 @@ export function AIApplyQueueRail({
           <div
             role="toolbar"
             aria-label="Bulk queue actions"
-            className="flex flex-wrap items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-2 py-1 text-[11px]"
+            className="flex flex-wrap items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-2 py-1 text-[12px]"
           >
             <span className="font-semibold tabular-nums text-ink">{selectedArray.length} sel</span>
             {canBatchPrioritize ? (
@@ -293,11 +282,11 @@ export function AIApplyQueueRail({
                       <span className="truncate text-[12px] font-medium leading-4 text-ink">
                         {review.jobTitle || 'Email application'}
                       </span>
-                      <span className="truncate text-[11px] leading-3.5 text-ink3">
+                      <span className="truncate text-[12px] leading-4 text-ink3">
                         {review.jobCompany || review.toAddress}
                       </span>
                     </button>
-                    <span className="relative z-[1] shrink-0 rounded bg-warnbg px-1.5 py-0.5 text-[11px] font-semibold text-warn">
+                    <span className="relative z-[1] shrink-0 rounded bg-warnbg px-1.5 py-0.5 text-[12px] font-semibold text-warn">
                       Review
                     </span>
                   </li>
@@ -338,7 +327,7 @@ export function AIApplyQueueRail({
                 View activity
               </button>
             ) : (
-              <p className="text-[11px] leading-4">
+              <p className="text-[12px] leading-4">
                 Find a company or choose saved roles to get started.
               </p>
             )}
@@ -372,7 +361,7 @@ export function AIApplyQueueRail({
         )}
 
         {activeTotal > runs.length || activeLimit > 100 || activeError ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2.5 py-2 text-[11px] text-ink3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2.5 py-2 text-[12px] text-ink3">
             {activeError ? (
               <>
                 <span role="alert" className="truncate text-bad">

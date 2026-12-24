@@ -212,6 +212,34 @@ describe('Mail', () => {
     expect(await screen.findByText(/credit was refunded \(balance 5\)/)).toBeTruthy();
   });
 
+  it('asks before a typed resolution note is thrown away', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    try {
+      vi.mocked(listOutbox).mockResolvedValue(
+        page([outboxItem({ id: 'op-1', kind: 'email_apply', state: 'needs_review' })]),
+      );
+      renderAt(
+        '/jobs?tab=outbox&kind=email_apply',
+        <JobsOutboxPanel reload={0} outbox={null} onChanged={vi.fn()} />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Resolve' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Resolve email application' });
+      const note = within(dialog).getByRole('textbox') as HTMLTextAreaElement;
+      fireEvent.change(note, { target: { value: 'Checked the log' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(confirm).toHaveBeenCalledExactlyOnceWith('This resolution has not been recorded.');
+      expect(note.value).toBe('Checked the log');
+
+      confirm.mockReturnValue(true);
+      fireEvent.click(within(dialog).getByRole('button', { name: /^Close/ }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(resolveEmailApply).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('links the recipient to the account and to the Jobs credit ledger', async () => {
     renderAt('/jobs?tab=outbox', <JobsOutboxPanel reload={0} outbox={null} onChanged={vi.fn()} />);
     const account = await screen.findByRole('link', { name: 'Account' });
@@ -256,12 +284,12 @@ describe('Mail', () => {
     );
     renderAt('/jobs?tab=outbox', <JobsOutboxPanel reload={0} outbox={null} onChanged={vi.fn()} />);
     expect(await screen.findByText('550 5.1.1 User Unknown')).toBeTruthy();
-    const stateGroup = screen.getByRole('group', { name: 'State filter' });
-    expect(within(stateGroup).getByRole('button', { name: 'Suppressed' })).toBeTruthy();
+    const stateGroup = screen.getByRole('radiogroup', { name: 'State filter' });
+    expect(within(stateGroup).getByRole('radio', { name: 'Suppressed' })).toBeTruthy();
     expect(screen.getByText('Blocked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 
-    fireEvent.click(within(stateGroup).getByRole('button', { name: 'Suppressed' }));
+    fireEvent.click(within(stateGroup).getByRole('radio', { name: 'Suppressed' }));
     await waitFor(() =>
       expect(listOutbox).toHaveBeenLastCalledWith({
         kind: 'notification',
@@ -270,6 +298,17 @@ describe('Mail', () => {
         offset: 0,
       }),
     );
+  });
+
+  it('offers every row again when the state filter hides them all', async () => {
+    vi.mocked(listOutbox).mockResolvedValue(page([]));
+    renderAt(
+      '/jobs?tab=outbox&state=suppressed',
+      <JobsOutboxPanel reload={0} outbox={null} onChanged={vi.fn()} />,
+    );
+    expect(await screen.findByText(/No suppressed notification/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(await screen.findByText(/Nothing stuck/)).toBeTruthy();
   });
 });
 
@@ -380,6 +419,7 @@ describe('Extension keys', () => {
   it('searches extension keys by email, name, or token prefix via q parameter', async () => {
     renderAt('/jobs?tab=extension', <JobsExtensionPanel reload={0} onChanged={vi.fn()} />);
     await screen.findByText('ljx_ab12…');
+    vi.mocked(listExtensionTokens).mockResolvedValue(page([]));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search keys' }), {
       target: { value: 'ada@example.com' },
     });
@@ -392,5 +432,6 @@ describe('Extension keys', () => {
         offset: 0,
       }),
     );
+    expect(await screen.findByText('No key matches this search.')).toBeTruthy();
   });
 });

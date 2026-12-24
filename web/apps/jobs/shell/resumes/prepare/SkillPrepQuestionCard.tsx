@@ -6,6 +6,7 @@ import {
   type SkillInterviewQuestion,
   type SkillQuestionKind,
 } from './skillPrepApi';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 const KIND_LABEL: Record<SkillQuestionKind, string> = {
   concept: 'How it works',
@@ -179,26 +180,16 @@ export function SkillPrepQuestionCard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="skill-prep__label m-0">A strong answer</p>
             {hasTieredAnswers ? (
-              <div className="flex items-center gap-1" role="group" aria-label="Answer depth">
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="skill-prep__toggle"
-                  aria-pressed={answerDepth === 'concise'}
-                  onClick={() => setAnswerDepth('concise')}
-                >
-                  30s TL;DR
-                </button>
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="skill-prep__toggle"
-                  aria-pressed={answerDepth === 'deep'}
-                  onClick={() => setAnswerDepth('deep')}
-                >
-                  Deep dive
-                </button>
-              </div>
+              <JobsSegmented
+                label="Answer depth"
+                size="sm"
+                value={answerDepth}
+                options={[
+                  { id: 'concise', label: '30s TL;DR' },
+                  { id: 'deep', label: 'Deep dive' },
+                ]}
+                onChange={setAnswerDepth}
+              />
             ) : null}
           </div>
           <p className="skill-prep__model">{displayedAnswer}</p>

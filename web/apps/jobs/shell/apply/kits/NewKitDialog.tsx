@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_INPUT, APPLY_LABEL, APPLY_TEXTAREA, idList } from '../applyUi';
 import { createKit, type NewKitResult } from './kitsApi';
@@ -168,12 +168,15 @@ export function NewKitDialog({
   }
 
   const linkInvalid = linkTouched && linkError;
+  const typed = [posting, jobTitle, company, jobUrl, instructions].some((text) => text.trim());
   return (
     <PipelineDialog
       title="New application kit"
       description="Paste a job description; get a tracked application with a tailored résumé, a cover letter and a follow-up."
       icon={PackagePlusIcon}
       onClose={onClose}
+      dirty={!busy && typed}
+      discardBody="What you entered for this kit has not been used yet."
       className="max-w-4xl"
     >
       <form className="flex min-h-0 flex-col" onSubmit={(e) => void submit(e)}>
@@ -348,9 +351,7 @@ export function NewKitDialog({
           </div>
         </div>
         <div className="jobs-dialog__foot">
-          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
-            Cancel
-          </button>
+          <PipelineDialogCancel />
           <button
             tabIndex={busy || tooShort || !activeResumeId ? -1 : 0}
             type="submit"

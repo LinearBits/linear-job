@@ -822,7 +822,7 @@ describe('ApplicationsPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Role a' });
     fireEvent.change(within(dialog).getByLabelText('Notes'), { target: { value: 'Call Sam' } });
     closeSheet('Role a');
-    expect(confirm).toHaveBeenCalledWith('Discard your unsaved changes?');
+    expect(confirm).toHaveBeenCalledWith('Your changes to this application have not been saved.');
     expect(screen.getByRole('dialog', { name: 'Role a' })).toBeTruthy();
     window.confirm = original;
   });

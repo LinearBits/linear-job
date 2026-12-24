@@ -1,5 +1,5 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
 import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
@@ -20,6 +20,7 @@ import {
   validateKeyFormatHint,
   ProviderKeyHandoffSteps,
 } from '@/shell/jobsAiKeyProvidersSeam';
+import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import { preferredAIProvider, useAIProviderStatus } from '@jobs/shell/settings/useAIProviderStatus';
 import {
   ConnectAIProviderFooter,
@@ -127,6 +128,13 @@ function ConnectDialogBody({
   );
   const localBlocked = category === 'local' && !localEndpointsAllowed && looksLoopback;
 
+  const panel = useGuardedClose(onClose, {
+    dirty: phase === 'form' && Boolean(apiKey.trim()),
+    discardBody: 'The key you entered has not been saved.',
+    busy: phase === 'saving',
+  });
+  const close = useCallback(() => void panel.close(), [panel]);
+
   useEffect(() => {
     if (!modelEdited.current) {
       setModel(saved?.model || provider.defaultModel);
@@ -170,7 +178,7 @@ function ConnectDialogBody({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (phase !== 'saving') onClose();
+        close();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -194,7 +202,7 @@ function ConnectDialogBody({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, phase]);
+  }, [close]);
 
   const handoff = useProviderKeyHandoff((key, fallback) => {
     if (phase !== 'form') return;
@@ -390,7 +398,7 @@ function ConnectDialogBody({
   return (
     <div
       className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 backdrop-blur-sm sm:p-4"
-      onClick={busy ? undefined : onClose}
+      onClick={close}
       role="presentation"
     >
       <div
@@ -416,7 +424,7 @@ function ConnectDialogBody({
               : reason ||
                 'Pick Claude, ChatGPT, Gemini, DeepSeek, Ollama, or any OpenAI-compatible endpoint. Every call uses your own tokens.'
           }
-          {...(busy ? {} : { onClose })}
+          {...(busy ? {} : { onClose: close })}
         />
 
         {phase === 'done' ? (
@@ -578,7 +586,7 @@ function ConnectDialogBody({
           providerDisabled={providerDisabled}
           keyOptional={keyOptional}
           hasApiKey={Boolean(apiKey.trim())}
-          onClose={onClose}
+          onClose={close}
           onOpenSettings={onOpenSettings}
           onConnect={() => void connect()}
         />

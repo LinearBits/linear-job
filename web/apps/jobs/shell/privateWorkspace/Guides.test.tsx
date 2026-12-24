@@ -124,6 +124,8 @@ describe('private guides', () => {
     expect(screen.queryByText('Director')).toBeNull();
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'director' } });
     expect(screen.getByText('No matching entries')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all entries' }));
+    expect(screen.getByText('Director')).toBeTruthy();
   });
 
   it('searches exported bookmark folders and jumps using local shortcuts', async () => {

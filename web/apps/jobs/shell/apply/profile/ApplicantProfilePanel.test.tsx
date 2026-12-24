@@ -12,6 +12,7 @@ import {
 import { useState, type ReactElement } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { ApplicantProfilePanel, profileFieldErrors } from './ApplicantProfilePanel';
 import { WritingKitToolbarProvider } from '../writing-kit/WritingKitToolbar';
@@ -89,6 +90,12 @@ function InKit() {
       </main>
     </>
   );
+}
+
+/** The guard `JobsLayout` mounts over every Jobs page. */
+function PageGuard() {
+  useUnsavedNavigationGuard();
+  return null;
 }
 
 function PathProbe() {
@@ -319,6 +326,7 @@ describe('ApplicantProfilePanel', () => {
     try {
       testingRender(
         <MemoryRouter initialEntries={['/jobs/apply/profile']}>
+          <PageGuard />
           <ApplicantProfilePanel />
           <PathProbe />
         </MemoryRouter>,
@@ -333,8 +341,9 @@ describe('ApplicantProfilePanel', () => {
       expect((screen.getByLabelText('Phone') as HTMLInputElement).value).toBe('+1 555 0999');
 
       confirm.mockReturnValue(true);
+      await act(async () => {});
       fireEvent.click(link);
-      expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/ai');
+      await waitFor(() => expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/ai'));
     } finally {
       window.confirm = original;
     }

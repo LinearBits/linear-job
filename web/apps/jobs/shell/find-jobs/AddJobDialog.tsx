@@ -9,7 +9,7 @@ import {
   createManualApplication,
   type TrackedJob,
 } from '@jobs/shell/pipeline/applications/manualApplicationsApi';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import {
   createGuestApplicationFromUrl,
   listGuestApplications,
@@ -137,6 +137,12 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
     }
   };
 
+  const edited =
+    title !== (draft.title ?? '') ||
+    url !== (draft.url ?? '') ||
+    location !== (draft.location ?? '') ||
+    Boolean(description.trim());
+
   return (
     <PipelineDialog
       title="Add a job"
@@ -148,6 +154,9 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       icon={Link2Icon}
       className="max-w-xl"
       onClose={onClose}
+      dirty={edited && !saved && !tracked}
+      discardBody="This job has not been saved."
+      busy={saving}
     >
       <form
         onChange={() => {
@@ -255,9 +264,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
           ) : null}
         </fieldset>
         <div className="jobs-dialog__foot">
-          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
-            {saved ? 'Done' : 'Cancel'}
-          </button>
+          <PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>
           <button tabIndex={0} type="submit" disabled={saving} className="jobs-btn-hue">
             {saving ? 'Saving…' : 'Save to Pipeline'}
           </button>

@@ -85,6 +85,19 @@ describe('ApplyPreferencesPanel', () => {
     expect(dailyCapInput().value).toBe('8');
   });
 
+  it('keeps Save off until saved preferences change', async () => {
+    const save = () => screen.getByRole<HTMLButtonElement>('button', { name: /Save preferences/ });
+    vi.mocked(getApplyPreferences).mockResolvedValue({
+      ...PREFS,
+      updatedAt: '2026-12-01T00:00:00Z',
+    });
+    render(<ApplyPreferencesPanel />);
+    await waitFor(() => expect(dailyCapInput()).toBeTruthy());
+    expect(save().disabled).toBe(true);
+    fireEvent.change(dailyCapInput(), { target: { value: '9' } });
+    expect(save().disabled).toBe(false);
+  });
+
   it('drops the Saved marker once preferences are edited again', async () => {
     render(<ApplyPreferencesPanel />);
     await waitFor(() => expect(dailyCapInput()).toBeTruthy());

@@ -191,7 +191,7 @@ export function PipelineLifecycleForm({
               to save the role for review.
             </p>
           ) : null}
-          <Button type="submit" size="sm" loading={saving} disabled={!valid || saving}>
+          <Button type="submit" size="sm" loading={saving} disabled={!dirty || !valid || saving}>
             {saving ? 'Saving…' : 'Save rules'}
           </Button>
         </div>

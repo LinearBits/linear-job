@@ -1,9 +1,7 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { PencilIcon, PlusIcon, SearchIcon } from 'lucide-react';
-import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
-import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { matchText } from './GuidesData';
 import { columns, entries, value, type Cell, type Row, type Sheet } from './TrackerBook';
 import { editedCell } from './TrackerDraft';
@@ -11,18 +9,6 @@ import type { PrivateApplication } from './privateFollowUps';
 
 export type ShowCell = (cell: Cell | undefined) => ReactNode;
 type Activity = NonNullable<PrivateApplication['history']>;
-
-export function useProtectTrackerChanges(dirty: boolean) {
-  useReportUnsavedEdits(dirty);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (!leaveJustConfirmed()) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-}
 
 type EditorProps = {
   sheet: Sheet;
@@ -138,6 +124,13 @@ export function TrackerRecords({
           role="status"
           title={filtered ? 'No matching records' : 'No records yet'}
           hint={filtered ? 'Clear filters or try another search.' : 'Add a record to get started.'}
+          actions={
+            filtered ? (
+              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={clear}>
+                Show all records
+              </button>
+            ) : undefined
+          }
         />
       ) : apps ? (
         <div className="jt-list">
@@ -285,14 +278,6 @@ function Edit({
     : cols;
   const [dirty, setDirty] = useState(false);
   const [missingName, setMissingName] = useState(false);
-  useProtectTrackerChanges(dirty);
-  async function dismiss() {
-    if (busy) return;
-    if (dirty && !(await confirmDiscard('Discard these unsaved changes?'))) {
-      return;
-    }
-    close();
-  }
   return (
     <SideSheet
       title={(row ? 'Edit ' : 'Add ') + (apps ? 'application' : 'record')}
@@ -301,7 +286,9 @@ function Edit({
           ? 'Applying changes updates your private follow-up queue and reminders.'
           : 'Applying changes saves this record in your private tracker.'
       }
-      onClose={() => void dismiss()}
+      onClose={close}
+      dirty={dirty}
+      busy={busy}
       footer={
         <div className="jt-tools">
           {warning}
@@ -314,15 +301,7 @@ function Edit({
           >
             {busy ? 'Saving…' : 'Apply changes'}
           </button>
-          <button
-            tabIndex={busy ? -1 : 0}
-            type="button"
-            className="jobs-btn-soft"
-            disabled={busy}
-            onClick={dismiss}
-          >
-            Cancel
-          </button>
+          <SideSheetCancel />
         </div>
       }
     >

@@ -1,5 +1,6 @@
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
@@ -378,44 +379,20 @@ function NewMockInterviewForm() {
 
           <fieldset className="flex flex-col gap-2">
             <legend className={cn(APPLY_LABEL, 'mb-1')}>Interviewing for</legend>
-            <div
-              className="flex flex-wrap gap-1.5"
-              role="radiogroup"
-              aria-label="Where the role comes from"
-              onKeyDown={(e: KeyboardEvent<HTMLDivElement>) => {
-                if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
-                if (applications.length === 0) return;
-                e.preventDefault();
-                const next: SourceMode = mode === 'pipeline' ? 'paste' : 'pipeline';
-                setMode(next);
-                e.currentTarget.querySelector<HTMLButtonElement>(`[data-mode="${next}"]`)?.focus();
-              }}
-            >
-              {(
-                [
-                  ['pipeline', 'A role in my pipeline'],
-                  ['paste', 'Paste a job'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  role="radio"
-                  aria-checked={mode === value}
-                  data-mode={value}
-                  tabIndex={mode === value ? 0 : -1}
-                  disabled={value === 'pipeline' && applications.length === 0}
-                  className={cn(
-                    'min-h-9 rounded-lg border px-2.5 py-1.5 text-[length:var(--fs-xs)] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))]',
-                    mode === value
-                      ? 'border-ink bg-panel2 text-ink'
-                      : 'border-edge text-ink2 hover:bg-panel2/50 disabled:opacity-50',
-                  )}
-                  onClick={() => setMode(value)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div>
+              <JobsSegmented
+                label="Where the role comes from"
+                value={mode}
+                options={[
+                  {
+                    id: 'pipeline',
+                    label: 'A role in my pipeline',
+                    disabled: applications.length === 0,
+                  },
+                  { id: 'paste', label: 'Paste a job' },
+                ]}
+                onChange={setMode}
+              />
             </div>
             {mode === 'pipeline' ? (
               <label className="flex flex-col gap-1">

@@ -10,6 +10,7 @@ import {
   type EmployerOrganization,
   type EmployerClaimChallenge,
 } from '@jobs/platform/api/employerApi';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { writeSessionDraft } from '@jobs/lib/persistence/sessionDraft';
 import { EmployerPageHeader, compactError } from './employerUi';
@@ -179,15 +180,7 @@ export function EmployerSettings({
 
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  useEffect(() => {
-    if (!settingsDirty) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [settingsDirty]);
+  useUnsavedGuard(settingsDirty);
 
   useEffect(() => {
     if (!success) return;

@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { CheckCircle2Icon, ContactIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { rovingKeyDown } from '@/lib/utils/rovingFocus';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import type { ApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import {
@@ -175,44 +175,19 @@ export function TriStateField({
   value: boolean | null;
   onChange: (v: boolean | null) => void;
 }) {
-  const labelId = useId();
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      <span id={labelId} className={APPLY_LABEL}>
-        {label}
-      </span>
-      <div
+      <span className={APPLY_LABEL}>{label}</span>
+      <JobsSegmented
         id={id}
-        role="radiogroup"
-        aria-labelledby={labelId}
-        onKeyDown={(event) => rovingKeyDown(event, '[role="radio"]')}
-        className="grid h-9 grid-cols-3 gap-0.5 rounded-lg bg-[var(--jobs-muted-fill)] p-0.5"
-      >
-        {TRI_STATE_OPTIONS.map((opt) => {
-          const active = value === opt.value;
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              role="radio"
-              aria-checked={active}
-              tabIndex={active ? 0 : -1}
-              onClick={() => onChange(opt.value)}
-              className={cn(
-                'rounded-md text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                active
-                  ? cn(
-                      'bg-panel shadow-[0_1px_2px_color-mix(in_srgb,var(--text)_10%,transparent),inset_0_0_0_1px_var(--jobs-hairline)]',
-                      opt.id === 'unset' ? 'text-ink2' : 'text-ink',
-                    )
-                  : 'text-ink3 hover:text-ink',
-              )}
-            >
-              {opt.label}
-            </button>
-          );
-        })}
-      </div>
+        label={label}
+        fill
+        value={TRI_STATE_OPTIONS.find((option) => option.value === value)?.id ?? null}
+        options={TRI_STATE_OPTIONS}
+        onChange={(next) =>
+          onChange(TRI_STATE_OPTIONS.find((option) => option.id === next)?.value ?? null)
+        }
+      />
     </div>
   );
 }

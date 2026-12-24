@@ -30,6 +30,7 @@ import { PendingInvitations } from './PendingInvitations';
 import { ErrorState, LoadingState, StatusPill, compactError } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useEmployerActivity } from './useEmployerActivity';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 
@@ -247,20 +248,25 @@ export function EmployerWorkspace({
     }
   }
 
-  function confirmActiveExit(next: EmployerWorkspaceRoute | null): boolean {
-    if (activeRoute === 'jobs' && next !== 'jobs' && jobsDirty) {
-      if (!window.confirm('Leave Roles and discard changes that have not finished saving?')) {
-        return false;
-      }
-      clearStoredDraft('jobs');
-      setJobsDirty(false);
+  /** Runs `go` now, or once the reader agrees to drop what this page has not saved. */
+  function leaveFor(next: EmployerWorkspaceRoute | null, go: () => void) {
+    const unsaved = {
+      jobs: jobsDirty && 'Leave Roles and discard changes that have not finished saving?',
+      settings: settingsDirty && 'Leave Settings and discard your unsaved changes?',
+    };
+    const page = activeRoute === 'jobs' || activeRoute === 'settings' ? activeRoute : null;
+    const body = page && next !== page && unsaved[page];
+    if (!body) {
+      go();
+      return;
     }
-    if (activeRoute === 'settings' && next !== 'settings' && settingsDirty) {
-      if (!window.confirm('Leave Settings and discard your unsaved changes?')) return false;
-      clearStoredDraft('settings');
-      setSettingsDirty(false);
-    }
-    return true;
+    void confirmDiscard(body).then((agreed) => {
+      if (!agreed) return;
+      clearStoredDraft(page);
+      if (page === 'jobs') setJobsDirty(false);
+      else setSettingsDirty(false);
+      go();
+    });
   }
 
   function commitNavigate(next: EmployerWorkspaceRoute) {
@@ -269,41 +275,45 @@ export function EmployerWorkspace({
   }
 
   function navigate(next: EmployerWorkspaceRoute) {
-    if (!confirmActiveExit(next)) return;
-    setRoleToOpen('');
-    setCandidatesJobId('');
-    setInboxThreadId('');
-    commitNavigate(next);
+    leaveFor(next, () => {
+      setRoleToOpen('');
+      setCandidatesJobId('');
+      setInboxThreadId('');
+      commitNavigate(next);
+    });
   }
 
   function openRole(jobId: string) {
-    if (!confirmActiveExit('jobs')) return;
-    setRoleToOpen(jobId);
-    commitNavigate('jobs');
+    leaveFor('jobs', () => {
+      setRoleToOpen(jobId);
+      commitNavigate('jobs');
+    });
   }
 
   function reviewCandidatesFor(jobId: string) {
-    if (!confirmActiveExit('candidates')) return;
-    setCandidatesJobId(jobId);
-    commitNavigate('candidates');
+    leaveFor('candidates', () => {
+      setCandidatesJobId(jobId);
+      commitNavigate('candidates');
+    });
   }
 
   function openConversation(threadId: string) {
-    if (!confirmActiveExit('inbox')) return;
-    setInboxThreadId(threadId);
-    commitNavigate('inbox');
+    leaveFor('inbox', () => {
+      setInboxThreadId(threadId);
+      commitNavigate('inbox');
+    });
   }
 
   function selectOrganization(nextId: string) {
-    if (!confirmActiveExit('dashboard')) return;
-    setSelectedId(nextId);
-    onOrganizationChange?.(nextId);
-    commitNavigate('dashboard');
+    leaveFor('dashboard', () => {
+      setSelectedId(nextId);
+      onOrganizationChange?.(nextId);
+      commitNavigate('dashboard');
+    });
   }
 
   function switchToCandidateWorkspace() {
-    if (!confirmActiveExit(null)) return;
-    onWorkspaceChange?.('candidate');
+    leaveFor(null, () => onWorkspaceChange?.('candidate'));
   }
 
   function mergeOrganization(updated: EmployerOrganization) {

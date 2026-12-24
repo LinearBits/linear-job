@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BellRingIcon, CalendarClockIcon, CheckIcon, Loader2Icon, TagIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import {
   CONTRACT_TYPE_LABELS,
   LEAD_SOURCE_LABELS,
@@ -83,6 +84,7 @@ export function ApplicationLeadMetadataPanel({
     Boolean(app.nextFollowUpAt || app.priority === 'high'),
   );
   const editBase = useEditBase(app, edited.size > 0 || saving);
+  useUnsavedGuard(canWrite && edited.size > 0);
 
   useEffect(() => {
     setExpanded(Boolean(app.nextFollowUpAt || app.priority === 'high'));
@@ -316,7 +318,7 @@ export function ApplicationLeadMetadataPanel({
                   <button
                     tabIndex={0}
                     type="button"
-                    className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
+                    className="rounded px-1 text-[12px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                     onClick={() => setNextFollowUp(localDayAfter(3))}
                   >
                     +3d
@@ -324,7 +326,7 @@ export function ApplicationLeadMetadataPanel({
                   <button
                     tabIndex={0}
                     type="button"
-                    className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
+                    className="rounded px-1 text-[12px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                     onClick={() => setNextFollowUp(localDayAfter(7))}
                   >
                     +7d
@@ -333,7 +335,7 @@ export function ApplicationLeadMetadataPanel({
                     <button
                       tabIndex={0}
                       type="button"
-                      className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
+                      className="rounded px-1 text-[12px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                       onClick={() => setNextFollowUp('')}
                     >
                       Clear
@@ -407,7 +409,7 @@ export function ApplicationLeadMetadataPanel({
             </div>
             <div className="flex items-center gap-2">
               {savedFlash ? (
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-good">
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium text-good">
                   <CheckIcon className="h-3 w-3" aria-hidden />
                   Synced
                 </span>

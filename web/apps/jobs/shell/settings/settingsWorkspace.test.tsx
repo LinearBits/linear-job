@@ -482,8 +482,15 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       'Days without meaningful activity',
     )) as HTMLInputElement;
     expect(days.value).toBe('45');
+    const panel = screen.getByRole('region', { name: 'Pipeline rules' });
+    expect(panel.getAttribute('data-slot')).toBe('form-card');
+    const card = within(panel);
+    const save = card.queryByRole<HTMLButtonElement>('button', { name: 'Save rules' });
+    expect(save === null || save.disabled).toBe(true);
     fireEvent.change(days, { target: { value: '90' } });
-    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
+    expect(card.getByRole<HTMLButtonElement>('button', { name: 'Save rules' }).disabled).toBe(
+      false,
+    );
     fireEvent.click(card.getByRole('button', { name: 'Discard changes' }));
     expect(days.value).toBe('45');
 

@@ -127,7 +127,11 @@ describe('FollowUpsPage', () => {
     expect(screen.queryByText(/Senior Java Engineer · DueCo/)).toBeNull();
     expect(screen.getByText(/Data Platform Engineer · LaterCo/)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Filter follow-ups'), { target: { value: '' } });
+    // A filter that hides rows says so and offers every row again.
+    expect(screen.queryByText('Nothing overdue right now.')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filter' })[0]!);
+    expect((screen.getByLabelText('Filter follow-ups') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText('Nothing here matches your filter.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Follow up \+3d/ }));
     await waitFor(() =>
       expect(mockActOnFollowUp).toHaveBeenCalledWith(
@@ -141,5 +145,24 @@ describe('FollowUpsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
     await waitFor(() => expect(mockDownloadTrackerXlsx).toHaveBeenCalledTimes(1));
+  });
+
+  it('explains each list when there is nothing in it, with no filter to clear', async () => {
+    mockGetFollowUpHistory.mockResolvedValue({
+      due: [],
+      upcoming: [],
+      history: [],
+      counts: { due: 0, upcoming: 0, history: 0 },
+    });
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Nothing overdue right now.')).toBeTruthy();
+    expect(screen.getByText(/No future follow-ups scheduled yet/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Filter follow-ups'), { target: { value: 'x' } });
+    expect(screen.getByText('Nothing overdue right now.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Clear filter' })).toBeNull();
   });
 });

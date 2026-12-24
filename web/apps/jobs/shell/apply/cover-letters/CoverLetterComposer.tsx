@@ -14,7 +14,6 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { ProLockBadge } from '@linearbits/design/components/ProLockBadge';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { HostedDraftAllowance, ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
@@ -163,11 +162,7 @@ export function CoverLetterComposer({
       Connect an AI key
     </button>
   ) : (
-    <Link
-      to={AI_KEYS_PATH}
-      onClick={guardUnsavedLinkClick}
-      className="font-medium text-accent hover:underline"
-    >
+    <Link to={AI_KEYS_PATH} className="font-medium text-accent hover:underline">
       Connect an AI key
     </Link>
   );
@@ -258,7 +253,6 @@ export function CoverLetterComposer({
                     Generate needs a résumé.{' '}
                     <Link
                       to={JOBS_PATHS.resumes}
-                      onClick={guardUnsavedLinkClick}
                       className="font-medium text-accent hover:underline"
                     >
                       Add one in Résumé Studio
@@ -270,7 +264,6 @@ export function CoverLetterComposer({
                     Generate writes to a job in your tracker, and you haven’t saved one yet.{' '}
                     <Link
                       to={JOBS_PATHS.search}
-                      onClick={guardUnsavedLinkClick}
                       className="font-medium text-accent hover:underline"
                     >
                       Find jobs
@@ -324,7 +317,6 @@ export function CoverLetterComposer({
                   actions: (
                     <Link
                       to={AI_KEYS_PATH}
-                      onClick={guardUnsavedLinkClick}
                       className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"
                     >
                       Open AI keys

@@ -17,14 +17,28 @@ describe('Clear Jobs data on this device', () => {
     return within(screen.getByRole('alertdialog', { name: 'Clear Jobs data on this device?' }));
   }
 
+  function confirmByTyping() {
+    const dialog = openConfirmation();
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'clear device data' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Clear device data' }));
+  }
+
   beforeEach(() => {
     clearJobsDeviceData.mockReset().mockResolvedValue({ filesCleared: true });
   });
 
-  it('clears after the member confirms', async () => {
+  it('clears once the member has typed the words', async () => {
     render(<DeviceDataSection />);
 
-    fireEvent.click(openConfirmation().getByRole('button', { name: 'Clear device data' }));
+    const dialog = openConfirmation();
+    const confirm = dialog.getByRole<HTMLButtonElement>('button', { name: 'Clear device data' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'clear' } });
+    fireEvent.click(confirm);
+    expect(clearJobsDeviceData).not.toHaveBeenCalled();
+
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Clear device data' } });
+    fireEvent.click(confirm);
 
     expect(await screen.findByText('Jobs data on this device is cleared.')).toBeTruthy();
     expect(clearJobsDeviceData).toHaveBeenCalledOnce();
@@ -42,7 +56,7 @@ describe('Clear Jobs data on this device', () => {
     clearJobsDeviceData.mockResolvedValue({ filesCleared: false });
     render(<DeviceDataSection />);
 
-    fireEvent.click(openConfirmation().getByRole('button', { name: 'Clear device data' }));
+    confirmByTyping();
 
     expect(await screen.findByText(/another open Jobs tab. Close it and clear again/)).toBeTruthy();
   });

@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
@@ -48,7 +49,6 @@ import {
   JobsSettingsPageShell,
   NoMatches,
   SettingsPanel,
-  SettingsSegments,
   SettingsToolbar,
   ToolbarSwitch,
 } from '../SettingsPrimitives';
@@ -63,8 +63,8 @@ const LAYOUT_KEY = 'linearbits:jobs:settings:hub-layout';
 const VALUES_KEY = 'linearbits:jobs:settings:hub-values';
 
 const LAYOUT_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
-  { value: 'list', label: 'List', icon: ListIcon },
+  { id: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { id: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 type HubGroupId = 'start' | 'search' | 'pipeline' | 'connections' | 'workspace';
@@ -410,7 +410,7 @@ export function SettingsHubPage() {
         end={
           <>
             <ToolbarSwitch label="Current values" checked={showValues} onChange={setShowValues} />
-            <SettingsSegments<HubLayout>
+            <JobsSegmented
               label="Layout"
               options={LAYOUT_OPTIONS}
               value={layout}

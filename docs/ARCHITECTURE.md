@@ -300,8 +300,8 @@ initialization.
 `GET` and `POST /api/jobs/private-workspace/follow-ups` load and save application rows, review
 dates, next steps, activity history and the other sheets' edits. Applying a record saves it
 immediately. The calculator has its own save action. Summaries and pay comparisons are recomputed
-locally. **Reset to original** requires confirmation and replaces the synced tracker on every
-device. **Download XLSX** makes an unencrypted values-only snapshot. The original file remains
+locally. **Reset to original** requires typing `reset tracker` and replaces the synced tracker on
+every device. **Download XLSX** makes an unencrypted values-only snapshot. The original file remains
 available separately.
 
 The server rechecks the current designated administrator, the session's profile ID against
@@ -806,6 +806,18 @@ last), on the neutral `.jobs-dialog-backdrop` scrim (`web/apps/jobs/styles/jobs-
 job dialog (`web/apps/jobs/shell/hub/job-search/JobDetailDrawer.tsx`) has no footer bar: Save/stage,
 Tailor, a ⋯ menu and Apply ride in its header.
 
+There are three kinds of tab. Tabs under a page title are links or change the address, so Back and a
+shared link return to the same view. Tabs inside a panel are a tab list that names its panels. A
+small choice, such as a period or a layout, is the shared `ToggleGroup`. `JobsSegmented` in
+`JobsCommandRow.tsx` draws the last two: with `idPrefix` it is panel tabs, without it a small choice.
+
+A list has three different empty states. A first visit explains the feature and starts with an
+action. A search or filter with no match keeps the list's frame and offers to clear it. A missing
+record says so and links back.
+
+Readable text is at least 12px. The desktop root font is 90%, where `text-xs` and `--fs-xs` come to
+10.8px, so use `text-[12px]` when the size must hold.
+
 ### Navigation
 
 Navigation has one source: `web/apps/jobs/shell/nav/jobsNav.ts` lists the workspaces (Home,
@@ -846,7 +858,9 @@ checklists).
 Every editor that holds unsaved edits (the résumé studio, its tailored draft, the employer
 workspace's Roles and Settings, the apply forms) reports them with `useReportUnsavedEdits`
 (`web/apps/jobs/hooks/useUnsavedEdits.ts`), so the palette, header links and Back/Forward ask once
-before leaving through `useUnsavedNavigationGuard`. "Open AI provider settings" in the studio goes
+before leaving through `useUnsavedNavigationGuard`. The guard cancels the click or the Back step,
+asks in the in-app dialog, then repeats the navigation after a yes. Jobs never opens the browser's
+own confirm box: ask with `confirmDiscard` or `requestConfirm`. "Open AI provider settings" in the studio goes
 to `/jobs/settings#ai-keys` inside the app; only export storage still opens Learn's Profile. The
 weekly goal saves to the account and puts the last goal back when the save fails; an impersonated
 session sees it without steppers. Home, the Settings hub and Search settings each adopt the
@@ -856,6 +870,14 @@ well as on an application; an edit sends only the fields that changed. Offer num
 application and in Compare offers are the same account record, so deleting one asks first and says
 it goes from both. List reads that can fail (offers, interview loops, the network
 page) say so with Retry instead of showing an empty list.
+
+`SideSheet` and `PipelineDialog` (`web/apps/jobs/shell/pipeline/`) take `dirty`, `discardBody` and
+`busy`, as the shared `Sheet` does. While dirty, Escape, the backdrop, the close button and
+`SideSheetCancel` / `PipelineDialogCancel` ask once, and leaving the page is guarded too; while busy
+the panel stays open. A form that keeps its own state inside a panel, or on a page, calls
+`useUnsavedGuard(dirty)` (`web/apps/jobs/hooks/useUnsavedGuard.ts`) and the panel around it asks.
+`TextConfirmDialog` (type the words to go on) is only for a large loss that nothing can restore:
+clearing this device's data and resetting the private tracker.
 
 ### Page frame and header
 

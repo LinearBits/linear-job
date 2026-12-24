@@ -20,7 +20,7 @@ import {
 import { coverStarters, fillCoverStarter } from '../starterTemplates';
 import { PanelLoading } from '../PanelLoading';
 import { LETTER_MAX_CHARS, overLimitMessage } from '../applyLimits';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { hasLetterPlaceholders } from './letterPlaceholders';
 import {
   COVER_AI_ACCESS_ERROR,
@@ -128,7 +128,7 @@ export function CoverLettersPanel({
       ? [selectedJob, ...visibleJobs]
       : visibleJobs;
 
-  useUnsavedGuard(Boolean(draft.trim()) || sheet.editDirty);
+  useUnsavedGuard(Boolean(draft.trim()));
 
   useEffect(() => {
     if (!signedIn) return;
@@ -404,6 +404,7 @@ export function CoverLettersPanel({
           editBody={sheet.editBody}
           editTone={sheet.editTone}
           editTooLong={sheet.editTooLong}
+          editDirty={sheet.editDirty}
           savingEdit={sheet.savingEdit}
           confirmDelete={sheet.confirmDeleteId === sheet.openLetter.id}
           deletingCurrent={sheet.deletingId === sheet.openLetter.id}
@@ -411,7 +412,7 @@ export function CoverLettersPanel({
           duplicatingAny={sheet.duplicatingId !== null}
           actionError={sheet.actionError}
           editTitleRef={sheet.editTitleRef}
-          onClose={() => void sheet.closeLetter()}
+          onClose={sheet.closeLetter}
           onEditTitleChange={sheet.onEditTitleChange}
           onEditToneChange={sheet.onEditToneChange}
           onEditBodyChange={sheet.onEditBodyChange}

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, CirclePauseIcon, FileTextIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { APPLY_BTN_PRIMARY, APPLY_CHIP, APPLY_INPUT, ApplyErrorNotice } from '../applyUi';
@@ -270,33 +271,13 @@ export function AIApplySimulatorModal({
               ) : null}
             </div>
 
-            <div
-              role="group"
-              aria-label="Preview sections"
-              className="flex gap-1 overflow-x-auto rounded-lg bg-[var(--jobs-muted-fill)] p-0.5"
-            >
-              {tabs.map((tab) => {
-                const active = activeTab === tab.key;
-                return (
-                  <button
-                    tabIndex={0}
-                    key={tab.key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActiveTab(tab.key)}
-                    className={cn(
-                      'inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                      active ? 'bg-panel text-ink shadow-sm' : 'text-ink3 hover:text-ink',
-                    )}
-                  >
-                    {tab.label}
-                    {tab.count !== undefined ? (
-                      <span className="tabular-nums text-ink3">{tab.count}</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
+            <JobsSegmented
+              label="Preview sections"
+              fill
+              value={activeTab}
+              options={tabs.map((tab) => ({ id: tab.key, label: tab.label, badge: tab.count }))}
+              onChange={setActiveTab}
+            />
 
             {activeTab === 'stages' && (
               <ol aria-label="What AI Apply will do, in order" className="grid gap-px">
@@ -329,7 +310,7 @@ export function AIApplySimulatorModal({
                         </span>
                         <span
                           className={cn(
-                            'inline-flex shrink-0 items-center gap-1 text-[11px] font-medium',
+                            'inline-flex shrink-0 items-center gap-1 text-[12px] font-medium',
                             ans.autoFill ? 'text-good' : 'text-warn',
                           )}
                           title={ans.autoFill ? 'Fills automatically' : 'Pauses for you to answer'}
@@ -366,7 +347,7 @@ export function AIApplySimulatorModal({
                   const value = contactValue(v);
                   return (
                     <div key={k} className="min-w-0">
-                      <dt className="text-[11px] font-medium text-ink3">{k}</dt>
+                      <dt className="text-[12px] font-medium text-ink3">{k}</dt>
                       <dd
                         title={value.text}
                         className={cn(

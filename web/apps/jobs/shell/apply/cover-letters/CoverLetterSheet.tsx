@@ -9,7 +9,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
@@ -32,6 +32,7 @@ export function CoverLetterSheet({
   editBody,
   editTone,
   editTooLong,
+  editDirty,
   savingEdit,
   confirmDelete,
   deletingCurrent,
@@ -58,6 +59,7 @@ export function CoverLetterSheet({
   editBody: string;
   editTone: string;
   editTooLong: string | null;
+  editDirty: boolean;
   savingEdit: boolean;
   confirmDelete: boolean;
   deletingCurrent: boolean;
@@ -87,18 +89,14 @@ export function CoverLetterSheet({
       subtitle={letterMeta(openLetter)}
       icon={FileTextIcon}
       onClose={onClose}
+      dirty={editDirty}
+      discardBody="Your changes to this letter have not been saved."
+      busy={savingEdit}
       footer={
         editing ? (
           <>
             <LetterStats text={editBody} className="mr-auto" />
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={onCancelEdit}
-              className={APPLY_BTN_SECONDARY}
-            >
-              Cancel
-            </button>
+            <SideSheetCancel onCancel={onCancelEdit} />
             <button
               type="button"
               onClick={() => onSaveEdit(openLetter.id)}

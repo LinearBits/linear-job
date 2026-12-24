@@ -118,7 +118,7 @@ describe('ResumeAiStudioBar', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Add AI key/i }));
     expect(onAiNotConfigured).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('tab', { name: /Polish/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Polish/ })).toBeNull();
   });
 
   it('redesigns with the advanced scope', async () => {
@@ -146,7 +146,7 @@ describe('ResumeAiStudioBar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /Redesign/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Redesign/i }));
     fireEvent.click(screen.getByRole('button', { name: /Advanced/i }));
     fireEvent.change(screen.getByLabelText('Vector scope'), { target: { value: 'section' } });
     fireEvent.click(screen.getByRole('button', { name: /Redesign content & layout/i }));
@@ -172,7 +172,7 @@ describe('ResumeAiStudioBar', () => {
         onError={vi.fn()}
       />,
     );
-    fireEvent.click(screen.getByRole('tab', { name: 'Ask' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ask' }));
     const instruction = screen.getByLabelText('Instruction');
     fireEvent.change(instruction, { target: { value: '経歴を短く' } });
 

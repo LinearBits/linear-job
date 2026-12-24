@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { Loader2Icon } from 'lucide-react';
-import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -280,18 +280,24 @@ function AIApplyWorkspace() {
   }, [firstBlockerRun]);
 
   const chooseSaved = useCallback(() => {
-    if (tabRef.current !== 'apply' && !confirmLeaveUnsaved()) return;
-    setTab('apply');
-    setStage('saved');
-    window.requestAnimationFrame(() => readySearchRef.current?.focus());
+    const open = () => {
+      setTab('apply');
+      setStage('saved');
+      window.requestAnimationFrame(() => readySearchRef.current?.focus());
+    };
+    if (tabRef.current === 'apply') open();
+    else leaveUnsaved(open);
   }, []);
 
   const handleOpenAutomation = useCallback(() => {
-    if (tabRef.current !== 'setup' && !confirmLeaveUnsaved()) return;
-    setTab('setup');
-    window.requestAnimationFrame(() =>
-      document.getElementById('automation')?.scrollIntoView({ block: 'start' }),
-    );
+    const open = () => {
+      setTab('setup');
+      window.requestAnimationFrame(() =>
+        document.getElementById('automation')?.scrollIntoView({ block: 'start' }),
+      );
+    };
+    if (tabRef.current === 'setup') open();
+    else leaveUnsaved(open);
   }, []);
 
   const viewProof = useCallback((run: AIApplyRun) => setProofRunId(run.id), []);
@@ -353,10 +359,13 @@ function AIApplyWorkspace() {
   const mobileSheetRun = tab === 'activity' ? selectedActivityRun : null;
   const queuedCount = overview.counts.queued ?? 0;
 
-  const chooseTab = (next: AIApplyTab) => {
-    if (next !== tab && !confirmLeaveUnsaved()) return false;
-    setTab(next);
-    return true;
+  const chooseTab = (next: AIApplyTab, then?: () => void) => {
+    const open = () => {
+      setTab(next);
+      then?.();
+    };
+    if (next === tab) open();
+    else leaveUnsaved(open);
   };
 
   return (

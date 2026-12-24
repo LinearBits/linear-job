@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ClipboardPasteIcon, KeyRoundIcon, Loader2Icon } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { uploadResume, type Resume } from './data/resumesApi';
 import { showProviderSettings } from './data/resumeIntakeErrors';
 import { formatResumeAiError, isOpenAIKeyError } from './formatResumeAiError';
@@ -49,6 +50,7 @@ export function PasteProfileImport({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string; code?: string | undefined } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useUnsavedGuard(Boolean(text.trim()) && !busy);
 
   const access = useResumeImportGate();
   const connectAi = useJobsConnectAIOptional();

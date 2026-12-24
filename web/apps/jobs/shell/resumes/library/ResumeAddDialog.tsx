@@ -2,6 +2,8 @@ import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useId, useRef, useState } from 'react';
 import { FilePlus2Icon, LayersIcon, Loader2Icon } from 'lucide-react';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
+import { PanelContext } from '@jobs/hooks/panelContext';
+import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import type { Resume } from '../data/resumesApi';
 import { PasteProfileImport } from '../PasteProfileImport';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
@@ -37,85 +39,92 @@ export function ResumeAddDialog({
   const titleId = useId();
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panel = useGuardedClose(onClose, {
+    discardBody: 'The text you pasted has not been imported.',
+    busy: uploading,
+  });
+  const close = () => void panel.close();
   return (
-    <ResumeDialog
-      open={mode !== null}
-      onClose={uploading ? () => {} : onClose}
-      labelledBy={titleId}
-      className="resume-add-dialog max-w-xl"
-    >
-      <JobsDialogHeader
-        titleId={titleId}
-        title="Add a résumé"
-        icon={FilePlus2Icon}
-        hue="indigo"
-        {...(!uploading && { onClose })}
-      />
-      <div className="resume-add-dialog__body">
-        {mode === 'paste' ? (
-          <PasteProfileImport
-            onImported={onAdded}
-            onOpenSettings={onOpenSettings}
-            onClose={onClose}
-            onBusyChange={setUploading}
-          />
-        ) : (
-          <div className="grid gap-3">
-            <ResumeIntake
-              inputRef={inputRef}
-              onUploaded={onAdded}
+    <PanelContext.Provider value={panel}>
+      <ResumeDialog
+        open={mode !== null}
+        onClose={close}
+        labelledBy={titleId}
+        className="resume-add-dialog max-w-xl"
+      >
+        <JobsDialogHeader
+          titleId={titleId}
+          title="Add a résumé"
+          icon={FilePlus2Icon}
+          hue="indigo"
+          {...(!uploading && { onClose: close })}
+        />
+        <div className="resume-add-dialog__body">
+          {mode === 'paste' ? (
+            <PasteProfileImport
+              onImported={onAdded}
               onOpenSettings={onOpenSettings}
-              onPasteText={() => onModeChange('paste')}
-              disabled={creatingBlank || uploading}
+              onClose={close}
               onBusyChange={setUploading}
-              atLimit={atLimit}
-              sourceLimit={sourceLimit}
             />
-            {onStartBlank && !atLimit ? (
-              <section
-                aria-label="Starter templates"
-                className="grid gap-2 border-t border-[var(--jobs-hairline)] pt-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink2">
-                    <LayersIcon className="size-3.5 text-ink3" aria-hidden />
-                    Role starters
-                  </span>
-                  <button
-                    tabIndex={creatingBlank || uploading ? -1 : 0}
-                    type="button"
-                    disabled={creatingBlank || uploading}
-                    onClick={() => onStartBlank()}
-                    className="jobs-btn-soft"
-                  >
-                    {creatingBlank ? (
-                      <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                    ) : (
-                      <FilePlus2Icon className="h-3.5 w-3.5" aria-hidden />
-                    )}
-                    Blank résumé
-                  </button>
-                </div>
-                <div className="grid gap-1.5 sm:grid-cols-2">
-                  {ROLE_BLUEPRINTS.map((bp) => (
+          ) : (
+            <div className="grid gap-3">
+              <ResumeIntake
+                inputRef={inputRef}
+                onUploaded={onAdded}
+                onOpenSettings={onOpenSettings}
+                onPasteText={() => onModeChange('paste')}
+                disabled={creatingBlank || uploading}
+                onBusyChange={setUploading}
+                atLimit={atLimit}
+                sourceLimit={sourceLimit}
+              />
+              {onStartBlank && !atLimit ? (
+                <section
+                  aria-label="Starter templates"
+                  className="grid gap-2 border-t border-[var(--jobs-hairline)] pt-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink2">
+                      <LayersIcon className="size-3.5 text-ink3" aria-hidden />
+                      Role starters
+                    </span>
                     <button
                       tabIndex={creatingBlank || uploading ? -1 : 0}
-                      key={bp.id}
                       type="button"
                       disabled={creatingBlank || uploading}
-                      onClick={() => onStartBlank(bp)}
-                      className="resume-add-dialog__starter"
+                      onClick={() => onStartBlank()}
+                      className="jobs-btn-soft"
                     >
-                      <img src={bp.art} alt="" />
-                      <strong>{bp.label}</strong>
+                      {creatingBlank ? (
+                        <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        <FilePlus2Icon className="h-3.5 w-3.5" aria-hidden />
+                      )}
+                      Blank résumé
                     </button>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-          </div>
-        )}
-      </div>
-    </ResumeDialog>
+                  </div>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {ROLE_BLUEPRINTS.map((bp) => (
+                      <button
+                        tabIndex={creatingBlank || uploading ? -1 : 0}
+                        key={bp.id}
+                        type="button"
+                        disabled={creatingBlank || uploading}
+                        onClick={() => onStartBlank(bp)}
+                        className="resume-add-dialog__starter"
+                      >
+                        <img src={bp.art} alt="" />
+                        <strong>{bp.label}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          )}
+        </div>
+      </ResumeDialog>
+    </PanelContext.Provider>
   );
 }

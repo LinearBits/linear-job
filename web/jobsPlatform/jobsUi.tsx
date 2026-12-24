@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { BriefcaseBusinessIcon, Loader2Icon, UserRoundIcon } from 'lucide-react';
+import { BriefcaseBusinessIcon, UserRoundIcon } from 'lucide-react';
 import { profileCanAccessModule } from '@linearbits/shared/permissions';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { cn } from '@linearbits/shared/ui/cn';
@@ -10,11 +10,6 @@ import {
   CreditSheet,
   useAuth,
   consoleChrome,
-  btnCls,
-  dangerCls,
-  Field,
-  inputCls,
-  Dialog,
   useAdminModulePermission,
 } from './host';
 import { companyLogoSrc } from './jobsAdminApi';
@@ -23,7 +18,7 @@ export const FILTER_BAR_CLASS =
   'flex shrink-0 flex-wrap items-center gap-1.5 border-b border-[color:color-mix(in_srgb,var(--border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--surface)_40%,transparent)] px-3 py-2';
 
 export const FOOTER_CLASS =
-  'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[color:color-mix(in_srgb,var(--border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--surface)_40%,transparent)] px-3 py-1.5 text-[11px] text-ink3';
+  'flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[color:color-mix(in_srgb,var(--border)_70%,transparent)] bg-[color:color-mix(in_srgb,var(--surface)_40%,transparent)] px-3 py-1.5 text-[12px] text-ink3';
 
 export const LINK_CLASS =
   'text-accent hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--accent)_40%,transparent)]';
@@ -149,10 +144,10 @@ export function useMemberLinks() {
     (profileId: string, label: string): ReactNode => (
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="block max-w-[16rem] truncate text-ink" title={label || profileId}>
-          {label || <span className="font-mono text-[11px] text-ink3">{profileId}</span>}
+          {label || <span className="font-mono text-[12px] text-ink3">{profileId}</span>}
         </span>
         {profileId && (canOpenAccounts || canReadCredits) ? (
-          <span className="flex flex-wrap items-center gap-2 text-[11px]">
+          <span className="flex flex-wrap items-center gap-2 text-[12px]">
             {canOpenAccounts ? (
               <Link
                 to={`/admin/users?open=${encodeURIComponent(profileId)}`}
@@ -195,106 +190,4 @@ export function useMemberLinks() {
   );
 
   return { member, sheet };
-}
-
-/**
- * A destructive confirmation the operator has to type through: for actions
- * that take a lot with them (a board and every role it listed).
- */
-export function TypedConfirmDialog({
-  open,
-  onClose,
-  title,
-  description,
-  expected,
-  confirmLabel,
-  onConfirm,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  description: string;
-  /** What the operator must type, exactly. */
-  expected: string;
-  confirmLabel: string;
-  onConfirm: () => Promise<void>;
-  children?: ReactNode;
-}) {
-  const [typed, setTyped] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const hintId = useId();
-  useEffect(() => {
-    if (!open) return;
-    setTyped('');
-    setBusy(false);
-    setError('');
-  }, [open]);
-  const matches = typed.trim() === expected;
-  const confirm = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await onConfirm();
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Action failed');
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <Dialog
-      open={open}
-      onClose={busy ? () => undefined : onClose}
-      title={title}
-      description={description}
-      footer={
-        <>
-          <button
-            tabIndex={busy ? -1 : 0}
-            type="button"
-            className={btnCls}
-            disabled={busy}
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button
-            tabIndex={busy || !matches ? -1 : 0}
-            type="button"
-            className={dangerCls}
-            disabled={busy || !matches}
-            onClick={() => void confirm()}
-          >
-            {busy ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" /> : null}
-            {confirmLabel}
-          </button>
-        </>
-      }
-    >
-      <div className="space-y-2.5">
-        {children}
-        <Field label={`Type ${expected} to confirm`}>
-          <input
-            className={cn(inputCls, 'font-mono')}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            autoComplete="off"
-            spellCheck={false}
-            aria-describedby={hintId}
-          />
-        </Field>
-        <p id={hintId} className="sr-only">
-          The confirm button unlocks once the text matches.
-        </p>
-        {error ? (
-          <p role="alert" className="text-xs text-bad">
-            {error}
-          </p>
-        ) : null}
-      </div>
-    </Dialog>
-  );
 }

@@ -212,9 +212,9 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Previous role' } });
     fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.click(screen.getByLabelText(/Import & AI Apply/i));
-    fireEvent.click(screen.getByRole('button', { name: /Manual \/ recruiter lead/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Manual \/ recruiter lead/i }));
     expect((screen.getByRole('radio', { name: 'Saved' }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /From job link/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /From job link/i }));
     const select = await screen.findByLabelText('Résumé version');
     fireEvent.click(screen.getByRole('button', { name: /Auto-pick best fit/i }));
     expect(apiMocks.recommendResumes).toHaveBeenCalledWith({ jobId });

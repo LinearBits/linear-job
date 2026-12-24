@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MailCheckIcon, RotateCcwIcon } from 'lucide-react';
+import { ToggleGroup, ToggleGroupItem } from '@linearbits/sdk/ui';
 import {
   useLatestRequest,
   AdminTable,
@@ -27,6 +28,7 @@ import {
   FILTER_BAR_CLASS,
   FOOTER_CLASS,
   lastPageIfPastEnd,
+  LINK_CLASS,
   RangeLine,
   useMemberLinks,
   When,
@@ -165,7 +167,7 @@ export function JobsOutboxPanel({
             <span className="max-w-[18rem] truncate text-ink2" title={row.subject}>
               {row.subject || (kind === 'forward' ? 'Forwarded recruiter mail' : '—')}
             </span>
-            {row.event ? <span className="text-[11px] text-ink3">{row.event}</span> : null}
+            {row.event ? <span className="text-[12px] text-ink3">{row.event}</span> : null}
           </span>
         ),
       },
@@ -205,7 +207,7 @@ export function JobsOutboxPanel({
         header: 'Last error',
         cell: (row) => (
           <span
-            className="line-clamp-2 max-w-[20rem] break-words text-[11px] text-bad"
+            className="line-clamp-2 max-w-[20rem] break-words text-[12px] text-bad"
             title={row.lastError}
           >
             {row.lastError || <span className="text-ink3">None recorded</span>}
@@ -232,7 +234,7 @@ export function JobsOutboxPanel({
             </button>
           ) : row.state === 'suppressed' ? (
             <span
-              className="text-[11px] text-ink3"
+              className="text-[12px] text-ink3"
               title="Recipient bounced or marked spam; retry is blocked while suppressed"
             >
               Blocked
@@ -279,29 +281,20 @@ export function JobsOutboxPanel({
           })}
         />
         {kind === 'notification' ? (
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="State filter">
-            {(
-              [
-                ['', 'All'],
-                ['dead_lettered', 'Dead-lettered'],
-                ['suppressed', 'Suppressed'],
-              ] as const
-            ).map(([val, label]) => (
-              <button
-                tabIndex={0}
-                key={label}
-                type="button"
-                aria-pressed={stateFilter === val}
-                className={btnCls}
-                onClick={() => updateParams({ state: val || null })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <ToggleGroup
+            type="single"
+            size="sm"
+            aria-label="State filter"
+            value={stateFilter || 'all'}
+            onValueChange={(next) => updateParams({ state: next === 'all' ? null : next })}
+          >
+            <ToggleGroupItem value="all">All</ToggleGroupItem>
+            <ToggleGroupItem value="dead_lettered">Dead-lettered</ToggleGroupItem>
+            <ToggleGroupItem value="suppressed">Suppressed</ToggleGroupItem>
+          </ToggleGroup>
         ) : null}
       </div>
-      <p className="shrink-0 border-b border-[color:color-mix(in_srgb,var(--border)_60%,transparent)] px-3 py-1.5 text-[11px] leading-4 text-ink3">
+      <p className="shrink-0 border-b border-[color:color-mix(in_srgb,var(--border)_60%,transparent)] px-3 py-1.5 text-[12px] leading-4 text-ink3">
         {info.summary}
       </p>
       {list.error ? (
@@ -320,7 +313,7 @@ export function JobsOutboxPanel({
           title: (row) => row.subject || row.toAddress,
           subtitle: () => info.label,
           fields: (row) => [
-            { label: 'Id', value: <span className="font-mono text-[11px]">{row.id}</span> },
+            { label: 'Id', value: <span className="font-mono text-[12px]">{row.id}</span> },
             { label: 'State', value: row.state },
             {
               label: 'Next attempt',
@@ -328,16 +321,30 @@ export function JobsOutboxPanel({
             },
             {
               label: 'Profile id',
-              value: <span className="font-mono text-[11px]">{row.profileId}</span>,
+              value: <span className="font-mono text-[12px]">{row.profileId}</span>,
             },
             { label: 'Last error', value: row.lastError, wide: true },
           ],
         }}
         empty={
           <div className={consoleChrome.empty}>
-            {kind === 'email_apply'
-              ? 'No email application is waiting for a decision.'
-              : `Nothing stuck. Every ${kind === 'forward' ? 'forward' : 'notification'} is delivered or still retrying on its own.`}
+            {stateFilter ? (
+              <>
+                No {stateFilter === 'suppressed' ? 'suppressed' : 'dead-lettered'} notification.{' '}
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className={LINK_CLASS}
+                  onClick={() => updateParams({ state: null })}
+                >
+                  Show all
+                </button>
+              </>
+            ) : kind === 'email_apply' ? (
+              'No email application is waiting for a decision.'
+            ) : (
+              `Nothing stuck. Every ${kind === 'forward' ? 'forward' : 'notification'} is delivered or still retrying on its own.`
+            )}
           </div>
         }
       />

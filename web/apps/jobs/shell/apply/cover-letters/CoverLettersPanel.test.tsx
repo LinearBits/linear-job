@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { coverStarters } from '../starterTemplates';
+import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import type { ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import type { ResumeAiRoute } from '@jobs/shell/resumes/data/resumesApi';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
@@ -40,6 +41,12 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
 }));
 
 import { CoverLettersPanel, letterFileName } from './CoverLettersPanel';
+
+/** The guard `JobsLayout` mounts over every Jobs page. */
+function PageGuard() {
+  useUnsavedNavigationGuard();
+  return null;
+}
 
 beforeEach(() => {
   pilot.route = null;
@@ -595,6 +602,7 @@ describe('CoverLettersPanel', () => {
     window.confirm = confirm;
     render(
       <MemoryRouter>
+        <PageGuard />
         <CoverLettersPanel resumes={[]} jobs={[]} />
       </MemoryRouter>,
     );

@@ -8,6 +8,7 @@ import { createInterviewSession, deleteInterviewSession } from '@/platform/api/i
 import { publicBookingUrl } from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/shell/config/FeatureGate';
 import { buildInterviewInviteUrl } from '@/shell/jobsShareStateSeam';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useBookingLinks } from '@jobs/shell/pipeline/interviews/useBookingLinks';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
@@ -59,6 +60,7 @@ export function InterviewRoomScheduler({
   const [meetingUrl, setMeetingUrl] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
+  useUnsavedGuard(Boolean(meetingUrl.trim() || location.trim() || notes.trim()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A room whose interview save failed in a way that could not be settled.

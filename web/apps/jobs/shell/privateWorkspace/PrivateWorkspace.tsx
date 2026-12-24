@@ -4,7 +4,7 @@ import { FolderLockIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -60,9 +60,12 @@ function Content({ files }: { files: WorkspaceFile[] }) {
     if (
       ['home', 'guide', 'records-index', 'hours-calculator', 'tracker'].includes(target.role ?? '')
     ) {
-      if (file?.role === 'tracker' && file.id !== target.id && !confirmLeaveUnsaved()) return;
-      setPreview(undefined);
-      setSelected(destination);
+      const open = () => {
+        setPreview(undefined);
+        setSelected(destination);
+      };
+      if (file?.role === 'tracker' && file.id !== target.id) leaveUnsaved(open);
+      else open();
     } else setPreview(destination);
   };
   const props: WorkspaceProps = { files, readText, openFile, ...selected };

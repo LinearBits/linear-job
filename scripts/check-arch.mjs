@@ -225,6 +225,7 @@ process.exitCode = runSuiteArchGate({
   serverState: {
     baselineFile: path.join(SCRIPTS_DIR, 'serverStateRatchet.json'),
   },
+  smallText: { baselineFile: path.join(SCRIPTS_DIR, 'smallTextRatchet.json') },
   frozenImports: [
     {
       name: 'host-internal',

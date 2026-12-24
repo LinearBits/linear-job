@@ -2,8 +2,6 @@ import { useId, useState } from 'react';
 import { PencilIcon, UserPlusIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
-import { useUnsavedGuard } from '@jobs/shell/apply/useUnsavedGuard';
 import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
 import {
   createContact,
@@ -12,7 +10,7 @@ import {
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { followUpInstant, localDay } from '../followUpDay';
-import { SideSheet } from '../SideSheet';
+import { SideSheet, SideSheetCancel } from '../SideSheet';
 import {
   FIELD,
   LEAD_STATUS_OPTIONS,
@@ -102,12 +100,6 @@ export function ContactSheet({
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<ContactDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
   const dirty = Object.keys(changedFields(initial, draft)).length > 0;
-  useUnsavedGuard(dirty);
-  const dismiss = async () => {
-    if (busy) return;
-    if (dirty && !(await confirmDiscard('This contact has not been saved.'))) return;
-    onClose();
-  };
   const ready = Boolean(draft.fullName.trim() && draft.companyName.trim());
   const relationships = RELATIONSHIP_OPTIONS.some(([value]) => value === initial.relationship)
     ? RELATIONSHIP_OPTIONS
@@ -159,18 +151,13 @@ export function ContactSheet({
           : 'Someone who can refer you or tell you about the team'
       }
       icon={contact ? PencilIcon : UserPlusIcon}
-      onClose={() => void dismiss()}
+      onClose={onClose}
+      dirty={dirty}
+      discardBody="This contact has not been saved."
+      busy={busy}
       footer={
         <>
-          <Button
-            type="button"
-            size="sm"
-            variant="quiet"
-            disabled={busy}
-            onClick={() => void dismiss()}
-          >
-            Cancel
-          </Button>
+          <SideSheetCancel />
           <Button
             type="submit"
             form={formId}

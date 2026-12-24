@@ -31,6 +31,7 @@ import {
   clampResumeFontScale,
 } from './resumeCanvasConfig';
 import { availableResumeTemplates, resolveTemplate } from '../ResumeTemplate';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export type ResumeInspectorTab = 'design' | 'sections' | 'review';
 
@@ -110,7 +111,7 @@ function SectionTitleEditor({
   );
 }
 
-function SegmentedControl<T extends string>({
+function DesignChoice<T extends string>({
   label,
   value,
   options,
@@ -124,19 +125,14 @@ function SegmentedControl<T extends string>({
   return (
     <div className="resume-inspector__field">
       <span>{label}</span>
-      <div className="resume-inspector__segments" role="group" aria-label={label}>
-        {options.map((option) => (
-          <button
-            tabIndex={0}
-            key={option.value}
-            type="button"
-            aria-pressed={value === option.value}
-            onClick={() => onChange(option.value)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <JobsSegmented
+        label={label}
+        size="sm"
+        fill
+        value={value}
+        options={options.map((option) => ({ id: option.value, label: option.label }))}
+        onChange={onChange}
+      />
     </div>
   );
 }
@@ -299,7 +295,7 @@ export function ResumeCanvasInspector({
                           {tpl.label}
                           {isSelected && <CheckIcon className="h-3.5 w-3.5 text-ink2" />}
                         </span>
-                        <small className="mt-0.5 text-[11px] leading-tight text-ink3">
+                        <small className="mt-0.5 text-[12px] leading-tight text-ink3">
                           {tpl.blurb}
                         </small>
                       </button>
@@ -388,31 +384,31 @@ export function ResumeCanvasInspector({
                 onCommit={(fontScale) => onPresentationChange({ fontScale })}
               />
 
-              <SegmentedControl
+              <DesignChoice
                 label="Line height"
                 value={presentation.lineHeight ?? DEFAULT_RESUME_PRESENTATION.lineHeight}
                 options={RESUME_LINE_HEIGHT_OPTIONS}
                 onChange={(lineHeight) => onPresentationChange({ lineHeight })}
               />
-              <SegmentedControl
+              <DesignChoice
                 label="Page margins"
                 value={presentation.pageMargin ?? DEFAULT_RESUME_PRESENTATION.pageMargin}
                 options={RESUME_MARGIN_OPTIONS}
                 onChange={(pageMargin) => onPresentationChange({ pageMargin })}
               />
-              <SegmentedControl
+              <DesignChoice
                 label="Section spacing"
                 value={presentation.sectionSpacing ?? DEFAULT_RESUME_PRESENTATION.sectionSpacing}
                 options={RESUME_SECTION_SPACING_OPTIONS}
                 onChange={(sectionSpacing) => onPresentationChange({ sectionSpacing })}
               />
-              <SegmentedControl
+              <DesignChoice
                 label="Heading style"
                 value={presentation.headingStyle ?? DEFAULT_RESUME_PRESENTATION.headingStyle}
                 options={RESUME_HEADING_STYLE_OPTIONS}
                 onChange={(headingStyle) => onPresentationChange({ headingStyle })}
               />
-              <SegmentedControl
+              <DesignChoice
                 label="Skill layout"
                 value={presentation.skillLayout ?? DEFAULT_RESUME_PRESENTATION.skillLayout}
                 options={RESUME_SKILL_LAYOUT_OPTIONS}

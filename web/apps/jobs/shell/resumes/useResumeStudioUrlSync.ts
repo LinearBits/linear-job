@@ -30,7 +30,11 @@ export type UseResumeStudioUrlSyncArgs = {
    * Forward, a link). Returning false keeps the editor and its unsaved changes;
    * the caller is then responsible for putting the URL back.
    */
-  confirmLeave?: (target: { view: ResumeStudioView; resumeId: string | null }) => boolean;
+  confirmLeave?: (target: {
+    view: ResumeStudioView;
+    resumeId: string | null;
+    search: URLSearchParams;
+  }) => boolean;
 };
 
 /** Keep library / matches / directory / editor in sync with URL search params. */
@@ -55,7 +59,7 @@ export function useResumeStudioUrlSync({
     const urlView = viewFromSearch(searchParams);
     const resumeId = resumeIdFromSearch(searchParams);
 
-    if (confirmLeave && !confirmLeave({ view: urlView, resumeId })) return;
+    if (confirmLeave && !confirmLeave({ view: urlView, resumeId, search: searchParams })) return;
 
     if (urlView === 'directory') {
       setActiveResume(null);

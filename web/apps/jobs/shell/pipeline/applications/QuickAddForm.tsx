@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import {
   companyFromUrl,
   linearBitsJobId,
@@ -17,7 +18,6 @@ import { AlreadyTracked, alreadyTrackedText } from './AlreadyTracked';
 import { createManualApplication, type TrackedJob } from './manualApplicationsApi';
 import {
   EMPTY_MANUAL_LEAD,
-  EntryModeToggle,
   FIELD,
   LABEL,
   ManualLeadFields,
@@ -330,12 +330,19 @@ export function QuickAddDialog({
       />
     ) : null;
 
+  const typed =
+    [link, title, company, location, description].some((text) => text.trim()) ||
+    lead !== EMPTY_MANUAL_LEAD;
+
   return (
     <PipelineDialog
       title="Add application"
       description="Paste a posting link from LinearBits or any careers site."
       icon={PlusIcon}
       onClose={onClose}
+      dirty={typed && !tracked}
+      discardBody="This application has not been added."
+      busy={busy}
     >
       <form
         onChange={() => setTracked(null)}
@@ -347,8 +354,14 @@ export function QuickAddDialog({
       >
         <div className="jobs-dialog__body grid gap-3">
           {signedIn ? (
-            <EntryModeToggle
+            <JobsSegmented
+              label="How to add application"
+              fill
               value={entryMode}
+              options={[
+                { id: 'link', label: 'From job link' },
+                { id: 'manual', label: 'Manual / recruiter lead' },
+              ]}
               onChange={(next) => {
                 if (next === 'manual' && mode === 'ai_apply') setMode('saved');
                 setEntryMode(next);
@@ -484,9 +497,7 @@ export function QuickAddDialog({
           </p>
         ) : null}
         <div className="jobs-dialog__foot">
-          <Button variant="quiet" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
+          <PipelineDialogCancel />
           <Button
             type="submit"
             variant="primary"

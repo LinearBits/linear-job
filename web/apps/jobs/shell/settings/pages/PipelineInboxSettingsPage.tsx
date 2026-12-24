@@ -10,6 +10,7 @@ import {
   WorkflowIcon,
 } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -36,7 +37,6 @@ import {
   ReadOnlyNote,
   SettingsPanel,
   SettingsSaveBar,
-  SettingsSegments,
   type RelatedSettingsLink,
   type SectionJumpLink,
 } from '../SettingsPrimitives';
@@ -44,7 +44,7 @@ import { useJobsSettingsDraftGuard, useJobsSettingsEnvironment } from '../settin
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '../settingsPaths';
 
 const UNDO_OPTIONS = UNDO_SECONDS_CHOICES.map((seconds) => ({
-  value: String(seconds),
+  id: String(seconds),
   label: seconds === 0 ? 'Off' : `${seconds}s`,
 }));
 
@@ -147,7 +147,7 @@ function InboxSignatureAndSendSection({
               this browser.
             </p>
           </div>
-          <SettingsSegments
+          <JobsSegmented
             label="Undo send"
             options={UNDO_OPTIONS}
             value={undoSeconds}

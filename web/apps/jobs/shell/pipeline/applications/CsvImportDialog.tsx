@@ -15,7 +15,7 @@ import {
   useDailyJobLimit,
 } from '@jobs/platform/api/dailyJobLimitSignal';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import type { ApplicationUrlInput } from './applicationsByUrlApi';
 import { CSV_IMPORT_LIMIT } from './trackerCsvImport';
 import {
@@ -280,6 +280,8 @@ export function CsvImportDialog({
       description="Add many roles at once from a .csv or Excel (.xlsx) workbook, or paste the rows below. Supports URL, Title, Company, Status, Applied date, Follow-up date, Next action, Priority, Rate, Source, and Notes."
       icon={FileUpIcon}
       onClose={running ? stop : done ? finish : onClose}
+      dirty={!outcomes && text.trim() !== ''}
+      discardBody="These rows have not been imported yet."
       className="max-w-2xl"
     >
       <div className="jobs-dialog__body grid max-h-[min(70dvh,40rem)] gap-3 overflow-y-auto">
@@ -434,9 +436,7 @@ export function CsvImportDialog({
           </Button>
         ) : (
           <>
-            <Button variant="quiet" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
+            <PipelineDialogCancel />
             <Button
               variant="primary"
               size="sm"

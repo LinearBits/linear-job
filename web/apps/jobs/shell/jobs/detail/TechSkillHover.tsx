@@ -29,6 +29,7 @@ import {
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
+import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
 import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
@@ -128,7 +129,7 @@ export function TechSkillHoverBody({
                     setPivotedKey(null);
                     setActiveTab('overview');
                   }}
-                  className="text-[11px] font-semibold text-accent hover:underline ml-auto"
+                  className="text-[12px] font-semibold text-accent hover:underline ml-auto"
                 >
                   ← Back to {skillLabel(skillKey)}
                 </button>
@@ -153,9 +154,14 @@ export function TechSkillHoverBody({
 
       {/* Micro-tabs when rich encyclopedia data is present */}
       {entry && (hasSignalsTab || hasInterviewTab || hasCheatSheetTab) ? (
-        <div className="tech-skill-hover__tabs" role="tablist" aria-label="Skill insights">
+        <div
+          className="tech-skill-hover__tabs"
+          role="tablist"
+          aria-label="Skill insights"
+          onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
+        >
           <button
-            tabIndex={0}
+            tabIndex={activeTab === 'overview' ? 0 : -1}
             type="button"
             role="tab"
             aria-selected={activeTab === 'overview'}
@@ -170,7 +176,7 @@ export function TechSkillHoverBody({
           </button>
           {hasSignalsTab ? (
             <button
-              tabIndex={0}
+              tabIndex={activeTab === 'signals' ? 0 : -1}
               type="button"
               role="tab"
               aria-selected={activeTab === 'signals'}
@@ -186,7 +192,7 @@ export function TechSkillHoverBody({
           ) : null}
           {hasInterviewTab ? (
             <button
-              tabIndex={0}
+              tabIndex={activeTab === 'interview' ? 0 : -1}
               type="button"
               role="tab"
               aria-selected={activeTab === 'interview'}
@@ -202,7 +208,7 @@ export function TechSkillHoverBody({
           ) : null}
           {hasCheatSheetTab ? (
             <button
-              tabIndex={0}
+              tabIndex={activeTab === 'cheatsheet' ? 0 : -1}
               type="button"
               role="tab"
               aria-selected={activeTab === 'cheatsheet'}
@@ -227,7 +233,7 @@ export function TechSkillHoverBody({
           {whenToUse.length > 0 ? (
             <div className="tech-skill-hover__section">
               <span className="tech-skill-hover__know-label">When to use</span>
-              <ul className="space-y-1 text-[11px] text-ink2">
+              <ul className="space-y-1 text-[12px] text-ink2">
                 {whenToUse.map((item) => (
                   <li key={item} className="flex items-start gap-1.5">
                     <CheckCircle2Icon className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
@@ -298,8 +304,8 @@ export function TechSkillHoverBody({
           <div className="divide-y divide-edge/60">
             {cheatSheet.map((cs) => (
               <div key={cs.term} className="py-1.5 first:pt-0 last:pb-0">
-                <code className="font-mono text-[11px] font-semibold text-ink">{cs.term}</code>
-                <div className="mt-0.5 text-[11px] text-ink2">{cs.meaning}</div>
+                <code className="font-mono text-[12px] font-semibold text-ink">{cs.term}</code>
+                <div className="mt-0.5 text-[12px] text-ink2">{cs.meaning}</div>
               </div>
             ))}
           </div>
@@ -310,7 +316,7 @@ export function TechSkillHoverBody({
       {(onAddSkill && !inResume) || (encyclopediaOn && techHref && practiceHref) ? (
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-edge/60">
           {encyclopediaOn && techHref && practiceHref ? (
-            <div className="flex items-center gap-2.5 text-[11px]">
+            <div className="flex items-center gap-2.5 text-[12px]">
               <a
                 href={techHref}
                 onClick={(e) => openLearnRoute(e, techHref)}
@@ -336,7 +342,7 @@ export function TechSkillHoverBody({
               tabIndex={0}
               type="button"
               onClick={() => onAddSkill(label)}
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[11px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[12px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink"
             >
               <PlusIcon className="h-3 w-3" aria-hidden />
               Add to Résumé

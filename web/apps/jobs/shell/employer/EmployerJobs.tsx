@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import {
   EmployerApiError,
@@ -172,16 +173,7 @@ export function EmployerJobs({
 
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  useEffect(() => {
-    if (!editor || !dirty) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      // Legacy browsers only surface the prompt when returnValue is also set.
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [dirty, editor]);
+  useUnsavedGuard(Boolean(editor && dirty));
 
   useEffect(() => {
     setPage(0);

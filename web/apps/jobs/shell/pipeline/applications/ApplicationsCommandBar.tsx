@@ -11,6 +11,8 @@ import {
   KanbanIcon,
   PackagePlusIcon,
   PlusIcon,
+  RefreshCwIcon,
+  Settings2Icon,
   SheetIcon,
   Table2Icon,
 } from 'lucide-react';
@@ -35,6 +37,7 @@ import {
   MoreMenu,
 } from '@jobs/shell/hub/shared/JobsCondense';
 import type { stageCounts } from './PipelineBoard';
+import { preloadPipelineRules } from './PipelineRulesMenu';
 import { downloadTrackerCsv } from './trackerCsv';
 import { pipelineSummary } from './useApplicationsPageNavigation';
 
@@ -86,6 +89,8 @@ export function ApplicationsCommandBar({
   onOpenNewKit,
   onOpenFollowUps,
   onOpenVelocity,
+  onOpenRules,
+  onRefresh,
   onOpenWeeklyReport,
   onOpenWorkSearchExport,
 }: {
@@ -114,6 +119,8 @@ export function ApplicationsCommandBar({
   onOpenNewKit: () => void;
   onOpenFollowUps: () => void;
   onOpenVelocity: () => void;
+  onOpenRules: () => void;
+  onRefresh: () => void;
   onOpenWeeklyReport: () => void;
   onOpenWorkSearchExport: () => void;
 }) {
@@ -309,6 +316,36 @@ export function ApplicationsCommandBar({
                             onClick={onOpenWorkSearchExport}
                           />
                         </>
+                      ) : null}
+                    </>
+                  ) : null}
+                  {!empty || (signedIn && canWrite && !privateHidden) ? (
+                    <>
+                      <MenuLabel>Tracker</MenuLabel>
+                      {!empty ? (
+                        <MenuItem
+                          icon={RefreshCwIcon}
+                          label="Refresh applications"
+                          hint="Load the latest stages and mail"
+                          close={close}
+                          onClick={onRefresh}
+                        />
+                      ) : null}
+                      {signedIn && canWrite && !privateHidden ? (
+                        <span
+                          className="contents"
+                          onPointerOver={preloadPipelineRules}
+                          onFocus={preloadPipelineRules}
+                        >
+                          <MenuItem
+                            icon={Settings2Icon}
+                            label="Pipeline rules…"
+                            hint="Close applications that go quiet"
+                            opensDialog
+                            close={close}
+                            onClick={onOpenRules}
+                          />
+                        </span>
                       ) : null}
                     </>
                   ) : null}

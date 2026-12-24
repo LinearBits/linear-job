@@ -516,7 +516,8 @@ describe('ApplicationsPage', () => {
     api.platformFetchResult.mockImplementationOnce(
       () => new Promise((done) => (resolveStale = done)),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh applications/ }));
     await waitFor(() => expect(api.platformFetchResult).toHaveBeenCalledTimes(2));
 
     api.updateApplication.mockResolvedValue({ ok: true, data: app('a', 'offer') });
@@ -544,7 +545,8 @@ describe('ApplicationsPage', () => {
     await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
     let resolve: (value: unknown) => void = () => {};
     api.platformFetchResult.mockImplementationOnce(() => new Promise((done) => (resolve = done)));
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh applications' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Refresh applications/ }));
     // No page-wide skeleton: the rows and the command row stay while the read runs.
     expect(screen.getByRole('button', { name: /^Role a at Acme, Saved/ })).toBeTruthy();
     expect(screen.queryByRole('status', { name: 'Loading applications' })).toBeNull();
@@ -1016,6 +1018,19 @@ describe('ApplicationsPage', () => {
     expect(screen.queryByRole('button', { name: 'Load more applications' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh tracker' }));
     expect(await screen.findByRole('button', { name: /^Role b at Acme, Saved/ })).toBeTruthy();
+  });
+
+  it('keeps refresh and the pipeline rules in the More menu, not on the filter row', async () => {
+    serve([app('a', 'saved')]);
+    renderPage();
+    await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
+    expect(screen.queryByRole('button', { name: 'Refresh applications' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Rules' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('dialog', { name: 'More' });
+    expect(within(menu).getByRole('button', { name: /^Refresh applications/ })).toBeTruthy();
+    fireEvent.click(within(menu).getByRole('button', { name: /^Pipeline rules/ }));
+    expect(await screen.findByRole('dialog', { name: 'Pipeline rules' })).toBeTruthy();
   });
 
   it('opens the follow-up queue even without regular applications and follows URL changes', async () => {

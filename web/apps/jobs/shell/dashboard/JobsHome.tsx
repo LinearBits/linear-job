@@ -25,7 +25,7 @@ import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useInboxUnread } from '@jobs/shell/pipeline';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
   countedSetupSteps,
   getSetupStatus,
@@ -48,7 +48,7 @@ import {
 import { HomeCompanion } from './HomeCompanion';
 import { HomeFollowUps } from './HomeFollowUps';
 import { HomePipeline } from './HomePipeline';
-import { HomeCustomizeMenu, useHomeLayout, type HomeCardId } from './HomeCustomize';
+import { HomeCustomizePanel, useHomeLayout, type HomeCardId } from './HomeCustomize';
 import {
   nextActions,
   resumeReadiness,
@@ -233,6 +233,9 @@ function JobsHomeContent() {
     dismissedSet.has(action.id),
   ).length;
   const layout = useHomeLayout();
+  const hiddenCards = layout.hidden.size;
+  // Says what the Home cards list changed; it outlives the menu that holds the list.
+  const [cardsAnnouncement, setCardsAnnouncement] = useState('');
   const settling = [pipeline, interviews].some((tile) => tile.status === 'loading');
   const stale = [followUps, pipeline, interviews, resume, activity].some(
     (tile) => tile.status === 'ready' && tile.stale,
@@ -292,8 +295,16 @@ function JobsHomeContent() {
               onRestore={restoreDismissedActions}
             />
           </span>
-          <HomeCustomizeMenu layout={layout} />
-          <MoreMenu iconOnly label="More Home actions" hue="sky">
+          <MoreMenu
+            iconOnly
+            label={
+              hiddenCards > 0
+                ? `More Home actions, ${hiddenCards} ${hiddenCards === 1 ? 'card' : 'cards'} hidden`
+                : 'More Home actions'
+            }
+            hue="sky"
+            width={300}
+          >
             {(close) => (
               <>
                 <MenuItem
@@ -313,9 +324,16 @@ function JobsHomeContent() {
                   to={`${JOBS_PATHS.settings}#ai-keys`}
                   close={close}
                 />
+                <MenuLabel>
+                  {hiddenCards > 0 ? `Home cards · ${hiddenCards} hidden` : 'Home cards'}
+                </MenuLabel>
+                <HomeCustomizePanel layout={layout} onAnnounce={setCardsAnnouncement} />
               </>
             )}
           </MoreMenu>
+          <span role="status" className="sr-only">
+            {cardsAnnouncement}
+          </span>
           <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
             <PlusIcon className="size-3.5" aria-hidden />
             Add a job

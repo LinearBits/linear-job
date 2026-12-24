@@ -4,6 +4,7 @@ import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsA
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { ApplicationDetailNav } from './ApplicationDetail';
 import { ApplicationDetailPanel } from './ApplicationDetailPanel';
+import { PipelineRulesDialog } from './PipelineRulesMenu';
 import type { PipelineApplications } from './pipelineTypes';
 
 const QuickAddDialog = lazy(() =>
@@ -43,6 +44,7 @@ export function ApplicationsDialogs({
   importing,
   exporting,
   velocityOpen,
+  rulesOpen,
   followUpsOpen,
   weeklyReportOpen,
   tabImportDialog,
@@ -57,6 +59,7 @@ export function ApplicationsDialogs({
   onCloseImporting,
   onCloseExporting,
   onCloseVelocity,
+  onCloseRules,
   onCloseFollowUps,
   onCloseWeeklyReport,
   onOpenApplication,
@@ -74,6 +77,7 @@ export function ApplicationsDialogs({
   importing: boolean;
   exporting: boolean;
   velocityOpen: boolean;
+  rulesOpen: boolean;
   followUpsOpen: boolean;
   weeklyReportOpen: boolean;
   tabImportDialog: ReactNode;
@@ -88,6 +92,7 @@ export function ApplicationsDialogs({
   onCloseImporting: () => void;
   onCloseExporting: () => void;
   onCloseVelocity: () => void;
+  onCloseRules: () => void;
   onCloseFollowUps: () => void;
   onCloseWeeklyReport: () => void;
   onOpenApplication: (id: string) => void;
@@ -174,6 +179,10 @@ export function ApplicationsDialogs({
         <Suspense fallback={null}>
           <PipelineVelocityDialog open={velocityOpen} onClose={onCloseVelocity} />
         </Suspense>
+      ) : null}
+
+      {rulesOpen && signedIn && canWrite && !privateHidden ? (
+        <PipelineRulesDialog onClose={onCloseRules} />
       ) : null}
 
       {followUpsOpen && signedIn && !privateHidden ? (

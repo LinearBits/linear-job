@@ -652,8 +652,8 @@ omitted key leaves the displayed record intact.
 
 Pipeline lifecycle rules (`backend/jobs/pipeline_lifecycle.go`) default to closing Applied entries
 as **No response** after 60 days of silence, checked hourly in bounded, row-locked batches. The
-signed-in owner can disable this or choose 14–365 days in Settings → Pipeline rules or through the
-Tracker’s Rules control. Applied needs a known application date. Interviewing closes after half that
+signed-in owner can disable this or choose 14–365 days in Settings → Pipeline rules or through
+Applications › More › Pipeline rules. Applied needs a known application date. Interviewing closes after half that
 window (at least 14 days, so 30 by default), counted from its last stage move, meaningful mail or
 interview slot; a recruiter reply reopens it to Interviewing, not Applied. Silence never reads
 `updated_at`: note edits, drafts, catalog matches and automatic acknowledgements do not reset it.
@@ -914,9 +914,16 @@ use plain rows or compact cards with the company logo and no artwork.
 ### Home and data freshness
 
 Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
-always show, so Customize lists only the cards below them. Home tiles load independently, so one
-slow read does not hold the tracker or interviews. The Needs attention menu shows time-sensitive
-work other than follow-ups, which have their own card; setup actions live in the cards below.
+always show, so the Home cards list (in the ⋯ menu, with the weekly report and AI providers) holds
+only the cards below them. Home's toolbar is the setup chip until setup is done, the Needs attention
+menu, ⋯ and **Add a job**. Home tiles load independently, so one slow read does not hold the tracker
+or interviews. The Needs attention menu shows time-sensitive work other than follow-ups, which have
+their own card; setup actions live in the cards below.
+
+A page toolbar holds what the member does on most visits: the view switch, the filters and one
+primary action. Upkeep goes in the page's **More** menu. On Applications that is imports, exports,
+insights, **Refresh applications** and **Pipeline rules** (a dialog that asks before closing with
+unsaved edits); the filter row keeps search, Filters, signals and the reply rate.
 
 Home refreshes its clock every minute while visible and again on tab return, so a passed interview
 and its preparation action leave the current view without requiring a separate data refresh. While

@@ -157,9 +157,9 @@ async function openNeedsAttention(name: RegExp = /^Needs attention: \d+ items?$/
   return screen.getByRole('dialog', { name: 'Needs attention' });
 }
 
-/** Opens the Customize dropdown and returns its card list. */
+/** Opens Home's More menu and returns its card list. */
 function openCustomize() {
-  fireEvent.click(screen.getByRole('button', { name: /^Customize Home/ }));
+  fireEvent.click(screen.getByRole('button', { name: /^More Home actions/ }));
   return screen.getByRole('list', { name: 'Home cards' });
 }
 
@@ -486,7 +486,7 @@ describe('JobsHome', () => {
   it('keeps a visitor’s Home quiet until a role is saved on the device', async () => {
     auth.isAnonymous = true;
     const view = renderHome();
-    // One sign-in card; no counters, no Customize, no empty cards.
+    // One sign-in card; no counters, no More menu, no empty cards.
     const card = screen.getByRole('region', { name: 'Track jobs across devices' });
     expect(screen.getByRole('link', { name: 'My watchlist' }).getAttribute('href')).toBe(
       '/jobs/search?watchlist=1',
@@ -494,7 +494,7 @@ describe('JobsHome', () => {
     fireEvent.click(within(card).getByRole('button', { name: /Sign in/ }));
     expect(openAuthDialog).toHaveBeenCalledWith({ source: 'jobs-home-hero' });
     expect(screen.queryByRole('group', { name: 'Job search summary' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Customize Home/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^More Home actions/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Company watchlist' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Pipeline' })).toBeNull();
     view.unmount();
@@ -623,7 +623,7 @@ describe('JobsHome', () => {
     expect(within(next).getAllByRole('link')).toHaveLength(2);
   });
 
-  it('hides, reorders, and resets Home cards from Customize, and remembers it', async () => {
+  it('hides, reorders, and resets Home cards from the More menu, and remembers it', async () => {
     const view = renderHome();
     const cardOrder = () =>
       screen
@@ -637,7 +637,7 @@ describe('JobsHome', () => {
     let list = openCustomize();
     fireEvent.click(within(list).getByRole('checkbox', { name: /Upcoming interviews/ }));
     expect(screen.queryByRole('region', { name: 'Upcoming interviews' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Customize Home, 1 card hidden' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'More Home actions, 1 card hidden' })).toBeTruthy();
     fireEvent.click(within(list).getByRole('button', { name: 'Move Inbox up' }));
     expect(cardOrder()).toEqual(['home-resume', 'home-outreach', 'home-alerts']);
     // The list follows the new order; the first card cannot move up.
@@ -808,7 +808,7 @@ describe('JobsHome', () => {
     expect(within(pipeline).queryByRole('button', { name: 'Increase weekly goal' })).toBeNull();
   });
 
-  it('announces where Customize moved a card', () => {
+  it('announces where the Home cards list moved a card', () => {
     renderHome();
     const list = openCustomize();
     fireEvent.click(within(list).getByRole('button', { name: 'Move Upcoming interviews down' }));

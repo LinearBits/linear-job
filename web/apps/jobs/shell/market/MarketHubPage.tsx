@@ -24,21 +24,21 @@ type LabView = 'calculator' | 'benchmarks' | 'offers';
 const VIEWS: readonly (JobsSegment<LabView> & { to: string })[] = [
   {
     id: 'calculator',
-    label: 'Offer Calculator',
+    label: 'Offer calculator',
     icon: CalculatorIcon,
     hue: 'sky',
     to: JOBS_PATHS.market,
   },
   {
     id: 'benchmarks',
-    label: 'Reference Bands',
+    label: 'Pay bands',
     icon: BanknoteIcon,
     hue: 'emerald',
     to: JOBS_PATHS.salaries,
   },
   {
     id: 'offers',
-    label: 'Compare Offers',
+    label: 'Compare offers',
     icon: ScaleIcon,
     hue: 'violet',
     to: `${JOBS_PATHS.market}?view=offers`,

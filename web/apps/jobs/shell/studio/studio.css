@@ -613,24 +613,7 @@
   color: var(--jh-ink);
 }
 
-/* Tools: the role search, Jump, credits, the bell and the ⚙ menu. */
-.jobs-app .jobs-topbar-role {
-  display: inline-flex;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.jobs-app .jobs-topbar-role > .jobs-filter-pill {
-  max-width: 10rem;
-  height: var(--studio-control-h, 2rem);
-  color: var(--text-2);
-}
-
-.jobs-app .jobs-topbar-jump > span,
-.jobs-app .jobs-topbar-jump > kbd {
-  display: none;
-}
-
+/* Tools: credits, the bell and the ⚙ menu. */
 .jobs-app .jobs-topbar-credits {
   display: inline-flex;
   flex-shrink: 0;
@@ -662,46 +645,18 @@
 }
 
 /* Compact the tools before sacrificing the navigation labels. */
-@container jobs-topbar (min-width: 64rem) {
-  .jobs-app .jobs-topbar-jump {
-    width: auto;
-    padding-inline: 0.5rem;
-    background: var(--surface);
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-  .jobs-app .jobs-topbar-jump:hover {
-    background: var(--jobs-muted-fill);
-  }
-  .jobs-app .jobs-topbar-jump > span,
-  .jobs-app .jobs-topbar-jump > kbd {
-    display: inline-flex;
-  }
-}
 @container jobs-topbar (max-width: 70rem) {
-  .jobs-app .jobs-topbar-role > .jobs-filter-pill {
-    justify-content: center;
-    width: 2rem;
-    padding: 0;
-  }
-  .jobs-app .jobs-topbar-role > .jobs-filter-pill > span,
-  .jobs-app .jobs-topbar-role > .jobs-filter-pill > svg:last-child,
   .jobs-app .jobs-topbar-credits .jobs-credits-btn__unit {
     display: none;
   }
 }
 @container jobs-topbar (max-width: 39rem) {
-  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-role {
-    display: none;
-  }
   .jobs-app .jobs-topbar-credits > button {
     gap: 0.25rem;
     padding-inline: 0.4375rem;
   }
 }
 @container jobs-topbar (max-width: 29rem) {
-  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-jump {
-    display: none;
-  }
   .jobs-app .jobs-topbar-row {
     gap: 0;
   }
@@ -842,8 +797,7 @@
     }
   }
   .jobs-app .jobs-workspace .jobs-filter-pill,
-  .jobs-app .jobs-topbar-credits > button,
-  .jobs-app .jobs-topbar-role > .jobs-filter-pill {
+  .jobs-app .jobs-topbar-credits > button {
     min-height: var(--studio-target-h, 2.75rem);
     min-width: var(--studio-target-h, 2.75rem);
   }

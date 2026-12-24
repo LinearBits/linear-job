@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { onBackForward } from '@/lib/navigation/backForwardGate';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
@@ -172,7 +172,8 @@ export function useUnsavedNavigationGuard(): void {
   navigateRef.current = navigate;
   const location = useLocation();
   const lastIndex = useRef<number | null>(null);
-  useEffect(() => {
+  // With the page change itself, so a Back pressed right after it is still asked about.
+  useLayoutEffect(() => {
     lastIndex.current = historyIndex();
     // The way out that was agreed to has been taken.
     getState(runtime).exitGrantedAt = 0;

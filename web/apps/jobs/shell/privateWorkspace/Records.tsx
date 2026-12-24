@@ -266,7 +266,7 @@ function RecordsBrowser({
         event.metaKey ||
         event.ctrlKey ||
         event.altKey ||
-        document.querySelector('[role="dialog"], dialog[open]') ||
+        document.querySelector('[role="dialog"], [aria-modal="true"], dialog[open]') ||
         (event.target instanceof Element &&
           event.target.closest('input,textarea,select,[contenteditable]'))
       )

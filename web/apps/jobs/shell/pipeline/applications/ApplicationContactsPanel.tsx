@@ -60,10 +60,11 @@ export function ApplicationContactsPanel({
   const contactEdited =
     fullName !== (saved?.fullName ?? '') ||
     role !== (saved?.role ?? '') ||
-    email !== (saved?.email ?? '');
+    email !== (saved?.email ?? '') ||
+    relationship !== (saved?.relationship ?? 'recruiter');
   useUnsavedGuard(
     ((showAdd || Boolean(editingId)) && contactEdited) ||
-      Boolean(followUpContact && summary.trim()),
+      Boolean(followUpContact && (summary.trim() || followUpAt)),
   );
 
   const load = useCallback(async () => {

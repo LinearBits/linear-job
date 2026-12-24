@@ -1259,6 +1259,8 @@ describe('JobDetailDrawer kit builder picker', () => {
 });
 
 describe('JobDetailDrawer result browsing', () => {
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockFetchJob.mockImplementation(async (id: string) => ({
@@ -1340,11 +1342,11 @@ describe('JobDetailDrawer result browsing', () => {
     expect(props.onStep).toHaveBeenCalledWith(-1);
   });
 
-  it('leaves keys to a dialog stacked on top of it', async () => {
+  it.each(['dialog', 'alertdialog'])('leaves keys to a %s stacked on top of it', async (role) => {
     const props = renderBrowsing();
     await screen.findByRole('dialog', { name: 'j1 role' });
     const stacked = document.createElement('div');
-    stacked.setAttribute('role', 'dialog');
+    stacked.setAttribute('role', role);
     stacked.setAttribute('aria-modal', 'true');
     document.body.append(stacked);
     try {
@@ -1368,6 +1370,75 @@ describe('JobDetailDrawer result browsing', () => {
     fireEvent.keyDown(window, { key: 'h' });
     expect(props.onNotInterested).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ['Escape', () => fireEvent.keyDown(window, { key: 'Escape' }), 'onClose'],
+    ['the backdrop', () => fireEvent.click(button('Close details')), 'onClose'],
+    ['Close', () => fireEvent.click(button('Close')), 'onClose'],
+    ['Previous role', () => fireEvent.click(button('Previous role')), 'onStep'],
+    ['Next role', () => fireEvent.click(button('Next role')), 'onStep'],
+    ['the right arrow', () => fireEvent.keyDown(window, { key: 'ArrowRight' }), 'onStep'],
+    ['k', () => fireEvent.keyDown(window, { key: 'k' }), 'onStep'],
+    ['h', () => fireEvent.keyDown(window, { key: 'h' }), 'onNotInterested'],
+    [
+      'Not interested',
+      () => {
+        fireEvent.click(button('More actions'));
+        fireEvent.click(button(/^Not interested/));
+      },
+      'onNotInterested',
+    ],
+    [
+      'Practice interview',
+      () => {
+        fireEvent.click(button('More actions'));
+        fireEvent.click(button(/^Practice interview/));
+      },
+      'onPrepareInterview',
+    ],
+  ] as const)(
+    'asks once before %s drops answers that were not sent',
+    async (_name, leave, handler) => {
+      mockFetchJob.mockResolvedValue({
+        ok: true,
+        job: {
+          ...job('j1', 'j1 role'),
+          applicationChannel: 'internal',
+          description: 'Build reliable products.',
+          contentHash: 'hash',
+          screeningQuestions: [
+            { id: 'why', question: 'Why this role?', type: 'text', required: true },
+          ],
+          events: [],
+        },
+      });
+      const confirm = vi.fn(() => false);
+      vi.stubGlobal('confirm', confirm);
+      try {
+        const props = renderBrowsing({ application: application() });
+        const field = await screen.findByLabelText('Why this role?');
+
+        fireEvent.change(field, { target: { value: 'I like the work' } });
+        leave();
+        await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+        await act(async () => {});
+        expect(props[handler]).not.toHaveBeenCalled();
+        expect((field as HTMLInputElement).value).toBe('I like the work');
+
+        confirm.mockReturnValue(true);
+        leave();
+        await waitFor(() => expect(props[handler]).toHaveBeenCalledTimes(1));
+        expect(confirm).toHaveBeenCalledTimes(2);
+
+        fireEvent.change(field, { target: { value: '' } });
+        leave();
+        await waitFor(() => expect(props[handler]).toHaveBeenCalledTimes(2));
+        expect(confirm).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('saves the role with s when it is not in the tracker yet', async () => {
     const props = renderBrowsing();

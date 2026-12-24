@@ -263,46 +263,43 @@ function AIApplyWorkspace() {
 
   const simulatorCandidates = useMemo(() => simulatorCandidatesFrom(activityRuns), [activityRuns]);
 
-  const handleSelectRun = useCallback(
-    (run: AIApplyRun) => {
+  const shownRunId = (tab === 'activity' ? selectedActivityRun : selectedQueueRun)?.id;
+
+  /** Asks first when the change would take unsaved edits off the screen. */
+  const openView = useCallback(
+    (
+      nextTab: AIApplyTab,
+      {
+        stage: nextStage = stage,
+        runId,
+        then,
+      }: { stage?: CockpitStage; runId?: string | undefined; then?: (() => void) | undefined } = {},
+    ) => {
       const open = () => {
-        setSelectedRunId(run.id);
-        if (tabRef.current === 'activity' && !isDesktop) setMobileInspectorOpen(true);
+        setTab(nextTab);
+        setStage(nextStage);
+        if (runId) setSelectedRunId(runId);
+        then?.();
       };
-      if (run.id === selectedRunId) open();
+      const sameStage = tab !== 'apply' || nextStage === stage;
+      if (nextTab === tab && sameStage && (!runId || runId === shownRunId)) open();
       else leaveUnsaved(open);
     },
-    [isDesktop, selectedRunId],
+    [shownRunId, stage, tab],
   );
 
-  const focusNeedsUser = useCallback(() => {
-    setTab('apply');
-    setStage('inspector');
-    if (firstBlockerRun) {
-      setSelectedRunId(firstBlockerRun.id);
-    }
-  }, [firstBlockerRun]);
+  const handleSelectRun = useCallback(
+    (run: AIApplyRun) =>
+      openView(tab, {
+        stage: tab === 'apply' ? 'inspector' : stage,
+        runId: run.id,
+        then: () => setMobileInspectorOpen(tab === 'activity' && !isDesktop),
+      }),
+    [isDesktop, openView, stage, tab],
+  );
 
-  const chooseSaved = useCallback(() => {
-    const open = () => {
-      setTab('apply');
-      setStage('saved');
-      window.requestAnimationFrame(() => readySearchRef.current?.focus());
-    };
-    if (tabRef.current === 'apply') open();
-    else leaveUnsaved(open);
-  }, []);
-
-  const handleOpenAutomation = useCallback(() => {
-    const open = () => {
-      setTab('setup');
-      window.requestAnimationFrame(() =>
-        document.getElementById('automation')?.scrollIntoView({ block: 'start' }),
-      );
-    };
-    if (tabRef.current === 'setup') open();
-    else leaveUnsaved(open);
-  }, []);
+  const setApplyStage = (next: CockpitStage, then?: () => void) =>
+    openView('apply', { stage: next, then });
 
   const viewProof = useCallback((run: AIApplyRun) => setProofRunId(run.id), []);
 
@@ -331,7 +328,7 @@ function AIApplyWorkspace() {
               onAction={handleRunAction}
               onPrioritize={handlePrioritizeRun}
               onFocusTab={handleFocusRunTab}
-              onOpenSetup={() => setTab('setup')}
+              onOpenSetup={() => openView('setup')}
               onAccountsChanged={() => void load()}
               onViewProof={viewProof}
               onAllowConsents={handleAllowConsents}
@@ -363,15 +360,6 @@ function AIApplyWorkspace() {
   const mobileSheetRun = tab === 'activity' ? selectedActivityRun : null;
   const queuedCount = overview.counts.queued ?? 0;
 
-  const chooseTab = (next: AIApplyTab, then?: () => void) => {
-    const open = () => {
-      setTab(next);
-      then?.();
-    };
-    if (next === tab) open();
-    else leaveUnsaved(open);
-  };
-
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <AIApplyCommandHeader
@@ -391,15 +379,28 @@ function AIApplyWorkspace() {
         emailReviewHasMore={emailReviewHasMore}
         controlsOpen={controlsOpen}
         onToggleControls={() => setControlsOpen((v) => !v)}
-        onChooseTab={chooseTab}
-        onFocusNeedsUser={focusNeedsUser}
+        onChooseTab={(next, then) => openView(next, { then })}
+        onFocusNeedsUser={() =>
+          openView('apply', { stage: 'inspector', runId: firstBlockerRun?.id })
+        }
         onSetRunStatusFilter={setRunStatusFilter}
         onOpenPreflight={() => setPreflightOpen(true)}
         onOpenSimulator={setSimulatorTarget}
         onRefresh={() => void load()}
         onToggleBrowserRunner={handleToggleBrowserRunner}
-        onOpenAutomation={handleOpenAutomation}
-        onChooseSaved={chooseSaved}
+        onOpenAutomation={() =>
+          openView('setup', {
+            then: () =>
+              window.requestAnimationFrame(() =>
+                document.getElementById('automation')?.scrollIntoView({ block: 'start' }),
+              ),
+          })
+        }
+        onChooseSaved={() =>
+          setApplyStage('saved', () =>
+            window.requestAnimationFrame(() => readySearchRef.current?.focus()),
+          )
+        }
       />
 
       {flash ? (
@@ -449,7 +450,7 @@ function AIApplyWorkspace() {
           emailReviewMoreError={emailReviewMoreError}
           emailReviewLoading={emailReviewLoading}
           emailReviewLoadingMore={emailReviewLoadingMore}
-          onSetStage={setStage}
+          onSetStage={setApplyStage}
           onCloseControlsDrawer={() => setControlsOpen(false)}
           onUpdateSettings={updateSettings}
           onToggleBrowserRunner={handleToggleBrowserRunner}
@@ -460,8 +461,8 @@ function AIApplyWorkspace() {
             })
           }
           onOpenPreflight={() => setPreflightOpen(true)}
-          onOpenSetup={() => setTab('setup')}
-          onOpenActivity={() => setTab('activity')}
+          onOpenSetup={() => openView('setup')}
+          onOpenActivity={() => openView('activity')}
           onSetRunStatusFilter={setRunStatusFilter}
           onSelectRun={handleSelectRun}
           onViewProof={viewProof}
@@ -530,7 +531,7 @@ function AIApplyWorkspace() {
                       onAction={handleRunAction}
                       onPrioritize={handlePrioritizeRun}
                       onFocusTab={handleFocusRunTab}
-                      onOpenSetup={() => setTab('setup')}
+                      onOpenSetup={() => openView('setup')}
                       onAccountsChanged={() => void load()}
                       onAnswerSaved={answerSaved}
                       onViewProof={viewProof}
@@ -582,10 +583,9 @@ function AIApplyWorkspace() {
         onCloseMobileInspector={() => setMobileInspectorOpen(false)}
         onAction={handleRunAction}
         onFocusTab={handleFocusRunTab}
-        onOpenSetupFromSheet={() => {
-          setMobileInspectorOpen(false);
-          setTab('setup');
-        }}
+        onOpenSetupFromSheet={() =>
+          openView('setup', { then: () => setMobileInspectorOpen(false) })
+        }
         onAccountsChanged={() => void load()}
         onAnswerSaved={answerSaved}
         onViewProof={viewProof}

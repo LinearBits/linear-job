@@ -76,6 +76,7 @@ export function CoverLettersPanel({
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
   const [tone, setTone] = useState('professional');
   const [draft, setDraft] = useState('');
+  const draftRef = useRef<HTMLTextAreaElement>(null);
   const formRevision = useRef(0);
   const [draftSourceVersion, setDraftSourceVersion] = useState(0);
   const [refineInstruction, setRefineInstruction] = useState('');
@@ -364,6 +365,7 @@ export function CoverLettersPanel({
         refining={refining}
         error={error}
         draft={draft}
+        draftRef={draftRef}
         draftSourceVersion={draftSourceVersion}
         draftTooLong={draftTooLong}
         draftFileTitle={draftFileTitle}
@@ -394,6 +396,7 @@ export function CoverLettersPanel({
         onRefresh={() => void library.refresh()}
         onLoadMore={() => void library.loadMore()}
         onSelectLetter={sheet.selectLetter}
+        onWriteLetter={() => draftRef.current?.focus()}
       />
 
       {sheet.openLetter ? (

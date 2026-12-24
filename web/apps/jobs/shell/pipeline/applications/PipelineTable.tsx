@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowDownIcon,
   ArrowDownUpIcon,
@@ -11,6 +11,7 @@ import {
   Loader2Icon,
   StickyNoteIcon,
 } from 'lucide-react';
+import { TableRowEmpty } from '@linearbits/sdk/ui';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { StageDot } from './StageDot';
 import { cn } from '@/lib/utils/cn';
@@ -176,6 +177,7 @@ export function PipelineTable({
   onSnooze,
   aiQueuedAppIds,
   aiApplyingAppId,
+  emptyMessage,
 }: {
   applications: Application[];
   interviews?: ReadonlyMap<string, InterviewEvent>;
@@ -197,6 +199,8 @@ export function PipelineTable({
   onSnooze?: ((app: Application, days: number) => void) | undefined;
   aiQueuedAppIds?: ReadonlySet<string>;
   aiApplyingAppId?: string | null;
+  /** The one row shown when there are no applications to list. */
+  emptyMessage?: { title: string; description: ReactNode } | undefined;
 }) {
   const [localSort, setLocalSort] = useState<TableSort>(DEFAULT_TABLE_SORT);
   const sort = controlledSort ?? localSort;
@@ -261,6 +265,7 @@ export function PipelineTable({
                       ref={selectAllRef}
                       type="checkbox"
                       checked={allSelected}
+                      disabled={sorted.length === 0}
                       onChange={(event) => onToggleAll(event.target.checked)}
                       aria-label="Select all visible applications"
                       className="size-3.5 rounded border-edge accent-accent"
@@ -302,6 +307,9 @@ export function PipelineTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-border-muted text-[length:var(--fs-xs)]">
+            {sorted.length === 0 && emptyMessage ? (
+              <TableRowEmpty colSpan={canMove ? 9 : 8} {...emptyMessage} />
+            ) : null}
             {sorted.map((app) => {
               const title = applicationTitle(app);
               const company = applicationCompany(app);

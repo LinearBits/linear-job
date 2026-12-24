@@ -90,6 +90,19 @@ describe('CoverLettersPanel', () => {
     await waitFor(() => expect(resumeSelect.value).toBe('resume-1'));
   });
 
+  it('starts a letter from the empty saved list', async () => {
+    render(
+      <MemoryRouter>
+        <CoverLettersPanel resumes={[]} jobs={[]} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('No saved letters yet')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Write a letter' }));
+    expect(document.activeElement).toBe(
+      screen.getByRole('textbox', { name: 'Cover letter draft' }),
+    );
+  });
+
   it('retries a failed tracked-job search', async () => {
     jobsApi.listApplicationsStrict
       .mockRejectedValueOnce(new Error('offline'))

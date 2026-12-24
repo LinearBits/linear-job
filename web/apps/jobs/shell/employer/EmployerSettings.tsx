@@ -10,6 +10,7 @@ import {
   type EmployerOrganization,
   type EmployerClaimChallenge,
 } from '@jobs/platform/api/employerApi';
+import { isDiscarding } from '@jobs/hooks/confirmDiscard';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { writeSessionDraft } from '@jobs/lib/persistence/sessionDraft';
@@ -189,6 +190,15 @@ export function EmployerSettings({
     const timer = window.setTimeout(() => setSuccess(''), 6000);
     return () => window.clearTimeout(timer);
   }, [success]);
+
+  // Discarded on the way to another page: nothing comes back with this one.
+  useEffect(
+    () => () => {
+      const key = STORAGE_KEYS.EMPLOYER_SETTINGS_DRAFT(organization.id);
+      if (isDiscarding()) writeSessionDraft(key, false, null);
+    },
+    [organization.id],
+  );
 
   useEffect(() => {
     if (!draftRestored) return;

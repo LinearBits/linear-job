@@ -47,6 +47,8 @@ const ROLE_TRACK_PRESETS = [
   },
 ] as const;
 
+const mainRole = (roles: SearchRole[]) => roles.find((role) => role.isDefault)?.id ?? '';
+
 /**
  * Manage role searches: add one (copying parts of another), rename, pause,
  * pick its résumé, or remove it. The main search always stays.
@@ -93,7 +95,7 @@ export function RolesDialog({
       .then((res) => {
         setRoles(res.roles);
         setLimit(res.limit);
-        setCopyFrom((prev) => prev || res.roles.find((r) => r.isDefault)?.id || '');
+        setCopyFrom((prev) => prev || mainRole(res.roles));
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : 'Could not load your roles'),
@@ -119,6 +121,8 @@ export function RolesDialog({
       setBusy(null);
     }
   };
+
+  const mainRoleId = mainRole(roles ?? []);
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -152,6 +156,8 @@ export function RolesDialog({
     setJobTypes([]);
     setContractTypes([]);
     setMinHourlyRate('');
+    setResumeId('');
+    setCopyFrom(mainRoleId);
   };
 
   const full = roles !== null && roles.length >= limit;
@@ -162,8 +168,14 @@ export function RolesDialog({
       description="Search for several kinds of role at once. AI Apply’s daily limit is shared."
       icon={LayersIcon}
       onClose={onClose}
-      dirty={adding && Boolean(name.trim() || titles.trim() || minHourlyRate)}
+      dirty={
+        adding &&
+        (copyFrom !== mainRoleId ||
+          [name.trim(), titles.trim(), minHourlyRate, resumeId].some(Boolean) ||
+          jobTypes.length + contractTypes.length > 0)
+      }
       discardBody="The new role search has not been added."
+      busy={busy === 'add'}
       className="max-w-xl"
     >
       <div className="jobs-dialog__body grid gap-3">

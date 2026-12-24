@@ -13,7 +13,7 @@ import {
 /** True when a modal dialog (detail drawer, compare, or the filters sheet) is
  *  open, so board-level `/` and Escape shortcuts don't leak into it. */
 function anyModalDialogOpen(): boolean {
-  return document.querySelector('[role="dialog"][aria-modal="true"]') != null;
+  return document.querySelector('[aria-modal="true"]') != null;
 }
 
 /** Measures the sticky command deck so keyboard reveal and preview pane offset cleanly. */

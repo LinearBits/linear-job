@@ -84,7 +84,7 @@ export function ApplicationLeadMetadataPanel({
     Boolean(app.nextFollowUpAt || app.priority === 'high'),
   );
   const editBase = useEditBase(app, edited.size > 0 || saving);
-  useUnsavedGuard(canWrite && edited.size > 0);
+  useUnsavedGuard(canWrite && Object.keys(leadPatch(form, stored, edited)).length > 0);
 
   useEffect(() => {
     setExpanded(Boolean(app.nextFollowUpAt || app.priority === 'high'));

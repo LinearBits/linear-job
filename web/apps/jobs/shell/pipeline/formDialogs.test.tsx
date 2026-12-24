@@ -44,17 +44,32 @@ const contact = {
   suggestedMessage: 'Hi Dana',
 };
 
-const FORMS: [string, (onClose: () => void) => ReactElement, () => HTMLElement, string][] = [
+/** A field's label, and what to put in it when text will not do. */
+type Field = string | readonly [label: string | RegExp, value: string];
+
+const FORMS: [string, (onClose: () => void) => ReactElement, Field[], string][] = [
   [
     'New application kit',
     (onClose) => <NewKitDialog onClose={onClose} />,
-    () => screen.getByLabelText('Job description'),
+    [
+      'Job description',
+      'Job title (optional)',
+      'Company (optional)',
+      'Job link (optional)',
+      'Notes for the writer (optional)',
+    ],
     'What you entered for this kit has not been used yet.',
   ],
   [
     'Add a job',
     (onClose) => <AddJobDialog draft={{}} onClose={onClose} />,
-    () => screen.getByLabelText('Role title *'),
+    [
+      'Job link',
+      'Role title *',
+      'Company *',
+      'Location / work mode',
+      'Job description (scores your match)',
+    ],
     'This job has not been saved.',
   ],
   [
@@ -62,25 +77,37 @@ const FORMS: [string, (onClose: () => void) => ReactElement, () => HTMLElement, 
     (onClose) => (
       <QuickAddDialog onClose={onClose} onAddJob={vi.fn()} onAddUrl={vi.fn()} onDone={vi.fn()} />
     ),
-    () => screen.getByLabelText('Job link'),
+    ['Job link'],
     'This application has not been added.',
   ],
   [
     'Report posting',
     (onClose) => <ReportPostingDialog jobId="j1" company="Acme" onClose={onClose} />,
-    () => screen.getByLabelText('Details (optional)'),
+    ['Details (optional)'],
     'Your report has not been sent.',
   ],
   [
     'Role searches',
     (onClose) => <RolesDialog startAdding onClose={onClose} />,
-    () => screen.getByLabelText('Role name'),
+    [
+      'Role name',
+      'Target titles (comma separated)',
+      ['Minimum hourly rate (optional, $/hr)', '75'],
+    ],
     'The new role search has not been added.',
   ],
   [
     'Log a work-search activity',
     (onClose) => <LogActivityModal owner={{ kind: 'guest' }} onClose={onClose} />,
-    () => screen.getByLabelText(/Employer or organization/),
+    [
+      ['Date *', '2026-01-05'],
+      ['How you made contact', 'Phone'],
+      'Employer or organization *',
+      'Job title or event *',
+      'Person you contacted (optional)',
+      'Result',
+      'Notes or confirmation number (optional)',
+    ],
     'This activity has not been saved.',
   ],
   [
@@ -93,7 +120,7 @@ const FORMS: [string, (onClose: () => void) => ReactElement, () => HTMLElement, 
         onClose={onClose}
       />
     ),
-    () => screen.getByLabelText('Notes (optional)'),
+    ['Notes (optional)'],
     'Your notes on this offer have not been saved.',
   ],
   [
@@ -105,7 +132,7 @@ const FORMS: [string, (onClose: () => void) => ReactElement, () => HTMLElement, 
         onLogged={vi.fn()}
       />
     ),
-    () => screen.getByLabelText('Message or note'),
+    [[/^Channel/, 'email'], ['Follow up in (days)', '3'], 'Message or note'],
     'This outreach has not been logged.',
   ],
   [
@@ -113,18 +140,25 @@ const FORMS: [string, (onClose: () => void) => ReactElement, () => HTMLElement, 
     (onClose) => (
       <CsvImportDialog onAddJob={vi.fn()} onAddUrl={vi.fn()} onClose={onClose} onDone={vi.fn()} />
     ),
-    () => screen.getByLabelText('CSV text'),
+    ['CSV text'],
     'These rows have not been imported yet.',
   ],
   [
     'Draft a message',
     (onClose) => <TemplateComposerDialog status="applied" context={{}} onClose={onClose} />,
-    () => screen.getByLabelText('Draft'),
+    ['Subject', 'Draft'],
     'Your edits have not been saved.',
   ],
 ];
 
-it.each(FORMS)('%s asks before it drops what was typed', async (_name, form, field, body) => {
+const FIELDS = FORMS.flatMap(([name, form, fields, body]) =>
+  fields.map((field) => {
+    const [label, value] = typeof field === 'string' ? [field, 'Something typed'] : field;
+    return [name, label, value, form, body] as const;
+  }),
+);
+
+it.each(FIELDS)('%s asks before it drops a changed %s', async (_name, label, value, form, body) => {
   const onClose = vi.fn();
   render(
     <MemoryRouter>
@@ -136,7 +170,7 @@ it.each(FORMS)('%s asks before it drops what was typed', async (_name, form, fie
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(confirm).not.toHaveBeenCalled();
 
-  fireEvent.change(field(), { target: { value: 'Something typed' } });
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.keyDown(document, { key: 'Escape' });
   await act(async () => {});
   expect(confirm).toHaveBeenCalledExactlyOnceWith(body);

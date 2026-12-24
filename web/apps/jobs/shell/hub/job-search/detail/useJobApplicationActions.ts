@@ -5,7 +5,7 @@ import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
-import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
+import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { customizeResume } from '@jobs/shell/resumes/data/resumesApi';
 import { writeTargetJob } from '@jobs/shell/resumes/studio/targetJob';
@@ -53,6 +53,7 @@ export interface UseJobApplicationActionsParams {
   onSave: (jobId: string) => Promise<string | null>;
   onMove: (id: string, status: ApplicationStatus) => Promise<string | null>;
   onLinkVariant: (id: string, resumeVariantId: string) => Promise<string | null>;
+  onClose: () => void;
   onOpenResumes: () => void;
   onApplicationUpdated: ((app: Application) => void) | undefined;
 }
@@ -72,6 +73,7 @@ export function useJobApplicationActions({
   onSave,
   onMove,
   onLinkVariant,
+  onClose,
   onOpenResumes,
   onApplicationUpdated,
 }: UseJobApplicationActionsParams) {
@@ -129,12 +131,14 @@ export function useJobApplicationActions({
   const canOpenPosting = !!job && canApply && !!job.applyUrl && isSafeHttpUrl(job.applyUrl);
   const canSubmitKit = Boolean(application?.kitReady && readinessComplete);
   const firstPartyJob = job?.applicationChannel === 'internal';
-  // The answers stay on screen once sent, and are not unsaved any more.
-  useUnsavedGuard(
-    firstPartyJob &&
+  const { close } = useGuardedClose(onClose, {
+    // The answers stay on screen once sent, and are not unsaved any more.
+    dirty:
+      firstPartyJob &&
       !application?.appliedAt &&
       Object.values(screeningAnswers).some(hasScreeningAnswer),
-  );
+    discardBody: 'Your answers to the employer have not been sent.',
+  });
   const jobScreeningQuestions = firstPartyJob ? (job.screeningQuestions ?? []) : [];
   const firstPartyResumeVariantId = application?.resumeVariantId ?? undefined;
   const firstPartyResumeId = firstPartyResumeVariantId
@@ -241,7 +245,7 @@ export function useJobApplicationActions({
             actionButtonLabel: 'Open in Tailor Studio',
             onAction: () => {
               seedTargetJobInStudio();
-              onOpenResumes();
+              void close(onOpenResumes);
             },
           }
         : {}),
@@ -522,6 +526,7 @@ export function useJobApplicationActions({
   };
 
   return {
+    close,
     saving,
     tailoring,
     kitBuilding,

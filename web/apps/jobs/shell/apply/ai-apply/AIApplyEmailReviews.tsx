@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Loader2Icon, MailWarningIcon, RefreshCwIcon } from 'lucide-react';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { ApplyCard } from '../ApplyCard';
 import {
   APPLY_BTN_SECONDARY,
@@ -43,12 +45,17 @@ export function AIApplyEmailReviews({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState('');
+  useUnsavedGuard(note.trim() !== '');
   if (reviews.length === 0 && !error && !hasMore) return null;
 
   const showReview = (id: string) => {
-    setReviewingId((current) => (current === id ? null : id));
-    setChecked(false);
-    setNote('');
+    const show = () => {
+      setReviewingId((current) => (current === id ? null : id));
+      setChecked(false);
+      setNote('');
+    };
+    if (note.trim()) leaveUnsaved(show);
+    else show();
   };
   const resolve = async (id: string, result: 'confirmed_sent' | 'confirmed_not_sent') => {
     if (!checked || !note.trim()) return;

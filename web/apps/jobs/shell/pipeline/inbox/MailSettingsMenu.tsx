@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type Dispatch, type SetStateAction } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
@@ -72,7 +72,7 @@ function SettingsBody({
 }: {
   /** The typed signature, or null while it is the saved one. */
   draftSignature: string | null;
-  setDraftSignature: (signature: string | null) => void;
+  setDraftSignature: Dispatch<SetStateAction<string | null>>;
   onSignatureSaved?: (signature: string) => void;
 }) {
   const runtime = useAppRuntime();
@@ -102,7 +102,8 @@ function SettingsBody({
     try {
       const saved = await saveMailSignature(signature);
       runtime.queryClient.setQueryData(['jobs', 'mail-signature'], saved);
-      setDraftSignature(null);
+      // The menu can be closed, reopened and edited again before this save returns.
+      setDraftSignature((current) => (current === signature ? null : current));
       setSignatureState('saved');
       onSignatureSaved?.(saved);
     } catch {

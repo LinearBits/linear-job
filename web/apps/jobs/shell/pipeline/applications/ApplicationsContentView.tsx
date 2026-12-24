@@ -106,6 +106,25 @@ export function ApplicationsContentView({
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
 }) {
+  const noMatch = query
+    ? {
+        title: `No applications match “${query}”`,
+        hint: 'Try a different role, company, or location.',
+      }
+    : {
+        title:
+          signal === 'follow-up'
+            ? 'No applications need a follow-up'
+            : signal === 'stale'
+              ? 'No stale applications'
+              : 'No applications in this stage',
+        hint: 'Try another filter or view all applications.',
+      };
+  const clearButton = (
+    <Button size="sm" onClick={onClearFilters}>
+      Clear search and filters
+    </Button>
+  );
   return (
     <>
       {empty && !pipelineError ? (
@@ -141,28 +160,12 @@ export function ApplicationsContentView({
           }
           className="jobs-card py-6"
         />
-      ) : !empty && visible.length === 0 ? (
+      ) : !empty && visible.length === 0 && pipelineView === 'board' ? (
         <JobsEmptyState
           art="board"
-          title={
-            query
-              ? `No applications match “${query}”`
-              : signal === 'follow-up'
-                ? 'No applications need a follow-up'
-                : signal === 'stale'
-                  ? 'No stale applications'
-                  : 'No applications in this stage'
-          }
-          hint={
-            query
-              ? 'Try a different role, company, or location.'
-              : 'Try another filter or view all applications.'
-          }
-          actions={
-            <Button size="sm" onClick={onClearFilters}>
-              Clear filter
-            </Button>
-          }
+          title={noMatch.title}
+          hint={noMatch.hint}
+          actions={clearButton}
           className="jobs-card py-6"
         />
       ) : !empty ? (
@@ -192,6 +195,15 @@ export function ApplicationsContentView({
               onSnooze={canWrite ? onSnooze : undefined}
               aiQueuedAppIds={aiQueuedAppIds}
               aiApplyingAppId={aiApplyingAppId}
+              emptyMessage={{
+                title: noMatch.title,
+                description: (
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    {noMatch.hint}
+                    {clearButton}
+                  </span>
+                ),
+              }}
             />
           ) : (
             <PipelineBoard

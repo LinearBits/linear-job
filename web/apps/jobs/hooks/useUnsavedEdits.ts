@@ -4,7 +4,7 @@ import { onBackForward } from '@/lib/navigation/backForwardGate';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { confirmDiscard } from './confirmDiscard';
+import { confirmDiscard, isAskingToDiscard } from './confirmDiscard';
 
 /**
  * Queries mounted editors for unsaved edits via a cancelable DOM event, and
@@ -16,15 +16,13 @@ interface UnsavedEditsState {
   leaveConfirmedAt: number;
   /** When one way out was agreed to and not yet taken; 0 when there is none. */
   exitGrantedAt: number;
-  /** The "leave and discard?" question is on screen. */
-  asking: boolean;
 }
 
 const UNSAVED_EDITS_TOKEN = createRuntimeToken<UnsavedEditsState>('jobs/unsaved-edits');
 
 function getState(runtime: AppRuntime): UnsavedEditsState {
   return runtime.get(UNSAVED_EDITS_TOKEN, (rt) => {
-    const state: UnsavedEditsState = { leaveConfirmedAt: 0, exitGrantedAt: 0, asking: false };
+    const state: UnsavedEditsState = { leaveConfirmedAt: 0, exitGrantedAt: 0 };
     rt.onAccountReset(() => {
       state.leaveConfirmedAt = 0;
       state.exitGrantedAt = 0;
@@ -63,7 +61,7 @@ export function useReportUnsavedEdits(dirty: boolean): void {
 /**
  * Runs `leave` now while nothing is unsaved, or once the user agrees to discard
  * the edits; `stay` runs when they keep them, and at once for a second way out
- * while the question is still open.
+ * while a "Discard changes?" question is open.
  */
 export function leaveUnsaved(
   leave: () => void,
@@ -74,20 +72,17 @@ export function leaveUnsaved(
     leave();
     return;
   }
-  const state = getState(runtime);
-  if (state.asking) {
+  if (isAskingToDiscard(runtime)) {
     stay?.();
     return;
   }
-  state.asking = true;
-  void confirmDiscard('You have unsaved changes. Leave this view and discard them?').then(
+  void confirmDiscard('You have unsaved changes. Leave this view and discard them?', runtime).then(
     (agreed) => {
-      state.asking = false;
       if (!agreed) {
         stay?.();
         return;
       }
-      state.leaveConfirmedAt = Date.now();
+      getState(runtime).leaveConfirmedAt = Date.now();
       grantExit(runtime);
       leave();
     },

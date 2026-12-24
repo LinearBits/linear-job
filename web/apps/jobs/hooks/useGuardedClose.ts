@@ -31,16 +31,21 @@ export function useGuardedClose(
   const latest = useRef({ onClose, dirty, discardBody, busy });
   latest.current = { onClose, dirty, discardBody, busy };
   const unsavedInside = useRef(0);
-  const asking = useRef(false);
   const revokeExit = useRef<(() => void) | null>(null);
-  useEffect(() => () => revokeExit.current?.(), []);
+  const takeBackExit = useCallback(() => {
+    revokeExit.current?.();
+    revokeExit.current = null;
+  }, []);
+  useEffect(() => takeBackExit, [takeBackExit]);
+  // A panel can stay mounted once it has closed: the edits going is what ends its way out.
+  const dropIfClean = useCallback(() => {
+    if (!latest.current.dirty && unsavedInside.current === 0) takeBackExit();
+  }, [takeBackExit]);
+  useEffect(dropIfClean, [dirty, dropIfClean]);
   const close = useCallback(async (leave?: () => void) => {
-    if (latest.current.busy || asking.current) return;
+    if (latest.current.busy) return;
     if (latest.current.dirty || unsavedInside.current > 0) {
-      asking.current = true;
-      const agreed = await confirmDiscard(latest.current.discardBody);
-      asking.current = false;
-      if (!agreed) return;
+      if (!(await confirmDiscard(latest.current.discardBody))) return;
       revokeExit.current = grantExit();
     }
     (leave ?? latest.current.onClose)();
@@ -49,7 +54,8 @@ export function useGuardedClose(
     unsavedInside.current += 1;
     return () => {
       unsavedInside.current -= 1;
+      dropIfClean();
     };
-  }, []);
+  }, [dropIfClean]);
   return useMemo(() => ({ close, busy, holdUnsaved }), [busy, close, holdUnsaved]);
 }

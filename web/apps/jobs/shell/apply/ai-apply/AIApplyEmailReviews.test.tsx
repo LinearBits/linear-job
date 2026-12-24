@@ -3,6 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { AIApplyEmailReviews } from './AIApplyEmailReviews';
 import type { EmailApplyReview } from './aiApplyApi';
 
@@ -52,6 +53,42 @@ it('requires an explicit check and note before resolving an email outcome', asyn
     ),
   );
   await waitFor(() => expect(screen.queryByRole('button', { name: 'It was sent' })).toBeNull());
+});
+
+it('asks before a typed note is dropped for another email', async () => {
+  const confirm = vi.fn(() => false);
+  vi.stubGlobal('confirm', confirm);
+  try {
+    render(
+      <AIApplyEmailReviews
+        reviews={[review, { ...review, id: 'review-2', jobTitle: 'Data Engineer' }]}
+        hasMore={false}
+        error=""
+        moreError=""
+        busy={null}
+        refreshing={false}
+        loadingMore={false}
+        onRefresh={() => {}}
+        onLoadMore={async () => true}
+        onResolve={async () => true}
+      />,
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Review outcome' })[0]!);
+    const note = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'What did you check?' });
+    fireEvent.change(note(), { target: { value: 'Asked the recruiter.' } });
+    expect(hasUnsavedEdits()).toBe(true);
+    const other = () => fireEvent.click(screen.getByRole('button', { name: 'Review outcome' }));
+    other();
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(note().value).toBe('Asked the recruiter.');
+    confirm.mockReturnValue(true);
+    other();
+    await waitFor(() => expect(note().value).toBe(''));
+    expect(hasUnsavedEdits()).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('keeps the current email review open while its outcome is being recorded', async () => {

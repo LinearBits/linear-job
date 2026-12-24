@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckIcon,
@@ -85,6 +85,7 @@ export function CoverLetterComposer({
   refining,
   error,
   draft,
+  draftRef,
   draftSourceVersion,
   draftTooLong,
   draftFileTitle,
@@ -128,6 +129,7 @@ export function CoverLetterComposer({
   refining: boolean;
   error: string | null;
   draft: string;
+  draftRef: RefObject<HTMLTextAreaElement | null>;
   draftSourceVersion: number;
   draftTooLong: string | null;
   draftFileTitle: string;
@@ -143,7 +145,6 @@ export function CoverLetterComposer({
 }) {
   const generateHintId = useId();
   const draftWarningId = useId();
-  const draftRef = useRef<HTMLTextAreaElement>(null);
   const [showKit, setShowKit] = useState(false);
   const [kitValue, setKitValue] = useState<KitValue>({});
   const connectAi = useJobsConnectAIOptional();

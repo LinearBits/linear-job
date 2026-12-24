@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
@@ -39,6 +39,22 @@ import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useDailyJobsLeft } from '@jobs/hooks/useDailyJobsLeft';
 import { useUnlimitedJobsUpgrade } from '@jobs/hooks/useUpgradeCheckout';
+import { PanelContext } from '@jobs/hooks/panelContext';
+
+/** Inside the dialog, so leaving for the upgrade asks about what was typed. */
+function GoUnlimited({ onOpen }: { onOpen: () => void }) {
+  const panel = useContext(PanelContext);
+  return (
+    <button
+      tabIndex={0}
+      type="button"
+      onClick={() => void panel?.close(onOpen)}
+      className="font-medium text-accent hover:underline"
+    >
+      Go unlimited with Pro
+    </button>
+  );
+}
 
 /**
  * Paste a link to add an application. Our own job links resolve to the catalog
@@ -87,6 +103,8 @@ export function QuickAddDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [tracked, setTracked] = useState<TrackedJob | null>(null);
+  /** Added, though the AI Apply step after it failed. */
+  const [added, setAdded] = useState(false);
   const guessRef = useRef('');
 
   useEffect(() => linkRef.current?.focus(), []);
@@ -278,6 +296,7 @@ export function QuickAddDialog({
         return;
       } catch (err) {
         setBusy(false);
+        setAdded(true);
         setError(
           err instanceof Error
             ? `Saved to pipeline, but AI Apply failed: ${err.message}`
@@ -340,12 +359,15 @@ export function QuickAddDialog({
       description="Paste a posting link from LinearBits or any careers site."
       icon={PlusIcon}
       onClose={onClose}
-      dirty={typed && !tracked}
+      dirty={typed && !tracked && !added}
       discardBody="This application has not been added."
       busy={busy}
     >
       <form
-        onChange={() => setTracked(null)}
+        onChange={() => {
+          setTracked(null);
+          setAdded(false);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           save();
@@ -473,17 +495,12 @@ export function QuickAddDialog({
             {upgrade ? (
               <>
                 {' '}
-                <button
-                  tabIndex={0}
-                  type="button"
-                  onClick={() => {
+                <GoUnlimited
+                  onOpen={() => {
                     onClose();
                     upgrade();
                   }}
-                  className="font-medium text-accent hover:underline"
-                >
-                  Go unlimited with Pro
-                </button>
+                />
               </>
             ) : null}
           </p>

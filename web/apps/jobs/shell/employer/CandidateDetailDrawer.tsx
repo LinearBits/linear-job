@@ -98,13 +98,14 @@ export function CandidateDetailDrawer({
   const [summaryError, setSummaryError] = useState('');
   const [messageError, setMessageError] = useState('');
   const [noteBody, setNoteBody] = useState('');
+  const [busy, setBusy] = useState('');
   const panel = useGuardedClose(onClose, {
     dirty: Boolean(noteBody.trim()),
     discardBody: 'What you wrote about this candidate has not been saved.',
+    busy: busy === 'note',
   });
   const close = () => void panel.close();
   useFocusTrap(true, panelRef, { onEscape: close, initialFocusSelector: '[data-drawer-close]' });
-  const [busy, setBusy] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [rooms, setRooms] = useState<Record<string, string>>({});
   const { copiedKey: copied, copy } = useKeyedCopyFeedback<string>();

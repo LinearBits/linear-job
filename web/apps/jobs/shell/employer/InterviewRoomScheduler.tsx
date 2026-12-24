@@ -8,6 +8,7 @@ import { createInterviewSession, deleteInterviewSession } from '@/platform/api/i
 import { publicBookingUrl } from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/shell/config/FeatureGate';
 import { buildInterviewInviteUrl } from '@/shell/jobsShareStateSeam';
+import { useEdited } from '@jobs/hooks/useEdited';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useBookingLinks } from '@jobs/shell/pipeline/interviews/useBookingLinks';
@@ -60,7 +61,8 @@ export function InterviewRoomScheduler({
   const [meetingUrl, setMeetingUrl] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
-  useUnsavedGuard(Boolean(meetingUrl.trim() || location.trim() || notes.trim()));
+  const elsewhere = where === 'link' ? [meetingUrl.trim(), location.trim()] : ['', ''];
+  useUnsavedGuard(useEdited(start, end, where, elsewhere, notes.trim()));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // A room whose interview save failed in a way that could not be settled.
@@ -157,7 +159,7 @@ export function InterviewRoomScheduler({
         endsAt: endsAt.toISOString(),
         timezone,
         ...(link ? { meetingUrl: link } : {}),
-        ...(location.trim() ? { location: location.trim() } : {}),
+        ...(elsewhere[1] ? { location: elsewhere[1] } : {}),
         ...(notes.trim() ? { notes: notes.trim() } : {}),
       });
       pendingRoomRef.current = null;

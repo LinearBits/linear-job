@@ -3,10 +3,12 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { BrowserRouter, Link, useLocation } from 'react-router-dom';
 import { installBackForwardGate } from '@/lib/navigation/backForwardGate';
 import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
+import { PanelContext } from './panelContext';
+import { useGuardedClose } from './useGuardedClose';
 import {
   hasUnsavedEdits,
   leaveJustConfirmed,
@@ -15,9 +17,35 @@ import {
   useReportUnsavedEdits,
   useUnsavedNavigationGuard,
 } from './useUnsavedEdits';
+import { useUnsavedGuard } from './useUnsavedGuard';
 
 function Editor({ dirty }: { dirty: boolean }) {
   useReportUnsavedEdits(dirty);
+  return null;
+}
+
+function GuardedPanel({
+  dirty = false,
+  onClose = () => {},
+  children,
+}: {
+  dirty?: boolean;
+  onClose?: () => void;
+  children?: ReactNode;
+}) {
+  const panel = useGuardedClose(onClose, { dirty, discardBody: 'The panel is not saved.' });
+  return (
+    <PanelContext.Provider value={panel}>
+      <button type="button" tabIndex={0} onClick={() => void panel.close()}>
+        Close panel
+      </button>
+      {children}
+    </PanelContext.Provider>
+  );
+}
+
+function PanelForm({ dirty }: { dirty: boolean }) {
+  useUnsavedGuard(dirty);
   return null;
 }
 
@@ -251,12 +279,60 @@ describe('unsaved navigation guard (router level)', () => {
     expect(confirm).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again when the panel that was given a pass has closed without using it', async () => {
-    const confirm = stubConfirm(true);
-    render(<Editor dirty />);
-    grantExit()();
-    leaveUnsaved(vi.fn());
-    expect(confirm).toHaveBeenCalledTimes(1);
+  it.each([
+    ['unmounts', <GuardedPanel dirty />, null],
+    ['stays mounted', <GuardedPanel dirty />, <GuardedPanel />],
+    [
+      'stays mounted without its form',
+      <GuardedPanel>
+        <PanelForm dirty />
+      </GuardedPanel>,
+      <GuardedPanel />,
+    ],
+  ])(
+    'asks again when a panel closed without using its pass and %s',
+    async (_name, open, closed) => {
+      const confirm = stubConfirm(true);
+      const { rerender } = render(open);
+      fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+      await settle();
+      expect(confirm).toHaveBeenCalledTimes(1);
+
+      rerender(
+        <>
+          {closed}
+          <Editor dirty />
+        </>,
+      );
+      leaveUnsaved(vi.fn());
+      expect(confirm).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  it('holds Back in place while a panel asks, without a second question', async () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+    window.history.replaceState({ idx: 1 }, '', '/jobs/b');
+    const onClose = vi.fn();
+    render(
+      <BrowserRouter>
+        <GuardedView dirty={false} />
+        <GuardedPanel dirty onClose={onClose} />
+        <AppConfirmDialogHost />
+      </BrowserRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
+    const question = await screen.findByRole('alertdialog', { name: 'Discard changes?' });
+
+    pressBack('/jobs', 0);
+    expect(go).toHaveBeenCalledExactlyOnceWith(1);
+    pressBack('/jobs/b', 1);
+    expect(at()).toBe('/jobs/b');
+
+    expect(question.textContent).toContain('The panel is not saved.');
+    fireEvent.click(within(question).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(at()).toBe('/jobs/b');
   });
 
   it('asks once for several Back presses and steps back the whole way on no', async () => {

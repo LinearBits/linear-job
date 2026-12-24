@@ -30,7 +30,7 @@ export function useResumeShortcuts(handlers: ResumeShortcutHandlers, enabled = t
     if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const h = ref.current;
       const mod = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
@@ -66,7 +66,7 @@ export function useResumeShortcuts(handlers: ResumeShortcutHandlers, enabled = t
       if (event.defaultPrevented || event.isComposing) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       const h = ref.current;
       if (event.key === '[' && h.toggleLeftRail) {
         event.preventDefault();

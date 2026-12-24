@@ -67,10 +67,17 @@ const DUPLICATE = 'This posting is already in Pipeline. Your saved notes are unc
 /** Saves one posting to the pipeline: a role from the list, or one typed in. */
 export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () => void }) {
   const signedIn = useSignedIn();
-  const [title, setTitle] = useState(draft.title ?? '');
-  const [url, setUrl] = useState(draft.url ?? '');
-  const [company, setCompany] = useState(draft.company || companyFromLink(draft.url ?? ''));
-  const [location, setLocation] = useState(draft.location ?? '');
+  /** What the form opened with, or was left with by the last save. */
+  const [start, setStart] = useState({
+    title: draft.title ?? '',
+    url: draft.url ?? '',
+    company: draft.company || companyFromLink(draft.url ?? ''),
+    location: draft.location ?? '',
+  });
+  const [title, setTitle] = useState(start.title);
+  const [url, setUrl] = useState(start.url);
+  const [company, setCompany] = useState(start.company);
+  const [location, setLocation] = useState(start.location);
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -130,6 +137,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       setUrl('');
       setLocation('');
       setDescription('');
+      setStart({ title: '', url: '', company, location: '' });
     } catch {
       setError('Couldn’t confirm the save. Check Pipeline before trying again.');
     } finally {
@@ -138,9 +146,10 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
   };
 
   const edited =
-    title !== (draft.title ?? '') ||
-    url !== (draft.url ?? '') ||
-    location !== (draft.location ?? '') ||
+    title !== start.title ||
+    url !== start.url ||
+    company !== start.company ||
+    location !== start.location ||
     Boolean(description.trim());
 
   return (
@@ -154,7 +163,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       icon={Link2Icon}
       className="max-w-xl"
       onClose={onClose}
-      dirty={edited && !saved && !tracked}
+      dirty={edited && !tracked}
       discardBody="This job has not been saved."
       busy={saving}
     >

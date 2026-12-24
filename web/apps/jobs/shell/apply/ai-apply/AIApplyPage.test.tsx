@@ -508,6 +508,127 @@ describe('AIApplyPage', () => {
     );
   });
 
+  describe('with an answer typed in the inspector', () => {
+    const confirm = vi.fn(() => false);
+    const answerField = () =>
+      screen.queryByLabelText<HTMLTextAreaElement>('Your reusable answer')?.value;
+
+    /** Types into the run that needs an answer first, or into the one picked by `title`. */
+    async function typeAnswer(title?: string) {
+      const reason = 'unknown-field:Do you require visa sponsorship?';
+      api.getAIApplyOverview.mockResolvedValue(
+        overview({
+          runs: [
+            run({ id: 'run-first', status: 'needs_user', reason, jobTitle: 'Data Engineer' }),
+            run({ id: 'run-second', status: 'needs_user', reason, jobTitle: 'Data Analyst' }),
+          ],
+        }),
+      );
+      api.getEmailApplyReviews.mockResolvedValue({
+        reviews: [
+          {
+            id: 'email-review-1',
+            applicationId: 'app-email-1',
+            jobTitle: 'Site Lead',
+            jobCompany: 'Globex',
+            toAddress: 'jobs@globex.example',
+            kind: 'content',
+            createdAt: '2026-11-11T12:00:00Z',
+          },
+        ],
+        hasMore: false,
+      });
+      renderPage();
+      if (title) fireEvent.click(await screen.findByRole('button', { name: `${title} at Acme` }));
+      fireEvent.change(await screen.findByLabelText('Your reusable answer'), {
+        target: { value: 'No sponsorship needed' },
+      });
+    }
+
+    beforeEach(() => {
+      confirm.mockReset().mockReturnValue(false);
+      vi.stubGlobal('confirm', confirm);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      [
+        'the canvas toggle',
+        () => fireEvent.click(screen.getByRole('radio', { name: 'Companies' })),
+      ],
+      ['the D key', () => fireEvent.keyDown(document.body, { key: 'd' })],
+      ['the J key', () => fireEvent.keyDown(document.body, { key: 'j' })],
+      [
+        'Needs you',
+        () => {
+          const pill = screen.getByRole('button', { name: /Needs you/ });
+          if (pill.getAttribute('aria-pressed') === 'true') fireEvent.click(pill);
+          fireEvent.click(pill);
+        },
+      ],
+      [
+        'Choose saved roles',
+        () => fireEvent.click(screen.getByRole('button', { name: 'Choose saved roles' })),
+      ],
+      ['the Activity tab', () => fireEvent.click(screen.getByRole('tab', { name: /Activity/ }))],
+      ['a held email', () => fireEvent.click(screen.getByRole('button', { name: /Site Lead/ }))],
+    ])('asks once before %s drops it', async (_name, leave) => {
+      await typeAnswer('Data Analyst');
+      leave();
+      await act(async () => {});
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(answerField()).toBe('No sponsorship needed');
+
+      confirm.mockReturnValue(true);
+      leave();
+      await waitFor(() => expect(answerField() ?? '').toBe(''));
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not ask when the run already on screen is picked', async () => {
+      await typeAnswer();
+      fireEvent.click(screen.getByRole('button', { name: 'Data Engineer at Acme' }));
+      expect(confirm).not.toHaveBeenCalled();
+      expect(answerField()).toBe('No sponsorship needed');
+    });
+
+    it('asks before a run replaces a held email with a typed note', async () => {
+      await typeAnswer();
+      fireEvent.change(screen.getByLabelText('Your reusable answer'), { target: { value: '' } });
+      fireEvent.click(screen.getByRole('button', { name: /Site Lead/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Review outcome' }));
+      const note = () =>
+        screen.queryByRole<HTMLTextAreaElement>('textbox', { name: 'What did you check?' });
+      fireEvent.change(note()!, { target: { value: 'Asked the recruiter.' } });
+      const pickRun = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Data Engineer at Acme' }));
+      pickRun();
+      await act(async () => {});
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(note()?.value).toBe('Asked the recruiter.');
+      confirm.mockReturnValue(true);
+      pickRun();
+      await waitFor(() => expect(note()).toBeNull());
+      expect(confirm).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the single-key shortcuts to an open alert dialog', async () => {
+      await typeAnswer();
+      const question = document.createElement('div');
+      question.setAttribute('role', 'alertdialog');
+      document.body.append(question);
+      try {
+        fireEvent.keyDown(document.body, { key: 'd' });
+        expect(confirm).not.toHaveBeenCalled();
+        expect(answerField()).toBe('No sponsorship needed');
+      } finally {
+        question.remove();
+      }
+    });
+  });
+
   it('maps older deck bookmarks to employer boards without queuing a job', async () => {
     renderRouted('/jobs/apply/ai?view=deck');
     expect(await screen.findByRole('heading', { name: 'Companies' })).toBeTruthy();

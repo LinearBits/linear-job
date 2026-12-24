@@ -8,6 +8,7 @@ import {
   type ReactElement,
 } from 'react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
+import { holdDiscardQuestion } from '@jobs/hooks/confirmDiscard';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import type { JobsFeatureConfiguration, JobsSettingsFlags } from './featureConfiguration';
 
@@ -43,6 +44,7 @@ export function useJobsSettingsDraftGuard(
   dirtyRef.current = dirty;
 
   useUnsavedGuard(dirty);
+  useEffect(() => (pendingLeave ? holdDiscardQuestion() : undefined), [pendingLeave]);
 
   const guard = useCallback((leave: () => void) => {
     if (!dirtyRef.current) {

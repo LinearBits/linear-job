@@ -2,6 +2,7 @@ import { useEffect, useState, type MutableRefObject, type RefObject } from 'reac
 import { Link } from 'react-router-dom';
 import { BookOpenIcon, BookmarkIcon, LayersIcon, SparklesIcon } from 'lucide-react';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -77,7 +78,8 @@ interface AIApplyApplyTabProps {
   emailReviewMoreError: string;
   emailReviewLoading: boolean;
   emailReviewLoadingMore: boolean;
-  onSetStage: (stage: CockpitStage) => void;
+  /** Asks first when the inspector holds unsaved edits; `then` runs once it has moved. */
+  onSetStage: (stage: CockpitStage, then?: () => void) => void;
   onCloseControlsDrawer: () => void;
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
@@ -202,7 +204,7 @@ export function AIApplyApplyTab({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -264,15 +266,20 @@ export function AIApplyApplyTab({
   };
 
   const handlePickRun = (run: AIApplyRun) => {
-    setSelectedEmailReviewId(null);
-    onSetStage('inspector');
-    onSelectRun(run);
+    const pick = () => {
+      setSelectedEmailReviewId(null);
+      onSelectRun(run);
+    };
+    // The run behind an open email is already the page's own, so the page would not ask.
+    if (selectedEmailReviewId) leaveUnsaved(pick);
+    else pick();
   };
 
-  const handlePickEmailReview = (review: EmailApplyReview) => {
-    setSelectedEmailReviewId(review.id);
-    onSetStage('inspector');
-  };
+  const handlePickEmailReview = (review: EmailApplyReview) =>
+    leaveUnsaved(() => {
+      setSelectedEmailReviewId(review.id);
+      onSetStage('inspector');
+    });
 
   const showInlineControls = controlsOpen && isWideDesktop;
   const showDrawerControls = controlsOpen && !isWideDesktop;
@@ -333,12 +340,13 @@ export function AIApplyApplyTab({
           onOpenDiscover={() => onSetStage('discover')}
           hasHistory={overview.runs.length > 0}
           onOpenActivity={onOpenActivity}
-          onOpenSaved={() => {
-            onSetStage('saved');
-            window.requestAnimationFrame(() =>
-              readySearchRef.current?.focus({ preventScroll: true }),
-            );
-          }}
+          onOpenSaved={() =>
+            onSetStage('saved', () =>
+              window.requestAnimationFrame(() =>
+                readySearchRef.current?.focus({ preventScroll: true }),
+              ),
+            )
+          }
           onLoadMore={(limit) => void onRefreshExpandedActive(limit)}
           onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
@@ -350,7 +358,7 @@ export function AIApplyApplyTab({
               size="sm"
               value={stage}
               options={stageTabs}
-              onChange={onSetStage}
+              onChange={(next) => onSetStage(next)}
             />
 
             <div className="flex flex-wrap items-center gap-2 text-[12px]">

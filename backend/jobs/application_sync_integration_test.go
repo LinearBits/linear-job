@@ -18,6 +18,9 @@ import (
 
 func syncTestProfile(t *testing.T, repo *Repository) string {
 	t.Helper()
+	if repo.profileLookup == nil {
+		repo.SetProfileLookup(dbProfileLookup{repo: repo})
+	}
 	ctx := context.Background()
 	profileID := uuid.NewString()
 	if _, err := repo.db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {

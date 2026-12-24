@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2Icon, ExternalLinkIcon, PlugIcon } from 'lucide-react';
+import { CheckCircle2Icon, ExternalLinkIcon, PanelRightOpenIcon, PlugIcon } from 'lucide-react';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
+import { companionCan } from '@jobs/shell/hub/shared/companionCapabilities';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOB_BOARDS } from './jobBoards';
 
 /** The same search opened on the big job boards, where Job Companion scores and saves postings. */
 export function BoardLinks({ role, place }: { role: string; place: string }) {
-  const { state: companion } = useCompanionBridge();
+  const { state: companion, openSidePanel } = useCompanionBridge();
+  const [problem, setProblem] = useState('');
   const linked = companion.installed && companion.connected;
+  const openMySites = async () => {
+    setProblem('');
+    try {
+      // Nothing typed here leaves the search in Job Companion as it is.
+      await openSidePanel({ tab: 'home', ...(role || place ? { search: { role, place } } : {}) });
+    } catch {
+      setProblem('Press Alt+Shift+K to open Job Companion.');
+    }
+  };
   return (
     <section
       aria-label="Search job boards"
@@ -29,7 +41,20 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
           </li>
         ))}
       </ul>
-      {linked ? (
+      {linked && companionCan(companion, 'jobSites') ? (
+        <>
+          <button
+            type="button"
+            tabIndex={0}
+            onClick={() => void openMySites()}
+            className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+          >
+            <PanelRightOpenIcon className="size-3.5" aria-hidden />
+            All my job sites
+          </button>
+          <span role="status">{problem}</span>
+        </>
+      ) : linked ? (
         <span className="inline-flex items-center gap-1">
           <CheckCircle2Icon className="size-3.5 text-good" aria-hidden />
           Job Companion is on

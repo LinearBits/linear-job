@@ -13,6 +13,7 @@ export type CompanionCapability =
   | 'followUpSync'
   | 'fastTrack'
   | 'captureMode'
+  | 'jobSites'
   | 'personClipper';
 
 /** What Companion does with a new job the member opens: asks about it, or adds it. */
@@ -31,6 +32,18 @@ export interface CompanionJobHandoff {
   resumeId?: string | undefined;
   tab?: 'job' | 'apply' | 'track' | 'settings' | undefined;
   openFastTrack?: boolean | undefined;
+}
+
+/** The search the Companion's Home puts into the member's own job sites. */
+export interface CompanionSiteSearch {
+  role: string;
+  place: string;
+}
+
+/** What the side panel shows when it opens; the last tab when left out. */
+export interface CompanionPanelHandoff {
+  tab: 'home';
+  search?: CompanionSiteSearch | undefined;
 }
 
 /** The Companion's week from its local activity log (Monday–Sunday, local time). */

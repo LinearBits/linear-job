@@ -14,6 +14,7 @@ func TestAuthenticateExtensionTokenThrottlesLastUsedPostgres(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 
 	const profileID = "a1111111-1111-1111-1111-11111111e7e0"
 	tokens := map[string]string{
@@ -86,6 +87,7 @@ func TestAuthenticateExtensionTokenRefusesSuspendedAccountPostgres(t *testing.T)
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 
 	const profileID = "a1111111-1111-1111-1111-11111111e7e1"
 	const token = "e7e1000000000000000000000000000000000000000000000000000000000001"
@@ -121,6 +123,7 @@ func TestExtensionTokenScopesRoundTripPostgres(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 
 	const profileID = "a1111111-1111-1111-1111-11111111e7e2"
 	const scoped = "e7e2000000000000000000000000000000000000000000000000000000000001"

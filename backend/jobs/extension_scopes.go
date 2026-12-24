@@ -61,6 +61,7 @@ var extensionRouteScopes = map[string]string{
 	"POST /api/extension/v1/contacts/{id}/outreach": scopeApplicationsWrite,
 	"POST /api/extension/v1/follow-ups/act":           scopeApplicationsWrite,
 	"PUT /api/extension/v1/goal":                      scopeApplicationsWrite,
+	"PATCH /api/extension/v1/excluded-companies":      scopeApplicationsWrite,
 	"POST /api/extension/v1/accounts":                 scopeApplicationsWrite,
 	"POST /api/extension/v1/inbox/threads/{id}/read":  scopeApplicationsWrite,
 

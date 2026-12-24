@@ -3,6 +3,7 @@ import {
   BotIcon,
   DatabaseIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   HardDriveIcon,
   KeyRoundIcon,
   LockKeyholeIcon,
@@ -45,6 +46,12 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     body: 'Update job details preserves your application stage, notes, and résumé. Automatic refresh is off by default and resets on reconnection; if enabled, it refreshes tracked jobs while Companion inspects supported Greenhouse, Lever, Ashby, or SmartRecruiters pages. It does not create jobs from browsing or collect form answers or general browsing history. Up to five recent detail observations, with source and time, stay private with your application. Browser captures are not published to the shared catalog; approved employer sources may be independently refreshed for existing catalog matches. Turn automatic refresh off in Settings.',
   },
   {
+    id: 'job-sites',
+    icon: <GlobeIcon className="h-4 w-4" />,
+    title: 'Job sites and searches',
+    body: 'The job sites you choose, their order, the searches you save, the sites you opened today, your reminder, and the jobs you compare stay in the browser. When you open a job site from the extension, the search you typed becomes part of that site’s address, as if you had typed it there. The extension does not read the results or send that search to Linear Jobs. When you skip a company, its name is added to the excluded companies in your job preferences. When you save the job pages you have open, the extension lists the titles and site names of the open tabs that look like job pages, sends those pages’ addresses to Linear Jobs to show which are already in your pipeline, and reads only the ones you tick. Tabs in private windows are left out.',
+  },
+  {
     id: 'share-roles',
     icon: <WorkflowIcon className="h-4 w-4" />,
     title: 'Sharing open roles (optional)',
@@ -85,7 +92,7 @@ export function BrowserExtensionPrivacyPage() {
       title="Browser extension privacy policy"
       detail={
         <>
-          Last updated <time dateTime="2026-12-15">December 15, 2026</time>
+          Last updated <time dateTime="2026-12-23">December 23, 2026</time>
         </>
       }
       contents={CONTENTS}

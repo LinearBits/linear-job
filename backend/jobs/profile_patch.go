@@ -17,6 +17,11 @@ type profilePatchStore interface {
 	SetApplicantProfileExtra(ctx context.Context, profileID string, set map[string]string, remove []string) error
 }
 
+// preferenceEditStore changes the preferences from their stored value under a lock.
+type preferenceEditStore interface {
+	EditApplyPreferences(ctx context.Context, profileID string, edit func(*ApplyPreferences) (bool, error)) (ApplyPreferences, error)
+}
+
 func (h *Handler) patchApplicantProfile(ctx context.Context, profileID string, in ApplicantProfile, fields []string) (ApplicantProfile, error) {
 	if store, ok := h.repo.(profilePatchStore); ok {
 		return store.PatchApplicantProfile(ctx, profileID, in, fields)
@@ -44,6 +49,20 @@ func (h *Handler) patchApplyPreferences(ctx context.Context, profileID string, i
 	}
 	copyJSONFields(&merged, in, fields)
 	return h.repo.UpsertApplyPreferences(ctx, profileID, merged)
+}
+
+func (h *Handler) editApplyPreferences(ctx context.Context, profileID string, edit func(*ApplyPreferences) (bool, error)) (ApplyPreferences, error) {
+	if store, ok := h.repo.(preferenceEditStore); ok {
+		return store.EditApplyPreferences(ctx, profileID, edit)
+	}
+	stored, err := h.repo.GetApplyPreferences(ctx, profileID)
+	if err != nil {
+		return ApplyPreferences{}, err
+	}
+	if changed, err := edit(&stored); err != nil || !changed {
+		return stored, err
+	}
+	return h.repo.UpsertApplyPreferences(ctx, profileID, stored)
 }
 
 func (h *Handler) setApplicantProfileExtra(ctx context.Context, profileID string, set map[string]string, remove []string) error {

@@ -276,6 +276,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/extension/v1/daily-plan", h.handleExtensionDailyBattlePlan)
 	mux.HandleFunc("POST /api/extension/v1/fast-track/playbook", h.handleExtensionRoleFastTrackPlaybook)
 	mux.HandleFunc("PUT /api/extension/v1/goal", h.handleExtensionPutWeeklyGoal)
+	mux.HandleFunc("PATCH /api/extension/v1/excluded-companies", h.handleExtensionPatchExcludedCompanies)
 	mux.HandleFunc("GET /api/extension/v1/inbox/summary", h.handleExtensionInboxSummary)
 	mux.HandleFunc("GET /api/extension/v1/inbox/threads", h.handleExtensionListInboxThreads)
 	mux.HandleFunc("GET /api/extension/v1/inbox/threads/{id}", h.handleExtensionGetInboxThread)

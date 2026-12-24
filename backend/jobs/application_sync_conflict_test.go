@@ -328,6 +328,7 @@ type profilePatchRecorder struct {
 	profileIn     ApplicantProfile
 	prefFields    []string
 	prefIn        ApplyPreferences
+	prefEdits     int
 	extraSet      map[string]string
 	extraRemove   []string
 }
@@ -340,6 +341,18 @@ func (s *profilePatchRecorder) PatchApplicantProfile(_ context.Context, _ string
 func (s *profilePatchRecorder) PatchApplyPreferences(_ context.Context, _ string, in ApplyPreferences, fields []string) (ApplyPreferences, error) {
 	s.prefIn, s.prefFields = in, fields
 	return in, nil
+}
+
+func (s *profilePatchRecorder) EditApplyPreferences(ctx context.Context, profileID string, edit func(*ApplyPreferences) (bool, error)) (ApplyPreferences, error) {
+	stored, err := s.GetApplyPreferences(ctx, profileID)
+	if err != nil {
+		return ApplyPreferences{}, err
+	}
+	changed, err := edit(&stored)
+	if err == nil && changed {
+		s.prefIn, s.prefEdits = stored, s.prefEdits+1
+	}
+	return stored, err
 }
 
 func (s *profilePatchRecorder) SetApplicantProfileExtra(_ context.Context, _ string, set map[string]string, remove []string) error {

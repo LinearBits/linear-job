@@ -530,6 +530,21 @@ func (s stubProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, 
 	return nil, nil
 }
 
+// dbProfileLookup reads profiles from the test database, as the host does.
+type dbProfileLookup struct {
+	stubProfileLookup
+	repo *Repository
+}
+
+func (l dbProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*jobcontract.ProfileSummary, error) {
+	summary := jobcontract.ProfileSummary{ID: id}
+	err := l.repo.db.Pool().QueryRow(ctx, `select account_status from public.profiles where id = $1::uuid`, id).Scan(&summary.AccountStatus)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &summary, err
+}
+
 func TestAuthenticateExtensionTokenChecksSuspensionAndThrottles(t *testing.T) {
 	t.Parallel()
 	stub := &extensionQueryRowStub{scan: func(dest ...any) error {

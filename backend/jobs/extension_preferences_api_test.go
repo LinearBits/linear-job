@@ -46,12 +46,13 @@ func TestExtensionExcludedCompaniesWritesOnlyThatList(t *testing.T) {
 	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"excludedCompanies":["Acme"]}` {
 		t.Fatalf("add: status %d body %s", rec.Code, rec.Body.String())
 	}
-	if !reflect.DeepEqual(store.prefFields, []string{"excludedCompanies"}) {
-		t.Fatalf("fields written = %v", store.prefFields)
+	before, _ := store.GetApplyPreferences(t.Context(), "")
+	before.ExcludedCompanies = []string{"Acme"}
+	if store.prefEdits != 1 || !reflect.DeepEqual(store.prefIn, before) {
+		t.Fatalf("%d writes, last %+v", store.prefEdits, store.prefIn)
 	}
-	store.prefFields = nil
-	if rec = patch(`{"remove":["Nobody"]}`); rec.Code != http.StatusOK || store.prefFields != nil {
-		t.Fatalf("no change: status %d wrote %v", rec.Code, store.prefFields)
+	if rec = patch(`{"remove":["Nobody"]}`); rec.Code != http.StatusOK || store.prefEdits != 1 {
+		t.Fatalf("no change: status %d after %d writes", rec.Code, store.prefEdits)
 	}
 	if strings.TrimSpace(rec.Body.String()) != `{"excludedCompanies":[]}` {
 		t.Fatalf("an empty list must be [], got %s", rec.Body.String())
@@ -62,8 +63,8 @@ func TestExtensionExcludedCompaniesWritesOnlyThatList(t *testing.T) {
 		names[i] = "Company " + strconv.Itoa(i)
 	}
 	full, _ := json.Marshal(map[string]any{"add": names})
-	if rec = patch(string(full)); rec.Code != http.StatusConflict || store.prefFields != nil {
-		t.Fatalf("over the limit: status %d wrote %v, want 409 and nothing", rec.Code, store.prefFields)
+	if rec = patch(string(full)); rec.Code != http.StatusConflict || store.prefEdits != 1 {
+		t.Fatalf("over the limit: status %d after %d writes, want 409 and no write", rec.Code, store.prefEdits)
 	}
 }
 

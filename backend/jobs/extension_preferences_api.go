@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
+
+var errTooManyExcludedCompanies = errors.New("too many excluded companies")
 
 // handleExtensionPatchExcludedCompanies adds and removes companies on the
 // member's skip list. The extension sends what changed rather than the whole
@@ -28,25 +31,23 @@ func (h *Handler) handleExtensionPatchExcludedCompanies(w http.ResponseWriter, r
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	stored, err := h.repo.GetApplyPreferences(r.Context(), profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to load preferences")
-		return
-	}
-	companies, changed := patchedCompanies(stored.ExcludedCompanies, body.Add, body.Remove)
-	if len(companies) > maxPrefArrayItems && len(companies) > len(stored.ExcludedCompanies) {
+	saved, err := h.editApplyPreferences(r.Context(), profileID, func(prefs *ApplyPreferences) (bool, error) {
+		companies, changed := patchedCompanies(prefs.ExcludedCompanies, body.Add, body.Remove)
+		if len(companies) > maxPrefArrayItems && len(companies) > len(prefs.ExcludedCompanies) {
+			return false, errTooManyExcludedCompanies
+		}
+		prefs.ExcludedCompanies = companies
+		return changed, nil
+	})
+	if errors.Is(err, errTooManyExcludedCompanies) {
 		httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf("You can skip up to %d companies. Remove one first.", maxPrefArrayItems))
 		return
 	}
-	if changed {
-		saved, err := h.patchApplyPreferences(r.Context(), profileID, ApplyPreferences{ExcludedCompanies: companies}, []string{"excludedCompanies"})
-		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save skipped companies")
-			return
-		}
-		companies = nonNilSlice(saved.ExcludedCompanies)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save skipped companies")
+		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"excludedCompanies": companies})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"excludedCompanies": nonNilSlice(saved.ExcludedCompanies)})
 }
 
 // patchedCompanies returns the list with remove taken out and add put at the

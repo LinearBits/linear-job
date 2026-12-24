@@ -141,6 +141,16 @@ func (r *Repository) MergeApplicantProfileExtra(ctx context.Context, profileID s
 // PatchApplyPreferences is PatchApplicantProfile for the shared apply
 // preferences row.
 func (r *Repository) PatchApplyPreferences(ctx context.Context, profileID string, in ApplyPreferences, fields []string) (ApplyPreferences, error) {
+	return r.EditApplyPreferences(ctx, profileID, func(current *ApplyPreferences) (bool, error) {
+		copyJSONFields(current, in, fields)
+		return true, nil
+	})
+}
+
+// EditApplyPreferences applies edit to the stored preferences while their row
+// is locked, so an edit that depends on the stored value loses no other save.
+// Nothing is written when edit reports no change.
+func (r *Repository) EditApplyPreferences(ctx context.Context, profileID string, edit func(*ApplyPreferences) (bool, error)) (ApplyPreferences, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ApplyPreferences{}, err
@@ -161,7 +171,9 @@ func (r *Repository) PatchApplyPreferences(ctx context.Context, profileID string
 	if err := loadPreferenceExtras(ctx, tx, pid, &current); err != nil {
 		return ApplyPreferences{}, err
 	}
-	copyJSONFields(&current, in, fields)
+	if changed, err := edit(&current); err != nil || !changed {
+		return current, err
+	}
 	out, err := r.writeApplyPreferences(ctx, tx, pid, current)
 	if err != nil {
 		return ApplyPreferences{}, err

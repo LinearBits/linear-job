@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/LinearBits/linear-job/access"
@@ -41,6 +42,12 @@ func (h *Handler) handleFeatureAccess(w http.ResponseWriter, r *http.Request) {
 			p = session
 		}
 	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"features": h.featureAccess(r.Context(), p)})
+}
+
+// featureAccess is every Jobs feature gate for p; nil p is a guest.
+func (h *Handler) featureAccess(ctx context.Context, p *jobcontract.Profile) map[string]FeatureAccess {
 	features := make(map[string]FeatureAccess, len(jobsFeatures))
 	for _, flag := range jobsFeatures {
 		if p == nil {
@@ -48,15 +55,14 @@ func (h *Handler) handleFeatureAccess(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if flag == jobcontract.FlagAIResume {
-			if ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureResume, ModeUser); err == nil && ai != nil && ai.Enabled() && ai.IsPersonal() {
+			if ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureResume, ModeUser); err == nil && ai != nil && ai.Enabled() && ai.IsPersonal() {
 				features[flag] = FeatureAccess{Allowed: true, State: featureGranted}
 				continue
 			}
 		}
-		features[flag] = featureAccessFrom(access.Require(r.Context(), h.engine, p, flag))
+		features[flag] = featureAccessFrom(access.Require(ctx, h.engine, p, flag))
 	}
-	w.Header().Set("Cache-Control", "private, no-store")
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"features": features})
+	return features
 }
 
 func featureAccessFrom(code int, message string) FeatureAccess {

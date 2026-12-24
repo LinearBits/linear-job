@@ -6,6 +6,7 @@ import {
   openJobPayload,
   type CompanionCaptureChoice,
   type CompanionJobHandoff,
+  type CompanionPanelHandoff,
 } from './companionCapabilities';
 import { resolveCompanionEndpoints } from './companionEndpoints';
 import {
@@ -107,7 +108,11 @@ export function useCompanionBridge() {
     [runtime, store],
   );
 
-  const openSidePanel = useCallback(async () => sendBridgeCommand(store, 'openSidePanel'), [store]);
+  const openSidePanel = useCallback(
+    async (handoff?: CompanionPanelHandoff) =>
+      sendBridgeCommand(store, 'openSidePanel', handoff ? { handoff } : undefined),
+    [store],
+  );
 
   const setAiApplyRunner = useCallback(
     async (enabled: boolean) => {

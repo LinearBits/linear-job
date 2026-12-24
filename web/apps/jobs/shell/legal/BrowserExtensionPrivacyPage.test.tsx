@@ -62,7 +62,10 @@ describe('BrowserExtensionPrivacyPage', () => {
   it('matches the extension policy on encryption, proof screenshots, tab import and change events', () => {
     render(<BrowserExtensionPrivacyPage />);
 
-    expect(screen.getByText('December 15, 2026').getAttribute('datetime')).toBe('2026-12-15');
+    expect(screen.getByText('December 23, 2026').getAttribute('datetime')).toBe('2026-12-23');
+    expect(screen.getByText(/becomes part of that site’s address/i).textContent).toMatch(
+      /reads only the ones you tick/,
+    );
     expect(screen.getByRole('heading', { name: 'AI Apply (optional)' })).toBeTruthy();
     expect(screen.getByText(/encrypted with AES-GCM/i).textContent).toMatch(/non-extractable/);
     expect(screen.getByText(/single-use pairing code/i)).toBeTruthy();

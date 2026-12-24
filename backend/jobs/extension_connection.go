@@ -33,7 +33,7 @@ const (
 // extensionCapabilities tells the extension which server features it can use.
 var extensionCapabilities = []string{
 	"scopes", "conflicts", "pairing-codes", "live-sync", "token-rotation", "review-before-submit", "connection-info",
-	"portal-credentials", "inbox-threads",
+	"portal-credentials", "inbox-threads", "feature-access", "excluded-companies",
 }
 
 var extensionClientBuilds = []string{"store", "dev", "workspace", "worker"}
@@ -268,8 +268,12 @@ func (h *Handler) addExtensionBootstrapConnection(ctx context.Context, conn exte
 	resp["minExtensionVersion"] = h.minExtensionVersion()
 	resp["capabilities"] = slices.Clone(extensionCapabilities)
 	resp["accountFingerprint"] = accountFingerprint(conn.ProfileID)
-	if p, err := h.profileByID(ctx, conn.ProfileID); err == nil && p != nil && strings.TrimSpace(p.Email) != "" {
-		resp["accountEmail"] = strings.TrimSpace(p.Email)
+	if p, err := h.profileByID(ctx, conn.ProfileID); err == nil && p != nil {
+		if email := strings.TrimSpace(p.Email); email != "" {
+			resp["accountEmail"] = email
+		}
+		// The companion shows what the plan includes and never decides it.
+		resp["features"] = h.featureAccess(ctx, p)
 	}
 	if conn.ID == "" {
 		return

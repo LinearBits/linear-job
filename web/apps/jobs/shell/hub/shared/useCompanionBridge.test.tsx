@@ -157,6 +157,22 @@ describe('useCompanionBridge', () => {
     unmount();
   });
 
+  it('opens the panel on Home with the search, and sends nothing extra otherwise', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    const handoff = { tab: 'home', search: { role: 'Nurse', place: 'Leeds' } } as const;
+    const opening = result.current.openSidePanel(handoff);
+    const { requestId, payload } = lastCommand(post, 'openSidePanel');
+    expect(payload).toEqual({ handoff });
+    fromExtension({ requestId, ok: true, data: {} });
+    await opening;
+
+    const plain = result.current.openSidePanel().catch(() => undefined);
+    expect(lastCommand(post, 'openSidePanel').payload).not.toHaveProperty('handoff');
+    unmount();
+    await plain;
+  });
+
   it('settles a waiting command when the last consumer unmounts', async () => {
     vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const { result, unmount } = renderHook(() => useCompanionBridge());

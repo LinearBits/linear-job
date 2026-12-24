@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LayersIcon, Loader2Icon, PauseIcon, PlayIcon, Trash2Icon } from 'lucide-react';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { contractTypeLabel, employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { getActiveRole, requestActiveRole, setActiveRole } from './activeRole';
@@ -46,6 +46,8 @@ const ROLE_TRACK_PRESETS = [
     minHourlyRate: 65 as number | null,
   },
 ] as const;
+
+const mainRole = (roles: SearchRole[]) => roles.find((role) => role.isDefault)?.id ?? '';
 
 /**
  * Manage role searches: add one (copying parts of another), rename, pause,
@@ -93,7 +95,7 @@ export function RolesDialog({
       .then((res) => {
         setRoles(res.roles);
         setLimit(res.limit);
-        setCopyFrom((prev) => prev || res.roles.find((r) => r.isDefault)?.id || '');
+        setCopyFrom((prev) => prev || mainRole(res.roles));
       })
       .catch((err: unknown) =>
         setError(err instanceof Error ? err.message : 'Could not load your roles'),
@@ -119,6 +121,8 @@ export function RolesDialog({
       setBusy(null);
     }
   };
+
+  const mainRoleId = mainRole(roles ?? []);
 
   const add = (e: FormEvent) => {
     e.preventDefault();
@@ -152,6 +156,8 @@ export function RolesDialog({
     setJobTypes([]);
     setContractTypes([]);
     setMinHourlyRate('');
+    setResumeId('');
+    setCopyFrom(mainRoleId);
   };
 
   const full = roles !== null && roles.length >= limit;
@@ -162,6 +168,14 @@ export function RolesDialog({
       description="Search for several kinds of role at once. AI Apply’s daily limit is shared."
       icon={LayersIcon}
       onClose={onClose}
+      dirty={
+        adding &&
+        (copyFrom !== mainRoleId ||
+          [name.trim(), titles.trim(), minHourlyRate, resumeId].some(Boolean) ||
+          jobTypes.length + contractTypes.length > 0)
+      }
+      discardBody="The new role search has not been added."
+      busy={busy === 'add'}
       className="max-w-xl"
     >
       <div className="jobs-dialog__body grid gap-3">
@@ -453,9 +467,7 @@ export function RolesDialog({
               Set the rest under AI Apply › Settings once this role is picked.
             </p>
             <div className="flex justify-end gap-2">
-              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={closeForm}>
-                Cancel
-              </button>
+              <PipelineDialogCancel onCancel={closeForm} />
               <button
                 tabIndex={0}
                 type="submit"

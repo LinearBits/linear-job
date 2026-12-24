@@ -173,6 +173,22 @@ describe('ConnectAIProviderDialog', () => {
     expect(urlInput.value).toBe('https://api.together.xyz/v1');
   });
 
+  it('asks before a typed address is thrown away, not only a key', async () => {
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const { dialog, onClose } = renderDialog();
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: /^Custom OpenAI-Compatible/ }),
+    );
+    fireEvent.change(within(dialog).getByLabelText('Base URL (OpenAI-compatible)'), {
+      target: { value: 'https://api.together.xyz/v1' },
+    });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(onClose).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it('asks guests to sign in before saving an AI key', async () => {
     access.canMark = false;
     access.needsSignIn = true;

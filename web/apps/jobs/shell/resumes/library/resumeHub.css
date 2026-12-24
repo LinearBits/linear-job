@@ -322,7 +322,7 @@
   .jobs-app .resume-hub__compare span {
     display: none;
   }
-  .jobs-app .resume-hub__layout.jobs-seg .jobs-seg__btn span {
+  .jobs-app .resume-hub__layout.jobs-seg .jobs-seg__label {
     position: absolute;
     width: 1px;
     height: 1px;

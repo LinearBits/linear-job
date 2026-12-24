@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils/cn';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { formatMoney } from '@jobs/lib/format';
 import type { JobsPage } from '@jobs/shell/jobs/data/jobsApi';
 import { DropdownHeader, DropdownList, DropdownOption, FilterDropdown } from './FilterDropdown';
@@ -141,39 +142,23 @@ export function JobsFilterPayDropdown({
                 : undefined
             }
           />
-          <div
-            role="group"
-            aria-label="Pay period"
-            className="mx-3 mb-1.5 grid grid-cols-2 gap-1 rounded-lg bg-panel2 p-0.5"
-          >
-            {(
-              [
-                { value: 'year', label: 'Yearly' },
-                { value: 'hour', label: 'Hourly ($/hr)' },
-              ] as const
-            ).map((opt) => (
-              <button
-                tabIndex={0}
-                key={opt.value}
-                type="button"
-                aria-pressed={payPeriod === opt.value}
-                onClick={() =>
-                  set({
-                    payPeriod: opt.value === 'hour' ? 'hour' : undefined,
-                    salaryMin: null,
-                    salaryMax: null,
-                  })
-                }
-                className={cn(
-                  'h-7 rounded-md text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                  payPeriod === opt.value
-                    ? 'bg-panel text-ink shadow-xs'
-                    : 'text-ink3 hover:text-ink',
-                )}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="mx-3 mb-1.5">
+            <JobsSegmented
+              label="Pay period"
+              fill
+              value={payPeriod === 'hour' ? 'hour' : 'year'}
+              options={[
+                { id: 'year', label: 'Yearly' },
+                { id: 'hour', label: 'Hourly ($/hr)' },
+              ]}
+              onChange={(id) =>
+                set({
+                  payPeriod: id === 'hour' ? 'hour' : undefined,
+                  salaryMin: null,
+                  salaryMax: null,
+                })
+              }
+            />
           </div>
           <DropdownList ariaLabel="Minimum pay" className="grid grid-cols-2 gap-1">
             {(payPeriod === 'hour' ? HOURLY_FLOORS : PAY_FLOORS).map((floor) => (

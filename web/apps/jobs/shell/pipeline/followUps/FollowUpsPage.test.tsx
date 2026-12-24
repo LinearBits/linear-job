@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { FollowUpsPage } from './FollowUpsPage';
 
 vi.mock('@linearbits/shared/ui/toast', () => ({
@@ -127,7 +128,11 @@ describe('FollowUpsPage', () => {
     expect(screen.queryByText(/Senior Java Engineer · DueCo/)).toBeNull();
     expect(screen.getByText(/Data Platform Engineer · LaterCo/)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Filter follow-ups'), { target: { value: '' } });
+    // A filter that hides rows says so and offers every row again.
+    expect(screen.queryByText('Nothing overdue right now.')).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Clear filter' })[0]!);
+    expect((screen.getByLabelText('Filter follow-ups') as HTMLInputElement).value).toBe('');
+    expect(screen.queryByText('Nothing here matches your filter.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /Follow up \+3d/ }));
     await waitFor(() =>
       expect(mockActOnFollowUp).toHaveBeenCalledWith(
@@ -141,5 +146,46 @@ describe('FollowUpsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
     await waitFor(() => expect(mockDownloadTrackerXlsx).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows one first step, and no filters, when there are no follow-ups of any kind', async () => {
+    mockGetFollowUpHistory.mockResolvedValue({
+      due: [],
+      upcoming: [],
+      history: [],
+      counts: { due: 0, upcoming: 0, history: 0 },
+    });
+    render(
+      <MemoryRouter initialEntries={['/jobs/follow-ups?tab=due']}>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Schedule your first follow-up')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open applications' }).getAttribute('href')).toBe(
+      JOBS_PATHS.pipeline,
+    );
+    expect(screen.queryByText('Nothing overdue right now.')).toBeNull();
+    expect(screen.queryByText(/No future follow-ups scheduled yet/)).toBeNull();
+    expect(screen.queryByLabelText('Filter follow-ups')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Follow-up counts' })).toBeNull();
+  });
+
+  it('explains an empty list, with no filter to clear, once another list has something', async () => {
+    const all = await mockGetFollowUpHistory();
+    mockGetFollowUpHistory.mockResolvedValue({ ...all, due: [], upcoming: [] });
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Nothing overdue right now.')).toBeTruthy();
+    expect(screen.getByText(/No future follow-ups scheduled yet/)).toBeTruthy();
+    expect(screen.queryByText('Schedule your first follow-up')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear filter' })).toBeNull();
+    fireEvent.change(screen.getByLabelText('Filter follow-ups'), {
+      target: { value: 'no such person' },
+    });
+    expect(screen.getByText('Nothing overdue right now.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Clear filter' })).toHaveLength(1);
   });
 });

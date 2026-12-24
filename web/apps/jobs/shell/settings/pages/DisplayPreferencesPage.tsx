@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { HOME_CARDS, useHomeLayout } from '@jobs/shell/dashboard/HomeCustomize';
@@ -25,7 +26,6 @@ import {
   FactRow,
   JobsSettingsPageShell,
   SettingsPanel,
-  SettingsSegments,
   SettingsSwitchRow,
   StatTile,
   type RelatedSettingsLink,
@@ -62,20 +62,20 @@ const RELATED: readonly RelatedSettingsLink[] = [
 ];
 
 const DENSITY_OPTIONS = [
-  { value: 'compact', label: 'Compact' },
-  { value: 'comfortable', label: 'Comfortable' },
+  { id: 'compact', label: 'Compact' },
+  { id: 'comfortable', label: 'Comfortable' },
 ] as const;
 
 const PIPELINE_VIEW_OPTIONS = [
-  { value: 'table', label: 'Table' },
-  { value: 'board', label: 'Board' },
+  { id: 'table', label: 'Table' },
+  { id: 'board', label: 'Board' },
 ] as const;
 
 const DOCK_TAB_OPTIONS = [
-  { value: 'inspector', label: 'Inspector' },
-  { value: 'pulse', label: 'Pulse' },
-  { value: 'pins', label: 'Pins' },
-] as const satisfies readonly { value: StudioRightTab; label: string }[];
+  { id: 'inspector', label: 'Inspector' },
+  { id: 'pulse', label: 'Pulse' },
+  { id: 'pins', label: 'Pins' },
+] as const satisfies readonly { id: StudioRightTab; label: string }[];
 
 const MOVE_BTN_CLS =
   'grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-ink3 transition-colors hover:bg-panel2 hover:text-ink disabled:pointer-events-none disabled:opacity-35';
@@ -143,7 +143,7 @@ export function DisplayPreferencesPage() {
               <Rows3Icon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
               Workspace density
             </span>
-            <SettingsSegments
+            <JobsSegmented
               label="Workspace density"
               options={DENSITY_OPTIONS}
               value={prefs.density}
@@ -163,7 +163,7 @@ export function DisplayPreferencesPage() {
               <Columns3Icon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
               Default pipeline view
             </span>
-            <SettingsSegments
+            <JobsSegmented
               label="Default pipeline view"
               options={PIPELINE_VIEW_OPTIONS}
               value={prefs.pipelineView}
@@ -316,7 +316,7 @@ export function DisplayPreferencesPage() {
                 <PanelRightIcon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
                 Default dock tab
               </span>
-              <SettingsSegments<StudioRightTab>
+              <JobsSegmented
                 label="Default dock tab"
                 options={DOCK_TAB_OPTIONS}
                 value={studio.prefs.rightTab}

@@ -11,6 +11,8 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useEdited } from '@jobs/hooks/useEdited';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import {
   addApplicationReminder,
   completeApplicationReminder,
@@ -48,6 +50,14 @@ const OUTCOME_LABEL: Record<string, string> = {
   mixed: 'Mixed',
   failed: 'Failed',
 };
+
+function labelOptions(labels: Record<string, string>) {
+  return Object.entries(labels).map(([value, label]) => (
+    <option key={value} value={value}>
+      {label}
+    </option>
+  ));
+}
 
 function shortDate(iso: string): string {
   const date = new Date(iso);
@@ -93,6 +103,7 @@ function PrepEditForm({
   const [rating, setRating] = useState(note.rating ? String(note.rating) : '');
   const [questions, setQuestions] = useState(note.questionsAsked);
   const [notes, setNotes] = useState(note.notes);
+  useUnsavedGuard(useEdited(roundName, roundType, outcome, rating, questions, notes));
 
   return (
     <form
@@ -128,11 +139,7 @@ function PrepEditForm({
           aria-label="Edit round type"
           className={FIELD}
         >
-          {Object.entries(ROUND_TYPE_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {labelOptions(ROUND_TYPE_LABEL)}
         </select>
         <select
           value={outcome}
@@ -140,11 +147,7 @@ function PrepEditForm({
           aria-label="Edit round outcome"
           className={FIELD}
         >
-          {Object.entries(OUTCOME_LABEL).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
+          {labelOptions(OUTCOME_LABEL)}
         </select>
         <select
           value={rating}
@@ -224,6 +227,7 @@ export function ApplicationDetailFeatures({
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const busyRef = useRef(false);
+  useUnsavedGuard([remNote, remDue, roundName, prepText, questions].some(Boolean));
 
   // One mutation at a time: a double-click otherwise posted the row twice.
   const runOnce = async (action: () => Promise<{ ok: boolean; error?: string }>) => {
@@ -280,6 +284,16 @@ export function ApplicationDetailFeatures({
     if (await runOnce(() => completeApplicationReminder(id))) refresh();
   };
 
+  const closePrep = () => {
+    setRoundName('');
+    setRoundType('technical');
+    setPrepText('');
+    setQuestions('');
+    setRating('4');
+    setOutcome('upcoming');
+    setAddingPrep(false);
+  };
+
   const handleAddPrep = async () => {
     if (!roundName.trim() || !canWrite) return;
     const parsedRating = Number(rating);
@@ -294,10 +308,7 @@ export function ApplicationDetailFeatures({
       }),
     );
     if (ok) {
-      setRoundName('');
-      setQuestions('');
-      setPrepText('');
-      setAddingPrep(false);
+      closePrep();
       refresh();
     }
   };
@@ -446,12 +457,7 @@ export function ApplicationDetailFeatures({
                 aria-label="Round type"
                 className="h-8 rounded-theme border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink"
               >
-                <option value="recruiter">Recruiter</option>
-                <option value="technical">Technical</option>
-                <option value="system_design">System design</option>
-                <option value="behavioral">Behavioral</option>
-                <option value="hiring_manager">Hiring manager</option>
-                <option value="onsite">Onsite</option>
+                {labelOptions(ROUND_TYPE_LABEL)}
               </select>
               <select
                 value={outcome}
@@ -459,10 +465,7 @@ export function ApplicationDetailFeatures({
                 aria-label="Round outcome"
                 className="h-8 rounded-theme border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink"
               >
-                <option value="upcoming">Upcoming</option>
-                <option value="passed">Passed</option>
-                <option value="mixed">Mixed</option>
-                <option value="failed">Failed</option>
+                {labelOptions(OUTCOME_LABEL)}
               </select>
               <select
                 value={rating}
@@ -495,7 +498,7 @@ export function ApplicationDetailFeatures({
             />
             <div className="flex justify-end gap-2">
               {addingPrep ? (
-                <Button size="xs" variant="quiet" onClick={() => setAddingPrep(false)}>
+                <Button size="xs" variant="quiet" onClick={closePrep}>
                   Cancel
                 </Button>
               ) : null}

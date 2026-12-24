@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Loader2Icon, MailCheckIcon } from 'lucide-react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { cn } from '@linearbits/shared/ui/cn';
 import { Dialog, btnCls, Field, inputCls, primaryBtnCls } from './host';
 import type { EmailApplyResolution, OutboxItem } from './jobsAdminApi';
@@ -56,6 +57,20 @@ export function ResolveEmailApplyDialog({
 
   const ready = resolution !== '' && note.trim() !== '';
 
+  const close = async () => {
+    if (busy) return;
+    if (note.trim() || providerId.trim()) {
+      const discard = await requestConfirm({
+        title: 'Discard changes?',
+        body: 'This resolution has not been recorded.',
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+      });
+      if (!discard) return;
+    }
+    onClose();
+  };
+
   const submit = async () => {
     if (!item || !resolution) {
       setError('Choose what happened to the email.');
@@ -82,7 +97,7 @@ export function ResolveEmailApplyDialog({
   return (
     <Dialog
       open={item !== null}
-      onClose={busy ? () => undefined : onClose}
+      onClose={() => void close()}
       icon={MailCheckIcon}
       title="Resolve email application"
       description={item ? `${item.subject || 'Application email'} → ${item.toAddress}` : ''}
@@ -94,7 +109,7 @@ export function ResolveEmailApplyDialog({
             type="button"
             className={btnCls}
             disabled={busy}
-            onClick={onClose}
+            onClick={() => void close()}
           >
             Cancel
           </button>

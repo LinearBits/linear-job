@@ -8,7 +8,7 @@ import { Notice } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { MenuItem } from '@jobs/shell/hub/shared/JobsCondense';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import { getUndoSeconds, queueMailSend } from '../inbox/mailOutbox';
 
 /** A withdrawal always gets an undo window, even when mail sends at once. */
@@ -120,7 +120,10 @@ export function WithdrawByEmailDialog({
       title="Withdraw by email"
       description={`Tell ${company || 'the employer'} you are withdrawing from ${title}.`}
       icon={MailXIcon}
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      dirty={edited}
+      discardBody="Your changes to this email have not been sent."
+      busy={busy}
     >
       <form onSubmit={(event) => void submit(event)} className="grid">
         <div className="jobs-dialog__body grid gap-2.5">
@@ -168,9 +171,7 @@ export function WithdrawByEmailDialog({
           {error ? <Notice compact badge="Not sent" badgeTone="warning" title={error} /> : null}
         </div>
         <div className="jobs-dialog__foot">
-          <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
+          <PipelineDialogCancel />
           <Button
             type="submit"
             variant="danger"

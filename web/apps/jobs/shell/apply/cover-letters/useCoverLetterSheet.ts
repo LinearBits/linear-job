@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
   createCoverLetter,
@@ -165,16 +164,7 @@ export function useCoverLetterSheet({
     }
   };
 
-  const closeLetter = async () => {
-    if (
-      editDirty &&
-      !(await requestConfirm({
-        title: 'Discard changes?',
-        body: 'Discard your changes to this letter?',
-        confirmLabel: 'Discard',
-      }))
-    )
-      return;
+  const closeLetter = () => {
     editRevision.current += 1;
     setEditingId(null);
     setConfirmDeleteId(null);

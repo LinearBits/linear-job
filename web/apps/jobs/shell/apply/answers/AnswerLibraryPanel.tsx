@@ -16,7 +16,7 @@ import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { PanelLoading } from '../PanelLoading';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { ApplyErrorNotice } from '../applyUi';
 import { UnansweredQuestions } from './UnansweredQuestions';
 import { AnswerAuditCard } from './AnswerAuditCard';

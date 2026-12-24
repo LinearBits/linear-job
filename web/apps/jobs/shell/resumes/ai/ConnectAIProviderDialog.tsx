@@ -1,5 +1,5 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
 import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
@@ -20,6 +20,7 @@ import {
   validateKeyFormatHint,
   ProviderKeyHandoffSteps,
 } from '@/shell/jobsAiKeyProvidersSeam';
+import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import { preferredAIProvider, useAIProviderStatus } from '@jobs/shell/settings/useAIProviderStatus';
 import {
   ConnectAIProviderFooter,
@@ -119,6 +120,8 @@ function ConnectDialogBody({
 
   const provider = providers.find(({ id }) => id === providerId) ?? providers[0]!;
   const saved = savedFor(provider.id);
+  const startModel = saved?.model || provider.defaultModel;
+  const startUrl = saved?.baseUrl || provider.defaultBaseUrl || '';
   const isCustomOrLocal = isCustomEndpointProvider(provider.id);
   const keyOptional = isKeyOptionalProvider(provider.id);
   const category = providerCategory(provider);
@@ -127,24 +130,29 @@ function ConnectDialogBody({
   );
   const localBlocked = category === 'local' && !localEndpointsAllowed && looksLoopback;
 
+  const edited =
+    apiKey.trim() !== '' ||
+    (modelEdited.current && model !== startModel) ||
+    (urlEdited.current && baseUrl !== startUrl) ||
+    (labelEdited.current && label !== (saved?.label || ''));
+  const panel = useGuardedClose(onClose, {
+    dirty: phase === 'form' && edited,
+    discardBody: 'What you entered has not been saved.',
+    busy: phase === 'saving',
+  });
+  const close = useCallback(() => void panel.close(), [panel]);
+
   useEffect(() => {
     if (!modelEdited.current) {
-      setModel(saved?.model || provider.defaultModel);
+      setModel(startModel);
     }
     if (!urlEdited.current) {
-      setBaseUrl(saved?.baseUrl || provider.defaultBaseUrl || '');
+      setBaseUrl(startUrl);
     }
     if (!labelEdited.current) {
       setLabel(saved?.label || '');
     }
-  }, [
-    provider.defaultBaseUrl,
-    provider.defaultModel,
-    provider.id,
-    saved?.baseUrl,
-    saved?.label,
-    saved?.model,
-  ]);
+  }, [provider.id, saved?.label, startModel, startUrl]);
 
   useEffect(() => {
     if (phase === 'done') doneRef.current?.focus();
@@ -170,7 +178,7 @@ function ConnectDialogBody({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        if (phase !== 'saving') onClose();
+        close();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -194,7 +202,7 @@ function ConnectDialogBody({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [onClose, phase]);
+  }, [close]);
 
   const handoff = useProviderKeyHandoff((key, fallback) => {
     if (phase !== 'form') return;
@@ -390,7 +398,7 @@ function ConnectDialogBody({
   return (
     <div
       className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 backdrop-blur-sm sm:p-4"
-      onClick={busy ? undefined : onClose}
+      onClick={close}
       role="presentation"
     >
       <div
@@ -416,7 +424,7 @@ function ConnectDialogBody({
               : reason ||
                 'Pick Claude, ChatGPT, Gemini, DeepSeek, Ollama, or any OpenAI-compatible endpoint. Every call uses your own tokens.'
           }
-          {...(busy ? {} : { onClose })}
+          {...(busy ? {} : { onClose: close })}
         />
 
         {phase === 'done' ? (
@@ -578,7 +586,7 @@ function ConnectDialogBody({
           providerDisabled={providerDisabled}
           keyOptional={keyOptional}
           hasApiKey={Boolean(apiKey.trim())}
-          onClose={onClose}
+          onClose={close}
           onOpenSettings={onOpenSettings}
           onConnect={() => void connect()}
         />

@@ -21,6 +21,7 @@ import {
   RADIUS_CTRL,
   rescueFocus,
   Sheet,
+  SheetCancel,
   Skeleton,
   TextInput,
   useToast,
@@ -163,7 +164,8 @@ export function JobsResumeBridgeSheet({
   return (
     <Sheet
       open={open}
-      onClose={busy ? () => undefined : onClose}
+      onClose={onClose}
+      busy={busy}
       title="Linear Jobs résumé library"
       subtitle="Load a résumé saved in Linear Jobs, or save the parsed and corrected résumé to your Linear Jobs library."
       footer={
@@ -186,9 +188,7 @@ export function JobsResumeBridgeSheet({
             Open Jobs Résumés Studio
             <ExternalLinkIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           </a>
-          <Btn variant="quiet" onClick={onClose} disabled={busy}>
-            Close
-          </Btn>
+          <SheetCancel>Close</SheetCancel>
           {currentResume && (
             <Btn
               variant="primary"

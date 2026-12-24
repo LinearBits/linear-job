@@ -2,6 +2,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } f
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
 import type { Resume, ResumeMapping } from './data/resumesApi';
 import { estimateResumePages } from './customize/resumeEditorInsights';
@@ -242,16 +243,8 @@ export function useResumeEditorSession({
     onDirtyChange?.(unsavedWork);
   }, [onDirtyChange, unsavedWork]);
   // The palette, header links and Back ask before unmounting these edits.
-  useReportUnsavedEdits(unsavedWork || draftOpen);
-  useEffect(() => {
-    if (!tailor.unsaved) return;
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
-  }, [tailor.unsaved]);
+  useUnsavedGuard(unsavedWork);
+  useReportUnsavedEdits(draftOpen);
   // A tailored draft previews on the page, so the page shows it rather than the file.
   const showFile = hasFile && pageView === 'file' && !tailor.draft;
   const proposalReview = useParseProposalReview({ resume, state, toast });

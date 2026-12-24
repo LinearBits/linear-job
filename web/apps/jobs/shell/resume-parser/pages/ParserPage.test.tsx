@@ -333,7 +333,7 @@ describe('ParserPage', () => {
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     const prompt = await screen.findByRole('alertdialog', { name: 'Discard changes?' });
-    fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Keep editing' }));
     expect((within(dialog).getByLabelText('Full name') as HTMLInputElement).value).toBe(
       'Maya Q. Chen',
     );

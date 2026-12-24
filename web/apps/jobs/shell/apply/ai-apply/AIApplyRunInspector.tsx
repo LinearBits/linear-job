@@ -10,6 +10,7 @@ import {
   ShieldCheckIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
 import { sourceLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { PinButton } from '@jobs/shell/studio/PinButton';
@@ -113,6 +114,8 @@ export function AIApplyRunInspector({
   const [editingPassword, setEditingPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [savedAnswer, setSavedAnswer] = useState('');
+  useUnsavedGuard(!['', savedAnswer].includes(answerText.trim()) || newPassword !== '');
   const [passwordNotice, setPasswordNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null,
   );
@@ -122,6 +125,7 @@ export function AIApplyRunInspector({
   useEffect(() => {
     setConfirmNotSubmitted(false);
     setAnswerText('');
+    setSavedAnswer('');
     setAnswerCategory('general');
     setAnswerNotice(null);
     setEditingPassword(false);
@@ -212,11 +216,9 @@ export function AIApplyRunInspector({
     setSavingAnswer(true);
     setAnswerNotice(null);
     try {
-      await createAnswer({
-        category: answerCategory,
-        question: unknownQuestion,
-        answer: answerText.trim(),
-      });
+      const answer = answerText.trim();
+      await createAnswer({ category: answerCategory, question: unknownQuestion, answer });
+      if (currentRunIdRef.current === run.id) setSavedAnswer(answer);
       onAnswerSaved?.(unknownQuestion);
       if (andRetry && run.channel === 'browser' && !reviewRequired && canRetry) {
         onAction(run, 'retry');

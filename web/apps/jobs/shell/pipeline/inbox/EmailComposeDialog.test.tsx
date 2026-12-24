@@ -228,7 +228,7 @@ describe('EmailComposeDialog', () => {
     const confirm = vi.fn(() => true);
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(confirm).toHaveBeenCalledWith('Discard this message?');
+    expect(confirm).toHaveBeenCalledWith('This message has not been sent.');
     await waitFor(() => expect(restoredDraftsSnapshot(runtime)).toEqual([]));
     vi.unstubAllGlobals();
   });
@@ -283,7 +283,7 @@ describe('EmailComposeDialog', () => {
     const handlers = renderDialog();
     fill('dana@umbrella.test', 'Hello', 'Hi Dana.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(confirm).toHaveBeenCalledWith('Discard this message?');
+    expect(confirm).toHaveBeenCalledWith('This message has not been sent.');
     await act(async () => {});
     expect(handlers.onClose).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);

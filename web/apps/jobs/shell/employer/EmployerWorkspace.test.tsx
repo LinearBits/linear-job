@@ -7,6 +7,7 @@ const apiMocks = vi.hoisted(() => ({
   createOrganization: vi.fn(),
   getAnalytics: vi.fn(),
   listJobs: vi.fn(),
+  createJob: vi.fn(),
   listApplicants: vi.fn(),
   listMembers: vi.fn(),
   getPreferences: vi.fn(),
@@ -39,6 +40,7 @@ vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => {
     createEmployerOrganization: apiMocks.createOrganization,
     getEmployerAnalytics: apiMocks.getAnalytics,
     listEmployerJobs: apiMocks.listJobs,
+    createEmployerJob: apiMocks.createJob,
     listEmployerApplicants: apiMocks.listApplicants,
     listEmployerMembers: apiMocks.listMembers,
     getEmployerNotificationPreferences: apiMocks.getPreferences,
@@ -88,6 +90,7 @@ vi.mock('@jobs/platform/api/notificationApi', () => ({
   ),
 }));
 
+import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
 import { EmployerWorkspace } from './EmployerWorkspace';
 
@@ -161,6 +164,43 @@ describe('EmployerWorkspace', () => {
     expect(await screen.findByText('Hiring is unavailable')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Back to job search' })[0]!);
     expect(onWorkspaceChange).toHaveBeenCalledWith('candidate');
+  });
+
+  it('neither saves nor keeps a draft role while and after its edits are discarded', async () => {
+    render(
+      <>
+        <EmployerWorkspace />
+        <AppConfirmDialogHost />
+      </>,
+    );
+    const leave = () => fireEvent.click(screen.getByRole('button', { name: 'Overview' }));
+    const seconds = (count: number) =>
+      act(async () => void (await vi.advanceTimersByTimeAsync(count * 1_000)));
+    fireEvent.click(await screen.findByRole('button', { name: 'Roles' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      fireEvent.change(screen.getByLabelText(/Job title/), { target: { value: 'Staff Engineer' } });
+      leave();
+      const answer = (name: string) =>
+        fireEvent.click(
+          within(screen.getByRole('alertdialog', { name: 'Discard changes?' })).getByRole(
+            'button',
+            { name },
+          ),
+        );
+      await screen.findByRole('alertdialog', { name: 'Discard changes?' });
+      await seconds(3);
+      expect(apiMocks.createJob).not.toHaveBeenCalled();
+
+      answer('Discard changes');
+      await screen.findByText('Hiring overview');
+      await seconds(3);
+      expect(apiMocks.createJob).not.toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('focuses a changed section without scrolling it beneath the mobile header', async () => {
@@ -747,8 +787,12 @@ describe('EmployerWorkspace', () => {
       target: { value: 'org-2' },
     });
 
-    const secondCadence = await screen.findByLabelText('New applications email cadence');
-    await waitFor(() => expect((secondCadence as HTMLSelectElement).value).toBe('immediate'));
+    await waitFor(() =>
+      expect(screen.getByLabelText<HTMLSelectElement>('New applications email cadence').value).toBe(
+        'immediate',
+      ),
+    );
+    const secondCadence = screen.getByLabelText('New applications email cadence');
     // org-1's unsaved "weekly" must not have followed the switch.
     fireEvent.change(secondCadence, { target: { value: 'daily' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save notifications' }));

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { ArrowRightIcon, ExternalLinkIcon, ShieldCheckIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils/cn';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { formatMoney } from '@jobs/lib/format';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
@@ -180,27 +181,13 @@ export function PayVsMarket({
         <p className="min-w-0 text-[length:var(--fs-xs)] text-ink3">
           {band.samples.toLocaleString()} similar {band.samples === 1 ? 'role' : 'roles'}
         </p>
-        <div
-          className="inline-flex shrink-0 rounded-md border border-[var(--jobs-hairline)] bg-panel p-0.5 text-[11px]"
-          role="group"
-          aria-label="Salary display period"
-        >
-          {PAY_UNITS.map((u) => (
-            <button
-              tabIndex={0}
-              key={u.id}
-              type="button"
-              aria-pressed={unit === u.id}
-              onClick={() => setUnit(u.id)}
-              className={cn(
-                'rounded px-1.5 py-0.5 font-medium transition-colors',
-                unit === u.id ? 'bg-panel2 text-ink' : 'text-ink3 hover:text-ink',
-              )}
-            >
-              {u.label}
-            </button>
-          ))}
-        </div>
+        <JobsSegmented
+          label="Salary display period"
+          size="sm"
+          value={unit}
+          options={PAY_UNITS}
+          onChange={setUnit}
+        />
       </div>
 
       {spread ? (
@@ -245,7 +232,7 @@ export function PayVsMarket({
           {deltaPct != null ? (
             <span
               className={cn(
-                'rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
+                'rounded px-1.5 py-0.5 text-[12px] font-semibold tabular-nums',
                 deltaPct >= 0 ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn',
               )}
             >

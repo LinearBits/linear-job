@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FlagIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import {
   JOB_REPORT_REASONS,
   reportJobPosting,
@@ -51,6 +51,9 @@ export function ReportPostingDialog({
       icon={FlagIcon}
       className="max-w-lg"
       onClose={onClose}
+      dirty={state !== 'sent' && Boolean(details.trim())}
+      discardBody="Your report has not been sent."
+      busy={state === 'sending'}
     >
       {state === 'sent' ? (
         <>
@@ -102,9 +105,7 @@ export function ReportPostingDialog({
             ) : null}
           </div>
           <div className="jobs-dialog__foot">
-            <Button type="button" variant="quiet" size="sm" onClick={onClose}>
-              Cancel
-            </Button>
+            <PipelineDialogCancel />
             <Button
               type="button"
               variant="primary"

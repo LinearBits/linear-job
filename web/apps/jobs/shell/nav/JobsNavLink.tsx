@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { CheckIcon, LockIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { JobsHue } from '@jobs/design/jobsHue';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import type { NavBadge } from './useJobsNav';
 
 /** A count pill: quiet for totals, hued for things that want attention. */
@@ -70,10 +69,7 @@ export function JobsNavLink({
       aria-label={menuItem ? label : undefined}
       aria-description={menuItem ? description : undefined}
       aria-current={active ? current : undefined}
-      onClick={(event) => {
-        guardUnsavedLinkClick(event);
-        if (!event.defaultPrevented) onNavigate?.();
-      }}
+      onClick={() => onNavigate?.()}
       className={cn(className, active && 'is-active', locked && 'is-locked')}
     >
       <Icon className="jobs-nav-icon" strokeWidth={active ? 2.25 : 2} aria-hidden />

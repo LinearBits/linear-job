@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -19,6 +19,7 @@ vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
   listResumesResult: vi.fn(async () => ({ ok: true, data: [{ id: 'r1', title: 'Main résumé' }] })),
 }));
 
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { getActiveRole, setActiveRole, withRoleQuery } from './activeRole';
 import { RoleSwitcher } from './RoleSwitcher';
 import { RolesDialog } from './RolesDialog';
@@ -110,6 +111,61 @@ describe('role searches', () => {
       }),
     );
     expect(getActiveRole()).toEqual({ id: 'p1', name: 'Platform' });
+  });
+
+  it.each([
+    ['a preset', () => fireEvent.click(screen.getByRole('button', { name: 'Full-Time Core' }))],
+    [
+      'a résumé',
+      () => fireEvent.change(screen.getByLabelText('Résumé'), { target: { value: 'r1' } }),
+    ],
+    [
+      'where it copies from',
+      () => fireEvent.change(screen.getByLabelText('Copy from'), { target: { value: 'd1' } }),
+    ],
+  ])('counts %s as unsaved until Cancel clears the form', async (_name, change) => {
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    render(<RolesDialog onClose={vi.fn()} startAdding />);
+    await screen.findByText('Backend Engineer · 4 tracked');
+    await screen.findAllByRole('option', { name: 'Main résumé' });
+    expect(hasUnsavedEdits()).toBe(false);
+    change();
+    expect(hasUnsavedEdits()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a role search' }));
+    expect(hasUnsavedEdits()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('counts job types from a preset whose other values were cleared', async () => {
+    render(<RolesDialog onClose={vi.fn()} startAdding />);
+    fireEvent.click(screen.getByRole('button', { name: 'Full-Time Core' }));
+    fireEvent.change(screen.getByLabelText('Role name'), { target: { value: '' } });
+    expect(hasUnsavedEdits()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(hasUnsavedEdits()).toBe(false);
+  });
+
+  it('stays open while a role is being added', async () => {
+    let finish: (role: unknown) => void = () => {};
+    api.createRole.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    const onClose = vi.fn();
+    render(<RolesDialog onClose={onClose} startAdding />);
+    await screen.findByText('Backend Engineer · 4 tracked');
+    fireEvent.change(screen.getByLabelText('Role name'), { target: { value: 'Platform' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add role' }));
+    await act(async () => void fireEvent.keyDown(document, { key: 'Escape' }));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+
+    await act(async () => finish({ ...DATA, id: 'p1', name: 'Platform' }));
+    await act(async () => void fireEvent.keyDown(document, { key: 'Escape' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it('pauses and removes a role, but never the main search', async () => {

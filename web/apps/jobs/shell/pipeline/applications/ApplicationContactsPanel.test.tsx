@@ -3,6 +3,7 @@
  */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { ApplicationContactsPanel } from './ApplicationContactsPanel';
 
 const api = vi.hoisted(() => ({
@@ -99,6 +100,32 @@ describe('ApplicationContactsPanel', () => {
     );
     expect(await screen.findByText('Sam Rivera')).toBeTruthy();
     expect(screen.queryByRole('form', { name: 'Edit Sam Recruiter' })).toBeNull();
+  });
+
+  it('counts a changed relationship and a picked follow-up date as unsaved', async () => {
+    api.listContacts.mockResolvedValue([contact]);
+    render(<ApplicationContactsPanel applicationId="application-1" companyName="Example Labs" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam Recruiter' }));
+    const relationship = () => screen.getByRole('combobox', { name: 'Relationship' });
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.change(relationship(), { target: { value: 'hiring_manager' } });
+    expect(hasUnsavedEdits()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add contact' }));
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.change(relationship(), { target: { value: 'referral' } });
+    expect(hasUnsavedEdits()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(hasUnsavedEdits()).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Schedule follow-up with Sam Recruiter' }));
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.change(screen.getByLabelText('Follow-up date and time'), {
+      target: { value: FUTURE_SLOT },
+    });
+    expect(hasUnsavedEdits()).toBe(true);
   });
 
   it('keeps the edit form open and shows the error when the update fails', async () => {

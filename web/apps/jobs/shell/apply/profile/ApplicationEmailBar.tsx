@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { CopyIcon, MailIcon, PuzzleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import type { ApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
 /** Private application-email address, inbox status pill, and extension shortcut. */
@@ -81,7 +80,6 @@ export function ApplicationEmailBar({
         </span>
         <Link
           to={APPLY_CARDS.extension.to}
-          onClick={guardUnsavedLinkClick}
           className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink2 hover:text-ink hover:underline max-sm:min-h-10"
         >
           <PuzzleIcon className="size-3" aria-hidden />

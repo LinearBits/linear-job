@@ -4,7 +4,9 @@ import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BellRingIcon, DownloadIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
+import { TextConfirmDialog } from '@linearbits/sdk/ui';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { guideDestination } from './GuidesData';
@@ -13,7 +15,7 @@ import { payInputInvalid, trackerSnapshot, value, type Row, type Sheet } from '.
 import { downloadTracker, trackerExport } from './TrackerExport';
 import { DraftConflict } from './TrackerDraft';
 import { inputs, Overview, Pay } from './TrackerSummary';
-import { TrackerRecords, useProtectTrackerChanges, type ShowCell } from './TrackerRecords';
+import { TrackerRecords, type ShowCell } from './TrackerRecords';
 import { usePrivateReminders } from './PrivateReminders';
 import { subscribePrivateChanges, useToday } from './privateTrackerEvents';
 import { loadSyncedTracker, saveSyncedTracker, type SyncedTracker } from './privateTrackerSync';
@@ -112,9 +114,10 @@ function Workbook({
   );
   const [error, setError] = useState<Problem>();
   const [stale, setStale] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const operation = useRef<AbortController | null>(null);
   const busy = status === 'save' || status === 'reset' || status === 'download';
-  useProtectTrackerChanges(!!payDraft || busy);
+  useUnsavedGuard(!!payDraft || busy);
   useEffect(() => () => operation.current?.abort(), []);
 
   const failed = useCallback(
@@ -205,15 +208,6 @@ function Workbook({
 
   async function save(action: 'save' | 'reset' | 'download', record?: { n: number; row: Row }) {
     if (operation.current) return false;
-    if (
-      action === 'reset' &&
-      !(await requestConfirm({
-        title: 'Reset private tracker?',
-        body: 'Reset the private tracker on all devices? This replaces your edits, new records and follow-up history with the original records and recalculates reminders.',
-        confirmLabel: 'Reset tracker',
-      }))
-    )
-      return false;
     const request = new AbortController();
     operation.current = request;
     setStatus(action);
@@ -338,7 +332,7 @@ function Workbook({
           className="jobs-btn-soft"
           type="button"
           disabled={busy}
-          onClick={() => save('reset')}
+          onClick={() => setResetting(true)}
         >
           Reset to original
         </button>
@@ -402,6 +396,20 @@ function Workbook({
           />
         )}
       </fieldset>
+      <TextConfirmDialog
+        open={resetting}
+        title="Reset private tracker?"
+        description="On all your devices, your edits, new records and follow-up history are replaced with the original records. Reminders are recalculated."
+        alert={{ type: 'destructive', title: 'This can’t be undone' }}
+        confirmString="reset tracker"
+        caseInsensitive
+        confirmLabel="Reset tracker"
+        onConfirm={() => {
+          setResetting(false);
+          void save('reset');
+        }}
+        onClose={() => setResetting(false)}
+      />
     </div>
   );
 }

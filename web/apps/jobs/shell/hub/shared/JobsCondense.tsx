@@ -7,7 +7,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { MoreHorizontalIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { JobsStatPills, type JobsStat } from '@jobs/design/components/JobsCommandRow';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -79,10 +78,7 @@ export function MenuItem({
         data-option
         to={to}
         aria-current={current ? 'page' : undefined}
-        onClick={(event) => {
-          guardUnsavedLinkClick(event);
-          if (!event.defaultPrevented) close?.();
-        }}
+        onClick={() => close?.()}
         className={cn(ITEM, current && 'bg-[var(--jobs-muted-fill)] text-ink')}
       >
         {body}

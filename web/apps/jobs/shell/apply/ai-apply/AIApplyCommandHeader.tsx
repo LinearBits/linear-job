@@ -46,7 +46,8 @@ interface AIApplyCommandHeaderProps {
   emailReviewHasMore: boolean;
   controlsOpen?: boolean;
   onToggleControls?: () => void;
-  onChooseTab: (tab: AIApplyTab) => boolean;
+  /** `then` runs once the tab is open; unsaved edits on the current one ask first. */
+  onChooseTab: (tab: AIApplyTab, then?: () => void) => void;
   onFocusNeedsUser: () => void;
   onSetRunStatusFilter: (status: 'all' | 'queued' | 'needs_user' | 'running') => void;
   onOpenPreflight: () => void;
@@ -103,10 +104,10 @@ export function AIApplyCommandHeader({
 
   const toggleQueueFilter = (status: 'queued' | 'running' | 'needs_user') => {
     const on = queueFilterOn(status);
-    if (tab !== 'apply' && !onChooseTab('apply')) return;
-    if (!on && status === 'needs_user' && needsUserCount > 0) onFocusNeedsUser();
-    else onChooseTab('apply');
-    onSetRunStatusFilter(on ? 'all' : status);
+    onChooseTab('apply', () => {
+      if (!on && status === 'needs_user' && needsUserCount > 0) onFocusNeedsUser();
+      onSetRunStatusFilter(on ? 'all' : status);
+    });
   };
 
   const statItems: JobsStat[] = [
@@ -178,7 +179,7 @@ export function AIApplyCommandHeader({
           <JobsLiveDot label={liveLabel} tone={liveError ? 'warn' : active ? 'good' : 'idle'} />
           {creditsLabel ? (
             <span
-              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink2 sm:inline-flex"
+              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[12px] font-medium tabular-nums text-ink2 sm:inline-flex"
               title="Spendable application credits"
             >
               {creditsLabel}
@@ -192,7 +193,7 @@ export function AIApplyCommandHeader({
           label="AI Apply workspace"
           idPrefix="ai-apply"
           value={tab}
-          onChange={onChooseTab}
+          onChange={(next) => onChooseTab(next)}
           options={[
             { id: 'apply', label: 'Apply', icon: SendIcon },
             { id: 'activity', label: 'Activity', icon: ActivityIcon },

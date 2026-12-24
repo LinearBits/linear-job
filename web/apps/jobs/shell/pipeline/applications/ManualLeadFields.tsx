@@ -1,4 +1,3 @@
-import { cn } from '@/lib/utils/cn';
 import {
   CONTRACT_TYPE_LABELS,
   LEAD_SOURCE_LABELS,
@@ -115,42 +114,6 @@ export function manualLeadPayload(
     ...(nextFollowUpAt ? { nextFollowUpAt } : {}),
     ...(draft.nextAction.trim() ? { nextAction: draft.nextAction.trim() } : {}),
   };
-}
-
-export function EntryModeToggle({
-  value,
-  onChange,
-}: {
-  value: QuickAddEntryMode;
-  onChange: (mode: QuickAddEntryMode) => void;
-}) {
-  const tabs = [
-    { id: 'link', label: 'From job link' },
-    { id: 'manual', label: 'Manual / recruiter lead' },
-  ] as const;
-  return (
-    <div
-      role="group"
-      aria-label="How to add application"
-      className="grid grid-cols-2 gap-1 rounded-lg bg-panel2 p-0.5"
-    >
-      {tabs.map((tab) => (
-        <button
-          tabIndex={0}
-          key={tab.id}
-          type="button"
-          aria-pressed={value === tab.id}
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            'h-8 rounded-md text-[length:var(--fs-xs)] font-medium transition-colors',
-            value === tab.id ? 'bg-panel text-ink shadow-xs' : 'text-ink3 hover:text-ink',
-          )}
-        >
-          {tab.label}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function LabeledSelect({

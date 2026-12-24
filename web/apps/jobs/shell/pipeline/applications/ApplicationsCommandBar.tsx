@@ -175,7 +175,7 @@ export function ApplicationsCommandBar({
           <JobsSegmented
             label="Pipeline view mode"
             size="sm"
-            className="max-2xl:[&_button>span]:sr-only"
+            className="max-2xl:[&_.jobs-seg__label]:sr-only"
             value={pipelineView}
             options={VIEW_OPTIONS}
             onChange={onViewChange}

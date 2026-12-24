@@ -14,6 +14,7 @@ import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import {
   ACTIVITY_CATEGORIES,
   type ManualActivityCategory,
@@ -89,7 +90,6 @@ export function LogActivityModal({
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const modalRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(true, modalRef, { onEscape: onClose, initialFocusSelector: '[data-autofocus]' });
   useBodyScrollLock(true);
 
   const today = todayIso();
@@ -114,6 +114,23 @@ export function LogActivityModal({
   const [notes, setNotes] = useState(initialActivity?.notes ?? '');
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [saveError, setSaveError] = useState('');
+  const fields = JSON.stringify([
+    category,
+    date,
+    organization,
+    roleOrTopic,
+    contactPerson,
+    method,
+    result,
+    notes,
+  ]);
+  const [initialFields] = useState(fields);
+  const panel = useGuardedClose(onClose, {
+    dirty: fields !== initialFields,
+    discardBody: 'This activity has not been saved.',
+  });
+  const close = () => void panel.close();
+  useFocusTrap(true, modalRef, { onEscape: close, initialFocusSelector: '[data-autofocus]' });
 
   const fieldId = (field: string) => `${baseId}-${field}`;
   const errorProps = (field: Field) =>
@@ -172,7 +189,7 @@ export function LogActivityModal({
         type="button"
         tabIndex={-1}
         aria-hidden
-        onClick={onClose}
+        onClick={close}
         className="absolute inset-0 cursor-default"
       />
       <div
@@ -187,7 +204,7 @@ export function LogActivityModal({
           title={editing ? 'Edit activity' : 'Log a work-search activity'}
           description="Counts toward your weekly requirement and goes into your exported record."
           icon={ClipboardListIcon}
-          onClose={onClose}
+          onClose={close}
         />
 
         <form
@@ -397,7 +414,7 @@ export function LogActivityModal({
           </div>
 
           <div className="jobs-dialog__foot">
-            <Button size="sm" variant="quiet" type="button" onClick={onClose}>
+            <Button size="sm" variant="quiet" type="button" onClick={close}>
               Cancel
             </Button>
             <Button size="sm" variant="primary" type="submit">

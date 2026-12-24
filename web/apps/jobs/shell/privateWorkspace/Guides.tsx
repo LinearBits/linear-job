@@ -279,7 +279,20 @@ function Reader({
           art="search"
           role="status"
           title="No matching entries"
-          hint="Try fewer words or clear the filters."
+          hint="Try fewer words, or clear the filters."
+          actions={
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => {
+                select(clear);
+                input.current?.focus();
+              }}
+            >
+              Show all entries
+            </button>
+          }
         />
       ) : (
         <GuideMarkup

@@ -10,7 +10,7 @@ import {
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { followUpInstant, localDay } from '../followUpDay';
-import { SideSheet } from '../SideSheet';
+import { SideSheet, SideSheetCancel } from '../SideSheet';
 import {
   FIELD,
   LEAD_STATUS_OPTIONS,
@@ -99,6 +99,7 @@ export function ContactSheet({
   const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<ContactDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
+  const dirty = Object.keys(changedFields(initial, draft)).length > 0;
   const ready = Boolean(draft.fullName.trim() && draft.companyName.trim());
   const relationships = RELATIONSHIP_OPTIONS.some(([value]) => value === initial.relationship)
     ? RELATIONSHIP_OPTIONS
@@ -151,11 +152,12 @@ export function ContactSheet({
       }
       icon={contact ? PencilIcon : UserPlusIcon}
       onClose={onClose}
+      dirty={dirty}
+      discardBody="This contact has not been saved."
+      busy={busy}
       footer={
         <>
-          <Button type="button" size="sm" variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
+          <SideSheetCancel />
           <Button
             type="submit"
             form={formId}

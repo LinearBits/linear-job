@@ -4,6 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 
 const state = vi.hoisted(() => ({
   signedIn: true,
@@ -376,6 +377,13 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Display preferences' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
+
+    // Back while that question is open stays on the page and asks nothing more.
+    const leave = vi.fn();
+    const stay = vi.fn();
+    leaveUnsaved(leave, stay);
+    expect(stay).toHaveBeenCalledTimes(1);
+    expect(leave).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
     expect(screen.getByTestId('loc').textContent).toBe('/jobs/settings/pipeline');
 
@@ -482,8 +490,15 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       'Days without meaningful activity',
     )) as HTMLInputElement;
     expect(days.value).toBe('45');
+    const panel = screen.getByRole('region', { name: 'Pipeline rules' });
+    expect(panel.getAttribute('data-slot')).toBe('form-card');
+    const card = within(panel);
+    const save = card.queryByRole<HTMLButtonElement>('button', { name: 'Save rules' });
+    expect(save === null || save.disabled).toBe(true);
     fireEvent.change(days, { target: { value: '90' } });
-    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
+    expect(card.getByRole<HTMLButtonElement>('button', { name: 'Save rules' }).disabled).toBe(
+      false,
+    );
     fireEvent.click(card.getByRole('button', { name: 'Discard changes' }));
     expect(days.value).toBe('45');
 

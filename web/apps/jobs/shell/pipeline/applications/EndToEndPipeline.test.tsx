@@ -39,7 +39,15 @@ vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', async (importOriginal) => {
 });
 
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyActions', () => dispatchMock);
-vi.mock('@jobs/hooks/useDailyJobsLeft', () => ({ useDailyJobsLeft: () => null }));
+const plan = vi.hoisted(() => ({
+  jobsLeft: null as { left: number; limit: number } | null,
+  upgrade: vi.fn(),
+}));
+vi.mock('@jobs/hooks/useDailyJobsLeft', () => ({ useDailyJobsLeft: () => plan.jobsLeft }));
+vi.mock('@jobs/hooks/useUpgradeCheckout', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/hooks/useUpgradeCheckout')>()),
+  useUnlimitedJobsUpgrade: () => plan.upgrade,
+}));
 
 vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/featuresApi')>()),
@@ -212,9 +220,9 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Previous role' } });
     fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.click(screen.getByLabelText(/Import & AI Apply/i));
-    fireEvent.click(screen.getByRole('button', { name: /Manual \/ recruiter lead/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /Manual \/ recruiter lead/i }));
     expect((screen.getByRole('radio', { name: 'Saved' }) as HTMLInputElement).checked).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /From job link/i }));
+    fireEvent.click(screen.getByRole('radio', { name: /From job link/i }));
     const select = await screen.findByLabelText('Résumé version');
     fireEvent.click(screen.getByRole('button', { name: /Auto-pick best fit/i }));
     expect(apiMocks.recommendResumes).toHaveBeenCalledWith({ jobId });
@@ -310,6 +318,76 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
       ),
     );
     expect(onDone).toHaveBeenCalledWith('Queued for AI Apply.', 'good');
+  });
+
+  it('closes without asking once the job was added, though AI Apply failed', async () => {
+    dispatchMock.dispatchAIApply.mockRejectedValue(new Error('offline'));
+    const onAddUrl = vi.fn().mockResolvedValue({
+      ok: true,
+      created: true,
+      status: 'saved',
+      application: makeApp({ id: 'app-ext-1', status: 'saved' }),
+    });
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter>
+        <QuickAddDialog
+          signedIn
+          canAIApply
+          onAddJob={vi.fn()}
+          onAddUrl={onAddUrl}
+          onDone={vi.fn()}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(/Job link/i), {
+      target: { value: 'https://boards.greenhouse.io/datadog/jobs/42' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Role$/i), { target: { value: 'Engineer' } });
+    fireEvent.click(screen.getByLabelText(/Import & AI Apply/i));
+    fireEvent.click(screen.getByRole('button', { name: /Import & AI Apply/i }));
+    await screen.findByText('Saved to pipeline, but AI Apply failed: offline');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(confirm).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks before the Pro offer drops a typed link', async () => {
+    plan.jobsLeft = { left: 2, limit: 20 };
+    const confirm = vi.fn(() => false);
+    vi.stubGlobal('confirm', confirm);
+    const onClose = vi.fn();
+    render(
+      <MemoryRouter>
+        <QuickAddDialog
+          signedIn
+          onAddJob={vi.fn()}
+          onAddUrl={vi.fn()}
+          onDone={vi.fn()}
+          onClose={onClose}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText(/Job link/i), {
+      target: { value: 'https://boards.greenhouse.io/datadog/jobs/42' },
+    });
+    const offer = screen.getByRole('button', { name: 'Go unlimited with Pro' });
+    await act(async () => void fireEvent.click(offer));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(plan.upgrade).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    await act(async () => void fireEvent.click(offer));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(plan.upgrade).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    plan.jobsLeft = null;
   });
 
   it('surfaces employer portal login, inbox link, and shared credentials inside ApplicationPortalCard', async () => {

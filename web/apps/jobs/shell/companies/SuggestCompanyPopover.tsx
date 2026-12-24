@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Building2Icon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import {
   createCompanySuggestion,
@@ -56,6 +57,7 @@ export function SuggestCompanySheet({
   const [suggesting, setSuggesting] = useState(false);
   const [suggestions, setSuggestions] = useState<CompanySuggestionRecord[] | null>(null);
   const submissionRevision = useRef(0);
+  useUnsavedGuard(open && Boolean(name.trim() || url.trim() || notes.trim()));
 
   const suggestionsQuery = useQuery(
     {

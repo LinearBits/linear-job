@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { WorkspacePageHeader } from '@linearbits/sdk/ui';
+import { ToggleGroup, ToggleGroupItem, WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
@@ -110,12 +110,16 @@ export interface JobsSegment<T extends string> {
   icon?: LucideIcon;
   badge?: ReactNode;
   hue?: JobsHue;
+  /** Tooltip. */
+  title?: string;
+  disabled?: boolean;
 }
 
 /**
- * A segmented switch; arrow keys move and select. With `idPrefix` it is a view
- * switch (`role=tablist`, `aria-controls` → panels `${idPrefix}-panel-${id}`);
- * without one it controls no panel (a filter, a layout mode) and is a radio group.
+ * The two switches inside a Jobs page. With `idPrefix` it shows one of several
+ * panels (`role=tablist`, `aria-controls` → panels `${idPrefix}-panel-${id}`).
+ * Without one it is a small choice (a filter, a layout, a unit) on the shared
+ * ToggleGroup, a radio group. Arrow keys move and select in both.
  */
 export function JobsSegmented<T extends string>({
   label,
@@ -124,7 +128,11 @@ export function JobsSegmented<T extends string>({
   onChange,
   idPrefix,
   size = 'md',
+  fill = false,
+  iconOnly = false,
+  disabled = false,
   className,
+  id,
 }: {
   label: string;
   /** null while nothing is chosen yet. */
@@ -133,45 +141,87 @@ export function JobsSegmented<T extends string>({
   onChange: (id: T) => void;
   idPrefix?: string;
   size?: 'sm' | 'md';
+  /** Take the full width, one equal part per option. */
+  fill?: boolean;
+  /** Icons alone; the label stays as the name and tooltip. */
+  iconOnly?: boolean;
+  disabled?: boolean;
   className?: string | undefined;
+  id?: string | undefined;
 }) {
-  const tabs = Boolean(idPrefix);
-  const itemRole = tabs ? 'tab' : 'radio';
   // On phones the switch scrolls sideways: fade a hiding edge, keep the chosen view in view.
   const rowRef = useRef<HTMLDivElement>(null);
   useScrollRow(rowRef, { selector: '[aria-selected="true"], [aria-checked="true"]', key: value });
+  const rowClass = cn(
+    'jobs-seg',
+    size === 'sm' && 'jobs-seg--sm',
+    fill && 'jobs-seg--fill',
+    className,
+  );
+  const content = ({ icon: Icon, label: text, badge }: JobsSegment<T>) => (
+    <>
+      {Icon ? <Icon className="jobs-seg__icon" aria-hidden /> : null}
+      {iconOnly ? null : <span className="jobs-seg__label">{text}</span>}
+      {badge != null && badge !== false ? <span className="jobs-seg__badge">{badge}</span> : null}
+    </>
+  );
+  const shared = (option: JobsSegment<T>) => ({
+    'aria-label': iconOnly ? option.label : undefined,
+    title: option.title ?? (iconOnly ? option.label : undefined),
+    'data-hue': option.hue,
+    className: 'jobs-seg__btn',
+  });
+  if (!idPrefix) {
+    return (
+      <ToggleGroup
+        ref={rowRef}
+        type="single"
+        size="sm"
+        id={id}
+        aria-label={label}
+        value={value}
+        onValueChange={(next) => onChange(next as T)}
+        disabled={disabled}
+        className={rowClass}
+      >
+        {options.map((option) => (
+          <ToggleGroupItem
+            key={option.id}
+            value={option.id}
+            disabled={option.disabled}
+            {...shared(option)}
+          >
+            {content(option)}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+    );
+  }
   return (
     <div
       ref={rowRef}
-      role={tabs ? 'tablist' : 'radiogroup'}
+      id={id}
+      role="tablist"
       aria-label={label}
-      data-size={size}
-      className={cn('jobs-seg', className)}
-      onKeyDown={(event) =>
-        rovingKeyDown(event, `[role="${itemRole}"]`, { orientation: 'horizontal' })
-      }
+      className={rowClass}
+      onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
     >
       {options.map((option, index) => {
-        const Icon = option.icon;
         const selected = option.id === value;
         return (
           <button
             key={option.id}
             type="button"
-            role={itemRole}
-            id={idPrefix ? `${idPrefix}-tab-${option.id}` : undefined}
-            aria-controls={idPrefix ? `${idPrefix}-panel-${option.id}` : undefined}
-            {...(tabs ? { 'aria-selected': selected } : { 'aria-checked': selected })}
+            role="tab"
+            id={`${idPrefix}-tab-${option.id}`}
+            aria-controls={`${idPrefix}-panel-${option.id}`}
+            aria-selected={selected}
             tabIndex={selected || (value === null && index === 0) ? 0 : -1}
-            data-hue={option.hue}
-            className="jobs-seg__btn"
+            disabled={disabled || option.disabled}
             onClick={() => onChange(option.id)}
+            {...shared(option)}
           >
-            {Icon ? <Icon className="jobs-seg__icon" aria-hidden /> : null}
-            <span>{option.label}</span>
-            {option.badge != null && option.badge !== false ? (
-              <span className="jobs-seg__badge">{option.badge}</span>
-            ) : null}
+            {content(option)}
           </button>
         );
       })}

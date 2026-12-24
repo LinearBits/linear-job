@@ -7,9 +7,10 @@ import {
   quickContactOutreach,
   type NetworkContactOverview,
 } from '@jobs/shell/jobs/data/featuresApi';
+import { useEdited } from '@jobs/hooks/useEdited';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import { FIELD, RELATIONSHIP_LABELS } from './networkCrmOptions';
 
 export function OutreachDialog({
@@ -28,6 +29,7 @@ export function OutreachDialog({
   const [appId, setAppId] = useState(contact.matchingApplications[0]?.applicationId ?? '');
   const [summary, setSummary] = useState(contact.suggestedMessage);
   const [followDays, setFollowDays] = useState(7);
+  const edited = useEdited(channel, appId, summary, followDays);
   const [polishing, setPolishing] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +82,9 @@ export function OutreachDialog({
       description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
       icon={SendIcon}
       onClose={onClose}
+      dirty={edited}
+      discardBody="This outreach has not been logged."
+      busy={busy}
     >
       <form
         className="grid text-[length:var(--fs-xs)]"
@@ -158,9 +163,7 @@ export function OutreachDialog({
           </div>
         </div>
         <div className="jobs-dialog__foot">
-          <Button type="button" size="sm" variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
+          <PipelineDialogCancel />
           <Button
             type="submit"
             size="sm"

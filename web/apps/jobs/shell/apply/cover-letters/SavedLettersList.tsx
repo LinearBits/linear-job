@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FileTextIcon, FilesIcon, Loader2Icon, SearchIcon } from 'lucide-react';
+import { FileTextIcon, FilesIcon, Loader2Icon, PenLineIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { APPLY_BTN_SOFT, APPLY_INPUT as INPUT_CLASS, ApplyErrorNotice } from '../applyUi';
@@ -19,6 +19,7 @@ export function SavedLettersList({
   onRefresh,
   onLoadMore,
   onSelectLetter,
+  onWriteLetter,
 }: {
   letters: CoverLetter[];
   savedSearch: string;
@@ -32,6 +33,7 @@ export function SavedLettersList({
   onRefresh: () => void;
   onLoadMore: () => void;
   onSelectLetter: (id: string) => void;
+  onWriteLetter: () => void;
 }) {
   const savedHeadingId = useId();
 
@@ -91,11 +93,28 @@ export function SavedLettersList({
           <p className="text-[12px] leading-relaxed text-ink3">
             Save a draft to keep it here and use it in your application kits.
           </p>
+          <button
+            tabIndex={0}
+            type="button"
+            className={cn(APPLY_BTN_SOFT, 'mt-1.5 self-start')}
+            onClick={onWriteLetter}
+          >
+            <PenLineIcon className="size-3.5" aria-hidden />
+            Write a letter
+          </button>
         </div>
       ) : letters.length === 0 ? (
         !listError ? (
           <p className="px-3 py-4 text-center text-[12px] text-ink3">
-            No saved letters match your search.
+            No saved letters match your search.{' '}
+            <button
+              tabIndex={0}
+              type="button"
+              className="font-medium text-ink2 underline hover:text-ink"
+              onClick={() => onSavedSearchChange('')}
+            >
+              Clear search
+            </button>
           </p>
         ) : null
       ) : (

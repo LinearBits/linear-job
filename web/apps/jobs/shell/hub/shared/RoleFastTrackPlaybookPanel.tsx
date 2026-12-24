@@ -13,6 +13,7 @@ import {
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import {
   fetchRoleFastTrackPlaybook,
@@ -192,7 +193,7 @@ export function RoleFastTrackPlaybookPanel({
           Land this fast — outreach &amp; people playbook
         </span>
         {playbook && verdict ? (
-          <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', verdict.tone)}>
+          <span className={cn('rounded-full px-2 py-0.5 text-[12px] font-medium', verdict.tone)}>
             {verdict.label} · {playbook.speedScore}
           </span>
         ) : (
@@ -291,30 +292,13 @@ export function RoleFastTrackPlaybookPanel({
             {activeScript ? (
               <div className="grid gap-2 rounded-md border border-edge bg-panel p-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <div
-                    role="tablist"
-                    aria-label="Outreach scripts"
-                    className="flex flex-wrap gap-1"
-                  >
-                    {playbook.scripts.map((s) => (
-                      <button
-                        tabIndex={0}
-                        key={s.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={s.id === activeScript.id}
-                        onClick={() => setActiveScriptId(s.id)}
-                        className={cn(
-                          'h-6 rounded-md px-2 text-[11px] font-medium transition-colors',
-                          s.id === activeScript.id
-                            ? 'bg-[var(--jobs-muted-fill)] text-ink'
-                            : 'text-ink3 hover:text-ink',
-                        )}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
+                  <JobsSegmented
+                    label="Outreach scripts"
+                    size="sm"
+                    value={activeScript.id}
+                    options={playbook.scripts}
+                    onChange={setActiveScriptId}
+                  />
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
@@ -346,7 +330,7 @@ export function RoleFastTrackPlaybookPanel({
                   </div>
                 </div>
                 {activeScript.subject ? (
-                  <p className="text-[11px] font-medium text-ink2">
+                  <p className="text-[12px] font-medium text-ink2">
                     Subject: <span className="text-ink">{activeScript.subject}</span>
                   </p>
                 ) : null}

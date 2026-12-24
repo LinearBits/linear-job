@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { ToastProvider } from '@/shell/ToastProvider';
 import { ResumeEditor } from './ResumeEditor';
 import type { HostedDraftAllowance, Resume } from './data/resumesApi';
@@ -1504,21 +1504,19 @@ describe('ResumeEditor coach, history and workspace tools', () => {
     localStorage.removeItem('jobs.resume.autosave.v1');
   });
 
-  it('makes a palette jump or header link ask while edits are unsaved', () => {
+  it('makes a palette jump, a header link and a reload ask while edits are unsaved', () => {
     localStorage.setItem('jobs.resume.autosave.v1', 'off');
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    const reloadAsks = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
     const { unmount } = render(<ResumeEditor resume={ownedResume} onSaved={vi.fn()} />);
-    expect(confirmLeaveUnsaved()).toBe(true);
-    expect(confirm).not.toHaveBeenCalled();
+    expect(hasUnsavedEdits()).toBe(false);
+    expect(reloadAsks()).toBe(false);
 
     fireEvent.change(screen.getByLabelText('Résumé title'), { target: { value: 'Unsaved' } });
-    expect(confirmLeaveUnsaved()).toBe(false);
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(hasUnsavedEdits()).toBe(true);
+    expect(reloadAsks()).toBe(true);
 
     unmount();
-    expect(confirmLeaveUnsaved()).toBe(true);
-    vi.unstubAllGlobals();
+    expect(hasUnsavedEdits()).toBe(false);
     localStorage.removeItem('jobs.resume.autosave.v1');
   });
 

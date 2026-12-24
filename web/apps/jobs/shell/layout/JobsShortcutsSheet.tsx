@@ -302,7 +302,7 @@ export function useJobsShortcutsHotkey(onOpen: () => void): void {
       if (event.defaultPrevented || event.isComposing) return;
       if (event.key !== '?' || event.metaKey || event.ctrlKey || event.altKey) return;
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
-      if (document.querySelector('[role="dialog"][aria-modal="true"]') || nativeModalOpen()) return;
+      if (document.querySelector('[aria-modal="true"]') || nativeModalOpen()) return;
       if (anyJobsPopoverOpen()) return;
       event.preventDefault();
       onOpenRef.current();

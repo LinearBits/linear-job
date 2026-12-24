@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
+import { confirmDiscard, isDiscarding } from '@jobs/hooks/confirmDiscard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import {
   EmployerApiError,
@@ -142,6 +143,15 @@ export function EmployerJobs({
     setDraftRestored(true);
   }, [organization.id]);
 
+  // Discarded on the way to another page: nothing comes back with this one.
+  useEffect(
+    () => () => {
+      const key = STORAGE_KEYS.EMPLOYER_JOB_DRAFT(organization.id);
+      if (isDiscarding()) writeSessionDraft(key, false, null);
+    },
+    [organization.id],
+  );
+
   useEffect(() => {
     if (!draftRestored) return;
     writeSessionDraft(STORAGE_KEYS.EMPLOYER_JOB_DRAFT(organization.id), Boolean(editor && dirty), {
@@ -172,16 +182,7 @@ export function EmployerJobs({
 
   useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
-  useEffect(() => {
-    if (!editor || !dirty) return;
-    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      // Legacy browsers only surface the prompt when returnValue is also set.
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnBeforeUnload);
-    return () => window.removeEventListener('beforeunload', warnBeforeUnload);
-  }, [dirty, editor]);
+  useUnsavedGuard(Boolean(editor && dirty));
 
   useEffect(() => {
     setPage(0);
@@ -367,10 +368,12 @@ export function EmployerJobs({
     if (editingLiveRole) return;
     // A range the server would refuse waits for the fix instead of failing every second.
     if (jobEditorProblem(editor)) return;
-    const timeout = window.setTimeout(() => {
-      void saveNow();
-    }, 1_000);
-    return () => window.clearTimeout(timeout);
+    let timer = 0;
+    const wait = () => {
+      timer = window.setTimeout(() => (isDiscarding() ? wait() : void saveNow()), 1_000);
+    };
+    wait();
+    return () => window.clearTimeout(timer);
   }, [conflict, dirty, editingLiveRole, editor, saveNow, saveState]);
 
   const {

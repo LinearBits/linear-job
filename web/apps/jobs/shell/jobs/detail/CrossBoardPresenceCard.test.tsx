@@ -157,7 +157,7 @@ describe('PayVsMarket', () => {
     expect(screen.getByTestId('salary-benchmark-pin')).toBeTruthy();
     expect(screen.getByText('+14% vs. median')).toBeTruthy();
     expect(screen.getByText('Above median')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Hourly' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Hourly' }));
     expect(screen.getByText(/This role offers \$101\/hr/)).toBeTruthy();
   });
 

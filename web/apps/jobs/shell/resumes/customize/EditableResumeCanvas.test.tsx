@@ -168,10 +168,10 @@ describe('EditableResumeCanvas', () => {
         ?.fontScale,
     ).toBeUndefined();
     fireEvent.pointerUp(scale);
-    fireEvent.click(screen.getByRole('button', { name: 'Relaxed' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Wide' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Airy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Accent' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Relaxed' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Wide' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Airy' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Accent' }));
 
     const current = JSON.parse(screen.getByTestId('mapping').textContent ?? '{}') as ResumeMapping;
     expect(current.presentation).toMatchObject({

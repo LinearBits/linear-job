@@ -241,7 +241,7 @@ describe('employer detail concurrency', () => {
       }),
     );
     const view = render(<EmployerCandidates organization={organization} refreshVersion={0} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'List layout' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'List layout' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Alice' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Bob' }));
@@ -406,6 +406,20 @@ describe('employer detail concurrency', () => {
       'org-1',
       expect.objectContaining({ q: 'Bob' }),
     );
+  });
+
+  it('tells an empty inbox from a search with no match, and shows everything again', async () => {
+    const none = { items: [], total: 0, limit: 100, offset: 0 };
+    apiMocks.listThreads.mockResolvedValue(none);
+    render(<EmployerInbox organization={organization} />);
+    expect(await screen.findByText('No conversations yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Unread' }));
+    expect(await screen.findByText('No conversations match')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(await screen.findByText('No conversations yet')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
   });
 
   it('keeps the latest inbox thread visible and routes its reply correctly', async () => {
@@ -583,7 +597,7 @@ describe('employer detail concurrency', () => {
     render(<EmployerCandidates organization={organization} />);
     await screen.findByRole('button', { name: /Cand 0/ });
     // Switch to list layout and advance to page 2 (offset 50).
-    fireEvent.click(screen.getByRole('button', { name: 'List layout' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'List layout' }));
     await waitFor(() =>
       expect(apiMocks.listApplicants).toHaveBeenLastCalledWith(
         'org-1',

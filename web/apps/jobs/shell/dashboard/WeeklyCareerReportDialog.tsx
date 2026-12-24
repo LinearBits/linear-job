@@ -4,7 +4,7 @@ import { BarChart3Icon, CheckCircle2Icon, DownloadIcon, FileTextIcon } from 'luc
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { countLabel } from '@/lib/utils/plural';
 import { Skeleton } from '@linearbits/design/components';
-import { cn } from '@/lib/utils/cn';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import {
@@ -71,24 +71,13 @@ export function WeeklyCareerReportDialog({
       className="max-w-2xl"
     >
       <div className="jobs-dialog__body grid gap-4 text-[length:var(--fs-xs)]">
-        <div className="flex items-center gap-1" role="group" aria-label="Report period">
-          {[7, 14, 30].map((w) => (
-            <button
-              tabIndex={0}
-              key={w}
-              type="button"
-              aria-pressed={days === w}
-              onClick={() => setDays(w)}
-              className={cn(
-                'h-7 rounded-md px-2.5 font-medium transition-colors',
-                days === w
-                  ? 'bg-[var(--jobs-muted-fill)] text-ink'
-                  : 'text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-              )}
-            >
-              Last {w} days
-            </button>
-          ))}
+        <div>
+          <JobsSegmented
+            label="Report period"
+            value={String(days)}
+            options={['7', '14', '30'].map((id) => ({ id, label: `Last ${id} days` }))}
+            onChange={(id) => setDays(Number(id))}
+          />
         </div>
 
         {!signedIn ? (

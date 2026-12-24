@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { HardDriveIcon, Loader2Icon } from 'lucide-react';
-import { ConfirmDialog } from '@linearbits/sdk/ui';
+import { TextConfirmDialog } from '@linearbits/sdk/ui';
 import { clearJobsDeviceData } from '@jobs/shell/guestPersistence/clearJobsDeviceData';
 import { SettingsCard } from './SettingsCard';
 
@@ -55,13 +55,15 @@ export function DeviceDataSection({ readOnly = false }: { readOnly?: boolean }) 
           </p>
         ) : null}
       </SettingsCard>
-      <ConfirmDialog
+      <TextConfirmDialog
         open={confirming && !readOnly}
         title="Clear Jobs data on this device?"
-        body="This permanently deletes tracked jobs, résumés, letters, answers and saved searches stored in this browser. Anything saved to your account stays there."
+        description="Tracked jobs, résumés, letters, answers and saved searches stored in this browser are deleted. Anything saved to your account stays there."
+        alert={{ type: 'destructive', title: 'This can’t be undone' }}
+        confirmString="clear device data"
+        caseInsensitive
         confirmLabel="Clear device data"
-        busyLabel="Clearing…"
-        busy={busy}
+        loading={busy}
         onConfirm={() => void clear()}
         onClose={() => setConfirming(false)}
       />

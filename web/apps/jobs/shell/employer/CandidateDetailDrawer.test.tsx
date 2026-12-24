@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
 const api = vi.hoisted(() => ({
@@ -9,6 +9,7 @@ const api = vi.hoisted(() => ({
   listNotes: vi.fn(),
   listInterviews: vi.fn(),
   createInterview: vi.fn(),
+  addNote: vi.fn(),
   listThreads: vi.fn(),
   createInterviewSession: vi.fn(),
   deleteInterviewSession: vi.fn(),
@@ -24,6 +25,7 @@ vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => ({
   listEmployerApplicantNotes: api.listNotes,
   listEmployerInterviews: api.listInterviews,
   createEmployerInterview: api.createInterview,
+  addEmployerApplicantNote: api.addNote,
   listEmployerMessageThreads: api.listThreads,
 }));
 vi.mock('@jobs/platform/api/applicantResumeApi', () => ({
@@ -53,6 +55,7 @@ vi.mock('@jobs/shell/components/LearnLink', () => ({
   ),
 }));
 
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { CandidateDetailDrawer } from './CandidateDetailDrawer';
@@ -209,6 +212,60 @@ describe('CandidateDetailDrawer', () => {
     expect(api.createInterview.mock.calls[0]![2]).toMatchObject({
       meetingUrl: 'https://meet.example.test/abc',
     });
+  });
+
+  it('counts the times, the place and a link in use as unsaved', async () => {
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    const set = (label: string | RegExp, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const ends = screen.getByLabelText<HTMLInputElement>(/^Ends/).value;
+    expect(hasUnsavedEdits()).toBe(false);
+
+    set(/^Ends/, '2099-03-04T10:45');
+    expect(hasUnsavedEdits()).toBe(true);
+    set(/^Ends/, ends);
+    expect(hasUnsavedEdits()).toBe(false);
+
+    fireEvent.click(screen.getByRole('radio', { name: /Another video link/ }));
+    expect(hasUnsavedEdits()).toBe(true);
+    set('Meeting link', 'https://meet.example.test/abc');
+    fireEvent.click(screen.getByRole('radio', { name: /LinearBits Interview Room/ }));
+    expect(hasUnsavedEdits()).toBe(false);
+
+    set(/^Starts/, '2099-03-04T10:00');
+    expect(hasUnsavedEdits()).toBe(true);
+  });
+
+  it('sends no location left over from another way to meet', async () => {
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Another video link/ }));
+    fireEvent.change(screen.getByLabelText(/^Location/), { target: { value: 'Old office' } });
+    fireEvent.click(screen.getByRole('radio', { name: /LinearBits Interview Room/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create room and notify' }));
+    await waitFor(() => expect(api.createInterview).toHaveBeenCalledTimes(1));
+    expect(api.createInterview.mock.calls[0]![2]).not.toHaveProperty('location');
+  });
+
+  it('stays open while a note saves', async () => {
+    let finish: (note: unknown) => void = () => {};
+    api.addNote.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const confirm = vi.fn(() => true);
+    vi.stubGlobal('confirm', confirm);
+    const props = renderDrawer();
+    fireEvent.change(await screen.findByLabelText('New note'), { target: { value: 'Strong' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add note' }));
+    const escape = () => act(async () => void fireEvent.keyDown(document, { key: 'Escape' }));
+    await escape();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    await act(async () => finish({ id: 'n1', body: 'Strong', createdAt: '2026-11-10T00:00:00Z' }));
+    await escape();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
   });
 
   it('keeps the interview length when the start moves and refuses a start in the past', async () => {

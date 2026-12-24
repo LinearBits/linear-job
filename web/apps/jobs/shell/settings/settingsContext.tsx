@@ -8,7 +8,8 @@ import {
   type ReactElement,
 } from 'react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { holdDiscardQuestion } from '@jobs/hooks/confirmDiscard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import type { JobsFeatureConfiguration, JobsSettingsFlags } from './featureConfiguration';
 
 export interface JobsSettingsNavigation {
@@ -30,10 +31,9 @@ export function useJobsSettingsNavigationGuard(guard?: (leave: () => void) => vo
 }
 
 /**
- * Guards unsaved edits across all three leave paths:
+ * Guards unsaved edits across both leave paths:
  * 1. Sidebar & in-settings links (shows a clean in-app ConfirmDialog).
- * 2. Outer Jobs header links & browser Back/Forward (`useReportUnsavedEdits`).
- * 3. Tab close / reload (`beforeunload`).
+ * 2. Outer Jobs header links, browser Back/Forward, reload and tab close (`useUnsavedGuard`).
  */
 export function useJobsSettingsDraftGuard(
   dirty: boolean,
@@ -43,17 +43,8 @@ export function useJobsSettingsDraftGuard(
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
 
-  useReportUnsavedEdits(dirty);
-
-  useEffect(() => {
-    if (!dirty) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [dirty]);
+  useUnsavedGuard(dirty);
+  useEffect(() => (pendingLeave ? holdDiscardQuestion() : undefined), [pendingLeave]);
 
   const guard = useCallback((leave: () => void) => {
     if (!dirtyRef.current) {

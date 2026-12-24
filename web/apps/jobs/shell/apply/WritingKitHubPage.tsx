@@ -7,7 +7,7 @@ import {
   type JobsSegment,
 } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { CoverLettersPage } from './CoverLettersPage';
 import { KitsPage } from './kits/KitsPage';
 import { ProfileAnswersPage } from './ProfileAnswersPage';
@@ -102,7 +102,7 @@ export function WritingKitHubPage() {
               idPrefix={baseId}
               onChange={(id) => {
                 const next = TABS.find((tab) => tab.id === id);
-                if (next && id !== activeId && confirmLeaveUnsaved()) void navigate(next.to);
+                if (next && id !== activeId) leaveUnsaved(() => void navigate(next.to));
               }}
             />
           </div>

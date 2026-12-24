@@ -5,6 +5,7 @@ import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { track } from '@/lib/analytics/track';
 import { AuthButton } from '@/shell/auth/AuthButton';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import {
   createContact,
   createContactTouch,
@@ -55,6 +56,16 @@ export function ApplicationContactsPanel({
   const [summary, setSummary] = useState('');
   const [followUpAt, setFollowUpAt] = useState('');
   const pendingAttachment = useRef<{ contact: JobContact; draft: string } | null>(null);
+  const saved = contacts.find((contact) => contact.id === editingId);
+  const contactEdited =
+    fullName !== (saved?.fullName ?? '') ||
+    role !== (saved?.role ?? '') ||
+    email !== (saved?.email ?? '') ||
+    relationship !== (saved?.relationship ?? 'recruiter');
+  useUnsavedGuard(
+    ((showAdd || Boolean(editingId)) && contactEdited) ||
+      Boolean(followUpContact && (summary.trim() || followUpAt)),
+  );
 
   const load = useCallback(async () => {
     setLoading(true);

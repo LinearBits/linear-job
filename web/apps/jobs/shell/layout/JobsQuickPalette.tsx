@@ -29,7 +29,7 @@ import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { inboxPath, JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { jobsModuleForPath, type JobsModuleFlag } from '@jobs/lib/jobsModules';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
-import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JOBS_DESTINATIONS } from '@jobs/shell/nav/jobsNav';
 import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
 
@@ -153,7 +153,7 @@ export function JobsQuickPalette({
     const go = (to: string) => {
       onClose();
       // Same ask as a link: a jump that unmounts unsaved edits needs a yes.
-      if (confirmLeaveUnsaved()) void navigate(to);
+      leaveUnsaved(() => void navigate(to));
     };
     const page = (
       id: string,
@@ -463,7 +463,7 @@ export function JobsQuickPalette({
                       />
                       <span className="min-w-0 flex-1 truncate font-medium">{entry.label}</span>
                       {entry.detail ? (
-                        <span className="max-w-[45%] shrink-0 truncate text-[11px] text-ink3">
+                        <span className="max-w-[45%] shrink-0 truncate text-[12px] text-ink3">
                           {entry.detail}
                         </span>
                       ) : null}
@@ -485,7 +485,7 @@ export function JobsQuickPalette({
           </p>
         ) : null}
 
-        <div className="flex items-center gap-3 border-t border-border-default bg-surface-75 px-3 py-1.5 text-[11px] text-foreground-lighter">
+        <div className="flex items-center gap-3 border-t border-border-default bg-surface-75 px-3 py-1.5 text-[12px] text-foreground-lighter">
           <span className="inline-flex items-center gap-1">
             <kbd className="jobs-kbd">↑</kbd>
             <kbd className="jobs-kbd">↓</kbd>

@@ -21,7 +21,7 @@ import {
   assembleApplicantKit,
   downloadApplicantKit,
 } from '@jobs/shell/hub/resume-lab/applicantKitExport';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { PanelLoading } from '../PanelLoading';
 import { useInWritingKit } from '../writing-kit/WritingKitToolbar';
 import { ApplyErrorNotice } from '../applyUi';

@@ -48,8 +48,7 @@ export const KEY_OWNERS = [
 export const OUTSIDE_CONTROL = 'button, a[href], [role="button"], [role="link"], [tabindex]';
 
 /** An open popover, modal sheet, or native modal (the nav drawer) owns the keyboard. */
-export const KEY_CAPTURING_LAYERS =
-  '[data-jobs-popover], [role="dialog"][aria-modal="true"], dialog[open]';
+export const KEY_CAPTURING_LAYERS = '[data-jobs-popover], [aria-modal="true"], dialog[open]';
 
 /** The model score as the 0–100 integer every chip and ring shows. */
 export function fitPercent(score: number | null | undefined): number {

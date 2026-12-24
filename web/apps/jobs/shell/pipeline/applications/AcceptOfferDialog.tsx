@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { AwardIcon, CheckCircle2Icon, Loader2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
-import { PipelineDialog } from '../PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import {
   acceptApplicationOffer,
   type AcceptOfferResponse,
@@ -55,6 +55,9 @@ export function AcceptOfferDialog({
       description={`${title} at ${company} will be marked hired.`}
       icon={AwardIcon}
       onClose={onClose}
+      dirty={notes !== (app.notes || '')}
+      discardBody="Your notes on this offer have not been saved."
+      busy={busy}
     >
       <form onSubmit={(event) => void handleSubmit(event)} className="grid">
         <div className="jobs-dialog__body grid gap-2.5">
@@ -109,9 +112,7 @@ export function AcceptOfferDialog({
           {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
         </div>
         <div className="jobs-dialog__foot">
-          <Button type="button" variant="quiet" size="sm" disabled={busy} onClick={onClose}>
-            Cancel
-          </Button>
+          <PipelineDialogCancel />
           <Button type="submit" variant="primary" size="sm" disabled={busy}>
             {busy ? (
               <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />

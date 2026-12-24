@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckSquareIcon, Columns3Icon, DownloadIcon, ListIcon } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import {
@@ -18,8 +18,6 @@ import {
   LoadingState,
   UpdatingNote,
   isVerified,
-  segmentClass,
-  segmentTrackClass,
 } from './employerUi';
 import {
   loadCandidateViews,
@@ -224,29 +222,17 @@ export function EmployerCandidates({
             <UpdatingNote active={data.refreshing} />
             {verified ? (
               <>
-                <div className={segmentTrackClass} role="group" aria-label="Layout">
-                  {(
-                    [
-                      ['board', 'Board layout', Columns3Icon],
-                      ['list', 'List layout', ListIcon],
-                    ] as const
-                  ).map(([value, label, Icon]) => (
-                    <button
-                      tabIndex={0}
-                      key={value}
-                      type="button"
-                      aria-pressed={layout === value}
-                      aria-label={label}
-                      onClick={() => setChosenLayout(value)}
-                      className={cn(
-                        'grid size-7 place-items-center max-sm:size-9',
-                        segmentClass(layout === value),
-                      )}
-                    >
-                      <Icon className="size-3.5" aria-hidden />
-                    </button>
-                  ))}
-                </div>
+                <JobsSegmented
+                  label="Layout"
+                  size="sm"
+                  iconOnly
+                  value={layout}
+                  options={[
+                    { id: 'board', label: 'Board layout', icon: Columns3Icon },
+                    { id: 'list', label: 'List layout', icon: ListIcon },
+                  ]}
+                  onChange={setChosenLayout}
+                />
                 <MoreMenu label="More candidate actions" iconOnly hue="sky">
                   {(close) => (
                     <>

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -151,7 +151,7 @@ describe('WritingKitHubPage', () => {
     expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/templates');
   });
 
-  it('asks before a view switch would drop unsaved profile edits', () => {
+  it('asks before a view switch would drop unsaved profile edits', async () => {
     mockProfileDirty.value = true;
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     vi.stubGlobal('confirm', confirm);
@@ -164,9 +164,12 @@ describe('WritingKitHubPage', () => {
         </>,
       );
       fireEvent.click(screen.getByRole('tab', { name: /Cover letters/ }));
+      await act(async () => {});
       expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/profile');
       fireEvent.click(screen.getByRole('tab', { name: /Cover letters/ }));
-      expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/cover-letters');
+      await waitFor(() =>
+        expect(screen.getByTestId('path').textContent).toBe('/jobs/apply/cover-letters'),
+      );
       expect(confirm).toHaveBeenCalledTimes(2);
     } finally {
       mockProfileDirty.value = false;
@@ -357,6 +360,7 @@ describe('CoverLettersPanel', () => {
     });
     mockPageCoverLetters.mockImplementation(async ({ search, offset }) => {
       if (search === 'Zeta') return { coverLetters: [letter('z', 'Zeta analyst')], hasMore: false };
+      if (search === 'Nobody') return { coverLetters: [], hasMore: false };
       if (offset === 12) return { coverLetters: [letter('older', 'Older letter')], hasMore: false };
       return {
         coverLetters: Array.from({ length: 12 }, (_, index) =>
@@ -374,7 +378,10 @@ describe('CoverLettersPanel', () => {
     expect(mockPageCoverLetters).toHaveBeenCalledWith({ search: 'Zeta', limit: 12 });
     expect(screen.queryByText('Letter 0')).toBeNull();
 
-    fireEvent.change(search, { target: { value: '' } });
+    fireEvent.change(search, { target: { value: 'Nobody' } });
+    expect(await screen.findByText(/No saved letters match your search/)).toBeTruthy();
+    expect(screen.queryByText('No saved letters yet')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     await screen.findByText('Letter 0');
     fireEvent.click(screen.getByRole('button', { name: 'Load more letters' }));
     expect(await screen.findByText('Older letter')).toBeTruthy();

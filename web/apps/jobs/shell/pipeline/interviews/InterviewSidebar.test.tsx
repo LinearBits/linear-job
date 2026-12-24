@@ -182,7 +182,7 @@ describe('InterviewSidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Prep notes/ }));
     expect(screen.getByRole('dialog', { name: 'Prep notes' })).toBeTruthy();
     expect(screen.getByTestId('interview-cheatsheet-view')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Debrief' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Debrief' }));
     expect(screen.getByTestId('interview-debrief-view')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Rate confidence 5 of 5' }));
     expect(
@@ -197,7 +197,7 @@ describe('InterviewSidebar', () => {
     renderSidebar();
     fireEvent.click(screen.getByRole('button', { name: /Prep notes/ }));
     expect(screen.getByText('Saved on this device')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Debrief' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Debrief' }));
     fireEvent.click(screen.getByRole('button', { name: 'Rate confidence 2 of 5' }));
     expect(JSON.parse(localStorage.getItem('jobs.interviewPrepPad.v1') ?? '{}')).toMatchObject({
       mode: 'debrief',

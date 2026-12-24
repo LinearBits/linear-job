@@ -108,7 +108,7 @@ export function ResumesPage() {
     syncResumeSearch,
     pendingLeaveMessage,
     discardPendingChanges,
-    confirmDiscard,
+    afterDiscard,
     confirmLeave,
     handleEditorDirtyChange,
     refreshHeldResume,
@@ -210,14 +210,15 @@ export function ResumesPage() {
       }
       return;
     }
-    if (!confirmDiscard()) return;
-    returnTargetRef.current = 'hub';
-    returnDirectoryQueryRef.current = '';
-    focusedResumeCacheRef.current = null;
-    failedOpenIdsRef.current.delete(summary.id);
-    setOpenError('');
-    setEditorTab(tab);
-    syncResumeSearch({ view: 'editor', resumeId: summary.id });
+    afterDiscard(() => {
+      returnTargetRef.current = 'hub';
+      returnDirectoryQueryRef.current = '';
+      focusedResumeCacheRef.current = null;
+      failedOpenIdsRef.current.delete(summary.id);
+      setOpenError('');
+      setEditorTab(tab);
+      syncResumeSearch({ view: 'editor', resumeId: summary.id });
+    });
   };
 
   const syncFromUrl = useCallback(
@@ -352,8 +353,7 @@ export function ResumesPage() {
           : 'View résumé'
         : 'Résumé Studio';
 
-  const handleBack = () => {
-    if (!confirmDiscard()) return;
+  const leaveView = () => {
     editorDirtyRef.current = false;
     if (focusedView) {
       setOpenError('');
@@ -370,6 +370,7 @@ export function ResumesPage() {
     }
     goHome();
   };
+  const handleBack = () => afterDiscard(leaveView);
 
   const fromDirectory = returnTargetRef.current === 'directory';
   const requestDelete = (summary: ResumeSummary) => {
@@ -402,9 +403,7 @@ export function ResumesPage() {
       onDownloadSource={(summary) => void crud.handleDownloadSource(summary)}
       onAdd={setAddMode}
       onStartBlank={() => void crud.startBlankResume()}
-      onBrowseDirectory={() => {
-        if (confirmDiscard()) openDirectory();
-      }}
+      onBrowseDirectory={() => afterDiscard(openDirectory)}
       onLoadResume={loadResumeForCompare}
     />
   ) : null;

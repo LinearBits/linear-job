@@ -3,6 +3,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { ApplicationDetailFeatures } from './ApplicationWorkspaceFeatures';
 
 const api = vi.hoisted(() => ({
@@ -91,6 +92,26 @@ describe('ApplicationDetailFeatures', () => {
     expect(screen.getByRole('textbox', { name: 'Round name' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add a round' })).toBeNull();
     await waitFor(() => expect(api.listInterviewPrepNotes).toHaveBeenCalledTimes(2));
+  });
+
+  it('forgets a round that was started and canceled', async () => {
+    render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    await screen.findByText(/Loop/);
+    const name = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Round name' });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
+    fireEvent.change(name(), { target: { value: 'Onsite' } });
+    fireEvent.change(screen.getByLabelText('Questions asked or topics'), {
+      target: { value: 'Caching' },
+    });
+    fireEvent.change(screen.getByLabelText('Prep plan or debrief'), {
+      target: { value: 'Review the cache design' },
+    });
+    expect(hasUnsavedEdits()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
+    expect(name().value).toBe('');
   });
 
   it('asks before deleting a debrief and says when the delete fails', async () => {

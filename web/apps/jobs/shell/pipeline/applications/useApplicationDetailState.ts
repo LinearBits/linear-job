@@ -11,7 +11,7 @@ import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { isTypingTarget } from '@jobs/lib/dom/typingTarget';
 import { useEditBase } from './useEditBase';
@@ -69,13 +69,7 @@ export function useApplicationDetailNotes({
   const notesDirty = notes.trim() !== app.notes.trim();
   const notesBase = useEditBase(app, notesDirty || savingNotes);
   const unsavedNotes = canWrite && (notesDirty || reviewDirty);
-  useReportUnsavedEdits(unsavedNotes);
-  useEffect(() => {
-    if (!unsavedNotes) return;
-    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', onBeforeUnload);
-    return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [unsavedNotes]);
+  useUnsavedGuard(unsavedNotes);
 
   const hasNotes = app.notes.trim().length > 0;
   const showEditor = canWrite && (editingNotes || !hasNotes || notesDirty);

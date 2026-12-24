@@ -133,9 +133,16 @@ export function JobDetailDrawer({
     onSave,
     onMove,
     onLinkVariant,
+    onClose,
     onOpenResumes,
     onApplicationUpdated,
   });
+  // Every way to another role or page asks first while the employer's questions hold answers.
+  const closeRole = () => void actions.close();
+  const stepRole = onStep && ((direction: 1 | -1) => void actions.close(() => onStep(direction)));
+  const hideRole =
+    onNotInterested && ((role: JobSummary) => void actions.close(() => onNotInterested(role)));
+  const selectRole = onSelectJob && ((id: string) => void actions.close(() => onSelectJob(id)));
 
   // Evidence the rail (signals, pay, boards, visa) and the posting column
   // (similar roles) share, loaded once per role.
@@ -227,15 +234,15 @@ export function JobDetailDrawer({
   // The trap effect's cleanup restores focus to the pre-open element, so it may
   // only run on true unmount. Handlers live in refs so a parent passing a new
   // identity each render can't tear the trap down mid-interaction.
-  const onCloseRef = useRef(onClose);
+  const onCloseRef = useRef(closeRole);
   const keysRef = useRef<Partial<Record<DialogKeyAction | 'closeShortcuts', () => void>>>({});
   useEffect(() => {
-    onCloseRef.current = onClose;
+    onCloseRef.current = closeRole;
     jobIdRef.current = jobId;
     keysRef.current = {
-      ...(canStepPrev && onStep ? { prev: () => onStep(-1) } : {}),
-      ...(canStepNext && onStep ? { next: () => onStep(1) } : {}),
-      ...(job && onNotInterested ? { hide: () => onNotInterested(job) } : {}),
+      ...(canStepPrev && stepRole ? { prev: () => stepRole(-1) } : {}),
+      ...(canStepNext && stepRole ? { next: () => stepRole(1) } : {}),
+      ...(job && hideRole ? { hide: () => hideRole(job) } : {}),
       ...(job && !application && canWrite && !actions.saving
         ? { save: () => void actions.handleSave() }
         : {}),
@@ -370,7 +377,7 @@ export function JobDetailDrawer({
         tabIndex={0}
         type="button"
         aria-label="Close details"
-        onClick={onClose}
+        onClick={closeRole}
         className="mobile-drawer-fade jobs-dialog-backdrop absolute inset-0"
       />
       <div
@@ -406,14 +413,14 @@ export function JobDetailDrawer({
                   >
                     Try again
                   </button>
-                  <button tabIndex={0} type="button" onClick={onClose} className={OUTLINE_BTN}>
+                  <button tabIndex={0} type="button" onClick={closeRole} className={OUTLINE_BTN}>
                     Close
                   </button>
-                  {canStepNext && onStep && (
+                  {canStepNext && stepRole && (
                     <button
                       tabIndex={0}
                       type="button"
-                      onClick={() => onStep(1)}
+                      onClick={() => stepRole(1)}
                       className={OUTLINE_BTN}
                     >
                       Next role
@@ -434,10 +441,10 @@ export function JobDetailDrawer({
               position={position}
               canStepPrev={canStepPrev}
               canStepNext={canStepNext}
-              onStep={onStep}
+              onStep={stepRole}
               linkCopied={linkCopied}
               onCopyJobLink={() => void handleCopyJobLink()}
-              onClose={onClose}
+              onClose={closeRole}
               eligibility={actions.eligibility}
               pay={pay}
               workMode={workMode}
@@ -457,11 +464,11 @@ export function JobDetailDrawer({
               copyFlash={copyFlash}
               onCopyBrief={() => void handleCopyBrief()}
               onOpenCompose={() => setComposing(true)}
-              onPrepareInterview={onPrepareInterview}
+              onPrepareInterview={(role) => void actions.close(() => onPrepareInterview(role))}
               onScheduleMeeting={onScheduleMeeting}
               canOpenWithCompanion={canOpenWithCompanion}
               onOpenWithCompanion={() => openPostingWithCompanion('apply')}
-              onNotInterested={onNotInterested}
+              onNotInterested={hideRole}
               shortcutsOpen={shortcutsOpen}
               shortcutsId={shortcutsId}
               dialogShortcuts={dialogShortcuts}
@@ -539,8 +546,8 @@ export function JobDetailDrawer({
                     canOpenWithCompanion={canOpenWithCompanion}
                     onRoleNoteChange={setRoleNote}
                     onOpenPostingWithCompanion={openPostingWithCompanion}
-                    onOpenResumes={onOpenResumes}
-                    onSelectJob={onSelectJob}
+                    onOpenResumes={() => void actions.close(onOpenResumes)}
+                    onSelectJob={selectRole}
                   />
                 </>
               )}

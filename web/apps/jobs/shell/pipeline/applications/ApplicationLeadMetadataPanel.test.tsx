@@ -1,6 +1,7 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { ApplicationLeadMetadataPanel } from './ApplicationLeadMetadataPanel';
 
@@ -70,7 +71,9 @@ describe('ApplicationLeadMetadataPanel', () => {
     render(<ApplicationLeadMetadataPanel app={row()} canWrite onPatch={onPatch} />);
 
     fireEvent.change(field('Next action'), { target: { value: 'x' } });
+    expect(hasUnsavedEdits()).toBe(true);
     fireEvent.change(field('Next action'), { target: { value: '' } });
+    expect(hasUnsavedEdits()).toBe(false);
     save();
 
     await new Promise((resolve) => setTimeout(resolve, 0));

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { TextLink } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import {
@@ -27,6 +28,16 @@ import {
 } from '@jobs/shell/apply/ai-apply/aiApplyHelpers';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_INPUT } from '@jobs/shell/apply/applyUi';
+
+/** What the login form opens with. */
+function portalStart(info: ApplicationPortalInfo | null) {
+  const account = info?.portalAccount;
+  const shared = info?.defaultCredentials;
+  return {
+    loginUrl: account?.loginUrl || info?.portalUrl || '',
+    username: account?.username || shared?.username || shared?.email || '',
+  };
+}
 
 /**
  * Surfaces the employer portal login card for a tracked application right
@@ -53,6 +64,10 @@ export function ApplicationPortalCard({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const requestIdRef = useRef(0);
+  const start = portalStart(info);
+  useUnsavedGuard(
+    adding && (Boolean(password) || loginUrl !== start.loginUrl || username !== start.username),
+  );
 
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -62,13 +77,9 @@ export function ApplicationPortalCard({
       const data = await getApplicationPortal(applicationId);
       if (requestId !== requestIdRef.current) return;
       setInfo(data);
-      setLoginUrl(data.portalAccount?.loginUrl || data.portalUrl || '');
-      setUsername(
-        data.portalAccount?.username ||
-          data.defaultCredentials.username ||
-          data.defaultCredentials.email ||
-          '',
-      );
+      const loaded = portalStart(data);
+      setLoginUrl(loaded.loginUrl);
+      setUsername(loaded.username);
       setUseSharedPassword(
         !data.portalAccount &&
           data.defaultCredentials.hasCustomPassword &&
@@ -164,19 +175,19 @@ export function ApplicationPortalCard({
             {info.siteLabel || 'Employer portal'}
           </span>
           {!info.defaultCredentials.secretsReady ? (
-            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-warn">
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[12px] font-medium text-warn">
               Email only
             </span>
           ) : account ? (
-            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink2">
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[12px] font-medium text-ink2">
               {siteAccountStatusLabel(account)}
             </span>
           ) : weakSharedPassword ? (
-            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-warn">
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[12px] font-medium text-warn">
               Weak password
             </span>
           ) : (
-            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink3">
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[12px] font-medium text-ink3">
               {info.defaultCredentials.hasCustomPassword
                 ? 'Shared credentials'
                 : 'Auto credentials'}
@@ -200,9 +211,9 @@ export function ApplicationPortalCard({
       <div className="grid gap-1.5">
         {inboxEmail ? (
           <div className="flex items-center justify-between gap-2 rounded-md bg-panel px-2 py-1">
-            <span className="text-[11px] text-ink3">Apply email</span>
+            <span className="text-[12px] text-ink3">Apply email</span>
             <span className="flex min-w-0 items-center gap-1.5">
-              <code className="truncate font-mono text-[11px] text-ink">{inboxEmail}</code>
+              <code className="truncate font-mono text-[12px] text-ink">{inboxEmail}</code>
               <button
                 tabIndex={0}
                 type="button"
@@ -222,9 +233,9 @@ export function ApplicationPortalCard({
 
         {activeUsername && activeUsername !== inboxEmail ? (
           <div className="flex items-center justify-between gap-2 rounded-md bg-panel px-2 py-1">
-            <span className="text-[11px] text-ink3">Portal username</span>
+            <span className="text-[12px] text-ink3">Portal username</span>
             <span className="flex min-w-0 items-center gap-1.5">
-              <code className="truncate font-mono text-[11px] text-ink">{activeUsername}</code>
+              <code className="truncate font-mono text-[12px] text-ink">{activeUsername}</code>
               <button
                 tabIndex={0}
                 type="button"
@@ -243,7 +254,7 @@ export function ApplicationPortalCard({
         ) : null}
 
         {!info.defaultCredentials.secretsReady ? (
-          <p className="text-[11px] text-warn">
+          <p className="text-[12px] text-warn">
             Encrypted portal password storage is unavailable right now. You can still use your apply
             email and username above.
           </p>
@@ -256,7 +267,7 @@ export function ApplicationPortalCard({
         ) : info.defaultCredentials.hasCustomPassword ? (
           <>
             {weakSharedPassword ? (
-              <p className="text-[11px] text-warn">
+              <p className="text-[12px] text-warn">
                 This shared password is too short or too common. Update it in{' '}
                 <Link
                   to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#apply-identity`}
@@ -274,7 +285,7 @@ export function ApplicationPortalCard({
             />
           </>
         ) : (
-          <p className="text-[11px] text-ink3">
+          <p className="text-[12px] text-ink3">
             No site-specific login saved yet. Set your shared email &amp; password in{' '}
             <Link
               to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#apply-identity`}
@@ -293,7 +304,7 @@ export function ApplicationPortalCard({
             <button
               tabIndex={0}
               type="button"
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink2 hover:text-ink hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-ink2 hover:text-ink hover:underline"
               onClick={() => {
                 setSaveError('');
                 setAdding(true);
@@ -307,7 +318,7 @@ export function ApplicationPortalCard({
           )}
           <Link
             to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#site-accounts`}
-            className="text-[11px] text-ink3 hover:text-ink hover:underline"
+            className="text-[12px] text-ink3 hover:text-ink hover:underline"
           >
             Manage all portals
           </Link>
@@ -321,11 +332,11 @@ export function ApplicationPortalCard({
           }}
         >
           {saveError ? (
-            <p role="alert" className="text-[11px] text-bad">
+            <p role="alert" className="text-[12px] text-bad">
               {saveError}
             </p>
           ) : null}
-          <label className="grid gap-1 text-[11px] text-ink2">
+          <label className="grid gap-1 text-[12px] text-ink2">
             Portal URL
             <input
               type="url"
@@ -338,7 +349,7 @@ export function ApplicationPortalCard({
             />
           </label>
           <div className="grid gap-2 sm:grid-cols-2">
-            <label className="grid gap-1 text-[11px] text-ink2">
+            <label className="grid gap-1 text-[12px] text-ink2">
               Username or email
               <input
                 type="text"
@@ -349,7 +360,7 @@ export function ApplicationPortalCard({
                 onChange={(e) => setUsername(e.target.value)}
               />
             </label>
-            <label className="grid gap-1 text-[11px] text-ink2">
+            <label className="grid gap-1 text-[12px] text-ink2">
               Password
               <input
                 type="password"
@@ -367,7 +378,7 @@ export function ApplicationPortalCard({
           </div>
           {info.defaultCredentials.hasCustomPassword &&
           !info.defaultCredentials.sharedPasswordWeak ? (
-            <label className="flex items-center gap-1.5 text-[11px] text-ink2">
+            <label className="flex items-center gap-1.5 text-[12px] text-ink2">
               <input
                 type="checkbox"
                 checked={useSharedPassword}
@@ -399,6 +410,8 @@ export function ApplicationPortalCard({
               disabled={saving}
               onClick={() => {
                 setAdding(false);
+                setLoginUrl(start.loginUrl);
+                setUsername(start.username);
                 setPassword('');
                 setSaveError('');
               }}

@@ -1,6 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
-import { useUnsavedGuard } from '../useUnsavedGuard';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { hasLetterPlaceholders } from '../cover-letters/letterPlaceholders';
 import {
   ANSWER_MAX_CHARS,
@@ -551,7 +550,6 @@ export function TemplateWorkbench({
                       Saved drafts appear in{' '}
                       <Link
                         to={savedPath}
-                        onClick={guardUnsavedLinkClick}
                         className="font-medium text-ink2 hover:text-ink hover:underline"
                       >
                         {selected.family === 'cover_letter' ? 'Cover letters' : 'Profile & answers'}

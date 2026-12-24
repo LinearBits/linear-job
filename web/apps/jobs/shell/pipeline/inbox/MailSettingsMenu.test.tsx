@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MailForwardingMenu } from './MailForwardingMenu';
 import { MailSettingsMenu } from './MailSettingsMenu';
@@ -69,5 +69,37 @@ describe('Mail settings', () => {
     expect(input.value).toBe('Jordan');
     expect(api.getMailForwarding).toHaveBeenCalledOnce();
     expect(api.saveMailSignature).not.toHaveBeenCalled();
+  });
+
+  it('keeps a signature typed while an earlier save is still on its way', async () => {
+    let finish = () => {};
+    api.saveMailSignature.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    vi.stubGlobal(
+      'confirm',
+      vi.fn(() => true),
+    );
+    render(<MailSettingsMenu />);
+    const open = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Inbox settings' }));
+      return screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Signature' });
+    };
+    fireEvent.change(await open(), { target: { value: 'Jordan Lee' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save signature' }));
+    await waitFor(() => expect(api.saveMailSignature).toHaveBeenCalledWith('Jordan Lee'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Inbox settings' })).toBeNull(),
+    );
+
+    fireEvent.change(await open(), { target: { value: 'Jordan Lee, Austin' } });
+    await act(async () => finish());
+    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Signature' }).value).toBe(
+      'Jordan Lee, Austin',
+    );
+    vi.unstubAllGlobals();
   });
 });

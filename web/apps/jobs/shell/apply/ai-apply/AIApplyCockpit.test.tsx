@@ -255,7 +255,7 @@ describe('AIApplyAnalyticsStrip', () => {
     expect(screen.getByText('Top blockers')).toBeTruthy();
     expect(screen.getByText('CAPTCHA')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    fireEvent.click(screen.getByRole('radio', { name: '7d' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith('7d', expect.any(AbortSignal)));
   });
 
@@ -297,11 +297,11 @@ describe('AIApplyAnalyticsStrip', () => {
     render(<AIApplyAnalyticsStrip />);
     expect(await screen.findByText('90% pass')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    fireEvent.click(screen.getByRole('radio', { name: '7d' }));
     expect(await screen.findByText(/No AI Apply runs in this window yet/i)).toBeTruthy();
-    expect(screen.getByRole('button', { name: '30d' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '30d' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: '30d' }));
+    fireEvent.click(screen.getByRole('radio', { name: '30d' }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
     expect(await screen.findByText('90% pass')).toBeTruthy();
   });
@@ -335,7 +335,7 @@ describe('AIApplyAnalyticsStrip', () => {
     render(<AIApplyAnalyticsStrip />);
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Analytics timeout');
-    expect(screen.getByRole('button', { name: '7d' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: '7d' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));

@@ -229,7 +229,7 @@ export function JobApplicationKitPanel({
                   </label>
                 ))}
               </div>
-              <p className="text-[length:var(--fs-tight)] text-ink3/80">
+              <p className="text-[length:var(--fs-tight)] text-ink3">
                 Leave all unchecked to include your default answers.
               </p>
             </div>

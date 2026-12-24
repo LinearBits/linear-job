@@ -504,9 +504,9 @@ describe('the uploaded file as the page', () => {
   it('opens on the file itself, drawn page by page', async () => {
     opens(fakePdf(2));
     const { unmount } = render(<Studio initial={uploaded} />);
-    const group = screen.getByRole('group', { name: 'Page view' });
+    const group = screen.getByRole('radiogroup', { name: 'Page view' });
     expect(
-      within(group).getByRole('button', { name: 'Your file' }).getAttribute('aria-pressed'),
+      within(group).getByRole('radio', { name: 'Your file' }).getAttribute('aria-checked'),
     ).toBe('true');
     expect(await screen.findByRole('img', { name: 'Page 1 of 2 of ada.pdf' })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Page 2 of 2 of ada.pdf' })).toBeTruthy();
@@ -540,15 +540,15 @@ describe('the uploaded file as the page', () => {
 
   it('remembers the editable version per résumé', async () => {
     const { unmount } = render(<Studio initial={uploaded} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Editable version' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Editable' }));
     expect(screen.getByRole('region', { name: 'Résumé page' })).toBeTruthy();
     expect(localStorage.getItem('jobs.resume.view.v1.resume-1')).toBe('edit');
     unmount();
     render(<Studio initial={uploaded} />);
     expect(screen.getByRole('region', { name: 'Résumé page' })).toBeTruthy();
-    expect(
-      screen.getByRole('button', { name: 'Editable version' }).getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(screen.getByRole('radio', { name: 'Editable' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
   });
 
   it('moves to the editable version for Edit', async () => {
@@ -641,8 +641,8 @@ describe('the uploaded file as the page', () => {
     const cached: Resume = { ...uploaded, fileSha256: 'cache-1' };
     const { unmount } = render(<Studio initial={cached} />);
     await screen.findByRole('img', { name: 'Page 1 of 1 of ada.pdf' });
-    fireEvent.click(screen.getByRole('button', { name: 'Editable version' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Your file' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Editable' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Your file' }));
     await screen.findByRole('img', { name: 'Page 1 of 1 of ada.pdf' });
     expect(mockFetchSource).toHaveBeenCalledTimes(1);
     unmount();
@@ -715,12 +715,12 @@ describe('the uploaded file as the page', () => {
       render(
         <Studio initial={{ ...uploaded, fileSha256: 'xray-1' }} readOnly initialTab="source" />,
       );
-      expect(screen.getByRole('button', { name: 'Rebuilt version' })).toBeTruthy();
+      expect(screen.getByRole('radio', { name: 'Rebuilt' })).toBeTruthy();
       fireEvent.click(await screen.findByRole('button', { name: /^Current summary — / }));
       expect(screen.getByRole('region', { name: 'Résumé page' })).toBeTruthy();
-      expect(
-        screen.getByRole('button', { name: 'Rebuilt version' }).getAttribute('aria-pressed'),
-      ).toBe('true');
+      expect(screen.getByRole('radio', { name: 'Rebuilt' }).getAttribute('aria-checked')).toBe(
+        'true',
+      );
       await waitFor(() =>
         expect(pageTargets().map((node) => node.getAttribute('data-resume-section-id'))).toContain(
           'summary',
@@ -731,7 +731,7 @@ describe('the uploaded file as the page', () => {
 
   it('keeps the plain studio for a résumé without an uploaded file', () => {
     render(<Studio initial={base} />);
-    expect(screen.queryByRole('group', { name: 'Page view' })).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: 'Page view' })).toBeNull();
     expect(screen.getByRole('region', { name: 'Résumé page' })).toBeTruthy();
   });
 
@@ -744,7 +744,7 @@ describe('the uploaded file as the page', () => {
           initial={{ ...base, originalFilename, contentType: 'text/plain', fileSizeBytes: 48 }}
         />,
       );
-      expect(screen.queryByRole('group', { name: 'Page view' })).toBeNull();
+      expect(screen.queryByRole('radiogroup', { name: 'Page view' })).toBeNull();
       expect(screen.getByRole('region', { name: 'Résumé page' })).toBeTruthy();
       expect(mockFetchSource).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: /^Export/ }));

@@ -9,6 +9,7 @@ import {
   type AIApplyAnalytics,
   type AIApplyAnalyticsWindow,
 } from './aiApplyCockpitApi';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 const WINDOWS: { id: AIApplyAnalyticsWindow; label: string }[] = [
   { id: '7d', label: '7d' },
@@ -128,34 +129,20 @@ export function AIApplyAnalyticsStrip({
             />
           ) : null}
           {data && data.estimatedMinutesSaved > 0 ? (
-            <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-ink3">
+            <span className="inline-flex items-center gap-1 font-mono text-[12px] tabular-nums text-ink3">
               <ClockIcon className="size-3" aria-hidden />~
               {formatSavedTime(data.estimatedMinutesSaved)} saved
               {data.avgSubmitSeconds ? ` · ${formatDuration(data.avgSubmitSeconds)} avg` : ''}
             </span>
           ) : null}
         </div>
-        <div
-          role="group"
-          aria-label="Analytics window"
-          className="inline-flex rounded-md bg-[var(--jobs-muted-fill)] p-0.5"
-        >
-          {WINDOWS.map((w) => (
-            <button
-              tabIndex={0}
-              key={w.id}
-              type="button"
-              aria-pressed={windowId === w.id}
-              onClick={() => setWindowId(w.id)}
-              className={cn(
-                'h-6 rounded px-2 text-[11px] font-medium transition-colors',
-                windowId === w.id ? 'bg-panel text-ink shadow-sm' : 'text-ink3 hover:text-ink',
-              )}
-            >
-              {w.label}
-            </button>
-          ))}
-        </div>
+        <JobsSegmented
+          label="Analytics window"
+          size="sm"
+          value={windowId}
+          options={WINDOWS}
+          onChange={setWindowId}
+        />
       </div>
 
       {loading && !data ? (
@@ -172,7 +159,7 @@ export function AIApplyAnalyticsStrip({
             tabIndex={0}
             type="button"
             onClick={() => void refetch()}
-            className="rounded border border-bad/30 bg-panel px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
+            className="rounded border border-bad/30 bg-panel px-2 py-0.5 text-[12px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
           >
             Retry
           </button>
@@ -215,7 +202,7 @@ export function AIApplyAnalyticsStrip({
               },
             ].map((cell) => (
               <div key={cell.label} role="listitem" className="ai-funnel-cell">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-ink3">
+                <span className="text-[12px] font-medium uppercase tracking-wider text-ink3">
                   {cell.label}
                 </span>
                 <span
@@ -226,7 +213,7 @@ export function AIApplyAnalyticsStrip({
                 >
                   {cell.value.toLocaleString()}
                 </span>
-                <span className="font-mono text-[11px] tabular-nums text-ink3">{cell.sub}</span>
+                <span className="font-mono text-[12px] tabular-nums text-ink3">{cell.sub}</span>
               </div>
             ))}
           </div>
@@ -234,7 +221,7 @@ export function AIApplyAnalyticsStrip({
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             {data.dailyVelocity.length > 0 ? (
               <div className="min-w-0">
-                <p className="text-[11px] font-medium uppercase tracking-wider text-ink3">
+                <p className="text-[12px] font-medium uppercase tracking-wider text-ink3">
                   Daily velocity ({data.dailyVelocity.length}d UTC)
                 </p>
                 <div
@@ -266,19 +253,19 @@ export function AIApplyAnalyticsStrip({
 
             {data.byAts.length > 0 ? (
               <div className="min-w-0">
-                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-ink3">
+                <p className="mb-1 text-[12px] font-medium uppercase tracking-wider text-ink3">
                   ATS pass rates
                 </p>
                 <ul className="flex flex-wrap gap-1.5">
                   {data.byAts.slice(0, 6).map((row) => (
                     <li
                       key={row.atsProvider}
-                      className="inline-flex items-center gap-1.5 rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] tabular-nums"
+                      className="inline-flex items-center gap-1.5 rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[12px] tabular-nums"
                     >
                       <span className="font-medium text-ink">{row.label}</span>
                       <span
                         className={cn(
-                          'font-mono text-[11px] font-semibold',
+                          'font-mono text-[12px] font-semibold',
                           row.successRate >= 80
                             ? 'text-good'
                             : row.successRate >= 55
@@ -288,7 +275,7 @@ export function AIApplyAnalyticsStrip({
                       >
                         {Math.round(row.successRate)}%
                       </span>
-                      <span className="text-[11px] text-ink3">
+                      <span className="text-[12px] text-ink3">
                         ({row.submitted}/{row.total})
                       </span>
                     </li>
@@ -300,19 +287,19 @@ export function AIApplyAnalyticsStrip({
 
           {data.topBlockers.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--jobs-hairline)] pt-2">
-              <span className="text-[11px] font-medium uppercase tracking-wider text-ink3">
+              <span className="text-[12px] font-medium uppercase tracking-wider text-ink3">
                 Top blockers
               </span>
               <ul className="flex flex-wrap gap-1.5">
                 {data.topBlockers.slice(0, 5).map((blocker) => (
                   <li
                     key={blocker.reason}
-                    className="inline-flex max-w-full items-center gap-1.5 rounded border border-warn/20 bg-warnbg px-2 py-0.5 text-[11px] tabular-nums text-warn"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded border border-warn/20 bg-warnbg px-2 py-0.5 text-[12px] tabular-nums text-warn"
                   >
                     <span className="truncate font-medium" title={blocker.label}>
                       {blocker.label}
                     </span>
-                    <span className="shrink-0 rounded bg-warn/15 px-1 font-mono text-[10px] font-semibold leading-4">
+                    <span className="shrink-0 rounded bg-warn/15 px-1 font-mono text-[12px] font-semibold leading-4">
                       {blocker.count}
                     </span>
                   </li>

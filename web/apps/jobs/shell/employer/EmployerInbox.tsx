@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { track } from '@/lib/analytics/track';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
   getEmployerMessageThread,
   isEmployerCapabilityUnavailable,
@@ -23,8 +25,6 @@ import {
   compactError,
   compactInputClass,
   formatEmployerTimestamp,
-  segmentClass,
-  segmentTrackClass,
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useSettledSearch } from './useSettledSearch';
@@ -67,6 +67,7 @@ export function EmployerInbox({
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState('');
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  useUnsavedGuard(Object.values(replyDrafts).some((draft) => draft.trim() !== ''));
   const [sendingThreads, setSendingThreads] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const listRequestRef = useRef(0);
@@ -348,32 +349,18 @@ export function EmployerInbox({
                     placeholder="Search conversations"
                   />
                 </label>
-                <div className={cn(segmentTrackClass, 'mt-1.5 grid grid-cols-2')}>
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    aria-pressed={!unreadOnly}
-                    onClick={() => setUnreadOnly(false)}
-                    className={cn(
-                      'h-7 px-2 text-xs font-medium max-sm:h-9',
-                      segmentClass(!unreadOnly),
-                    )}
-                  >
-                    All
-                  </button>
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    aria-pressed={unreadOnly}
-                    onClick={() => setUnreadOnly(true)}
-                    className={cn(
-                      'h-7 px-2 text-xs font-medium max-sm:h-9',
-                      segmentClass(unreadOnly),
-                    )}
-                  >
-                    Unread{unreadTotal > 0 ? ` ${unreadTotal}` : ''}
-                  </button>
-                </div>
+                <JobsSegmented
+                  label="Show conversations"
+                  size="sm"
+                  fill
+                  className="mt-1.5"
+                  value={unreadOnly ? 'unread' : 'all'}
+                  options={[
+                    { id: 'all', label: 'All' },
+                    { id: 'unread', label: unreadTotal > 0 ? `Unread ${unreadTotal}` : 'Unread' },
+                  ]}
+                  onChange={(id) => setUnreadOnly(id === 'unread')}
+                />
               </div>
               <div className="sr-only" role="status" aria-live="polite">
                 {refreshing ? 'Updating conversations…' : ''}
@@ -457,6 +444,19 @@ export function EmployerInbox({
                     query || unreadOnly
                       ? 'Try a candidate name, email address, or message subject.'
                       : 'When a candidate who applied on LinearBits writes to you, the conversation appears here.'
+                  }
+                  action={
+                    query || unreadOnly ? (
+                      <Button
+                        size="xs"
+                        onClick={() => {
+                          searchNow('');
+                          setUnreadOnly(false);
+                        }}
+                      >
+                        Show all
+                      </Button>
+                    ) : undefined
                   }
                 />
               )}

@@ -11,6 +11,7 @@ import {
   forgetApplicationDeletedLocally,
   markApplicationDeletedLocally,
 } from './applicationEvents';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useTabImportFlow } from '@jobs/shell/hub/shared/TabImportDialog';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
@@ -263,6 +264,10 @@ function ApplicationsPageContent() {
     [navigate, openedHere, setSearchParams],
   );
 
+  // The docked detail keeps its form while the list stays in reach.
+  const openFromList = (id: string | null) =>
+    id === selectedId ? openApplication(id) : leaveUnsaved(() => openApplication(id));
+
   const { navIds, selectedIndex, stepApplication } = useApplicationsNavSnapshot({
     selectedId,
     ordered: view.ordered,
@@ -309,7 +314,7 @@ function ApplicationsPageContent() {
           subtitle: applicationCompany(selected) || undefined,
           badge: statusLabel(selected.status),
           revision: `${selected.id}:${selected.status}:${selected.updatedAt}:${selected.notes}:${selectedIndex}`,
-          onClear: () => openApplication(null),
+          onClear: () => leaveUnsaved(() => openApplication(null)),
           render: () => (
             <ApplicationDetailPanel
               embedded
@@ -413,7 +418,7 @@ function ApplicationsPageContent() {
         onReplaceParam={replaceParam}
         onClearFilters={clearFilters}
         onToggleSignal={toggleSignal}
-        onOpenApplication={(id) => openApplication(id)}
+        onOpenApplication={openFromList}
         onWake={wake}
         onWakeAll={wakeAll}
         onRefresh={() => {
@@ -471,7 +476,7 @@ function ApplicationsPageContent() {
         onToggleAll={(checked) =>
           setSelectedIds(checked ? new Set(view.pageRows.map((app) => app.id)) : new Set())
         }
-        onOpenApplication={openApplication}
+        onOpenApplication={openFromList}
         onMoveToStage={moveToStage}
         onMoveStatus={(app, status) => void move(app, status)}
         onAIApply={handleQuickAIApplyClick}
@@ -517,7 +522,7 @@ function ApplicationsPageContent() {
         onCloseVelocity={() => setVelocityOpen(false)}
         onCloseFollowUps={() => replaceParam('followups', null)}
         onCloseWeeklyReport={() => setWeeklyReportOpen(false)}
-        onOpenApplication={(id) => openApplication(id)}
+        onOpenApplication={openFromList}
         onCloseDetail={() => openApplication(null)}
         onMoveSelected={(app, status) => void move(app, status)}
         onRemoveSelected={removeSelected}

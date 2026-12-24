@@ -822,7 +822,7 @@ describe('ApplicationsPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Role a' });
     fireEvent.change(within(dialog).getByLabelText('Notes'), { target: { value: 'Call Sam' } });
     closeSheet('Role a');
-    expect(confirm).toHaveBeenCalledWith('Discard your unsaved changes?');
+    expect(confirm).toHaveBeenCalledWith('Your changes to this application have not been saved.');
     expect(screen.getByRole('dialog', { name: 'Role a' })).toBeTruthy();
     window.confirm = original;
   });
@@ -938,20 +938,31 @@ describe('ApplicationsPage', () => {
     expect((within(dialog).getByLabelText('Notes') as HTMLTextAreaElement).value).toBe(notes);
   });
 
-  it('shows one empty state when the filter matches nothing, and clears it', async () => {
-    serve([app('a', 'saved')]);
-    renderPage();
+  it.each(['table', 'board'] as const)(
+    'says once in the %s that the filter matches nothing, and clears it',
+    async (pipelineView) => {
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify({ pipelineView }));
+      serve([app('a', 'saved')]);
+      renderPage();
 
-    await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
-    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter applications' }), {
-      target: { value: 'zebra' },
-    });
-    expect(screen.getByText('No applications match “zebra”')).toBeTruthy();
-    expect(screen.queryByText('Nothing here yet')).toBeNull();
+      await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
+      const headers = screen.queryAllByRole('columnheader').length;
+      expect(headers > 0).toBe(pipelineView === 'table');
+      fireEvent.change(screen.getByRole('searchbox', { name: 'Filter applications' }), {
+        target: { value: 'zebra' },
+      });
+      expect(screen.getAllByText('No applications match “zebra”')).toHaveLength(1);
+      expect(screen.queryByText('Nothing here yet')).toBeNull();
+      expect(screen.queryAllByRole('columnheader')).toHaveLength(headers);
+      if (pipelineView === 'table') {
+        const cell = screen.getByText('No applications match “zebra”').closest('td');
+        expect(cell?.colSpan).toBe(headers);
+      }
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
-    expect(screen.getByRole('button', { name: /^Role a at Acme, Saved/ })).toBeTruthy();
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search and filters' }));
+      expect(screen.getByRole('button', { name: /^Role a at Acme, Saved/ })).toBeTruthy();
+    },
+  );
 
   it('clears the load warning once a retried “Load more” succeeds', async () => {
     api.platformFetchResult
@@ -1369,6 +1380,26 @@ describe('ApplicationsPage', () => {
     fireEvent.keyDown(item, { key: '/' });
     expect(document.activeElement).toBe(item);
     expect(screen.getByRole('dialog', { name: 'More' })).toBeTruthy();
+  });
+
+  it('leaves j, k and / to an open alert dialog', async () => {
+    serve([app('a', 'saved')]);
+    renderPage();
+    await screen.findByRole('button', { name: /^Role a at Acme/ });
+    const question = document.createElement('div');
+    question.setAttribute('role', 'alertdialog');
+    question.setAttribute('aria-modal', 'true');
+    document.body.append(question);
+    const before = document.activeElement;
+    fireEvent.keyDown(document.body, { key: 'j' });
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(before);
+
+    question.remove();
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(document.activeElement).toBe(
+      screen.getByRole('searchbox', { name: 'Filter applications' }),
+    );
   });
 
   it('steps to the next card from the detail and still closes back off one entry', async () => {

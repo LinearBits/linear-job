@@ -1168,6 +1168,7 @@ describe('ResumesPage', () => {
     expect(screen.getByText('Editing Resume 1')).toBeTruthy();
     expect(screen.getByTestId('search').textContent).toBe('?view=editor&resume=resume-1');
 
+    await act(async () => {});
     confirm.mockReturnValue(true);
     fireEvent.click(within(openSwitcher()).getByRole('button', { name: 'Browse public résumés' }));
     expect(await screen.findByTestId('directory-page')).toBeTruthy();

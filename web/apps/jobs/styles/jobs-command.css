@@ -268,8 +268,11 @@
 .jobs-app .jobs-seg {
   display: inline-flex;
   flex-shrink: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: none;
   padding: 0.1875rem;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
@@ -283,7 +286,7 @@
   padding: 0 0.75rem;
   border-radius: var(--jobs-radius-control);
   color: var(--text-3);
-  font-size: 0.75rem;
+  font-size: max(0.75rem, 12px);
   font-weight: 500;
   white-space: nowrap;
   transition:
@@ -291,10 +294,24 @@
     color 0.14s ease,
     box-shadow 0.14s ease;
 }
-.jobs-app .jobs-seg[data-size='sm'] .jobs-seg__btn {
-  height: 1.5rem;
+.jobs-app .jobs-seg--sm .jobs-seg__btn {
+  height: 1.625rem;
   padding: 0 0.5625rem;
-  font-size: 0.6875rem;
+}
+/* The sliding pill of a small choice lines up with its options. */
+.jobs-app .jobs-seg > [data-slot='toggle-group-indicator'] {
+  inset-block: 0.1875rem;
+}
+/* It never widens its panel: options that do not fit scroll inside the row. */
+.jobs-app .jobs-seg--fill {
+  display: flex;
+  width: 0;
+  min-width: 100%;
+}
+.jobs-app .jobs-seg--fill .jobs-seg__btn {
+  flex: 1 1 0;
+  min-width: max-content;
+  justify-content: center;
 }
 .jobs-app .jobs-seg__btn:hover {
   color: var(--text);
@@ -303,8 +320,10 @@
   outline: none;
   box-shadow: 0 0 0 2px var(--ring);
 }
-.jobs-app .jobs-seg__btn[aria-selected='true'],
 .jobs-app .jobs-seg__btn[aria-checked='true'] {
+  color: var(--text);
+}
+.jobs-app .jobs-seg__btn[aria-selected='true'] {
   background: var(--control, var(--surface-100, var(--surface)));
   color: var(--text);
   font-weight: 500;
@@ -334,7 +353,7 @@
   border-radius: 999px;
   background: color-mix(in oklab, var(--jobs-aqua) 18%, var(--surface));
   color: var(--accent-text);
-  font-size: 0.625rem;
+  font-size: max(0.6875rem, 11px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -738,9 +757,15 @@
     position: absolute;
     inset: -0.375rem -0.1875rem;
   }
+  .jobs-app .jobs-seg .jobs-seg__btn {
+    height: 2.25rem;
+  }
   /* Any view switch in the row, also one a page wraps in a `display: contents` box. */
   .jobs-app .jobs-cmd .jobs-seg {
     padding: 0.125rem;
+  }
+  .jobs-app .jobs-cmd .jobs-seg > [data-slot='toggle-group-indicator'] {
+    inset-block: 0.125rem;
   }
   .jobs-app .jobs-cmd .jobs-seg .jobs-seg__btn {
     height: 2.25rem;

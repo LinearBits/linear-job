@@ -20,6 +20,7 @@ import {
   type ResumeAiScope,
 } from '../data/resumesApi';
 import { isOpenAIKeyError } from '../formatResumeAiError';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 const POLISH_FOCUS_OPTIONS = [
   { id: '', label: 'General polish' },
@@ -207,21 +208,14 @@ export function ResumeAiStudioBar({
       ) : (
         <fieldset disabled={Boolean(blockedReason)} className="contents">
           <>
-            <div className="rstudio-ai__modes" role="tablist" aria-label="AI action">
-              {MODES.map(({ id, label, icon: Icon }) => (
-                <button
-                  tabIndex={0}
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === id}
-                  onClick={() => setMode(id)}
-                >
-                  <Icon className="size-3" aria-hidden />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <JobsSegmented
+              label="AI action"
+              size="sm"
+              fill
+              value={mode}
+              options={MODES}
+              onChange={setMode}
+            />
 
             {targetRole.trim() || jobDescription.trim() ? (
               <p className="rstudio-ai__target">

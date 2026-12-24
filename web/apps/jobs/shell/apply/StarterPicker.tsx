@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpenIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { APPLY_BTN_PRIMARY, APPLY_INPUT } from './applyUi';
 
@@ -91,11 +90,7 @@ function StarterPanel({
         {libraryHref ? (
           <>
             {' '}
-            <Link
-              to={libraryHref}
-              onClick={guardUnsavedLinkClick}
-              className="font-medium text-ink2 hover:text-ink hover:underline"
-            >
+            <Link to={libraryHref} className="font-medium text-ink2 hover:text-ink hover:underline">
               Open the template library
             </Link>{' '}
             for emails, offers, and more.

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Btn, chromeText, cn, PageGrid, Sheet, useUnsavedChanges } from '@linearbits/sdk/ui';
+import { Btn, chromeText, cn, PageGrid, Sheet, SheetCancel } from '@linearbits/sdk/ui';
 import {
   blankEducation,
   blankExperience,
@@ -35,9 +35,6 @@ export function ResumeEditor({
   const [draft, setDraft] = useState<EditorDraft>(() => createDraft(resume));
   const formId = useId();
   const dirty = useMemo(() => isDraftChanged(draft, resume), [draft, resume]);
-  const { guard, prompt } = useUnsavedChanges(dirty, {
-    body: 'Your corrections to this résumé have not been saved.',
-  });
 
   const updateText = (field: DraftTextField) => (event: TextChange) => {
     const value = event.currentTarget.value;
@@ -67,7 +64,6 @@ export function ResumeEditor({
   const projectText = (index: number, field: keyof EditorProject) => (event: TextChange) =>
     patchList('projects', index, { [field]: event.currentTarget.value });
 
-  const cancel = () => guard(onCancel);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     onSave(createResume(draft));
@@ -76,14 +72,14 @@ export function ResumeEditor({
   return (
     <Sheet
       open
-      onClose={cancel}
+      onClose={onCancel}
+      dirty={dirty}
+      discardBody="Your corrections to this résumé have not been saved."
       title="Review your details"
       subtitle="Correct the parsed information before choosing a template or downloading."
       footer={
         <>
-          <Btn variant="quiet" onClick={cancel}>
-            Cancel
-          </Btn>
+          <SheetCancel />
           <Btn variant="primary" type="submit" form={formId}>
             Save corrections
           </Btn>
@@ -346,7 +342,6 @@ export function ResumeEditor({
           </PageGrid>
         </EditorSection>
       </form>
-      {prompt}
     </Sheet>
   );
 }

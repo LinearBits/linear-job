@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import type { AIApplyRun, AIApplyRunAnswers, SiteAccount } from './aiApplyApi';
 
 const api = vi.hoisted(() => ({
@@ -169,6 +170,33 @@ describe('AIApplyRunInspector', () => {
     );
     expect(onAnswerSaved).toHaveBeenCalledWith('Do you require visa sponsorship?');
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'run-1' }), 'retry');
+  });
+
+  it('counts an answer as unsaved only until it is in the library', async () => {
+    answerApi.createAnswer.mockResolvedValue({ id: 'ans-1' });
+    render(
+      <MemoryRouter>
+        <AIApplyRunInspector
+          run={makeRun({ channel: 'email' })}
+          accounts={[]}
+          busy={null}
+          now={Date.parse('2026-11-10T12:06:00Z')}
+          onAction={vi.fn()}
+          onFocusTab={vi.fn().mockResolvedValue(undefined)}
+          onOpenSetup={vi.fn()}
+          onAccountsChanged={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const answer = screen.getByLabelText('Your reusable answer');
+    fireEvent.change(answer, { target: { value: 'No sponsorship needed ' } });
+    expect(hasUnsavedEdits()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Answer Library' }));
+    await screen.findByText('Saved to your Answer Library.');
+    expect(hasUnsavedEdits()).toBe(false);
+
+    fireEvent.change(answer, { target: { value: 'No sponsorship needed now or later' } });
+    expect(hasUnsavedEdits()).toBe(true);
   });
 
   it('keeps an unfinished or refused answer out of the library and does not retry', async () => {

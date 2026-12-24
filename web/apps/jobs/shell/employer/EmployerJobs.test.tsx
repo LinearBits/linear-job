@@ -22,6 +22,12 @@ vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => {
   };
 });
 
+import {
+  CONFIRM_DIALOG_EVENT,
+  type ConfirmDialogEventDetail,
+} from '@/lib/chrome/confirmDialogStore';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
 import { EmployerJobs } from './EmployerJobs';
 import { HIRING_ROLE_CATEGORIES } from './roleCategories';
@@ -104,6 +110,44 @@ describe('EmployerJobs', () => {
       title: 'Staff Platform Engineer',
       description: 'Own the systems that power candidate and employer workflows.',
     });
+  });
+
+  it.each([
+    ['saves nothing and forgets the draft', true],
+    ['saves the draft once editing goes on', false],
+  ])('%s when a link asked to discard it', async (_name, discard) => {
+    let answer: (agreed: boolean) => void = () => {};
+    const onRequest = (event: Event) => {
+      const { detail } = event as CustomEvent<ConfirmDialogEventDetail>;
+      detail.handled = true;
+      answer = detail.resolve;
+    };
+    window.addEventListener(CONFIRM_DIALOG_EVENT, onRequest);
+    const view = render(<EmployerJobs organization={organization} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByLabelText(/Job title/), { target: { value: 'Staff Engineer' } });
+      const stored = STORAGE_KEYS.EMPLOYER_JOB_DRAFT('org-1');
+      expect(sessionStorage.getItem(stored)).toContain('Staff Engineer');
+      const seconds = (count: number) =>
+        act(async () => void (await vi.advanceTimersByTimeAsync(count * 1_000)));
+
+      const leave = vi.fn();
+      leaveUnsaved(leave);
+      await seconds(3);
+      expect(apiMocks.createJob).not.toHaveBeenCalled();
+
+      await act(async () => answer(discard));
+      expect(leave).toHaveBeenCalledTimes(discard ? 1 : 0);
+      // The next page's code is still loading.
+      await seconds(2);
+      expect(apiMocks.createJob).toHaveBeenCalledTimes(discard ? 0 : 1);
+      view.unmount();
+      expect(sessionStorage.getItem(stored)).toBeNull();
+    } finally {
+      window.removeEventListener(CONFIRM_DIALOG_EVENT, onRequest);
+    }
   });
 
   it('keeps publishing locked until the organization is verified', async () => {

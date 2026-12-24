@@ -159,7 +159,11 @@ describe('useResumeStudioUrlSync', () => {
         confirmLeave,
       },
     });
-    expect(confirmLeave).toHaveBeenCalledWith({ view: 'hub', resumeId: null });
+    expect(confirmLeave).toHaveBeenCalledWith({
+      view: 'hub',
+      resumeId: null,
+      search: expect.any(URLSearchParams),
+    });
     expect(setView).not.toHaveBeenCalled();
     expect(setActiveResume).not.toHaveBeenCalled();
 

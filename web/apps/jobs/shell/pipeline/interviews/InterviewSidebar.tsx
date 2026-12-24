@@ -23,6 +23,7 @@ import {
   publicBookingUrl,
 } from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
 import { useSyncedInterviewPad } from '@jobs/shell/deviceNotes/useSyncedNotes';
@@ -51,10 +52,10 @@ function UpcomingInterviewCallout({ next }: { next: UpcomingJobsInterview }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium text-ink">{next.companyName || next.title}</p>
         {next.countdownLabel ? (
-          <span className="text-[11px] font-medium text-accent">{next.countdownLabel}</span>
+          <span className="text-[12px] font-medium text-accent">{next.countdownLabel}</span>
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-ink3">
+      <div className="flex flex-wrap items-center gap-x-2 text-[12px] text-ink3">
         <time dateTime={next.startsAt}>{when}</time>
         {next.location ? <span>· {next.location}</span> : null}
       </div>
@@ -249,32 +250,16 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
       hue="violet"
       onClose={onClose}
       actions={
-        <div
-          className="inline-flex rounded-md border border-[var(--jobs-hairline)] bg-panel p-0.5 text-[length:var(--fs-2xs)]"
-          role="group"
-          aria-label="Cheatsheet or post-interview debrief"
-        >
-          {(
-            [
-              ['cheatsheet', 'Cheatsheet'],
-              ['debrief', 'Debrief'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              tabIndex={0}
-              key={id}
-              type="button"
-              aria-pressed={pad.mode === id}
-              onClick={() => updatePad({ mode: id })}
-              className={cn(
-                'rounded px-2 py-1 font-medium transition-colors',
-                pad.mode === id ? 'bg-panel2 text-ink' : 'text-ink3 hover:text-ink',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <JobsSegmented
+          label="Cheatsheet or post-interview debrief"
+          size="sm"
+          value={pad.mode}
+          options={[
+            { id: 'cheatsheet', label: 'Cheatsheet' },
+            { id: 'debrief', label: 'Debrief' },
+          ]}
+          onChange={(mode) => updatePad({ mode })}
+        />
       }
     >
       {pad.mode === 'cheatsheet' ? (

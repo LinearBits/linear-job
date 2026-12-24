@@ -14,7 +14,7 @@ import {
   TrendingUpIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
-import { cn } from '@/lib/utils/cn';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
   getPipelineVelocity,
   type PipelineVelocityReport,
@@ -51,25 +51,12 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
     >
       <div className="jobs-dialog__body grid gap-4 text-[length:var(--fs-xs)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5" role="group" aria-label="Time window">
-            {[30, 60, 90, 180].map((w) => (
-              <button
-                tabIndex={0}
-                key={w}
-                type="button"
-                onClick={() => setDays(w)}
-                aria-pressed={days === w}
-                className={cn(
-                  'h-7 rounded-lg border px-2.5 font-medium transition-colors',
-                  days === w
-                    ? 'border-[var(--jh)] bg-[var(--jh-soft)] text-[var(--jh-ink)]'
-                    : 'border-edge bg-panel text-ink2 hover:text-ink',
-                )}
-              >
-                {w}d
-              </button>
-            ))}
-          </div>
+          <JobsSegmented
+            label="Time window"
+            value={String(days)}
+            options={['30', '60', '90', '180'].map((id) => ({ id, label: `${id}d` }))}
+            onChange={(id) => setDays(Number(id))}
+          />
           {report ? (
             <span className="tabular-nums text-ink3">
               {report.submittedCount} submitted · {report.overallReplyRate.toFixed(1)}% reply rate ·{' '}
@@ -105,7 +92,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                     <div className="mt-0.5 text-sm font-semibold tabular-nums text-ink">
                       {stage.activeCount}
                     </div>
-                    <div className="text-[11px] tabular-nums text-ink3">
+                    <div className="text-[12px] tabular-nums text-ink3">
                       {stage.medianDays != null ? `${stage.medianDays.toFixed(1)}d median` : '—'}
                     </div>
                   </div>
@@ -123,7 +110,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                   <p className="text-ink3">No submitted channels recorded yet.</p>
                 ) : (
                   <table className="w-full text-left tabular-nums">
-                    <thead className="border-b border-edge text-[11px] text-ink3">
+                    <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
                         <th className="py-1 font-medium">Channel</th>
                         <th className="py-1 text-right font-medium">Sent</th>
@@ -158,7 +145,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                   <p className="text-ink3">Link résumés to score conversion across match bands.</p>
                 ) : (
                   <table className="w-full text-left tabular-nums">
-                    <thead className="border-b border-edge text-[11px] text-ink3">
+                    <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
                         <th className="py-1 font-medium">Score band</th>
                         <th className="py-1 text-right font-medium">Sent</th>
@@ -246,7 +233,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                       Conversion by job type
                     </h3>
                     <table className="w-full text-left tabular-nums">
-                      <thead className="border-b border-edge text-[11px] text-ink3">
+                      <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
                           <th className="py-1 font-medium">Type</th>
                           <th className="py-1 text-right font-medium">Sent</th>
@@ -285,7 +272,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                       Conversion by lead source
                     </h3>
                     <table className="w-full text-left tabular-nums">
-                      <thead className="border-b border-edge text-[11px] text-ink3">
+                      <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
                           <th className="py-1 font-medium">Source</th>
                           <th className="py-1 text-right font-medium">Sent</th>

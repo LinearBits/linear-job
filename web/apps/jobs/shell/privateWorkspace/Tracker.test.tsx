@@ -205,12 +205,14 @@ describe('private tracker', () => {
       expect.any(AbortSignal),
       false,
     );
-    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByText('Reset to original'));
+    const reset = within(screen.getByRole('alertdialog', { name: 'Reset private tracker?' }));
+    const confirmReset = reset.getByRole<HTMLButtonElement>('button', { name: 'Reset tracker' });
+    expect(confirmReset.disabled).toBe(true);
+    fireEvent.click(confirmReset);
     expect(saveSyncedTracker).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByText('Reset to original'));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    fireEvent.change(reset.getByRole('textbox'), { target: { value: 'reset tracker' } });
+    fireEvent.click(confirmReset);
     expect(await screen.findByText('Test engineer')).toBeTruthy();
     expect(saveSyncedTracker).toHaveBeenLastCalledWith(
       file,
@@ -403,7 +405,7 @@ describe('private tracker', () => {
     expect(open).toHaveBeenCalledWith(pdf, undefined);
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'other' } });
     expect(screen.getByText('No matching records')).toBeTruthy();
-    fireEvent.click(screen.getByText('Clear filters'));
+    fireEvent.click(screen.getByText('Show all records'));
     fireEvent.change(screen.getByLabelText('Filter by Stage'), { target: { value: 'Closed' } });
     expect(screen.getByText('No matching records')).toBeTruthy();
     fireEvent.click(screen.getByText('Clear filters'));

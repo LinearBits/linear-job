@@ -21,6 +21,7 @@ import {
   listGuestApplications,
   deleteGuestApplication,
 } from '@jobs/store/guestPersistence/applicationsStore';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { AddJobDialog, type JobDraft } from './AddJobDialog';
 
 beforeEach(() => {
@@ -176,6 +177,20 @@ describe('AddJobDialog', () => {
   ])('names the employer from %s', (url, company) => {
     draw({ url });
     expect((screen.getByLabelText(/^Company/i) as HTMLInputElement).value).toBe(company);
+  });
+
+  it('counts a new company as unsaved, and nothing right after a save', async () => {
+    draw({ title: 'Engineer', company: 'Solaris' });
+    const company = screen.getByLabelText('Company *');
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.change(company, { target: { value: 'Stripe' } });
+    expect(hasUnsavedEdits()).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Pipeline' }));
+    await screen.findByText(/Saved Engineer at Stripe/);
+    expect(hasUnsavedEdits()).toBe(false);
+    fireEvent.change(company, { target: { value: 'Acme' } });
+    expect(hasUnsavedEdits()).toBe(true);
   });
 
   it('closes from its own button', () => {

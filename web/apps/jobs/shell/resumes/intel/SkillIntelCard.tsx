@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
   EncyclopediaLink,
@@ -144,7 +145,7 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
           {signals.typicalRoles.map((role) => (
             <span
               key={role}
-              className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] text-ink2"
+              className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2"
             >
               {role}
             </span>
@@ -355,11 +356,12 @@ export function SkillIntelCard({
         <div
           role="tablist"
           aria-label={`About ${insight.name}`}
+          onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
           className="flex items-center gap-0.5 border-b border-edge px-2.5 py-1.5"
         >
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
-              tabIndex={0}
+              tabIndex={tab === id ? 0 : -1}
               key={id}
               type="button"
               role="tab"

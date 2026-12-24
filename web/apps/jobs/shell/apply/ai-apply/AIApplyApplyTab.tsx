@@ -1,8 +1,9 @@
 import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpenIcon, BookmarkIcon, LayersIcon, SparklesIcon } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -77,7 +78,8 @@ interface AIApplyApplyTabProps {
   emailReviewMoreError: string;
   emailReviewLoading: boolean;
   emailReviewLoadingMore: boolean;
-  onSetStage: (stage: CockpitStage) => void;
+  /** Asks first when the inspector holds unsaved edits; `then` runs once it has moved. */
+  onSetStage: (stage: CockpitStage, then?: () => void) => void;
   onCloseControlsDrawer: () => void;
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
@@ -202,7 +204,7 @@ export function AIApplyApplyTab({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], dialog[open]')) return;
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -264,15 +266,20 @@ export function AIApplyApplyTab({
   };
 
   const handlePickRun = (run: AIApplyRun) => {
-    setSelectedEmailReviewId(null);
-    onSetStage('inspector');
-    onSelectRun(run);
+    const pick = () => {
+      setSelectedEmailReviewId(null);
+      onSelectRun(run);
+    };
+    // The run behind an open email is already the page's own, so the page would not ask.
+    if (selectedEmailReviewId) leaveUnsaved(pick);
+    else pick();
   };
 
-  const handlePickEmailReview = (review: EmailApplyReview) => {
-    setSelectedEmailReviewId(review.id);
-    onSetStage('inspector');
-  };
+  const handlePickEmailReview = (review: EmailApplyReview) =>
+    leaveUnsaved(() => {
+      setSelectedEmailReviewId(review.id);
+      onSetStage('inspector');
+    });
 
   const showInlineControls = controlsOpen && isWideDesktop;
   const showDrawerControls = controlsOpen && !isWideDesktop;
@@ -333,42 +340,28 @@ export function AIApplyApplyTab({
           onOpenDiscover={() => onSetStage('discover')}
           hasHistory={overview.runs.length > 0}
           onOpenActivity={onOpenActivity}
-          onOpenSaved={() => {
-            onSetStage('saved');
-            window.requestAnimationFrame(() =>
-              readySearchRef.current?.focus({ preventScroll: true }),
-            );
-          }}
+          onOpenSaved={() =>
+            onSetStage('saved', () =>
+              window.requestAnimationFrame(() =>
+                readySearchRef.current?.focus({ preventScroll: true }),
+              ),
+            )
+          }
           onLoadMore={(limit) => void onRefreshExpandedActive(limit)}
           onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
 
         <div className="ai-stage">
           <div className="ai-stage__bar">
-            <div
-              role="group"
-              aria-label="Workspace canvas"
-              className="inline-flex items-center gap-0.5 rounded-md bg-[var(--jobs-muted-fill)] p-0.5"
-            >
-              {stageTabs.map(({ id, label, icon: Icon }) => (
-                <button
-                  tabIndex={0}
-                  key={id}
-                  type="button"
-                  aria-pressed={stage === id}
-                  onClick={() => onSetStage(id)}
-                  className={cn(
-                    'inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors',
-                    stage === id ? 'bg-panel text-ink shadow-sm' : 'text-ink3 hover:text-ink',
-                  )}
-                >
-                  <Icon className="size-3" aria-hidden />
-                  {label}
-                </button>
-              ))}
-            </div>
+            <JobsSegmented
+              label="Workspace canvas"
+              size="sm"
+              value={stage}
+              options={stageTabs}
+              onChange={(next) => onSetStage(next)}
+            />
 
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
               {unansweredCount > 0 ? (
                 <Link
                   to={APPLY_CARDS.answers.to}
@@ -378,7 +371,7 @@ export function AIApplyApplyTab({
                   {unansweredCount} unanswered {unansweredCount === 1 ? 'question' : 'questions'}
                 </Link>
               ) : null}
-              <span className="hidden font-mono text-[11px] text-ink3 sm:inline">
+              <span className="hidden font-mono text-[12px] text-ink3 sm:inline">
                 {stage === 'discover'
                   ? 'Open a careers page to check openings'
                   : stage === 'saved'
@@ -499,7 +492,7 @@ export function AIApplyApplyTab({
                   <h2 id="ai-apply-add-saved" className="text-[13px] font-semibold text-ink">
                     Add from saved jobs
                   </h2>
-                  <p className="text-[11px] text-ink3">
+                  <p className="text-[12px] text-ink3">
                     Select the roles you want to queue. Saving a role alone sends nothing.
                   </p>
                 </div>

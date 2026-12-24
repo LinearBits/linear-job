@@ -130,7 +130,7 @@ export const DIALOG_KEYS: Partial<Record<string, DialogKeyAction>> = {
 /** True when `dialog` is the last open modal, so a dialog stacked on it keeps its own keys. */
 export function isTopModal(dialog: HTMLElement | null): boolean {
   if (!dialog) return false;
-  const modals = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  const modals = document.querySelectorAll('[aria-modal="true"]');
   return modals[modals.length - 1] === dialog;
 }
 

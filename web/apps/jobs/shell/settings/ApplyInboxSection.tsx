@@ -26,7 +26,8 @@ export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
   );
   const failed = inboxQuery.isError;
   const health = inboxQuery.data ?? null;
-  const address = inboxQuery.isFetching ? null : failed ? '' : (health?.address ?? '');
+  const address =
+    !health && inboxQuery.isFetching ? null : !health && failed ? '' : (health?.address ?? '');
   return (
     <SettingsCard
       id="mailbox"

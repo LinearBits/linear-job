@@ -143,6 +143,7 @@ vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => {
 });
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
+vi.mock('@jobs/hooks/useExcludedCompanies', () => ({ useExcludedCompanies: () => new Set() }));
 
 const bridge = vi.hoisted(() => ({
   state: {

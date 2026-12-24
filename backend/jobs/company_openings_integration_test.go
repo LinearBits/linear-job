@@ -110,6 +110,8 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 		{"the company by name", openingsQuery{Words: []openingWord{{Text: "itest", Companies: []string{board}}, {Text: "data"}}}, []string{"https://a.test/3"}},
 		{"chosen companies", openingsQuery{Companies: []string{board}}, []string{"https://a.test/1", "https://a.test/3"}},
 		{"a place", openingsQuery{Place: "aust"}, []string{"https://a.test/1"}},
+		{"an excluded company", openingsQuery{Companies: slugs, Excluded: []string{board}}, nil},
+		{"another company excluded", openingsQuery{Companies: slugs, Excluded: []string{shared}}, []string{"https://a.test/1", "https://a.test/3"}},
 		{"remote only", openingsQuery{Companies: []string{board}, Remote: true}, nil},
 	} {
 		if got := search(tc.query); !reflect.DeepEqual(got, tc.want) {

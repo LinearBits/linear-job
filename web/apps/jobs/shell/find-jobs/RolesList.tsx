@@ -12,6 +12,7 @@ function RolesPage({
   offset,
   last,
   names,
+  excluded,
   empty,
   onMore,
   onOpenCompany,
@@ -21,6 +22,7 @@ function RolesPage({
   offset: number;
   last: boolean;
   names: ReadonlyMap<string, RadarCompany>;
+  excluded: ReadonlySet<string>;
   empty: string;
   onMore: () => void;
   onOpenCompany: (company: RadarCompany) => void;
@@ -49,7 +51,9 @@ function RolesPage({
       </p>
     );
   }
-  if (!query.data.roles.length) {
+  // The server leaves these out; a page read before the list changed has them.
+  const roles = query.data.roles.filter((role) => !excluded.has(role.companySlug));
+  if (!roles.length && !query.data.more) {
     return offset ? null : (
       <p role="status" className="p-6 text-center text-sm text-ink2">
         {empty}
@@ -59,7 +63,7 @@ function RolesPage({
   return (
     <>
       <ul aria-label="Open roles" className="divide-y divide-edge">
-        {query.data.roles.map((role) => {
+        {roles.map((role) => {
           const company = names.get(role.companySlug);
           return (
             <RoleRow
@@ -92,6 +96,7 @@ export function RolesList({
   search: OpeningSearch;
   pages: number;
   companies: readonly RadarCompany[];
+  excluded: ReadonlySet<string>;
   empty: string;
   onMore: () => void;
   onOpenCompany: (company: RadarCompany) => void;

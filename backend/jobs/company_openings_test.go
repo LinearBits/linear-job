@@ -31,12 +31,18 @@ type fakeOpeningsStore struct {
 	claimed time.Duration
 	query   openingsQuery
 	found   []CompanyOpening
+	prefs   ApplyPreferences
+	prefErr error
 }
 
 func newFakeOpeningsStore() *fakeOpeningsStore {
 	return &fakeOpeningsStore{
 		fresh: map[string]bool{}, stats: map[string]CompanyOpeningStats{}, shared: map[string][]careersite.Opening{},
 	}
+}
+
+func (s *fakeOpeningsStore) GetApplyPreferences(context.Context, string) (ApplyPreferences, error) {
+	return s.prefs, s.prefErr
 }
 
 func (s *fakeOpeningsStore) ListCompanyOpeningStats(_ context.Context, slugs []string) ([]CompanyOpeningStats, error) {
@@ -239,6 +245,34 @@ func TestSearchOpeningsQuery(t *testing.T) {
 	for _, bad := range []string{"-1", "x", "100000"} {
 		if rec := serveOpenings(h, http.MethodGet, "/api/jobs/openings?offset="+bad, ""); rec.Code != http.StatusBadRequest {
 			t.Errorf("offset %s = %d", bad, rec.Code)
+		}
+	}
+}
+
+func TestSearchLeavesOutExcludedCompanies(t *testing.T) {
+	h, store, _ := openingsHandler(allowAuth{id: "p1"})
+	if rec := serveOpenings(h, http.MethodGet, "/api/jobs/companies/excluded", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"companies":[]`) {
+		t.Fatalf("no list = %d %s", rec.Code, rec.Body.String())
+	}
+	store.prefs.ExcludedCompanies = []string{"Capgemini, Inc.", "Not In The Directory"}
+	if rec := serveOpenings(h, http.MethodGet, "/api/jobs/companies/excluded", ""); !strings.Contains(rec.Body.String(), `"companies":["capgemini"]`) {
+		t.Fatalf("list = %s", rec.Body.String())
+	}
+	for _, address := range []string{"/api/jobs/openings", "/api/jobs/openings?q=capgemini&companies=capgemini,1password"} {
+		if rec := serveOpenings(h, http.MethodGet, address, ""); rec.Code != http.StatusOK || !slices.Equal(store.query.Excluded, []string{"capgemini"}) {
+			t.Errorf("%s = %d, excluded %v", address, rec.Code, store.query.Excluded)
+		}
+	}
+	// Looking at one company on purpose still shows its roles.
+	store.found = []CompanyOpening{{CompanySlug: "capgemini", Title: "Architect"}}
+	if rec := serveOpenings(h, http.MethodGet, "/api/jobs/companies/capgemini/openings", ""); !strings.Contains(rec.Body.String(), "Architect") {
+		t.Errorf("one company = %s", rec.Body.String())
+	}
+	// A list that cannot be read is an error, not a page with those companies.
+	store.prefErr = errors.New("down")
+	for _, address := range []string{"/api/jobs/openings", "/api/jobs/companies/excluded"} {
+		if rec := serveOpenings(h, http.MethodGet, address, ""); rec.Code != http.StatusInternalServerError {
+			t.Errorf("%s without preferences = %d", address, rec.Code)
 		}
 	}
 }

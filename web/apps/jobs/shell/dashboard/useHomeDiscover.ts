@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import { useExcludedCompanies } from '@jobs/hooks/useExcludedCompanies';
 import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 
@@ -26,11 +27,15 @@ export function distinctRoles(jobs: readonly JobSummary[], limit: number): JobSu
 export function useHomeDiscover() {
   const { dataset, error, retry } = useCompanyRadar();
   const { prefs } = useJobsUiPrefs();
+  const excluded = useExcludedCompanies();
   const pinned = useRadarWatchlist().pins.join('\n');
   const hiddenKey = prefs.hiddenCompanies.join('\n');
   const groups = useMemo(() => {
     const hidden = new Set(hiddenKey.split('\n').map((name) => name.trim().toLowerCase()));
-    const companies = dataset?.companies.filter((c) => !hidden.has(c.n.trim().toLowerCase())) ?? [];
+    const companies =
+      dataset?.companies.filter(
+        (c) => !excluded.has(c.s) && !hidden.has(c.n.trim().toLowerCase()),
+      ) ?? [];
     const pins = new Set(pinned.split('\n'));
     const watching = companies.filter((c) => pins.has(c.s));
     const others = companies.filter((c) => !pins.has(c.s));
@@ -39,7 +44,7 @@ export function useHomeDiscover() {
       companies,
       featured: [...watching, ...others].slice(0, 8),
     };
-  }, [dataset, pinned, hiddenKey]);
+  }, [dataset, excluded, pinned, hiddenKey]);
   return { ...groups, total: dataset?.count, error, retry };
 }
 

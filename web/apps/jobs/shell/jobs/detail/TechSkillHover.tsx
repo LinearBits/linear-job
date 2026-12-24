@@ -25,11 +25,12 @@ import {
   MessageSquareIcon,
   PlusIcon,
   SparklesIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
+import { Tabs } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
-import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
 import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
@@ -100,6 +101,16 @@ export function TechSkillHoverBody({
   const hasInterviewTab =
     interviewQuestions.length > 0 || interviewAngles.length > 0 || pitfalls.length > 0;
   const hasCheatSheetTab = cheatSheet.length > 0;
+  const tabs: { id: HoverTab; label: string; icon: LucideIcon }[] = [
+    { id: 'overview', label: 'Overview', icon: BookOpenIcon },
+  ];
+  if (hasSignalsTab) tabs.push({ id: 'signals', label: 'Resume Signals', icon: FileTextIcon });
+  if (hasInterviewTab) {
+    tabs.push({ id: 'interview', label: 'Interview & Pitfalls', icon: MessageSquareIcon });
+  }
+  if (hasCheatSheetTab) {
+    tabs.push({ id: 'cheatsheet', label: `Terms (${cheatSheet.length})`, icon: SparklesIcon });
+  }
   const techHref = entry ? `${pagePath('tech')}/${encodeURIComponent(entry.id)}` : null;
   const practiceHref = techHref ? `${techHref}?tab=theory` : null;
 
@@ -153,76 +164,25 @@ export function TechSkillHoverBody({
       </div>
 
       {/* Micro-tabs when rich encyclopedia data is present */}
-      {entry && (hasSignalsTab || hasInterviewTab || hasCheatSheetTab) ? (
-        <div
-          className="tech-skill-hover__tabs"
-          role="tablist"
+      {entry && tabs.length > 1 ? (
+        <Tabs
+          unstyled
           aria-label="Skill insights"
-          onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
-        >
-          <button
-            tabIndex={activeTab === 'overview' ? 0 : -1}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'overview'}
-            onClick={() => setActiveTab('overview')}
-            className={cn(
-              'tech-skill-hover__tab',
-              activeTab === 'overview' && 'tech-skill-hover__tab--active',
-            )}
-          >
-            <BookOpenIcon className="h-3 w-3" aria-hidden />
-            Overview
-          </button>
-          {hasSignalsTab ? (
-            <button
-              tabIndex={activeTab === 'signals' ? 0 : -1}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'signals'}
-              onClick={() => setActiveTab('signals')}
-              className={cn(
+          className="tech-skill-hover__tabs"
+          value={activeTab}
+          onChange={setActiveTab}
+          items={tabs.map(({ id, label: name, icon: Icon }) => ({
+            id,
+            label: name,
+            icon: <Icon className="h-3 w-3" aria-hidden />,
+            buttonProps: {
+              className: cn(
                 'tech-skill-hover__tab',
-                activeTab === 'signals' && 'tech-skill-hover__tab--active',
-              )}
-            >
-              <FileTextIcon className="h-3 w-3" aria-hidden />
-              Resume Signals
-            </button>
-          ) : null}
-          {hasInterviewTab ? (
-            <button
-              tabIndex={activeTab === 'interview' ? 0 : -1}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'interview'}
-              onClick={() => setActiveTab('interview')}
-              className={cn(
-                'tech-skill-hover__tab',
-                activeTab === 'interview' && 'tech-skill-hover__tab--active',
-              )}
-            >
-              <MessageSquareIcon className="h-3 w-3" aria-hidden />
-              Interview & Pitfalls
-            </button>
-          ) : null}
-          {hasCheatSheetTab ? (
-            <button
-              tabIndex={activeTab === 'cheatsheet' ? 0 : -1}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'cheatsheet'}
-              onClick={() => setActiveTab('cheatsheet')}
-              className={cn(
-                'tech-skill-hover__tab',
-                activeTab === 'cheatsheet' && 'tech-skill-hover__tab--active',
-              )}
-            >
-              <SparklesIcon className="h-3 w-3" aria-hidden />
-              Terms ({cheatSheet.length})
-            </button>
-          ) : null}
-        </div>
+                activeTab === id && 'tech-skill-hover__tab--active',
+              ),
+            },
+          }))}
+        />
       ) : null}
 
       {/* Tab Body: Overview */}

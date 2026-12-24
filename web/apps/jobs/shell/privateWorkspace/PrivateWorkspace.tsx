@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QueryClient, useQuery } from '@tanstack/react-query';
 import { FolderLockIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { WorkspacePageHeader } from '@linearbits/sdk/ui';
+import { useQueryParam, WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
@@ -19,6 +19,9 @@ import type { WorkspaceFile, WorkspaceProps } from './workspaceTypes';
 import './workspace.css';
 
 type Target = { file: WorkspaceFile; anchor?: string };
+
+const VIEW_ROLES = ['home', 'guide', 'records-index', 'hours-calculator', 'tracker'];
+const isView = (file: WorkspaceFile) => VIEW_ROLES.includes(file.role ?? '');
 
 function Unavailable() {
   return (
@@ -46,29 +49,36 @@ function Unavailable() {
 
 function Content({ files }: { files: WorkspaceFile[] }) {
   const body = useRef<HTMLDivElement>(null);
-  const [selected, setSelected] = useState<Target>();
+  // The address holds the file's opaque id: never its name, path or section.
+  const [view, setView] = useQueryParam<string>('view', '');
+  const [section, setSection] = useState<{ id: string; anchor: string }>();
   const [preview, setPreview] = useState<Target>();
   const home = files.find((f) => f.role === 'home');
   const tracker = files.find((f) => f.role === 'tracker');
   const notes = files.find((f) => f.role === 'notes');
   const records = files.find((f) => f.role === 'records-index');
   const guides = files.filter((f) => f.role === 'guide');
-  const file = selected?.file ?? home ?? records;
+  const file = files.find((f) => f.id === view && isView(f)) ?? home ?? records;
+  const anchor = section && section.id === file?.id ? section.anchor : undefined;
   const showRecords = !file || file.role === 'records-index' || file.role === 'hours-calculator';
-  const openFile: WorkspaceProps['openFile'] = (target, anchor) => {
-    const destination = { file: target, ...(anchor ? { anchor } : {}) };
-    if (
-      ['home', 'guide', 'records-index', 'hours-calculator', 'tracker'].includes(target.role ?? '')
-    ) {
+  const openFile: WorkspaceProps['openFile'] = (target, toAnchor) => {
+    if (isView(target)) {
       const open = () => {
         setPreview(undefined);
-        setSelected(destination);
+        setSection(toAnchor ? { id: target.id, anchor: toAnchor } : undefined);
+        setView(target === home ? '' : target.id, target === file ? {} : { resets: ['sheet'] });
       };
       if (file?.role === 'tracker' && file.id !== target.id) leaveUnsaved(open);
       else open();
-    } else setPreview(destination);
+    } else setPreview({ file: target, ...(toAnchor ? { anchor: toAnchor } : {}) });
   };
-  const props: WorkspaceProps = { files, readText, openFile, ...selected };
+  const props: WorkspaceProps = {
+    files,
+    readText,
+    openFile,
+    ...(file ? { file } : {}),
+    ...(anchor ? { anchor } : {}),
+  };
   const nav = (target: WorkspaceFile | undefined, label: string, current = target === file) =>
     target && (
       <button
@@ -135,7 +145,7 @@ function Content({ files }: { files: WorkspaceFile[] }) {
         {files.length === 0 ? (
           <p role="status">No files have been imported.</p>
         ) : showRecords ? (
-          <Records key={file?.id + (selected?.anchor ?? '')} {...props} />
+          <Records key={(file?.id ?? '') + (anchor ?? '')} {...props} />
         ) : file.role === 'tracker' ? (
           <Tracker {...props} file={file} />
         ) : (

@@ -111,7 +111,6 @@ export function AIApplySettingsPage() {
       description="Automation, pacing limits, shared employer portal identity, saved site accounts, skip rules, and board reliability."
       sections={signedIn && entitled && !readOnly ? SECTIONS : undefined}
       relatedLinks={RELATED}
-      wide
       actions={
         signedIn ? (
           <>

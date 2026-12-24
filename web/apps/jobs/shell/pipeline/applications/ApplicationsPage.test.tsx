@@ -1035,7 +1035,7 @@ describe('ApplicationsPage', () => {
     serve([]);
     renderPage();
 
-    expect(await screen.findByText('No applications yet')).toBeTruthy();
+    expect(await screen.findByText('Track your first application')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: 'Find jobs' }).length).toBeGreaterThan(0);
   });
 

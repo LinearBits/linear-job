@@ -4,7 +4,7 @@ import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BellRingIcon, DownloadIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { TextConfirmDialog } from '@linearbits/sdk/ui';
+import { TextConfirmDialog, useQueryParam } from '@linearbits/sdk/ui';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -106,7 +106,8 @@ function Workbook({
   update: (data: SyncedTracker | null) => void;
   reload: () => void;
 }) {
-  const [active, setActive] = useState('Applications');
+  // A number, so the address never carries a private sheet name.
+  const [sheetNumber, setSheetNumber] = useQueryParam<string>('sheet', '');
   const [editing, edit] = useState<number | null>(null);
   const [payDraft, setPayDraft] = useState<Sheet>();
   const [status, setStatus] = useState<'idle' | 'save' | 'reset' | 'download' | 'downloaded'>(
@@ -196,8 +197,10 @@ function Workbook({
   );
   const today = useToday();
   const all = useMemo(() => trackerSnapshot(book, today), [book, today]);
-  const sheet = all.find((s) => s.name === active) ?? all[0];
+  const sheet =
+    all[Number(sheetNumber) - 1] ?? all.find((s) => s.name === 'Applications') ?? all[0];
   if (!sheet) return null;
+  const active = sheet.name;
   const invalid = payDraft && inputs.some((i) => payInputInvalid(i, value(payDraft.rows[i], 'C')));
 
   const changePay = (n: number, row: Row) => {
@@ -298,7 +301,7 @@ function Workbook({
   return (
     <div className="jobs-private-tracker ph-no-capture">
       <div className="jt-tools" role="group" aria-label="Tracker sheets">
-        {all.map((s) => (
+        {all.map((s, index) => (
           <button
             tabIndex={0}
             type="button"
@@ -306,7 +309,7 @@ function Workbook({
             className="jobs-btn-soft"
             aria-pressed={active === s.name}
             disabled={busy || editing !== null}
-            onClick={() => setActive(s.name)}
+            onClick={() => setSheetNumber(s.name === 'Applications' ? '' : String(index + 1))}
           >
             {s.name}
           </button>

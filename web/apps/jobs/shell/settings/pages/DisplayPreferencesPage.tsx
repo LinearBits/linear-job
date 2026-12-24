@@ -180,160 +180,156 @@ export function DisplayPreferencesPage() {
         </div>
       </SettingsPanel>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <SettingsPanel
-          id="home-cards"
-          title="Jobs Home cards"
-          description="Show, hide, or reorder cards on your Jobs Home overview."
-          actions={
-            <button
-              tabIndex={readOnly || !homeLayout.customized ? -1 : 0}
-              type="button"
-              className="jobs-btn-soft"
-              disabled={readOnly || !homeLayout.customized}
-              onClick={() => {
-                homeLayout.reset();
-                setAnnouncement('Home cards reset to default order.');
-                toast('Home cards reset to defaults.', 'info');
-              }}
-            >
-              <RotateCcwIcon className="size-3.5" aria-hidden />
-              Reset
-            </button>
-          }
-          padded
-        >
-          <p className="sr-only">Home cards visibility and order</p>
-          <ul
-            aria-label="Home cards"
-            className="m-0 flex list-none flex-col divide-y divide-edge p-0"
+      <SettingsPanel
+        id="home-cards"
+        title="Jobs Home cards"
+        description="Show, hide, or reorder cards on your Jobs Home overview."
+        actions={
+          <button
+            tabIndex={readOnly || !homeLayout.customized ? -1 : 0}
+            type="button"
+            className="jobs-btn-soft"
+            disabled={readOnly || !homeLayout.customized}
+            onClick={() => {
+              homeLayout.reset();
+              setAnnouncement('Home cards reset to default order.');
+              toast('Home cards reset to defaults.', 'info');
+            }}
           >
-            {homeLayout.order.map((id, index) => {
-              const card = HOME_CARDS.find((item) => item.id === id);
-              if (!card) return null;
-              const Icon = card.icon;
-              const shown = !homeLayout.hidden.has(id);
-              const first = index === 0;
-              const last = index === homeLayout.order.length - 1;
-              return (
-                <li key={id} className="flex min-h-10 items-center gap-2 py-1.5">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-                    <input
-                      type="checkbox"
-                      checked={shown}
-                      disabled={readOnly}
-                      onChange={() => {
-                        homeLayout.toggle(id);
-                        setAnnouncement(`${card.title} ${shown ? 'hidden' : 'shown'} on Home.`);
-                      }}
-                      className="size-4 shrink-0 accent-[var(--accent)]"
-                    />
-                    <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                    <span
-                      className={cn(
-                        chromeText.sm,
-                        'truncate font-medium',
-                        shown ? 'text-ink' : 'text-ink3',
-                      )}
-                    >
-                      {card.title}
-                    </span>
-                  </label>
-                  <button
-                    tabIndex={readOnly || first ? -1 : 0}
-                    type="button"
-                    disabled={readOnly || first}
-                    aria-label={`Move ${card.title} up`}
-                    onClick={() => {
-                      homeLayout.move(id, -1);
-                      setAnnouncement(`${card.title} moved up.`);
-                    }}
-                    className={MOVE_BTN_CLS}
-                  >
-                    <ChevronUpIcon className="size-3.5" aria-hidden />
-                  </button>
-                  <button
-                    tabIndex={readOnly || last ? -1 : 0}
-                    type="button"
-                    disabled={readOnly || last}
-                    aria-label={`Move ${card.title} down`}
-                    onClick={() => {
-                      homeLayout.move(id, 1);
-                      setAnnouncement(`${card.title} moved down.`);
-                    }}
-                    className={MOVE_BTN_CLS}
-                  >
-                    <ChevronDownIcon className="size-3.5" aria-hidden />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <span role="status" className="sr-only">
-            {announcement}
-          </span>
-        </SettingsPanel>
-
-        <SettingsPanel
-          id="studio-dock"
-          title="Studio dock"
-          description="Configure the right-side Inspector, Pulse, and Pins rail."
-          actions={
-            <button
-              tabIndex={readOnly ? -1 : 0}
-              type="button"
-              className="jobs-btn-soft"
-              disabled={readOnly}
-              onClick={() => {
-                studio.update(() => ({
-                  ...DEFAULT_STUDIO_PREFS,
-                  pins: [...DEFAULT_STUDIO_PREFS.pins],
-                }));
-                toast('Studio dock reset to defaults.', 'info');
-              }}
-            >
-              <RotateCcwIcon className="size-3.5" aria-hidden />
-              Reset dock
-            </button>
-          }
-          padded
+            <RotateCcwIcon className="size-3.5" aria-hidden />
+            Reset
+          </button>
+        }
+        padded
+      >
+        <p className="sr-only">Home cards visibility and order</p>
+        <ul
+          aria-label="Home cards"
+          className="m-0 flex list-none flex-col divide-y divide-edge p-0"
         >
-          <div className="flex flex-col gap-3">
-            <SettingsSwitchRow
-              label="Show right studio dock"
-              hint="Keep the Inspector, Pulse, and Pins side dock open on wide screens."
-              checked={studio.prefs.rightOpen}
+          {homeLayout.order.map((id, index) => {
+            const card = HOME_CARDS.find((item) => item.id === id);
+            if (!card) return null;
+            const Icon = card.icon;
+            const shown = !homeLayout.hidden.has(id);
+            const first = index === 0;
+            const last = index === homeLayout.order.length - 1;
+            return (
+              <li key={id} className="flex min-h-10 items-center gap-2 py-1.5">
+                <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+                  <input
+                    type="checkbox"
+                    checked={shown}
+                    disabled={readOnly}
+                    onChange={() => {
+                      homeLayout.toggle(id);
+                      setAnnouncement(`${card.title} ${shown ? 'hidden' : 'shown'} on Home.`);
+                    }}
+                    className="size-4 shrink-0 accent-[var(--accent)]"
+                  />
+                  <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                  <span
+                    className={cn(
+                      chromeText.sm,
+                      'truncate font-medium',
+                      shown ? 'text-ink' : 'text-ink3',
+                    )}
+                  >
+                    {card.title}
+                  </span>
+                </label>
+                <button
+                  tabIndex={readOnly || first ? -1 : 0}
+                  type="button"
+                  disabled={readOnly || first}
+                  aria-label={`Move ${card.title} up`}
+                  onClick={() => {
+                    homeLayout.move(id, -1);
+                    setAnnouncement(`${card.title} moved up.`);
+                  }}
+                  className={MOVE_BTN_CLS}
+                >
+                  <ChevronUpIcon className="size-3.5" aria-hidden />
+                </button>
+                <button
+                  tabIndex={readOnly || last ? -1 : 0}
+                  type="button"
+                  disabled={readOnly || last}
+                  aria-label={`Move ${card.title} down`}
+                  onClick={() => {
+                    homeLayout.move(id, 1);
+                    setAnnouncement(`${card.title} moved down.`);
+                  }}
+                  className={MOVE_BTN_CLS}
+                >
+                  <ChevronDownIcon className="size-3.5" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <span role="status" className="sr-only">
+          {announcement}
+        </span>
+      </SettingsPanel>
+
+      <SettingsPanel
+        id="studio-dock"
+        title="Studio dock"
+        description="Configure the right-side Inspector, Pulse, and Pins rail."
+        actions={
+          <button
+            tabIndex={readOnly ? -1 : 0}
+            type="button"
+            className="jobs-btn-soft"
+            disabled={readOnly}
+            onClick={() => {
+              studio.update(() => ({
+                ...DEFAULT_STUDIO_PREFS,
+                pins: [...DEFAULT_STUDIO_PREFS.pins],
+              }));
+              toast('Studio dock reset to defaults.', 'info');
+            }}
+          >
+            <RotateCcwIcon className="size-3.5" aria-hidden />
+            Reset dock
+          </button>
+        }
+        padded
+      >
+        <div className="flex flex-col gap-3">
+          <SettingsSwitchRow
+            label="Show right studio dock"
+            hint="Keep the Inspector, Pulse, and Pins side dock open on wide screens."
+            checked={studio.prefs.rightOpen}
+            disabled={readOnly}
+            onChange={(rightOpen) => {
+              studio.update((prev) => ({ ...prev, rightOpen }));
+              toast(rightOpen ? 'Studio dock shown.' : 'Studio dock hidden.', 'info');
+            }}
+          />
+          <div className="settings-row flex flex-col gap-1.5 border-t border-edge pt-3">
+            <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
+              <PanelRightIcon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
+              Default dock tab
+            </span>
+            <JobsSegmented
+              label="Default dock tab"
+              options={DOCK_TAB_OPTIONS}
+              value={studio.prefs.rightTab}
               disabled={readOnly}
-              onChange={(rightOpen) => {
-                studio.update((prev) => ({ ...prev, rightOpen }));
-                toast(rightOpen ? 'Studio dock shown.' : 'Studio dock hidden.', 'info');
+              onChange={(rightTab) => {
+                studio.update((prev) => ({ ...prev, rightTab }));
+                toast(`Default dock tab set to ${rightTab}.`, 'info');
               }}
             />
-            <div className="settings-row flex flex-col gap-1.5 border-t border-edge pt-3">
-              <span
-                className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}
-              >
-                <PanelRightIcon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
-                Default dock tab
-              </span>
-              <JobsSegmented
-                label="Default dock tab"
-                options={DOCK_TAB_OPTIONS}
-                value={studio.prefs.rightTab}
-                disabled={readOnly}
-                onChange={(rightTab) => {
-                  studio.update((prev) => ({ ...prev, rightTab }));
-                  toast(`Default dock tab set to ${rightTab}.`, 'info');
-                }}
-              />
-            </div>
-            <dl className="m-0 divide-y divide-edge border-t border-edge pt-2">
-              <FactRow label="Dock width" value={`${studio.prefs.rightWidth} px`} />
-              <FactRow label="Pinned items" value={String(studio.prefs.pins.length)} />
-            </dl>
           </div>
-        </SettingsPanel>
-      </div>
+          <dl className="m-0 divide-y divide-edge border-t border-edge pt-2">
+            <FactRow label="Dock width" value={`${studio.prefs.rightWidth} px`} />
+            <FactRow label="Pinned items" value={String(studio.prefs.pins.length)} />
+          </dl>
+        </div>
+      </SettingsPanel>
     </JobsSettingsPageShell>
   );
 }

@@ -16,6 +16,7 @@ import {
   StickyNoteIcon,
   XIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -151,55 +152,28 @@ function RightRailBody({
           </button>
         </div>
 
-        <div
-          role="tablist"
+        <Tabs
+          unstyled
+          idPrefix={baseId}
           aria-label="Right dock panels"
           className="grid grid-cols-3 gap-1 pb-2"
-          onKeyDown={(e) => {
-            const idx = RIGHT_TABS.findIndex((t) => t.id === prefs.rightTab);
-            const target =
-              e.key === 'ArrowRight'
-                ? RIGHT_TABS[(idx + 1) % RIGHT_TABS.length]
-                : e.key === 'ArrowLeft'
-                  ? RIGHT_TABS[(idx - 1 + RIGHT_TABS.length) % RIGHT_TABS.length]
-                  : e.key === 'Home'
-                    ? RIGHT_TABS[0]
-                    : e.key === 'End'
-                      ? RIGHT_TABS[RIGHT_TABS.length - 1]
-                      : undefined;
-            if (!target) return;
-            e.preventDefault();
-            setRightTab(target.id);
-            // The roving tab stop moves with the selection; so must focus.
-            document.getElementById(`${baseId}-tab-${target.id}`)?.focus();
-          }}
-        >
-          {RIGHT_TABS.map(({ id, label, ariaLabel, icon: Icon }) => {
-            const selected = prefs.rightTab === id;
-            return (
-              <button
-                key={id}
-                id={`${baseId}-tab-${id}`}
-                type="button"
-                role="tab"
-                aria-label={ariaLabel}
-                aria-selected={selected}
-                aria-controls={`${baseId}-panel-${id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setRightTab(id)}
-                className={cn(
-                  'jobs-studio-tab inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-medium transition-colors',
-                  selected
-                    ? 'border-[color-mix(in_srgb,var(--text)_28%,var(--border))] bg-[var(--jobs-muted-fill)] font-medium text-ink'
-                    : 'border-transparent text-ink3 hover:bg-panel2/60 hover:text-ink',
-                )}
-              >
-                <Icon className="h-3 w-3 shrink-0" aria-hidden />
-                <span className="truncate">{label}</span>
-              </button>
-            );
-          })}
-        </div>
+          value={prefs.rightTab}
+          onChange={setRightTab}
+          items={RIGHT_TABS.map(({ id, label, ariaLabel, icon: Icon }) => ({
+            id,
+            label,
+            icon: <Icon className="h-3 w-3 shrink-0" aria-hidden />,
+            buttonProps: {
+              'aria-label': ariaLabel,
+              className: cn(
+                'jobs-studio-tab inline-flex items-center justify-center gap-1 rounded-lg border px-2 py-1.5 text-[12px] font-medium transition-colors [&>span]:truncate',
+                prefs.rightTab === id
+                  ? 'border-[color-mix(in_srgb,var(--text)_28%,var(--border))] bg-[var(--jobs-muted-fill)] text-ink'
+                  : 'border-transparent text-ink3 hover:bg-panel2/60 hover:text-ink',
+              ),
+            },
+          }))}
+        />
       </div>
 
       {/* Tab Content */}

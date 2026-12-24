@@ -120,6 +120,8 @@ function ConnectDialogBody({
 
   const provider = providers.find(({ id }) => id === providerId) ?? providers[0]!;
   const saved = savedFor(provider.id);
+  const startModel = saved?.model || provider.defaultModel;
+  const startUrl = saved?.baseUrl || provider.defaultBaseUrl || '';
   const isCustomOrLocal = isCustomEndpointProvider(provider.id);
   const keyOptional = isKeyOptionalProvider(provider.id);
   const category = providerCategory(provider);
@@ -128,31 +130,29 @@ function ConnectDialogBody({
   );
   const localBlocked = category === 'local' && !localEndpointsAllowed && looksLoopback;
 
+  const edited =
+    apiKey.trim() !== '' ||
+    (modelEdited.current && model !== startModel) ||
+    (urlEdited.current && baseUrl !== startUrl) ||
+    (labelEdited.current && label !== (saved?.label || ''));
   const panel = useGuardedClose(onClose, {
-    dirty: phase === 'form' && Boolean(apiKey.trim()),
-    discardBody: 'The key you entered has not been saved.',
+    dirty: phase === 'form' && edited,
+    discardBody: 'What you entered has not been saved.',
     busy: phase === 'saving',
   });
   const close = useCallback(() => void panel.close(), [panel]);
 
   useEffect(() => {
     if (!modelEdited.current) {
-      setModel(saved?.model || provider.defaultModel);
+      setModel(startModel);
     }
     if (!urlEdited.current) {
-      setBaseUrl(saved?.baseUrl || provider.defaultBaseUrl || '');
+      setBaseUrl(startUrl);
     }
     if (!labelEdited.current) {
       setLabel(saved?.label || '');
     }
-  }, [
-    provider.defaultBaseUrl,
-    provider.defaultModel,
-    provider.id,
-    saved?.baseUrl,
-    saved?.label,
-    saved?.model,
-  ]);
+  }, [provider.id, saved?.label, startModel, startUrl]);
 
   useEffect(() => {
     if (phase === 'done') doneRef.current?.focus();

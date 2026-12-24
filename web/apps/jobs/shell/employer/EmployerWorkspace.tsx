@@ -31,7 +31,7 @@ import { ErrorState, LoadingState, StatusPill, compactError } from './employerUi
 import type { EmployerWorkspaceRoute } from './types';
 import { useEmployerActivity } from './useEmployerActivity';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
-import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { leaveUnsaved, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 
 const NAVIGATION: Array<{
@@ -257,7 +257,8 @@ export function EmployerWorkspace({
     const page = activeRoute === 'jobs' || activeRoute === 'settings' ? activeRoute : null;
     const body = page && next !== page && unsaved[page];
     if (!body) {
-      go();
+      if (next === activeRoute) go();
+      else leaveUnsaved(go);
       return;
     }
     void confirmDiscard(body).then((agreed) => {

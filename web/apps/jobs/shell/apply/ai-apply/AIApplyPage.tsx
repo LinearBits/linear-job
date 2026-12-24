@@ -265,10 +265,14 @@ function AIApplyWorkspace() {
 
   const handleSelectRun = useCallback(
     (run: AIApplyRun) => {
-      setSelectedRunId(run.id);
-      if (tabRef.current === 'activity' && !isDesktop) setMobileInspectorOpen(true);
+      const open = () => {
+        setSelectedRunId(run.id);
+        if (tabRef.current === 'activity' && !isDesktop) setMobileInspectorOpen(true);
+      };
+      if (run.id === selectedRunId) open();
+      else leaveUnsaved(open);
     },
-    [isDesktop],
+    [isDesktop, selectedRunId],
   );
 
   const focusNeedsUser = useCallback(() => {
@@ -317,7 +321,7 @@ function AIApplyWorkspace() {
           subtitle: dockRun.jobCompany || undefined,
           badge: STATUS_COPY[dockRun.status]?.label ?? dockRun.status,
           revision: `${dockRun.id}:${dockRun.status}:${dockRun.updatedAt}:${dockRun.steps.length}:${busy ?? ''}`,
-          onClear: () => setSelectedRunId(null),
+          onClear: () => leaveUnsaved(() => setSelectedRunId(null)),
           render: () => (
             <AIApplyRunInspector
               run={dockRun}

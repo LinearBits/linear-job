@@ -14,6 +14,8 @@ const QUERY_DIRTY_EVENT = 'linear-jobs:query-unsaved-edits';
 
 interface UnsavedEditsState {
   leaveConfirmedAt: number;
+  /** When one way out was agreed to and not yet taken; 0 when there is none. */
+  exitGrantedAt: number;
   /** The "leave and discard?" question is on screen. */
   asking: boolean;
 }
@@ -22,9 +24,10 @@ const UNSAVED_EDITS_TOKEN = createRuntimeToken<UnsavedEditsState>('jobs/unsaved-
 
 function getState(runtime: AppRuntime): UnsavedEditsState {
   return runtime.get(UNSAVED_EDITS_TOKEN, (rt) => {
-    const state: UnsavedEditsState = { leaveConfirmedAt: 0, asking: false };
+    const state: UnsavedEditsState = { leaveConfirmedAt: 0, exitGrantedAt: 0, asking: false };
     rt.onAccountReset(() => {
       state.leaveConfirmedAt = 0;
+      state.exitGrantedAt = 0;
     });
     return state;
   });
@@ -67,7 +70,7 @@ export function leaveUnsaved(
   stay?: () => void,
   runtime: AppRuntime = currentAppRuntime(),
 ): void {
-  if (!hasUnsavedEdits()) {
+  if (!hasUnsavedEdits() || takeGrantedExit(runtime)) {
     leave();
     return;
   }
@@ -85,9 +88,30 @@ export function leaveUnsaved(
         return;
       }
       state.leaveConfirmedAt = Date.now();
+      grantExit(runtime);
       leave();
     },
   );
+}
+
+/**
+ * Lets the next way out through without a question: the user just agreed to
+ * discard, but the form stays mounted and dirty until the step back lands.
+ * One exit uses it up; the result takes it back when the form has gone.
+ */
+export function grantExit(runtime: AppRuntime = currentAppRuntime()): () => void {
+  const state = getState(runtime);
+  state.exitGrantedAt = Date.now();
+  return () => {
+    state.exitGrantedAt = 0;
+  };
+}
+
+function takeGrantedExit(runtime: AppRuntime): boolean {
+  const state = getState(runtime);
+  const granted = Date.now() - state.exitGrantedAt < 1000;
+  state.exitGrantedAt = 0;
+  return granted;
 }
 
 /**
@@ -155,7 +179,9 @@ export function useUnsavedNavigationGuard(): void {
   const lastIndex = useRef<number | null>(null);
   useEffect(() => {
     lastIndex.current = historyIndex();
-  }, [location]);
+    // The way out that was agreed to has been taken.
+    getState(runtime).exitGrantedAt = 0;
+  }, [location, runtime]);
 
   useEffect(() => {
     let replaying = false;
@@ -205,6 +231,7 @@ export function useUnsavedNavigationGuard(): void {
         if (!hasUnsavedEdits() || previous === null || next === null || next === previous) {
           return false;
         }
+        if (takeGrantedExit(runtime)) return false;
         asking = true;
         leaveUnsaved(
           () => {

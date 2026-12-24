@@ -191,7 +191,7 @@ export function CandidateDetailDrawer({
       const thread = page.items.find((item) => item.applicantId === applicantKey);
       if (thread) {
         track('jobs_candidate_message');
-        onOpenConversation(thread.id);
+        await panel.close(() => onOpenConversation(thread.id));
       } else {
         setMessageError('This application has no conversation yet. Email the candidate instead.');
       }

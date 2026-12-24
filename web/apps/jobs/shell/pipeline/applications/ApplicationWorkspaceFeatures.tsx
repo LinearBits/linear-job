@@ -11,6 +11,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useEdited } from '@jobs/hooks/useEdited';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import {
   addApplicationReminder,
@@ -94,7 +95,7 @@ function PrepEditForm({
   const [rating, setRating] = useState(note.rating ? String(note.rating) : '');
   const [questions, setQuestions] = useState(note.questionsAsked);
   const [notes, setNotes] = useState(note.notes);
-  useUnsavedGuard(notes !== note.notes || questions !== note.questionsAsked);
+  useUnsavedGuard(useEdited(roundName, roundType, outcome, rating, questions, notes));
 
   return (
     <form

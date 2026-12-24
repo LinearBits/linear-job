@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
-import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { hasUnsavedEdits, leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { PipelineDialog, PipelineDialogCancel } from './PipelineDialog';
 import { SideSheet, SideSheetCancel } from './SideSheet';
@@ -137,4 +137,20 @@ describe.each(PANELS)('%s that holds a form', (_name, Panel, Cancel) => {
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
+});
+
+it('asks once when closing a dirty sheet also leaves the page', async () => {
+  const left = vi.fn();
+  render(
+    <>
+      <SideSheet title="Edit contact" dirty onClose={() => leaveUnsaved(left)}>
+        <SideSheetCancel />
+      </SideSheet>
+      <AppConfirmDialogHost />
+    </>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(within(await question()).getByRole('button', { name: /Discard/ }));
+  await waitFor(() => expect(left).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
 });

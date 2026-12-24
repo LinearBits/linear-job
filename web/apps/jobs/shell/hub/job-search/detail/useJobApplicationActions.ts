@@ -5,6 +5,7 @@ import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { customizeResume } from '@jobs/shell/resumes/data/resumesApi';
 import { writeTargetJob } from '@jobs/shell/resumes/studio/targetJob';
@@ -128,6 +129,12 @@ export function useJobApplicationActions({
   const canOpenPosting = !!job && canApply && !!job.applyUrl && isSafeHttpUrl(job.applyUrl);
   const canSubmitKit = Boolean(application?.kitReady && readinessComplete);
   const firstPartyJob = job?.applicationChannel === 'internal';
+  // The answers stay on screen once sent, and are not unsaved any more.
+  useUnsavedGuard(
+    firstPartyJob &&
+      !application?.appliedAt &&
+      Object.values(screeningAnswers).some(hasScreeningAnswer),
+  );
   const jobScreeningQuestions = firstPartyJob ? (job.screeningQuestions ?? []) : [];
   const firstPartyResumeVariantId = application?.resumeVariantId ?? undefined;
   const firstPartyResumeId = firstPartyResumeVariantId

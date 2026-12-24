@@ -280,7 +280,7 @@ export function CsvImportDialog({
       description="Add many roles at once from a .csv or Excel (.xlsx) workbook, or paste the rows below. Supports URL, Title, Company, Status, Applied date, Follow-up date, Next action, Priority, Rate, Source, and Notes."
       icon={FileUpIcon}
       onClose={running ? stop : done ? finish : onClose}
-      dirty={!outcomes && text.trim() !== ''}
+      dirty={!outcomes && (text.trim() !== '' || workbook !== null)}
       discardBody="These rows have not been imported yet."
       className="max-w-2xl"
     >

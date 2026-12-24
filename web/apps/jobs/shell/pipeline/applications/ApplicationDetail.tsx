@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheckIcon, HistoryIcon, KeyRoundIcon, Link2Icon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
+import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -156,7 +157,11 @@ export function ApplicationDetail({
 
   const step = async (direction: -1 | 1) => {
     if (!nav || notesState.savingNotes || removing) return;
-    if (notesState.unsavedNotes && !(await confirmDiscard('Discard your unsaved changes?'))) return;
+    if (
+      hasUnsavedEdits() &&
+      !(await confirmDiscard('Your changes to this application have not been saved.'))
+    )
+      return;
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };

@@ -274,6 +274,8 @@ export function ApplyPreferencesPanel({
   };
   const currentRoleName = activeRole?.name ?? 'Main search';
   const nextRoleName = pendingRole ? (pendingRole.next?.name ?? 'Main search') : '';
+  // Preferences that were never saved come back with Go's zero time, year 1.
+  const everSaved = new Date(prefs.updatedAt ?? '').getUTCFullYear() > 1970;
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-4">
@@ -461,7 +463,7 @@ export function ApplyPreferencesPanel({
           type="button"
           onClick={() => void handleSave()}
           // Until the first save, the suggested preferences can be saved as they are.
-          disabled={saving || Boolean(loadError) || (!dirty && Boolean(prefs.updatedAt))}
+          disabled={saving || Boolean(loadError) || (!dirty && everSaved)}
           title={loadError ? 'Resolve the load error before saving.' : undefined}
           className={APPLY_BTN_PRIMARY}
         >

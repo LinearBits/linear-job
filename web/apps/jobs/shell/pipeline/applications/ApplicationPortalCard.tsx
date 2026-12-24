@@ -29,6 +29,16 @@ import {
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_INPUT } from '@jobs/shell/apply/applyUi';
 
+/** What the login form opens with. */
+function portalStart(info: ApplicationPortalInfo | null) {
+  const account = info?.portalAccount;
+  const shared = info?.defaultCredentials;
+  return {
+    loginUrl: account?.loginUrl || info?.portalUrl || '',
+    username: account?.username || shared?.username || shared?.email || '',
+  };
+}
+
 /**
  * Surfaces the employer portal login card for a tracked application right
  * inside Application Detail and Inbox: direct portal URL, username/email,
@@ -54,7 +64,10 @@ export function ApplicationPortalCard({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const requestIdRef = useRef(0);
-  useUnsavedGuard(adding && Boolean(password));
+  const start = portalStart(info);
+  useUnsavedGuard(
+    adding && (Boolean(password) || loginUrl !== start.loginUrl || username !== start.username),
+  );
 
   const load = useCallback(async () => {
     const requestId = ++requestIdRef.current;
@@ -64,13 +77,9 @@ export function ApplicationPortalCard({
       const data = await getApplicationPortal(applicationId);
       if (requestId !== requestIdRef.current) return;
       setInfo(data);
-      setLoginUrl(data.portalAccount?.loginUrl || data.portalUrl || '');
-      setUsername(
-        data.portalAccount?.username ||
-          data.defaultCredentials.username ||
-          data.defaultCredentials.email ||
-          '',
-      );
+      const loaded = portalStart(data);
+      setLoginUrl(loaded.loginUrl);
+      setUsername(loaded.username);
       setUseSharedPassword(
         !data.portalAccount &&
           data.defaultCredentials.hasCustomPassword &&
@@ -401,6 +410,8 @@ export function ApplicationPortalCard({
               disabled={saving}
               onClick={() => {
                 setAdding(false);
+                setLoginUrl(start.loginUrl);
+                setUsername(start.username);
                 setPassword('');
                 setSaveError('');
               }}

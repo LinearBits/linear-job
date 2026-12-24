@@ -98,6 +98,18 @@ describe('ApplyPreferencesPanel', () => {
     expect(save().disabled).toBe(false);
   });
 
+  it('lets preferences that were never saved be saved as they are', async () => {
+    vi.mocked(getApplyPreferences).mockResolvedValue({
+      ...PREFS,
+      updatedAt: '0001-01-01T00:00:00Z',
+    });
+    render(<ApplyPreferencesPanel />);
+    await waitFor(() => expect(dailyCapInput()).toBeTruthy());
+    expect(
+      screen.getByRole<HTMLButtonElement>('button', { name: /Save preferences/ }).disabled,
+    ).toBe(false);
+  });
+
   it('drops the Saved marker once preferences are edited again', async () => {
     render(<ApplyPreferencesPanel />);
     await waitFor(() => expect(dailyCapInput()).toBeTruthy());

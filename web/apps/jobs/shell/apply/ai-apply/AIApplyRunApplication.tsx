@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, FileTextIcon, Loader2Icon, PencilIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {
   APPLY_BTN_PRIMARY,
@@ -60,6 +61,8 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
   const { queryClient } = useAppRuntime();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
+  const [draftStart, setDraftStart] = useState('');
+  useUnsavedGuard(editing !== null && draft !== draftStart);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   /** Why the correction being edited was refused, shown on that answer. */
@@ -336,6 +339,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                             onClick={() => {
                               setEditing(a.key);
                               setDraft(shown);
+                              setDraftStart(shown);
                               setFieldError(null);
                             }}
                           >

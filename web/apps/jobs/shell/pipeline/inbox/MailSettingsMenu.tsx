@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { ArrowUpRightIcon, Loader2Icon, Settings2Icon } from 'lucide-react';
@@ -28,6 +29,9 @@ export function MailSettingsMenu({
   onSignatureSaved?: (signature: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  // Kept here, so closing the menu keeps what was typed.
+  const [draftSignature, setDraftSignature] = useState<string | null>(null);
+  useUnsavedGuard(draftSignature !== null);
   return (
     <MailPopover
       open={open}
@@ -50,16 +54,30 @@ export function MailSettingsMenu({
         </button>
       )}
     >
-      {open ? <SettingsBody {...(onSignatureSaved ? { onSignatureSaved } : {})} /> : null}
+      {open ? (
+        <SettingsBody
+          draftSignature={draftSignature}
+          setDraftSignature={setDraftSignature}
+          {...(onSignatureSaved ? { onSignatureSaved } : {})}
+        />
+      ) : null}
     </MailPopover>
   );
 }
 
-function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: string) => void }) {
+function SettingsBody({
+  draftSignature,
+  setDraftSignature,
+  onSignatureSaved,
+}: {
+  /** The typed signature, or null while it is the saved one. */
+  draftSignature: string | null;
+  setDraftSignature: (signature: string | null) => void;
+  onSignatureSaved?: (signature: string) => void;
+}) {
   const runtime = useAppRuntime();
   const inRouter = useInRouterContext();
   const ids = useId();
-  const [draftSignature, setDraftSignature] = useState<string | null>(null);
   const [signatureState, setSignatureState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
@@ -123,7 +141,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
               rows={3}
               placeholder={'Priya Shah\nSenior Engineer · linkedin.com/in/priya'}
               onChange={(e) => {
-                setDraftSignature(e.target.value);
+                setDraftSignature(e.target.value === savedSignature ? null : e.target.value);
                 setSignatureState('idle');
               }}
               className="w-full resize-y rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink outline-none focus:border-edge2"

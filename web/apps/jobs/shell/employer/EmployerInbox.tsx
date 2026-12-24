@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { track } from '@/lib/analytics/track';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
   getEmployerMessageThread,
@@ -66,6 +67,7 @@ export function EmployerInbox({
   const [threadLoading, setThreadLoading] = useState(false);
   const [threadError, setThreadError] = useState('');
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  useUnsavedGuard(Object.values(replyDrafts).some((draft) => draft.trim() !== ''));
   const [sendingThreads, setSendingThreads] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const listRequestRef = useRef(0);

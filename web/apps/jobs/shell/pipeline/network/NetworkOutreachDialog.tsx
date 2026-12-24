@@ -7,6 +7,7 @@ import {
   quickContactOutreach,
   type NetworkContactOverview,
 } from '@jobs/shell/jobs/data/featuresApi';
+import { useEdited } from '@jobs/hooks/useEdited';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
@@ -28,6 +29,7 @@ export function OutreachDialog({
   const [appId, setAppId] = useState(contact.matchingApplications[0]?.applicationId ?? '');
   const [summary, setSummary] = useState(contact.suggestedMessage);
   const [followDays, setFollowDays] = useState(7);
+  const edited = useEdited(channel, appId, summary, followDays);
   const [polishing, setPolishing] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -80,7 +82,7 @@ export function OutreachDialog({
       description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
       icon={SendIcon}
       onClose={onClose}
-      dirty={summary !== contact.suggestedMessage}
+      dirty={edited}
       discardBody="This outreach has not been logged."
       busy={busy}
     >

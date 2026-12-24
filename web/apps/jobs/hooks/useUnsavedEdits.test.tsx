@@ -10,6 +10,7 @@ import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
 import {
   hasUnsavedEdits,
   leaveJustConfirmed,
+  grantExit,
   leaveUnsaved,
   useReportUnsavedEdits,
   useUnsavedNavigationGuard,
@@ -106,7 +107,7 @@ function GuardedView({ dirty, menu = false }: { dirty: boolean; menu?: boolean }
         New tab
       </a>
       {menuOpen ? <Link to="/jobs/menu">Menu link</Link> : null}
-      <button type="button" onClick={() => setMenuOpen(false)}>
+      <button type="button" tabIndex={0} onClick={() => setMenuOpen(false)}>
         Close menu
       </button>
     </>
@@ -233,6 +234,29 @@ describe('unsaved navigation guard (router level)', () => {
     pressBack('/jobs', 0);
     await waitFor(() => expect(at()).toBe('/jobs'));
     expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('follows a step back that a panel already asked about, without a second question', async () => {
+    const confirm = stubConfirm(true);
+    window.history.replaceState({ idx: 1 }, '', '/jobs/b');
+    renderGuarded();
+
+    grantExit();
+    pressBack('/jobs', 0);
+    await waitFor(() => expect(at()).toBe('/jobs'));
+    expect(confirm).not.toHaveBeenCalled();
+
+    // The pass covers one exit only.
+    leaveUnsaved(vi.fn());
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again when the panel that was given a pass has closed without using it', async () => {
+    const confirm = stubConfirm(true);
+    render(<Editor dirty />);
+    grantExit()();
+    leaveUnsaved(vi.fn());
+    expect(confirm).toHaveBeenCalledTimes(1);
   });
 
   it('asks once for several Back presses and steps back the whole way on no', async () => {

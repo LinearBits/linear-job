@@ -10,6 +10,7 @@ import {
   ShieldCheckIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
 import { sourceLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { PinButton } from '@jobs/shell/studio/PinButton';
@@ -113,6 +114,7 @@ export function AIApplyRunInspector({
   const [editingPassword, setEditingPassword] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  useUnsavedGuard(answerText.trim() !== '' || newPassword !== '');
   const [passwordNotice, setPasswordNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
     null,
   );

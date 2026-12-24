@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { CheckIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { APPLY_BTN_PRIMARY, APPLY_EYEBROW, APPLY_LABEL, APPLY_TEXTAREA } from '../applyUi';
 import {
   ANSWER_MAX_CHARS,
@@ -52,6 +53,11 @@ export function AIApplyAnswerApproval({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [approved, setApproved] = useState(false);
+  useUnsavedGuard(
+    awaitingAnswerApproval(run) &&
+      !approved &&
+      waiting.some((item, index) => (drafts[index] ?? item.answer).trim() !== item.answer.trim()),
+  );
 
   if (!awaitingAnswerApproval(run) || approved) {
     return approved ? (

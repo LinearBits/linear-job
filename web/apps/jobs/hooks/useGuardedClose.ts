@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { confirmDiscard } from './confirmDiscard';
 import type { PanelContextValue } from './panelContext';
+import { grantExit } from './useUnsavedEdits';
 import { useUnsavedGuard } from './useUnsavedGuard';
 
 export interface GuardedCloseProps {
@@ -31,6 +32,8 @@ export function useGuardedClose(
   latest.current = { onClose, dirty, discardBody, busy };
   const unsavedInside = useRef(0);
   const asking = useRef(false);
+  const revokeExit = useRef<(() => void) | null>(null);
+  useEffect(() => () => revokeExit.current?.(), []);
   const close = useCallback(async (leave?: () => void) => {
     if (latest.current.busy || asking.current) return;
     if (latest.current.dirty || unsavedInside.current > 0) {
@@ -38,6 +41,7 @@ export function useGuardedClose(
       const agreed = await confirmDiscard(latest.current.discardBody);
       asking.current = false;
       if (!agreed) return;
+      revokeExit.current = grantExit();
     }
     (leave ?? latest.current.onClose)();
   }, []);

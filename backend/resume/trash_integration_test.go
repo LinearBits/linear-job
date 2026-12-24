@@ -28,6 +28,7 @@ func TestDeletedResumeIsHiddenRestorableAndPurged(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetUserFileStore(dbUserFileStore{db: repo.db})
 	mapping := json.RawMessage(`{"summary":"Backend engineer.","skills":[{"name":"Go"}]}`)
 	ids := make([]string, 0, MaxResumesPerOwner)
 	for i := range MaxResumesPerOwner {

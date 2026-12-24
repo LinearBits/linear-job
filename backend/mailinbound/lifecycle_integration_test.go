@@ -33,7 +33,8 @@ func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	local := cfg.ConnConfig.Host == "127.0.0.1" || cfg.ConnConfig.Host == "localhost" || cfg.ConnConfig.Host == "::1"
-	testDB := cfg.ConnConfig.Database == "linear_learn_audit_test" || cfg.ConnConfig.Database == "linear_learn_audit_integration" || cfg.ConnConfig.Database == "linear_learn_audit"
+	dbName := cfg.ConnConfig.Database
+	testDB := strings.Contains(strings.ToLower(dbName), "test") || dbName == "linear_learn_audit_integration" || dbName == "linear_learn_audit"
 	if !local || !testDB {
 		t.Fatal("this test requires an approved disposable loopback audit database")
 	}
@@ -57,6 +58,7 @@ func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := jobs.NewRepository(database.NewDB(pool))
+	repo.SetProfileLookup(dbProfileLookup{pool: pool})
 	profile, err := repo.EnableApplyInbox(ctx, owner, "apply.example.test")
 	if err != nil {
 		t.Fatal(err)

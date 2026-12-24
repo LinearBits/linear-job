@@ -3,6 +3,7 @@ package jobhub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/privacy"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -131,9 +133,68 @@ on conflict (id) do nothing`, id, "jobhub-"+id[len(id)-6:]+"@linearbits.com", ad
 	return p
 }
 
+type pgHubProfileLookup struct {
+	db *database.DB
+}
+
+func (l pgHubProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*jobcontract.ProfileSummary, error) {
+	uid, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, nil
+	}
+	var p jobcontract.ProfileSummary
+	var email pgtype.Text
+	var verifiedAt, createdAt pgtype.Timestamptz
+	err := l.db.Pool().QueryRow(ctx, `
+		select id::text, coalesce(display_name, ''), coalesce(avatar_seed, ''),
+		       email, email_verified_at, is_anonymous, coalesce(account_status, 'active'), created_at
+		from public.profiles where id = $1`, uid).Scan(
+		&p.ID, &p.DisplayName, &p.AvatarSeed, &email, &verifiedAt, &p.IsAnonymous, &p.AccountStatus, &createdAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if email.Valid {
+		p.Email = email.String
+	}
+	if verifiedAt.Valid {
+		t := verifiedAt.Time
+		p.EmailVerifiedAt = &t
+	}
+	p.CreatedAt = database.PgTimestamptzTime(createdAt)
+	return &p, nil
+}
+
+func (pgHubProfileLookup) ProfileSummariesByIDs(context.Context, []string) (map[string]jobcontract.ProfileSummary, error) {
+	return nil, errors.New("unexpected ProfileSummariesByIDs call")
+}
+
+func (pgHubProfileLookup) ProfileSummaryByVerifiedEmail(context.Context, string) (*jobcontract.ProfileSummary, error) {
+	return nil, errors.New("unexpected ProfileSummaryByVerifiedEmail call")
+}
+
+func (pgHubProfileLookup) LockProfileSummaryTx(context.Context, pgx.Tx, string) (*jobcontract.ProfileSummary, error) {
+	return nil, errors.New("unexpected LockProfileSummaryTx call")
+}
+
+func (pgHubProfileLookup) ListProfileSummariesWithEmail(context.Context, string, int) ([]jobcontract.ProfileSummary, error) {
+	return nil, errors.New("unexpected ListProfileSummariesWithEmail call")
+}
+
+func (pgHubProfileLookup) ListProfileIDsMatchingNameOrEmail(context.Context, string, int) ([]string, error) {
+	return nil, errors.New("unexpected ListProfileIDsMatchingNameOrEmail call")
+}
+
+func (pgHubProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, int) ([]string, error) {
+	return nil, errors.New("unexpected ListProfileIDsMatchingEmail call")
+}
+
 func (e *hubEnv) mux(auth Authenticator, flags jobcontract.StaticGate) *http.ServeMux {
 	hub := New(Deps{
-		Pool: e.db.Pool(), Auth: auth, Profiles: e.profiles, Entitlements: accesstest.Engine(),
+		Pool: e.db.Pool(), Auth: auth, Profiles: e.profiles, ProfileLookup: pgHubProfileLookup{db: e.db}, Entitlements: accesstest.Engine(),
 	}, Config{})
 	hub.SetFeatureGate(flags)
 	mux := http.NewServeMux()
@@ -142,7 +203,7 @@ func (e *hubEnv) mux(auth Authenticator, flags jobcontract.StaticGate) *http.Ser
 }
 
 func (e *hubEnv) hub() *Hub {
-	return New(Deps{Pool: e.db.Pool(), Profiles: e.profiles}, Config{})
+	return New(Deps{Pool: e.db.Pool(), Profiles: e.profiles, ProfileLookup: pgHubProfileLookup{db: e.db}}, Config{})
 }
 
 func call(mux *http.ServeMux, method, path, body, bearer string) *httptest.ResponseRecorder {

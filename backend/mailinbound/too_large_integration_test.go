@@ -48,6 +48,7 @@ func TestTooLargeMailWithHostileTextIsStoredOnce(t *testing.T) {
 	}
 	defer pool.Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, owner)
 	repo := jobs.NewRepository(database.NewDB(pool))
+	repo.SetProfileLookup(dbProfileLookup{pool: pool})
 	profile, err := repo.EnableApplyInbox(ctx, owner, "apply.example.test")
 	if err != nil {
 		t.Fatal(err)

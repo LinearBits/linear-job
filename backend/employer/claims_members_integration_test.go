@@ -18,9 +18,147 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const employerProfileSummarySelect = `
+	select id::text, coalesce(display_name, ''), coalesce(avatar_seed, ''),
+	       email, email_verified_at, is_anonymous, coalesce(account_status, 'active'), created_at
+	from public.profiles`
+
+type employerDBProfileLookup struct {
+	db *database.DB
+}
+
+func scanEmployerProfileSummary(row pgx.Row) (*profile.ProfileSummary, error) {
+	var p profile.ProfileSummary
+	var email pgtype.Text
+	var verifiedAt, createdAt pgtype.Timestamptz
+	if err := row.Scan(
+		&p.ID, &p.DisplayName, &p.AvatarSeed, &email, &verifiedAt, &p.IsAnonymous, &p.AccountStatus, &createdAt,
+	); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	if email.Valid {
+		p.Email = email.String
+	}
+	if verifiedAt.Valid {
+		t := verifiedAt.Time
+		p.EmailVerifiedAt = &t
+	}
+	p.CreatedAt = database.PgTimestamptzTime(createdAt)
+	return &p, nil
+}
+
+func (l employerDBProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*profile.ProfileSummary, error) {
+	uid, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, nil
+	}
+	return scanEmployerProfileSummary(l.db.Pool().QueryRow(ctx, employerProfileSummarySelect+` where id = $1`, uid))
+}
+
+func (l employerDBProfileLookup) ProfileSummariesByIDs(ctx context.Context, ids []string) (map[string]profile.ProfileSummary, error) {
+	out := make(map[string]profile.ProfileSummary, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	uuids := make([]pgtype.UUID, 0, len(ids))
+	seen := make(map[string]struct{}, len(ids))
+	for _, raw := range ids {
+		trimmed := strings.TrimSpace(raw)
+		if trimmed == "" {
+			continue
+		}
+		if _, dup := seen[trimmed]; dup {
+			continue
+		}
+		if uid, ok := database.ResourceUUID(trimmed); ok {
+			seen[trimmed] = struct{}{}
+			uuids = append(uuids, uid)
+		}
+	}
+	if len(uuids) == 0 {
+		return out, nil
+	}
+	rows, err := l.db.Pool().Query(ctx, employerProfileSummarySelect+` where id = any($1::uuid[])`, uuids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		p, err := scanEmployerProfileSummary(rows)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil {
+			out[p.ID] = *p
+		}
+	}
+	return out, rows.Err()
+}
+
+func (l employerDBProfileLookup) ProfileSummaryByVerifiedEmail(ctx context.Context, email string) (*profile.ProfileSummary, error) {
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	if normalized == "" {
+		return nil, nil
+	}
+	return scanEmployerProfileSummary(l.db.Pool().QueryRow(ctx, employerProfileSummarySelect+`
+		where lower(email) = $1
+		  and email_verified_at is not null
+		  and not is_anonymous
+		limit 1`, normalized))
+}
+
+func (l employerDBProfileLookup) LockProfileSummaryTx(ctx context.Context, tx pgx.Tx, id string) (*profile.ProfileSummary, error) {
+	uid, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, nil
+	}
+	return scanEmployerProfileSummary(tx.QueryRow(ctx, employerProfileSummarySelect+` where id = $1 for update`, uid))
+}
+
+func (employerDBProfileLookup) ListProfileSummariesWithEmail(context.Context, string, int) ([]profile.ProfileSummary, error) {
+	return nil, errors.New("unexpected ListProfileSummariesWithEmail call")
+}
+
+func (l employerDBProfileLookup) ListProfileIDsMatchingNameOrEmail(ctx context.Context, query string, limit int) ([]string, error) {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return nil, nil
+	}
+	if limit <= 0 || limit > 1000 {
+		limit = 500
+	}
+	rows, err := l.db.Pool().Query(ctx, `
+		select id::text from public.profiles
+		where strpos(lower(coalesce(display_name, '')), $1) > 0
+		   or strpos(lower(coalesce(email, '')), $1) > 0
+		limit $2`, q, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func (employerDBProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, int) ([]string, error) {
+	return nil, errors.New("unexpected ListProfileIDsMatchingEmail call")
+}
 
 const (
 	integrationOwnerID     = "30000000-0000-4000-8000-000000000441"
@@ -70,6 +208,7 @@ func employerIntegrationRepo(t *testing.T) (context.Context, *pgxpool.Pool, *Rep
 		}
 	}
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetProfileLookup(employerDBProfileLookup{db: repo.db})
 	org, err := repo.CreateOrganization(ctx, integrationOwnerID, "Integration Robotics", "integration-robotics-441", "", 0)
 	if err != nil {
 		t.Fatal(err)

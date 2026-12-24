@@ -49,7 +49,7 @@ const workspace = {
   act: vi.fn(),
 };
 const privateList = () => within(screen.getByRole('region', { name: 'Private reminders' }));
-const tab = (name: RegExp) => screen.getByRole('tab', { name });
+const filter = (name: RegExp) => screen.getByRole('radio', { name });
 const firstRow = () => within(privateList().getByText('Engineer · Private team').closest('li')!);
 const dialog = <FollowUpQueueDialog open onClose={vi.fn()} />;
 
@@ -76,10 +76,10 @@ describe('private reminders in the follow-up queue', () => {
     ]);
     render(dialog);
     expect(await screen.findByText('Shared role · Example')).toBeTruthy();
-    expect(tab(/^All 4$/)).toBeTruthy();
-    expect(tab(/^Due \/ Urgent 3$/)).toBeTruthy();
-    expect(tab(/^Applied 2$/)).toBeTruthy();
-    expect(tab(/^Private 5$/).closest('.ph-no-capture')).toBeTruthy();
+    expect(filter(/^All 4$/)).toBeTruthy();
+    expect(filter(/^Due \/ Urgent 3$/)).toBeTruthy();
+    expect(filter(/^Applied 2$/)).toBeTruthy();
+    expect(filter(/^Private 5$/).closest('.ph-no-capture')).toBeTruthy();
     expect(privateList().getAllByRole('listitem')[0]?.textContent).toContain('Overdue');
     expect(
       firstRow()
@@ -94,15 +94,15 @@ describe('private reminders in the follow-up queue', () => {
     expect(privateList().queryByRole('listitem')).toBeNull();
     expect(screen.getByText('Shared role · Example')).toBeTruthy();
     fireEvent.click(screen.getByText(/Show private reminders/));
-    fireEvent.click(tab(/Interviews/));
+    fireEvent.click(filter(/Interviews/));
     expect(privateList().getAllByRole('listitem')).toHaveLength(1);
     expect(screen.queryByText('Shared role · Example')).toBeNull();
-    fireEvent.click(tab(/Applied/));
+    fireEvent.click(filter(/Applied/));
     expect(privateList().getByText('Another role')).toBeTruthy();
-    fireEvent.click(tab(/Saved leads/));
+    fireEvent.click(filter(/Saved leads/));
     expect(privateList().getByText('Verify role')).toBeTruthy();
-    fireEvent.keyDown(tab(/Saved leads/), { key: 'End' });
-    expect(document.activeElement).toBe(tab(/Private/));
+    fireEvent.keyDown(filter(/Saved leads/), { key: 'End' });
+    expect(document.activeElement).toBe(filter(/Private/));
     expect(screen.queryByText('Shared role · Example')).toBeNull();
     expect(privateList().getByText('Future')).toBeTruthy();
     expect(privateList().getByText('Earlier')).toBeTruthy();
@@ -143,7 +143,7 @@ describe('private reminders in the follow-up queue', () => {
     ['Log outreach', 'outreach'],
   ])('sends %s only to the private store', async (label, kind) => {
     render(dialog);
-    expect(await screen.findByRole('tab', { name: /^All 3$/ })).toBeTruthy();
+    expect(await screen.findByRole('radio', { name: /^All 3$/ })).toBeTruthy();
     expect(screen.queryByText(/caught up/)).toBeNull();
     expect(privateList().queryByRole('link')).toBeNull();
     expect(privateList().queryByRole('button', { name: /Draft|Copy|Polish/ })).toBeNull();
@@ -215,13 +215,13 @@ describe('private reminders in the follow-up queue', () => {
       api.usePrivateFollowUps.mockReturnValue({ ...workspace, status, items });
       ui.rerender(<FollowUpQueueDialog open onClose={vi.fn()} />);
     }
-    fireEvent.click(tab(/Private/));
+    fireEvent.click(filter(/Private/));
     fireEvent.click(firstRow().getByText('Edit reminder'));
     fireEvent.change(screen.getByLabelText('Next step'), { target: { value: 'Secret note' } });
     update('hidden', items);
     expect(await screen.findByText(/caught up/)).toBeTruthy();
-    expect(tab(/^All 0$/)).toBeTruthy();
-    expect(screen.queryByRole('tab', { name: /Private/ })).toBeNull();
+    expect(filter(/^All 0$/)).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Private/ })).toBeNull();
     expect(screen.queryByText(/Private team/)).toBeNull();
     expect(screen.queryByDisplayValue('Secret note')).toBeNull();
     update('loading', items);
@@ -254,7 +254,7 @@ describe('private reminders in the follow-up queue', () => {
     api.usePrivateFollowUps.mockReturnValue({ ...workspace, items: withReopened });
     render(dialog);
     await waitFor(() => expect(firstRow().getByText(/Overdue \(6d\)/)).toBeTruthy());
-    fireEvent.click(tab(/^Private 6$/));
+    fireEvent.click(filter(/^Private 6$/));
     expect(screen.getByText(/Reopened · 2026-12-15/)).toBeTruthy();
   });
 });

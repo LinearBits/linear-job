@@ -256,12 +256,12 @@ describe('private tracker and queue integration', () => {
     revision++;
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     await waitFor(() => expect(screen.queryByText('Check invitation')).toBeNull());
-    fireEvent.click(screen.getByRole('tab', { name: /Private/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Private/ }));
     await screen.findByText('Check invitation');
     denied = true;
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByText('Check invitation')).toBeNull());
-    expect(screen.queryByRole('tab', { name: /Private/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Private/ })).toBeNull();
     expect(writes).toBe(1);
   });
 
@@ -274,7 +274,7 @@ describe('private tracker and queue integration', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /private follow-up due/ })).toBeNull(),
     );
-    expect(screen.queryByRole('tab', { name: /Private/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Private/ })).toBeNull();
     expect(screen.queryByText('Check invitation')).toBeNull();
     expect(writes).toBe(1);
   });
@@ -293,7 +293,7 @@ describe('private tracker and queue integration', () => {
     expect(screen.queryByText(/Private role/)).toBeNull();
     expect(screen.queryByRole('button', { name: /private follow-up due/ })).toBeNull();
     await waitFor(() => expect(screen.queryByText(/Checking private/)).toBeNull());
-    expect(screen.queryByRole('tab', { name: /Private/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Private/ })).toBeNull();
     api.mockClear();
     auth.impersonating = true;
     view.rerender(page(queue));
@@ -312,7 +312,7 @@ describe('private tracker and queue integration', () => {
     expect(screen.queryByText('Check invitation')).toBeNull();
     await waitFor(() => expect(screen.queryByText(/Checking private/)).toBeNull());
     expect(screen.queryByRole('button', { name: /private follow-up due/ })).toBeNull();
-    expect(screen.queryByRole('tab', { name: /Private/ })).toBeNull();
+    expect(screen.queryByRole('radio', { name: /Private/ })).toBeNull();
   });
 
   it('preserves a legacy draft on failed migration and never overwrites a newer server copy', async () => {
@@ -353,7 +353,7 @@ describe('private tracker and queue integration', () => {
     vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 40));
     render(page(queue));
     const dialog = within(screen.getByRole('dialog', { name: 'Follow-up queue' }));
-    await dialog.findByRole('tab', { name: /Private/ });
+    await dialog.findByRole('radio', { name: /Private/ });
     expect(dialog.queryByText('Check invitation')).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(dialog.getByText('Check invitation')).toBeTruthy();

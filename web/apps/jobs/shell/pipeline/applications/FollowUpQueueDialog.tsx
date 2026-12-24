@@ -22,7 +22,14 @@ const EmailComposeDialog = lazy(() =>
 );
 
 type QueueFilter =
-  'all' | 'urgent' | 'in_progress' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
+  | 'all'
+  | 'urgent'
+  | 'in_progress'
+  | 'interviews'
+  | 'applied'
+  | 'contacts'
+  | 'saved'
+  | 'private';
 
 export function FollowUpQueueDialog({
   open,

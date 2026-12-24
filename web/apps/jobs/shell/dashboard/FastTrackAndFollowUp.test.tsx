@@ -223,7 +223,7 @@ describe('Fast-Track Battle Plan, Playbook, Follow-Ups & Funnel Diagnostics', ()
     expect(await screen.findByText('Go Contractor · FastCo')).toBeTruthy();
     expect(screen.getByText('Jane Recruiter · Apex Staffing')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: /Contacts/ }));
+    fireEvent.click(screen.getByRole('radio', { name: /Contacts/ }));
     expect(screen.queryByText('Go Contractor · FastCo')).toBeNull();
     expect(screen.getByText('Jane Recruiter · Apex Staffing')).toBeTruthy();
 

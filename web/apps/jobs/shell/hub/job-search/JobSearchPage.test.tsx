@@ -1,6 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
+import { QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fireEvent,
@@ -386,7 +387,14 @@ describe('JobSearchPage', () => {
     vi.resetModules();
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Resetting the modules also drops the query client the shared setup registered.
+    const { registerQueryRuntime } = await import('@/lib/runtime/createAppRuntime');
+    const { createDefaultQueryClient } = await import('@/platform/api/query/runtimeQueries');
+    registerQueryRuntime({
+      createClient: createDefaultQueryClient,
+      Provider: QueryClientProvider,
+    });
     vi.restoreAllMocks();
     vi.clearAllMocks();
     Object.defineProperty(window, 'innerWidth', { value: 1024, configurable: true });

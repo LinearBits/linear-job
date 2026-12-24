@@ -9,6 +9,9 @@ import type {
   FollowUp,
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta';
+import type { stageCounts } from './PipelineBoard';
+import { PipelineStageFilter } from './PipelineStageFilter';
 import { PipelineFilters, PipelineFilterSummary } from './PipelineViewControls';
 import { PipelineSearchBox, type PipelineSearchState } from './PipelineSearch';
 import { TrackerInsights } from './TrackerStatsStrip';
@@ -40,6 +43,8 @@ export function ApplicationsToolbarAndBanners({
   signedIn,
   canWrite,
   privateHidden,
+  activeStage,
+  stageTotals,
   search,
   searchParams,
   filterRef,
@@ -61,6 +66,7 @@ export function ApplicationsToolbarAndBanners({
   selectedVisible,
   onTypeSearch,
   onLeaveSearch,
+  onSelectStage,
   onReplaceParam,
   onClearFilters,
   onToggleSignal,
@@ -78,6 +84,8 @@ export function ApplicationsToolbarAndBanners({
   signedIn: boolean;
   canWrite: boolean;
   privateHidden: boolean;
+  activeStage: PipelineStageId | 'all';
+  stageTotals: ReturnType<typeof stageCounts>;
   search: PipelineSearchState;
   searchParams: URLSearchParams;
   filterRef: React.RefObject<HTMLInputElement | null>;
@@ -99,6 +107,7 @@ export function ApplicationsToolbarAndBanners({
   selectedVisible: readonly Application[];
   onTypeSearch: (text: string) => void;
   onLeaveSearch: () => void;
+  onSelectStage: (stage: PipelineStageId | 'all') => void;
   onReplaceParam: (name: string, value: string | null) => void;
   onClearFilters: () => void;
   onToggleSignal: (next: TrackerSignal) => void;
@@ -140,6 +149,13 @@ export function ApplicationsToolbarAndBanners({
               inputRef={filterRef}
               onType={onTypeSearch}
               onLeave={onLeaveSearch}
+            />
+          ) : null}
+          {!empty ? (
+            <PipelineStageFilter
+              activeStage={activeStage}
+              stageTotals={stageTotals}
+              onSelectStage={onSelectStage}
             />
           ) : null}
           {!empty ? (

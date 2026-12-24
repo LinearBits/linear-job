@@ -606,9 +606,10 @@ templates are public; the multi-column and niche ones carry `public: false` and 
 
 ### Pipeline table and board
 
-The Pipeline page has one command row: stage pills that fold to "+N", a Signals menu for follow-ups,
-stale and snoozed roles, a Table or Board switch, and a More menu with CSV and JSON export, CSV
-import and insights. The board opens with three active stages and reveals the saved and closed
+The Applications page has a command row (title, a Table or Board switch, a More menu with CSV and
+JSON export, CSV import, insights, refresh and the pipeline rules, and Add application) over a filter
+row: search, a Stage pill that lists every stage with its count, Filters, and a Signals menu for
+follow-ups, stale and snoozed roles. The board opens with three active stages and reveals the saved and closed
 columns on request. Cards show company, location, employment details, time in stage, the next move
 and a ⋯ menu. A role can be snoozed for 3 days, 1 week or 2 weeks, and several roles can change
 stage together.
@@ -921,9 +922,11 @@ or interviews. The Needs attention menu shows time-sensitive work other than fol
 their own card; setup actions live in the cards below.
 
 A page toolbar holds what the member does on most visits: the view switch, the filters and one
-primary action. Upkeep goes in the page's **More** menu. On Applications that is imports, exports,
-insights, **Refresh applications** and **Pipeline rules** (a dialog that asks before closing with
-unsaved edits); the filter row keeps search, Filters, signals and the reply rate.
+primary action. Upkeep goes in the page's **More** menu. On Applications the top row is the title,
+Table or Board, **More** and **Add application**. More holds imports, exports, insights, **Refresh
+applications** and **Pipeline rules** (a dialog that asks before closing with unsaved edits).
+Everything that narrows the list is on the filter row under it: search, **Stage** (one pill that
+lists every stage with its count and shows the picked one), Filters, signals and the reply rate.
 
 Home refreshes its clock every minute while visible and again on tab return, so a passed interview
 and its preparation action leave the current view without requiring a separate data refresh. While

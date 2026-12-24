@@ -1261,10 +1261,8 @@ describe('ApplicationsPage', () => {
     expect(screen.getByRole('button', { name: /^Role quiet at Acme/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Role kept at Acme/ })).toBeNull();
     expect(screen.getByTestId('nav').textContent).not.toContain('stage=');
-    const stages = screen.getByRole('group', { name: 'Filter by stage' });
-    expect(within(stages).getByRole('button', { name: /Saved/ }).getAttribute('aria-pressed')).toBe(
-      'false',
-    );
+    // The Stage pill is back to its plain label: no stage is picked.
+    expect(screen.getByRole('button', { name: 'Stage filter' })).toBeTruthy();
   });
 
   it('keeps a signal in charge when Back restores the stage filter it replaced', async () => {
@@ -1298,6 +1296,7 @@ describe('ApplicationsPage', () => {
     // Still the signal's rows, not Saved ∩ follow-up (empty).
     expect(screen.getByRole('button', { name: /^Role quiet at Acme/ })).toBeTruthy();
     expect(screen.queryByText('No applications need a follow-up')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Stage filter' }));
     const stages = screen.getByRole('group', { name: 'Filter by stage' });
     const saved = within(stages).getByRole('button', { name: /Saved/ });
     expect(saved.getAttribute('aria-pressed')).toBe('false');
@@ -1306,11 +1305,7 @@ describe('ApplicationsPage', () => {
     fireEvent.click(saved);
     expect(await screen.findByRole('button', { name: /^Role kept at Acme/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Role quiet at Acme/ })).toBeNull();
-    expect(
-      within(screen.getByRole('group', { name: 'Filter by stage' }))
-        .getByRole('button', { name: /Saved/ })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(screen.getByRole('button', { name: /^Stage filter: Saved/ })).toBeTruthy();
   });
 
   it('counts and moves only the selected rows still on screen', async () => {
@@ -1341,21 +1336,28 @@ describe('ApplicationsPage', () => {
     });
   });
 
-  it('keeps the stage pills on phones in board view while a stage filter is on', async () => {
+  it('filters by stage from one Stage pill that lists every stage and clears in place', async () => {
     serve([app('a', 'saved'), app('b', 'applied')]);
     renderPage('/jobs/pipeline?stage=applied');
     await screen.findByRole('button', { name: /^Role b at Acme/ });
-    fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
-    try {
-      const stages = screen.getByRole('group', { name: 'Filter by stage' });
-      expect(stages.className).not.toContain('max-md:!hidden');
-      fireEvent.click(within(stages).getByRole('button', { name: /Applied/ }));
-      expect(screen.getByRole('group', { name: 'Filter by stage' }).className).toContain(
-        'max-md:!hidden',
-      );
-    } finally {
-      fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
-    }
+    expect(screen.queryByRole('button', { name: /^Role a at Acme/ })).toBeNull();
+
+    // The picked stage shows on the pill with its count, and every stage is one click away.
+    fireEvent.click(screen.getByRole('button', { name: 'Stage filter: Applied · 1' }));
+    const stages = screen.getByRole('group', { name: 'Filter by stage' });
+    expect(within(stages).getAllByRole('button')).toHaveLength(6);
+    expect(
+      within(stages)
+        .getByRole('button', { name: /Applied/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(within(stages).getByRole('button', { name: /Saved/ }));
+    expect(await screen.findByRole('button', { name: /^Role a at Acme/ })).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Filter by stage' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear stage filter' }));
+    expect(await screen.findByRole('button', { name: /^Role b at Acme/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stage filter' })).toBeTruthy();
   });
 
   it('focuses the filter on "/" and walks the rows with j and k', async () => {

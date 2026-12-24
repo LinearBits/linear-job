@@ -371,12 +371,7 @@ function ApplicationsPageContent() {
         pageRows={view.pageRows}
         pageCount={view.pageCount}
         activeStage={view.activeStage}
-        stageTotals={view.stageTotals}
         renderTabImportMenuItem={tabImport.menuItem}
-        onSelectStage={(next) => {
-          setSignal(null);
-          setStageFilter(next);
-        }}
         onViewChange={(pipelineView) => updateUiPrefs({ pipelineView })}
         onOpenAdd={openAdd}
         onOpenImport={() => setImporting(true)}
@@ -398,6 +393,8 @@ function ApplicationsPageContent() {
         signedIn={signedIn}
         canWrite={canWrite}
         privateHidden={privateHidden}
+        activeStage={view.activeStage}
+        stageTotals={view.stageTotals}
         search={search}
         searchParams={searchParams}
         filterRef={filterRef}
@@ -419,6 +416,10 @@ function ApplicationsPageContent() {
         selectedVisible={view.selectedVisible}
         onTypeSearch={type}
         onLeaveSearch={flush}
+        onSelectStage={(next) => {
+          setSignal(null);
+          setStageFilter(next);
+        }}
         onReplaceParam={replaceParam}
         onClearFilters={clearFilters}
         onToggleSignal={toggleSignal}

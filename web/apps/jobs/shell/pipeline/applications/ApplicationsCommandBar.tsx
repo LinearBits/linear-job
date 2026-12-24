@@ -21,7 +21,6 @@ import {
   JobsCommandRow,
   JobsSegmented,
   type JobsSegment,
-  type JobsStat,
 } from '@jobs/design/components/JobsCommandRow';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
 import type { Application, ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
@@ -30,13 +29,7 @@ import {
   statusLabel,
   type PipelineStageId,
 } from '@jobs/shell/hub/applications/pipelineMeta';
-import {
-  FoldedStatPills,
-  MenuItem,
-  MenuLabel,
-  MoreMenu,
-} from '@jobs/shell/hub/shared/JobsCondense';
-import type { stageCounts } from './PipelineBoard';
+import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { preloadPipelineRules } from './PipelineRulesMenu';
 import { downloadTrackerCsv } from './trackerCsv';
 import { pipelineSummary } from './useApplicationsPageNavigation';
@@ -54,9 +47,6 @@ async function exportWorkbook(applications: readonly Application[]): Promise<voi
     history: hist?.history ?? [],
   });
 }
-
-/** Stage pills shown in the command row; the rest fold into a "+N" popover. */
-const STAGE_PILLS_SHOWN = 3;
 
 const VIEW_OPTIONS: readonly JobsSegment<'table' | 'board'>[] = [
   { id: 'table', label: 'Table', icon: Table2Icon },
@@ -80,9 +70,7 @@ export function ApplicationsCommandBar({
   pageRows,
   pageCount,
   activeStage,
-  stageTotals,
   renderTabImportMenuItem,
-  onSelectStage,
   onViewChange,
   onOpenAdd,
   onOpenImport,
@@ -110,9 +98,7 @@ export function ApplicationsCommandBar({
   pageRows: readonly Application[];
   pageCount: number;
   activeStage: PipelineStageId | 'all';
-  stageTotals: ReturnType<typeof stageCounts>;
   renderTabImportMenuItem: (close: () => void) => ReactNode;
-  onSelectStage: (stage: PipelineStageId | 'all') => void;
   onViewChange: (view: 'table' | 'board') => void;
   onOpenAdd: () => void;
   onOpenImport: () => void;
@@ -124,27 +110,6 @@ export function ApplicationsCommandBar({
   onOpenWeeklyReport: () => void;
   onOpenWorkSearchExport: () => void;
 }) {
-  const stageItems: JobsStat[] = PIPELINE_STAGES.map((stage) => ({
-    id: stage.id,
-    label: stage.label,
-    value: stageTotals[stage.id].total,
-    hue: stage.hue,
-    title: `${stage.hint}. Show only ${stage.label}.`,
-    active: activeStage === stage.id,
-    onClick: () => onSelectStage(activeStage === stage.id ? 'all' : stage.id),
-  }));
-  // The active stage always keeps a visible pill, so the filter can be seen and cleared.
-  const activeStageIndex = stageItems.findIndex((item) => item.active);
-  const stagePills =
-    activeStageIndex >= STAGE_PILLS_SHOWN
-      ? [
-          ...stageItems.slice(0, STAGE_PILLS_SHOWN - 1),
-          stageItems[activeStageIndex]!,
-          ...stageItems.filter(
-            (_, index) => index >= STAGE_PILLS_SHOWN - 1 && index !== activeStageIndex,
-          ),
-        ]
-      : stageItems;
   // The export takes one status; Closed spans two, so it exports everything.
   const exportStatuses = PIPELINE_STAGES.find((stage) => stage.id === activeStage)?.statuses;
   const exportStatus = exportStatuses?.length === 1 ? exportStatuses[0] : undefined;
@@ -164,25 +129,11 @@ export function ApplicationsCommandBar({
             ? `${visibleCount} matching ${visibleCount === 1 ? 'role' : 'roles'}`
             : pipelineSummary(applications, counts, snoozedCount)
       }
-      stats={
-        empty ? null : (
-          // On phones the board has its own stage switcher; a stage filter keeps its pills so it can be cleared.
-          <FoldedStatPills
-            label="Filter by stage"
-            items={stagePills}
-            max={STAGE_PILLS_SHOWN}
-            className={
-              pipelineView === 'board' && activeStage === 'all' ? 'max-md:!hidden' : undefined
-            }
-          />
-        )
-      }
       views={
         empty ? null : (
           <JobsSegmented
             label="Pipeline view mode"
             size="sm"
-            className="max-2xl:[&_.jobs-seg__label]:sr-only"
             value={pipelineView}
             options={VIEW_OPTIONS}
             onChange={onViewChange}

@@ -202,7 +202,7 @@ export function RunsCard({
             {chronological ? null : (
               <h3 className={GROUP_HEADING}>
                 {group.title}
-                <span className="tabular-nums text-ink3/80">{group.items.length}</span>
+                <span className="tabular-nums text-ink3">{group.items.length}</span>
               </h3>
             )}
             <ul className="flex flex-col divide-y divide-[var(--jobs-hairline)]">
@@ -309,7 +309,7 @@ function VirtualRunRows({
               {item.kind === 'heading' ? (
                 <h3 className={GROUP_HEADING}>
                   {item.title}
-                  <span className="tabular-nums text-ink3/80">{item.count}</span>
+                  <span className="tabular-nums text-ink3">{item.count}</span>
                 </h3>
               ) : (
                 <RunRow

@@ -269,6 +269,28 @@ describe('NetworkCrmPage', () => {
     expect(api.updateContact).not.toHaveBeenCalled();
   });
 
+  it('asks before closing a contact with unsaved changes', async () => {
+    serve([contact()]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam Lee' }));
+    const sheet = () => screen.getByRole('dialog', { name: 'Edit Sam Lee' });
+    fireEvent.change(within(sheet()).getByLabelText('Title or team'), {
+      target: { value: 'Recruiter' },
+    });
+    api.requestConfirm.mockResolvedValue(false);
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(api.requestConfirm).toHaveBeenCalledTimes(1));
+    expect(within(sheet()).getByLabelText('Title or team')).toHaveProperty('value', 'Recruiter');
+    const unload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    api.requestConfirm.mockResolvedValue(true);
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit Sam Lee' })).toBeNull());
+    expect(api.updateContact).not.toHaveBeenCalled();
+  });
+
   it('deletes a contact only after a yes', async () => {
     serve([contact()]);
     api.deleteContact.mockImplementation(async () => {

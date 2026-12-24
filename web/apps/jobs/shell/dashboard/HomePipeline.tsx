@@ -182,7 +182,7 @@ export function HomePipeline({
                 </div>
               ) : stages.active + stages.closed === 0 ? (
                 <CompactPrompt
-                  title="No jobs yet"
+                  title="Add your first job"
                   hint="Open a job on any website with Job Companion, or paste its link."
                   action={<ActionLink to={`${JOBS_PATHS.pipeline}?add=1`}>Add a job</ActionLink>}
                 />

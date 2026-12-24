@@ -366,8 +366,8 @@ export function ResumeCard({
         {(data) =>
           !data ? (
             <CompactPrompt
-              title="No résumé yet"
-              hint="Upload one to tailor it for a role."
+              title="Upload your résumé"
+              hint="Tailor it for each role you apply to."
               action={<ActionLink to={JOBS_PATHS.resumes}>Upload</ActionLink>}
             />
           ) : (

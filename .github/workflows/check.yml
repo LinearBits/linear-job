@@ -16,6 +16,7 @@ jobs:
         with:
           path: linear-job
           persist-credentials: false
+          fetch-depth: 2
       - name: Resolve the matching LinearBits revision
         id: host
         env:
@@ -56,8 +57,7 @@ jobs:
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
         with:
           working-directory: linear-job/backend
-          only-new-issues: true
-          args: --config .golangci.yml
+          args: --config .golangci.yml --new-from-rev=HEAD^1
 
   check-web-arch:
     runs-on: ubuntu-latest

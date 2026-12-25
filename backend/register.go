@@ -5,8 +5,8 @@ import (
 
 	// The privacy plan registers itself, so account erasure and export cover
 	// the Jobs tables whether or not the runtime is mounted.
-	_ "github.com/LinearBits/linear-job/privacy"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	_ "github.com/LinearBits/linear-job/privacy"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -19,7 +19,7 @@ func init() {
 	})
 	jobcontract.RegisterCompanyCountProbe(func(ctx context.Context, tx pgx.Tx) (int64, error) {
 		var n int64
-		err := tx.QueryRow(ctx, `select count(*)::bigint from linear_job.jobtrace_companies`).Scan(&n)
+		err := tx.QueryRow(ctx, `select count(*)::bigint from jobs.jobtrace_companies`).Scan(&n)
 		return n, err
 	})
 }

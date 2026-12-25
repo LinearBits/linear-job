@@ -28,9 +28,9 @@ func (r *Repository) EmailApplySendReviewReason(ctx context.Context, op EmailApp
 select a.status, a.apply_method,
   case when o.job_id is null then true
        else coalesce(j.status='active' and not j.hidden, false) end
-from linear_job.jobtrace_email_apply_operations o
-join linear_job.jobtrace_applications a on a.id=o.application_id and a.profile_id=o.profile_id
-left join linear_job.jobtrace_jobs j on j.id=o.job_id
+from jobs.jobtrace_email_apply_operations o
+join jobs.jobtrace_applications a on a.id=o.application_id and a.profile_id=o.profile_id
+left join jobs.jobtrace_jobs j on j.id=o.job_id
 where o.id=$1::uuid and o.profile_id=$2::uuid and o.application_id=$3::uuid
   and o.lease_token=$4 and o.lease_expires_at>now() and o.state='sending'`,
 		op.ID, op.ProfileID, op.ApplicationID, op.LeaseToken).Scan(&status, &method, &available)
@@ -103,7 +103,7 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 	op, err := scanEmailApplyOperation(tx.QueryRow(ctx, `select `+emailApplyColumns+`,
       next_attempt_at <= now()
         and (lease_token = '' or lease_expires_at is null or lease_expires_at <= now())
-    from linear_job.jobtrace_email_apply_operations
+    from jobs.jobtrace_email_apply_operations
     where application_id=$1 and profile_id=$2
     for update`, applicationID, profileID), &claimable)
 	if err == nil {
@@ -142,7 +142,7 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 				attemptDelta = 0
 			}
 			if _, err := tx.Exec(ctx, `
-        update linear_job.jobtrace_email_apply_operations
+        update jobs.jobtrace_email_apply_operations
         set state=$2, attempts=attempts+$3, lease_token=$4,
             lease_expires_at=now()+$5::interval, updated_at=now()
 				where id=$1::uuid`, op.ID, state, attemptDelta, leaseToken, emailApplyLeaseInterval); err != nil {
@@ -153,7 +153,7 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 			op.LeaseToken = leaseToken
 		} else if disposition == EmailApplyNeedsReview && op.State != "needs_review" {
 			if _, err := tx.Exec(ctx, `
-        update linear_job.jobtrace_email_apply_operations
+        update jobs.jobtrace_email_apply_operations
         set state='needs_review', lease_token='', lease_expires_at=null,
             last_error='automatic retry window expired', updated_at=now()
         where id=$1::uuid`, op.ID); err != nil {
@@ -172,7 +172,7 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 
 	var status string
 	if err := tx.QueryRow(ctx, `
-    select status from linear_job.jobtrace_applications
+    select status from jobs.jobtrace_applications
     where id=$1 and profile_id=$2
     for update`, applicationID, profileID).Scan(&status); err != nil {
 		return EmailApplyPrepareResult{}, err
@@ -188,7 +188,7 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 		return EmailApplyPrepareResult{Disposition: EmailApplyAlreadyApplied, Balance: balance}, nil
 	}
 	var browserRunOpen bool
-	if err := tx.QueryRow(ctx, `select exists(select 1 from linear_job.jobtrace_ai_apply_runs
+	if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.jobtrace_ai_apply_runs
 where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'needs_user')
   and channel = 'browser')`,
 		applicationID, profileID).Scan(&browserRunOpen); err != nil {
@@ -210,7 +210,7 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 		return EmailApplyPrepareResult{Disposition: EmailApplyOutOfCredits, Balance: balance}, nil
 	}
 	err = tx.QueryRow(ctx, `
-    update linear_job.jobtrace_apply_credits
+    update jobs.jobtrace_apply_credits
     set balance=balance-1, updated_at=now()
     where profile_id=$1 and balance >= 1
     returning balance`, profileID).Scan(&balance)
@@ -228,13 +228,13 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 		return EmailApplyPrepareResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-    update linear_job.jobtrace_applications
+    update jobs.jobtrace_applications
     set status='applied', apply_method='email', applied_at=coalesce(applied_at, now()), updated_at=now()
     where id=$1 and profile_id=$2 and status='saved'`, applicationID, profileID); err != nil {
 		return EmailApplyPrepareResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-    insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+    insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
     values ($1, -1, 'email_apply', $2)`, profileID, in.ApplicationID); err != nil {
 		return EmailApplyPrepareResult{}, err
 	}
@@ -242,7 +242,7 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 	var priorResolutions int
 	if err := tx.QueryRow(ctx, `
     select count(*)::int
-    from linear_job.jobtrace_email_apply_resolution_audit
+    from jobs.jobtrace_email_apply_resolution_audit
     where application_id=$1`, applicationID).Scan(&priorResolutions); err != nil {
 		return EmailApplyPrepareResult{}, err
 	}
@@ -250,7 +250,7 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 	if priorResolutions > 0 {
 		idempotencyKey += fmt.Sprintf("-r%d", priorResolutions+1)
 	}
-	op, err = scanEmailApplyOperation(tx.QueryRow(ctx, `insert into linear_job.jobtrace_email_apply_operations (
+	op, err = scanEmailApplyOperation(tx.QueryRow(ctx, `insert into jobs.jobtrace_email_apply_operations (
       application_id, profile_id, job_id, state, idempotency_key,
       from_address, to_address, subject, body_text, body_html,
       attachment_filename, attachment_content_type, attachment_content,
@@ -275,7 +275,7 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 
 func emailApplyBalance(ctx context.Context, tx pgx.Tx, profileID any) (int, error) {
 	var balance int
-	err := tx.QueryRow(ctx, `select balance from linear_job.jobtrace_apply_credits where profile_id=$1`, profileID).Scan(&balance)
+	err := tx.QueryRow(ctx, `select balance from jobs.jobtrace_apply_credits where profile_id=$1`, profileID).Scan(&balance)
 	return balance, err
 }
 
@@ -291,7 +291,7 @@ func (r *Repository) ClaimEmailApply(ctx context.Context) (*EmailApplyOperation,
 	// operation's own id in RETURNING.
 	row := r.db.Pool().QueryRow(ctx, `with due as (
       select id as due_id
-      from linear_job.jobtrace_email_apply_operations
+      from jobs.jobtrace_email_apply_operations
       where completed_at is null and next_attempt_at <= now() and (
         state='pending' or
         (state in ('sending', 'sent') and (lease_token='' or lease_expires_at is null or lease_expires_at <= now()))
@@ -300,7 +300,7 @@ func (r *Repository) ClaimEmailApply(ctx context.Context) (*EmailApplyOperation,
       for update skip locked
       limit 1
     )
-    update linear_job.jobtrace_email_apply_operations op
+    update jobs.jobtrace_email_apply_operations op
     set state=case
           when op.state='sent' then 'sent'
           when op.created_at > now()-interval '23 hours' then 'sending'
@@ -332,7 +332,7 @@ func (r *Repository) MarkEmailApplySent(ctx context.Context, op EmailApplyOperat
 		providerID = "idempotency:" + op.IdempotencyKey
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='sent', provider_id=$3, sent_at=coalesce(sent_at, now()),
         last_error='', next_attempt_at=now(), lease_expires_at=now()+$4::interval, updated_at=now()
     where id=$1::uuid and lease_token=$2 and state='sending'`,
@@ -343,7 +343,7 @@ func (r *Repository) MarkEmailApplySent(ctx context.Context, op EmailApplyOperat
 func (r *Repository) RescheduleEmailApply(ctx context.Context, op EmailApplyOperation, next time.Time, deliveryErr string) (bool, error) {
 	deliveryErr = clampLen(strings.TrimSpace(deliveryErr), 2000)
 	tag, err := r.db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state=case when state='sent' then 'sent' else 'pending' end,
         next_attempt_at=$3, last_error=$4, lease_token='', lease_expires_at=null, updated_at=now()
     where id=$1::uuid and lease_token=$2 and state in ('sending', 'sent')`,
@@ -354,7 +354,7 @@ func (r *Repository) RescheduleEmailApply(ctx context.Context, op EmailApplyOper
 func (r *Repository) QuarantineEmailApply(ctx context.Context, op EmailApplyOperation, reason string) (bool, error) {
 	reason = clampLen(strings.TrimSpace(reason), 2000)
 	tag, err := r.db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='needs_review', last_error=$3, lease_token='', lease_expires_at=null, updated_at=now()
     where id=$1::uuid and lease_token=$2 and state='sending'`,
 		op.ID, op.LeaseToken, reason)
@@ -374,7 +374,7 @@ func (r *Repository) ListEmailApplyReviews(ctx context.Context, profileID string
            coalesce(to_address, ''),
            case when last_error like 'prepared email %' then 'content' else 'delivery' end,
            created_at
-    from linear_job.jobtrace_email_apply_operations
+    from jobs.jobtrace_email_apply_operations
 	where profile_id=$1 and state='needs_review'`
 	args := []any{pid}
 	if beforeAt != nil {
@@ -411,7 +411,7 @@ func (r *Repository) CompleteEmailApply(ctx context.Context, op EmailApplyOperat
 	}
 	defer tx.Rollback(ctx)
 	tag, err := tx.Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='completed', completed_at=coalesce(completed_at, now()),
         attachment_content=null, lease_token='', lease_expires_at=null, last_error='', updated_at=now()
     where id=$1::uuid and lease_token=$2 and state='sent' and completed_at is null`, op.ID, op.LeaseToken)
@@ -423,7 +423,7 @@ func (r *Repository) CompleteEmailApply(ctx context.Context, op EmailApplyOperat
 		return false, err
 	}
 	if _, err := tx.Exec(ctx, `
-    insert into linear_job.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
+    insert into jobs.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
     values ($1::uuid, 'applied', $2, $3, nullif($4::text, '')::uuid, $5::uuid)`,
 		op.ProfileID,
 		"Emailed application: "+op.JobTitle,
@@ -493,7 +493,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 	loadAudit := func() (emailApplyResolutionAudit, error) {
 		return scanEmailApplyResolutionAudit(tx.QueryRow(ctx, `
       select operation_id::text, application_id::text, profile_id::text, resolution, provider_id
-      from linear_job.jobtrace_email_apply_resolution_audit
+      from jobs.jobtrace_email_apply_resolution_audit
       where operation_id=$1`, operationID))
 	}
 	resultFromAudit := func(audit emailApplyResolutionAudit, already bool) (EmailApplyResolutionResult, error) {
@@ -505,7 +505,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		}
 		var balance int
 		if err := tx.QueryRow(ctx, `
-      select coalesce((select balance from linear_job.jobtrace_apply_credits where profile_id=$1::uuid), 0)`,
+      select coalesce((select balance from jobs.jobtrace_apply_credits where profile_id=$1::uuid), 0)`,
 			audit.ProfileID).Scan(&balance); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
@@ -513,7 +513,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		if audit.Resolution == EmailApplyConfirmedNotSent {
 			applicationState = "saved"
 		}
-		if err := tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid`, audit.ApplicationID, audit.ProfileID).Scan(&applicationState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err := tx.QueryRow(ctx, `select status from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid`, audit.ApplicationID, audit.ProfileID).Scan(&applicationState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return EmailApplyResolutionResult{}, err
 		}
 		return EmailApplyResolutionResult{
@@ -538,7 +538,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 
 	op, err := scanEmailApplyOperation(tx.QueryRow(ctx, `
     select `+emailApplyColumns+`
-    from linear_job.jobtrace_email_apply_operations
+    from jobs.jobtrace_email_apply_operations
     where id=$1
     for update`, operationID), nil)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -579,7 +579,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		providerID = "manual-confirmation:" + op.ID
 	}
 	if _, err := tx.Exec(ctx, `
-    insert into linear_job.jobtrace_email_apply_resolution_audit (
+    insert into jobs.jobtrace_email_apply_resolution_audit (
       operation_id, application_id, profile_id, actor_profile_id,
       actor_was_admin, resolution, provider_id, note
     ) values ($1, $2::uuid, $3::uuid, $4, $5, $6, $7, $8)`,
@@ -596,7 +596,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 	var applicationState string
 	if resolution == EmailApplyConfirmedSent {
 		if _, err := tx.Exec(ctx, `
-      update linear_job.jobtrace_email_apply_operations
+      update jobs.jobtrace_email_apply_operations
       set state='sent', provider_id=$2, sent_at=coalesce(sent_at, now()),
           next_attempt_at=now(), lease_token='', lease_expires_at=null,
           last_error='', updated_at=now()
@@ -607,13 +607,13 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		var currentStatus, applyMethod string
 		if err := tx.QueryRow(ctx, `
       select status, apply_method
-      from linear_job.jobtrace_applications
+      from jobs.jobtrace_applications
       where id=$1::uuid and profile_id=$2::uuid
       for update`, op.ApplicationID, op.ProfileID).Scan(&currentStatus, &applyMethod); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
 		tag, err := tx.Exec(ctx, `
-      update linear_job.jobtrace_apply_credits
+      update jobs.jobtrace_apply_credits
       set balance=balance+1, updated_at=now()
       where profile_id=$1::uuid`, op.ProfileID)
 		if err != nil {
@@ -623,30 +623,30 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 			return EmailApplyResolutionResult{}, errors.New("apply credits account missing for refund")
 		}
 		if _, err := tx.Exec(ctx, `
-      insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+      insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
       values ($1::uuid, 1, 'email_apply_refund', $2)`, op.ProfileID, op.ID); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
 		if currentStatus == "applied" && applyMethod == "email" {
 			if _, err := tx.Exec(ctx, `
-      update linear_job.jobtrace_applications
+      update jobs.jobtrace_applications
       set status='saved', applied_at=null, updated_at=now()
       where id=$1::uuid and profile_id=$2::uuid`, op.ApplicationID, op.ProfileID); err != nil {
 				return EmailApplyResolutionResult{}, err
 			}
 		}
 		if _, err := tx.Exec(ctx, `
-      delete from linear_job.jobtrace_email_apply_operations where id=$1`, operationID); err != nil {
+      delete from jobs.jobtrace_email_apply_operations where id=$1`, operationID); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
 	}
-	if err := tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid`, op.ApplicationID, op.ProfileID).Scan(&applicationState); err != nil {
+	if err := tx.QueryRow(ctx, `select status from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid`, op.ApplicationID, op.ProfileID).Scan(&applicationState); err != nil {
 		return EmailApplyResolutionResult{}, err
 	}
 
 	var balance int
 	if err := tx.QueryRow(ctx, `
-    select balance from linear_job.jobtrace_apply_credits where profile_id=$1::uuid`, op.ProfileID).Scan(&balance); err != nil {
+    select balance from jobs.jobtrace_apply_credits where profile_id=$1::uuid`, op.ProfileID).Scan(&balance); err != nil {
 		return EmailApplyResolutionResult{}, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -664,7 +664,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 // so it stops holding a credit reservation.
 func settleEmailAIApplyRunTx(ctx context.Context, tx pgx.Tx, applicationID, profileID, status, reason, confirmation string) error {
 	_, err := tx.Exec(ctx, `
-    update linear_job.jobtrace_ai_apply_runs
+    update jobs.jobtrace_ai_apply_runs
     set status = $3, reason = $4,
         confirmation = case when $5 <> '' then $5 else confirmation end,
         credit_charged = credit_charged or $3 = 'submitted',

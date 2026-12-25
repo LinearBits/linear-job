@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -18,11 +19,12 @@ func TestProfileAndPreferenceExtrasRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	repo := NewRepository(db)
 	handler := NewHandler(repo, fakeAuth{p: &profile.Profile{ID: profileID}}, nil, nil, nil, nil)

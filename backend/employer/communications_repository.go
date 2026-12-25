@@ -18,7 +18,7 @@ const employerMessageThreadColumns = `
 	t.candidate_email, p.title,
 	coalesce((
 	  select message.body
-	  from linear_job.employer_messages message
+	  from jobs.employer_messages message
 	  where message.thread_id=t.id
 	    and message.organization_id=t.organization_id
 	  order by message.created_at desc, message.id desc
@@ -27,7 +27,7 @@ const employerMessageThreadColumns = `
 	t.last_message_at,
 	(
 	  select count(*)::int
-	  from linear_job.employer_messages unread
+	  from jobs.employer_messages unread
 	  where unread.thread_id=t.id
 	    and unread.organization_id=t.organization_id
 	    and unread.direction='candidate'
@@ -35,10 +35,10 @@ const employerMessageThreadColumns = `
 	)`
 
 const employerMessageThreadJoins = `
-	from linear_job.employer_message_threads t
-	join linear_job.employer_application_submissions s
+	from jobs.employer_message_threads t
+	join jobs.employer_application_submissions s
 	  on s.id=t.submission_id and s.organization_id=t.organization_id
-	join linear_job.employer_job_postings p
+	join jobs.employer_job_postings p
 	  on p.id=s.posting_id and p.organization_id=s.organization_id`
 
 const employerMessageThreadSearch = `
@@ -54,7 +54,7 @@ const employerMessageThreadSearch = `
 	  or strpos(lower(p.title), lower($2)) > 0
 	  or exists (
 	    select 1
-	    from linear_job.employer_messages searched
+	    from jobs.employer_messages searched
 	    where searched.thread_id=t.id
 	      and searched.organization_id=t.organization_id
 	      and strpos(lower(searched.body), lower($2)) > 0
@@ -64,7 +64,7 @@ const employerMessageThreadSearch = `
 const employerMessageThreadUnread = `
 	exists (
 	  select 1
-	  from linear_job.employer_messages unread_filter
+	  from jobs.employer_messages unread_filter
 	  where unread_filter.thread_id=t.id
 	    and unread_filter.organization_id=t.organization_id
 	    and unread_filter.direction='candidate'
@@ -142,7 +142,7 @@ func (r *Repository) ListMessageThreads(
 	  or strpos(lower(p.title), lower($2)) > 0
 	  or exists (
 	    select 1
-	    from linear_job.employer_messages searched
+	    from jobs.employer_messages searched
 	    where searched.thread_id=t.id
 	      and searched.organization_id=t.organization_id
 	      and strpos(lower(searched.body), lower($2)) > 0
@@ -212,7 +212,7 @@ func (r *Repository) GetMessageThread(
 
 func (r *Repository) ListMessages(ctx context.Context, organizationID, threadID string) ([]Message, error) {
 	tag, err := r.db.Pool().Exec(ctx, `
-		update linear_job.employer_messages
+		update jobs.employer_messages
 		set read_at=coalesce(read_at, now())
 		where organization_id=$1::uuid and thread_id=$2::uuid
 		  and direction='candidate'`, organizationID, threadID)
@@ -223,7 +223,7 @@ func (r *Repository) ListMessages(ctx context.Context, organizationID, threadID 
 		var exists bool
 		if err := r.db.Pool().QueryRow(ctx, `
 			select exists(
-			  select 1 from linear_job.employer_message_threads
+			  select 1 from jobs.employer_message_threads
 			  where id=$1::uuid and organization_id=$2::uuid
 			)`, threadID, organizationID).Scan(&exists); err != nil {
 			return nil, err
@@ -237,7 +237,7 @@ func (r *Repository) ListMessages(ctx context.Context, organizationID, threadID 
 		from (
 			select id, thread_id::text as thread_id, coalesce(sender_profile_id::text, '') as sender_profile_id,
 			  direction, body, delivery_status, provider_id, read_at, created_at
-			from linear_job.employer_messages
+			from jobs.employer_messages
 			where organization_id=$1::uuid and thread_id=$2::uuid
 			order by created_at desc, id desc
 			limit 500
@@ -280,10 +280,10 @@ func (r *Repository) CreateReply(
 	err = tx.QueryRow(ctx, `
 		select t.candidate_email, t.subject, s.candidate_profile_id::text, p.title,
 		  coalesce(s.catalog_job_id::text, ''), coalesce(s.private_application_id::text, '')
-		from linear_job.employer_message_threads t
-		join linear_job.employer_application_submissions s
+		from jobs.employer_message_threads t
+		join jobs.employer_application_submissions s
 		  on s.id=t.submission_id and s.organization_id=t.organization_id
-		join linear_job.employer_job_postings p
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
 		where t.id=$1::uuid and t.organization_id=$2::uuid
 		for update`, threadID, organizationID,
@@ -301,7 +301,7 @@ func (r *Repository) CreateReply(
 	err = tx.QueryRow(ctx, `
 		select id, thread_id::text, coalesce(sender_profile_id::text, ''),
 		  direction, body, delivery_status, provider_id, read_at, created_at
-		from linear_job.employer_messages
+		from jobs.employer_messages
 		where organization_id=$1::uuid
 		  and thread_id=$2::uuid
 		  and direction='employer'
@@ -331,7 +331,7 @@ func (r *Repository) CreateReply(
 	target.Message.Body = body
 	target.Message.DeliveryStatus = "queued"
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_messages(
+		insert into jobs.employer_messages(
 		  organization_id, thread_id, sender_profile_id, direction, body, idempotency_key
 		) values ($1::uuid, $2::uuid, $3::uuid, 'employer', $4, $5)
 		returning id, created_at`,
@@ -341,14 +341,14 @@ func (r *Repository) CreateReply(
 		return ReplyTarget{}, false, err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_message_threads
+		update jobs.employer_message_threads
 		set last_message_at=now() where id=$1::uuid`, threadID); err != nil {
 		return ReplyTarget{}, false, err
 	}
 	notificationTitle := "New employer message"
 	notificationBody := "Reply about " + target.JobTitle + ":\n\n" + body
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.jobtrace_notifications(
+		insert into jobs.jobtrace_notifications(
 		  profile_id, kind, title, body, job_id, application_id
 		) values (
 		  $1::uuid, 'employer_reply', $2, $3,
@@ -371,7 +371,7 @@ func (r *Repository) CreateReply(
 		target.Message.DeliveryStatus = "received"
 		auditAction = "message.in_app_only"
 		if _, err := tx.Exec(ctx, `
-			update linear_job.employer_messages
+			update jobs.employer_messages
 			set delivery_status='received'
 				where id=$1 and organization_id=$2::uuid`,
 			target.Message.ID, organizationID); err != nil {

@@ -33,7 +33,7 @@ func sameJobTestSession(t *testing.T) (*Repository, *Handler, string, string) {
 func countApplications(t *testing.T, repo *Repository, profileID string) int {
 	t.Helper()
 	var count int
-	if err := repo.db.Pool().QueryRow(context.Background(), `select count(*) from linear_job.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&count); err != nil {
+	if err := repo.db.Pool().QueryRow(context.Background(), `select count(*) from jobs.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	return count
@@ -184,13 +184,13 @@ func TestFindSavedSameJobForCatalogJobPostgres(t *testing.T) {
 		t.Fatalf("save: %d %v", code, saved)
 	}
 	var companyID, jobID string
-	if err := repo.db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token) values ($1, $2, 'greenhouse', $2) returning id::text`, employer, "hooli-"+uuid.NewString()[:8]).Scan(&companyID); err != nil {
+	if err := repo.db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_companies (name, slug, ats_provider, board_token) values ($1, $2, 'greenhouse', $2) returning id::text`, employer, "hooli-"+uuid.NewString()[:8]).Scan(&companyID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = repo.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
+		_, _ = repo.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_companies where id = $1::uuid`, companyID)
 	})
-	if err := repo.db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_jobs (company_id, external_id, title, location, apply_url, content_hash) values ($1::uuid, 'pm-1', 'Product Manager', 'Seattle, WA', 'https://boards.greenhouse.io/hooli/jobs/1', 'h') returning id::text`, companyID).Scan(&jobID); err != nil {
+	if err := repo.db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_jobs (company_id, external_id, title, location, apply_url, content_hash) values ($1::uuid, 'pm-1', 'Product Manager', 'Seattle, WA', 'https://boards.greenhouse.io/hooli/jobs/1', 'h') returning id::text`, companyID).Scan(&jobID); err != nil {
 		t.Fatal(err)
 	}
 	found, err := repo.FindSavedSameJob(ctx, profileID, jobID)
@@ -270,7 +270,7 @@ func TestUndoCaptureKeepsThePersonsOwnRecordsPostgres(t *testing.T) {
 			"url": "https://jobs.example.test/" + uuid.NewString(), "title": "Editor", "company": "Undo " + uuid.NewString()[:8],
 		})
 		id := applicationIDOf(saved)
-		if _, err := repo.db.Pool().Exec(context.Background(), `update linear_job.jobtrace_applications set `+change+` where id = $1::uuid`, id); err != nil {
+		if _, err := repo.db.Pool().Exec(context.Background(), `update jobs.jobtrace_applications set `+change+` where id = $1::uuid`, id); err != nil {
 			t.Fatal(err)
 		}
 		if code := undo(id); code != http.StatusConflict {
@@ -312,7 +312,7 @@ func TestJoinKeepsSavedDetailsPostgres(t *testing.T) {
 		t.Fatalf("a job without a link takes the page as its source and keeps its details: %+v", app)
 	}
 	var location string
-	if err := repo.db.Pool().QueryRow(ctx, `select capture_payload->>'location' from linear_job.jobtrace_applications where id = $1::uuid`, id).Scan(&location); err != nil || location != "Austin, TX" {
+	if err := repo.db.Pool().QueryRow(ctx, `select capture_payload->>'location' from jobs.jobtrace_applications where id = $1::uuid`, id).Scan(&location); err != nil || location != "Austin, TX" {
 		t.Fatalf("location = %q, %v", location, err)
 	}
 	// The ad's own page and any other search that shows it are the same link now.

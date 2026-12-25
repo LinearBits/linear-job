@@ -12,15 +12,15 @@ select
   -- Only the scalar, never the whole blob: a list of 200 résumés must not carry
   -- 200 copies of the full diagnostics document.
   coalesce((r.parse_diagnostics #>> '{diagnostics,confidence}')::float8, 0)::float8 as parse_confidence,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   (r.parse_proposal is not null)::boolean as has_parse_proposal,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null
 order by r.created_at desc
@@ -29,13 +29,13 @@ limit 200;
 -- name: CountResumesForOwner :one
 -- Live résumés only: a deleted one waiting out its restore window takes no slot.
 select count(*)::int
-from linear_job.resumes
+from jobs.resumes
 where owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and deleted_at is null;
 
 -- name: LatestResumeIDForOwner :one
 select r.id::text as id
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null
 order by r.created_at desc
@@ -48,14 +48,14 @@ select
   r.original_filename,
   r.updated_at,
   r.owner_profile_id::text as owner_profile_id
-from linear_job.resumes r
+from jobs.resumes r
 where r.is_public = true
   and r.deleted_at is null
 order by r.updated_at desc
 limit 500;
 
 -- name: CreateResume :one
-insert into linear_job.resumes (
+insert into jobs.resumes (
   owner_profile_id,
   title,
   original_filename,
@@ -130,15 +130,15 @@ select
   r.mapping_version,
   r.parsed_at,
   r.parse_proposal,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   r.created_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.id = sqlc.arg(id)::uuid
   and r.deleted_at is null;
 
@@ -161,21 +161,21 @@ select
   r.mapping_version,
   r.parsed_at,
   r.parse_proposal,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   r.created_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.id = sqlc.arg(id)::uuid
   and r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null;
 
 -- name: UpdateResume :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   title = coalesce(sqlc.narg(title), title),
   mapping = coalesce(sqlc.narg(mapping), mapping),
@@ -207,7 +207,7 @@ where id = sqlc.arg(id)::uuid
   and deleted_at is null;
 
 -- name: BeginResumeProcessing :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   parse_status = 'processing',
   parse_error = '',
@@ -218,7 +218,7 @@ where id = sqlc.arg(id)::uuid
   and mapping_version = sqlc.arg(expected_mapping_version);
 
 -- name: CompleteResumeProcessing :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   raw_text = sqlc.arg(raw_text),
   mapping = sqlc.arg(mapping),
@@ -239,7 +239,7 @@ where id = sqlc.arg(id)::uuid
 -- updated_at is the durable processing lease timestamp. Active jobs are bounded
 -- to nine minutes; anything older than the caller's cutoff cannot still own a
 -- live worker and is made retryable without changing its mapping/version.
-update linear_job.resumes
+update jobs.resumes
 set
   parse_status = 'needs_review',
   parse_error = 'Resume processing was interrupted. Retry from the resume editor.',
@@ -248,7 +248,7 @@ where parse_status = 'processing'
   and updated_at < sqlc.arg(stale_before)::timestamptz;
 
 -- name: DeleteResumeChunks :exec
-delete from linear_job.resume_chunks
+delete from jobs.resume_chunks
 where resume_id = sqlc.arg(resume_id)::uuid;
 
 -- name: ListResumeChunks :many
@@ -256,7 +256,7 @@ select
   content_hash,
   embedding,
   embedding_model
-from linear_job.resume_chunks
+from jobs.resume_chunks
 where resume_id = sqlc.arg(resume_id)::uuid
 order by ordinal;
 
@@ -264,7 +264,7 @@ order by ordinal;
 -- Deleting moves a résumé out of every read path but keeps the row, file and
 -- history for the restore window. updated_at is left alone: it is the
 -- processing lease clock and the library's "edited" order after a restore.
-update linear_job.resumes
+update jobs.resumes
 set deleted_at = now()
 where id = sqlc.arg(id)::uuid
   and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
@@ -273,7 +273,7 @@ where id = sqlc.arg(id)::uuid
 -- name: RestoreResume :execrows
 -- Brings a deleted résumé back while its restore window is open. The quota
 -- trigger refuses it (resume_limit_reached) when four live résumés exist.
-update linear_job.resumes
+update jobs.resumes
 set deleted_at = null
 where id = sqlc.arg(id)::uuid
   and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
@@ -290,7 +290,7 @@ select
   r.original_filename,
   r.deleted_at::timestamptz as deleted_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is not null
   and r.deleted_at > sqlc.arg(restorable_after)::timestamptz
@@ -300,7 +300,7 @@ limit 64;
 -- name: UpdateResumePresentation :execrows
 -- Updates only template_id/presentation (and keeps mapping in sync) without
 -- changing mapping_version, content_hash, section_hashes, raw_text, or resume_chunks.
-update linear_job.resumes
+update jobs.resumes
 set
   template_id = sqlc.arg(template_id),
   presentation = sqlc.arg(presentation),
@@ -311,7 +311,7 @@ where id = sqlc.arg(id)::uuid
   and deleted_at is null;
 
 -- name: CreateResumeVariant :one
-insert into linear_job.resume_variants (
+insert into jobs.resume_variants (
   resume_id,
   owner_profile_id,
   label,
@@ -401,8 +401,8 @@ select
   v.created_at,
   r.mapping as base_mapping,
   r.content_hash as current_base_content_hash
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.resume_id = sqlc.arg(resume_id)::uuid
   and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null
@@ -410,7 +410,7 @@ order by v.created_at desc
 limit 100;
 
 -- name: UpdateResumeVariantTemplate :one
-update linear_job.resume_variants v
+update jobs.resume_variants v
 set
   template_id = sqlc.arg(template_id),
   presentation = sqlc.narg(presentation)
@@ -441,13 +441,13 @@ returning
   v.created_at;
 
 -- name: DeleteResumeVariant :execrows
-delete from linear_job.resume_variants
+delete from jobs.resume_variants
 where id = sqlc.arg(id)::uuid and owner_profile_id = sqlc.arg(owner_profile_id)::uuid;
 
 -- name: ResumeVariantExistsForOwner :one
 select exists (
-  select 1 from linear_job.resume_variants v
-  join linear_job.resumes r on r.id = v.resume_id
+  select 1 from jobs.resume_variants v
+  join jobs.resumes r on r.id = v.resume_id
   where v.id = sqlc.arg(id)::uuid
     and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
     and r.deleted_at is null
@@ -457,7 +457,7 @@ select exists (
 -- Returns the original uploaded résumé file for attaching to an application
 -- email. Owner-scoped so one profile can never attach another's résumé.
 select original_filename, content_type, file_bytes, file_size_bytes
-from linear_job.resumes
+from jobs.resumes
 where id = sqlc.arg(id)::uuid
   and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and deleted_at is null;
@@ -466,8 +466,8 @@ where id = sqlc.arg(id)::uuid
 -- Returns the underlying uploaded résumé file for a tailored variant (the
 -- variant itself is just a customized mapping, not a file). Owner-scoped.
 select r.id::text as resume_id
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.id = sqlc.arg(id)::uuid
   and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
@@ -496,14 +496,14 @@ select
   r.content_type,
   r.raw_text,
   r.mapping as base_mapping
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.id = sqlc.arg(id)::uuid
   and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null;
 
 -- name: CreateResumeSnapshot :one
-insert into linear_job.resume_snapshots (
+insert into jobs.resume_snapshots (
   resume_id,
   owner_profile_id,
   title,
@@ -543,7 +543,7 @@ select
   note,
   mapping,
   created_at
-from linear_job.resume_snapshots
+from jobs.resume_snapshots
 where resume_id = sqlc.arg(resume_id)::uuid and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
 order by created_at desc
 -- Room for every kept snapshot: maxAutoSnapshotsPerResume autos plus
@@ -564,13 +564,13 @@ select
   note,
   mapping,
   created_at
-from linear_job.resume_snapshots
+from jobs.resume_snapshots
 where resume_id = sqlc.arg(resume_id)::uuid and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
 order by created_at desc
 limit 1;
 
 -- name: UpdateResumeSnapshotMeta :one
-update linear_job.resume_snapshots
+update jobs.resume_snapshots
 set
   label = sqlc.arg(label),
   kind = coalesce(sqlc.narg(kind), kind),
@@ -590,15 +590,15 @@ returning
   created_at;
 
 -- name: DeleteResumeSnapshot :execrows
-delete from linear_job.resume_snapshots
+delete from jobs.resume_snapshots
 where id = sqlc.arg(id)::uuid
   and resume_id = sqlc.arg(resume_id)::uuid
   and owner_profile_id = sqlc.arg(owner_profile_id)::uuid;
 
 -- name: PruneAutoResumeSnapshots :exec
-delete from linear_job.resume_snapshots
+delete from jobs.resume_snapshots
 where id in (
-  select id from linear_job.resume_snapshots
+  select id from jobs.resume_snapshots
   where resume_id = sqlc.arg(resume_id)::uuid
     and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
     and kind <> 'manual'

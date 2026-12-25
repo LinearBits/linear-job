@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 func candidateThreadStore() *trustStore {

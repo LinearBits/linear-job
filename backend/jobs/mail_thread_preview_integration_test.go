@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -14,10 +15,13 @@ func TestThreadPreviewCollapsesALongNewestBody(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+	defer func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
+	}()
 	repo := NewRepository(db)
 	thread, _, err := repo.AppendEmailMessage(ctx, profileID, nil, nil, "hr@corp.test", "Role", "inbound",
 		uuid.NewString(), "hr@corp.test", []string{"me@careers.test"}, "older message", "", nil)

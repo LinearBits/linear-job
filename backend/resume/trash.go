@@ -17,7 +17,7 @@ import (
 
 // Deleted résumés (migration 442).
 //
-// Deleting a résumé sets linear_job.resumes.deleted_at. From then on every read
+// Deleting a résumé sets jobs.resumes.deleted_at. From then on every read
 // path treats it as gone, but its file, edits, tailored versions and history
 // stay, so the owner can restore it for deletedResumeRetention. The résumé
 // worker then purges the row (chunks, variants, snapshots, AI cache and match

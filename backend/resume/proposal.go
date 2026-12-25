@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 // A background parse never replaces the résumé the owner sees. Its result is

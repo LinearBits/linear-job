@@ -13,20 +13,20 @@ var errAdminOutboxSuppressed = errors.New("outbox recipient suppressed after bou
 
 var outboxDeadLetterQueries = map[string]struct{ from, columns string }{
 	outboxNotification: {
-		from: `from linear_job.notification_email_outbox where (dead_lettered_at is not null or suppressed_at is not null)
+		from: `from jobs.notification_email_outbox where (dead_lettered_at is not null or suppressed_at is not null)
   and ($3::text = '' or ($3::text = 'suppressed' and suppressed_at is not null) or ($3::text = 'dead_lettered' and suppressed_at is null and dead_lettered_at is not null))`,
 		columns: `id::text, profile_id::text, to_address, subject, event,
   case when suppressed_at is not null then 'suppressed' else 'dead_lettered' end, attempts, last_error,
   next_attempt_at, created_at`,
 	},
 	outboxForward: {
-		from: fmt.Sprintf(`from linear_job.jobtrace_email_forward_outbox where delivered_at is null and attempts >= %d
+		from: fmt.Sprintf(`from jobs.jobtrace_email_forward_outbox where delivered_at is null and attempts >= %d
   and ($3::text = '' or $3::text = 'retrying')`, forwardStuckAttempts),
 		columns: `message_id::text, profile_id::text, to_address, '', '', 'retrying', attempts, last_error,
   next_attempt_at, created_at`,
 	},
 	outboxEmailApply: {
-		from: `from linear_job.jobtrace_email_apply_operations where state = 'needs_review' and completed_at is null
+		from: `from jobs.jobtrace_email_apply_operations where state = 'needs_review' and completed_at is null
   and ($3::text = '' or $3::text = state)`,
 		columns: `id::text, profile_id::text, to_address, subject, '', state, attempts, last_error,
   next_attempt_at, created_at`,
@@ -80,13 +80,13 @@ func (r *Repository) RetryOutboxItem(ctx context.Context, kind, id string) error
 	switch kind {
 	case outboxNotification:
 		query = `
-update linear_job.notification_email_outbox
+update jobs.notification_email_outbox
 set dead_lettered_at = null, attempts = 0, next_attempt_at = now(), lease_token = '', lease_expires_at = null,
     last_error = '', updated_at = now()
 where id = $1 and delivered_at is null and suppressed_at is null`
 	case outboxForward:
 		query = `
-update linear_job.jobtrace_email_forward_outbox
+update jobs.jobtrace_email_forward_outbox
 set attempts = 0, next_attempt_at = now(), lease_token = '', lease_expires_at = null, last_error = '', updated_at = now()
 where message_id = $1 and delivered_at is null`
 	default:
@@ -102,7 +102,7 @@ where message_id = $1 and delivered_at is null`
 	if kind == outboxNotification {
 		var suppressed bool
 		if err := r.db.Pool().QueryRow(ctx, `
-select exists(select 1 from linear_job.notification_email_outbox where id = $1 and delivered_at is null and suppressed_at is not null)`, n).Scan(&suppressed); err != nil {
+select exists(select 1 from jobs.notification_email_outbox where id = $1 and delivered_at is null and suppressed_at is not null)`, n).Scan(&suppressed); err != nil {
 			return err
 		}
 		if suppressed {
@@ -124,7 +124,7 @@ func (r *Repository) ListExtensionTokensForAdminFiltered(ctx context.Context, pr
 		}
 	}
 	const filter = `
-from linear_job.jobtrace_extension_tokens t
+from jobs.jobtrace_extension_tokens t
 where ($1 = '' or t.profile_id = nullif($1, '')::uuid)
   and (not $2 or (t.revoked_at is null and t.expires_at > now()))
   and ($3 = '' or t.profile_id = any($4::uuid[]) or strpos(lower(t.name), lower($3)) > 0 or strpos(lower(t.token_prefix), lower($3)) > 0 or strpos(lower(t.profile_id::text), lower($3)) > 0)`

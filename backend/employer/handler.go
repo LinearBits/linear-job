@@ -14,12 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/access"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 const (

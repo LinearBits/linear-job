@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -14,13 +15,16 @@ func TestApplicationRemindersSurviveABusyTimeline(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+	defer func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
+	}()
 	var appID string
 	if err := pool.QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Staff Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +35,7 @@ values ($1::uuid, 'applied', 'Staff Engineer', 'Acme') returning id::text`, prof
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_application_events (application_id, profile_id, kind, from_status, to_status, note, created_at)
+insert into jobs.jobtrace_application_events (application_id, profile_id, kind, from_status, to_status, note, created_at)
 select $1::uuid, $2::uuid, 'email', 'applied', 'applied', 'Recruiter message received: recruiter', now() + make_interval(secs => g)
 from generate_series(1, 120) g`, appID, profileID); err != nil {
 		t.Fatal(err)

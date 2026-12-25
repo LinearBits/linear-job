@@ -12,7 +12,7 @@ import (
 func TestApplicantAnswersKeepThePostingVersionTheyAnswered(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
 	if _, err := pool.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set verification_status='verified', verification_method='dns', claimed_domain='robotics-441.test'
 		where id=$1::uuid`, org.ID); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestApplicantAnswersKeepThePostingVersionTheyAnswered(t *testing.T) {
 	}
 	var resumeID string
 	if err := pool.QueryRow(ctx, `
-		insert into linear_job.resumes (owner_profile_id, title, original_filename, content_type, file_bytes, mapping)
+		insert into jobs.resumes (owner_profile_id, title, original_filename, content_type, file_bytes, mapping)
 		values ($1::uuid, 'Candidate résumé', 'cv.pdf', 'application/pdf', '\x255044462d'::bytea, '{"text":"cv"}'::jsonb)
 		returning id::text`, integrationCandidateID).Scan(&resumeID); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestApplicantAnswersKeepThePostingVersionTheyAnswered(t *testing.T) {
 	}
 	var recorded int
 	if err := pool.QueryRow(ctx, `
-		select (payload->>'postingVersion')::int from linear_job.employer_applicant_events
+		select (payload->>'postingVersion')::int from jobs.employer_applicant_events
 		where submission_id=$1::uuid and kind='submitted'`, applied.Submission.ID).Scan(&recorded); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestApplicantAnswersKeepThePostingVersionTheyAnswered(t *testing.T) {
 	// An application from before versions were recorded on it takes the
 	// version saved before it was submitted.
 	if _, err := pool.Exec(ctx, `
-		update linear_job.employer_applicant_events set payload=payload - 'postingVersion'
+		update jobs.employer_applicant_events set payload=payload - 'postingVersion'
 		where submission_id=$1::uuid and kind='submitted'`, applied.Submission.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestApplicantAnswersKeepThePostingVersionTheyAnswered(t *testing.T) {
 
 	// A posting with no saved versions falls back to its current questions.
 	if _, err := pool.Exec(ctx, `
-		delete from linear_job.employer_job_posting_versions where posting_id=$1::uuid`, posting.ID); err != nil {
+		delete from jobs.employer_job_posting_versions where posting_id=$1::uuid`, posting.ID); err != nil {
 		t.Fatal(err)
 	}
 	if got, changed := question(); got != "Can you work from our Berlin office three days a week?" || changed {

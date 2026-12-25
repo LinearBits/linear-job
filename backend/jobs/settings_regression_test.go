@@ -33,7 +33,7 @@ func TestSettingsMailExportIncludesOlderHistoryAndFullBodies(t *testing.T) {
 	textBody := strings.Repeat("x", 32000) + " Interview details at the end."
 	thread := add("HTML interview", "", html)
 	add("Long interview", textBody, "")
-	if _, err := repo.db.Pool().Exec(ctx, `insert into linear_job.jobtrace_email_messages(thread_id,profile_id,direction,subject,received_at)
+	if _, err := repo.db.Pool().Exec(ctx, `insert into jobs.jobtrace_email_messages(thread_id,profile_id,direction,subject,received_at)
 		select $1,$2,'inbound','Historical message '||n, now()-n*interval '1 minute' from generate_series(1,20001) n`, thread, owner); err != nil {
 		t.Fatal(err)
 	}
@@ -54,24 +54,26 @@ func TestSettingsTelegramRetriesAndIncludesWaitingMatches(t *testing.T) {
 	ctx := context.Background()
 	repo := h.repo.(*Repository)
 	pool := repo.db.Pool()
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_telegram_links(profile_id,chat_id,daily_summary,summary_hour) values($1,12345,true,8)`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_telegram_links(profile_id,chat_id,daily_summary,summary_hour) values($1,12345,true,8)`, owner); err != nil {
 		t.Fatal(err)
 	}
 	board := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_companies(id,name,slug,ats_provider,board_token) values($1,'Settings Fixture',$2,'greenhouse',$2)`, board, board); err != nil {
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values($1,'Settings Fixture',$2,'greenhouse',$2)`, board, board); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(ctx, `delete from linear_job.jobtrace_companies where id = $1`, board)
+	defer func() {
+		_, _ = pool.Exec(ctx, `delete from jobs.jobtrace_companies where id = $1`, board)
+	}()
 	var job string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_jobs(company_id,external_id,title,role_category,status,posted_at,first_seen_at)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_jobs(company_id,external_id,title,role_category,status,posted_at,first_seen_at)
 		values($1,'fixture','Backend Engineer','backend','active',now(),now()) returning id::text`, board).Scan(&job); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_applications(profile_id,job_id,status,job_title,job_company,created_at,updated_at)
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_applications(profile_id,job_id,status,job_title,job_company,created_at,updated_at)
 		values($1,$2,'saved','Backend Engineer','Settings Fixture',now()-interval '1 day',now()-interval '1 day')`, owner, job); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company)
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company)
 		select $1,'saved','Manual application '||n,'Settings Fixture' from generate_series(1,100) n`, owner); err != nil {
 		t.Fatal(err)
 	}

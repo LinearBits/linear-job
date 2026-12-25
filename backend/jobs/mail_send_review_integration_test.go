@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -20,13 +21,14 @@ func TestMailSendReceiveHardening(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for i, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id, email, is_anonymous) values ($1::uuid, $2, false)`, id, fmt.Sprintf("owner%d-%s@example.com", i, id[:8])); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id, email, is_anonymous) values ($1::uuid, $2, false)`, id, fmt.Sprintf("owner%d-%s@example.com", i, id[:8])); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
 		for _, id := range []string{profileID, otherID} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_ = jobdb.CleanProfileJobsData(context.Background(), pool, id)
+			_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)
@@ -46,7 +48,7 @@ func TestMailSendReceiveHardening(t *testing.T) {
 	_, dropped := inbound("news@acme.test", "Newsletter", uuid.NewString(), `{}`)
 	var held bool
 	var to string
-	if err := pool.QueryRow(ctx, `select next_attempt_at > now(), to_address from linear_job.jobtrace_email_forward_outbox where message_id = $1`, kept.ID).Scan(&held, &to); err != nil {
+	if err := pool.QueryRow(ctx, `select next_attempt_at > now(), to_address from jobs.jobtrace_email_forward_outbox where message_id = $1`, kept.ID).Scan(&held, &to); err != nil {
 		t.Fatal(err)
 	}
 	if !held || to != fmt.Sprintf("owner0-%s@example.com", profileID[:8]) {
@@ -62,11 +64,11 @@ func TestMailSendReceiveHardening(t *testing.T) {
 		t.Fatal(err)
 	}
 	var due bool
-	if err := pool.QueryRow(ctx, `select next_attempt_at <= now() from linear_job.jobtrace_email_forward_outbox where message_id = $1`, kept.ID).Scan(&due); err != nil || !due {
+	if err := pool.QueryRow(ctx, `select next_attempt_at <= now() from jobs.jobtrace_email_forward_outbox where message_id = $1`, kept.ID).Scan(&due); err != nil || !due {
 		t.Fatalf("released copy due=%v err=%v", due, err)
 	}
 	var left int
-	if err := pool.QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_email_forward_outbox where message_id = $1`, dropped.ID).Scan(&left); err != nil || left != 0 {
+	if err := pool.QueryRow(ctx, `select count(*)::int from jobs.jobtrace_email_forward_outbox where message_id = $1`, dropped.ID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("dropped copy rows=%d err=%v", left, err)
 	}
 
@@ -84,10 +86,10 @@ func TestMailSendReceiveHardening(t *testing.T) {
 	provider := uuid.NewString()
 	first, firstMsg := inbound("a@acme.test", "Hello", provider, `{}`)
 	var before int
-	_ = pool.QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_email_threads where profile_id = $1`, profileID).Scan(&before)
+	_ = pool.QueryRow(ctx, `select count(*)::int from jobs.jobtrace_email_threads where profile_id = $1`, profileID).Scan(&before)
 	again, againMsg := inbound("b@other.test", "Different", provider, `{}`)
 	var after int
-	_ = pool.QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_email_threads where profile_id = $1`, profileID).Scan(&after)
+	_ = pool.QueryRow(ctx, `select count(*)::int from jobs.jobtrace_email_threads where profile_id = $1`, profileID).Scan(&after)
 	if again.ID != first.ID || againMsg.ID != firstMsg.ID || after != before {
 		t.Fatalf("retry moved: thread %s→%s msg %d→%d threads %d→%d", first.ID, again.ID, firstMsg.ID, againMsg.ID, before, after)
 	}
@@ -97,7 +99,7 @@ func TestMailSendReceiveHardening(t *testing.T) {
 
 	// New mail to someone else on the same application starts its own thread.
 	var appID string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
@@ -129,12 +131,12 @@ values ($1::uuid, 'applied', 'Engineer', 'Acme') returning id::text`, profileID)
 
 	// A forwarded copy does not bump the thread.
 	var lastBefore, lastAfter time.Time
-	_ = pool.QueryRow(ctx, `select last_message_at from linear_job.jobtrace_email_threads where id = $1::uuid`, ats.ID).Scan(&lastBefore)
+	_ = pool.QueryRow(ctx, `select last_message_at from jobs.jobtrace_email_threads where id = $1::uuid`, ats.ID).Scan(&lastBefore)
 	if _, err := repo.AppendEmailMessageToThread(ctx, ats.ID, profileID, "Fwd: Interview invitation", "outbound", uuid.NewString(),
 		"me@careers.test", []string{"owner@example.com"}, "fwd", "", json.RawMessage(`{"forwardOf":1}`)); err != nil {
 		t.Fatal(err)
 	}
-	_ = pool.QueryRow(ctx, `select last_message_at from linear_job.jobtrace_email_threads where id = $1::uuid`, ats.ID).Scan(&lastAfter)
+	_ = pool.QueryRow(ctx, `select last_message_at from jobs.jobtrace_email_threads where id = $1::uuid`, ats.ID).Scan(&lastAfter)
 	if !lastAfter.Equal(lastBefore) {
 		t.Fatalf("forwarded copy bumped the thread: %v → %v", lastBefore, lastAfter)
 	}
@@ -144,7 +146,7 @@ values ($1::uuid, 'applied', 'Engineer', 'Acme') returning id::text`, profileID)
 		t.Fatal("flood before the cap")
 	}
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text)
+insert into jobs.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text)
 select $1::uuid, $2::uuid, 'inbound', 'spam@x.test', '{}', 'spam', 'spam' from generate_series(1, $3::int)`, ats.ID, profileID, inboundHourlyCap); err != nil {
 		t.Fatal(err)
 	}

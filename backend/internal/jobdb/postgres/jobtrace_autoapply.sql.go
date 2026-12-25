@@ -12,7 +12,7 @@ import (
 )
 
 const adjustJobtraceCreditBalance = `-- name: AdjustJobtraceCreditBalance :one
-update linear_job.jobtrace_apply_credits
+update jobs.jobtrace_apply_credits
 set balance    = balance + $1::int,
     updated_at = now()
 where profile_id = $2::uuid and balance + $1::int >= 0
@@ -35,9 +35,9 @@ func (q *Queries) AdjustJobtraceCreditBalance(ctx context.Context, arg AdjustJob
 
 const countJobtraceDeclinedJobs = `-- name: CountJobtraceDeclinedJobs :one
 select count(*)::bigint
-from linear_job.jobtrace_review_decisions d
-join linear_job.jobtrace_jobs j on j.id = d.job_id
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_review_decisions d
+join jobs.jobtrace_jobs j on j.id = d.job_id
+join jobs.jobtrace_companies c on c.id = j.company_id
 where d.profile_id = $1::uuid
   and d.decision = 'decline'
 `
@@ -54,8 +54,8 @@ func (q *Queries) CountJobtraceDeclinedJobs(ctx context.Context, profileID pgtyp
 
 const countJobtraceEmailAppliesInWindow = `-- name: CountJobtraceEmailAppliesInWindow :one
 select count(*)::int
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_email_apply_operations o
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_email_apply_operations o
   on o.application_id = a.id
  and o.profile_id = a.profile_id
 where a.profile_id = $1::uuid
@@ -92,7 +92,7 @@ select count(*)::int as unread,
     kind in ('email_reply', 'interview_request')
     and (body like 'mail-thread:%' or position(chr(10) || 'mail-thread:' in body) > 0)
   ))::int as unread_updates
-from linear_job.jobtrace_notifications
+from jobs.jobtrace_notifications
 where profile_id = $1::uuid and read_at is null
 `
 
@@ -109,7 +109,7 @@ func (q *Queries) CountJobtraceUnreadNotifications(ctx context.Context, dollar_1
 }
 
 const deleteJobtraceAnswer = `-- name: DeleteJobtraceAnswer :execrows
-delete from linear_job.jobtrace_answers
+delete from jobs.jobtrace_answers
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -127,7 +127,7 @@ func (q *Queries) DeleteJobtraceAnswer(ctx context.Context, arg DeleteJobtraceAn
 }
 
 const deleteJobtraceCoverLetter = `-- name: DeleteJobtraceCoverLetter :execrows
-delete from linear_job.jobtrace_cover_letters
+delete from jobs.jobtrace_cover_letters
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -145,7 +145,7 @@ func (q *Queries) DeleteJobtraceCoverLetter(ctx context.Context, arg DeleteJobtr
 }
 
 const deleteJobtraceReviewDecision = `-- name: DeleteJobtraceReviewDecision :execrows
-delete from linear_job.jobtrace_review_decisions
+delete from jobs.jobtrace_review_decisions
 where profile_id = $1::uuid and job_id = $2::uuid
 `
 
@@ -166,12 +166,12 @@ func (q *Queries) DeleteJobtraceReviewDecision(ctx context.Context, arg DeleteJo
 
 const ensureJobtraceCreditBalance = `-- name: EnsureJobtraceCreditBalance :exec
 with seeded as (
-  insert into linear_job.jobtrace_apply_credits (profile_id, balance)
+  insert into jobs.jobtrace_apply_credits (profile_id, balance)
   values ($1::uuid, $2)
   on conflict (profile_id) do nothing
   returning profile_id, balance
 )
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 select profile_id, balance, 'initial_grant', ''
   from seeded
  where balance > 0
@@ -192,7 +192,7 @@ func (q *Queries) EnsureJobtraceCreditBalance(ctx context.Context, arg EnsureJob
 const getJobtraceAnswerLibraryStats = `-- name: GetJobtraceAnswerLibraryStats :one
 select count(distinct category)::int as covered_categories,
   count(*) filter (where is_default)::int as default_count
-from linear_job.jobtrace_answers
+from jobs.jobtrace_answers
 where profile_id = $1::uuid
 `
 
@@ -232,7 +232,7 @@ select
   apply_inbox_enabled,
   created_at,
   updated_at
-from linear_job.jobtrace_applicant_profile
+from jobs.jobtrace_applicant_profile
 where profile_id = $1::uuid
 `
 
@@ -293,7 +293,7 @@ func (q *Queries) GetJobtraceApplicantProfile(ctx context.Context, dollar_1 pgty
 
 const getJobtraceApplyPreferences = `-- name: GetJobtraceApplyPreferences :one
 select profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled, created_at, updated_at
-from linear_job.jobtrace_apply_preferences
+from jobs.jobtrace_apply_preferences
 where profile_id = $1::uuid
 `
 
@@ -332,7 +332,7 @@ func (q *Queries) GetJobtraceApplyPreferences(ctx context.Context, dollar_1 pgty
 
 const getJobtraceCoverLetter = `-- name: GetJobtraceCoverLetter :one
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -377,7 +377,7 @@ func (q *Queries) GetJobtraceCoverLetter(ctx context.Context, arg GetJobtraceCov
 }
 
 const getJobtraceCreditBalance = `-- name: GetJobtraceCreditBalance :one
-select balance from linear_job.jobtrace_apply_credits where profile_id = $1::uuid
+select balance from jobs.jobtrace_apply_credits where profile_id = $1::uuid
 `
 
 func (q *Queries) GetJobtraceCreditBalance(ctx context.Context, dollar_1 pgtype.UUID) (int32, error) {
@@ -388,7 +388,7 @@ func (q *Queries) GetJobtraceCreditBalance(ctx context.Context, dollar_1 pgtype.
 }
 
 const insertJobtraceAnswer = `-- name: InsertJobtraceAnswer :one
-insert into linear_job.jobtrace_answers (profile_id, category, question, answer, is_default)
+insert into jobs.jobtrace_answers (profile_id, category, question, answer, is_default)
 values ($1::uuid, $2, $3, $4, $5)
 returning id::text, profile_id, category, question, answer, is_default, created_at, updated_at
 `
@@ -435,7 +435,7 @@ func (q *Queries) InsertJobtraceAnswer(ctx context.Context, arg InsertJobtraceAn
 }
 
 const insertJobtraceCoverLetter = `-- name: InsertJobtraceCoverLetter :one
-insert into linear_job.jobtrace_cover_letters (profile_id, job_id, title, job_title, job_company, body, tone, source, model)
+insert into jobs.jobtrace_cover_letters (profile_id, job_id, title, job_title, job_company, body, tone, source, model)
 values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9)
 returning id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
 `
@@ -498,7 +498,7 @@ func (q *Queries) InsertJobtraceCoverLetter(ctx context.Context, arg InsertJobtr
 }
 
 const insertJobtraceCreditLedger = `-- name: InsertJobtraceCreditLedger :exec
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 values ($1::uuid, $2, $3, $4)
 `
 
@@ -520,7 +520,7 @@ func (q *Queries) InsertJobtraceCreditLedger(ctx context.Context, arg InsertJobt
 }
 
 const insertJobtraceNotification = `-- name: InsertJobtraceNotification :one
-insert into linear_job.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
+insert into jobs.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
 values ($1::uuid, $2, $3, $4, $5::uuid, $6::uuid)
 returning id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
 `
@@ -572,7 +572,7 @@ func (q *Queries) InsertJobtraceNotification(ctx context.Context, arg InsertJobt
 
 const listJobtraceAnswers = `-- name: ListJobtraceAnswers :many
 select id::text, profile_id, category, question, answer, is_default, created_at, updated_at
-from linear_job.jobtrace_answers
+from jobs.jobtrace_answers
 where profile_id = $1::uuid
 order by category asc, created_at asc
 `
@@ -619,7 +619,7 @@ func (q *Queries) ListJobtraceAnswers(ctx context.Context, dollar_1 pgtype.UUID)
 
 const listJobtraceAutopilotProfiles = `-- name: ListJobtraceAutopilotProfiles :many
 select pr.profile_id, pr.titles, pr.locations, pr.remote_pref, pr.match_floor, pr.daily_cap, pr.sources, pr.excluded_companies, pr.autopilot_enabled, pr.created_at, pr.updated_at
-from linear_job.jobtrace_apply_preferences pr
+from jobs.jobtrace_apply_preferences pr
 where pr.autopilot_enabled = true
   and pr.profile_id > $1::uuid
 order by pr.profile_id asc
@@ -687,7 +687,7 @@ func (q *Queries) ListJobtraceAutopilotProfiles(ctx context.Context, arg ListJob
 
 const listJobtraceCoverLetters = `-- name: ListJobtraceCoverLetters :many
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where profile_id = $1::uuid
 order by created_at desc
 `
@@ -742,7 +742,7 @@ func (q *Queries) ListJobtraceCoverLetters(ctx context.Context, dollar_1 pgtype.
 
 const listJobtraceCreditLedger = `-- name: ListJobtraceCreditLedger :many
 select id, profile_id, delta, reason, ref_id, created_at
-from linear_job.jobtrace_credit_ledger
+from jobs.jobtrace_credit_ledger
 where profile_id = $1::uuid
 order by created_at desc
 limit 50
@@ -792,9 +792,9 @@ select
   c.name as company_name,
   c.slug as company_slug,
   c.logo_url as company_logo_url
-from linear_job.jobtrace_review_decisions d
-join linear_job.jobtrace_jobs j on j.id = d.job_id
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_review_decisions d
+join jobs.jobtrace_jobs j on j.id = d.job_id
+join jobs.jobtrace_companies c on c.id = j.company_id
 where d.profile_id = $1::uuid
   and d.decision = 'decline'
 order by d.created_at desc, d.id desc
@@ -865,7 +865,7 @@ func (q *Queries) ListJobtraceDeclinedJobs(ctx context.Context, arg ListJobtrace
 
 const listJobtraceNotifications = `-- name: ListJobtraceNotifications :many
 select id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
-from linear_job.jobtrace_notifications
+from jobs.jobtrace_notifications
 where profile_id = $1::uuid
   and (
     not $2::boolean
@@ -940,11 +940,11 @@ func (q *Queries) ListJobtraceNotifications(ctx context.Context, arg ListJobtrac
 }
 
 const listJobtraceReviewedJobIDs = `-- name: ListJobtraceReviewedJobIDs :many
-select job_id::text from linear_job.jobtrace_review_decisions
+select job_id::text from jobs.jobtrace_review_decisions
 where profile_id = $1::uuid
   and (decision <> 'skip' or snooze_until is null or snooze_until > now())
 union
-select job_id::text from linear_job.jobtrace_applications where profile_id = $1::uuid and job_id is not null
+select job_id::text from jobs.jobtrace_applications where profile_id = $1::uuid and job_id is not null
 `
 
 // All job ids a profile has already decided on OR already tracks — used to
@@ -973,7 +973,7 @@ func (q *Queries) ListJobtraceReviewedJobIDs(ctx context.Context, dollar_1 pgtyp
 }
 
 const lockJobtraceCreditBalance = `-- name: LockJobtraceCreditBalance :one
-select balance from linear_job.jobtrace_apply_credits
+select balance from jobs.jobtrace_apply_credits
 where profile_id = $1::uuid
 for update
 `
@@ -988,7 +988,7 @@ func (q *Queries) LockJobtraceCreditBalance(ctx context.Context, dollar_1 pgtype
 }
 
 const markAllJobtraceNotificationsRead = `-- name: MarkAllJobtraceNotificationsRead :execrows
-update linear_job.jobtrace_notifications
+update jobs.jobtrace_notifications
 set read_at = now()
 where profile_id = $1::uuid and read_at is null
 `
@@ -1002,7 +1002,7 @@ func (q *Queries) MarkAllJobtraceNotificationsRead(ctx context.Context, dollar_1
 }
 
 const markJobtraceNotificationRead = `-- name: MarkJobtraceNotificationRead :execrows
-update linear_job.jobtrace_notifications
+update jobs.jobtrace_notifications
 set read_at = now()
 where id = $1 and profile_id = $2::uuid and read_at is null
 `
@@ -1025,7 +1025,7 @@ with matching as (
   select id::text as id, profile_id, category, question, answer, is_default, created_at, updated_at,
     row_number() over (partition by category order by created_at desc, id desc)::int as row_number,
     count(*) over (partition by category)::int as category_total
-  from linear_job.jobtrace_answers
+  from jobs.jobtrace_answers
   where profile_id = $3::uuid
     and (not $4::bool or id = any($5::uuid[]))
     and ($6::text = '' or category = $6::text)
@@ -1102,7 +1102,7 @@ func (q *Queries) PageJobtraceAnswers(ctx context.Context, arg PageJobtraceAnswe
 
 const pageJobtraceCoverLetters = `-- name: PageJobtraceCoverLetters :many
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where profile_id = $1::uuid
   and ($2::text = ''
     or position(lower($2::text) in lower(title)) > 0
@@ -1174,7 +1174,7 @@ func (q *Queries) PageJobtraceCoverLetters(ctx context.Context, arg PageJobtrace
 }
 
 const revertJobtraceApplicationApply = `-- name: RevertJobtraceApplicationApply :execrows
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status       = 'saved',
     applied_at   = null,
     updated_at   = now()
@@ -1201,7 +1201,7 @@ func (q *Queries) RevertJobtraceApplicationApply(ctx context.Context, arg Revert
 }
 
 const setJobtraceApplicationKit = `-- name: SetJobtraceApplicationKit :one
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set cover_letter_id  = coalesce($1::uuid, cover_letter_id),
     kit_ready         = $2,
     answers_snapshot  = $3,
@@ -1235,7 +1235,7 @@ func (q *Queries) SetJobtraceApplicationKit(ctx context.Context, arg SetJobtrace
 }
 
 const submitJobtraceApplication = `-- name: SubmitJobtraceApplication :one
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status       = 'applied',
     apply_method = $1,
     applied_at   = coalesce(applied_at, now()),
@@ -1262,7 +1262,7 @@ func (q *Queries) SubmitJobtraceApplication(ctx context.Context, arg SubmitJobtr
 }
 
 const sumJobtraceMonthlyGrantForPeriod = `-- name: SumJobtraceMonthlyGrantForPeriod :one
-select coalesce(sum(delta), 0)::int from linear_job.jobtrace_credit_ledger
+select coalesce(sum(delta), 0)::int from jobs.jobtrace_credit_ledger
 where profile_id = $1::uuid
   and reason = 'monthly_grant'
   and ref_id = $2
@@ -1286,7 +1286,7 @@ func (q *Queries) SumJobtraceMonthlyGrantForPeriod(ctx context.Context, arg SumJ
 }
 
 const updateJobtraceAnswer = `-- name: UpdateJobtraceAnswer :one
-update linear_job.jobtrace_answers
+update jobs.jobtrace_answers
 set category   = coalesce($1, category),
     question   = coalesce($2, question),
     answer     = coalesce($3, answer),
@@ -1340,7 +1340,7 @@ func (q *Queries) UpdateJobtraceAnswer(ctx context.Context, arg UpdateJobtraceAn
 }
 
 const updateJobtraceCoverLetter = `-- name: UpdateJobtraceCoverLetter :one
-update linear_job.jobtrace_cover_letters
+update jobs.jobtrace_cover_letters
 set title      = coalesce($1, title),
     body       = coalesce($2, body),
     tone       = coalesce($3, tone),
@@ -1400,7 +1400,7 @@ func (q *Queries) UpdateJobtraceCoverLetter(ctx context.Context, arg UpdateJobtr
 }
 
 const upsertJobtraceApplicantProfile = `-- name: UpsertJobtraceApplicantProfile :one
-insert into linear_job.jobtrace_applicant_profile (
+insert into jobs.jobtrace_applicant_profile (
   profile_id, full_name, email, phone, location, address,
   work_authorized, needs_sponsorship, willing_to_relocate, salary_expectation,
   linkedin_url, github_url, portfolio_url, gender, veteran_status, disability_status, extra
@@ -1531,7 +1531,7 @@ func (q *Queries) UpsertJobtraceApplicantProfile(ctx context.Context, arg Upsert
 }
 
 const upsertJobtraceApplyPreferences = `-- name: UpsertJobtraceApplyPreferences :one
-insert into linear_job.jobtrace_apply_preferences (profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled)
+insert into jobs.jobtrace_apply_preferences (profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled)
 values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9)
 on conflict (profile_id) do update
   set titles             = excluded.titles,
@@ -1602,7 +1602,7 @@ func (q *Queries) UpsertJobtraceApplyPreferences(ctx context.Context, arg Upsert
 }
 
 const upsertJobtraceReviewDecision = `-- name: UpsertJobtraceReviewDecision :one
-insert into linear_job.jobtrace_review_decisions (profile_id, job_id, decision, reason, snooze_until)
+insert into jobs.jobtrace_review_decisions (profile_id, job_id, decision, reason, snooze_until)
 values ($1::uuid, $2::uuid, $3, $4, $5::timestamptz)
 on conflict (profile_id, job_id) do update
   set decision     = excluded.decision,

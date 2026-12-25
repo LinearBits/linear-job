@@ -67,13 +67,13 @@ func (r *Repository) SettleEmailForward(ctx context.Context, messageID int64, pr
 	}
 	if forward {
 		_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_forward_outbox
+update jobs.jobtrace_email_forward_outbox
    set next_attempt_at = now(), updated_at = now()
  where message_id = $1 and profile_id = $2 and delivered_at is null and next_attempt_at > now()`, messageID, pid)
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_email_forward_outbox
+delete from jobs.jobtrace_email_forward_outbox
  where message_id = $1 and profile_id = $2 and delivered_at is null`, messageID, pid)
 	return err
 }

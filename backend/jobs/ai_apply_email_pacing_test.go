@@ -32,7 +32,7 @@ func (s *deferredEmailRunStore) GetAIApplyRun(context.Context, string, string) (
 }
 
 func (s *deferredEmailRunStore) GetApplicantProfile(context.Context, string) (*ApplicantProfile, error) {
-	return nil, errors.New(`ERROR: relation "linear_job.jobtrace_applicant_profile" does not exist (SQLSTATE 42P01)`)
+	return nil, errors.New(`ERROR: relation "jobs.jobtrace_applicant_profile" does not exist (SQLSTATE 42P01)`)
 }
 
 func (s *deferredEmailRunStore) FinishAIApplyRun(_ context.Context, _, id, status, reason, _ string, _ bool, _ []string, _ string) (*AIApplyRun, error) {

@@ -17,13 +17,13 @@ func TestCareerSearchOpensTheApplicationOnTheTracker(t *testing.T) {
 	const member = "40000000-0000-4000-8000-00000000d001"
 	e.member(t, member, "")
 	cleanup := func() {
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_applications where profile_id = $1::uuid`, member)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_applications where profile_id = $1::uuid`, member)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	var applicationID string
 	if err := e.db.Pool().QueryRow(e.ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Search Link Engineer', 'Searchlight Co')
 returning id::text`, member).Scan(&applicationID); err != nil {
 		t.Fatal(err)
@@ -55,38 +55,38 @@ func TestCareerSearchHidesPrivateExtensionAndJoblessCompanies(t *testing.T) {
 	e.member(t, viewer, "")
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = e.db.Pool().Exec(bg, `delete from linear_job.jobtrace_companies where slug in ('ext-stealth-34', 'jobless-curated-34', 'public-curated-34')`)
+		_, _ = e.db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where slug in ('ext-stealth-34', 'jobless-curated-34', 'public-curated-34')`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
 	var extCoID, joblessCoID, publicCoID string
 	if err := e.db.Pool().QueryRow(e.ctx, `
-insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token, domain)
+insert into jobs.jobtrace_companies (name, slug, ats_provider, board_token, domain)
 values ('StealthCapture34 Labs', 'ext-stealth-34', 'extension', 'ext-stealth-34', 'stealthcapture34.test')
 returning id::text`).Scan(&extCoID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.db.Pool().Exec(e.ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden, owner_profile_id)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden, owner_profile_id)
 values ($1::uuid, 'ext-1', 'Principal Engineer', 'https://stealthcapture34.test/jobs/1', 'active', false, $2::uuid)`, extCoID, owner); err != nil {
 		t.Fatal(err)
 	}
 	if err := e.db.Pool().QueryRow(e.ctx, `
-insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token, domain)
+insert into jobs.jobtrace_companies (name, slug, ats_provider, board_token, domain)
 values ('StealthCapture34 Dormant', 'jobless-curated-34', 'greenhouse', 'jobless-curated-34', 'dormant34.test')
 returning id::text`).Scan(&joblessCoID); err != nil {
 		t.Fatal(err)
 	}
 	_ = joblessCoID
 	if err := e.db.Pool().QueryRow(e.ctx, `
-insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token, domain)
+insert into jobs.jobtrace_companies (name, slug, ats_provider, board_token, domain)
 values ('StealthCapture34 Public', 'public-curated-34', 'greenhouse', 'public-curated-34', 'public34.test')
 returning id::text`).Scan(&publicCoID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.db.Pool().Exec(e.ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden)
 values ($1::uuid, 'pub-1', 'Staff Engineer', 'https://public34.test/jobs/1', 'active', false)`, publicCoID); err != nil {
 		t.Fatal(err)
 	}
@@ -113,18 +113,18 @@ func TestCareerSearchFindsCompaniesByNameAndDomain(t *testing.T) {
 	const member = "40000000-0000-4000-8000-00000000d036"
 	e.member(t, member, "")
 	cleanup := func() {
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where slug = 'search-domain-36'`)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_companies where slug = 'search-domain-36'`)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	var companyID string
 	if err := e.db.Pool().QueryRow(e.ctx, `
 with company as (
-  insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token, domain)
+  insert into jobs.jobtrace_companies (name, slug, ats_provider, board_token, domain)
   values ('Émile Quartz36 Labs', 'search-domain-36', 'greenhouse', 'search-domain-36', 'Careers.Zyx_wv36.Example')
   returning id
 )
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, apply_url, status, hidden)
 select id, 'pub-1', 'Engineer', 'https://zyx36.example/jobs/1', 'active', false from company
 returning company_id::text`).Scan(&companyID); err != nil {
 		t.Fatal(err)
@@ -171,7 +171,7 @@ set local enable_indexonlyscan = off`); err != nil {
 	}
 	rows, err := tx.Query(e.ctx, `
 explain with q as not materialized (select $1::text as pat)
-select c.id from linear_job.jobtrace_companies c, q where `+companyMatchSQL,
+select c.id from jobs.jobtrace_companies c, q where `+companyMatchSQL,
 		pgx.QueryExecModeCacheDescribe, "%quartz%")
 	if err != nil {
 		t.Fatal(err)

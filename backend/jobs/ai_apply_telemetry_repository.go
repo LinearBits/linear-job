@@ -19,7 +19,7 @@ select
   count(*) filter (where status = 'failed')::int as failed_runs,
   count(*) filter (where status = 'needs_user')::int as needs_user_runs,
   avg(extract(epoch from (finished_at - started_at))) filter (where status = 'submitted' and started_at is not null and finished_at is not null and finished_at >= started_at)
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where queued_at >= now() - interval '30 days'
   and status in ('submitted', 'failed', 'needs_user')
 group by 1
@@ -52,7 +52,7 @@ limit 25`)
 	cooling := map[string]int{}
 	cRows, err := r.db.Pool().Query(ctx, `
 select split_part(site_key, ':', 1), count(*)::int
-from linear_job.jobtrace_ai_apply_site_pacing
+from jobs.jobtrace_ai_apply_site_pacing
 where cooldown_until > now()
 group by 1`)
 	if err != nil {
@@ -98,10 +98,10 @@ func (r *Repository) QuerySiteCooldowns(ctx context.Context, profileID string, a
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select p.site_key, split_part(p.site_key, ':', 1), p.strikes, p.cooldown_reason, p.cooldown_until
-from linear_job.jobtrace_ai_apply_site_pacing p
+from jobs.jobtrace_ai_apply_site_pacing p
 where p.cooldown_until > now()
   and ($2 or exists (
-    select 1 from linear_job.jobtrace_ai_apply_runs runs
+    select 1 from jobs.jobtrace_ai_apply_runs runs
     where runs.profile_id = $1 and runs.site_key = p.site_key
   ))
 order by p.cooldown_until desc

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -22,14 +23,17 @@ func TestLegacyApplyInboxUpgradeKeepsRoutingAndSiteLogins(t *testing.T) {
 	id := uuid.NewString()
 	oldLocal := "u_" + regexp.MustCompile("-").ReplaceAllString(uuid.NewString(), "")
 	oldAddress := oldLocal + "@apply.linearbits.com"
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id,email,display_name) values($1,'ada.alias@example.com','Ada Lovelace')`, id); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users(id,email,display_name) values($1,'ada.alias@example.com','Ada Lovelace')`, id); err != nil {
 		t.Fatal(err)
 	}
-	defer db.Pool().Exec(ctx, `delete from public.profiles where id=$1`, id)
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applicant_profile(profile_id,apply_inbox_local_part,apply_inbox_address,apply_inbox_enabled) values($1,$2,$3,true)`, id, oldLocal, oldAddress); err != nil {
+	defer func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), id)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id=$1`, id)
+	}()
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applicant_profile(profile_id,apply_inbox_local_part,apply_inbox_address,apply_inbox_enabled) values($1,$2,$3,true)`, id, oldLocal, oldAddress); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_ai_apply_settings(profile_id,site_username) values($1,'adalovelace')`, id); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_ai_apply_settings(profile_id,site_username) values($1,'adalovelace')`, id); err != nil {
 		t.Fatal(err)
 	}
 	candidates, err := repo.ListProfilesMissingApplyIdentity(ctx, 500)
@@ -89,7 +93,7 @@ func TestLegacyApplyInboxUpgradeKeepsRoutingAndSiteLogins(t *testing.T) {
 		}
 	}
 	var count int
-	if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_apply_inbox_aliases where profile_id=$1`, id).Scan(&count); err != nil || count != 2 {
+	if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_apply_inbox_aliases where profile_id=$1`, id).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("alias count=%d err=%v", count, err)
 	}
 	for _, username := range []string{oldAddress, "adalovelace"} {

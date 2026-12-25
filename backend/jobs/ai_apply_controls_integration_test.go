@@ -86,7 +86,7 @@ func TestApprovedEmailRunIsRequeuedInSQL(t *testing.T) {
 	f.credits(3)
 	run := f.run(f.application(`{}`), aiRunNeedsUser, "open")
 	letter := []ReviewedAnswer{{Question: aiApplyCoverLetterQuestion, Answer: "Dear team."}}
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, run, aiApplyReviewReason)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, run, aiApplyReviewReason)
 	if requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false); err != nil || requeued != nil {
 		t.Fatalf("requeue before approval = %+v %v", requeued, err)
 	}
@@ -97,7 +97,7 @@ func TestApprovedEmailRunIsRequeuedInSQL(t *testing.T) {
 	if err != nil || requeued == nil || requeued.Status != aiRunQueued || len(requeued.ApprovedAnswers) != 1 || requeued.ApprovedAnswers[0] != letter[0] {
 		t.Fatalf("requeue after approval = %+v %v", requeued, err)
 	}
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set status = $2, reason = 'email-review' where id = $1`, run, aiRunNeedsUser)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set status = $2, reason = 'email-review' where id = $1`, run, aiRunNeedsUser)
 	if requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false); err != nil || requeued != nil {
 		t.Fatalf("requeued an email that may have been sent: %+v %v", requeued, err)
 	}
@@ -106,7 +106,7 @@ func TestApprovedEmailRunIsRequeuedInSQL(t *testing.T) {
 func TestEditedCoverLetterBecomesTheMembersInSQL(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	var id string
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_cover_letters(profile_id,title,body,source)
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_cover_letters(profile_id,title,body,source)
 values($1,'Letter','Draft.','ai') returning id::text`, f.owner).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
@@ -131,9 +131,9 @@ func TestClaimNeedsYouDigestsOncePerWindow(t *testing.T) {
 		return out
 	}
 	captcha := f.run(f.application(`{}`), aiRunNeedsUser, "fill")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'captcha' where id = $1`, captcha)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'captcha' where id = $1`, captcha)
 	pending := f.run(f.application(`{}`), aiRunNeedsUser, "fill")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'email-pending' where id = $1`, pending)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'email-pending' where id = $1`, pending)
 	f.run(f.application(`{}`), aiRunQueued)
 
 	runs, err := f.repo.ClaimNeedsYouDigests(f.ctx, 1000)
@@ -141,17 +141,17 @@ func TestClaimNeedsYouDigestsOncePerWindow(t *testing.T) {
 		t.Fatalf("first claim = %+v %v", mine(runs), err)
 	}
 	review := f.run(f.application(`{}`), aiRunNeedsUser, "fill")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = $2 where id = $1`, review, aiApplyReviewReason)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = $2 where id = $1`, review, aiApplyReviewReason)
 	if runs, err := f.repo.ClaimNeedsYouDigests(f.ctx, 1000); err != nil || len(mine(runs)) != 0 {
 		t.Fatalf("claim inside the window = %+v %v", mine(runs), err)
 	}
-	f.exec(`update linear_job.jobtrace_ai_apply_settings set needs_you_digest_at = now() - interval '31 minutes' where profile_id = $1`, f.owner)
+	f.exec(`update jobs.jobtrace_ai_apply_settings set needs_you_digest_at = now() - interval '31 minutes' where profile_id = $1`, f.owner)
 	runs, err = f.repo.ClaimNeedsYouDigests(f.ctx, 1000)
 	if err != nil || len(mine(runs)) != 1 || mine(runs)[0].RunID != review {
 		t.Fatalf("claim after the window = %+v %v, want only the new run", mine(runs), err)
 	}
-	f.exec(`update linear_job.jobtrace_ai_apply_settings set needs_you_digest_at = now() - interval '31 minutes' where profile_id = $1`, f.owner)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set queued_at = now() + interval '1 second' where id = $1`, captcha)
+	f.exec(`update jobs.jobtrace_ai_apply_settings set needs_you_digest_at = now() - interval '31 minutes' where profile_id = $1`, f.owner)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set queued_at = now() + interval '1 second' where id = $1`, captcha)
 	if runs, err := f.repo.ClaimNeedsYouDigests(f.ctx, 1000); err != nil || len(mine(runs)) != 1 || mine(runs)[0].RunID != captcha {
 		t.Fatalf("a run queued again and waiting again = %+v %v", mine(runs), err)
 	}
@@ -172,7 +172,7 @@ func TestAIApplyScreenshotsInSQL(t *testing.T) {
 		t.Fatalf("listed = %+v", got.ProofScreenshots)
 	}
 	var stored string
-	if err := f.pool.QueryRow(f.ctx, `select proof_screenshots::text from linear_job.jobtrace_ai_apply_runs where id = $1`, run).Scan(&stored); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `select proof_screenshots::text from jobs.jobtrace_ai_apply_runs where id = $1`, run).Scan(&stored); err != nil {
 		t.Fatal(err)
 	}
 	var raw []map[string]any
@@ -267,10 +267,10 @@ func TestWithdrawalContactsPreferAuthenticatedEmployerMail(t *testing.T) {
 		t.Fatal(err)
 	}
 	var contact string
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_contacts(profile_id, full_name, email) values($1, 'Pat', 'pat@acme.example') returning id::text`, f.owner).Scan(&contact); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_contacts(profile_id, full_name, email) values($1, 'Pat', 'pat@acme.example') returning id::text`, f.owner).Scan(&contact); err != nil {
 		t.Fatal(err)
 	}
-	f.exec(`insert into linear_job.jobtrace_application_contacts(application_id, contact_id) values($1, $2)`, app, contact)
+	f.exec(`insert into jobs.jobtrace_application_contacts(application_id, contact_id) values($1, $2)`, app, contact)
 
 	contacts, err := f.repo.WithdrawalContacts(f.ctx, f.owner, app)
 	if err != nil {

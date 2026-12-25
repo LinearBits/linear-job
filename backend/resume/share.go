@@ -15,11 +15,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"golang.org/x/text/unicode/norm"
 )
 

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
 // releaseOutboundMail gives back the send allowOutboundMail took, for a

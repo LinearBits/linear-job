@@ -17,17 +17,31 @@ import (
 func TestPlatformOwnerResumeQuota(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	var ownerID string
-	err := pool.QueryRow(ctx, `select id::text from public.profiles where admin_role = 'owner'`).Scan(&ownerID)
+	err := pool.QueryRow(ctx, `
+		select u.id::text
+		from identity.users u
+		join identity.user_roles ur on ur.user_id = u.id
+		where ur.role = 'owner'`).Scan(&ownerID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		email := os.Getenv("PLATFORM_ADMIN_EMAIL")
+		var email string
+		_ = pool.QueryRow(ctx, `select owner_email from identity.platform_owner_policy where singleton = true`).Scan(&email)
+		if email == "" {
+			email = os.Getenv("PLATFORM_ADMIN_EMAIL")
+		}
 		if email == "" {
 			email = "admin@linearbits.com"
 		}
 		err = pool.QueryRow(ctx, `
-			insert into public.profiles (email, display_name, is_anonymous, is_admin, admin_role)
-			values ($1, 'Quota test', false, true, 'owner') returning id::text`, email).Scan(&ownerID)
+			insert into identity.users (email, email_verified_at, display_name, is_anonymous)
+			values ($1, now(), 'Quota test', false) returning id::text`, email).Scan(&ownerID)
 		if err == nil {
-			t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1::uuid`, ownerID) })
+			_, err = pool.Exec(ctx, `insert into identity.user_roles (user_id, role) values ($1::uuid, 'owner')`, ownerID)
+		}
+		if err == nil {
+			t.Cleanup(func() {
+				_ = database.CleanProfileJobsData(ctx, pool, ownerID)
+				_, _ = pool.Exec(ctx, `delete from identity.users where id = $1::uuid`, ownerID)
+			})
 		}
 	}
 	if err != nil {
@@ -45,7 +59,7 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 	var ids []string
 	t.Cleanup(func() {
 		for _, id := range ids {
-			_, _ = pool.Exec(ctx, `delete from linear_job.resumes where id = $1::uuid`, id)
+			_, _ = pool.Exec(ctx, `delete from jobs.resumes where id = $1::uuid`, id)
 		}
 	})
 	mapping := json.RawMessage(`{"summary":"Backend engineer."}`)
@@ -62,7 +76,7 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 	if _, err := create(limit); !errors.Is(err, ErrResumeLimitReached) {
 		t.Fatalf("upload beyond quota: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.resumes (owner_profile_id) values ($1::uuid)`, ownerID); !errors.Is(normalizeResumeCreateError(err), ErrResumeLimitReached) {
+	if _, err := pool.Exec(ctx, `insert into jobs.resumes (owner_profile_id) values ($1::uuid)`, ownerID); !errors.Is(normalizeResumeCreateError(err), ErrResumeLimitReached) {
 		t.Fatalf("direct insertion bypassed quota: %v", err)
 	}
 	if ok, err := repo.DeleteResume(ctx, ids[0], ownerID); err != nil || !ok {
@@ -71,12 +85,19 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 	if restored, err := repo.RestoreResume(ctx, ids[0], ownerID, restorableAfter(time.Now())); err != nil || restored == nil {
 		t.Fatalf("restore using freed slot: %v", err)
 	}
+	_, _ = pool.Exec(ctx, `delete from identity.users where lower(email) = 'resume-quota-staff@example.test'`)
 	var memberID string
-	if err := pool.QueryRow(ctx, `insert into public.profiles (email, display_name, is_anonymous, admin_role)
-		values ('resume-quota-staff@example.test', 'Quota test staff', false, 'admin') returning id::text`).Scan(&memberID); err != nil {
+	if err := pool.QueryRow(ctx, `insert into identity.users (email, display_name, is_anonymous)
+		values ('resume-quota-staff@example.test', 'Quota test staff', false) returning id::text`).Scan(&memberID); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1::uuid`, memberID) })
+	if _, err := pool.Exec(ctx, `insert into identity.user_roles (user_id, role) values ($1::uuid, 'admin')`, memberID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = database.CleanProfileJobsData(ctx, pool, memberID)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id = $1::uuid`, memberID)
+	})
 	if limit, err := repo.ResumeSourceLimit(ctx, memberID); err != nil || limit != MaxResumesPerOwner {
 		t.Fatalf("non-owner limit = %d, err = %v", limit, err)
 	}

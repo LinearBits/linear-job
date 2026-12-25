@@ -22,7 +22,7 @@ func (r *Repository) ListRelatedApplicationsForCompany(ctx context.Context, prof
 	escaped := likeEscaper.Replace(trimmed)
 	rows, err := r.db.Pool().Query(ctx, `
 select a.id::text, a.job_title, a.status, a.updated_at
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where a.profile_id = $1::uuid
   and (
     lower(btrim(a.job_company)) = lower($2)

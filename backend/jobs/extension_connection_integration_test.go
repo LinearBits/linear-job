@@ -51,14 +51,14 @@ func TestExtensionConnectionMigrationPostgres(t *testing.T) {
 	} {
 		var found bool
 		if err := db.Pool().QueryRow(ctx, `select exists (select 1 from information_schema.columns
-			where table_schema = 'linear_job' and table_name = $1 and column_name = $2)`, col.table, col.column).Scan(&found); err != nil || !found {
+			where table_schema = 'jobs' and table_name = $1 and column_name = $2)`, col.table, col.column).Scan(&found); err != nil || !found {
 			t.Fatalf("%s.%s missing: %v", col.table, col.column, err)
 		}
 	}
 	repo := NewRepository(db)
 	profileID := syncTestProfile(t, repo)
 	_, device := mintTestConnection(t, repo, profileID, "Check")
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set client_build = 'nightly' where id = $1::uuid`, device.ID); err == nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set client_build = 'nightly' where id = $1::uuid`, device.ID); err == nil {
 		t.Fatal("client_build accepted an unknown build")
 	}
 }
@@ -89,7 +89,7 @@ func TestInspectExtensionTokenStatesPostgres(t *testing.T) {
 	if _, state, _ := repo.InspectExtensionToken(ctx, extensionTokenHash("ljx_unknown"), extensionClient{}); state != extensionTokenUnknown {
 		t.Fatalf("unknown token state = %v", state)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, device.ID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, device.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, state, _ := repo.InspectExtensionToken(ctx, extensionTokenHash(token), extensionClient{}); state != extensionTokenExpired {
@@ -102,7 +102,7 @@ func TestInspectExtensionTokenStatesPostgres(t *testing.T) {
 		t.Fatalf("revoked token state = %v", state)
 	}
 	other, _ := mintTestConnection(t, repo, profileID, "Other")
-	if _, err := db.Pool().Exec(ctx, `update public.profiles set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update identity.users set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, state, _ := repo.InspectExtensionToken(ctx, extensionTokenHash(other), extensionClient{}); state != extensionTokenRevoked {
@@ -121,13 +121,13 @@ func TestExtensionTokenCapRevokesTheLeastRecentlyUsedPostgres(t *testing.T) {
 		_, device := mintTestConnection(t, repo, profileID, fmt.Sprintf("Browser %d", i))
 		ids = append(ids, device.ID)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens
 		set last_used_at = now() - make_interval(hours => (100 - position)::int) from (
-			select id, row_number() over (order by created_at) as position from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid
+			select id, row_number() over (order by created_at) as position from jobs.jobtrace_extension_tokens where profile_id = $1::uuid
 		) ordered where ordered.id = jobtrace_extension_tokens.id`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set last_used_at = now() where id = $1::uuid`, ids[0]); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set last_used_at = now() where id = $1::uuid`, ids[0]); err != nil {
 		t.Fatal(err)
 	}
 	_, newest := mintTestConnection(t, repo, profileID, "Browser 11")
@@ -156,7 +156,7 @@ func TestExtensionTokenCapRevokesTheLeastRecentlyUsedPostgres(t *testing.T) {
 	}
 	wg.Wait()
 	var count int
-	if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_extension_tokens
+	if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_extension_tokens
 		where profile_id = $1::uuid and revoked_at is null and rotated_at is null and expires_at > now()`, profileID).Scan(&count); err != nil || count != maxLiveExtensionTokens {
 		t.Fatalf("live tokens after concurrent mints = %d, %v", count, err)
 	}
@@ -169,7 +169,7 @@ func TestExtensionTokenRotationGracePostgres(t *testing.T) {
 	repo := NewRepository(db)
 	profileID := syncTestProfile(t, repo)
 	oldToken, old := mintTestConnection(t, repo, profileID, "Rotating")
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set scopes = $2, client_build = 'store' where id = $1::uuid`, old.ID, []string{scopeApplicationsRead, scopeVaultRead}); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set scopes = $2, client_build = 'store' where id = $1::uuid`, old.ID, []string{scopeApplicationsRead, scopeVaultRead}); err != nil {
 		t.Fatal(err)
 	}
 	newToken, prefix, _ := newExtensionToken()
@@ -187,7 +187,7 @@ func TestExtensionTokenRotationGracePostgres(t *testing.T) {
 	var graceSeconds float64
 	var replacedBy string
 	if err := db.Pool().QueryRow(ctx, `select extract(epoch from expires_at - now())::float8, replaced_by::text
-		from linear_job.jobtrace_extension_tokens where id = $1::uuid`, old.ID).Scan(&graceSeconds, &replacedBy); err != nil {
+		from jobs.jobtrace_extension_tokens where id = $1::uuid`, old.ID).Scan(&graceSeconds, &replacedBy); err != nil {
 		t.Fatal(err)
 	}
 	if graceLeft := time.Duration(graceSeconds * float64(time.Second)); graceLeft <= 9*time.Minute || graceLeft > 10*time.Minute || replacedBy != rotated.ID {
@@ -203,7 +203,7 @@ func TestExtensionTokenRotationGracePostgres(t *testing.T) {
 	if _, err := repo.RotateExtensionToken(ctx, profileID, old.ID, extensionTokenHash("ljx_x"), "ljx_x", time.Now().Add(time.Hour), extensionRotationGrace); !errors.Is(err, errExtensionTokenRotated) {
 		t.Fatalf("second rotation of the old token once its replacement is in use: %v", err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, old.ID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, state, _ := repo.InspectExtensionToken(ctx, extensionTokenHash(oldToken), extensionClient{}); state != extensionTokenExpired {
@@ -254,7 +254,7 @@ func TestRevokeOtherExtensionDevicesPostgres(t *testing.T) {
 		t.Fatalf("devices = %+v", devices)
 	}
 	var live int
-	_ = db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid and revoked_at is null`, profileID).Scan(&live)
+	_ = db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_extension_tokens where profile_id = $1::uuid and revoked_at is null`, profileID).Scan(&live)
 	if live != 1 {
 		t.Fatalf("%d unrevoked rows, want 1 (the rotated predecessor too)", live)
 	}
@@ -269,7 +269,7 @@ func TestExtensionPairingCodeIsSingleUsePostgres(t *testing.T) {
 	ctx := context.Background()
 	repo := NewRepository(db)
 	profileID := syncTestProfile(t, repo)
-	if _, err := db.Pool().Exec(ctx, `update public.profiles set is_anonymous = false where id = $1::uuid`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update identity.users set is_anonymous = false where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	code, _ := newPairingCode()
@@ -278,12 +278,12 @@ func TestExtensionPairingCodeIsSingleUsePostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stored int
-	_ = db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_extension_pairing_codes where code_hash = $1 or code_hash = $2`, code, pairingCodeHash(code)).Scan(&stored)
+	_ = db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_extension_pairing_codes where code_hash = $1 or code_hash = $2`, code, pairingCodeHash(code)).Scan(&stored)
 	if stored != 1 {
 		t.Fatalf("pairing rows = %d", stored)
 	}
 	var plain int
-	_ = db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_extension_pairing_codes where code_hash = $1`, code).Scan(&plain)
+	_ = db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_extension_pairing_codes where code_hash = $1`, code).Scan(&plain)
 	if plain != 0 {
 		t.Fatal("the code was stored in plain text")
 	}
@@ -335,7 +335,7 @@ func TestExtensionPairingCodeIsSingleUsePostgres(t *testing.T) {
 	if d, _, ok, err := repo.RedeemExtensionPairingCode(ctx, pairingCodeHash(named), "", extensionTokenHash("ljx_n"), "ljx_n", extensionClient{}, time.Now().Add(time.Hour)); !ok || err != nil || d.Name != defaultExtensionDeviceName {
 		t.Fatalf("unnamed code: %+v %v %v", d, ok, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update public.profiles set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update identity.users set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	suspended, _ := newPairingCode()
@@ -350,7 +350,7 @@ func TestPairingCodeRedeemEndToEndPostgres(t *testing.T) {
 	t.Cleanup(db.Close)
 	repo := NewRepository(db)
 	profileID := syncTestProfile(t, repo)
-	if _, err := db.Pool().Exec(context.Background(), `update public.profiles set is_anonymous = false where id = $1::uuid`, profileID); err != nil {
+	if _, err := db.Pool().Exec(context.Background(), `update identity.users set is_anonymous = false where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	h := newTestHandler(repo, fakeAuth{p: &profile.Profile{ID: profileID, Email: "pair@example.test", PlanID: "pro", SubscriptionStatus: "active"}}, nil, nil, nil, nil)
@@ -388,7 +388,7 @@ func TestExtensionCaptureAttachesToTheOpenedApplicationPostgres(t *testing.T) {
 	otherProfile := syncTestProfile(t, repo)
 	token, device := mintTestConnection(t, repo, profileID, "Handoff")
 	appID, foreignID := uuid.NewString(), uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url)
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url)
 		values ($1::uuid, $2::uuid, 'saved', 'Platform Engineer', 'Acme', 'https://linear.example/jobs/1'),
 		       ($3::uuid, $4::uuid, 'saved', 'Foreign', 'Other', '')`, appID, profileID, foreignID, otherProfile); err != nil {
 		t.Fatal(err)
@@ -407,13 +407,13 @@ func TestExtensionCaptureAttachesToTheOpenedApplicationPostgres(t *testing.T) {
 		t.Fatalf("attached application = %+v", app)
 	}
 	var count int
-	_ = db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&count)
+	_ = db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&count)
 	if count != 1 {
 		t.Fatalf("attach created a new application: %d rows", count)
 	}
 	var writer, eventToken *string
-	_ = db.Pool().QueryRow(ctx, `select last_extension_token_id::text from linear_job.jobtrace_applications where id = $1::uuid`, appID).Scan(&writer)
-	_ = db.Pool().QueryRow(ctx, `select extension_token_id::text from linear_job.jobtrace_application_events
+	_ = db.Pool().QueryRow(ctx, `select last_extension_token_id::text from jobs.jobtrace_applications where id = $1::uuid`, appID).Scan(&writer)
+	_ = db.Pool().QueryRow(ctx, `select extension_token_id::text from jobs.jobtrace_application_events
 		where application_id = $1::uuid and kind = 'stage_change' and to_status = 'applied'`, appID).Scan(&eventToken)
 	if writer == nil || *writer != device.ID || eventToken == nil || *eventToken != device.ID {
 		t.Fatalf("attribution: writer %v event %v, want %s", writer, eventToken, device.ID)

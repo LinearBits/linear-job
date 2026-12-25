@@ -15,10 +15,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
-	"github.com/LinearBits/linear-job/jobs"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -48,13 +48,14 @@ func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner, appID, outboundID := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name) values ($1::uuid, 'Ada Lovelace')`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name) values ($1::uuid, 'Ada Lovelace')`, owner); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, owner)
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id=$1::uuid`, owner)
 	}()
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title, job_company) values ($1::uuid, $2::uuid, 'saved', 'Backend Engineer', 'Acme')`, appID, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, status, job_title, job_company) values ($1::uuid, $2::uuid, 'saved', 'Backend Engineer', 'Acme')`, appID, owner); err != nil {
 		t.Fatal(err)
 	}
 	repo := jobs.NewRepository(database.NewDB(pool))
@@ -71,7 +72,7 @@ func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {
 	h := NewHandler(svc, repo, nil, nil)
 	oldLocal := "u_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 	oldAddress := oldLocal + "@apply.example.test"
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3)`, oldLocal, owner, oldAddress); err != nil {
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3)`, oldLocal, owner, oldAddress); err != nil {
 		t.Fatal(err)
 	}
 	receivedID := uuid.NewString()
@@ -93,7 +94,7 @@ func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {
 		t.Fatalf("alias webhook status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	var copies int
-	if err := pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_email_messages where profile_id=$1 and subject='Alias routing check'`, owner).Scan(&copies); err != nil || copies != 1 {
+	if err := pool.QueryRow(ctx, `select count(*) from jobs.jobtrace_email_messages where profile_id=$1 and subject='Alias routing check'`, owner).Scan(&copies); err != nil || copies != 1 {
 		t.Fatalf("alias copies=%d err=%v", copies, err)
 	}
 

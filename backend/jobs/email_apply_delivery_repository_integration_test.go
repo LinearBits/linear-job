@@ -30,32 +30,29 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 		newerApplicationID = "c3333333-3333-3333-3333-333333333334"
 	)
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_email_apply_resolution_audit where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_notifications where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applications where id in ($1::uuid, $2::uuid)`, applicationID, newerApplicationID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where id in ($1::uuid, $2::uuid)`, jobID, newerJobID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1::uuid`, companyID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where id in ($1::uuid, $2::uuid)`, jobID, newerJobID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1::uuid`, companyID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+    insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
     values ($1::uuid, 'Test Employer', 'test-employer-atomic', 'manual', '')`, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_jobs (id, company_id, external_id, title)
+    insert into jobs.jobtrace_jobs (id, company_id, external_id, title)
     values ($1::uuid, $2::uuid, 'atomic-test-job', 'Staff Engineer')`, jobID, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_applications (id, profile_id, job_id, status)
+    insert into jobs.jobtrace_applications (id, profile_id, job_id, status)
     values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, applicationID, profileID, jobID); err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +97,7 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 	}
 
 	if _, err := db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='pending', lease_token='', lease_expires_at=null, next_attempt_at=now()
     where application_id=$1::uuid`, applicationID); err != nil {
 		t.Fatal(err)
@@ -117,7 +114,7 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 	}
 	var reviewState, reviewError, reviewLease string
 	if err := db.Pool().QueryRow(ctx, `
-    select state, last_error, lease_token from linear_job.jobtrace_email_apply_operations
+    select state, last_error, lease_token from jobs.jobtrace_email_apply_operations
     where id=$1::uuid`, claimed.ID).Scan(&reviewState, &reviewError, &reviewLease); err != nil {
 		t.Fatal(err)
 	}
@@ -129,17 +126,17 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 		t.Fatalf("owner reviews=%+v error=%v", reviews, err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_jobs (id, company_id, external_id, title)
+    insert into jobs.jobtrace_jobs (id, company_id, external_id, title)
     values ($1::uuid, $2::uuid, 'review-page-newer', 'Newer Review')`, newerJobID, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_applications (id, profile_id, job_id, status)
+    insert into jobs.jobtrace_applications (id, profile_id, job_id, status)
     values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, newerApplicationID, profileID, newerJobID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_email_apply_operations (
+    insert into jobs.jobtrace_email_apply_operations (
       application_id, profile_id, state, idempotency_key, from_address,
       to_address, subject, job_title, job_company, created_at
     ) values ($1::uuid, $2::uuid, 'needs_review', 'review-page-newer',
@@ -163,7 +160,7 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 	if err != nil || len(otherReviews) != 0 {
 		t.Fatalf("other profile reviews=%+v error=%v", otherReviews, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applications where id=$1::uuid`, newerApplicationID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `delete from jobs.jobtrace_applications where id=$1::uuid`, newerApplicationID); err != nil {
 		t.Fatal(err)
 	}
 	held, err := repo.PrepareEmailApply(ctx, EmailApplyPrepare{ApplicationID: applicationID, ProfileID: profileID})
@@ -171,7 +168,7 @@ func TestEmailApplyRepositoryAtomicPrepareAndRecovery(t *testing.T) {
 		t.Fatalf("quarantined operation replay=%+v error=%v", held, err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='pending', lease_token='', lease_expires_at=null, next_attempt_at=now(), attempts=1
     where application_id=$1::uuid`, applicationID); err != nil {
 		t.Fatal(err)
@@ -228,33 +225,34 @@ func TestEmailApplyResolutionRepositoryAuthorizationConcurrencyAndRecovery(t *te
 		applicationID = "c5555555-5555-4555-8555-555555555555"
 	)
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_email_apply_resolution_audit where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_notifications where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_email_apply_operations where application_id=$1::uuid`, applicationID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applications where id=$1::uuid`, applicationID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where id=$1::uuid`, jobID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1::uuid`, companyID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1::uuid, $2::uuid)`, profileID, adminID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_email_apply_resolution_audit where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_notifications where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_email_apply_operations where application_id=$1::uuid`, applicationID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_applications where id=$1::uuid`, applicationID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where id=$1::uuid`, jobID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1::uuid`, companyID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID, adminID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id in ($1::uuid, $2::uuid)`, profileID, adminID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid), ($2::uuid)`, profileID, adminID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid), ($2::uuid)`, profileID, adminID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+    insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
     values ($1::uuid, 'Test Employer', 'test-employer-resolution', 'manual', '')`, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_jobs (id, company_id, external_id, title)
+    insert into jobs.jobtrace_jobs (id, company_id, external_id, title)
     values ($1::uuid, $2::uuid, 'resolution-test-job', 'Staff Engineer')`, jobID, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    insert into linear_job.jobtrace_applications (id, profile_id, job_id, status)
+    insert into jobs.jobtrace_applications (id, profile_id, job_id, status)
     values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, applicationID, profileID, jobID); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +270,7 @@ func TestEmailApplyResolutionRepositoryAuthorizationConcurrencyAndRecovery(t *te
 		t.Fatalf("prepare=%+v error=%v", first, err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='needs_review', lease_token='', lease_expires_at=null
     where id=$1::uuid`, first.Operation.ID); err != nil {
 		t.Fatal(err)
@@ -335,7 +333,7 @@ func TestEmailApplyResolutionRepositoryAuthorizationConcurrencyAndRecovery(t *te
 	assertEmailApplyDatabaseState(t, ctx, db, profileID, applicationID, "saved", 5, 3, 0)
 	var auditRows int
 	if err := db.Pool().QueryRow(ctx, `
-    select count(*)::int from linear_job.jobtrace_email_apply_resolution_audit
+    select count(*)::int from jobs.jobtrace_email_apply_resolution_audit
     where operation_id=$1::uuid and resolution='confirmed_not_sent'
       and actor_profile_id=$2::uuid and actor_was_admin=false`, first.Operation.ID, profileID).Scan(&auditRows); err != nil {
 		t.Fatal(err)
@@ -358,7 +356,7 @@ func TestEmailApplyResolutionRepositoryAuthorizationConcurrencyAndRecovery(t *te
 		t.Fatalf("second idempotency key=%q", second.Operation.IdempotencyKey)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-    update linear_job.jobtrace_email_apply_operations
+    update jobs.jobtrace_email_apply_operations
     set state='needs_review', lease_token='', lease_expires_at=null
     where id=$1::uuid`, second.Operation.ID); err != nil {
 		t.Fatal(err)
@@ -399,7 +397,7 @@ func TestEmailApplyResolutionRepositoryAuthorizationConcurrencyAndRecovery(t *te
 	}
 	assertEmailApplyDatabaseState(t, ctx, db, profileID, applicationID, "applied", 4, 4, 1)
 	if err := db.Pool().QueryRow(ctx, `
-    select count(*)::int from linear_job.jobtrace_email_apply_resolution_audit
+    select count(*)::int from jobs.jobtrace_email_apply_resolution_audit
     where profile_id=$1::uuid`, profileID).Scan(&auditRows); err != nil {
 		t.Fatal(err)
 	}
@@ -415,13 +413,14 @@ func TestMonthlyCreditRepositoryTransitionAndConcurrency(t *testing.T) {
 	repo := NewRepository(db)
 	const profileID = "d4444444-4444-4444-4444-444444444444"
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if granted, err := repo.GrantMonthlyCredits(ctx, profileID, 200, "subscription:2026-09-27T12:00:00Z"); err == nil || granted {
@@ -474,10 +473,10 @@ func TestMonthlyCreditRepositoryTransitionAndConcurrency(t *testing.T) {
 
 	var balance, sum, rows int
 	if err := db.Pool().QueryRow(ctx, `
-    select (select balance from linear_job.jobtrace_apply_credits where profile_id=$1::uuid),
-           (select coalesce(sum(delta), 0)::int from linear_job.jobtrace_credit_ledger
+    select (select balance from jobs.jobtrace_apply_credits where profile_id=$1::uuid),
+           (select coalesce(sum(delta), 0)::int from jobs.jobtrace_credit_ledger
              where profile_id=$1::uuid and reason='monthly_grant' and ref_id=$2),
-           (select count(*)::int from linear_job.jobtrace_credit_ledger
+           (select count(*)::int from jobs.jobtrace_credit_ledger
              where profile_id=$1::uuid and reason='monthly_grant' and ref_id=$2)`,
 		profileID, freeRef).Scan(&balance, &sum, &rows); err != nil {
 		t.Fatal(err)
@@ -530,14 +529,14 @@ func assertEmailApplyDatabaseState(
 	t.Helper()
 	var status string
 	if err := db.Pool().QueryRow(ctx, `
-    select status from linear_job.jobtrace_applications where id=$1::uuid`, applicationID).Scan(&status); err != nil {
+    select status from jobs.jobtrace_applications where id=$1::uuid`, applicationID).Scan(&status); err != nil {
 		t.Fatal(err)
 	}
 	var balance, ledger, operations int
 	if err := db.Pool().QueryRow(ctx, `
-    select coalesce((select balance from linear_job.jobtrace_apply_credits where profile_id=$1::uuid), 0),
-           (select count(*)::int from linear_job.jobtrace_credit_ledger where profile_id=$1::uuid),
-           (select count(*)::int from linear_job.jobtrace_email_apply_operations where application_id=$2::uuid)`,
+    select coalesce((select balance from jobs.jobtrace_apply_credits where profile_id=$1::uuid), 0),
+           (select count(*)::int from jobs.jobtrace_credit_ledger where profile_id=$1::uuid),
+           (select count(*)::int from jobs.jobtrace_email_apply_operations where application_id=$2::uuid)`,
 		profileID, applicationID).Scan(&balance, &ledger, &operations); err != nil {
 		t.Fatal(err)
 	}

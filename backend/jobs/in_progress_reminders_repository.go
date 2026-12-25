@@ -17,7 +17,7 @@ func (r *Repository) ClaimStaleInProgressApplications(ctx context.Context, now t
 	rows, err := r.db.Pool().Query(ctx, `
 with due as (
   select id, in_progress_reminded_at, in_progress_reminder_count
-  from linear_job.jobtrace_applications
+  from jobs.jobtrace_applications
   where status = 'in_progress'
     and updated_at <= $2
     and (snoozed_until is null or snoozed_until <= $1)
@@ -27,7 +27,7 @@ with due as (
   limit $5
   for update skip locked
 ), updated as (
-  update linear_job.jobtrace_applications a
+  update jobs.jobtrace_applications a
   set in_progress_reminded_at = $1,
       in_progress_reminder_count = a.in_progress_reminder_count + 1
   from due
@@ -74,7 +74,7 @@ order by profile_id, updated_at asc, id`, now, staleBefore, cooldownBefore, maxC
 func (r *Repository) ReleaseInProgressReminderClaim(ctx context.Context, _ []string, prev []inProgressReminderRow) error {
 	for _, row := range prev {
 		if _, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set in_progress_reminded_at = $2,
     in_progress_reminder_count = $3
 where id = $1::uuid and profile_id = $4::uuid and status = 'in_progress'`,

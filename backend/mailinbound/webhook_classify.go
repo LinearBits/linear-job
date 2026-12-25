@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
-	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/textutil"
+	"github.com/LinearBits/linear-job/internal/applymail"
+	"github.com/LinearBits/linear-job/internal/jobai"
 )
 
 // classify labels one inbound mail, returning "" when it cannot. Every failure

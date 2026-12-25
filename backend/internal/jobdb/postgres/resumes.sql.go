@@ -12,7 +12,7 @@ import (
 )
 
 const beginResumeProcessing = `-- name: BeginResumeProcessing :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   parse_status = 'processing',
   parse_error = '',
@@ -38,7 +38,7 @@ func (q *Queries) BeginResumeProcessing(ctx context.Context, arg BeginResumeProc
 }
 
 const completeResumeProcessing = `-- name: CompleteResumeProcessing :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   raw_text = $1,
   mapping = $2,
@@ -88,7 +88,7 @@ func (q *Queries) CompleteResumeProcessing(ctx context.Context, arg CompleteResu
 
 const countResumesForOwner = `-- name: CountResumesForOwner :one
 select count(*)::int
-from linear_job.resumes
+from jobs.resumes
 where owner_profile_id = $1::uuid
   and deleted_at is null
 `
@@ -102,7 +102,7 @@ func (q *Queries) CountResumesForOwner(ctx context.Context, ownerProfileID pgtyp
 }
 
 const createResume = `-- name: CreateResume :one
-insert into linear_job.resumes (
+insert into jobs.resumes (
   owner_profile_id,
   title,
   original_filename,
@@ -243,7 +243,7 @@ func (q *Queries) CreateResume(ctx context.Context, arg CreateResumeParams) (Cre
 }
 
 const createResumeSnapshot = `-- name: CreateResumeSnapshot :one
-insert into linear_job.resume_snapshots (
+insert into jobs.resume_snapshots (
   resume_id,
   owner_profile_id,
   title,
@@ -321,7 +321,7 @@ func (q *Queries) CreateResumeSnapshot(ctx context.Context, arg CreateResumeSnap
 }
 
 const createResumeVariant = `-- name: CreateResumeVariant :one
-insert into linear_job.resume_variants (
+insert into jobs.resume_variants (
   resume_id,
   owner_profile_id,
   label,
@@ -483,7 +483,7 @@ func (q *Queries) CreateResumeVariant(ctx context.Context, arg CreateResumeVaria
 }
 
 const deleteResumeChunks = `-- name: DeleteResumeChunks :exec
-delete from linear_job.resume_chunks
+delete from jobs.resume_chunks
 where resume_id = $1::uuid
 `
 
@@ -493,7 +493,7 @@ func (q *Queries) DeleteResumeChunks(ctx context.Context, resumeID pgtype.UUID) 
 }
 
 const deleteResumeSnapshot = `-- name: DeleteResumeSnapshot :execrows
-delete from linear_job.resume_snapshots
+delete from jobs.resume_snapshots
 where id = $1::uuid
   and resume_id = $2::uuid
   and owner_profile_id = $3::uuid
@@ -514,7 +514,7 @@ func (q *Queries) DeleteResumeSnapshot(ctx context.Context, arg DeleteResumeSnap
 }
 
 const deleteResumeVariant = `-- name: DeleteResumeVariant :execrows
-delete from linear_job.resume_variants
+delete from jobs.resume_variants
 where id = $1::uuid and owner_profile_id = $2::uuid
 `
 
@@ -542,7 +542,7 @@ select
   note,
   mapping,
   created_at
-from linear_job.resume_snapshots
+from jobs.resume_snapshots
 where resume_id = $1::uuid and owner_profile_id = $2::uuid
 order by created_at desc
 limit 1
@@ -603,15 +603,15 @@ select
   r.mapping_version,
   r.parsed_at,
   r.parse_proposal,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   r.created_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.id = $1::uuid
   and r.deleted_at is null
 `
@@ -688,15 +688,15 @@ select
   r.mapping_version,
   r.parsed_at,
   r.parse_proposal,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   r.created_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.id = $1::uuid
   and r.owner_profile_id = $2::uuid
   and r.deleted_at is null
@@ -762,7 +762,7 @@ func (q *Queries) GetResumeByIDForOwner(ctx context.Context, arg GetResumeByIDFo
 
 const getResumeFileForOwner = `-- name: GetResumeFileForOwner :one
 select original_filename, content_type, file_bytes, file_size_bytes
-from linear_job.resumes
+from jobs.resumes
 where id = $1::uuid
   and owner_profile_id = $2::uuid
   and deleted_at is null
@@ -796,8 +796,8 @@ func (q *Queries) GetResumeFileForOwner(ctx context.Context, arg GetResumeFileFo
 
 const getResumeFileForVariant = `-- name: GetResumeFileForVariant :one
 select r.id::text as resume_id
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.id = $1::uuid
   and v.owner_profile_id = $2::uuid
   and r.owner_profile_id = $2::uuid
@@ -837,8 +837,8 @@ select
   r.content_type,
   r.raw_text,
   r.mapping as base_mapping
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.id = $1::uuid
   and v.owner_profile_id = $2::uuid
   and r.deleted_at is null
@@ -900,7 +900,7 @@ func (q *Queries) GetResumeVariantForExport(ctx context.Context, arg GetResumeVa
 
 const latestResumeIDForOwner = `-- name: LatestResumeIDForOwner :one
 select r.id::text as id
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = $1::uuid
   and r.deleted_at is null
 order by r.created_at desc
@@ -921,7 +921,7 @@ select
   r.original_filename,
   r.deleted_at::timestamptz as deleted_at,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = $1::uuid
   and r.deleted_at is not null
   and r.deleted_at > $2::timestamptz
@@ -978,7 +978,7 @@ select
   r.original_filename,
   r.updated_at,
   r.owner_profile_id::text as owner_profile_id
-from linear_job.resumes r
+from jobs.resumes r
 where r.is_public = true
   and r.deleted_at is null
 order by r.updated_at desc
@@ -1024,7 +1024,7 @@ select
   content_hash,
   embedding,
   embedding_model
-from linear_job.resume_chunks
+from jobs.resume_chunks
 where resume_id = $1::uuid
 order by ordinal
 `
@@ -1066,7 +1066,7 @@ select
   note,
   mapping,
   created_at
-from linear_job.resume_snapshots
+from jobs.resume_snapshots
 where resume_id = $1::uuid and owner_profile_id = $2::uuid
 order by created_at desc
 limit 100
@@ -1136,15 +1136,15 @@ select
   -- Only the scalar, never the whole blob: a list of 200 résumés must not carry
   -- 200 copies of the full diagnostics document.
   coalesce((r.parse_diagnostics #>> '{diagnostics,confidence}')::float8, 0)::float8 as parse_confidence,
-  (select count(*)::int from linear_job.resume_chunks c where c.resume_id = r.id) as chunk_count,
+  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
   exists (
-    select 1 from linear_job.resume_chunks c
+    select 1 from jobs.resume_chunks c
     where c.resume_id = r.id
     having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
   ) as semantic_ready,
   (r.parse_proposal is not null)::boolean as has_parse_proposal,
   r.updated_at
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = $1::uuid
   and r.deleted_at is null
 order by r.created_at desc
@@ -1228,8 +1228,8 @@ select
   v.created_at,
   r.mapping as base_mapping,
   r.content_hash as current_base_content_hash
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.resume_id = $1::uuid
   and v.owner_profile_id = $2::uuid
   and r.deleted_at is null
@@ -1313,9 +1313,9 @@ func (q *Queries) ListResumeVariants(ctx context.Context, arg ListResumeVariants
 }
 
 const pruneAutoResumeSnapshots = `-- name: PruneAutoResumeSnapshots :exec
-delete from linear_job.resume_snapshots
+delete from jobs.resume_snapshots
 where id in (
-  select id from linear_job.resume_snapshots
+  select id from jobs.resume_snapshots
   where resume_id = $1::uuid
     and owner_profile_id = $2::uuid
     and kind <> 'manual'
@@ -1336,7 +1336,7 @@ func (q *Queries) PruneAutoResumeSnapshots(ctx context.Context, arg PruneAutoRes
 }
 
 const recoverStaleResumeProcessing = `-- name: RecoverStaleResumeProcessing :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   parse_status = 'needs_review',
   parse_error = 'Resume processing was interrupted. Retry from the resume editor.',
@@ -1357,7 +1357,7 @@ func (q *Queries) RecoverStaleResumeProcessing(ctx context.Context, staleBefore 
 }
 
 const restoreResume = `-- name: RestoreResume :execrows
-update linear_job.resumes
+update jobs.resumes
 set deleted_at = null
 where id = $1::uuid
   and owner_profile_id = $2::uuid
@@ -1383,8 +1383,8 @@ func (q *Queries) RestoreResume(ctx context.Context, arg RestoreResumeParams) (i
 
 const resumeVariantExistsForOwner = `-- name: ResumeVariantExistsForOwner :one
 select exists (
-  select 1 from linear_job.resume_variants v
-  join linear_job.resumes r on r.id = v.resume_id
+  select 1 from jobs.resume_variants v
+  join jobs.resumes r on r.id = v.resume_id
   where v.id = $1::uuid
     and v.owner_profile_id = $2::uuid
     and r.deleted_at is null
@@ -1404,7 +1404,7 @@ func (q *Queries) ResumeVariantExistsForOwner(ctx context.Context, arg ResumeVar
 }
 
 const softDeleteResume = `-- name: SoftDeleteResume :execrows
-update linear_job.resumes
+update jobs.resumes
 set deleted_at = now()
 where id = $1::uuid
   and owner_profile_id = $2::uuid
@@ -1428,7 +1428,7 @@ func (q *Queries) SoftDeleteResume(ctx context.Context, arg SoftDeleteResumePara
 }
 
 const updateResume = `-- name: UpdateResume :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   title = coalesce($1, title),
   mapping = coalesce($2, mapping),
@@ -1483,7 +1483,7 @@ func (q *Queries) UpdateResume(ctx context.Context, arg UpdateResumeParams) (int
 }
 
 const updateResumePresentation = `-- name: UpdateResumePresentation :execrows
-update linear_job.resumes
+update jobs.resumes
 set
   template_id = $1,
   presentation = $2,
@@ -1519,7 +1519,7 @@ func (q *Queries) UpdateResumePresentation(ctx context.Context, arg UpdateResume
 }
 
 const updateResumeSnapshotMeta = `-- name: UpdateResumeSnapshotMeta :one
-update linear_job.resume_snapshots
+update jobs.resume_snapshots
 set
   label = $1,
   kind = coalesce($2, kind),
@@ -1585,7 +1585,7 @@ func (q *Queries) UpdateResumeSnapshotMeta(ctx context.Context, arg UpdateResume
 }
 
 const updateResumeVariantTemplate = `-- name: UpdateResumeVariantTemplate :one
-update linear_job.resume_variants v
+update jobs.resume_variants v
 set
   template_id = $1,
   presentation = $2

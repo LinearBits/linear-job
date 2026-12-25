@@ -10,10 +10,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/LinearBits/linear-job/access"
-	"github.com/LinearBits/linear-job/internal/applymail"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/access"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 const (

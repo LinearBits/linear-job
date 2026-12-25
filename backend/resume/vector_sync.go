@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 const (

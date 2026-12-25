@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -20,15 +21,19 @@ func TestApplicationResumeSelectionPersistence(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`insert into public.profiles(id) values ($1),($2)`, owner, other)
-	defer func() { _, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1,$2)`, owner, other) }()
+	exec(`insert into identity.users(id) values ($1),($2)`, owner, other)
+	defer func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id in ($1,$2)`, owner, other)
+	}()
 	a, b, foreign, deleted := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	va, vb, vf, vd := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	for _, row := range [][3]string{{a, va, owner}, {b, vb, owner}, {foreign, vf, other}, {deleted, vd, owner}} {
-		exec(`insert into linear_job.resumes(id,owner_profile_id) values ($1,$2)`, row[0], row[2])
-		exec(`insert into linear_job.resume_variants(id,resume_id,owner_profile_id) values ($1,$2,$3)`, row[1], row[0], row[2])
+		exec(`insert into jobs.resumes(id,owner_profile_id) values ($1,$2)`, row[0], row[2])
+		exec(`insert into jobs.resume_variants(id,resume_id,owner_profile_id) values ($1,$2,$3)`, row[1], row[0], row[2])
 	}
-	exec(`update linear_job.resumes set deleted_at=now() where id=$1`, deleted)
+	exec(`update jobs.resumes set deleted_at=now() where id=$1`, deleted)
 	notes, stage := "Keep selection", "interviewing"
 	for _, tc := range []struct {
 		name          string
@@ -52,7 +57,7 @@ func TestApplicationResumeSelectionPersistence(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := uuid.NewString()
-			exec(`insert into linear_job.jobtrace_applications(id,profile_id,status,resume_id,resume_variant_id) values ($1,$2,'saved',$3,$4)`, id, owner, a, va)
+			exec(`insert into jobs.jobtrace_applications(id,profile_id,status,resume_id,resume_variant_id) values ($1,$2,'saved',$3,$4)`, id, owner, a, va)
 			_, err := repo.UpdateApplication(ctx, id, owner, tc.update)
 			if tc.reject {
 				if !errors.Is(err, errApplicationResumeSelection) {
@@ -62,7 +67,7 @@ func TestApplicationResumeSelectionPersistence(t *testing.T) {
 				t.Fatal(err)
 			}
 			var base, variant string
-			if err := db.Pool().QueryRow(ctx, `select coalesce(resume_id::text,''),coalesce(resume_variant_id::text,'') from linear_job.jobtrace_applications where id=$1`, id).Scan(&base, &variant); err != nil {
+			if err := db.Pool().QueryRow(ctx, `select coalesce(resume_id::text,''),coalesce(resume_variant_id::text,'') from jobs.jobtrace_applications where id=$1`, id).Scan(&base, &variant); err != nil {
 				t.Fatal(err)
 			}
 			if base != tc.base || variant != tc.variant {

@@ -63,12 +63,12 @@ func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, or
 	defer tx.Rollback(ctx)
 	for _, pref := range defaults {
 		if _, err := tx.Exec(ctx, `
-			insert into linear_job.notification_preferences(
+			insert into jobs.notification_preferences(
 			  profile_id, organization_id, workspace, event, channel, cadence, enabled
 			)
 			select $1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6, $7
 			where not exists (
-			  select 1 from linear_job.notification_preferences
+			  select 1 from jobs.notification_preferences
 			  where profile_id=$1::uuid
 			    and organization_id is not distinct from nullif($2, '')::uuid
 			    and workspace=$3 and event=$4 and channel=$5
@@ -91,7 +91,7 @@ func (r *Repository) ListPreferences(ctx context.Context, profileID, organizatio
 		  workspace, event, channel, cadence, enabled, timezone,
 		  case when quiet_hours_start is null then null else to_char(quiet_hours_start, 'HH24:MI') end,
 		  case when quiet_hours_end is null then null else to_char(quiet_hours_end, 'HH24:MI') end
-		from linear_job.notification_preferences
+		from jobs.notification_preferences
 		where profile_id=$1::uuid
 		  and organization_id is not distinct from nullif($2, '')::uuid
 		  and workspace=$3
@@ -129,7 +129,7 @@ func (r *Repository) PutPreferences(ctx context.Context, profileID, organization
 	defer tx.Rollback(ctx)
 	for _, pref := range preferences {
 		tag, err := tx.Exec(ctx, `
-			update linear_job.notification_preferences
+			update jobs.notification_preferences
 			set cadence=$6, enabled=$7, timezone=$8,
 			  quiet_hours_start=nullif($9, '')::time,
 			  quiet_hours_end=nullif($10, '')::time,
@@ -145,7 +145,7 @@ func (r *Repository) PutPreferences(ctx context.Context, profileID, organization
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `
-				insert into linear_job.notification_preferences(
+				insert into jobs.notification_preferences(
 				  profile_id, organization_id, workspace, event, channel, cadence,
 				  enabled, timezone, quiet_hours_start, quiet_hours_end
 				) values (
@@ -182,11 +182,11 @@ func (r *Repository) NotificationReplayStart(ctx context.Context, profileID, org
 	err = r.db.Pool().QueryRow(ctx, `
 		select
 		  coalesce((
-		    select id from linear_job.jobtrace_notifications
+		    select id from jobs.jobtrace_notifications
 		    where profile_id=$1::uuid
 		    order by id desc offset $3 limit 1), 0),
 		  coalesce((
-		    select id from linear_job.employer_notifications
+		    select id from jobs.employer_notifications
 		    where profile_id=$1::uuid and organization_id=nullif($2, '')::uuid
 		    order by id desc offset $3 limit 1), 0)`,
 		profileID, organizationID, notificationPageSize).Scan(&candidateAfter, &employerAfter)
@@ -207,7 +207,7 @@ func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, orga
 	events := make([]NotificationEvent, 0)
 	rows, err := r.db.Pool().Query(ctx, `
 		select id, kind, title, body, created_at
-		from linear_job.jobtrace_notifications
+		from jobs.jobtrace_notifications
 		where profile_id=$1::uuid and id > $2
 		order by id limit $3`, profileID, candidateAfter, notificationPageSize)
 	if err != nil {
@@ -235,7 +235,7 @@ func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, orga
 	}
 	rows, err = r.db.Pool().Query(ctx, `
 		select id, organization_id::text, kind, title, body, created_at
-		from linear_job.employer_notifications
+		from jobs.employer_notifications
 		where profile_id=$1::uuid and organization_id=$2::uuid and id > $3
 		order by id limit $4`, profileID, organizationID, employerAfter, notificationPageSize)
 	if err != nil {

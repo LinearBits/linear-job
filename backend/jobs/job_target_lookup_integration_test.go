@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -21,16 +22,17 @@ func TestListJobTargetsAgreesWithGetJob(t *testing.T) {
 		}
 	}
 	owner, other, company := uuid.NewString(), uuid.NewString(), uuid.NewString()
-	exec(`insert into public.profiles(id) values ($1),($2)`, owner, other)
-	exec(`insert into linear_job.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1,'Target Co',$2,'greenhouse',$2)`, company, company)
+	exec(`insert into identity.users(id) values ($1),($2)`, owner, other)
+	exec(`insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1,'Target Co',$2,'greenhouse',$2)`, company, company)
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1`, company)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1,$2)`, owner, other)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id in ($1,$2)`, owner, other)
 	})
 	add := func(title, email string, hidden bool, canonical, ownedBy any) string {
 		t.Helper()
 		id := uuid.NewString()
-		exec(`insert into linear_job.jobtrace_jobs(id,company_id,external_id,title,apply_url,apply_email,hidden,canonical_job_id,owner_profile_id,posted_at,role_category)
+		exec(`insert into jobs.jobtrace_jobs(id,company_id,external_id,title,apply_url,apply_email,hidden,canonical_job_id,owner_profile_id,posted_at,role_category)
 values ($1,$2,$8,$3,'mailto:jobs@target.example',$4,$5,$6,$7,now()-interval '3 days','backend')`, id, company, title, email, hidden, canonical, ownedBy, id)
 		return id
 	}
@@ -91,23 +93,26 @@ func TestFollowUpCandidatesRankBeforeTheRowLimit(t *testing.T) {
 		}
 	}
 	owner, other := uuid.NewString(), uuid.NewString()
-	exec(`insert into public.profiles(id) values ($1),($2)`, owner, other)
-	t.Cleanup(func() { _, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1,$2)`, owner, other) })
-	exec(`insert into linear_job.jobtrace_applications(profile_id,status,job_title,pipeline_activity_at)
+	exec(`insert into identity.users(id) values ($1),($2)`, owner, other)
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id in ($1,$2)`, owner, other)
+	})
+	exec(`insert into jobs.jobtrace_applications(profile_id,status,job_title,pipeline_activity_at)
 select $1,'applied','filler '||n, now()-interval '30 days'+n*interval '1 minute' from generate_series(1,210) n`, owner)
 	add := func(title, status, priority string) string {
 		t.Helper()
 		id := uuid.NewString()
-		exec(`insert into linear_job.jobtrace_applications(id,profile_id,status,job_title,priority,pipeline_activity_at) values ($1,$2,$3,$4,$5,now())`, id, owner, status, title, priority)
+		exec(`insert into jobs.jobtrace_applications(id,profile_id,status,job_title,priority,pipeline_activity_at) values ($1,$2,$3,$4,$5,now())`, id, owner, status, title, priority)
 		return id
 	}
 	reminder := add("reminder due", "applied", "medium")
 	add("offer", "offer", "medium")
 	add("high priority", "applied", "high")
 	snoozed := add("snoozed", "offer", "high")
-	exec(`update linear_job.jobtrace_applications set snoozed_until=now()+interval '1 day' where id=$1`, snoozed)
+	exec(`update jobs.jobtrace_applications set snoozed_until=now()+interval '1 day' where id=$1`, snoozed)
 	add("rejected", "rejected", "high")
-	exec(`insert into linear_job.jobtrace_application_events(application_id,profile_id,kind,note,due_at,completed_at) values
+	exec(`insert into jobs.jobtrace_application_events(application_id,profile_id,kind,note,due_at,completed_at) values
 ($1,$2,'reminder','call back',now()-interval '1 hour',null),
 ($1,$2,'reminder','later',now()+interval '9 days',null),
 ($1,$2,'reminder','done',now()-interval '9 days',now())`, reminder, owner)

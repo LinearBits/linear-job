@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"testing"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -24,8 +25,12 @@ func TestContactsPageQueryCoversEveryContactOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`insert into public.profiles(id) values ($1),($2)`, owner, other)
-	defer func() { _, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1,$2)`, owner, other) }()
+	exec(`insert into identity.users(id) values ($1),($2)`, owner, other)
+	defer func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id in ($1,$2)`, owner, other)
+	}()
 
 	const total = 23
 	ids := map[string]bool{}
@@ -33,11 +38,11 @@ func TestContactsPageQueryCoversEveryContactOnce(t *testing.T) {
 		id := uuid.NewString()
 		ids[id] = true
 		// Groups of five share one created_at, so only the id orders them.
-		exec(`insert into linear_job.jobtrace_contacts(id,profile_id,company_name,full_name,created_at)
+		exec(`insert into jobs.jobtrace_contacts(id,profile_id,company_name,full_name,created_at)
 values ($1,$2,$3,$4,timestamptz '2026-12-01 00:00:00+00' + make_interval(mins => $5))`,
 			id, owner, []string{"Acme", "Globex"}[i%2], fmt.Sprintf("Person %02d", i), i/5)
 	}
-	exec(`insert into linear_job.jobtrace_contacts(profile_id,full_name) values ($1,'Someone else')`, other)
+	exec(`insert into jobs.jobtrace_contacts(profile_id,full_name) values ($1,'Someone else')`, other)
 
 	seen := map[string]bool{}
 	for offset := 0; offset < total+5; offset += 5 {
@@ -66,9 +71,9 @@ values ($1,$2,$3,$4,timestamptz '2026-12-01 00:00:00+00' + make_interval(mins =>
 	}
 
 	appID := uuid.NewString()
-	exec(`insert into linear_job.jobtrace_applications(id,profile_id,status) values ($1,$2,'saved')`, appID, owner)
-	exec(`insert into linear_job.jobtrace_application_contacts(application_id,contact_id)
-select $1::uuid, id from linear_job.jobtrace_contacts where profile_id=$2 and company_name='Acme' order by full_name limit 3`, appID, owner)
+	exec(`insert into jobs.jobtrace_applications(id,profile_id,status) values ($1,$2,'saved')`, appID, owner)
+	exec(`insert into jobs.jobtrace_application_contacts(application_id,contact_id)
+select $1::uuid, id from jobs.jobtrace_contacts where profile_id=$2 and company_name='Acme' order by full_name limit 3`, appID, owner)
 	page, err := repo.ListContactsPage(ctx, owner, "", appID, 2, 0)
 	if err != nil || len(page) != 2 {
 		t.Fatalf("application page = %d rows, err = %v", len(page), err)

@@ -35,7 +35,7 @@ func (r *Repository) attachContactLeadFields(ctx context.Context, contacts []*Co
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select id::text, lead_status, next_follow_up_at, tags
-  from linear_job.jobtrace_contacts
+  from jobs.jobtrace_contacts
  where id = any($1::uuid[])`, ids)
 	if err != nil {
 		slog.Warn("jobs: contact lead fields lookup", "err", err)
@@ -86,7 +86,7 @@ func (r *Repository) saveContactLeadFields(ctx context.Context, id, profileID st
 		cleanTags = []string{}
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_contacts
+update jobs.jobtrace_contacts
    set lead_status       = coalesce($3::text, lead_status),
        next_follow_up_at = case when $4::bool then $5::timestamptz else next_follow_up_at end,
        tags              = case when $6::bool then $7::text[] else tags end,
@@ -115,7 +115,7 @@ func (r *Repository) markContactReachedOut(ctx context.Context, id, profileID st
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_contacts
+update jobs.jobtrace_contacts
    set lead_status       = case when lead_status in ('new', 'cold') then 'reached_out' else lead_status end,
        next_follow_up_at = case when $3::bool then $4::timestamptz else next_follow_up_at end,
        updated_at        = now()

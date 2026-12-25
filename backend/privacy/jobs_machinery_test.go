@@ -8,7 +8,7 @@ import (
 )
 
 func TestPrivateFollowUpsAreErasedAndStayOutOfAccountExports(t *testing.T) {
-	const table = "linear_job.private_follow_ups"
+	const table = "jobs.private_follow_ups"
 	if r := erasureRule(t, table, "profile_id"); r.Action != jobcontract.ErasureDelete || r.SQL != "" {
 		t.Errorf("private tracker erasure rule = %+v, want a plain delete", r)
 	}
@@ -24,7 +24,7 @@ func TestPrivateFollowUpsAreErasedAndStayOutOfAccountExports(t *testing.T) {
 }
 
 func TestJobReportsErasedByReporter(t *testing.T) {
-	if rule := erasureRule(t, "linear_job.jobtrace_job_reports", "profile_id"); rule.Action != jobcontract.ErasureDelete || rule.SQL != "" {
+	if rule := erasureRule(t, "jobs.jobtrace_job_reports", "profile_id"); rule.Action != jobcontract.ErasureDelete || rule.SQL != "" {
 		t.Errorf("job reports erasure = %+v, want a plain delete", rule)
 	}
 }
@@ -35,9 +35,9 @@ func TestJobReportsErasedByReporter(t *testing.T) {
 func TestJobsMachineryTablesAreErasedAndExempt(t *testing.T) {
 	plan := Plan()
 	for _, table := range []string{
-		"linear_job.jobtrace_extension_pairing_codes",
-		"linear_job.jobtrace_ai_apply_screenshot_objects",
-		"linear_job.jobtrace_fit_resume_activity",
+		"jobs.jobtrace_extension_pairing_codes",
+		"jobs.jobtrace_ai_apply_screenshot_objects",
+		"jobs.jobtrace_fit_resume_activity",
 	} {
 		if r := erasureRule(t, table, "profile_id"); r.Action != jobcontract.ErasureDelete || r.SQL != "" {
 			t.Errorf("%s erasure rule = %+v, want a plain delete", table, r)

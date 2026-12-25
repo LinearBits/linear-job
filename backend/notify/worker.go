@@ -8,12 +8,12 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/LinearBits/linear-job/access"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobmail"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/access"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobmail"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -249,7 +249,7 @@ func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, er
 	err = s.pool.QueryRow(ctx, `
 		with due as (
 		  select id
-		  from linear_job.notification_email_outbox
+		  from jobs.notification_email_outbox
 		  where delivered_at is null
 		    and dead_lettered_at is null
 		    and suppressed_at is null
@@ -259,7 +259,7 @@ func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, er
 		  for update skip locked
 		  limit 1
 		)
-		update linear_job.notification_email_outbox outbox
+		update jobs.notification_email_outbox outbox
 		set attempts=outbox.attempts+1,
 		  lease_token=$2,
 		  lease_expires_at=$3,
@@ -310,7 +310,7 @@ func (s *postgresStore) Reevaluate(
 		err = s.pool.QueryRow(ctx, `
 			select exists (
 			  select 1
-			  from linear_job.employer_memberships membership
+			  from jobs.employer_memberships membership
 			  where membership.organization_id=$1::uuid
 			    and membership.profile_id=$2::uuid
 			    and membership.status='active'
@@ -356,7 +356,7 @@ func (s *postgresStore) Defer(
 	nextAttempt time.Time,
 ) (bool, error) {
 	tag, err := s.pool.Exec(ctx, `
-		update linear_job.notification_email_outbox
+		update jobs.notification_email_outbox
 		set attempts=greatest(attempts-1, 0),
 		  next_attempt_at=$3,
 		  lease_token='',
@@ -378,7 +378,7 @@ func (s *postgresStore) Suppress(
 	var updated bool
 	err := s.pool.QueryRow(ctx, `
 		with changed as (
-		  update linear_job.notification_email_outbox
+		  update jobs.notification_email_outbox
 		  set suppressed_at=now(),
 		    lease_token='',
 		    lease_expires_at=null,
@@ -390,7 +390,7 @@ func (s *postgresStore) Suppress(
 		  returning employer_message_id
 		),
 		message_update as (
-		  update linear_job.employer_messages message
+		  update jobs.employer_messages message
 		  set delivery_status=$3
 		  from changed
 		  where message.id=changed.employer_message_id
@@ -410,7 +410,7 @@ func (s *postgresStore) MarkDelivered(
 	var updated bool
 	err := s.pool.QueryRow(ctx, `
 		with changed as (
-		  update linear_job.notification_email_outbox
+		  update jobs.notification_email_outbox
 		  set delivered_at=now(),
 		    provider_id=$3,
 		    lease_token='',
@@ -424,7 +424,7 @@ func (s *postgresStore) MarkDelivered(
 		  returning employer_message_id
 		),
 		message_update as (
-		  update linear_job.employer_messages message
+		  update jobs.employer_messages message
 		  set delivery_status='sent', provider_id=$3
 		  from changed
 		  where message.id=changed.employer_message_id
@@ -446,7 +446,7 @@ func (s *postgresStore) Reschedule(
 	var updated bool
 	err := s.pool.QueryRow(ctx, `
 		with changed as (
-		  update linear_job.notification_email_outbox
+		  update jobs.notification_email_outbox
 		  set next_attempt_at=case when $4 then next_attempt_at else $3 end,
 		    dead_lettered_at=case when $4 then now() else null end,
 		    lease_token='',
@@ -460,7 +460,7 @@ func (s *postgresStore) Reschedule(
 		  returning employer_message_id
 		),
 		message_update as (
-		  update linear_job.employer_messages message
+		  update jobs.employer_messages message
 		  set delivery_status=case when $4 then 'failed' else 'queued' end
 		  from changed
 		  where message.id=changed.employer_message_id

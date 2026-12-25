@@ -29,4 +29,6 @@ func TruncateDescription(s string) string { return textutil.TruncateRunes(s, Max
 
 // NormalizeDescription flattens HTML (or entity-escaped HTML) job descriptions
 // to plain text and truncates.
-func NormalizeDescription(s string) string { return textutil.NormalizePlainText(s, MaxDescriptionChars) }
+func NormalizeDescription(s string) string {
+	return textutil.NormalizePlainText(s, MaxDescriptionChars)
+}

@@ -36,13 +36,13 @@ func (r *Repository) AdjustCreditsWithAudit(
 	}
 	var current int
 	if err := tx.QueryRow(ctx, `
-select balance from linear_job.jobtrace_apply_credits where profile_id = $1::uuid for update`, pid).Scan(&current); err != nil {
+select balance from jobs.jobtrace_apply_credits where profile_id = $1::uuid for update`, pid).Scan(&current); err != nil {
 		return 0, false, err
 	}
 	var replay bool
 	if err := tx.QueryRow(ctx, `
 select exists (
-  select 1 from linear_job.jobtrace_credit_ledger where profile_id = $1::uuid and ref_id = $2
+  select 1 from jobs.jobtrace_credit_ledger where profile_id = $1::uuid and ref_id = $2
 )`, pid, refID).Scan(&replay); err != nil {
 		return 0, false, err
 	}
@@ -54,11 +54,11 @@ select exists (
 	}
 	next := current + delta
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_apply_credits set balance = $2, updated_at = now() where profile_id = $1::uuid`, pid, next); err != nil {
+update jobs.jobtrace_apply_credits set balance = $2, updated_at = now() where profile_id = $1::uuid`, pid, next); err != nil {
 		return 0, false, err
 	}
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id) values ($1::uuid, $2, $3, $4)`,
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id) values ($1::uuid, $2, $3, $4)`,
 		pid, delta, reason, refID); err != nil {
 		return 0, false, err
 	}

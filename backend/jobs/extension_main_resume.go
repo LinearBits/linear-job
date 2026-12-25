@@ -60,12 +60,12 @@ func (h *Handler) lookupExtensionResumeTitle(ctx context.Context, profileID, res
 		Title            string `json:"title"`
 		OriginalFilename string `json:"originalFilename"`
 		Variants         []struct {
-			ID          string `json:"id"`
-			Label       string `json:"label"`
-			Title       string `json:"title"`
-			TargetRole  string `json:"targetRole"`
-			JobCompany  string `json:"jobCompany"`
-			TargetComp  string `json:"targetCompany"`
+			ID         string `json:"id"`
+			Label      string `json:"label"`
+			Title      string `json:"title"`
+			TargetRole string `json:"targetRole"`
+			JobCompany string `json:"jobCompany"`
+			TargetComp string `json:"targetCompany"`
 		} `json:"variants"`
 	}
 	if err := json.Unmarshal(raw, &entries); err != nil {

@@ -25,7 +25,7 @@ func (r *Repository) attachPostedPay(ctx context.Context, jobs []*JobSummary) {
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select id::text, comp_min, comp_max, comp_unit, contract_type
-		from linear_job.jobtrace_jobs
+		from jobs.jobtrace_jobs
 		where id = any($1::uuid[])
 		  and (
 		    (coalesce(comp_unit, '') <> '' and (comp_min is not null or comp_max is not null))

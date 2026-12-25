@@ -17,8 +17,8 @@ func TestRLSBypass_ForbiddenInJobs(t *testing.T) {
 	backendRoot := filepath.Join("..", "..")
 	fset := token.NewFileSet()
 	forbidden := map[string]bool{
-		"BypassContext":                 true,
-		"ContextForOwnRoleRowsLookup":   true,
+		"BypassContext":               true,
+		"ContextForOwnRoleRowsLookup": true,
 	}
 
 	var violations []string

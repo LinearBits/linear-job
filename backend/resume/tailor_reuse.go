@@ -22,7 +22,7 @@ type customizeCacheLister interface {
 var _ customizeCacheLister = (*Repository)(nil)
 
 // cachedTailorEnvelope wraps a stored customize patch with lightweight
-// fingerprinting metadata inside linear_job.resume_ai_cache.response (JSONB),
+// fingerprinting metadata inside jobs.resume_ai_cache.response (JSONB),
 // requiring zero DB migrations while remaining backward-compatible with raw
 // legacy patch entries.
 type cachedTailorEnvelope struct {

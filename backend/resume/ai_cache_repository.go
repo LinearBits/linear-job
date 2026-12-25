@@ -25,7 +25,7 @@ func (r *Repository) GetResumeAICache(ctx context.Context, resumeID, ownerID, ca
 	err := r.db.Pool().QueryRow(ctx, `
 		/* resume-ai-cache-get */
 		select response
-		from linear_job.resume_ai_cache
+		from jobs.resume_ai_cache
 		where resume_id = $1 and owner_profile_id = $2 and cache_key = $3 and expires_at > now()
 	`, rid, uid, cacheKey).Scan(&response)
 	if database.IsNoRows(err) {
@@ -55,13 +55,13 @@ func (r *Repository) PutResumeAICache(ctx context.Context, entry ResumeAICacheEn
 	_, err := r.db.Pool().Exec(ctx, `
 		/* resume-ai-cache-put */
 		with pruned as (
-			delete from linear_job.resume_ai_cache
+			delete from jobs.resume_ai_cache
 			where resume_id = $1 and cache_key <> $3 and expires_at <= now()
 		)
-		insert into linear_job.resume_ai_cache
+		insert into jobs.resume_ai_cache
 			(resume_id, owner_profile_id, cache_key, operation, provider, model, response, created_at, expires_at)
 		select res.id, res.owner_profile_id, $3, $4, $5, $6, $7::jsonb, now(), now() + interval '14 days'
-		from linear_job.resumes res
+		from jobs.resumes res
 		where res.id = $1 and res.owner_profile_id = $2 and res.deleted_at is null
 		on conflict (resume_id, cache_key) do update set
 			owner_profile_id = excluded.owner_profile_id,

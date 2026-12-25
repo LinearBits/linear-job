@@ -13,6 +13,7 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -48,11 +49,12 @@ func TestPastedJobKitAndFollowUp(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name) values ($1::uuid, 'Ada King')`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name) values ($1::uuid, 'Ada King')`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	p := &profile.Profile{ID: profileID, DisplayName: "Ada King"}
 	repo := NewRepository(db)
@@ -66,7 +68,7 @@ func TestPastedJobKitAndFollowUp(t *testing.T) {
 		return rec
 	}
 	resumeID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into linear_job.resumes (id, owner_profile_id, title) values ($1::uuid, $2::uuid, 'Kit résumé')`, resumeID, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into jobs.resumes (id, owner_profile_id, title) values ($1::uuid, $2::uuid, 'Kit résumé')`, resumeID, profileID); err != nil {
 		t.Fatal(err)
 	}
 	posting := "Senior Backend Engineer at Globex\nLocation: Remote, US\n\nYou will build Go services and Postgres data pipelines for our payments platform. " +
@@ -128,7 +130,7 @@ func TestPastedJobKitAndFollowUp(t *testing.T) {
 	}
 
 	// Follow-up for an application already applied to, from its history.
-	if _, err := pool.Exec(ctx, `update linear_job.jobtrace_applications set status = 'applied', applied_at = now() - interval '9 days' where id = $1::uuid`, k.ApplicationID); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.jobtrace_applications set status = 'applied', applied_at = now() - interval '9 days' where id = $1::uuid`, k.ApplicationID); err != nil {
 		t.Fatal(err)
 	}
 	rec = call(http.MethodPost, "/api/jobs/applications/"+k.ApplicationID+"/follow-up-draft", `{"notes":"Keep it short."}`)
@@ -169,13 +171,14 @@ func kitMember(t *testing.T) (*http.ServeMux, *Repository, string, string) {
 	db := openJobsIntegrationDatabase(t)
 	t.Cleanup(db.Close)
 	profileID, resumeID := uuid.NewString(), uuid.NewString()
-	if _, err := db.Pool().Exec(t.Context(), `insert into public.profiles (id, display_name) values ($1::uuid, 'Ada King')`, profileID); err != nil {
+	if _, err := db.Pool().Exec(t.Context(), `insert into identity.users (id, display_name) values ($1::uuid, 'Ada King')`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	})
-	if _, err := db.Pool().Exec(t.Context(), `insert into linear_job.resumes (id, owner_profile_id, title) values ($1::uuid, $2::uuid, 'Kit résumé')`, resumeID, profileID); err != nil {
+	if _, err := db.Pool().Exec(t.Context(), `insert into jobs.resumes (id, owner_profile_id, title) values ($1::uuid, $2::uuid, 'Kit résumé')`, resumeID, profileID); err != nil {
 		t.Fatal(err)
 	}
 	p := proProfile()

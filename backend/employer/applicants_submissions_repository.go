@@ -18,8 +18,8 @@ func (r *Repository) GetApplyTarget(ctx context.Context, catalogJobID string) (A
 	err := r.db.Pool().QueryRow(ctx, `
 		select o.id::text, o.name, p.id::text, p.catalog_job_id::text, p.title,
 		  p.status, o.verification_status, p.screening_questions
-		from linear_job.employer_job_postings p
-		join linear_job.employer_organizations o on o.id=p.organization_id
+		from jobs.employer_job_postings p
+		join jobs.employer_organizations o on o.id=p.organization_id
 		where p.catalog_job_id=$1::uuid and p.application_route='internal'`,
 		catalogJobID).Scan(
 		&target.OrganizationID, &target.OrganizationName, &target.PostingID,
@@ -41,7 +41,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	err = tx.QueryRow(ctx, `
 		select organization_id::text, id::text, coalesce(catalog_job_id::text, ''),
 		  title, status, screening_questions, application_route, version
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where id=$1::uuid
 		  and organization_id=$2::uuid
 		  and catalog_job_id=$3::uuid
@@ -60,7 +60,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	}
 	err = tx.QueryRow(ctx, `
 		select name, verification_status
-		from linear_job.employer_organizations
+		from jobs.employer_organizations
 		where id=$1::uuid
 		for share`,
 		locked.OrganizationID,
@@ -95,7 +95,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		var usedPosting string
 		err = tx.QueryRow(ctx, `
 			select id::text, posting_id::text, submitted_at, updated_at
-			from linear_job.employer_application_submissions
+			from jobs.employer_application_submissions
 			where candidate_profile_id=$1::uuid and idempotency_key=$2`,
 			candidateID, input.IdempotencyKey,
 		).Scan(&replay.ID, &usedPosting, &replay.SubmittedAt, &replay.UpdatedAt)
@@ -115,7 +115,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	var existing CandidateSubmissionReceipt
 	err = tx.QueryRow(ctx, `
 		select id::text, submitted_at, updated_at
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where posting_id=$1::uuid and candidate_profile_id=$2::uuid`,
 		target.PostingID, candidateID,
 	).Scan(&existing.ID, &existing.SubmittedAt, &existing.UpdatedAt)
@@ -133,7 +133,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	var postedAt *time.Time
 	var firstSeenAt, lastSeenAt time.Time
 	if err := tx.QueryRow(ctx, `select status, posted_at, first_seen_at, last_seen_at
-		from linear_job.jobtrace_jobs where id=$1::uuid for share`, target.CatalogJobID).
+		from jobs.jobtrace_jobs where id=$1::uuid for share`, target.CatalogJobID).
 		Scan(&jobStatus, &postedAt, &firstSeenAt, &lastSeenAt); err != nil {
 		return ApplyResult{}, wrapNotFound(err)
 	}
@@ -148,8 +148,8 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		err = tx.QueryRow(ctx, `
 			select r.id::text, r.title, r.original_filename, r.content_type,
 			  r.file_bytes, v.mapping, r.parse_status
-			from linear_job.resume_variants v
-			join linear_job.resumes r on r.id=v.resume_id
+			from jobs.resume_variants v
+			join jobs.resumes r on r.id=v.resume_id
 			where v.id=$1::uuid and v.owner_profile_id=$2::uuid
 			  and r.deleted_at is null
 			  and ($3::text='' or r.id::text=$3::text)`,
@@ -158,7 +158,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	} else {
 		err = tx.QueryRow(ctx, `
 			select id::text, title, original_filename, content_type, file_bytes, mapping, parse_status
-			from linear_job.resumes
+			from jobs.resumes
 			where id=$1::uuid and owner_profile_id=$2::uuid and deleted_at is null`,
 			input.ResumeID, candidateID,
 		).Scan(&resumeID, &resumeTitle, &filename, &contentType, &resumeFile, &resumeSnapshot, &parseStatus)
@@ -203,7 +203,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		  'needsSponsorship', a.needs_sponsorship
 		)
 		from (select $1::uuid as profile_id) seed
-		left join linear_job.jobtrace_applicant_profile a on a.profile_id=seed.profile_id`,
+		left join jobs.jobtrace_applicant_profile a on a.profile_id=seed.profile_id`,
 		candidateID, lockedCandidate.DisplayName, lockedCandidate.Email,
 	).Scan(&contactSnapshot)
 	if err != nil {
@@ -220,7 +220,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 
 	var privateApplicationID string
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.jobtrace_applications(
+		insert into jobs.jobtrace_applications(
 		  profile_id, job_id, status, resume_id, resume_variant_id,
 		  job_title, job_company, applied_at, apply_method, kit_ready,
 		  answers_snapshot, updated_at
@@ -230,12 +230,12 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		)
 		on conflict (profile_id, job_id) do update set
 		  status=case
-		    when linear_job.jobtrace_applications.status in ('saved', 'rejected', 'withdrawn') then 'applied'
-		    else linear_job.jobtrace_applications.status
+		    when jobs.jobtrace_applications.status in ('saved', 'rejected', 'withdrawn') then 'applied'
+		    else jobs.jobtrace_applications.status
 		  end,
 		  resume_id=excluded.resume_id,
 		  resume_variant_id=excluded.resume_variant_id,
-		  applied_at=coalesce(linear_job.jobtrace_applications.applied_at, now()),
+		  applied_at=coalesce(jobs.jobtrace_applications.applied_at, now()),
 		  apply_method='internal',
 		  kit_ready=true,
 		  answers_snapshot=excluded.answers_snapshot,
@@ -250,7 +250,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 
 	var submission CandidateSubmissionReceipt
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_application_submissions(
+		insert into jobs.employer_application_submissions(
 		  organization_id, posting_id, catalog_job_id, candidate_profile_id,
 		  private_application_id, resume_id, resume_variant_id, resume_title,
 		  resume_filename, resume_content_type, resume_file, resume_snapshot,
@@ -274,7 +274,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	// so later edits to the posting never relabel them.
 	var submittedEventID int64
 	if err := tx.QueryRow(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, kind, to_stage, payload
 		) values (
 		  $1::uuid, $2::uuid, 'submitted', 'new',
@@ -285,7 +285,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		return ApplyResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.employer_message_threads(
+		insert into jobs.employer_message_threads(
 		  organization_id, submission_id, subject, candidate_email
 		) values ($1::uuid, $2::uuid, $3, $4)`,
 		target.OrganizationID, submission.ID, "Application: "+target.Title, candidateEmail); err != nil {
@@ -305,7 +305,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		return ApplyResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.jobtrace_notifications(
+		insert into jobs.jobtrace_notifications(
 		  profile_id, kind, title, body, job_id, application_id
 		) values ($1::uuid, 'applied', $2, $3, $4::uuid, $5::uuid)`,
 		candidateID, "Application sent", "Your application to "+target.OrganizationName+" was submitted.",
@@ -337,13 +337,13 @@ func (r *Repository) Analytics(ctx context.Context, organizationID string) (Anal
 	out := Analytics{StageCounts: map[string]int{}}
 	if err := r.db.Pool().QueryRow(ctx, `
 		select count(*) filter (where status='published')
-		from linear_job.employer_job_postings where organization_id=$1::uuid`,
+		from jobs.employer_job_postings where organization_id=$1::uuid`,
 		organizationID).Scan(&out.OpenJobs); err != nil {
 		return Analytics{}, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select stage, count(*)
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where organization_id=$1::uuid
 		group by stage`, organizationID)
 	if err != nil {
@@ -368,8 +368,8 @@ func (r *Repository) Analytics(ctx context.Context, organizationID string) (Anal
 	rows.Close()
 	if err := r.db.Pool().QueryRow(ctx, `
 		select count(*)
-		from linear_job.employer_application_submissions s
-		left join linear_job.employer_applicant_assignments a
+		from jobs.employer_application_submissions s
+		left join jobs.employer_applicant_assignments a
 		  on a.submission_id=s.id and a.organization_id=s.organization_id
 		where s.organization_id=$1::uuid
 		  and s.stage in ('new', 'screening', 'interview', 'offer')
@@ -389,7 +389,7 @@ func (r *Repository) ApplicantResumeSections(ctx context.Context, organizationID
 	var sections json.RawMessage
 	err := r.db.Pool().QueryRow(ctx, `
 		select resume_snapshot
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where id=$1::uuid and organization_id=$2::uuid`,
 		submissionID, organizationID).Scan(&sections)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && (len(sections) == 0 || string(sections) == "{}") {

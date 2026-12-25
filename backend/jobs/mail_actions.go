@@ -11,10 +11,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // MailLabels is the apply-inbox classifier's vocabulary, in display order.

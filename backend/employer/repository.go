@@ -99,8 +99,8 @@ func (r *Repository) ListOrganizations(ctx context.Context, profileID string) ([
 		  o.verification_method, o.created_by_profile_id::text, o.created_at, o.updated_at,
 		  m.id::text, coalesce(m.profile_id::text, ''), coalesce(m.invite_email, ''),
 		  m.role, m.status, m.invited_at, m.joined_at, m.updated_at
-		from linear_job.employer_memberships m
-		join linear_job.employer_organizations o on o.id=m.organization_id
+		from jobs.employer_memberships m
+		join jobs.employer_organizations o on o.id=m.organization_id
 		where m.profile_id=$1::uuid and m.status='active'
 		order by o.name, o.created_at`, profileID)
 	if err != nil {
@@ -147,8 +147,8 @@ func (r *Repository) GetAccess(ctx context.Context, organizationID, profileID st
 	var a Access
 	err := r.db.Pool().QueryRow(ctx, `
 		select o.id::text, m.profile_id::text, m.role, o.verification_status
-		from linear_job.employer_memberships m
-		join linear_job.employer_organizations o on o.id=m.organization_id
+		from jobs.employer_memberships m
+		join jobs.employer_organizations o on o.id=m.organization_id
 		where m.organization_id=$1::uuid and m.profile_id=$2::uuid and m.status='active'`,
 		organizationID, profileID,
 	).Scan(&a.OrganizationID, &a.ProfileID, &a.Role, &a.VerificationStatus)
@@ -161,7 +161,7 @@ func (r *Repository) GetAccess(ctx context.Context, organizationID, profileID st
 func (r *Repository) PendingClaimDomain(ctx context.Context, organizationID string) (string, error) {
 	var domain string
 	err := r.db.Pool().QueryRow(ctx, `
-		select domain from linear_job.employer_company_claims
+		select domain from jobs.employer_company_claims
 		where organization_id=$1::uuid and status='pending' and expires_at > now()
 		order by created_at desc limit 1`, organizationID).Scan(&domain)
 	return domain, wrapNotFound(err)
@@ -187,7 +187,7 @@ func (r *Repository) CreateOrganization(ctx context.Context, profileID, name, sl
 
 	var o Organization
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_organizations(
+		insert into jobs.employer_organizations(
 		  name, slug, website_url, created_by_profile_id
 		) values ($1, $2, $3, $4::uuid)
 		returning id::text, name, slug, website_url, claimed_domain,
@@ -208,7 +208,7 @@ func (r *Repository) CreateOrganization(ctx context.Context, profileID, name, sl
 	o.Membership.Role = RoleOwner
 	o.Membership.Status = "active"
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_memberships(
+		insert into jobs.employer_memberships(
 		  organization_id, profile_id, role, status, invited_by_profile_id, joined_at
 		) values ($1::uuid, $2::uuid, 'owner', 'active', $2::uuid, now())
 		returning id::text, invited_at, joined_at, updated_at`,
@@ -234,7 +234,7 @@ func (r *Repository) UpdateOrganization(ctx context.Context, organizationID, act
 	defer tx.Rollback(ctx)
 	var o Organization
 	err = tx.QueryRow(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set name=coalesce($2, name), website_url=coalesce($3, website_url), updated_at=now()
 		where id=$1::uuid
 		returning id::text, coalesce(catalog_company_id::text, ''), name, slug,
@@ -255,7 +255,7 @@ func (r *Repository) UpdateOrganization(ctx context.Context, organizationID, act
 	o.Verified = isVerifiedStatus(o.VerificationStatus)
 	if o.CatalogCompanyID != "" {
 		if _, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_companies
+			update jobs.jobtrace_companies
 			set name=$2
 			where id=$1::uuid`,
 			o.CatalogCompanyID, o.Name,
@@ -279,7 +279,7 @@ func (r *Repository) CreateClaim(ctx context.Context, organizationID, profileID,
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_company_claims
+		update jobs.employer_company_claims
 		set status='expired', updated_at=now()
 		where organization_id=$1::uuid and status in ('pending', 'manual_pending')`,
 		organizationID); err != nil {
@@ -294,7 +294,7 @@ func (r *Repository) CreateClaim(ctx context.Context, organizationID, profileID,
 	}
 	var claimID string
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_company_claims(
+		insert into jobs.employer_company_claims(
 		  organization_id, claimant_profile_id, domain, verification_token_hash, status, expires_at
 		) values ($1::uuid, $2::uuid, $3, $4, 'pending', $5)
 		returning id::text`,
@@ -304,7 +304,7 @@ func (r *Repository) CreateClaim(ctx context.Context, organizationID, profileID,
 		return "", err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set claimed_domain=$2, verification_status='pending',
 		    verification_method='dns', updated_at=now()
 		where id=$1::uuid`, organizationID, domain); err != nil {
@@ -336,7 +336,7 @@ func refuseVerifiedDomainTx(ctx context.Context, tx pgx.Tx, organizationID, doma
 	var status, claimed string
 	err := tx.QueryRow(ctx, `
 		select verification_status, claimed_domain
-		from linear_job.employer_organizations
+		from jobs.employer_organizations
 		where id=$1::uuid
 		for update`, organizationID).Scan(&status, &claimed)
 	if err != nil {
@@ -357,7 +357,7 @@ func (r *Repository) VerifyClaim(ctx context.Context, organizationID, profileID 
 	defer tx.Rollback(ctx)
 	var claimID string
 	err = tx.QueryRow(ctx, `
-		update linear_job.employer_company_claims
+		update jobs.employer_company_claims
 		set status='verified', verified_at=now(), updated_at=now()
 		where organization_id=$1::uuid and status='pending'
 		  and expires_at > now() and verification_token_hash=$2
@@ -373,7 +373,7 @@ func (r *Repository) VerifyClaim(ctx context.Context, organizationID, profileID 
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set verification_status='verified', verification_method='dns', updated_at=now()
 		where id=$1::uuid`, organizationID); err != nil {
 		return err
@@ -394,7 +394,7 @@ func (r *Repository) RequestManualVerification(ctx context.Context, organization
 	}
 	defer tx.Rollback(ctx)
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_company_claims
+		update jobs.employer_company_claims
 		set status='expired', updated_at=now()
 		where organization_id=$1::uuid and status in ('pending', 'manual_pending')`,
 		organizationID); err != nil {
@@ -409,7 +409,7 @@ func (r *Repository) RequestManualVerification(ctx context.Context, organization
 	}
 	var claimID string
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_company_claims(
+		insert into jobs.employer_company_claims(
 		  organization_id, claimant_profile_id, domain, status
 		) values ($1::uuid, $2::uuid, $3, 'manual_pending')
 		returning id::text`, organizationID, profileID, domain).Scan(&claimID)
@@ -417,7 +417,7 @@ func (r *Repository) RequestManualVerification(ctx context.Context, organization
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set claimed_domain=$2, verification_status='manual_pending',
 		    verification_method='manual', updated_at=now()
 		where id=$1::uuid`, organizationID, domain); err != nil {
@@ -447,12 +447,12 @@ func (r *Repository) ApproveManualVerification(ctx context.Context, organization
 	}
 	var claimID string
 	err = tx.QueryRow(ctx, `
-		update linear_job.employer_company_claims
+		update jobs.employer_company_claims
 		set status=$2, reviewed_by_profile_id=$3::uuid,
 		    verified_at=case when $2='manual_verified' then now() else null end,
 		    updated_at=now()
 		where id=(
-		  select id from linear_job.employer_company_claims
+		  select id from jobs.employer_company_claims
 		  where organization_id=$1::uuid and status='manual_pending'
 		  order by created_at desc limit 1
 		)
@@ -468,7 +468,7 @@ func (r *Repository) ApproveManualVerification(ctx context.Context, organization
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set verification_status=$2, verification_method='manual', updated_at=now()
 		where id=$1::uuid`, organizationID, orgStatus); err != nil {
 		return err

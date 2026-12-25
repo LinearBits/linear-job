@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestMailInboxFlags(t *testing.T) {
@@ -21,13 +22,14 @@ func TestMailInboxFlags(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
 		for _, id := range []string{profileID, otherID} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_ = jobdb.CleanProfileJobsData(context.Background(), pool, id)
+			_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)
@@ -40,7 +42,7 @@ func TestMailInboxFlags(t *testing.T) {
 	newApp := func(owner, company string) string {
 		t.Helper()
 		var id string
-		if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+		if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, owner, company).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -108,10 +110,10 @@ values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, owner, company
 		t.Fatalf("link = %v %v", ok, err)
 	}
 	// Spread the threads out in time so ordering is checkable.
-	exec(`update linear_job.jobtrace_email_threads set last_message_at = now() - interval '4 hours' where id = $1::uuid`, interviewID)
-	exec(`update linear_job.jobtrace_email_threads set last_message_at = now() - interval '3 hours' where id = $1::uuid`, rejectionID)
-	exec(`update linear_job.jobtrace_email_threads set last_message_at = now() - interval '2 hours' where id = $1::uuid`, sentOnly.ID)
-	exec(`update linear_job.jobtrace_email_threads set last_message_at = now() - interval '1 hours' where id = $1::uuid`, repliedID)
+	exec(`update jobs.jobtrace_email_threads set last_message_at = now() - interval '4 hours' where id = $1::uuid`, interviewID)
+	exec(`update jobs.jobtrace_email_threads set last_message_at = now() - interval '3 hours' where id = $1::uuid`, rejectionID)
+	exec(`update jobs.jobtrace_email_threads set last_message_at = now() - interval '2 hours' where id = $1::uuid`, sentOnly.ID)
+	exec(`update jobs.jobtrace_email_threads set last_message_at = now() - interval '1 hours' where id = $1::uuid`, repliedID)
 
 	inbox := list(MailThreadFilter{})
 	same("inbox", ids(inbox), repliedID, sentOnly.ID, rejectionID, interviewID)
@@ -163,7 +165,7 @@ values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, owner, company
 	if unread, _ := repo.CountEmailUnread(ctx, profileID); unread != 1 {
 		t.Fatalf("unread badge while snoozed/archived = %d, want 1", unread)
 	}
-	exec(`update linear_job.jobtrace_email_threads set snoozed_until = now() - interval '1 minute' where id = $1::uuid`, rejectionID)
+	exec(`update jobs.jobtrace_email_threads set snoozed_until = now() - interval '1 minute' where id = $1::uuid`, rejectionID)
 	woken := list(MailThreadFilter{})
 	same("inbox after wake", ids(woken), rejectionID, repliedID, sentOnly.ID)
 	if woken[0].SnoozedUntil != nil {
@@ -332,8 +334,8 @@ values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, owner, company
 		t.Fatalf("purge = %v %v", ok, err)
 	}
 	var left int
-	if err := pool.QueryRow(ctx, `select (select count(*) from linear_job.jobtrace_email_messages where thread_id = $1::uuid)
-  + (select count(*) from linear_job.jobtrace_interview_events where thread_id = $1::uuid)`, interviewID).Scan(&left); err != nil || left != 0 {
+	if err := pool.QueryRow(ctx, `select (select count(*) from jobs.jobtrace_email_messages where thread_id = $1::uuid)
+  + (select count(*) from jobs.jobtrace_interview_events where thread_id = $1::uuid)`, interviewID).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("purge left %d rows (%v)", left, err)
 	}
 
@@ -418,17 +420,18 @@ func TestAppendEmailMessageAnchors(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	repo := NewRepository(db)
 	newApp := func(company string) string {
 		t.Helper()
 		var id string
-		if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+		if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, profileID, company).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -477,14 +480,15 @@ values ($1::uuid, 'applied', 'Engineer', $2) returning id::text`, profileID, com
 	}
 	// Another profile's application is not linked.
 	otherID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, otherID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, otherID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, otherID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, otherID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, otherID)
 	}()
 	var foreignApp string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', 'X') returning id::text`, otherID).Scan(&foreignApp); err != nil {
 		t.Fatal(err)
 	}

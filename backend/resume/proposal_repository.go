@@ -37,7 +37,7 @@ func (r *Repository) ProposeResumeParse(
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	tag, err := tx.Exec(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set raw_text = $1,
        parse_status = $2,
        parse_error = $3,
@@ -97,7 +97,7 @@ func (r *Repository) AcceptResumeParseProposal(
 	var previousMapping []byte
 	err = tx.QueryRow(ctx, `
 select title, mapping
-  from linear_job.resumes
+  from jobs.resumes
  where id = $1::uuid
    and owner_profile_id = $2::uuid
    and deleted_at is null
@@ -113,7 +113,7 @@ select title, mapping
 		return nil, false, err
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set mapping = $1::jsonb,
        mapping_version = mapping_version + 1,
        parse_status = 'ready',
@@ -190,7 +190,7 @@ func (r *Repository) SettleResumeProcessing(ctx context.Context, id, ownerID, pa
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set parse_status = $1,
        parse_error = $2,
        updated_at = now()
@@ -214,7 +214,7 @@ func (r *Repository) DismissResumeParseProposal(ctx context.Context, id, ownerID
 		return nil, false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set parse_proposal = null,
        updated_at = now()
  where id = $1::uuid

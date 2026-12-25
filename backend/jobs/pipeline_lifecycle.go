@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
 // The tracker flags Applied and Interviewing rows quiet this long for a

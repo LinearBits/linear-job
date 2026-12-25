@@ -4,15 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"strings"
 	"time"
-	"github.com/google/uuid"
 )
 
 type extensionRowQueryer interface {
@@ -134,7 +134,7 @@ func (r *Repository) ListExtensionDevices(ctx context.Context, profileID string)
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+extensionDeviceColumns+`
-		from linear_job.jobtrace_extension_tokens
+		from jobs.jobtrace_extension_tokens
 		where profile_id = $1 and revoked_at is null and rotated_at is null and expires_at > now()
 		order by created_at desc
 	`, pid)
@@ -168,11 +168,11 @@ func (r *Repository) RevokeExtensionDevice(ctx context.Context, profileID, id st
 	var revoked bool
 	err = r.db.Pool().QueryRow(ctx, `
 		with revoked as (
-			update linear_job.jobtrace_extension_tokens
+			update jobs.jobtrace_extension_tokens
 			set revoked_at = now()
 			where profile_id = $2 and revoked_at is null and (
 				id = $1 or replaced_by = $1
-				or id = (select replaced_by from linear_job.jobtrace_extension_tokens where id = $1 and profile_id = $2)
+				or id = (select replaced_by from jobs.jobtrace_extension_tokens where id = $1 and profile_id = $2)
 			)
 			returning id
 		)
@@ -198,7 +198,7 @@ func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer
 	err := queryer.QueryRow(ctx, `
 		select id::text, profile_id::text, scopes,
 			(last_used_at is null or last_used_at < now() - interval '5 minutes')
-		from linear_job.jobtrace_extension_tokens
+		from jobs.jobtrace_extension_tokens
 		where token_hash = $1 and revoked_at is null and expires_at > now()
 	`, tokenHash).Scan(&tokenID, &profileID, &scopes, &shouldTouch)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -219,7 +219,7 @@ func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer
 			Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
 		}); ok {
 			_, _ = execer.Exec(ctx, `
-				update linear_job.jobtrace_extension_tokens
+				update jobs.jobtrace_extension_tokens
 				set last_used_at = now()
 				where id = $1::uuid
 				  and (last_used_at is null or last_used_at < now() - interval '5 minutes')`,
@@ -252,8 +252,8 @@ func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string,
 				when $2 <> '' and a.capture_payload->'seenOn' @> jsonb_build_array(jsonb_build_object('url', $2::text)) then 'seenOn'
 				else 'applyUrl'
 			end as matched_by
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_jobs j on j.id = a.job_id
 		where a.profile_id = $1
 		  and (
 			($7 <> '' and a.last_client_event_id = $7)
@@ -262,7 +262,7 @@ func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string,
 			or ($4 <> '' and $5 <> '' and $6 <> '' and a.ats_provider = $4 and a.ats_tenant = $5 and a.external_job_id = $6)
 			or ($2 <> '' and a.capture_payload->'seenOn' @> jsonb_build_array(jsonb_build_object('url', $2::text)))
 			or ($2 <> '' and a.capture_payload->>'applyUrl' = $2
-                and (select count(*) from linear_job.jobtrace_applications alias where alias.profile_id=$1 and alias.capture_payload->>'applyUrl'=$2)=1)
+                and (select count(*) from jobs.jobtrace_applications alias where alias.profile_id=$1 and alias.capture_payload->>'applyUrl'=$2)=1)
 			or ($3 <> '' and lower(trim(j.apply_url)) = lower(trim($3)))
 			or ($2 <> '' and lower(trim(j.apply_url)) = lower(trim($2)))
 		  )
@@ -295,8 +295,8 @@ func (r *Repository) findExtensionCaptureByApplyURL(ctx context.Context, profile
 	rows, err := r.db.Pool().Query(ctx, `
 		select a.id::text, a.source_url, a.canonical_url, a.ats_provider, a.ats_tenant,
 			a.external_job_id, a.detection_payload, j.apply_url
-		from linear_job.jobtrace_applications a
-		join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		join jobs.jobtrace_jobs j on j.id = a.job_id
 		where a.profile_id = $1
 		  and trim(j.apply_url) <> ''
 		  and (j.canonical_apply_url = $2 or j.canonical_apply_url = '')
@@ -370,7 +370,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 		}()
 	}
 	err = r.db.Pool().QueryRow(ctx, `
-		insert into linear_job.jobtrace_applications (
+		insert into jobs.jobtrace_applications (
 			id, profile_id, job_id, status, job_title, job_company, applied_at, in_progress_started_at, apply_method,
 			source_url, canonical_url, ats_provider, ats_tenant, external_job_id, capture_payload,
 			detection_payload, last_client_event_id
@@ -479,10 +479,10 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 	}
 	updated := *existing
 	err = queryer.QueryRow(ctx, `
-		update linear_job.jobtrace_applications
+		update jobs.jobtrace_applications
 		set source_url = coalesce(nullif($3, ''), source_url),
 			canonical_url = case when canonical_url = '' and not exists (
-				select 1 from linear_job.jobtrace_applications other
+				select 1 from jobs.jobtrace_applications other
 				where other.profile_id = $2 and other.canonical_url = $4 and other.id <> $1
 			) then $4 else canonical_url end,
 			ats_provider = case when held.taken then ats_provider else $5 end,
@@ -517,7 +517,7 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 			detection_payload = `+extensionDetectionMergeSQL("detection_payload", "$14::jsonb")+`,
 			updated_at = now()
 		from (select exists (
-			select 1 from linear_job.jobtrace_applications other
+			select 1 from jobs.jobtrace_applications other
 			where other.profile_id = $2 and other.id <> $1
 			  and $5 <> '' and $6 <> '' and $7 <> ''
 			  and other.ats_provider = $5 and other.ats_tenant = $6 and other.external_job_id = $7
@@ -562,7 +562,7 @@ func (r *Repository) ApplyExtensionCaptureEdits(ctx context.Context, profileID, 
 	err = tx.QueryRow(ctx, `
 		select ($3 <> '' and last_client_event_id = $3)
 			or coalesce(date_trunc('milliseconds', updated_at) > date_trunc('milliseconds', $4::timestamptz), false)
-		from linear_job.jobtrace_applications
+		from jobs.jobtrace_applications
 		where id = $1 and profile_id = $2
 		for update
 	`, uid, pid, clientEventID, observedUpdatedAt).Scan(&stale)

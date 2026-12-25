@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -24,11 +25,12 @@ func TestCreditsSnapshotAccountsForOpenRuns(t *testing.T) {
 	ctx := context.Background()
 	repo := NewRepository(db)
 	p := &profile.Profile{ID: uuid.NewString(), PlanID: "free"}
-	if _, err := db.Pool().Exec(ctx, "insert into public.profiles(id) values($1)", p.ID); err != nil {
+	if _, err := db.Pool().Exec(ctx, "insert into identity.users(id) values($1)", p.ID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := db.Pool().Exec(ctx, "delete from public.profiles where id=$1", p.ID); err != nil {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), p.ID)
+		if _, err := db.Pool().Exec(ctx, "delete from identity.users where id=$1", p.ID); err != nil {
 			t.Error(err)
 		}
 	})
@@ -51,10 +53,10 @@ func TestCreditsSnapshotAccountsForOpenRuns(t *testing.T) {
 	var appID string
 	if err := db.Pool().QueryRow(ctx, `
 		with app as (
-		  insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company)
+		  insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company)
 		  values($1,'saved','Fixture role','Fixture company') returning id
 		)
-		insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key)
+		insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key)
 		select $1,id,'queued','https://jobs.example.test/role','generic','generic:jobs.example.test' from app
 		returning application_id::text`, p.ID).Scan(&appID); err != nil {
 		t.Fatal(err)
@@ -73,9 +75,9 @@ func TestCreditsSnapshotAccountsForOpenRuns(t *testing.T) {
 
 	if _, err := db.Pool().Exec(ctx, `
 with spent as (
-  update linear_job.jobtrace_apply_credits set balance = balance - 1 where profile_id = $1::uuid
+  update jobs.jobtrace_apply_credits set balance = balance - 1 where profile_id = $1::uuid
 )
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 values ($1::uuid, -1, 'assisted_apply', $2)`, p.ID, appID); err != nil {
 		t.Fatalf("debit one credit: %v", err)
 	}

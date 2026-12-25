@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // handleExtensionUploadResume delegates multipart résumé uploads from Job

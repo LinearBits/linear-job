@@ -16,8 +16,8 @@ select
   count(*)::int,
   count(*) filter (where status = 'interviewing')::int,
   count(*) filter (where status in ('offer', 'accepted'))::int,
-  (select count(*)::int from linear_job.resumes where owner_profile_id = $1 and deleted_at is null)
-from linear_job.jobtrace_applications
+  (select count(*)::int from jobs.resumes where owner_profile_id = $1 and deleted_at is null)
+from jobs.jobtrace_applications
 where profile_id = $1`, pid).Scan(&out.TrackedApplications, &out.Interviewing, &out.Offers, &out.Resumes)
 	return out, err
 }
@@ -26,9 +26,9 @@ where profile_id = $1`, pid).Scan(&out.TrackedApplications, &out.Interviewing, &
 // postings, and member pipeline applications (crawled catalog polling retired).
 const dashboardMetricsQuery = `
 select
-  (select count(*) from linear_job.employer_organizations)::int,
-  (select count(*) from linear_job.employer_job_postings where status = 'published')::int,
-  (select count(*) from linear_job.jobtrace_applications)::int`
+  (select count(*) from jobs.employer_organizations)::int,
+  (select count(*) from jobs.employer_job_postings where status = 'published')::int,
+  (select count(*) from jobs.jobtrace_applications)::int`
 
 func queryDashboardMetrics(ctx context.Context, db *database.DB) (jobcontract.DashboardMetrics, error) {
 	var out jobcontract.DashboardMetrics
@@ -42,7 +42,7 @@ func queryOwnsApplication(ctx context.Context, db *database.DB, id, owner pgtype
 	var owns bool
 	err := db.Pool().QueryRow(ctx, `
 select exists (
-  select 1 from linear_job.jobtrace_applications
+  select 1 from jobs.jobtrace_applications
   where id = $1::uuid and profile_id = $2::uuid
 )`, id, owner).Scan(&owns)
 	return owns, err
@@ -52,12 +52,12 @@ func queryOwnsJob(ctx context.Context, db *database.DB, id, owner pgtype.UUID) (
 	var owns bool
 	err := db.Pool().QueryRow(ctx, `
 select exists (
-  select 1 from linear_job.jobtrace_applications
+  select 1 from jobs.jobtrace_applications
   where job_id = $1::uuid and profile_id = $2::uuid
 ) or exists (
   select 1
-  from linear_job.employer_job_postings p
-  join linear_job.employer_memberships m on m.organization_id = p.organization_id
+  from jobs.employer_job_postings p
+  join jobs.employer_memberships m on m.organization_id = p.organization_id
   where p.catalog_job_id = $1::uuid and m.profile_id = $2::uuid and m.status = 'active'
 )`, id, owner).Scan(&owns)
 	return owns, err

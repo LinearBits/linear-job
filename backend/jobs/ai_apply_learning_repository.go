@@ -96,7 +96,7 @@ func (r *Repository) RecordRunAnswers(ctx context.Context, profileID, runID stri
 		// A changed answer clears an earlier review: the candidate checked the
 		// old value, not this one.
 		batch.Queue(`
-insert into linear_job.jobtrace_ai_apply_run_answers
+insert into jobs.jobtrace_ai_apply_run_answers
   (run_id, profile_id, question_norm, label, field_type, options, required, answer, source)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 on conflict (run_id, question_norm) do update set
@@ -123,7 +123,7 @@ func (r *Repository) ListRunAnswers(ctx context.Context, profileID, runID string
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select `+runAnswerColumns+`
-from linear_job.jobtrace_ai_apply_run_answers
+from jobs.jobtrace_ai_apply_run_answers
 where profile_id = $1 and run_id = $2
 order by id`, pid, rid)
 	if err != nil {
@@ -159,12 +159,12 @@ func (r *Repository) ReviewRunAnswers(ctx context.Context, profileID, runID, key
 	var tag interface{ RowsAffected() int64 }
 	if key == "" {
 		tag, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_run_answers
+update jobs.jobtrace_ai_apply_run_answers
 set review = $3, updated_at = now()
 where profile_id = $1 and run_id = $2 and source <> 'none' and review = ''`, pid, rid, review)
 	} else {
 		tag, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_run_answers
+update jobs.jobtrace_ai_apply_run_answers
 set review = $4, corrected_answer = $5, updated_at = now()
 where profile_id = $1 and run_id = $2 and question_norm = $3`, pid, rid, key, review, corrected)
 	}
@@ -218,7 +218,7 @@ func (r *Repository) RecordAnswerRequests(ctx context.Context, profileID, runID,
 		// The runner asks again on every form page; a repeat from the same run
 		// is not a new sighting.
 		batch.Queue(`
-insert into linear_job.jobtrace_answer_requests
+insert into jobs.jobtrace_answer_requests
   (profile_id, question_norm, label, field_type, options, last_run_id, last_job_title, last_company)
 values ($1, $2, $3, $4, $5, $6, $7, $8)
 on conflict (profile_id, question_norm) do update set
@@ -243,7 +243,7 @@ func (r *Repository) ListAnswerRequests(ctx context.Context, profileID string, l
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select question_norm, label, field_type, options, seen_count, last_job_title, last_company, last_seen_at
-from linear_job.jobtrace_answer_requests
+from jobs.jobtrace_answer_requests
 where profile_id = $1 and dismissed_at is null
   and trim(regexp_replace(lower(label), '[^a-z0-9]+', ' ', 'g')) <> all(coalesce($3::text[], '{}'::text[]))
 order by seen_count desc, last_seen_at desc, question_norm
@@ -273,7 +273,7 @@ func (r *Repository) DismissAnswerRequest(ctx context.Context, profileID, key st
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_answer_requests set dismissed_at = now()
+update jobs.jobtrace_answer_requests set dismissed_at = now()
 where profile_id = $1 and question_norm = $2 and dismissed_at is null`, pid, key)
 	if err != nil {
 		return false, err
@@ -290,10 +290,10 @@ func (r *Repository) ListRejectionPatterns(ctx context.Context, profileID string
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select p.kind, p.norm, p.label, p.source, p.muted, coalesce(h.n, 0)::int, p.updated_at
-from linear_job.jobtrace_rejection_patterns p
+from jobs.jobtrace_rejection_patterns p
 left join (
   select kind, norm, count(*) as n
-  from linear_job.jobtrace_rejection_hits
+  from jobs.jobtrace_rejection_hits
   where profile_id = $1
   group by kind, norm
 ) h on h.kind = p.kind and h.norm = p.norm
@@ -331,7 +331,7 @@ func (r *Repository) ReplaceRejectionHits(ctx context.Context, profileID, jobID 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `
-delete from linear_job.jobtrace_rejection_hits where profile_id = $1 and job_id = $2`, pid, jid); err != nil {
+delete from jobs.jobtrace_rejection_hits where profile_id = $1 and job_id = $2`, pid, jid); err != nil {
 		return err
 	}
 	// Pattern rows are locked in (kind, norm) order, so two declines teaching
@@ -345,14 +345,14 @@ delete from linear_job.jobtrace_rejection_hits where profile_id = $1 and job_id 
 	})
 	for _, hit := range hits {
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_rejection_patterns (profile_id, kind, norm, label)
+insert into jobs.jobtrace_rejection_patterns (profile_id, kind, norm, label)
 values ($1, $2, $3, $4)
 on conflict (profile_id, kind, norm) do update set updated_at = now()`,
 			pid, hit.Kind, hit.Norm, hit.Label); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_rejection_hits (profile_id, job_id, kind, norm)
+insert into jobs.jobtrace_rejection_hits (profile_id, job_id, kind, norm)
 values ($1, $2, $3, $4)
 on conflict do nothing`, pid, jid, hit.Kind, hit.Norm); err != nil {
 			return err
@@ -374,19 +374,19 @@ func (r *Repository) UpsertManualRejectionPattern(ctx context.Context, profileID
 	if err := r.db.Pool().QueryRow(ctx, `
 select count(*) filter (where source = 'manual')::int,
        coalesce(bool_or(kind = $2 and norm = $3), false)
-  from linear_job.jobtrace_rejection_patterns where profile_id = $1`, pid, kind, norm).Scan(&manual, &exists); err != nil {
+  from jobs.jobtrace_rejection_patterns where profile_id = $1`, pid, kind, norm).Scan(&manual, &exists); err != nil {
 		return RejectionPattern{}, err
 	}
 	if !exists && manual >= maxManualRejectionPatterns {
 		return RejectionPattern{}, errRejectionPatternLimit
 	}
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_rejection_patterns (profile_id, kind, norm, label, source)
+insert into jobs.jobtrace_rejection_patterns (profile_id, kind, norm, label, source)
 values ($1, $2, $3, $4, 'manual')
 on conflict (profile_id, kind, norm) do update set
   label = excluded.label, source = 'manual', muted = false, updated_at = now()
 returning label, source, muted, updated_at,
-  (select count(*)::int from linear_job.jobtrace_rejection_hits h
+  (select count(*)::int from jobs.jobtrace_rejection_hits h
    where h.profile_id = $1 and h.kind = $2 and h.norm = $3)`,
 		pid, kind, norm, label).Scan(&p.Label, &p.Source, &p.Muted, &p.UpdatedAt, &p.Rejected)
 	return p, err
@@ -406,7 +406,7 @@ func (r *Repository) RemoveRejectionPattern(ctx context.Context, profileID, kind
 	}
 	var source string
 	err = r.db.Pool().QueryRow(ctx, `
-select source from linear_job.jobtrace_rejection_patterns
+select source from jobs.jobtrace_rejection_patterns
 where profile_id = $1 and kind = $2 and norm = $3`, pid, kind, norm).Scan(&source)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -420,18 +420,18 @@ where profile_id = $1 and kind = $2 and norm = $3`, pid, kind, norm).Scan(&sourc
 		// learned keeps it off, as removing a learned rule does.
 		_, err = r.db.Pool().Exec(ctx, `
 with taught as (
-  select exists (select 1 from linear_job.jobtrace_rejection_hits
+  select exists (select 1 from jobs.jobtrace_rejection_hits
                   where profile_id = $1 and kind = $2 and norm = $3) as yes
 ), muted as (
-  update linear_job.jobtrace_rejection_patterns
+  update jobs.jobtrace_rejection_patterns
      set source = 'learned', muted = true, updated_at = now()
    where profile_id = $1 and kind = $2 and norm = $3 and (select yes from taught)
 )
-delete from linear_job.jobtrace_rejection_patterns
+delete from jobs.jobtrace_rejection_patterns
  where profile_id = $1 and kind = $2 and norm = $3 and not (select yes from taught)`, pid, kind, norm)
 	} else {
 		_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_rejection_patterns set muted = true, updated_at = now()
+update jobs.jobtrace_rejection_patterns set muted = true, updated_at = now()
 where profile_id = $1 and kind = $2 and norm = $3`, pid, kind, norm)
 	}
 	return err == nil, err
@@ -457,7 +457,7 @@ func (r *Repository) AttachCoverLetterIfMissing(ctx context.Context, profileID, 
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications set cover_letter_id = $3, updated_at = now()
+update jobs.jobtrace_applications set cover_letter_id = $3, updated_at = now()
 where id = $1 and profile_id = $2 and cover_letter_id is null and status = 'saved'`, aid, pid, cid)
 	return err
 }
@@ -475,7 +475,7 @@ func (r *Repository) AIApplyRanFor(ctx context.Context, profileID string, applic
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select distinct application_id::text
-  from linear_job.jobtrace_ai_apply_runs
+  from jobs.jobtrace_ai_apply_runs
  where profile_id = $1 and application_id = any($2::uuid[])`, pid, applicationIDs)
 	if err != nil {
 		return nil, err
@@ -492,11 +492,11 @@ select distinct application_id::text
 }
 
 const waitingForReview = `
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where a.profile_id = $1 and a.status = 'saved' and a.job_id is not null
   and a.created_at > $2
   and not exists (
-    select 1 from linear_job.jobtrace_ai_apply_runs r where r.application_id = a.id
+    select 1 from jobs.jobtrace_ai_apply_runs r where r.application_id = a.id
   )`
 
 // CountAIApplyWaitingForReview counts tracked jobs still waiting on the

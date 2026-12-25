@@ -1,7 +1,7 @@
 -- Canonical deduplication, source provenance, and 20-feature Jobs queries.
 
 -- name: UpsertJobSourceSighting :exec
-insert into linear_job.jobtrace_job_sources
+insert into jobs.jobtrace_job_sources
   (canonical_job_id, source_job_id, source, company_name, external_id, apply_url, first_seen_at, last_seen_at)
 values (
   sqlc.arg(canonical_job_id)::uuid,
@@ -21,11 +21,11 @@ on conflict (canonical_job_id, source_job_id) do update
 
 -- name: ResolveCanonicalJobID :one
 select coalesce(canonical_job_id, id)::text as canonical_id
-from linear_job.jobtrace_jobs
+from jobs.jobtrace_jobs
 where id = sqlc.arg(job_id)::uuid;
 
 -- name: InsertApplicationEvent :one
-insert into linear_job.jobtrace_application_events
+insert into jobs.jobtrace_application_events
   (application_id, profile_id, kind, from_status, to_status, note, due_at)
 values (
   sqlc.arg(application_id)::uuid,
@@ -40,13 +40,13 @@ returning id::text, application_id::text, profile_id::text, kind, from_status, t
 
 -- name: ListApplicationEvents :many
 select id::text, application_id::text, profile_id::text, kind, from_status, to_status, note, due_at, completed_at, created_at
-from linear_job.jobtrace_application_events
+from jobs.jobtrace_application_events
 where application_id = sqlc.arg(application_id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 order by created_at desc
 limit 100;
 
 -- name: CompleteApplicationReminder :execrows
-update linear_job.jobtrace_application_events
+update jobs.jobtrace_application_events
 set completed_at = now()
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid and kind = 'reminder'
   and completed_at is null;
@@ -62,8 +62,8 @@ select
   a.job_title,
   a.job_company,
   a.status as application_status
-from linear_job.jobtrace_application_events e
-join linear_job.jobtrace_applications a on a.id = e.application_id
+from jobs.jobtrace_application_events e
+join jobs.jobtrace_applications a on a.id = e.application_id
 where e.profile_id = sqlc.arg(profile_id)::uuid
   and e.kind = 'reminder'
   and e.completed_at is null
@@ -78,7 +78,7 @@ select
   a.status,
   a.updated_at,
   coalesce(a.pipeline_activity_at,a.applied_at,a.created_at) as stage_since
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where a.profile_id = sqlc.arg(profile_id)::uuid
   and a.status in ('applied', 'interviewing')
   and coalesce(a.pipeline_activity_at,a.applied_at,a.created_at) <= now() - make_interval(days => sqlc.arg(quiet_days)::int)
@@ -88,7 +88,7 @@ limit 50;
 -- Offers CRUD
 
 -- name: CreateJobOffer :one
-insert into linear_job.jobtrace_offers
+insert into jobs.jobtrace_offers
   (profile_id, application_id, company_name, role_title, currency, base_salary, annual_bonus_pct, sign_on_bonus, equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at)
 values (
   sqlc.arg(profile_id)::uuid, sqlc.narg(application_id)::uuid, sqlc.arg(company_name), sqlc.arg(role_title),
@@ -105,13 +105,13 @@ select
   id::text, profile_id::text, coalesce(application_id::text, '')::text as application_id,
   company_name, role_title, currency, base_salary, annual_bonus_pct::float8, sign_on_bonus,
   equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at, created_at, updated_at
-from linear_job.jobtrace_offers
+from jobs.jobtrace_offers
 where profile_id = sqlc.arg(profile_id)::uuid
 order by updated_at desc
 limit 500;
 
 -- name: UpdateJobOffer :one
-update linear_job.jobtrace_offers
+update jobs.jobtrace_offers
 set company_name = coalesce(sqlc.narg(company_name), company_name),
     role_title = coalesce(sqlc.narg(role_title), role_title),
     currency = coalesce(sqlc.narg(currency), currency),
@@ -133,13 +133,13 @@ returning id::text, profile_id::text, coalesce(application_id::text, '')::text a
   equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at, created_at, updated_at;
 
 -- name: DeleteJobOffer :execrows
-delete from linear_job.jobtrace_offers
+delete from jobs.jobtrace_offers
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
 
 -- Interview Prep Notes & Debriefs
 
 -- name: CreateInterviewPrepNote :one
-insert into linear_job.jobtrace_interview_prep_notes
+insert into jobs.jobtrace_interview_prep_notes
   (profile_id, application_id, round_name, round_type, scheduled_at, interviewers, questions_asked, notes, rating, outcome)
 values (
   sqlc.arg(profile_id)::uuid, sqlc.arg(application_id)::uuid, sqlc.arg(round_name), sqlc.arg(round_type),
@@ -152,14 +152,14 @@ returning id::text, profile_id::text, application_id::text, round_name, round_ty
 -- name: ListInterviewPrepNotes :many
 select id::text, profile_id::text, application_id::text, round_name, round_type, scheduled_at,
   interviewers, questions_asked, notes, rating, outcome, created_at, updated_at
-from linear_job.jobtrace_interview_prep_notes
+from jobs.jobtrace_interview_prep_notes
 where profile_id = sqlc.arg(profile_id)::uuid
   and (sqlc.narg(application_id)::uuid is null or application_id = sqlc.narg(application_id)::uuid)
 order by coalesce(scheduled_at, created_at) desc
 limit 500;
 
 -- name: UpdateInterviewPrepNote :one
-update linear_job.jobtrace_interview_prep_notes
+update jobs.jobtrace_interview_prep_notes
 set round_name = coalesce(sqlc.narg(round_name), round_name),
     round_type = coalesce(sqlc.narg(round_type), round_type),
     scheduled_at = coalesce(sqlc.narg(scheduled_at)::timestamptz, scheduled_at),
@@ -174,7 +174,7 @@ returning id::text, profile_id::text, application_id::text, round_name, round_ty
   interviewers, questions_asked, notes, rating, outcome, created_at, updated_at;
 
 -- name: DeleteInterviewPrepNote :execrows
-delete from linear_job.jobtrace_interview_prep_notes
+delete from jobs.jobtrace_interview_prep_notes
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
 
 -- Company Watchlist

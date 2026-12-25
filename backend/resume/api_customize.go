@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/jobai"
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/internal/jobai"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
@@ -315,14 +315,14 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 const maxCustomizeJobDescriptionRunes = 8000
 
 // tailorResumeWithRAG tailors resume through the multi-layer token-saving path:
-// 1. Deterministic JD distillation strips EEO/benefits boilerplate and extracts
-//    a canonical skill + requirement fingerprint.
-// 2. Exact canonical cache hit serves at 0 tokens even across whitespace/footer noise.
-// 3. Aggressive >=85% cross-job similarity auto-reuse serves an existing cached
-//    tailoring for the same base résumé revision at 0 tokens unless fresh=true.
-// 4. Resume-first provider prompt prefix caching (Anthropic cache_control,
-//    OpenAI prompt_cache_key, Gemini implicit prefix) + optional lean-delta
-//    scoping keeps repeated same-résumé tailorings dramatically cheaper.
+//  1. Deterministic JD distillation strips EEO/benefits boilerplate and extracts
+//     a canonical skill + requirement fingerprint.
+//  2. Exact canonical cache hit serves at 0 tokens even across whitespace/footer noise.
+//  3. Aggressive >=85% cross-job similarity auto-reuse serves an existing cached
+//     tailoring for the same base résumé revision at 0 tokens unless fresh=true.
+//  4. Resume-first provider prompt prefix caching (Anthropic cache_control,
+//     OpenAI prompt_cache_key, Gemini implicit prefix) + optional lean-delta
+//     scoping keeps repeated same-résumé tailorings dramatically cheaper.
 func (h *Handler) tailorResumeWithRAG(
 	ctx context.Context,
 	profileID string,

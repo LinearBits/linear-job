@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -11,10 +12,14 @@ const shareOwnerID = "30000000-0000-4000-8000-000000000406"
 
 func TestResumeShareLinkLifecycle(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, shareOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, shareOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, shareOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, email, display_name, is_anonymous)
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, 'share@example.test', 'Share', false)`, shareOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +49,7 @@ func TestResumeShareLinkLifecycle(t *testing.T) {
 	if err := repo.CountResumeShareView(ctx, on.Slug); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into public.learning_activity_days(profile_id,day,kind)
+	if _, err := pool.Exec(ctx, `insert into learn.learning_activity_days(profile_id,day,kind)
  select $1::uuid, current_date - n, kind from unnest(array[0,1,2,5]) n cross join unnest(array['run','recall']) kind`, shareOwnerID); err != nil {
 		t.Fatal(err)
 	}

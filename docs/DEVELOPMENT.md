@@ -153,6 +153,8 @@ When it is absent, the host uses the placeholders in
 
 ## Make targets
 
+For a pull request that changes the database schema, push the matching linear-bits branch first. The backend checks use the host branch with the same name as the Jobs branch, falling back to `main`.
+
 Run these from the root of this repository. Each Go target sets `GOWORK=off`, so the host's Go
 workspace file does not change what is built.
 
@@ -228,7 +230,7 @@ caller in production Go code. Delete an unused query and run `make sqlc-generate
 
 ## Database and SQL changes
 
-The host owns the `linear_job` schema. To change it:
+The host owns the `jobs` schema. To change it:
 
 1. Add a timestamped migration in `../linear-bits/backend/db/migrations/`, following the host's
    [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).

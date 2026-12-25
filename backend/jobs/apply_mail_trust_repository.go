@@ -18,7 +18,7 @@ func (r *Repository) MarkEmailMessageSenderVerified(ctx context.Context, id int6
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_messages
+update jobs.jobtrace_email_messages
    set sender_verified = true
  where id = $1 and profile_id = $2 and direction = 'inbound' and not sender_verified`, id, pid)
 	return err
@@ -54,7 +54,7 @@ func (r *Repository) HeldInboxProfile(ctx context.Context, localPart string) (*a
 	out.ProfileID = profile.ID
 	err = r.db.Pool().QueryRow(ctx, `
 select coalesce(apply_inbox_enabled, false)
-  from linear_job.jobtrace_applicant_profile
+  from jobs.jobtrace_applicant_profile
  where profile_id = $1`, pid).Scan(&out.ApplyInboxEnabled)
 	if database.IsNoRows(err) {
 		return &out, nil
@@ -85,7 +85,7 @@ func (r *Repository) ThreadsSenderVerified(ctx context.Context, profileID string
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select m.thread_id::text, bool_and(m.sender_verified)
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
  where m.profile_id = $1 and m.thread_id = any($2::uuid[]) and m.direction = 'inbound'
  group by m.thread_id`, pid, ids)
 	if err != nil {

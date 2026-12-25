@@ -17,12 +17,12 @@ func (r *Repository) pinSnapshot(ctx context.Context, rid, uid pgtype.UUID, exce
 		return err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
-	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('linear_job.resume_pins:' || $1::text, 0))`, rid); err != nil {
+	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs.resume_pins:' || $1::text, 0))`, rid); err != nil {
 		return err
 	}
 	var n int
 	if err := tx.QueryRow(ctx, `
-select count(*)::int from linear_job.resume_snapshots
+select count(*)::int from jobs.resume_snapshots
  where resume_id = $1 and owner_profile_id = $2 and kind = 'manual' and id::text <> $3`, rid, uid, except).Scan(&n); err != nil {
 		return err
 	}

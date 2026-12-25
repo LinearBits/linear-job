@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // MailExportRow is one apply-inbox message in the CSV export.
@@ -142,9 +142,9 @@ select m.id, m.received_at, m.direction, m.from_address, m.to_addresses, m.subje
        coalesce(t.user_label, ''), t.archived_at is not null,
        coalesce(concat_ws(' · ', nullif(trim(a.job_title), ''), nullif(trim(a.job_company), '')), ''),
        case when btrim(m.body_text) <> '' then m.body_text else coalesce(m.body_html, '') end
-  from linear_job.jobtrace_email_messages m
-  join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
-  left join linear_job.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id
+  from jobs.jobtrace_email_messages m
+  join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
+  left join jobs.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id
  where m.profile_id = $1`
 	const firstPageSQL = baseSelect + `
  order by m.received_at desc, m.id desc

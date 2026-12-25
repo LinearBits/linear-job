@@ -18,9 +18,9 @@ func (r *Repository) RecordAIApplyScreenshotObject(ctx context.Context, profileI
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_screenshot_objects (object_key, profile_id, run_id)
+insert into jobs.jobtrace_ai_apply_screenshot_objects (object_key, profile_id, run_id)
 select $3, r.profile_id, r.id
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
  where r.profile_id = $1 and r.id = $2
 on conflict (object_key) do nothing`, pid, rid, key)
 	return err
@@ -34,7 +34,7 @@ func (r *Repository) ForgetAIApplyScreenshotObjects(ctx context.Context, profile
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_ai_apply_screenshot_objects
+delete from jobs.jobtrace_ai_apply_screenshot_objects
  where profile_id = $1 and object_key = any($2::text[])`, pid, keys)
 	return err
 }
@@ -58,9 +58,9 @@ func (r *Repository) aiApplyScreenshotObjects(ctx context.Context, profileID str
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select l.object_key
-  from linear_job.jobtrace_ai_apply_screenshot_objects l
+  from jobs.jobtrace_ai_apply_screenshot_objects l
  where l.profile_id = $1
-   and (not $2 or not exists (select 1 from linear_job.jobtrace_ai_apply_runs r where r.id = l.run_id))
+   and (not $2 or not exists (select 1 from jobs.jobtrace_ai_apply_runs r where r.id = l.run_id))
  order by l.created_at, l.object_key`, pid, orphaned)
 	if err != nil {
 		return nil, err

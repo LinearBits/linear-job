@@ -8,16 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-type JobtraceCreditLedger struct {
-	ID        int64              `json:"id"`
-	ProfileID pgtype.UUID        `json:"profile_id"`
-	Delta     int32              `json:"delta"`
-	Reason    string             `json:"reason"`
-	RefID     string             `json:"ref_id"`
-	CreatedAt pgtype.Timestamptz `json:"created_at"`
-}
-
-type LinearJobJobtraceWorkSearchActivity struct {
+type JobsJobtraceWorkSearchActivity struct {
 	ID            pgtype.UUID        `json:"id"`
 	ProfileID     pgtype.UUID        `json:"profile_id"`
 	ClientID      string             `json:"client_id"`
@@ -31,4 +22,13 @@ type LinearJobJobtraceWorkSearchActivity struct {
 	Notes         string             `json:"notes"`
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt     pgtype.Timestamptz `json:"updated_at"`
+}
+
+type JobtraceCreditLedger struct {
+	ID        int64              `json:"id"`
+	ProfileID pgtype.UUID        `json:"profile_id"`
+	Delta     int32              `json:"delta"`
+	Reason    string             `json:"reason"`
+	RefID     string             `json:"ref_id"`
+	CreatedAt pgtype.Timestamptz `json:"created_at"`
 }

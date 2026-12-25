@@ -13,7 +13,7 @@ import (
 
 const countJobtraceApplications = `-- name: CountJobtraceApplications :one
 select count(*)::bigint
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where a.profile_id = $1::uuid
   and ($2::text is null or a.status = $2::text)
 `
@@ -32,9 +32,9 @@ func (q *Queries) CountJobtraceApplications(ctx context.Context, arg CountJobtra
 
 const countJobtraceApplicationsSearch = `-- name: CountJobtraceApplicationsSearch :one
 select count(*)::bigint
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.profile_id = $1::uuid
   and ($2::text is null or a.status = $2::text)
   and (strpos(lower(a.job_title), lower($3::text)) > 0
@@ -61,7 +61,7 @@ func (q *Queries) CountJobtraceApplicationsSearch(ctx context.Context, arg Count
 }
 
 const deleteJobtraceApplication = `-- name: DeleteJobtraceApplication :execrows
-delete from linear_job.jobtrace_applications
+delete from jobs.jobtrace_applications
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -80,8 +80,8 @@ func (q *Queries) DeleteJobtraceApplication(ctx context.Context, arg DeleteJobtr
 
 const getJobtraceApplicationIDByJob = `-- name: GetJobtraceApplicationIDByJob :one
 select a.id::text
-from linear_job.jobtrace_applications a
-join linear_job.jobtrace_jobs j on j.id = a.job_id
+from jobs.jobtrace_applications a
+join jobs.jobtrace_jobs j on j.id = a.job_id
 where a.profile_id = $1::uuid
   and (j.id = $2::uuid or j.canonical_job_id = $2::uuid)
 order by (a.status = 'saved'), a.updated_at desc, a.id
@@ -103,7 +103,7 @@ func (q *Queries) GetJobtraceApplicationIDByJob(ctx context.Context, arg GetJobt
 const getJobtraceJob = `-- name: GetJobtraceJob :one
 with target as (
   select coalesce(j0.canonical_job_id, j0.id) as cid
-  from linear_job.jobtrace_jobs j0
+  from jobs.jobtrace_jobs j0
   where j0.id = $1::uuid and not j0.hidden
 )
 select
@@ -150,11 +150,11 @@ select
   j.sponsorship_details,
   j.is_canonical,
   coalesce(j.canonical_job_id::text, '')::text as canonical_job_id,
-  (select count(*)::int from linear_job.jobtrace_job_sources js where js.canonical_job_id = j.id) as source_count,
+  (select count(*)::int from jobs.jobtrace_job_sources js where js.canonical_job_id = j.id) as source_count,
   coalesce(j.owner_profile_id::text, '')::text as owner_profile_id
-from linear_job.jobtrace_jobs j
+from jobs.jobtrace_jobs j
 join target t on t.cid = j.id
-join linear_job.jobtrace_companies c on c.id = j.company_id
+join jobs.jobtrace_companies c on c.id = j.company_id
 where not j.hidden
 `
 
@@ -260,7 +260,7 @@ func (q *Queries) GetJobtraceJob(ctx context.Context, dollar_1 pgtype.UUID) (Get
 }
 
 const insertJobtraceApplication = `-- name: InsertJobtraceApplication :one
-insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title, job_company, applied_at)
+insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title, job_company, applied_at)
 select
   $1::uuid,
   $2::uuid,
@@ -270,8 +270,8 @@ select
   case when $3 = 'applied' then now() end
 where not exists (
   select 1
-  from linear_job.jobtrace_applications a
-  join linear_job.jobtrace_jobs j on j.id = a.job_id
+  from jobs.jobtrace_applications a
+  join jobs.jobtrace_jobs j on j.id = a.job_id
   where a.profile_id = $1::uuid
     and (j.id = $2::uuid or j.canonical_job_id = $2::uuid)
 )
@@ -315,7 +315,7 @@ select
   count(*) filter (where status = 'withdrawn')::int as withdrawn,
   count(*) filter (where applied_at > now() - interval '7 days')::int as applied_last7,
   count(*) filter (where applied_at > now() - interval '30 days')::int as applied_last30
-from linear_job.jobtrace_applications
+from jobs.jobtrace_applications
 where profile_id = $1::uuid
 `
 
@@ -366,7 +366,7 @@ select
   kind,
   occurred_at,
   payload
-from linear_job.jobtrace_events
+from jobs.jobtrace_events
 where job_id = $1::uuid
 order by occurred_at asc
 `
@@ -412,8 +412,8 @@ select
   j.department,
   j.description,
   c.name as company_name
-from linear_job.jobtrace_jobs j
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_jobs j
+join jobs.jobtrace_companies c on c.id = j.company_id
 where j.id = any($1::uuid[])
   and not j.hidden
   and (j.owner_profile_id is null or j.owner_profile_id = $2::uuid)
@@ -459,7 +459,7 @@ func (q *Queries) ListJobtraceJobsByIDs(ctx context.Context, arg ListJobtraceJob
 }
 
 const updateJobtraceApplication = `-- name: UpdateJobtraceApplication :one
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status            = coalesce($1, status),
     notes             = coalesce($2, notes),
     resume_id         = case when $3::bool then $4::uuid else resume_id end,

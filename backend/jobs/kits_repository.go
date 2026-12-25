@@ -30,7 +30,7 @@ func (r *Repository) CreatePastedApplication(ctx context.Context, profileID, res
 	}
 	var id string
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (
+insert into jobs.jobtrace_applications (
   profile_id, job_id, status, job_title, job_company, apply_method, source_url, resume_id, capture_payload
 ) values (
   $1, null, 'saved', $2, $3, 'external', $4, nullif($5, '')::uuid,
@@ -52,7 +52,7 @@ func (r *Repository) SetKitParts(ctx context.Context, profileID, applicationID, 
 		}
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
    set resume_variant_id = coalesce(nullif($3, '')::uuid, resume_variant_id),
        cover_letter_id = coalesce(nullif($4, '')::uuid, cover_letter_id),
        kit_ready = kit_ready or nullif($4, '') is not null,
@@ -68,7 +68,7 @@ func (r *Repository) ListKits(ctx context.Context, profileID string, limit int) 
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `select `+kitColumns+`
-  from linear_job.jobtrace_applications a
+  from jobs.jobtrace_applications a
  where a.profile_id = $1 and a.capture_payload ->> 'source' = 'kit'
  order by a.created_at desc
  limit $2`, pid, limit)
@@ -94,7 +94,7 @@ func (r *Repository) GetKit(ctx context.Context, profileID, applicationID string
 	}
 	row := r.db.Pool().QueryRow(ctx, `select `+kitColumns+`,
        coalesce(a.capture_payload ->> 'description', ''), coalesce(a.capture_payload ->> 'instructions', '')
-  from linear_job.jobtrace_applications a
+  from jobs.jobtrace_applications a
  where a.profile_id = $1 and a.id = $2::uuid and a.capture_payload ->> 'source' = 'kit'`, pid, applicationID)
 	var description, instructions string
 	k, err := scanKit(row, &description, &instructions)
@@ -118,7 +118,7 @@ func (r *Repository) SetFollowUpDraft(ctx context.Context, profileID, applicatio
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications set follow_up_draft = $3::jsonb, updated_at = now()
+update jobs.jobtrace_applications set follow_up_draft = $3::jsonb, updated_at = now()
  where id = $2::uuid and profile_id = $1`, pid, applicationID, string(raw))
 	return tag.RowsAffected() == 1, err
 }
@@ -135,11 +135,11 @@ func (r *Repository) LatestApplicationMail(ctx context.Context, profileID, appli
 	// threads before the sort and limit.
 	err = r.db.Pool().QueryRow(ctx, `
 select m.subject, left(regexp_replace(left(m.body_text, 2000), '\s+', ' ', 'g'), 400), m.direction, m.received_at
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
  where m.id = (
    select n.id
-     from linear_job.jobtrace_email_messages n
-     join linear_job.jobtrace_email_threads t on t.id = n.thread_id
+     from jobs.jobtrace_email_messages n
+     join jobs.jobtrace_email_threads t on t.id = n.thread_id
     where t.profile_id = $1 and t.application_id = $2::uuid and t.deleted_at is null
     order by n.received_at desc, n.id desc
     limit 1)`, pid, applicationID).Scan(&subject, &preview, &direction, &at)

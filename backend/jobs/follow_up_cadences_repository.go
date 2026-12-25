@@ -27,10 +27,10 @@ select
   coalesce(la.id::text, ''),
   coalesce(la.title, ''),
   coalesce(la.status, '')
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 left join lateral (
   select t.follow_up_at, t.summary, t.application_id
-  from linear_job.jobtrace_contact_touches t
+  from jobs.jobtrace_contact_touches t
   where t.contact_id = c.id and t.profile_id = c.profile_id
     and t.follow_up_at is not null
   order by t.follow_up_at asc
@@ -38,8 +38,8 @@ left join lateral (
 ) lt on true
 left join lateral (
   select a.id, coalesce(nullif(trim(a.job_title), ''), 'Role') as title, a.status
-  from linear_job.jobtrace_applications a
-  left join linear_job.jobtrace_application_contacts ac on ac.application_id = a.id and ac.contact_id = c.id
+  from jobs.jobtrace_applications a
+  left join jobs.jobtrace_application_contacts ac on ac.application_id = a.id and ac.contact_id = c.id
   where a.profile_id = c.profile_id
     and a.status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
     and (a.id = lt.application_id or ac.contact_id is not null or (c.company_name <> '' and lower(trim(a.job_company)) = lower(trim(c.company_name))))

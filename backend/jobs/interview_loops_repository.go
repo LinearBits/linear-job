@@ -32,7 +32,7 @@ func (r *Repository) FetchInterviewPrepExtras(ctx context.Context, profileID str
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select id::text, prep_checklist, thank_you_sent_at, recommended_problem_ids
-from linear_job.jobtrace_interview_prep_notes
+from jobs.jobtrace_interview_prep_notes
 where profile_id = $1 and id = any($2::uuid[])`, pid, uuids)
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func updateInterviewPrepExtrasWith(
 	var outThank pgtype.Timestamptz
 	var outRec []string
 	err = exec.QueryRow(ctx, `
-update linear_job.jobtrace_interview_prep_notes
+update jobs.jobtrace_interview_prep_notes
 set
   prep_checklist = case when $3 then $4::jsonb else prep_checklist end,
   thank_you_sent_at = case when $5 then null when $6 then $7::timestamptz else thank_you_sent_at end,

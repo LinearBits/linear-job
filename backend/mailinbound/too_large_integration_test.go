@@ -14,9 +14,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/jobs"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -43,10 +43,13 @@ func TestTooLargeMailWithHostileTextIsStoredOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name) values ($1::uuid, 'Grace Hopper')`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name) values ($1::uuid, 'Grace Hopper')`, owner); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, owner)
+	defer func() {
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id=$1::uuid`, owner)
+	}()
 	repo := jobs.NewRepository(database.NewDB(pool))
 	repo.SetProfileLookup(dbProfileLookup{pool: pool})
 	profile, err := repo.EnableApplyInbox(ctx, owner, "apply.example.test")
@@ -79,7 +82,7 @@ func TestTooLargeMailWithHostileTextIsStoredOnce(t *testing.T) {
 	}
 	var stored int
 	var from string
-	if err := pool.QueryRow(ctx, `select count(*), max(from_address) from linear_job.jobtrace_email_messages where profile_id=$1::uuid`, owner).Scan(&stored, &from); err != nil {
+	if err := pool.QueryRow(ctx, `select count(*), max(from_address) from jobs.jobtrace_email_messages where profile_id=$1::uuid`, owner).Scan(&stored, &from); err != nil {
 		t.Fatal(err)
 	}
 	if stored != 1 || from != "hr@acme.test" {

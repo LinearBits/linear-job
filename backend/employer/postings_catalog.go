@@ -19,7 +19,7 @@ func ensureCatalogCompanyTx(ctx context.Context, tx pgx.Tx, organizationID strin
 	var companyID, name, slug string
 	err := tx.QueryRow(ctx, `
 		select coalesce(catalog_company_id::text, ''), name, slug
-		from linear_job.employer_organizations
+		from jobs.employer_organizations
 		where id=$1::uuid for update`, organizationID).Scan(&companyID, &name, &slug)
 	if err != nil {
 		return "", err
@@ -29,7 +29,7 @@ func ensureCatalogCompanyTx(ctx context.Context, tx pgx.Tx, organizationID strin
 	}
 	catalogSlug := fmt.Sprintf("employer-%s-%s", slug, strings.ReplaceAll(organizationID[:8], "-", ""))
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.jobtrace_companies(
+		insert into jobs.jobtrace_companies(
 		  name, slug, ats_provider, board_token, poll_enabled, auto_created
 		) values ($1, $2, 'manual', $3, false, false)
 		returning id::text`, name, catalogSlug, "employer:"+organizationID).Scan(&companyID)
@@ -37,7 +37,7 @@ func ensureCatalogCompanyTx(ctx context.Context, tx pgx.Tx, organizationID strin
 		return "", err
 	}
 	_, err = tx.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set catalog_company_id=$2::uuid, updated_at=now()
 		where id=$1::uuid`, organizationID, companyID)
 	return companyID, err
@@ -46,7 +46,7 @@ func ensureCatalogCompanyTx(ctx context.Context, tx pgx.Tx, organizationID strin
 func lockPublishedPostingsTx(ctx context.Context, tx pgx.Tx, organizationID string) ([]Posting, error) {
 	rows, err := tx.Query(ctx, `
 		select `+postingColumns+`
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where organization_id=$1::uuid and status='published'
 		order by id
 		for update`,
@@ -76,7 +76,7 @@ func lockPublishedPostingsTx(ctx context.Context, tx pgx.Tx, organizationID stri
 func hidePostingsPublishedSinceTx(ctx context.Context, tx pgx.Tx, organizationID string, locked []Posting) error {
 	rows, err := tx.Query(ctx, `
 		select `+postingColumns+`
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where organization_id=$1::uuid and status='published'
 		order by id`,
 		organizationID,
@@ -129,7 +129,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 	}
 	if !active {
 		_, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_jobs
+			update jobs.jobtrace_jobs
 			set status='gone', hidden=true, disappeared_at=coalesce(disappeared_at, now()),
 			  last_changed_at=now()
 			where id=$1::uuid and company_id=$2::uuid`, p.CatalogJobID, companyID)
@@ -183,7 +183,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 	classifiedRole := string(roles.Classify(p.Title, p.Department))
 	var jobID string
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.jobtrace_jobs(
+		insert into jobs.jobtrace_jobs(
 		  company_id, external_id, title, location, remote, department,
 		  apply_url, canonical_apply_url, apply_email, content_hash, status, description, hidden,
 		  posted_at, skills, role, work_mode, employment_type, seniority,
@@ -207,7 +207,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  status='active',
 		  description=excluded.description,
 		  hidden=false,
-		  posted_at=coalesce(linear_job.jobtrace_jobs.posted_at, excluded.posted_at),
+		  posted_at=coalesce(jobs.jobtrace_jobs.posted_at, excluded.posted_at),
 		  skills=excluded.skills,
 		  role=excluded.role,
 		  work_mode=excluded.work_mode,
@@ -231,11 +231,11 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  canonical_job_id=null,
 		  last_seen_at=now(),
 		  last_changed_at=case
-		    when linear_job.jobtrace_jobs.content_hash is distinct from excluded.content_hash
-		      or linear_job.jobtrace_jobs.status <> 'active'
-		      or linear_job.jobtrace_jobs.hidden
+		    when jobs.jobtrace_jobs.content_hash is distinct from excluded.content_hash
+		      or jobs.jobtrace_jobs.status <> 'active'
+		      or jobs.jobtrace_jobs.hidden
 		    then now()
-		    else linear_job.jobtrace_jobs.last_changed_at
+		    else jobs.jobtrace_jobs.last_changed_at
 		  end,
 		  disappeared_at=null
 		returning id::text`,
@@ -252,13 +252,13 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 	if p.ApplicationRoute == "internal" {
 		applyURL = InternalApplyPath(jobID)
 		if _, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_jobs set apply_url=$2, canonical_apply_url=$2 where id=$1::uuid`,
+			update jobs.jobtrace_jobs set apply_url=$2, canonical_apply_url=$2 where id=$1::uuid`,
 			jobID, applyURL); err != nil {
 			return err
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_job_postings
+		update jobs.employer_job_postings
 		set catalog_job_id=$2::uuid, updated_at=now()
 		where id=$1::uuid`, p.ID, jobID); err != nil {
 		return err

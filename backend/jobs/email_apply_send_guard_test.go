@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -92,19 +93,21 @@ func TestEmailApplySendGuardAndRefundPreserveLaterPipelineStages(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			owner, company, job, app := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 			t.Cleanup(func() {
-				_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, owner)
-				_, _ = db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id=$1::uuid`, company)
+				bg := context.Background()
+				_ = database.CleanProfileJobsData(bg, db.Pool(), owner)
+				_, _ = db.Pool().Exec(bg, `delete from identity.users where id=$1::uuid`, owner)
+				_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where id=$1::uuid`, company)
 			})
-			if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+			if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token) values ($1::uuid, 'Send guard', $1, 'manual', $1)`, company); err != nil {
+			if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token) values ($1::uuid, 'Send guard', $1, 'manual', $1)`, company); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_jobs (id, company_id, external_id, title) values ($1::uuid, $2::uuid, 'role', 'Backend Engineer')`, job, company); err != nil {
+			if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_jobs (id, company_id, external_id, title) values ($1::uuid, $2::uuid, 'role', 'Backend Engineer')`, job, company); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, job_id, status) values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, app, owner, job); err != nil {
+			if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, job_id, status) values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, app, owner, job); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := repo.GrantMonthlyCredits(ctx, owner, 5, "calendar:2026-11"); err != nil {
@@ -127,19 +130,19 @@ func TestEmailApplySendGuardAndRefundPreserveLaterPipelineStages(t *testing.T) {
 			if _, err := repo.EmailApplySendReviewReason(ctx, stale); !errors.Is(err, errEmailApplyLeaseChanged) {
 				t.Fatalf("stale lease accepted: %v", err)
 			}
-			if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_email_apply_operations set lease_expires_at=now()-interval '1 second' where id=$1::uuid`, op.ID); err != nil {
+			if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_email_apply_operations set lease_expires_at=now()-interval '1 second' where id=$1::uuid`, op.ID); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := repo.EmailApplySendReviewReason(ctx, op); !errors.Is(err, errEmailApplyLeaseChanged) {
 				t.Fatalf("expired lease accepted: %v", err)
 			}
-			if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_email_apply_operations set lease_expires_at=now()+interval '5 minutes' where id=$1::uuid`, op.ID); err != nil {
+			if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_email_apply_operations set lease_expires_at=now()+interval '5 minutes' where id=$1::uuid`, op.ID); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications set status=$2, apply_method=$3 where id=$1::uuid`, app, tc.status, tc.method); err != nil {
+			if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications set status=$2, apply_method=$3 where id=$1::uuid`, app, tc.status, tc.method); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_jobs set status=$2, hidden=$3 where id=$1::uuid`, job, tc.posting, tc.hidden); err != nil {
+			if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_jobs set status=$2, hidden=$3 where id=$1::uuid`, job, tc.posting, tc.hidden); err != nil {
 				t.Fatal(err)
 			}
 			h := &Handler{repo: repo}

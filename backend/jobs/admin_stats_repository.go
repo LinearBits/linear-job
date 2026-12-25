@@ -12,12 +12,12 @@ func (r *Repository) GetAutoApplyAdminStats(ctx context.Context) (autoApplyAdmin
 	}
 	err := r.db.Pool().QueryRow(ctx, `
 		select
-			(select count(*) from linear_job.jobtrace_apply_preferences where autopilot_enabled = true),
-			(select count(*) from linear_job.jobtrace_applications where kit_ready = true),
-			(select count(*) from linear_job.jobtrace_applications where apply_method = 'assisted'),
-			(select coalesce(sum(delta), 0) from linear_job.jobtrace_credit_ledger where delta > 0),
-			(select coalesce(sum(-delta), 0) from linear_job.jobtrace_credit_ledger where delta < 0),
-			(select count(*) from linear_job.jobtrace_apply_credits)
+			(select count(*) from jobs.jobtrace_apply_preferences where autopilot_enabled = true),
+			(select count(*) from jobs.jobtrace_applications where kit_ready = true),
+			(select count(*) from jobs.jobtrace_applications where apply_method = 'assisted'),
+			(select coalesce(sum(delta), 0) from jobs.jobtrace_credit_ledger where delta > 0),
+			(select coalesce(sum(-delta), 0) from jobs.jobtrace_credit_ledger where delta < 0),
+			(select count(*) from jobs.jobtrace_apply_credits)
 	`).Scan(
 		&s.AutopilotEnabledProfiles,
 		&s.KitsReady,

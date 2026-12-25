@@ -21,7 +21,7 @@ func (r *Repository) GetResumeShareCredentialsPref(ctx context.Context, resumeID
 	var include bool
 	err = r.db.Pool().QueryRow(ctx, `
 select coalesce(include_verified_credentials, false)
-from linear_job.resumes
+from jobs.resumes
 where id = $1 and owner_profile_id = $2 and deleted_at is null`, rid, oid).Scan(&include)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -40,7 +40,7 @@ func (r *Repository) SetResumeShareCredentialsPref(ctx context.Context, resumeID
 	}
 	var out bool
 	err = r.db.Pool().QueryRow(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set include_verified_credentials = $3
  where id = $1 and owner_profile_id = $2 and deleted_at is null
 returning include_verified_credentials`, rid, oid, include).Scan(&out)
@@ -72,7 +72,7 @@ func (r *Repository) GetVerifiedResumePortfolioBySlug(ctx context.Context, slug 
 	var include bool
 	err := r.db.Pool().QueryRow(ctx, `
 select owner_profile_id::text, coalesce(include_verified_credentials, false)
-from linear_job.resumes
+from jobs.resumes
 where share_slug = $1 and share_enabled and deleted_at is null`, slug).Scan(&ownerID, &include)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil

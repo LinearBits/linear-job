@@ -33,15 +33,15 @@ type catalogMatchRow struct {
 
 func scanCatalogMatchRow(scanner interface{ Scan(dest ...any) error }) (catalogMatchRow, error) {
 	var (
-		out                          catalogMatchRow
-		compMin, compMax             *int32
-		compCurrency, compUnit       string
-		salMin, salMax               *int32
-		salCurrency                  string
-		postedAt                     pgtype.Timestamptz
-		lastSeenAt                   pgtype.Timestamptz
-		skills                       []string
-		rawStatus, description       string
+		out                    catalogMatchRow
+		compMin, compMax       *int32
+		compCurrency, compUnit string
+		salMin, salMax         *int32
+		salCurrency            string
+		postedAt               pgtype.Timestamptz
+		lastSeenAt             pgtype.Timestamptz
+		skills                 []string
+		rawStatus, description string
 	)
 	err := scanner.Scan(
 		&out.job.ID, &out.job.Title, &out.job.Company, &out.job.CompanyID,
@@ -90,10 +90,10 @@ func (r *Repository) matchCatalogByURL(ctx context.Context, pid pgtype.UUID, raw
 	}
 	row, err := scanCatalogMatchRow(r.db.Pool().QueryRow(ctx, `
 		select `+catalogMatchJobColumns+`
-		from linear_job.jobtrace_jobs j
-		join linear_job.jobtrace_companies c on c.id = j.company_id
-		join linear_job.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
-		join linear_job.jobtrace_companies wc on wc.id = w.company_id
+		from jobs.jobtrace_jobs j
+		join jobs.jobtrace_companies c on c.id = j.company_id
+		join jobs.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
+		join jobs.jobtrace_companies wc on wc.id = w.company_id
 		where not j.hidden and not w.hidden
 		  and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
 		  and (w.owner_profile_id is null or w.owner_profile_id = $1::uuid)
@@ -166,10 +166,10 @@ func (r *Repository) matchCatalogByATSID(ctx context.Context, pid pgtype.UUID, q
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+catalogMatchJobColumns+`
-		from linear_job.jobtrace_jobs j
-		join linear_job.jobtrace_companies c on c.id = j.company_id
-		join linear_job.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
-		join linear_job.jobtrace_companies wc on wc.id = w.company_id
+		from jobs.jobtrace_jobs j
+		join jobs.jobtrace_companies c on c.id = j.company_id
+		join jobs.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
+		join jobs.jobtrace_companies wc on wc.id = w.company_id
 		where not j.hidden and not w.hidden
 		  and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
 		  and (w.owner_profile_id is null or w.owner_profile_id = $1::uuid)
@@ -209,10 +209,10 @@ func (r *Repository) matchCatalogByFingerprint(ctx context.Context, pid pgtype.U
 	}
 	row, err := scanCatalogMatchRow(r.db.Pool().QueryRow(ctx, `
 		select `+catalogMatchJobColumns+`
-		from linear_job.jobtrace_jobs j
-		join linear_job.jobtrace_companies c on c.id = j.company_id
-		join linear_job.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
-		join linear_job.jobtrace_companies wc on wc.id = w.company_id
+		from jobs.jobtrace_jobs j
+		join jobs.jobtrace_companies c on c.id = j.company_id
+		join jobs.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
+		join jobs.jobtrace_companies wc on wc.id = w.company_id
 		where not j.hidden and not w.hidden
 		  and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
 		  and (w.owner_profile_id is null or w.owner_profile_id = $1::uuid)
@@ -243,7 +243,7 @@ func (r *Repository) findCatalogCompanyIDs(ctx context.Context, companyName stri
 	prefix := escapeLikePrefix(firstWord) + "%"
 	rows, err := r.db.Pool().Query(ctx, `
 		select id, name
-		from linear_job.jobtrace_companies
+		from jobs.jobtrace_companies
 		where lower(name) = lower($1::text) or lower(name) like $2::text escape '\'
 		limit 40`, strings.TrimSpace(companyName), prefix)
 	if err != nil {
@@ -277,10 +277,10 @@ func (r *Repository) matchCatalogByTitle(ctx context.Context, pid pgtype.UUID, q
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+catalogMatchJobColumns+`
-		from linear_job.jobtrace_jobs j
-		join linear_job.jobtrace_companies c on c.id = j.company_id
-		join linear_job.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
-		join linear_job.jobtrace_companies wc on wc.id = w.company_id
+		from jobs.jobtrace_jobs j
+		join jobs.jobtrace_companies c on c.id = j.company_id
+		join jobs.jobtrace_jobs w on w.id = coalesce(j.canonical_job_id, j.id)
+		join jobs.jobtrace_companies wc on wc.id = w.company_id
 		where not j.hidden and not w.hidden
 		  and j.status = 'active' and w.status = 'active'
 		  and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
@@ -360,8 +360,8 @@ func (r *Repository) loadCatalogCompanySummary(ctx context.Context, pid pgtype.U
 		           and j.is_canonical
 		           and (j.owner_profile_id is null or j.owner_profile_id = $2::uuid)
 		       )::int as open_roles
-		from linear_job.jobtrace_companies c
-		left join linear_job.jobtrace_jobs j on j.company_id = c.id
+		from jobs.jobtrace_companies c
+		left join jobs.jobtrace_jobs j on j.company_id = c.id
 		where c.id = $1::uuid
 		group by c.id, c.name, c.slug, c.logo_url`, cid, pid).Scan(
 		&comp.ID, &comp.Name, &comp.Slug, &comp.LogoURL, &comp.OpenRoles,
@@ -381,7 +381,7 @@ func (r *Repository) loadCatalogCompanySummary(ctx context.Context, pid pgtype.U
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select j.id::text, j.title, j.location, j.posted_at
-		from linear_job.jobtrace_jobs j
+		from jobs.jobtrace_jobs j
 		where j.company_id = $1::uuid
 		  and not j.hidden
 		  and j.status = 'active'
@@ -421,7 +421,7 @@ func (r *Repository) loadBestNamedCatalogCompany(ctx context.Context, pid pgtype
 	var bestID string
 	err = r.db.Pool().QueryRow(ctx, `
 		select j.company_id::text
-		from linear_job.jobtrace_jobs j
+		from jobs.jobtrace_jobs j
 		where j.company_id = any($1::uuid[])
 		  and not j.hidden
 		  and j.status = 'active'

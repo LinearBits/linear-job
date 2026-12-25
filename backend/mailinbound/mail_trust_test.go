@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 // trustStore is the part of InboundStore deliverInbound uses. Threads are

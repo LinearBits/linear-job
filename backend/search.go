@@ -29,7 +29,7 @@ hits AS (
          r.title,
          COALESCE(NULLIF(r.original_filename, ''), 'Resume') AS subtitle,
          GREATEST(ts_rank(r.search_vector, q.tsq), similarity(r.title, q.raw) * 0.5)::float8 AS score
-    FROM linear_job.resumes r, q
+    FROM jobs.resumes r, q
    WHERE r.owner_profile_id = $1
      AND r.deleted_at IS NULL
      AND (r.search_vector @@ q.tsq OR r.title % q.raw OR r.title ILIKE q.pat ESCAPE '\')
@@ -45,7 +45,7 @@ hits AS (
            similarity(COALESCE(a.job_company, ''), q.raw),
            CASE WHEN a.job_title ILIKE q.pat ESCAPE '\' OR a.job_company ILIKE q.pat ESCAPE '\' THEN 0.65 ELSE 0.0 END
          )::float8
-    FROM linear_job.jobtrace_applications a, q
+    FROM jobs.jobtrace_applications a, q
    WHERE a.profile_id = $1
      AND (
        a.job_title ILIKE q.pat ESCAPE '\'
@@ -63,12 +63,12 @@ hits AS (
            similarity(c.name, q.raw),
            CASE WHEN lower(c.name) = lower(q.raw) THEN 0.92 WHEN lower(c.name) LIKE lower(q.pat) ESCAPE '\' THEN 0.58 ELSE 0.0 END
          )::float8
-    FROM linear_job.jobtrace_companies c, q
+    FROM jobs.jobtrace_companies c, q
    WHERE ` + companyMatchSQL + `
      AND c.ats_provider <> 'extension'
      AND EXISTS (
        SELECT 1
-         FROM linear_job.jobtrace_jobs j
+         FROM jobs.jobtrace_jobs j
         WHERE j.company_id = c.id
           AND NOT j.hidden
           AND j.status = 'active'

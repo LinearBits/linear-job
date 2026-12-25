@@ -30,7 +30,7 @@ func (r *Repository) RestoreResume(
 	// for the last slot cannot both win.
 	if _, err := tx.Exec(
 		ctx,
-		`select pg_advisory_xact_lock(hashtextextended('linear_job.resume_quota:' || $1, 0))`,
+		`select pg_advisory_xact_lock(hashtextextended('jobs.resume_quota:' || $1, 0))`,
 		ownerID,
 	); err != nil {
 		return nil, err
@@ -79,13 +79,13 @@ func (r *Repository) RestoreResume(
 func (r *Repository) PurgeDeletedResumes(ctx context.Context, deletedBefore time.Time, limit int) (int64, error) {
 	tag, err := r.db.Pool().Exec(ctx, `
 with due as (
-  select id from linear_job.resumes
+  select id from jobs.resumes
    where deleted_at is not null and deleted_at <= $1
    order by deleted_at
    limit $2
    for update skip locked
 )
-delete from linear_job.resumes r
+delete from jobs.resumes r
  using due
  where r.id = due.id`, deletedBefore.UTC(), limit)
 	if err != nil {

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"testing"
 )
 
@@ -17,28 +18,29 @@ func TestCompleteAIApplyRunKeepsApplicationAndRunConsistent(t *testing.T) {
 		applicationID = "d4444444-4444-4444-8444-444444444444"
 	)
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applications where id=$1::uuid`, applicationID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where id=$1::uuid`, jobID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1::uuid`, companyID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_applications where id=$1::uuid`, applicationID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where id=$1::uuid`, jobID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1::uuid`, companyID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_companies
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_companies
 		(id, name, slug, ats_provider, board_token)
 		values ($1::uuid, 'AI Test Employer', 'ai-test-employer', 'manual', '')`, companyID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_jobs
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_jobs
 		(id, company_id, external_id, title)
 		values ($1::uuid, $2::uuid, 'ai-test-job', 'Engineer')`, jobID, companyID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications
 		(id, profile_id, job_id, status)
 		values ($1::uuid, $2::uuid, $3::uuid, 'saved')`, applicationID, profileID, jobID); err != nil {
 		t.Fatal(err)
@@ -58,7 +60,7 @@ func TestCompleteAIApplyRunKeepsApplicationAndRunConsistent(t *testing.T) {
 		t.Helper()
 		var status, method string
 		if err := db.Pool().QueryRow(ctx, `select status, coalesce(apply_method, '')
-			from linear_job.jobtrace_applications where id=$1::uuid`, applicationID).Scan(&status, &method); err != nil {
+			from jobs.jobtrace_applications where id=$1::uuid`, applicationID).Scan(&status, &method); err != nil {
 			t.Fatal(err)
 		}
 		if status != wantStatus || method != wantMethod {
@@ -77,7 +79,7 @@ func TestCompleteAIApplyRunKeepsApplicationAndRunConsistent(t *testing.T) {
 
 	setApplicationStatus := func(status string) {
 		t.Helper()
-		if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications
+		if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications
 			set status=$2 where id=$1::uuid`, applicationID, status); err != nil {
 			t.Fatal(err)
 		}
@@ -117,12 +119,12 @@ func TestCompleteAIApplyRunKeepsApplicationAndRunConsistent(t *testing.T) {
 	}
 	assertApplication("applied", "ai")
 
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications
 		set status='saved', apply_method='external' where id=$1::uuid`, applicationID); err != nil {
 		t.Fatal(err)
 	}
 	postSubmit := newWaitingRun()
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 		set steps='[{"step":"submit"}]'::jsonb where id=$1::uuid`, postSubmit.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +137,7 @@ func TestCompleteAIApplyRunKeepsApplicationAndRunConsistent(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("replacement run: created=%v error=%v", created, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 		set status='running', runner_id='runner-next', lease_expires_at=now()+interval '5 minutes'
 		where id=$1::uuid`, replacement.ID); err != nil {
 		t.Fatal(err)

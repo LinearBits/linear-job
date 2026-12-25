@@ -266,13 +266,13 @@ select
   coalesce(c.company_id::text, '')::text,
   c.company_name, c.full_name, c.role, c.email, c.linkedin_url, c.relationship, c.source, c.notes,
   c.created_at, c.updated_at
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 where c.profile_id = $1::uuid
   and ($2::uuid is null or c.company_id = $2::uuid)
   and (
     $3::uuid is null
     or exists (
-      select 1 from linear_job.jobtrace_application_contacts ac
+      select 1 from jobs.jobtrace_application_contacts ac
       where ac.application_id = $3::uuid and ac.contact_id = c.id
     )
   )
@@ -540,8 +540,8 @@ func (r *Repository) ListApplicationFollowUps(ctx context.Context, profileID, ap
 	rows, err := r.db.Pool().Query(ctx, `
 select t.id, t.contact_id::text, coalesce(t.application_id::text, ''), t.channel, t.summary,
        t.follow_up_at, c.full_name, c.company_name
-from linear_job.jobtrace_contact_touches t
-join linear_job.jobtrace_contacts c on c.id = t.contact_id
+from jobs.jobtrace_contact_touches t
+join jobs.jobtrace_contacts c on c.id = t.contact_id
 where t.profile_id = $1 and t.application_id = $2 and t.follow_up_at is not null
 order by t.follow_up_at asc
 limit 50`, pid, aid)

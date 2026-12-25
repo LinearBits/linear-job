@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -107,7 +107,7 @@ func (r *Repository) UpdateResumeVariantTemplate(
 	var baseMapping []byte
 	var baseContentHash string
 	_ = r.db.Pool().QueryRow(ctx, `
-		select mapping, content_hash from linear_job.resumes
+		select mapping, content_hash from jobs.resumes
 		where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
 	`, rid, uid).Scan(&baseMapping, &baseContentHash)
 
@@ -218,8 +218,8 @@ select
   r.mapping,
   r.content_hash,
   v.created_at
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id
 where v.owner_profile_id = $1
   and v.resume_id = any($2::uuid[])
   and r.deleted_at is null

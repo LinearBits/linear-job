@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -17,12 +18,15 @@ func TestExtensionAIUsageKindsAndLimits(t *testing.T) {
 	ctx := context.Background()
 	profileID := uuid.NewString()
 	pool := db.Pool()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name) values ($1, 'Meter test')`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name) values ($1, 'Meter test')`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(ctx, `delete from public.profiles where id = $1`, profileID)
+	defer func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1`, profileID)
+	}()
 
-	const add = `insert into linear_job.jobtrace_usage_events (profile_id, kind) values ($1, $2)`
+	const add = `insert into jobs.jobtrace_usage_events (profile_id, kind) values ($1, $2)`
 	for _, kind := range []string{"kit", "mock_interview", "mock_answer", "follow_up", "outbound_mail"} {
 		if _, err := pool.Exec(ctx, add, profileID, kind); err != nil {
 			t.Errorf("legacy kind %s: %v", kind, err)

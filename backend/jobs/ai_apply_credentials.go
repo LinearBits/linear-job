@@ -16,7 +16,7 @@ import (
 
 // AIApplyCredentialsRecord stores the candidate's shared employer-portal
 // username and optional envelope-encrypted password from
-// linear_job.jobtrace_ai_apply_settings.
+// jobs.jobtrace_ai_apply_settings.
 type AIApplyCredentialsRecord struct {
 	Username      string
 	PasswordEnc   []byte

@@ -26,7 +26,7 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	cleanup := func() { exec(`delete from linear_job.company_opening_stats where company_slug = any($1)`, slugs) }
+	cleanup := func() { exec(`delete from jobs.company_opening_stats where company_slug = any($1)`, slugs) }
 	cleanup()
 	t.Cleanup(cleanup)
 	claim := func(maxAge time.Duration) []string {
@@ -120,25 +120,25 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 	}
 
 	// A day later the board is due again; a failure keeps the old numbers.
-	exec(`update linear_job.company_opening_stats set checked_at = now() - interval '2 days', attempted_at = now() - interval '2 days' where company_slug = $1`, board)
+	exec(`update jobs.company_opening_stats set checked_at = now() - interval '2 days', attempted_at = now() - interval '2 days' where company_slug = $1`, board)
 	if got := claim(24 * time.Hour); !reflect.DeepEqual(got, []string{board}) {
 		t.Fatalf("due claim = %v", got)
 	}
 	if err := repo.FailCompanyBoard(ctx, board); err != nil {
 		t.Fatal(err)
 	}
-	exec(`update linear_job.company_opening_stats set attempted_at = now() - interval '15 minutes' where company_slug = $1`, board)
+	exec(`update jobs.company_opening_stats set attempted_at = now() - interval '15 minutes' where company_slug = $1`, board)
 	if got := claim(24 * time.Hour); len(got) != 0 {
 		t.Fatalf("claimed 15 minutes after a failure: %v", got)
 	}
-	exec(`update linear_job.company_opening_stats set attempted_at = now() - interval '25 minutes' where company_slug = $1`, board)
+	exec(`update jobs.company_opening_stats set attempted_at = now() - interval '25 minutes' where company_slug = $1`, board)
 	if got := claim(24 * time.Hour); len(got) != 1 {
 		t.Fatalf("not claimed 25 minutes after a failure: %v", got)
 	}
 	if stats, _ = repo.ListCompanyOpeningStats(ctx, []string{board}); !stats[0].Failed || *stats[0].OpenRoles != 900 {
 		t.Fatalf("after a failure = %+v", stats[0])
 	}
-	exec(`update linear_job.company_opening_stats set checked_at = now() - interval '15 days' where company_slug = $1`, board)
+	exec(`update jobs.company_opening_stats set checked_at = now() - interval '15 days' where company_slug = $1`, board)
 	if got := search(openingsQuery{Companies: []string{board}}); got != nil {
 		t.Fatalf("two-week-old titles still found: %v", got)
 	}
@@ -165,7 +165,7 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 	if err != nil || !slices.ContainsFunc(openings, func(o CompanyOpening) bool { return o.Title == "Cloud Architect II" && o.Location == "Paris" }) {
 		t.Fatalf("shared openings = %+v, %v", openings, err)
 	}
-	exec(`update linear_job.company_openings set last_seen_at = now() - interval '31 days' where company_slug = $1`, shared)
+	exec(`update jobs.company_openings set last_seen_at = now() - interval '31 days' where company_slug = $1`, shared)
 	many := make([]careersite.Opening, careersite.MaxOpenings+5)
 	for i := range many {
 		many[i] = careersite.Opening{Title: "Consultant", URL: fmt.Sprintf("https://b.test/many/%d", i)}

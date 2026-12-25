@@ -41,7 +41,7 @@ type FileStore interface {
 	Delete(ctx context.Context, key string) error
 }
 
-// UserFile is one public.user_files row.
+// UserFile is one identity.user_files row.
 type UserFile struct {
 	ID             string
 	OwnerProfileID string
@@ -181,7 +181,7 @@ func writeResumeSourceHeaders(w http.ResponseWriter, filename, contentType strin
 }
 
 // PurgeStoredFiles deletes every object ownerID keeps in media storage. Account
-// erasure calls it before the erasure plan deletes the public.user_files rows
+// erasure calls it before the erasure plan deletes the identity.user_files rows
 // that name them. Best effort, like revoking storage grants: a failure is
 // logged and never blocks the erasure.
 func (h *Handler) PurgeStoredFiles(ctx context.Context, ownerID string) {

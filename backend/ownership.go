@@ -7,7 +7,7 @@ import (
 )
 
 // LinkOwnership answers whether a Learn scheduling link may reference a Jobs
-// row. It reads linear_job directly: Jobs and Calendly share one database.
+// row. It reads jobs directly: Jobs and Calendly share one database.
 type LinkOwnership struct{ DB *database.DB }
 
 // OwnsApplication reports whether applicationID is ownerID's own pipeline row.

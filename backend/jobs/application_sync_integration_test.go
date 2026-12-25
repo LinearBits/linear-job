@@ -13,6 +13,7 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -23,11 +24,13 @@ func syncTestProfile(t *testing.T, repo *Repository) string {
 	}
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := repo.db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := repo.db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = repo.db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, repo.db.Pool(), profileID)
+		_, _ = repo.db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 	})
 	return profileID
 }
@@ -61,7 +64,7 @@ func TestApplicationPatchVersionMillisecondsPostgres(t *testing.T) {
 	repo := NewRepository(db)
 	profileID := syncTestProfile(t, repo)
 	applicationID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications
 (id, profile_id, status, job_title, notes, updated_at) values ($1::uuid, $2::uuid, 'applied', 'Role', 'Original', date_trunc('milliseconds', now()) - interval '1 minute' + interval '123 microseconds')`, applicationID, profileID); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +205,7 @@ func TestProfilePatchKeepsConcurrentFieldWritesPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if _, err := tx.Exec(ctx, `select 1 from linear_job.jobtrace_applicant_profile where profile_id = $1::uuid for update`, profileID); err != nil {
+	if _, err := tx.Exec(ctx, `select 1 from jobs.jobtrace_applicant_profile where profile_id = $1::uuid for update`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
@@ -215,7 +218,7 @@ func TestProfilePatchKeepsConcurrentFieldWritesPostgres(t *testing.T) {
 		t.Fatalf("patch did not wait for the row lock: %v", err)
 	case <-time.After(150 * time.Millisecond):
 	}
-	if _, err := tx.Exec(ctx, `update linear_job.jobtrace_applicant_profile set city = 'Paris' where profile_id = $1::uuid`, profileID); err != nil {
+	if _, err := tx.Exec(ctx, `update jobs.jobtrace_applicant_profile set city = 'Paris' where profile_id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(ctx); err != nil {

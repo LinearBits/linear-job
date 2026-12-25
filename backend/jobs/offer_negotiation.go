@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // NegotiationScript is a ready-to-send counter-offer email draft.

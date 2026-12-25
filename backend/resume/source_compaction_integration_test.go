@@ -21,12 +21,13 @@ func (durableFakeFiles) CanReleaseDatabaseCopy() bool { return true }
 func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	owner := "30000000-0000-4000-8000-000000000431"
-	_, err := pool.Exec(ctx, `insert into public.profiles(id,email,display_name,is_anonymous) values ($1::uuid,$1::text||'@example.test','Object source',false)`, owner)
+	_, err := pool.Exec(ctx, `insert into identity.users(id,email,display_name,is_anonymous) values ($1::uuid,$1::text||'@example.test','Object source',false)`, owner)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := pool.Exec(context.Background(), `delete from public.profiles where id=$1`, owner); err != nil {
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		if _, err := pool.Exec(context.Background(), `delete from identity.users where id=$1`, owner); err != nil {
 			t.Error(err)
 		}
 	})
@@ -66,13 +67,13 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 	files.objects[file.StorageKey] = data
 	replacement := append([]byte(nil), data...)
 	replacement[len(replacement)-1] = '!'
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set file_bytes=$2 where id=$1`, res.ID, replacement); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set file_bytes=$2 where id=$1`, res.ID, replacement); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := repo.ReleaseResumeDatabaseCopy(ctx, res.ID, owner); err != nil || changed {
 		t.Fatalf("different database source released: %v %v", changed, err)
 	}
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set file_bytes=$2 where id=$1`, res.ID, data); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set file_bytes=$2 where id=$1`, res.ID, data); err != nil {
 		t.Fatal(err)
 	}
 	if changed, err := repo.ReleaseResumeDatabaseCopy(ctx, res.ID, owner); err != nil || !changed {
@@ -85,7 +86,7 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 	}
 	var missing, verified bool
 	var size int
-	if err := pool.QueryRow(ctx, `select file_bytes is null,file_size_bytes,original_file_verified_at is not null from linear_job.resumes where id=$1`, res.ID).Scan(&missing, &size, &verified); err != nil || !missing || size != len(data) || !verified {
+	if err := pool.QueryRow(ctx, `select file_bytes is null,file_size_bytes,original_file_verified_at is not null from jobs.resumes where id=$1`, res.ID).Scan(&missing, &size, &verified); err != nil || !missing || size != len(data) || !verified {
 		t.Fatalf("metadata: %v %d %v %v", missing, size, verified, err)
 	}
 	for name, read := range map[string]func() (string, string, []byte, bool, error){
@@ -119,7 +120,7 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 	handler := &Handler{repo: repo}
 	handler.SetFileStore(files)
 	handler.storeOriginalFile(ctx, owner, fresh.ID, "cv.pdf", "application/pdf", data)
-	if err := pool.QueryRow(ctx, `select file_bytes is null from linear_job.resumes where id=$1`, fresh.ID).Scan(&missing); err != nil || !missing {
+	if err := pool.QueryRow(ctx, `select file_bytes is null from jobs.resumes where id=$1`, fresh.ID).Scan(&missing); err != nil || !missing {
 		t.Fatalf("new upload compaction: %v %v", missing, err)
 	}
 	if _, err := repo.DeleteResume(ctx, res.ID, owner); err != nil {
@@ -144,7 +145,7 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 	if _, err := repo.compactOriginalBatch(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `select file_bytes is null from linear_job.resumes where id=$1`, legacy.ID).Scan(&missing); err != nil || !missing {
+	if err := pool.QueryRow(ctx, `select file_bytes is null from jobs.resumes where id=$1`, legacy.ID).Scan(&missing); err != nil || !missing {
 		t.Fatalf("backfill: %v %v", missing, err)
 	}
 

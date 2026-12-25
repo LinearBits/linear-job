@@ -9,10 +9,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // handleAIApplyOverview is everything the AI Apply page shows in one call.

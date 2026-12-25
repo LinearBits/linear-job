@@ -68,7 +68,7 @@ type workSearchStore interface {
 	DeleteWorkSearchActivity(ctx context.Context, profileID, clientID string) (bool, error)
 }
 
-func workSearchActivityFromRow(row postgres.LinearJobJobtraceWorkSearchActivity) WorkSearchActivity {
+func workSearchActivityFromRow(row postgres.JobsJobtraceWorkSearchActivity) WorkSearchActivity {
 	return WorkSearchActivity{
 		ID:            row.ClientID,
 		Date:          database.PgDateString(row.ActivityDate),

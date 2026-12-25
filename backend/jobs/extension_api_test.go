@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -540,7 +540,7 @@ const dbProfileSummarySelect = `
 	       is_anonymous,
 	       coalesce(account_status, 'active'),
 	       created_at
-	from public.profiles`
+	from identity.users`
 
 func scanDBProfileSummary(row pgx.Row) (*jobcontract.ProfileSummary, error) {
 	var p jobcontract.ProfileSummary
@@ -641,7 +641,7 @@ func TestAuthenticateExtensionTokenChecksSuspensionAndThrottles(t *testing.T) {
 	}
 	lower := strings.Join(strings.Fields(strings.ToLower(stub.query)), " ")
 	for _, part := range []string{
-		"from linear_job.jobtrace_extension_tokens",
+		"from jobs.jobtrace_extension_tokens",
 		"where token_hash = $1 and revoked_at is null and expires_at > now()",
 		"last_used_at is null or last_used_at < now() - interval '5 minutes'",
 	} {

@@ -458,7 +458,7 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 		h.notifyMappingChanged(ctx, resume.ID, p.ID, resume.Mapping)
 	}
 	// Every mapping save is already in the vector store: Repository.UpdateResume
-	// rewrites linear_job.resume_chunks in the same transaction, keeping neural
+	// rewrites jobs.resume_chunks in the same transaction, keeping neural
 	// embeddings whose content hash is unchanged and filling local ones. The AI
 	// pass below only upgrades new chunks to provider embeddings, in the
 	// background and without touching parse_status: a save is not a re-parse

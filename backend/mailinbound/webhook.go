@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
-	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/access"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 // classifyTimeout caps how long an inbound mail waits on the labeler. Svix cuts

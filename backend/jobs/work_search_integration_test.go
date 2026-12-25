@@ -17,7 +17,7 @@ import (
 type workSearchImportTrace struct{ inserts int }
 
 func (tr *workSearchImportTrace) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if strings.Contains(strings.ToLower(data.SQL), "insert into linear_job.jobtrace_work_search_activities") {
+	if strings.Contains(strings.ToLower(data.SQL), "insert into jobs.jobtrace_work_search_activities") {
 		tr.inserts++
 	}
 	return ctx
@@ -37,10 +37,10 @@ func TestWorkSearchUploadBatchesDeviceHistory(t *testing.T) {
 	}
 	defer pool.Close()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, "insert into public.profiles(id) values($1)", owner); err != nil {
+	if _, err := pool.Exec(ctx, "insert into identity.users(id) values($1)", owner); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _, _ = pool.Exec(ctx, "delete from public.profiles where id=$1", owner) }()
+	defer func() { _, _ = pool.Exec(ctx, "delete from identity.users where id=$1", owner) }()
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	rows := make([]WorkSearchActivityInput, maxWorkSearchImportBatch)
 	for i := range rows {
@@ -70,13 +70,14 @@ func TestWorkSearchActivitiesRepository(t *testing.T) {
 	pool := db.Pool()
 	alice, bob := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{alice, bob} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
 		for _, id := range []string{alice, bob} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_ = database.CleanProfileJobsData(context.Background(), pool, id)
+			_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)
@@ -189,11 +190,11 @@ func TestWorkSearchActivitiesRepository(t *testing.T) {
 	}
 
 	// The table refuses what the handler would never send.
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_work_search_activities
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_work_search_activities
   (profile_id, client_id, activity_date, category, organization) values ($1::uuid, 'not-ours', '2026-11-01', 'other', 'x')`, alice); err == nil {
 		t.Fatal("a client id without the wsa_ prefix was stored")
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_work_search_activities
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_work_search_activities
   (profile_id, client_id, activity_date, category, organization) values ($1::uuid, 'wsa_x', '2026-11-01', 'nap', 'x')`, alice); err == nil {
 		t.Fatal("an unknown category was stored")
 	}

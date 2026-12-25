@@ -27,8 +27,8 @@ select employment_status, start_mode, coalesce(to_char(start_date, 'YYYY-MM-DD')
        postal_code, country, nationality, race_ethnicity, sexual_orientation, transgender,
        authorized_countries, security_clearance, drivers_license, comp_currency,
        current_salary, expected_bonus, wants_equity, gpa::float8, gpa_scale::float8,
-       exists (select 1 from linear_job.jobtrace_applicant_photos ph where ph.profile_id = a.profile_id)
-  from linear_job.jobtrace_applicant_profile a
+       exists (select 1 from jobs.jobtrace_applicant_photos ph where ph.profile_id = a.profile_id)
+  from jobs.jobtrace_applicant_profile a
  where a.profile_id = $1`
 
 func loadProfileExtras(ctx context.Context, q rowQuerier, pid pgtype.UUID, p *ApplicantProfile) error {
@@ -49,7 +49,7 @@ func loadProfileExtras(ctx context.Context, q rowQuerier, pid pgtype.UUID, p *Ap
 
 func saveProfileExtras(ctx context.Context, q rowQuerier, pid pgtype.UUID, p ApplicantProfile) error {
 	_, err := q.Exec(ctx, `
-update linear_job.jobtrace_applicant_profile
+update jobs.jobtrace_applicant_profile
    set employment_status = $2, start_mode = $3, start_date = nullif($4, '')::date,
        date_of_birth = nullif($5, '')::date, address_line2 = $6, city = $7, region = $8,
        postal_code = $9, country = $10, nationality = $11, race_ethnicity = $12,
@@ -69,7 +69,7 @@ func loadPreferenceExtras(ctx context.Context, q rowQuerier, pid pgtype.UUID, p 
 	var locations []byte
 	err := q.QueryRow(ctx, `
 select experience_levels, job_types, contract_types, industries, location_prefs, radius_km, min_salary, min_hourly_rate, salary_currency, weekly_goal
-  from linear_job.jobtrace_apply_preferences
+  from jobs.jobtrace_apply_preferences
  where profile_id = $1`, pid).Scan(
 		&p.ExperienceLevels, &p.JobTypes, &p.ContractTypes, &p.Industries, &locations, &p.RadiusKm, &p.MinSalary, &p.MinHourlyRate, &p.SalaryCurrency, &p.WeeklyGoal,
 	)
@@ -91,7 +91,7 @@ func savePreferenceExtras(ctx context.Context, q rowQuerier, pid pgtype.UUID, p 
 		return err
 	}
 	_, err = q.Exec(ctx, `
-update linear_job.jobtrace_apply_preferences
+update jobs.jobtrace_apply_preferences
    set experience_levels = $2, job_types = $3, contract_types = $4, industries = $5, location_prefs = $6::jsonb,
        radius_km = $7, min_salary = $8, min_hourly_rate = $9, salary_currency = $10, weekly_goal = $11
  where profile_id = $1`,
@@ -153,7 +153,7 @@ func (r *Repository) GetApplicantPhoto(ctx context.Context, profileID string) (s
 	var contentType string
 	var data []byte
 	err = r.db.Pool().QueryRow(ctx, `
-select content_type, bytes from linear_job.jobtrace_applicant_photos where profile_id = $1`, pid).
+select content_type, bytes from jobs.jobtrace_applicant_photos where profile_id = $1`, pid).
 		Scan(&contentType, &data)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, false, nil
@@ -170,7 +170,7 @@ func (r *Repository) PutApplicantPhoto(ctx context.Context, profileID, contentTy
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_applicant_photos (profile_id, content_type, bytes)
+insert into jobs.jobtrace_applicant_photos (profile_id, content_type, bytes)
 values ($1, $2, $3)
 on conflict (profile_id) do update
    set content_type = excluded.content_type, bytes = excluded.bytes, updated_at = now()`,
@@ -183,6 +183,6 @@ func (r *Repository) DeleteApplicantPhoto(ctx context.Context, profileID string)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applicant_photos where profile_id = $1`, pid)
+	_, err = r.db.Pool().Exec(ctx, `delete from jobs.jobtrace_applicant_photos where profile_id = $1`, pid)
 	return err
 }

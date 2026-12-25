@@ -18,7 +18,7 @@ select
   count(*)::int,
   max(occurred_at),
   min(follow_up_at) filter (where follow_up_at is not null and follow_up_at >= now() - interval '30 days')
-from linear_job.jobtrace_contact_touches
+from jobs.jobtrace_contact_touches
 where profile_id = $1
 group by contact_id`, pid)
 	if err != nil {
@@ -51,9 +51,9 @@ select
   coalesce(nullif(trim(a.job_title), ''), nullif(trim(j.title), ''), 'Role'),
   coalesce(nullif(trim(a.job_company), ''), nullif(trim(c.name), ''), ''),
   a.status
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.profile_id = $1
   and a.status in ('saved', 'applied', 'interviewing', 'offer')
 order by a.updated_at desc

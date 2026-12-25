@@ -32,8 +32,8 @@ func (r *Repository) reserveInviteEmail(
 	err = tx.QueryRow(ctx, `
 		select m.id::text, m.status, m.role, o.name,
 		  coalesce(m.profile_id::text, ''), coalesce(m.invite_email, '')
-		from linear_job.employer_memberships m
-		join linear_job.employer_organizations o on o.id=m.organization_id
+		from jobs.employer_memberships m
+		join jobs.employer_organizations o on o.id=m.organization_id
 		where m.id=$1::uuid and m.organization_id=$2::uuid and m.status <> 'revoked'
 		for update of m`,
 		membershipID, organizationID,
@@ -83,7 +83,7 @@ func (r *Repository) reserveInviteEmail(
 	metadata := fmt.Sprintf(`{"resend":%t}`, resend)
 	var auditID int64
 	if err := tx.QueryRow(ctx, `
-		insert into linear_job.employer_audit_records(
+		insert into jobs.employer_audit_records(
 		  organization_id, actor_profile_id, action, target_type, target_id, metadata
 		) values ($1::uuid, nullif($2, '')::uuid, $3, 'membership', $4, $5::jsonb)
 		returning id`,
@@ -93,7 +93,7 @@ func (r *Repository) reserveInviteEmail(
 	}
 	if resend {
 		if _, err := tx.Exec(ctx, `
-			update linear_job.employer_memberships
+			update jobs.employer_memberships
 			set invited_at=now(), invited_by_profile_id=nullif($2, '')::uuid, updated_at=now()
 			where id=$1::uuid`, membershipID, actorID); err != nil {
 			return inviteEmailTarget{}, 0, err
@@ -118,7 +118,7 @@ func checkInviteEmailLimits(ctx context.Context, tx pgx.Tx, organizationID, memb
 		  count(*),
 		  extract(epoch from now() - min(created_at) filter (where target_id=$2)),
 		  extract(epoch from now() - min(created_at))
-		from linear_job.employer_audit_records
+		from jobs.employer_audit_records
 		where organization_id=$1::uuid
 		  and action=$3
 		  and created_at > now() - interval '1 day'`,
@@ -160,9 +160,9 @@ func checkInviteEmailLimits(ctx context.Context, tx pgx.Tx, organizationID, memb
 	var oldestActor *float64
 	if err := tx.QueryRow(ctx, `
 		select count(*), extract(epoch from now() - min(a.created_at))
-		from linear_job.employer_audit_records a
+		from jobs.employer_audit_records a
 		where a.organization_id in (
-		    select organization_id from linear_job.employer_memberships
+		    select organization_id from jobs.employer_memberships
 		    where profile_id=$1::uuid
 		  )
 		  and a.actor_profile_id=$1::uuid
@@ -188,7 +188,7 @@ func checkInviteEmailLimits(ctx context.Context, tx pgx.Tx, organizationID, memb
 // limits only count mail the provider accepted.
 func (r *Repository) releaseInviteEmail(ctx context.Context, organizationID string, auditID int64) error {
 	_, err := r.db.Pool().Exec(ctx, `
-		delete from linear_job.employer_audit_records
+		delete from jobs.employer_audit_records
 		where id=$1 and organization_id=$2::uuid and action=$3`,
 		auditID, organizationID, inviteEmailedAction)
 	return err

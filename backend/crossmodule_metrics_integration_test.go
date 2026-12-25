@@ -3,6 +3,7 @@ package jobhub
 import (
 	"context"
 	"errors"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"testing"
 )
 
@@ -24,8 +25,8 @@ func TestCareerValueCountsOnlyTheMembersLivePipeline(t *testing.T) {
 	e.member(t, other, "")
 	cleanup := func() {
 		for _, id := range []string{member, other} {
-			_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_applications where profile_id = $1::uuid`, id)
-			_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.resumes where owner_profile_id = $1::uuid`, id)
+			_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_applications where profile_id = $1::uuid`, id)
+			_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.resumes where owner_profile_id = $1::uuid`, id)
 		}
 	}
 	cleanup()
@@ -35,13 +36,13 @@ func TestCareerValueCountsOnlyTheMembersLivePipeline(t *testing.T) {
 		{other, "interviewing"},
 	} {
 		if _, err := e.db.Pool().Exec(e.ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, $2, 'Engineer', 'Metrics Co')`, row.id, row.status); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if _, err := e.db.Pool().Exec(e.ctx, `
-insert into linear_job.resumes (owner_profile_id, title, deleted_at) values
+insert into jobs.resumes (owner_profile_id, title, deleted_at) values
   ($1::uuid, 'Live', null), ($1::uuid, 'Deleted', now()), ($2::uuid, 'Other', null)`, member, other); err != nil {
 		t.Fatal(err)
 	}
@@ -60,11 +61,12 @@ func TestDashboardMetricsCountDirectEmployersAndPublishedRoles(t *testing.T) {
 	const company = "f2000000-0000-4000-8000-0000000000c1"
 	const owner = "f2000000-0000-4000-8000-0000000000c2"
 	cleanup := func() {
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.employer_job_postings where organization_id = $1::uuid`, company)
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.employer_organizations where id = $1::uuid`, company)
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, company)
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id = $1::uuid`, company)
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.employer_job_postings where organization_id = $1::uuid`, company)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.employer_organizations where id = $1::uuid`, company)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, company)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_companies where id = $1::uuid`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), e.db.Pool(), owner)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, owner)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -73,14 +75,14 @@ func TestDashboardMetricsCountDirectEmployersAndPublishedRoles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.db.Pool().Exec(e.ctx, `insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+	if _, err := e.db.Pool().Exec(e.ctx, `insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
 values ($1::uuid, 'Metrics Co', 'metrics-co-test', 'manual', '')`, company); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.db.Pool().Exec(e.ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := e.db.Pool().Exec(e.ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.db.Pool().Exec(e.ctx, `insert into linear_job.jobtrace_jobs (company_id, external_id, title, hidden, is_canonical, owner_profile_id) values
+	if _, err := e.db.Pool().Exec(e.ctx, `insert into jobs.jobtrace_jobs (company_id, external_id, title, hidden, is_canonical, owner_profile_id) values
   ($1::uuid, 'visible', 'Backend Engineer', false, true, null),
   ($1::uuid, 'hidden', 'Registered Nurse', true, true, null),
   ($1::uuid, 'duplicate', 'Backend Engineer', false, false, null),
@@ -90,10 +92,10 @@ values ($1::uuid, 'Metrics Co', 'metrics-co-test', 'manual', '')`, company); err
 	if legacy, err := hub.DashboardMetrics(e.ctx); err != nil || legacy.Companies != before.Companies || legacy.ActiveJobs != before.ActiveJobs {
 		t.Fatalf("retired catalog affected employer metrics: %+v (%v)", legacy, err)
 	}
-	if _, err := e.db.Exec(e.ctx, `insert into linear_job.employer_organizations(id,created_by_profile_id,name,slug) values ($1,$2,'Test Employer','metrics-test-direct')`, company, owner); err != nil {
+	if _, err := e.db.Exec(e.ctx, `insert into jobs.employer_organizations(id,created_by_profile_id,name,slug) values ($1,$2,'Test Employer','metrics-test-direct')`, company, owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.db.Exec(e.ctx, `insert into linear_job.employer_job_postings(organization_id,created_by_profile_id,status)
+	if _, err := e.db.Exec(e.ctx, `insert into jobs.employer_job_postings(organization_id,created_by_profile_id,status)
         select $1,$2,s from unnest(array['published','draft','paused','closed']) s`, company, owner); err != nil {
 		t.Fatal(err)
 	}

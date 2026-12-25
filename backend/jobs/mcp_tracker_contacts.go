@@ -284,4 +284,3 @@ func mcpLogContactTouch(ctx context.Context, h *Handler, p *jobcontract.Profile,
 	}
 	return map[string]any{"touch": touch}, nil
 }
-

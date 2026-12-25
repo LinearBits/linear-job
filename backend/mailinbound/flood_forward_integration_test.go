@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
-	"github.com/LinearBits/linear-job/jobs"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -42,10 +42,13 @@ func TestFloodMailIsNotForwardedToThePersonalInbox(t *testing.T) {
 	}
 	owner := uuid.NewString()
 	email := "flood-" + owner[:8] + "@personal.test"
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name, email, is_anonymous) values ($1::uuid, 'Grace Hopper', $2, false)`, owner, email); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name, email, is_anonymous) values ($1::uuid, 'Grace Hopper', $2, false)`, owner, email); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, owner)
+	defer func() {
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id=$1::uuid`, owner)
+	}()
 	repo := jobs.NewRepository(database.NewDB(pool))
 	repo.SetProfileLookup(dbProfileLookup{pool: pool})
 	profile, err := repo.EnableApplyInbox(ctx, owner, "apply.example.test")
@@ -69,7 +72,7 @@ func TestFloodMailIsNotForwardedToThePersonalInbox(t *testing.T) {
 	}
 	released := func(messageID int64) (exists, due bool) {
 		t.Helper()
-		err := pool.QueryRow(ctx, `select true, next_attempt_at <= now() from linear_job.jobtrace_email_forward_outbox where message_id=$1`, messageID).Scan(&exists, &due)
+		err := pool.QueryRow(ctx, `select true, next_attempt_at <= now() from jobs.jobtrace_email_forward_outbox where message_id=$1`, messageID).Scan(&exists, &due)
 		if database.IsNoRows(err) {
 			return false, false
 		}

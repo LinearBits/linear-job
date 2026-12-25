@@ -26,7 +26,7 @@ func TestMemberExportsCoverColumnsWithoutCredentials(t *testing.T) {
 		"jobtrace_extension_tokens":  {"token_hash", "token_prefix", "replaced_by"},
 	}
 	for _, query := range exportQueries {
-		table := strings.TrimPrefix(query.Table, "linear_job.")
+		table := strings.TrimPrefix(query.Table, "jobs.")
 		excluded, check := exclusions[table]
 		if !check {
 			continue
@@ -34,7 +34,7 @@ func TestMemberExportsCoverColumnsWithoutCredentials(t *testing.T) {
 		delete(exclusions, table)
 		var columns []string
 		if err := pool.QueryRow(ctx, `select array_agg(column_name::text)
-			from information_schema.columns where table_schema = 'linear_job' and table_name = $1`, table).Scan(&columns); err != nil {
+			from information_schema.columns where table_schema = 'jobs' and table_name = $1`, table).Scan(&columns); err != nil {
 			t.Fatal(err)
 		}
 		rows, err := pool.Query(ctx, query.SQL, uuid.New())

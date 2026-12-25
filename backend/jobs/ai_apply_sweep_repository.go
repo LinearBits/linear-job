@@ -37,7 +37,7 @@ type aiApplySweptRun struct {
 
 const sweptRunSelect = `select s.id::text, s.profile_id::text, s.application_id::text, coalesce(s.job_id::text, ''),
   s.status, s.reason, coalesce(a.job_title, ''), coalesce(a.job_company, ''), coalesce(s.apply_url, '')
-from swept s left join linear_job.jobtrace_applications a on a.id = s.application_id`
+from swept s left join jobs.jobtrace_applications a on a.id = s.application_id`
 
 // releaseAllExpiredRunsSQL is the per-profile lease release for every profile.
 const releaseAllExpiredRunsSQL = `with swept as (` + releaseExpiredRunsUpdateSQL + `
@@ -53,7 +53,7 @@ returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason, r.
 // visible to the candidate, and simply stops holding a credit
 // (aiApplyHoldsCreditSQL).
 const expireWaitingRunsSQL = `with swept as (
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'failed', reason = $1, lease_expires_at = null, finished_at = now(), updated_at = now()
 where r.status = 'needs_user' and r.channel = 'browser'
   and r.updated_at <= now() - ` + aiApplyNeedsUserExpirySQL + `
@@ -106,7 +106,7 @@ func (r *Repository) CountAIApplyCreditHolds(ctx context.Context, profileID stri
 		return 0, err
 	}
 	var n int
-	err = r.db.Pool().QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_ai_apply_runs
+	err = r.db.Pool().QueryRow(ctx, `select count(*)::int from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and `+aiApplyHoldsCreditSQL, pid).Scan(&n)
 	return n, err
 }
@@ -124,7 +124,7 @@ func (r *Repository) RequeueInterruptedAIApplyRun(ctx context.Context, profileID
 		return nil, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'queued', runner_id = '', lease_expires_at = null, reason = '', started_at = null,
     hold_reason = '', hold_until = null, queued_at = now(), updated_at = now()
 where r.profile_id = $1 and r.id = $2 and r.status = 'running' and r.channel = 'browser'
@@ -155,7 +155,7 @@ func (r *Repository) ListAIApplyClaimPriors(ctx context.Context, profileID, runI
 	rows, err := r.db.Pool().Query(ctx, `
 with me as (
   select id, application_id, created_at, coalesce(started_at, now()) as started_at
-    from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and id = $2
+    from jobs.jobtrace_ai_apply_runs where profile_id = $1 and id = $2
 )
 (select a.id::text, coalesce(a.job_id::text, ''),
   coalesce(nullif(a.canonical_url, ''), nullif(j.canonical_apply_url, ''), ''),
@@ -163,9 +163,9 @@ with me as (
   coalesce(nullif(trim(a.job_title), ''), nullif(trim(j.title), ''), ''),
   a.status, coalesce(a.applied_at, a.created_at)
 from me
-join linear_job.jobtrace_applications a on a.profile_id = $1 and a.id <> me.application_id
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+join jobs.jobtrace_applications a on a.profile_id = $1 and a.id <> me.application_id
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response')
   and coalesce(a.applied_at, a.created_at) >= greatest($3::timestamptz, me.created_at)
 limit 500)
@@ -176,10 +176,10 @@ union all
   coalesce(nullif(trim(a.job_title), ''), nullif(trim(j.title), ''), ''),
   'in_progress', r.updated_at
 from me
-join linear_job.jobtrace_ai_apply_runs r on r.profile_id = $1 and r.id <> $2 and r.application_id <> me.application_id
-join linear_job.jobtrace_applications a on a.id = r.application_id and a.profile_id = $1 and a.status = 'saved'
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+join jobs.jobtrace_ai_apply_runs r on r.profile_id = $1 and r.id <> $2 and r.application_id <> me.application_id
+join jobs.jobtrace_applications a on a.id = r.application_id and a.profile_id = $1 and a.status = 'saved'
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where r.updated_at >= $3::timestamptz
   and ((r.status = 'running' and r.lease_expires_at > now()
       and (coalesce(r.started_at, now()), r.id) < (me.started_at, me.id))

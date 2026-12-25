@@ -34,11 +34,15 @@ func TestListResumeVariantsForResumesHandlesEmptyAndMalformedIDs(t *testing.T) {
 func TestExtensionResumeCatalogAndBatchMappingsIntegration(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	const ownerID = "30000000-0000-4000-8000-000000000432"
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, ownerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, ownerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, ownerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Batch Catalog', false)`, ownerID); err != nil {
 		t.Fatal(err)
 	}

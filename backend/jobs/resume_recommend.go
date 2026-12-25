@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // ResumeRecommendation ranks one of the candidate's résumé versions against a

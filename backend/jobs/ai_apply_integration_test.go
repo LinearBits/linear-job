@@ -19,6 +19,7 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -51,21 +52,23 @@ func TestAIApplyQueueReservesLastCreditOnce(t *testing.T) {
 	defer cancel()
 	repo := NewRepository(db)
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_email_apply_operations where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_applications where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(bg, db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_email_apply_operations where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_credit_ledger where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_applications where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_apply_credits where profile_id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id=$1::uuid`, profileID)
 	}()
 	appIDs := make([]string, 2)
 	for i := range appIDs {
-		if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications
+		if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications
       (profile_id, status, job_title, job_company, source_url, kit_ready)
       values ($1::uuid, 'saved', 'Engineer', 'Example', $2, true) returning id::text`,
 			profileID, fmt.Sprintf("https://jobs.example.test/apply/%d", i)).Scan(&appIDs[i]); err != nil {
@@ -117,7 +120,7 @@ func TestAIApplyQueueReservesLastCreditOnce(t *testing.T) {
 		t.Fatalf("queued runs=%v, error=%v", counts, err)
 	}
 	var emailAppID string
-	if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications
+	if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications
       (profile_id, status, job_title, job_company)
       values ($1::uuid, 'saved', 'Email role', 'Example') returning id::text`, profileID).Scan(&emailAppID); err != nil {
 		t.Fatal(err)
@@ -187,7 +190,7 @@ func TestAIApplyQueueReservesLastCreditOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	var browserAppID string
-	if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications
+	if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications
       (profile_id, status, job_title, job_company, source_url, kit_ready)
       values ($1::uuid, 'saved', 'Browser role', 'Example', 'https://jobs.example.test/apply/race', true)
       returning id::text`, profileID).Scan(&browserAppID); err != nil {
@@ -241,17 +244,19 @@ func TestAIApplyEventStopsAfterApplicationStatusChange(t *testing.T) {
 	defer cancel()
 	repo := NewRepository(db)
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_applications where profile_id=$1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(bg, db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_runs where profile_id=$1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_applications where profile_id=$1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id=$1::uuid`, profileID)
 	}()
 	var appID string
-	if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications
+	if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications
       (profile_id, status, job_title, job_company, source_url, kit_ready)
       values ($1::uuid, 'saved', 'Engineer', 'Example', 'https://jobs.example.test/apply', true)
       returning id::text`, profileID).Scan(&appID); err != nil {
@@ -264,7 +269,7 @@ func TestAIApplyEventStopsAfterApplicationStatusChange(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create run: created=%t error=%v", created, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
       set status='running', runner_id='runner-1', lease_expires_at=now()+interval '1 minute'
       where id=$1::uuid`, run.ID); err != nil {
 		t.Fatal(err)
@@ -303,7 +308,7 @@ func TestAIApplyEventStopsAfterApplicationStatusChange(t *testing.T) {
 	if err != nil || !created {
 		t.Fatalf("create second run: created=%t error=%v", created, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
       set status='running', runner_id='runner-2', lease_expires_at=now()+interval '1 minute'
       where id=$1::uuid`, next.ID); err != nil {
 		t.Fatal(err)
@@ -357,18 +362,20 @@ func TestAIApplyHistoryPagination(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_runs where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_applications where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(bg, db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_runs where profile_id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_applications where profile_id = $1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	var applicationID string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'History role', 'Example') returning id::text`, profileID).Scan(&applicationID); err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +416,7 @@ values ($1::uuid, 'saved', 'History role', 'Example') returning id::text`, profi
 		}
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set created_at = now() - interval '45 days'
 where profile_id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
@@ -419,7 +426,7 @@ where profile_id = $1::uuid`, profileID); err != nil {
 		t.Fatalf("all-time submitted count = %d, error = %v", counts[aiRunSubmitted], err)
 	}
 	finished := time.Date(2026, time.November, 11, 12, 0, 0, 0, time.UTC)
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set finished_at = $2 where profile_id = $1::uuid`, profileID, finished); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set finished_at = $2 where profile_id = $1::uuid`, profileID, finished); err != nil {
 		t.Fatal(err)
 	}
 	latest, err := repo.ListAIApplyRuns(ctx, profileID, 100)
@@ -463,7 +470,7 @@ where profile_id = $1::uuid`, profileID); err != nil {
 	for _, status := range []string{aiRunQueued, aiRunNeedsUser, aiRunRunning} {
 		var activeApplicationID string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Active role', 'Example') returning id::text`, profileID).Scan(&activeApplicationID); err != nil {
 			t.Fatal(err)
 		}
@@ -497,11 +504,11 @@ values ($1::uuid, 'saved', 'Active role', 'Example') returning id::text`, profil
 	}
 	if _, err := db.Pool().Exec(ctx, `
 with applications as (
-  insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+  insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
   select $1::uuid, 'saved', 'Queued role', 'Example' from generate_series(1, 101)
   returning id
 )
-insert into linear_job.jobtrace_ai_apply_runs
+insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, status, apply_url, ats_provider, site_key)
 select $1::uuid, id, 'queued', 'https://jobs.example.test/apply', 'generic', 'generic:jobs.example.test'
 from applications`, profileID); err != nil {
@@ -591,17 +598,19 @@ func TestAIApplyActiveChangesReadsOnlyRecentRunsOfTheCaller(t *testing.T) {
 	ctx := context.Background()
 	profileID, otherProfileID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherProfileID} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 		defer func(id string) {
-			_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			bg := context.Background()
+			_ = database.CleanProfileJobsData(bg, db.Pool(), id)
+			_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, id)
 		}(id)
 	}
 	application := func(owner, title string) string {
 		var id string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', $2, 'Change Co') returning id::text`, owner, title).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -610,7 +619,7 @@ values ($1::uuid, 'saved', $2, 'Change Co') returning id::text`, owner, title).S
 	insertRun := func(owner, app, status string, updated time.Time, finished *time.Time, totalAttempts int) string {
 		var id string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs
+insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, status, queued_at, updated_at, finished_at, attempts, total_attempts)
 values ($1::uuid, $2::uuid, $3, $4, $4, $5, least($6, 3), $6)
 returning id::text`, owner, app, status, updated, finished, totalAttempts).Scan(&id); err != nil {
@@ -658,17 +667,19 @@ func TestAIApplySearchAcrossHistory(t *testing.T) {
 	ctx := context.Background()
 	profileID, otherProfileID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherProfileID} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 		defer func(id string) {
-			_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			bg := context.Background()
+			_ = database.CleanProfileJobsData(bg, db.Pool(), id)
+			_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, id)
 		}(id)
 	}
 	application := func(owner, title string) string {
 		var id string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', $2, 'Rare Employer') returning id::text`, owner, title).Scan(&id); err != nil {
 			t.Fatal(err)
 		}
@@ -680,7 +691,7 @@ values ($1::uuid, 'saved', $2, 'Rare Employer') returning id::text`, owner, titl
 	insertRun := func(owner, app, status, origin string, at time.Time, steps string) string {
 		var id string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs
+insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, status, origin, site_key, ats_provider, steps, queued_at, updated_at)
 values ($1::uuid, $2::uuid, $3, $4, 'workday:rare.example.test', 'workday', $5::jsonb, $6, $6)
 returning id::text`, owner, app, status, origin, steps, at).Scan(&id); err != nil {
@@ -694,12 +705,12 @@ returning id::text`, owner, app, status, origin, steps, at).Scan(&id); err != ni
 		insertRun(profileID, targetApp, aiRunFailed, "manual", old.Add(time.Minute), `[]`),
 		insertRun(profileID, targetApp, aiRunCanceled, "auto", old.Add(2*time.Minute), `[]`),
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set ai_providers = array['anthropic'] where id = $1::uuid`, targetIDs[0]); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set ai_providers = array['anthropic'] where id = $1::uuid`, targetIDs[0]); err != nil {
 		t.Fatal(err)
 	}
 	insertRun(otherProfileID, otherApp, aiRunSubmitted, "auto", old.Add(3*time.Minute), `[]`)
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs
+insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, status, origin, site_key, ats_provider, updated_at)
 select $1::uuid, $2::uuid, 'submitted', 'manual', 'generic:common.example.test', 'generic',
        now() - (n || ' minutes')::interval
@@ -752,7 +763,7 @@ from generate_series(1, 110) n`, profileID, fillerApp); err != nil {
 	activeApp := application(profileID, "Live AI role")
 	activeID := insertRun(profileID, activeApp, aiRunRunning, "manual", time.Now().UTC(), `[]`)
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set runner_id = 'search-runner', lease_expires_at = now() + interval '5 minutes'
 where id = $1::uuid`, activeID); err != nil {
 		t.Fatal(err)
@@ -790,24 +801,26 @@ func TestAIApplyEndToEnd(t *testing.T) {
 	)
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, "workday:acme.wd5.myworkdayjobs.com", "lever:jobs.lever.co/acme")
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, companyID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = database.CleanProfileJobsData(bg, db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, "workday:acme.wd5.myworkdayjobs.com", "lever:jobs.lever.co/acme")
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, companyID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, companyID)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token, poll_enabled)
+insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token, poll_enabled)
 values ($1::uuid, 'Acme Robotics', 'acme-robotics-ai-apply-test', 'workday', 'acme.wd5/External', false)`, companyID); err != nil {
 		t.Fatal(err)
 	}
 	var jobID string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url, description)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url, description)
 values ($1::uuid, 'ai-apply-1', 'Platform Engineer', 'backend', 'active', false,
   'https://acme.wd5.myworkdayjobs.com/External/job/Remote/Platform-Engineer_R1/apply', 'Build Go services.')
 returning id::text`, companyID).Scan(&jobID); err != nil {
@@ -894,7 +907,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications set cover_letter_id = $1::uuid where id = $2::uuid`, unfinishedLetter.ID, run["applicationId"].(string)); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications set cover_letter_id = $1::uuid where id = $2::uuid`, unfinishedLetter.ID, run["applicationId"].(string)); err != nil {
 		t.Fatal(err)
 	}
 	if run["atsProvider"] != "workday" || run["siteKey"] != "workday:acme.wd5.myworkdayjobs.com" || run["status"] != "queued" {
@@ -993,7 +1006,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("resume from another runner should be 409, got %d", rec.Code)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 second' where id = $1::uuid`, runID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 second' where id = $1::uuid`, runID); err != nil {
 		t.Fatal(err)
 	}
 	req.Header.Set("X-AI-Apply-Runner-Id", "runner-1")
@@ -1033,7 +1046,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if submitted, claimed, err := repo.SubmitRunnerAIApplyRun(ctx, profileID, runID, "runner-1", "late confirmation"); err != nil || submitted != nil || claimed {
 		t.Fatalf("expired run submitted: run = %v, claimed = %t, error = %v", submitted, claimed, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set lease_expires_at = now() + interval '10 minutes' where id = $1::uuid`, runID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set lease_expires_at = now() + interval '10 minutes' where id = $1::uuid`, runID); err != nil {
 		t.Fatal(err)
 	}
 	rec = httptest.NewRecorder()
@@ -1324,7 +1337,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	}
 
 	var agingJob string
-	if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_jobs
+	if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_jobs
 		(company_id, external_id, title, role_category, status, hidden, apply_url)
 		values ($1::uuid, 'aging-in-queue', 'Platform Engineer', 'backend', 'active', false,
 		'https://jobs.lever.co/acme/aging') returning id::text`, companyID).Scan(&agingJob); err != nil {
@@ -1335,7 +1348,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		t.Fatalf("queue aging job: %d %v", code, out)
 	}
 	agingRun := out["queued"].([]any)[0].(map[string]any)["id"].(string)
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_jobs set posted_at=now()-interval '31 days' where id=$1::uuid`, agingJob); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_jobs set posted_at=now()-interval '31 days' where id=$1::uuid`, agingJob); err != nil {
 		t.Fatal(err)
 	}
 	balanceBefore, _ = repo.GetCreditBalance(ctx, profileID, 0)
@@ -1353,7 +1366,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	// stops for a CAPTCHA, and the candidate finishes it (no credit spent).
 	var job2 string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
 values ($1::uuid, 'ai-apply-2', 'Data Engineer', 'data', 'active', false,
   'https://acme.wd5.myworkdayjobs.com/External/job/Remote/Data-Engineer_R2/apply')
 returning id::text`, companyID).Scan(&job2); err != nil {
@@ -1383,7 +1396,7 @@ returning id::text`, companyID).Scan(&job2); err != nil {
 	// Cancel: the runner's next event is told to stop.
 	var job3 string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
 values ($1::uuid, 'ai-apply-3', 'SRE', 'devops', 'active', false, 'https://jobs.lever.co/acme/abc')
 returning id::text`, companyID).Scan(&job3); err != nil {
 		t.Fatal(err)
@@ -1428,7 +1441,7 @@ returning id::text`, companyID).Scan(&job3); err != nil {
 		t.Fatalf("reclaim job3 %d", code)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set lease_expires_at = now() - interval '1 minute', queued_at = now() - interval '2 hours'
 where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
@@ -1453,7 +1466,7 @@ where id = $1::uuid`, run3); err != nil {
 	// running, a second runner cannot start another.
 	var job4 string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
+insert into jobs.jobtrace_jobs (company_id, external_id, title, role_category, status, hidden, apply_url)
 values ($1::uuid, 'ai-apply-4', 'Staff Engineer', 'backend', 'active', false, 'https://jobs.lever.co/acme/def')
 returning id::text`, companyID).Scan(&job4); err != nil {
 		t.Fatal(err)
@@ -1470,7 +1483,7 @@ returning id::text`, companyID).Scan(&job4); err != nil {
 	if _, err := repo.AppendAIApplyStep(ctx, profileID, run3, "runner-2", AIApplyStep{Step: "submit"}, aiApplyLease); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.ReleaseExpiredAIApplyRuns(ctx, profileID); err != nil {
@@ -1506,7 +1519,7 @@ returning id::text`, companyID).Scan(&job4); err != nil {
 	if next, err := repo.ClaimAIApplyRun(ctx, profileID, "runner-4", time.Minute, 2); err != nil || next == nil || next.ID != run3 || next.TotalAttempts != uncertain.TotalAttempts+1 || next.StartedAt == nil {
 		t.Fatalf("new claim did not advance the lifetime attempt count: run=%+v error=%v", next, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
 	}
@@ -1516,7 +1529,7 @@ set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); 
 	if fresh, err := repo.GetAIApplyRun(ctx, profileID, run3); err != nil || fresh == nil || fresh.Status != aiRunQueued || fresh.Reason == "uncertain-submit" {
 		t.Fatalf("retried run inherited an old possible submit: run=%+v error=%v", fresh, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 set status = 'failed', reason = 'timeout' where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
 	}
@@ -1532,7 +1545,7 @@ set status = 'failed', reason = 'timeout' where id = $1::uuid`, run3); err != ni
 	if _, err := repo.AppendAIApplyStep(ctx, profileID, run3, "runner-5", AIApplyStep{Step: "submit"}, aiApplyLease); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
 	}

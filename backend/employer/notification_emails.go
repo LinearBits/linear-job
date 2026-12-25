@@ -33,7 +33,7 @@ func (r *Repository) notifyOrganizationMembers(
 ) error {
 	rows, err := db.Query(ctx, `
 		select profile_id::text
-		from linear_job.employer_memberships
+		from jobs.employer_memberships
 		where organization_id=$1::uuid
 		  and status='active'
 		  and profile_id is not null
@@ -60,7 +60,7 @@ func (r *Repository) notifyOrganizationMembers(
 			continue
 		}
 		if _, err := db.Exec(ctx, `
-			insert into linear_job.employer_notifications(
+			insert into jobs.employer_notifications(
 			  organization_id, profile_id, kind, title, body, submission_id, posting_id
 			) values (
 			  $1::uuid, $2::uuid, $3, $4, $5,

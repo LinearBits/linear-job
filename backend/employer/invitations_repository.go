@@ -59,8 +59,8 @@ func (r *Repository) ListInvitations(ctx context.Context, profileID string) ([]I
 	rows, err := r.db.Pool().Query(ctx, `
 		select m.id::text, o.id::text, o.name, m.role,
 		  coalesce(m.invited_by_profile_id::text, ''), m.invited_at
-		from linear_job.employer_memberships m
-		join linear_job.employer_organizations o on o.id=m.organization_id
+		from jobs.employer_memberships m
+		join jobs.employer_organizations o on o.id=m.organization_id
 		where `+invitationForProfile+`
 		order by m.invited_at desc, m.id
 		limit 50`, profileID, verifiedEmail)
@@ -120,7 +120,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 	var organizationID string
 	if err := tx.QueryRow(ctx, `
 		select m.organization_id::text
-		from linear_job.employer_memberships m
+		from jobs.employer_memberships m
 		where m.id=$3::uuid and `+invitationForProfile,
 		profileID, verifiedEmail, membershipID,
 	).Scan(&organizationID); err != nil {
@@ -134,7 +134,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 	var still bool
 	if err := tx.QueryRow(ctx, `
 		select true
-		from linear_job.employer_memberships m
+		from jobs.employer_memberships m
 		where m.id=$3::uuid and `+invitationForProfile+`
 		for update of m`,
 		profileID, verifiedEmail, membershipID,
@@ -142,7 +142,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 		return Membership{}, wrapNotFound(err)
 	}
 	action, args, update := "membership.declined", []any{membershipID}, `
-		update linear_job.employer_memberships
+		update jobs.employer_memberships
 		set status='revoked', updated_at=now()
 		where id=$1::uuid`
 	if accept {
@@ -151,7 +151,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 		var seated bool
 		if err := tx.QueryRow(ctx, `
 			select exists(
-			  select 1 from linear_job.employer_memberships
+			  select 1 from jobs.employer_memberships
 			  where organization_id=$1::uuid and profile_id=$2::uuid
 			    and status <> 'revoked' and id <> $3::uuid
 			)`, organizationID, profileID, membershipID,
@@ -162,7 +162,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 			return Membership{}, ErrConflict
 		}
 		action, args, update = "membership.accepted", []any{membershipID, profileID}, `
-			update linear_job.employer_memberships
+			update jobs.employer_memberships
 			set profile_id=$2::uuid, status='active', joined_at=now(), updated_at=now()
 			where id=$1::uuid`
 	}
@@ -193,7 +193,7 @@ func countCreatedOrganizationsTx(ctx context.Context, tx pgx.Tx, profileID strin
 	}
 	var count int
 	err := tx.QueryRow(ctx, `
-		select count(*) from linear_job.employer_organizations
+		select count(*) from jobs.employer_organizations
 		where created_by_profile_id=$1::uuid`, profileID).Scan(&count)
 	return count, err
 }

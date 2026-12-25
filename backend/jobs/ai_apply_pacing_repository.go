@@ -19,7 +19,7 @@ func (r *Repository) LoadAIApplyPacing(ctx context.Context) (AIApplyPacingConfig
 	cfg := defaultAIApplyPacing()
 	rows, err := r.db.Pool().Query(ctx, `
 select mode, daily_max, hourly_max, per_site_daily_max, min_gap_seconds, queue_max
-from linear_job.jobtrace_ai_apply_limits`)
+from jobs.jobtrace_ai_apply_limits`)
 	if err != nil {
 		return cfg, err
 	}
@@ -36,7 +36,7 @@ from linear_job.jobtrace_ai_apply_limits`)
 	}
 	err = r.db.Pool().QueryRow(ctx, `
 select site_min_gap_seconds, site_max_running, provider_max_running, captcha_cooldown_mins, max_cooldown_mins
-from linear_job.jobtrace_ai_apply_site_policy where id`).
+from jobs.jobtrace_ai_apply_site_policy where id`).
 		Scan(&cfg.Site.SiteMinGapSeconds, &cfg.Site.SiteMaxRunning, &cfg.Site.ProviderMaxRunning,
 			&cfg.Site.CaptchaCooldownMins, &cfg.Site.MaxCooldownMins)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -58,7 +58,7 @@ func (r *Repository) SaveAIApplyPacing(ctx context.Context, cfg AIApplyPacingCon
 			continue
 		}
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_limits
+insert into jobs.jobtrace_ai_apply_limits
   (mode, daily_max, hourly_max, per_site_daily_max, min_gap_seconds, queue_max)
 values ($1, $2, $3, $4, $5, $6)
 on conflict (mode) do update set
@@ -71,7 +71,7 @@ on conflict (mode) do update set
 	}
 	s := cfg.Site
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_site_policy
+insert into jobs.jobtrace_ai_apply_site_policy
   (id, site_min_gap_seconds, site_max_running, provider_max_running, captcha_cooldown_mins, max_cooldown_mins)
 values (true, $1, $2, $3, $4, $5)
 on conflict (id) do update set
@@ -97,7 +97,7 @@ type AIApplySiteCooldown struct {
 func (r *Repository) ListAIApplySiteCooldowns(ctx context.Context, limit int) ([]AIApplySiteCooldown, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 select site_key, cooldown_until, cooldown_reason, strikes, coalesce(last_strike_at, updated_at)
-from linear_job.jobtrace_ai_apply_site_pacing
+from jobs.jobtrace_ai_apply_site_pacing
 where cooldown_until > now()
 order by cooldown_until desc
 limit $1`, limit)
@@ -119,7 +119,7 @@ limit $1`, limit)
 // ClearAIApplySiteCooldown lifts a site's rest and forgets its strikes.
 func (r *Repository) ClearAIApplySiteCooldown(ctx context.Context, siteKey string) (bool, error) {
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing
+update jobs.jobtrace_ai_apply_site_pacing
 set cooldown_until = null, cooldown_reason = '', strikes = 0, updated_at = now()
 where site_key = $1`, siteKey)
 	return tag.RowsAffected() > 0, err
@@ -139,7 +139,7 @@ func (r *Repository) RequeueBlockedAIApplyRun(ctx context.Context, profileID, ru
 		return nil, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'queued', runner_id = '', lease_expires_at = null, reason = '',
     hold_reason = $3, hold_until = $4, queued_at = now(), updated_at = now()
 where r.profile_id = $1 and r.id = $2::uuid and r.status = 'running'
@@ -168,7 +168,7 @@ func loadAIApplyUsage(ctx context.Context, q queryer, pid pgtype.UUID) (aiApplyU
 	usage := newAIApplyUsage()
 	var now time.Time
 	rows, err := q.Query(ctx, `
-select origin, created_at, now() from linear_job.jobtrace_ai_apply_starts
+select origin, created_at, now() from jobs.jobtrace_ai_apply_starts
 where profile_id = $1 and created_at >= now() - interval '24 hours'`, pid)
 	if err != nil {
 		return usage, err
@@ -213,7 +213,7 @@ func (r *Repository) ClaimPacedAIApplyRun(ctx context.Context, profileID, runner
 	}
 	var running int
 	if err := tx.QueryRow(ctx, `
-select count(*) from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and status = 'running'`, pid).Scan(&running); err != nil {
+select count(*) from jobs.jobtrace_ai_apply_runs where profile_id = $1 and status = 'running'`, pid).Scan(&running); err != nil {
 		return nil, nil, err
 	}
 	if running >= maxRunning {
@@ -224,7 +224,7 @@ select count(*) from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and
 		limit = aiApplyClaimCandidates
 	}
 	rows, err := tx.Query(ctx, `
-select id::text, origin, site_key, ats_provider from linear_job.jobtrace_ai_apply_runs
+select id::text, origin, site_key, ats_provider from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and status = 'queued' and channel = 'browser'
 order by queued_at
 for update skip locked
@@ -289,7 +289,7 @@ limit $2`, pid, limit)
 		return nil, soonest, tx.Commit(ctx)
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'running', attempts = r.attempts + 1, total_attempts = r.total_attempts + 1,
     runner_id = $2,
     lease_expires_at = now() + make_interval(secs => $3), started_at = coalesce(r.started_at, now()),
@@ -298,7 +298,7 @@ where r.id = $1`, chosen, clampLen(runnerID, 100), lease.Seconds()); err != nil 
 		return nil, nil, err
 	}
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_starts (profile_id, origin, site_key) values ($1, $2, $3)`,
+insert into jobs.jobtrace_ai_apply_starts (profile_id, origin, site_key) values ($1, $2, $3)`,
 		pid, chosenOrigin, chosenSite); err != nil {
 		return nil, nil, err
 	}
@@ -336,7 +336,7 @@ func siteHold(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, c aiApplyCandidat
 	var siteToday int
 	var oldest *time.Time
 	if err := tx.QueryRow(ctx, `
-select count(*), min(created_at) from linear_job.jobtrace_ai_apply_starts
+select count(*), min(created_at) from jobs.jobtrace_ai_apply_starts
 where profile_id = $1 and site_key = $2 and created_at >= now() - interval '24 hours'`, pid, c.siteKey).Scan(&siteToday, &oldest); err != nil {
 		return nil, err
 	}
@@ -396,13 +396,13 @@ func reserveSiteStart(ctx context.Context, tx pgx.Tx, siteKey string, site AIApp
 	var next, now time.Time
 	var cooldown *time.Time
 	err := tx.QueryRow(ctx, `
-select next_start_at, cooldown_until, now() from linear_job.jobtrace_ai_apply_site_pacing where site_key = $1`, siteKey).
+select next_start_at, cooldown_until, now() from jobs.jobtrace_ai_apply_site_pacing where site_key = $1`, siteKey).
 		Scan(&next, &cooldown, &now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// First visit: a concurrent first visit makes this a no-op, and the
 		// locked read below decides.
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_site_pacing (site_key, next_start_at)
+insert into jobs.jobtrace_ai_apply_site_pacing (site_key, next_start_at)
 values ($1, now()) on conflict (site_key) do nothing`, siteKey); err != nil {
 			return nil, err
 		}
@@ -412,7 +412,7 @@ values ($1, now()) on conflict (site_key) do nothing`, siteKey); err != nil {
 		return hold, nil
 	}
 	err = tx.QueryRow(ctx, `
-select next_start_at, cooldown_until, now() from linear_job.jobtrace_ai_apply_site_pacing
+select next_start_at, cooldown_until, now() from jobs.jobtrace_ai_apply_site_pacing
 where site_key = $1 for update skip locked`, siteKey).Scan(&next, &cooldown, &now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Another claim is starting there right now.
@@ -425,7 +425,7 @@ where site_key = $1 for update skip locked`, siteKey).Scan(&next, &cooldown, &no
 		return hold, nil
 	}
 	_, err = tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing
+update jobs.jobtrace_ai_apply_site_pacing
 set next_start_at = now() + make_interval(secs => $2), updated_at = now()
 where site_key = $1`, siteKey, site.SiteMinGapSeconds)
 	return nil, err
@@ -455,7 +455,7 @@ func recordAIApplyHolds(ctx context.Context, tx pgx.Tx, holds map[string]AIApply
 		untils = append(untils, h.Until)
 	}
 	_, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set hold_reason = h.reason, hold_until = h.until, updated_at = now()
 from unnest($1::uuid[], $2::text[], $3::timestamptz[]) as h(id, reason, until)
 where r.id = h.id and r.status = 'queued'
@@ -498,7 +498,7 @@ func (r *Repository) TakeAIApplySlot(ctx context.Context, profileID, origin, sit
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_starts (profile_id, origin, site_key) values ($1, $2, $3)`, pid, origin, siteKey); err != nil {
+insert into jobs.jobtrace_ai_apply_starts (profile_id, origin, site_key) values ($1, $2, $3)`, pid, origin, siteKey); err != nil {
 		return nil, err
 	}
 	return nil, tx.Commit(ctx)
@@ -512,8 +512,8 @@ func (r *Repository) ReleaseAIApplyStart(ctx context.Context, profileID, siteKey
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_ai_apply_starts
- where id = (select id from linear_job.jobtrace_ai_apply_starts
+delete from jobs.jobtrace_ai_apply_starts
+ where id = (select id from jobs.jobtrace_ai_apply_starts
               where profile_id = $1 and site_key = $2 and created_at >= now() - interval '10 minutes'
               order by created_at desc, id desc limit 1)`, pid, siteKey)
 	return err
@@ -527,7 +527,7 @@ func (r *Repository) SetAIApplyRunHold(ctx context.Context, profileID, runID str
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set status = 'queued', runner_id = '', lease_expires_at = null,
     attempts = case when status = 'running' then greatest(attempts - 1, 0) else attempts end,
     total_attempts = case when status = 'running' then greatest(total_attempts - 1, 0) else total_attempts end,
@@ -549,7 +549,7 @@ type dueEmailRun struct {
 func (r *Repository) ClaimDueAIApplyEmailRuns(ctx context.Context, limit int) ([]dueEmailRun, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 with due as (
-  select id from linear_job.jobtrace_ai_apply_runs
+  select id from jobs.jobtrace_ai_apply_runs
   where channel = 'email'
     and ((status = 'queued' and (hold_until is null or hold_until <= now()))
          or (status = 'running' and runner_id = $2 and lease_expires_at < now()))
@@ -557,7 +557,7 @@ with due as (
   for update skip locked
   limit $1
 )
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'running', runner_id = $2, lease_expires_at = now() + interval '10 minutes',
     attempts = r.attempts + 1, total_attempts = r.total_attempts + 1,
     started_at = coalesce(r.started_at, now()), updated_at = now()
@@ -581,8 +581,8 @@ returning r.id::text, r.profile_id::text, r.application_id::text, r.origin, r.si
 // PruneAIApplyStarts deletes ledger rows older than every pacing window.
 func (r *Repository) PruneAIApplyStarts(ctx context.Context, limit int) (int64, error) {
 	tag, err := r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_ai_apply_starts
- where id in (select id from linear_job.jobtrace_ai_apply_starts
+delete from jobs.jobtrace_ai_apply_starts
+ where id in (select id from jobs.jobtrace_ai_apply_starts
                where created_at < now() - interval '3 days' limit $1)`, limit)
 	return tag.RowsAffected(), err
 }

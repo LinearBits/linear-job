@@ -12,7 +12,7 @@ import (
 )
 
 const completeApplicationReminder = `-- name: CompleteApplicationReminder :execrows
-update linear_job.jobtrace_application_events
+update jobs.jobtrace_application_events
 set completed_at = now()
 where id = $1::uuid and profile_id = $2::uuid and kind = 'reminder'
   and completed_at is null
@@ -33,7 +33,7 @@ func (q *Queries) CompleteApplicationReminder(ctx context.Context, arg CompleteA
 
 const createInterviewPrepNote = `-- name: CreateInterviewPrepNote :one
 
-insert into linear_job.jobtrace_interview_prep_notes
+insert into jobs.jobtrace_interview_prep_notes
   (profile_id, application_id, round_name, round_type, scheduled_at, interviewers, questions_asked, notes, rating, outcome)
 values (
   $1::uuid, $2::uuid, $3, $4,
@@ -108,7 +108,7 @@ func (q *Queries) CreateInterviewPrepNote(ctx context.Context, arg CreateIntervi
 
 const createJobOffer = `-- name: CreateJobOffer :one
 
-insert into linear_job.jobtrace_offers
+insert into jobs.jobtrace_offers
   (profile_id, application_id, company_name, role_title, currency, base_salary, annual_bonus_pct, sign_on_bonus, equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at)
 values (
   $1::uuid, $2::uuid, $3, $4,
@@ -212,7 +212,7 @@ func (q *Queries) CreateJobOffer(ctx context.Context, arg CreateJobOfferParams) 
 }
 
 const deleteInterviewPrepNote = `-- name: DeleteInterviewPrepNote :execrows
-delete from linear_job.jobtrace_interview_prep_notes
+delete from jobs.jobtrace_interview_prep_notes
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -230,7 +230,7 @@ func (q *Queries) DeleteInterviewPrepNote(ctx context.Context, arg DeleteIntervi
 }
 
 const deleteJobOffer = `-- name: DeleteJobOffer :execrows
-delete from linear_job.jobtrace_offers
+delete from jobs.jobtrace_offers
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -248,7 +248,7 @@ func (q *Queries) DeleteJobOffer(ctx context.Context, arg DeleteJobOfferParams) 
 }
 
 const insertApplicationEvent = `-- name: InsertApplicationEvent :one
-insert into linear_job.jobtrace_application_events
+insert into jobs.jobtrace_application_events
   (application_id, profile_id, kind, from_status, to_status, note, due_at)
 values (
   $1::uuid,
@@ -313,7 +313,7 @@ func (q *Queries) InsertApplicationEvent(ctx context.Context, arg InsertApplicat
 
 const listApplicationEvents = `-- name: ListApplicationEvents :many
 select id::text, application_id::text, profile_id::text, kind, from_status, to_status, note, due_at, completed_at, created_at
-from linear_job.jobtrace_application_events
+from jobs.jobtrace_application_events
 where application_id = $1::uuid and profile_id = $2::uuid
 order by created_at desc
 limit 100
@@ -379,8 +379,8 @@ select
   a.job_title,
   a.job_company,
   a.status as application_status
-from linear_job.jobtrace_application_events e
-join linear_job.jobtrace_applications a on a.id = e.application_id
+from jobs.jobtrace_application_events e
+join jobs.jobtrace_applications a on a.id = e.application_id
 where e.profile_id = $1::uuid
   and e.kind = 'reminder'
   and e.completed_at is null
@@ -433,7 +433,7 @@ func (q *Queries) ListDueApplicationReminders(ctx context.Context, profileID pgt
 const listInterviewPrepNotes = `-- name: ListInterviewPrepNotes :many
 select id::text, profile_id::text, application_id::text, round_name, round_type, scheduled_at,
   interviewers, questions_asked, notes, rating, outcome, created_at, updated_at
-from linear_job.jobtrace_interview_prep_notes
+from jobs.jobtrace_interview_prep_notes
 where profile_id = $1::uuid
   and ($2::uuid is null or application_id = $2::uuid)
 order by coalesce(scheduled_at, created_at) desc
@@ -500,7 +500,7 @@ select
   id::text, profile_id::text, coalesce(application_id::text, '')::text as application_id,
   company_name, role_title, currency, base_salary, annual_bonus_pct::float8, sign_on_bonus,
   equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at, created_at, updated_at
-from linear_job.jobtrace_offers
+from jobs.jobtrace_offers
 where profile_id = $1::uuid
 order by updated_at desc
 limit 500
@@ -578,7 +578,7 @@ select
   a.status,
   a.updated_at,
   coalesce(a.pipeline_activity_at,a.applied_at,a.created_at) as stage_since
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where a.profile_id = $1::uuid
   and a.status in ('applied', 'interviewing')
   and coalesce(a.pipeline_activity_at,a.applied_at,a.created_at) <= now() - make_interval(days => $2::int)
@@ -629,7 +629,7 @@ func (q *Queries) ListStaleApplicationsForNudge(ctx context.Context, arg ListSta
 
 const resolveCanonicalJobID = `-- name: ResolveCanonicalJobID :one
 select coalesce(canonical_job_id, id)::text as canonical_id
-from linear_job.jobtrace_jobs
+from jobs.jobtrace_jobs
 where id = $1::uuid
 `
 
@@ -641,7 +641,7 @@ func (q *Queries) ResolveCanonicalJobID(ctx context.Context, jobID pgtype.UUID) 
 }
 
 const updateInterviewPrepNote = `-- name: UpdateInterviewPrepNote :one
-update linear_job.jobtrace_interview_prep_notes
+update jobs.jobtrace_interview_prep_notes
 set round_name = coalesce($1, round_name),
     round_type = coalesce($2, round_type),
     scheduled_at = coalesce($3::timestamptz, scheduled_at),
@@ -718,7 +718,7 @@ func (q *Queries) UpdateInterviewPrepNote(ctx context.Context, arg UpdateIntervi
 }
 
 const updateJobOffer = `-- name: UpdateJobOffer :one
-update linear_job.jobtrace_offers
+update jobs.jobtrace_offers
 set company_name = coalesce($1, company_name),
     role_title = coalesce($2, role_title),
     currency = coalesce($3, currency),
@@ -829,7 +829,7 @@ func (q *Queries) UpdateJobOffer(ctx context.Context, arg UpdateJobOfferParams) 
 
 const upsertJobSourceSighting = `-- name: UpsertJobSourceSighting :exec
 
-insert into linear_job.jobtrace_job_sources
+insert into jobs.jobtrace_job_sources
   (canonical_job_id, source_job_id, source, company_name, external_id, apply_url, first_seen_at, last_seen_at)
 values (
   $1::uuid,

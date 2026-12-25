@@ -26,7 +26,7 @@ func (r *Repository) AcceptOffer(ctx context.Context, profileID, applicationID s
 		return out, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications where id=$1 and profile_id=$2 for update`, aid, pid).Scan(&out.PreviousStatus); err != nil {
+	if err := tx.QueryRow(ctx, `select status from jobs.jobtrace_applications where id=$1 and profile_id=$2 for update`, aid, pid).Scan(&out.PreviousStatus); err != nil {
 		if database.IsNoRows(err) {
 			return out, errOfferMissing
 		}
@@ -41,7 +41,7 @@ func (r *Repository) AcceptOffer(ctx context.Context, profileID, applicationID s
 		noteVal = *notes
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status = 'accepted',
     accepted_at = $3,
     notes = coalesce($4, notes),
@@ -52,11 +52,11 @@ where id = $1 and profile_id = $2`, aid, pid, acceptedAt.UTC(), noteVal); err !=
 	if withdrawOthers {
 		rows, err := tx.Query(ctx, `
 with open as (
-  select id, status from linear_job.jobtrace_applications
+  select id, status from jobs.jobtrace_applications
   where profile_id = $1 and id <> $2 and status in ('saved', 'applied', 'interviewing')
   for update
 )
-update linear_job.jobtrace_applications a
+update jobs.jobtrace_applications a
 set status = 'withdrawn', updated_at = now()
 from open
 where a.id = open.id
@@ -97,7 +97,7 @@ select
   count(*) filter (where status = 'rejected')::int as rejected,
   count(*) filter (where status = 'withdrawn')::int as withdrawn,
   count(*) filter (where status = 'no_response')::int as no_response
-from linear_job.jobtrace_applications
+from jobs.jobtrace_applications
 where profile_id = $1
   and status <> 'tentative'
   and resume_id is not null
@@ -138,7 +138,7 @@ func (r *Repository) InsertApplicationEventsBatch(ctx context.Context, applicati
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_application_events
+insert into jobs.jobtrace_application_events
   (application_id, profile_id, kind, from_status, to_status, note, due_at)
 select app_id, $2::uuid, $3, $4, $5, $6, null
 from unnest($1::uuid[]) as app_id`, uids, pid, kind, fromStatus, toStatus, note)

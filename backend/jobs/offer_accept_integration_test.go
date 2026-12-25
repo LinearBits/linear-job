@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -17,17 +18,18 @@ func TestAcceptOfferIsOneTransactionThatNamesEachStageLeft(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, owner)
 	})
 	ids := map[string]string{}
 	for _, status := range []string{"offer", "applied", "interviewing", "rejected"} {
 		id := uuid.NewString()
 		ids[status] = id
-		if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title) values ($1::uuid, $2::uuid, $3, 'Offer test')`, id, owner, status); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, status, job_title) values ($1::uuid, $2::uuid, $3, 'Offer test')`, id, owner, status); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -46,7 +48,7 @@ func TestAcceptOfferIsOneTransactionThatNamesEachStageLeft(t *testing.T) {
 		t.Fatalf("acceptance = %+v", got)
 	}
 	var statuses []string
-	if err := db.Pool().QueryRow(ctx, `select array_agg(status order by status) from linear_job.jobtrace_applications where profile_id=$1::uuid`, owner).Scan(&statuses); err != nil {
+	if err := db.Pool().QueryRow(ctx, `select array_agg(status order by status) from jobs.jobtrace_applications where profile_id=$1::uuid`, owner).Scan(&statuses); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"accepted", "rejected", "withdrawn", "withdrawn"}; len(statuses) != 4 || statuses[0] != want[0] || statuses[1] != want[1] || statuses[2] != want[2] || statuses[3] != want[3] {

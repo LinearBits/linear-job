@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -20,13 +21,14 @@ func TestMockInterviewLifecycle(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
 		for _, id := range []string{profileID, otherID} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_ = jobdb.CleanProfileJobsData(context.Background(), pool, id)
+			_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)
@@ -116,14 +118,14 @@ func TestMockInterviewLifecycle(t *testing.T) {
 		t.Fatalf("delete returned %d", code)
 	}
 	var turnsLeft int
-	if err := pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_mock_interview_turns where interview_id = $1::uuid`, id).Scan(&turnsLeft); err != nil || turnsLeft != 0 {
+	if err := pool.QueryRow(ctx, `select count(*) from jobs.jobtrace_mock_interview_turns where interview_id = $1::uuid`, id).Scan(&turnsLeft); err != nil || turnsLeft != 0 {
 		t.Fatalf("turns left after delete = %d, err = %v", turnsLeft, err)
 	}
 
 	// The daily limit counts the usage ledger, so deleting interviews does not
 	// hand the quota back.
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_usage_events (profile_id, kind)
+insert into jobs.jobtrace_usage_events (profile_id, kind)
 select $1::uuid, 'mock_interview' from generate_series(1, $2::int)`, profileID, maxMockInterviewsPerDay); err != nil {
 		t.Fatal(err)
 	}

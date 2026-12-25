@@ -33,7 +33,7 @@ func (repo FollowUpRepository) Load(ctx context.Context, profile string) (int64,
 	var revision int64
 	var sealed []byte
 	err := repo.db.QueryRow(ctx, `
-select revision, ciphertext from linear_job.private_follow_ups where profile_id = $1::uuid`, profile).Scan(&revision, &sealed)
+select revision, ciphertext from jobs.private_follow_ups where profile_id = $1::uuid`, profile).Scan(&revision, &sealed)
 	if database.IsNoRows(err) {
 		return 0, nil, nil
 	}
@@ -46,12 +46,12 @@ select revision, ciphertext from linear_job.private_follow_ups where profile_id 
 func (repo FollowUpRepository) Replace(ctx context.Context, profile string, previous int64, sealed []byte) (bool, error) {
 	if previous == 0 {
 		tag, err := repo.db.Exec(ctx, `
-insert into linear_job.private_follow_ups (profile_id, revision, ciphertext)
+insert into jobs.private_follow_ups (profile_id, revision, ciphertext)
 values ($1::uuid, 1, $2) on conflict (profile_id) do nothing`, profile, sealed)
 		return tag.RowsAffected() == 1, err
 	}
 	tag, err := repo.db.Exec(ctx, `
-update linear_job.private_follow_ups set ciphertext = $2, revision = revision + 1, updated_at = now()
+update jobs.private_follow_ups set ciphertext = $2, revision = revision + 1, updated_at = now()
 where profile_id = $1::uuid and revision = $3`, profile, sealed, previous)
 	return tag.RowsAffected() == 1, err
 }

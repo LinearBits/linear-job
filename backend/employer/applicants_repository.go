@@ -44,10 +44,10 @@ const applicantColumns = `
 	s.submitted_at, s.updated_at`
 
 const applicantJoins = `
-	from linear_job.employer_application_submissions s
-	join linear_job.employer_job_postings p
+	from jobs.employer_application_submissions s
+	join jobs.employer_job_postings p
 	  on p.id=s.posting_id and p.organization_id=s.organization_id
-	left join linear_job.employer_applicant_assignments a
+	left join jobs.employer_applicant_assignments a
 	  on a.submission_id=s.id and a.organization_id=s.organization_id`
 
 func (r *Repository) ListApplicants(ctx context.Context, organizationID string, filter ApplicantFilter) (ApplicantPage, error) {
@@ -166,13 +166,13 @@ func (r *Repository) answeredScreeningQuestions(
 		  coalesce(
 		    (
 		      select v.snapshot->'screeningQuestions'
-		      from linear_job.employer_job_posting_versions v
+		      from jobs.employer_job_posting_versions v
 		      where v.posting_id=s.posting_id
 		        and jsonb_typeof(v.snapshot->'screeningQuestions')='array'
 		        and v.version=(
 		          select case when e.payload->>'postingVersion' ~ '^[0-9]{1,9}$'
 		            then (e.payload->>'postingVersion')::integer end
-		          from linear_job.employer_applicant_events e
+		          from jobs.employer_applicant_events e
 		          where e.submission_id=s.id
 		            and e.organization_id=s.organization_id
 		            and e.kind='submitted'
@@ -182,7 +182,7 @@ func (r *Repository) answeredScreeningQuestions(
 		    ),
 		    (
 		      select v.snapshot->'screeningQuestions'
-		      from linear_job.employer_job_posting_versions v
+		      from jobs.employer_job_posting_versions v
 		      where v.posting_id=s.posting_id
 		        and jsonb_typeof(v.snapshot->'screeningQuestions')='array'
 		        and v.created_at <= s.submitted_at
@@ -192,8 +192,8 @@ func (r *Repository) answeredScreeningQuestions(
 		    p.screening_questions
 		  ),
 		  p.screening_questions
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_job_postings p
+		from jobs.employer_application_submissions s
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
 		where s.id=$1::uuid and s.organization_id=$2::uuid`,
 		submissionID, organizationID).Scan(&answered, &current)
@@ -207,7 +207,7 @@ func (r *Repository) listApplicantEvents(ctx context.Context, organizationID, su
 	rows, err := r.db.Pool().Query(ctx, `
 		select id, coalesce(actor_profile_id::text, ''), kind,
 		  coalesce(from_stage, ''), coalesce(to_stage, ''), payload, created_at
-		from linear_job.employer_applicant_events
+		from jobs.employer_applicant_events
 		where organization_id=$1::uuid and submission_id=$2::uuid
 		order by created_at desc, id desc`, organizationID, submissionID)
 	if err != nil {
@@ -253,8 +253,8 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 		select s.stage, coalesce(s.private_application_id::text, ''),
 		  s.candidate_profile_id::text, coalesce(s.catalog_job_id::text, ''),
 		  p.id::text, p.title
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_job_postings p
+		from jobs.employer_application_submissions s
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
 		where s.id=$1::uuid and s.organization_id=$2::uuid
 		for update`, submissionID, organizationID,
@@ -272,7 +272,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 		return false, tx.Commit(ctx)
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_application_submissions
+		update jobs.employer_application_submissions
 		set stage=$3, updated_at=now()
 		where id=$1::uuid and organization_id=$2::uuid`,
 		submissionID, organizationID, stage); err != nil {
@@ -281,7 +281,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 	var cancelledInterviews int64
 	if cancel, includeStarted := interviewCancelScope(stage); cancel {
 		tag, err := tx.Exec(ctx, `
-			update linear_job.employer_interviews
+			update jobs.employer_interviews
 			set status='cancelled', updated_at=now()
 			where organization_id=$1::uuid and submission_id=$2::uuid
 			  and status='scheduled' and ($3 or starts_at > now())`,
@@ -293,7 +293,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 	}
 	var stageEventID int64
 	if err := tx.QueryRow(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind, from_stage, to_stage
 		) values ($1::uuid, $2::uuid, nullif($3, '')::uuid, 'stage_changed', $4, $5)
 		returning id`,
@@ -303,7 +303,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 	if privateID != "" {
 		privateStatus := candidatePipelineStatus(stage)
 		if _, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_applications
+			update jobs.jobtrace_applications
 			set status=$2, updated_at=now()
 			where id=$1::uuid and profile_id=$3::uuid`, privateID, privateStatus, candidateID); err != nil {
 			return false, err
@@ -316,7 +316,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 	notificationTitle := jobTitle + " application updated"
 	notificationBody := candidateStageMessage(stage)
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.jobtrace_notifications(profile_id, kind, title, body, job_id, application_id)
+		insert into jobs.jobtrace_notifications(profile_id, kind, title, body, job_id, application_id)
 		values ($1::uuid, 'employer_stage_change', $2, $3, $4::uuid, nullif($5, '')::uuid)`,
 		candidateID, notificationTitle, notificationBody,
 		jobArg, privateID); err != nil {
@@ -396,7 +396,7 @@ func (r *Repository) SetApplicantAssignment(ctx context.Context, organizationID,
 	var exists bool
 	if err := tx.QueryRow(ctx, `
 		select exists(
-		  select 1 from linear_job.employer_application_submissions
+		  select 1 from jobs.employer_application_submissions
 		  where id=$1::uuid and organization_id=$2::uuid
 		)`, submissionID, organizationID).Scan(&exists); err != nil {
 		return err
@@ -407,7 +407,7 @@ func (r *Repository) SetApplicantAssignment(ctx context.Context, organizationID,
 	action := "applicant.unassigned"
 	if assigneeID == "" {
 		if _, err := tx.Exec(ctx, `
-			delete from linear_job.employer_applicant_assignments
+			delete from jobs.employer_applicant_assignments
 			where submission_id=$1::uuid and organization_id=$2::uuid`,
 			submissionID, organizationID); err != nil {
 			return err
@@ -416,7 +416,7 @@ func (r *Repository) SetApplicantAssignment(ctx context.Context, organizationID,
 		var active bool
 		if err := tx.QueryRow(ctx, `
 			select exists(
-			  select 1 from linear_job.employer_memberships
+			  select 1 from jobs.employer_memberships
 			  where organization_id=$1::uuid and profile_id=$2::uuid and status='active'
 			)`, organizationID, assigneeID).Scan(&active); err != nil {
 			return err
@@ -425,7 +425,7 @@ func (r *Repository) SetApplicantAssignment(ctx context.Context, organizationID,
 			return ErrInvalidAssignee
 		}
 		if _, err := tx.Exec(ctx, `
-			insert into linear_job.employer_applicant_assignments(
+			insert into jobs.employer_applicant_assignments(
 			  submission_id, organization_id, assignee_profile_id, assigned_by_profile_id
 			) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid)
 			on conflict (submission_id) do update set
@@ -439,7 +439,7 @@ func (r *Repository) SetApplicantAssignment(ctx context.Context, organizationID,
 		action = "applicant.assigned"
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind, payload
 		) values ($1::uuid, $2::uuid, $3::uuid, $4, jsonb_build_object('assigneeProfileId', $5::text))`,
 		organizationID, submissionID, actorID, action, assigneeID); err != nil {
@@ -458,7 +458,7 @@ func (r *Repository) RequireApplicant(ctx context.Context, organizationID, submi
 	var exists bool
 	if err := r.db.Pool().QueryRow(ctx, `
 		select exists(
-		  select 1 from linear_job.employer_application_submissions
+		  select 1 from jobs.employer_application_submissions
 		  where id=$1::uuid and organization_id=$2::uuid
 		)`, submissionID, organizationID).Scan(&exists); err != nil {
 		return err
@@ -477,11 +477,11 @@ func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submi
 	defer tx.Rollback(ctx)
 	var note ApplicantNote
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_applicant_notes(
+		insert into jobs.employer_applicant_notes(
 		  organization_id, submission_id, author_profile_id, body
 		)
 		select $1::uuid, s.id, $3::uuid, $4
-		from linear_job.employer_application_submissions s
+		from jobs.employer_application_submissions s
 		where s.id=$2::uuid and s.organization_id=$1::uuid
 		returning id::text, author_profile_id::text, body, created_at, updated_at`,
 		organizationID, submissionID, actorID, body,
@@ -502,7 +502,7 @@ func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submi
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind,
 		  payload
 		) values ($1::uuid, $2::uuid, $3::uuid, 'note_added', jsonb_build_object('noteId', $4::text))`,
@@ -520,7 +520,7 @@ func (r *Repository) ApplicantResume(ctx context.Context, organizationID, submis
 	var data []byte
 	err := r.db.Pool().QueryRow(ctx, `
 		select resume_filename, resume_content_type, resume_file
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where id=$1::uuid and organization_id=$2::uuid`,
 		submissionID, organizationID).Scan(&filename, &contentType, &data)
 	if errors.Is(err, pgx.ErrNoRows) || err == nil && len(data) == 0 {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -148,10 +149,13 @@ func TestRepositoryFollowUpHistoryQueriesPostgres(t *testing.T) {
 
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Exec(ctx, `delete from public.profiles where id=$1::uuid`, owner) })
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db, owner)
+		_, _ = db.Exec(ctx, `delete from identity.users where id=$1::uuid`, owner)
+	})
 
 	repo := NewRepository(db)
 	now := time.Now().UTC().Truncate(time.Second)
@@ -159,7 +163,7 @@ func TestRepositoryFollowUpHistoryQueriesPostgres(t *testing.T) {
 
 	var appID string
 	err := db.QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (
+insert into jobs.jobtrace_applications (
   profile_id, job_title, job_company, status, source_url, canonical_url, next_follow_up_at, next_action, priority
 ) values ($1::uuid, 'Staff Go Engineer', 'PostgresCo', 'applied', 'https://postgresco.test/jobs/1', 'https://postgresco.test/jobs/1', $2, 'Follow up on coding screen', 'high')
 returning id::text`, owner, future).Scan(&appID)

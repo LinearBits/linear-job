@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 var errNoDatabase = errors.New("jobs: no database")

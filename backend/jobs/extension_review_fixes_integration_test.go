@@ -30,12 +30,12 @@ func TestCompanionCaptureLeavesAnotherApplicationsJobIdentityPostgres(t *testing
 		t.Fatalf("first capture: %d %v", code, body)
 	}
 	var holderID, provider, tenant, jobID string
-	if err := db.Pool().QueryRow(ctx, `select id::text, ats_provider, ats_tenant, external_job_id from linear_job.jobtrace_applications
+	if err := db.Pool().QueryRow(ctx, `select id::text, ats_provider, ats_tenant, external_job_id from jobs.jobtrace_applications
 		where profile_id = $1::uuid`, profileID).Scan(&holderID, &provider, &tenant, &jobID); err != nil || tenant == "" || jobID == "" {
 		t.Fatalf("holder identity %q/%q/%q: %v", provider, tenant, jobID, err)
 	}
 	opened := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url)
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url)
 		values ($1::uuid, $2::uuid, 'saved', 'Platform Engineer', 'Acme', '')`, opened, profileID); err != nil {
 		t.Fatal(err)
 	}
@@ -51,8 +51,8 @@ func TestCompanionCaptureLeavesAnotherApplicationsJobIdentityPostgres(t *testing
 		t.Fatalf("opened application = %+v", app)
 	}
 	var openedTenant, holderTenant string
-	_ = db.Pool().QueryRow(ctx, `select ats_tenant from linear_job.jobtrace_applications where id = $1::uuid`, opened).Scan(&openedTenant)
-	_ = db.Pool().QueryRow(ctx, `select ats_tenant from linear_job.jobtrace_applications where id = $1::uuid`, holderID).Scan(&holderTenant)
+	_ = db.Pool().QueryRow(ctx, `select ats_tenant from jobs.jobtrace_applications where id = $1::uuid`, opened).Scan(&openedTenant)
+	_ = db.Pool().QueryRow(ctx, `select ats_tenant from jobs.jobtrace_applications where id = $1::uuid`, holderID).Scan(&holderTenant)
 	if openedTenant != "" || holderTenant != tenant {
 		t.Fatalf("identity moved: opened %q holder %q", openedTenant, holderTenant)
 	}
@@ -103,7 +103,7 @@ func TestExtensionAttributionKeysAreValidatedAndIndexedPostgres(t *testing.T) {
 	}
 	for _, name := range []string{"jobtrace_applications_last_extension_token_id_idx", "jobtrace_application_events_extension_token_id_idx"} {
 		var found bool
-		if err := db.Pool().QueryRow(ctx, `select exists (select 1 from pg_indexes where schemaname = 'linear_job' and indexname = $1)`, name).Scan(&found); err != nil || !found {
+		if err := db.Pool().QueryRow(ctx, `select exists (select 1 from pg_indexes where schemaname = 'jobs' and indexname = $1)`, name).Scan(&found); err != nil || !found {
 			t.Fatalf("%s missing: %v", name, err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestRotatingAgainWithinGraceReissuesTheReplacementPostgres(t *testing.T) {
 		return st
 	}
 	graceEnd := func(id string) (end time.Time, replacedBy string) {
-		if err := db.Pool().QueryRow(ctx, `select expires_at, replaced_by::text from linear_job.jobtrace_extension_tokens where id = $1::uuid`, id).Scan(&end, &replacedBy); err != nil {
+		if err := db.Pool().QueryRow(ctx, `select expires_at, replaced_by::text from jobs.jobtrace_extension_tokens where id = $1::uuid`, id).Scan(&end, &replacedBy); err != nil {
 			t.Fatal(err)
 		}
 		return end, replacedBy
@@ -174,7 +174,7 @@ func TestRotatingAgainWithinGraceReissuesTheReplacementPostgres(t *testing.T) {
 		t.Fatal("a replacement in use was revoked")
 	}
 
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, old.ID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_extension_tokens set expires_at = now() - interval '1 second' where id = $1::uuid`, old.ID); err != nil {
 		t.Fatal(err)
 	}
 	if status, _, code := rotate(oldToken); status != http.StatusUnauthorized || code != "connection_expired" {

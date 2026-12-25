@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-job/internal/privateworkspace"
+	"github.com/LinearBits/linear-job/privacy"
 	"github.com/google/uuid"
 )
 
@@ -16,11 +17,19 @@ import (
 func TestPrivateTrackerPostgres(t *testing.T) {
 	e := newHubEnv(t)
 	id := uuid.NewString()
-	if _, err := e.db.Exec(e.ctx, "insert into public.profiles (id) values ($1::uuid)", id); err != nil {
+	if _, err := e.db.Exec(e.ctx, "insert into identity.users (id) values ($1::uuid)", id); err != nil {
 		t.Fatal(err)
 	}
 	erase := func() {
-		if _, err := e.db.Exec(e.ctx, "delete from public.profiles where id = $1::uuid", id); err != nil {
+		for _, rule := range privacy.Plan().ErasureRules {
+			if rule.Table != "jobs.private_follow_ups" {
+				continue
+			}
+			if _, err := e.db.Exec(e.ctx, `delete from `+rule.Table+` where `+rule.Column+` = $1::uuid`, id); err != nil {
+				t.Error(err)
+			}
+		}
+		if _, err := e.db.Exec(e.ctx, "delete from identity.users where id = $1::uuid", id); err != nil {
 			t.Error(err)
 		}
 	}
@@ -81,11 +90,11 @@ func TestPrivateTrackerPostgres(t *testing.T) {
 	var publicRows int
 	err = e.db.QueryRow(e.ctx, `
 select
- (select count(*) from linear_job.jobtrace_applications where profile_id=$1::uuid)
- + (select count(*) from linear_job.jobtrace_application_events where profile_id=$1::uuid)
- + (select count(*) from linear_job.jobtrace_contacts where profile_id=$1::uuid)
- + (select count(*) from linear_job.jobtrace_notifications where profile_id=$1::uuid)
- + (select count(*) from linear_job.notification_email_outbox where profile_id=$1::uuid)`, id).Scan(&publicRows)
+ (select count(*) from jobs.jobtrace_applications where profile_id=$1::uuid)
+ + (select count(*) from jobs.jobtrace_application_events where profile_id=$1::uuid)
+ + (select count(*) from jobs.jobtrace_contacts where profile_id=$1::uuid)
+ + (select count(*) from jobs.jobtrace_notifications where profile_id=$1::uuid)
+ + (select count(*) from jobs.notification_email_outbox where profile_id=$1::uuid)`, id).Scan(&publicRows)
 	if err != nil || publicRows != 0 {
 		t.Fatalf("expected no ordinary records or notifications, got %d, %v", publicRows, err)
 	}

@@ -19,11 +19,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/jobs"
 	"github.com/LinearBits/linear-job/privacy"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -64,7 +64,7 @@ func eraseLikeTheHost(t *testing.T, pool *pgxpool.Pool, profileID string) {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 	if _, err := tx.Exec(ctx, `
-update public.profiles
+update identity.users
 set email = null, username = null, display_name = 'Deleted user', is_anonymous = true,
     email_verified_at = null, account_status = 'suspended', suspended_at = now(),
     suspension_reason = 'Self-service GDPR erasure', updated_at = now()
@@ -139,18 +139,19 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 	}{
 		{"erased", func(t *testing.T, profileID string) { eraseLikeTheHost(t, pool, profileID) }},
 		{"suspended", func(t *testing.T, profileID string) {
-			if _, err := pool.Exec(ctx, `update public.profiles set account_status = 'suspended', suspended_at = now() where id = $1`, profileID); err != nil {
+			if _, err := pool.Exec(ctx, `update identity.users set account_status = 'suspended', suspended_at = now() where id = $1`, profileID); err != nil {
 				t.Fatal(err)
 			}
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			owner := uuid.NewString()
-			if _, err := pool.Exec(ctx, `insert into public.profiles (id, display_name, email, is_anonymous) values ($1::uuid, 'Ada Lovelace', $2, false)`, owner, "ada-"+owner[:8]+"@personal.test"); err != nil {
+			if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name, email, is_anonymous) values ($1::uuid, 'Ada Lovelace', $2, false)`, owner, "ada-"+owner[:8]+"@personal.test"); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() {
-				_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
+				_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+				_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, owner)
 			})
 			profile, err := repo.EnableApplyInbox(ctx, owner, "apply.example.test")
 			if err != nil {
@@ -158,7 +159,7 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 			}
 			oldLocal := "u_" + strings.ReplaceAll(uuid.NewString(), "-", "")
 			oldAddress := oldLocal + "@apply.example.test"
-			if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_apply_inbox_aliases (local_part, profile_id, address) values ($1, $2, $3)`, oldLocal, owner, oldAddress); err != nil {
+			if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_apply_inbox_aliases (local_part, profile_id, address) values ($1, $2, $3)`, oldLocal, owner, oldAddress); err != nil {
 				t.Fatal(err)
 			}
 			if found, err := repo.LookupInboxProfile(ctx, profile.ApplyInboxLocalPart); err != nil || found == nil || found.ProfileID != owner {
@@ -180,8 +181,8 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 			var stored, labeled, verified, forwards int
 			if err := pool.QueryRow(ctx, `
 select count(*), count(*) filter (where label <> ''), count(*) filter (where sender_verified),
-  (select count(*) from linear_job.jobtrace_email_forward_outbox o where o.profile_id = $1)
-from linear_job.jobtrace_email_messages where profile_id = $1 or subject = $2`, owner, subject).Scan(&stored, &labeled, &verified, &forwards); err != nil {
+  (select count(*) from jobs.jobtrace_email_forward_outbox o where o.profile_id = $1)
+from jobs.jobtrace_email_messages where profile_id = $1 or subject = $2`, owner, subject).Scan(&stored, &labeled, &verified, &forwards); err != nil {
 				t.Fatal(err)
 			}
 			wantStored := 0
@@ -192,7 +193,7 @@ from linear_job.jobtrace_email_messages where profile_id = $1 or subject = $2`, 
 				t.Fatalf("after the account left: stored=%d (want %d) labeled=%d verified=%d forwards=%d", stored, wantStored, labeled, verified, forwards)
 			}
 			var notices int
-			if err := pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_notifications where profile_id = $1`, owner).Scan(&notices); err != nil {
+			if err := pool.QueryRow(ctx, `select count(*) from jobs.jobtrace_notifications where profile_id = $1`, owner).Scan(&notices); err != nil {
 				t.Fatal(err)
 			}
 			if notices != 0 {
@@ -204,7 +205,7 @@ from linear_job.jobtrace_email_messages where profile_id = $1 or subject = $2`, 
 			var enabled bool
 			var local, address, extra, salary string
 			if err := pool.QueryRow(ctx, `select apply_inbox_enabled, coalesce(apply_inbox_local_part, ''), coalesce(apply_inbox_address, ''), extra::text, salary_expectation
-from linear_job.jobtrace_applicant_profile where profile_id = $1`, owner).Scan(&enabled, &local, &address, &extra, &salary); err != nil {
+from jobs.jobtrace_applicant_profile where profile_id = $1`, owner).Scan(&enabled, &local, &address, &extra, &salary); err != nil {
 				t.Fatal(err)
 			}
 			if enabled || local != "" || address != "" || extra != "{}" || salary != "" {

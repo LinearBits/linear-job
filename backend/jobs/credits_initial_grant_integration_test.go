@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -14,11 +15,12 @@ func TestFirstCreditBalanceWritesItsInitialGrant(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, owner)
 	})
 	repo := NewRepository(db)
 	for range 2 {
@@ -27,7 +29,7 @@ func TestFirstCreditBalanceWritesItsInitialGrant(t *testing.T) {
 		}
 	}
 	var rows, total int
-	if err := db.Pool().QueryRow(ctx, `select count(*), coalesce(sum(delta), 0) from linear_job.jobtrace_credit_ledger where profile_id = $1::uuid and reason = 'initial_grant'`, owner).Scan(&rows, &total); err != nil || rows != 1 || total != 25 {
+	if err := db.Pool().QueryRow(ctx, `select count(*), coalesce(sum(delta), 0) from jobs.jobtrace_credit_ledger where profile_id = $1::uuid and reason = 'initial_grant'`, owner).Scan(&rows, &total); err != nil || rows != 1 || total != 25 {
 		t.Fatalf("initial grant rows=%d total=%d err=%v", rows, total, err)
 	}
 }

@@ -12,7 +12,7 @@ import (
 )
 
 const claimJobtraceInterviewReminder = `-- name: ClaimJobtraceInterviewReminder :one
-insert into linear_job.jobtrace_interview_event_reminders (
+insert into jobs.jobtrace_interview_event_reminders (
   event_id, reminder_key, claimed_at, lease_expires_at, lease_token,
   attempt_count, last_error
 )
@@ -24,10 +24,10 @@ on conflict (event_id, reminder_key) do update
 set claimed_at = now(),
     lease_expires_at = now() + interval '5 minutes',
     lease_token = gen_random_uuid(),
-    attempt_count = linear_job.jobtrace_interview_event_reminders.attempt_count + 1,
+    attempt_count = jobs.jobtrace_interview_event_reminders.attempt_count + 1,
     last_error = ''
-where linear_job.jobtrace_interview_event_reminders.delivered_at is null
-  and linear_job.jobtrace_interview_event_reminders.lease_expires_at <= now()
+where jobs.jobtrace_interview_event_reminders.delivered_at is null
+  and jobs.jobtrace_interview_event_reminders.lease_expires_at <= now()
 returning lease_token::text
 `
 
@@ -44,7 +44,7 @@ func (q *Queries) ClaimJobtraceInterviewReminder(ctx context.Context, arg ClaimJ
 }
 
 const completeJobtraceInterviewReminder = `-- name: CompleteJobtraceInterviewReminder :execrows
-update linear_job.jobtrace_interview_event_reminders
+update jobs.jobtrace_interview_event_reminders
 set delivered_at = coalesce(delivered_at, now()),
     in_app_delivered_at = case
       when $1::bool then coalesce(in_app_delivered_at, now())
@@ -109,7 +109,7 @@ select
   action_url,
   created_at,
   updated_at
-from linear_job.jobtrace_interview_events
+from jobs.jobtrace_interview_events
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -185,7 +185,7 @@ select
   action_url,
   created_at,
   updated_at
-from linear_job.jobtrace_interview_events
+from jobs.jobtrace_interview_events
 where profile_id = $1::uuid
   and ($2::bool or status not in ('completed', 'dismissed'))
 order by
@@ -280,11 +280,11 @@ select
   action_url,
   created_at,
   updated_at
-from linear_job.jobtrace_interview_events
+from jobs.jobtrace_interview_events
 where status = 'action_required'
   and created_at <= $1::timestamptz
   and not exists (
-    select 1 from linear_job.jobtrace_interview_event_reminders r
+    select 1 from jobs.jobtrace_interview_event_reminders r
     where r.event_id = jobtrace_interview_events.id
       and r.reminder_key = $2
       and r.delivered_at is not null
@@ -396,7 +396,7 @@ select
   action_url,
   created_at,
   updated_at
-from linear_job.jobtrace_interview_events
+from jobs.jobtrace_interview_events
 where status = 'scheduled'
   and starts_at > now()
   and starts_at <= $1::timestamptz
@@ -486,7 +486,7 @@ func (q *Queries) ListUpcomingJobtraceInterviewEvents(ctx context.Context, arg L
 }
 
 const releaseJobtraceInterviewReminder = `-- name: ReleaseJobtraceInterviewReminder :execrows
-update linear_job.jobtrace_interview_event_reminders
+update jobs.jobtrace_interview_event_reminders
 set lease_expires_at = now(),
     last_error = $1
 where event_id = $2::uuid
@@ -516,7 +516,7 @@ func (q *Queries) ReleaseJobtraceInterviewReminder(ctx context.Context, arg Rele
 }
 
 const reopenJobtraceInterviewEvent = `-- name: ReopenJobtraceInterviewEvent :one
-update linear_job.jobtrace_interview_events
+update jobs.jobtrace_interview_events
 set status = case when starts_at is not null then 'scheduled' else 'action_required' end,
   updated_at = now()
 where id = $1::uuid
@@ -598,7 +598,7 @@ func (q *Queries) ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJo
 }
 
 const setJobtraceInterviewEventStatus = `-- name: SetJobtraceInterviewEventStatus :one
-update linear_job.jobtrace_interview_events
+update jobs.jobtrace_interview_events
 set status = $1,
     updated_at = case when status is distinct from $1 then now() else updated_at end
 where id = $2::uuid and profile_id = $3::uuid
@@ -677,7 +677,7 @@ func (q *Queries) SetJobtraceInterviewEventStatus(ctx context.Context, arg SetJo
 }
 
 const upsertJobtraceInterviewEvent = `-- name: UpsertJobtraceInterviewEvent :one
-insert into linear_job.jobtrace_interview_events (
+insert into jobs.jobtrace_interview_events (
   profile_id, source_message_id, thread_id, application_id, job_id, status,
   title, counterpart, summary, confidence, starts_at, ends_at, timezone,
   location, action_url

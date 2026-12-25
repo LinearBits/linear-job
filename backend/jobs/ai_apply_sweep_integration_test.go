@@ -24,21 +24,21 @@ func (f *possibleSubmitFixture) other() *possibleSubmitFixture {
 	o := *f
 	o.owner = uuid.NewString()
 	cleanApplyFixtureProfiles(f.t, f.pool, o.owner)
-	f.exec(`insert into public.profiles(id,email) values($1,$2)`, o.owner, o.owner+"@example.test")
+	f.exec(`insert into identity.users(id,email) values($1,$2)`, o.owner, o.owner+"@example.test")
 	return &o
 }
 
 func (f *possibleSubmitFixture) credits(n int) {
 	f.t.Helper()
-	f.exec(`insert into linear_job.jobtrace_apply_credits(profile_id,balance) values($1,$2)
+	f.exec(`insert into jobs.jobtrace_apply_credits(profile_id,balance) values($1,$2)
 on conflict (profile_id) do update set balance = excluded.balance`, f.owner, n)
 }
 
 func (f *possibleSubmitFixture) charges(runID string) (ledger, balance int) {
 	f.t.Helper()
 	if err := f.pool.QueryRow(f.ctx, `select
-  (select count(*)::int from linear_job.jobtrace_credit_ledger where profile_id=$1 and reason='ai_apply' and ref_id=$2),
-  coalesce((select balance from linear_job.jobtrace_apply_credits where profile_id=$1), 0)`, f.owner, runID).Scan(&ledger, &balance); err != nil {
+  (select count(*)::int from jobs.jobtrace_credit_ledger where profile_id=$1 and reason='ai_apply' and ref_id=$2),
+  coalesce((select balance from jobs.jobtrace_apply_credits where profile_id=$1), 0)`, f.owner, runID).Scan(&ledger, &balance); err != nil {
 		f.t.Fatal(err)
 	}
 	return ledger, balance
@@ -46,7 +46,7 @@ func (f *possibleSubmitFixture) charges(runID string) (ledger, balance int) {
 
 func (f *possibleSubmitFixture) lapse(runID string, attempts int) {
 	f.t.Helper()
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 minute', attempts = $2 where id = $1`, runID, attempts)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 minute', attempts = $2 where id = $1`, runID, attempts)
 }
 
 func sweptByID(runs []aiApplySweptRun) map[string]aiApplySweptRun {
@@ -100,10 +100,10 @@ func TestExpiredWaitingRunsStopHoldingCredit(t *testing.T) {
 	stale := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "captcha")
 	uncertain := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "submit")
 	fresh := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "captcha")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'captcha' where id = any($1::uuid[])`, []string{stale, fresh})
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'uncertain-submit' where id = $1`, uncertain)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set updated_at = now() - interval '15 days' where id = any($1::uuid[])`, []string{stale, uncertain})
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set updated_at = now() - interval '13 days' where id = $1`, fresh)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'captcha' where id = any($1::uuid[])`, []string{stale, fresh})
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'uncertain-submit' where id = $1`, uncertain)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set updated_at = now() - interval '15 days' where id = any($1::uuid[])`, []string{stale, uncertain})
+	f.exec(`update jobs.jobtrace_ai_apply_runs set updated_at = now() - interval '13 days' where id = $1`, fresh)
 
 	// Past the window a waiting run holds nothing, swept or not.
 	if n, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || n != 1 {
@@ -165,7 +165,7 @@ func TestRequeueInterruptedRunInSQL(t *testing.T) {
 		t.Fatalf("requeued a run that may have submitted: %+v %v", got, err)
 	}
 	spent := f.run(f.application(`{}`), aiRunRunning, "fill")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set attempts = 3 where id = $1`, spent)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set attempts = 3 where id = $1`, spent)
 	if got, err := f.repo.RequeueInterruptedAIApplyRun(f.ctx, f.owner, spent, "runner-1"); err != nil || got != nil {
 		t.Fatalf("requeued a run out of attempts: %+v %v", got, err)
 	}
@@ -210,7 +210,7 @@ func TestLateSubmitFromSameRunnerChargesOnce(t *testing.T) {
 	// more. The lease is lapsed, so only the runner id can refuse it.
 	taken := f.run(f.application(`{}`), aiRunRunning, "fill")
 	f.lapse(taken, 1)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set runner_id = 'runner-2' where id = $1`, taken)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set runner_id = 'runner-2' where id = $1`, taken)
 	if got, _, err := f.repo.SubmitLateRunnerAIApplyRun(f.ctx, f.owner, taken, "runner-1", "Thanks"); err != nil || got != nil {
 		t.Fatalf("late submit over another runner's claim: %+v %v", got, err)
 	}
@@ -224,8 +224,8 @@ func TestLateSubmitCancelsTheApplicationsNewerRun(t *testing.T) {
 	f.credits(5)
 	app := f.application(`{}`)
 	timedOut := f.run(app, aiRunFailed, "fill", "submit")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'timeout', runner_id = 'runner-1' where id = $1`, timedOut)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set steps = steps || '[{"step":"retry"}]'::jsonb where id = $1`, timedOut)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'timeout', runner_id = 'runner-1' where id = $1`, timedOut)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set steps = steps || '[{"step":"retry"}]'::jsonb where id = $1`, timedOut)
 	newer := f.run(app, aiRunQueued)
 	got, _, err := f.repo.SubmitLateRunnerAIApplyRun(f.ctx, f.owner, timedOut, "runner-1", "Thanks")
 	if err != nil || got == nil || got.Status != aiRunSubmitted {
@@ -246,7 +246,7 @@ func TestSubmitChargesWhenTheApplicationWasMarkedAppliedDuringTheRun(t *testing.
 	// The extension's tracker marked it applied while the run was on the form.
 	tracked := f.application(`{}`)
 	runner := f.run(tracked, aiRunRunning, "fill", "submit")
-	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, tracked)
+	f.exec(`update jobs.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, tracked)
 	got, _, err := f.repo.SubmitRunnerAIApplyRun(f.ctx, f.owner, runner, "runner-1", "Thanks")
 	if err != nil || got == nil || !got.CreditCharged {
 		t.Fatalf("submit after the tracker marked it applied: %+v %v", got, err)
@@ -255,14 +255,14 @@ func TestSubmitChargesWhenTheApplicationWasMarkedAppliedDuringTheRun(t *testing.
 	// The candidate marked it applied before clicking "Mark finished".
 	marked := f.application(`{}`)
 	waiting := f.run(marked, aiRunNeedsUser, "fill", "submit")
-	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, marked)
+	f.exec(`update jobs.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, marked)
 	if got, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, waiting); err != nil || got == nil || got.Status != aiRunSubmitted || !got.CreditCharged {
 		t.Fatalf("complete after the candidate marked it applied: %+v %v", got, err)
 	}
 
 	// Applied before this run existed: the run did not send it.
 	earlier := f.application(`{}`)
-	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() - interval '2 days' where id = $1`, earlier)
+	f.exec(`update jobs.jobtrace_applications set status = 'applied', applied_at = now() - interval '2 days' where id = $1`, earlier)
 	before := f.run(earlier, aiRunNeedsUser, "fill", "submit")
 	if got, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, before); err != nil || got == nil || got.Status != aiRunSubmitted || got.CreditCharged {
 		t.Fatalf("complete on an application applied before the run: %+v %v", got, err)
@@ -303,7 +303,7 @@ func TestPossibleSubmitCheckCoversSubmittedRuns(t *testing.T) {
 	if steps := f.get(sent).Steps; steps[len(steps)-1].Step != "reapply" {
 		t.Fatalf("submitted run steps = %+v, want a reapply mark", steps)
 	}
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set status = 'canceled' where id = $1`, again.ID)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set status = 'canceled' where id = $1`, again.ID)
 
 	retried := f.application(`{}`)
 	f.run(retried, aiRunSubmitted, "fill", "submit")
@@ -331,14 +331,14 @@ func TestClaimPriorsFindSentAndInFlightDuplicates(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	target := f.application(`{}`)
 	sentBefore := f.application(`{}`)
-	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() - interval '1 day' where id = $1`, sentBefore)
+	f.exec(`update jobs.jobtrace_applications set status = 'applied', applied_at = now() - interval '1 day' where id = $1`, sentBefore)
 	claim := f.run(target, aiRunQueued)
 	sentSince := f.application(`{}`)
-	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, sentSince)
+	f.exec(`update jobs.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, sentSince)
 	busy := f.application(`{}`)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = now() - interval '1 minute' where id = $1`, f.run(busy, aiRunRunning, "fill"))
+	f.exec(`update jobs.jobtrace_ai_apply_runs set started_at = now() - interval '1 minute' where id = $1`, f.run(busy, aiRunRunning, "fill"))
 	startedLater := f.application(`{}`)
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = now() + interval '1 minute' where id = $1`, f.run(startedLater, aiRunRunning, "fill"))
+	f.exec(`update jobs.jobtrace_ai_apply_runs set started_at = now() + interval '1 minute' where id = $1`, f.run(startedLater, aiRunRunning, "fill"))
 	uncertain := f.application(`{}`)
 	f.run(uncertain, aiRunNeedsUser, "fill", "submit")
 	reopened := f.application(`{}`)
@@ -378,7 +378,7 @@ func TestClaimPriorsTieBreakSimultaneousClaims(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	a := f.run(f.application(`{}`), aiRunRunning, "open")
 	b := f.run(f.application(`{}`), aiRunRunning, "open")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = date_trunc('second', now()) where id in ($1, $2)`, a, b)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set started_at = date_trunc('second', now()) where id in ($1, $2)`, a, b)
 	sees := func(claim string) int {
 		priors, err := f.repo.ListAIApplyClaimPriors(f.ctx, f.owner, claim, time.Now().Add(-24*time.Hour))
 		if err != nil {
@@ -395,13 +395,13 @@ func TestDeliveringEmailRunsHoldNoSecondCredit(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	for _, reason := range []string{"email-pending", "email-review"} {
 		id := f.run(f.application(`{}`), aiRunNeedsUser)
-		f.exec(`update linear_job.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, id, reason)
+		f.exec(`update jobs.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, id, reason)
 	}
 	if n, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || n != 0 {
 		t.Fatalf("holds = %d, %v; the send already spent these credits", n, err)
 	}
 	waiting := f.run(f.application(`{}`), aiRunNeedsUser, "fill")
-	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'captcha' where id = $1`, waiting)
+	f.exec(`update jobs.jobtrace_ai_apply_runs set reason = 'captcha' where id = $1`, waiting)
 	if n, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || n != 1 {
 		t.Fatalf("holds with a captcha run = %d, %v; want 1", n, err)
 	}

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -35,13 +36,15 @@ func TestEmailThreadCorrelation(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, profileID, otherID)
 		for _, id := range []string{profileID, otherID} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_, _ = pool.Exec(bg, `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)

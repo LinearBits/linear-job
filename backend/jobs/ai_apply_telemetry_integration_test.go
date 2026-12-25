@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"testing"
 )
 
@@ -20,28 +21,29 @@ func TestATSReliabilityKeepsOtherMembersSitesPrivate(t *testing.T) {
 	)
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id in ($1::uuid, $2::uuid)`, member, other)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, mine, theirs)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), member, other)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id in ($1::uuid, $2::uuid)`, member, other)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, mine, theirs)
 	}
 	cleanup()
 	defer cleanup()
 	for _, row := range []struct{ profile, site, provider string }{{member, mine, "greenhouse"}, {other, theirs, "lever"}} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, row.profile); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, row.profile); err != nil {
 			t.Fatal(err)
 		}
 		var appID string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Engineer', 'Acme') returning id::text`, row.profile).Scan(&appID); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs (profile_id, application_id, status, apply_url, ats_provider, site_key, finished_at)
+insert into jobs.jobtrace_ai_apply_runs (profile_id, application_id, status, apply_url, ats_provider, site_key, finished_at)
 values ($1::uuid, $2::uuid, 'failed', 'https://example.test/apply', $3, $4, now())`, row.profile, appID, row.provider, row.site); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_site_pacing (site_key, strikes, cooldown_until, cooldown_reason)
+insert into jobs.jobtrace_ai_apply_site_pacing (site_key, strikes, cooldown_until, cooldown_reason)
 values ($1, 2, now() + interval '1 hour', 'captcha')`, row.site); err != nil {
 			t.Fatal(err)
 		}

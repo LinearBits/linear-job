@@ -54,7 +54,7 @@ func (r *Repository) CreateManualApplication(ctx context.Context, profileID stri
 	}
 	var id string
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (
+insert into jobs.jobtrace_applications (
   profile_id, status, notes, job_title, job_company, applied_at, apply_method,
   source_url, canonical_url, capture_payload,
   employment_type, contract_type, work_mode,

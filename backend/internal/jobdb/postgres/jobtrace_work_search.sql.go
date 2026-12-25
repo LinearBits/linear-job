@@ -13,7 +13,7 @@ import (
 
 const countJobtraceWorkSearchActivities = `-- name: CountJobtraceWorkSearchActivities :one
 select count(*)::int
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = $1::uuid
 `
 
@@ -25,7 +25,7 @@ func (q *Queries) CountJobtraceWorkSearchActivities(ctx context.Context, profile
 }
 
 const deleteJobtraceWorkSearchActivity = `-- name: DeleteJobtraceWorkSearchActivity :execrows
-delete from linear_job.jobtrace_work_search_activities
+delete from jobs.jobtrace_work_search_activities
 where profile_id = $1::uuid
   and client_id = $2
 `
@@ -44,14 +44,14 @@ func (q *Queries) DeleteJobtraceWorkSearchActivity(ctx context.Context, arg Dele
 }
 
 const importJobtraceWorkSearchActivities = `-- name: ImportJobtraceWorkSearchActivities :many
-insert into linear_job.jobtrace_work_search_activities (
+insert into jobs.jobtrace_work_search_activities (
   profile_id, client_id, activity_date, category, organization, role_or_topic,
   contact_person, method, result, notes, created_at, updated_at
 )
 select $1::uuid, entry.client_id, entry.activity_date, entry.category,
        entry.organization, entry.role_or_topic, entry.contact_person, entry.method,
        entry.result, entry.notes, coalesce(entry.created_at, now()), now()
-from jsonb_populate_recordset(null::linear_job.jobtrace_work_search_activities, $2::jsonb) as entry
+from jsonb_populate_recordset(null::jobs.jobtrace_work_search_activities, $2::jsonb) as entry
 on conflict (profile_id, client_id) do nothing
 returning client_id
 `
@@ -82,7 +82,7 @@ func (q *Queries) ImportJobtraceWorkSearchActivities(ctx context.Context, arg Im
 }
 
 const insertJobtraceWorkSearchActivity = `-- name: InsertJobtraceWorkSearchActivity :one
-insert into linear_job.jobtrace_work_search_activities (
+insert into jobs.jobtrace_work_search_activities (
   profile_id, client_id, activity_date, category, organization, role_or_topic,
   contact_person, method, result, notes, created_at, updated_at
 ) values (
@@ -119,7 +119,7 @@ type InsertJobtraceWorkSearchActivityParams struct {
 
 // Returns no row when the member already has this client_id: the one-time
 // upload of a device's log keeps whatever the account already holds.
-func (q *Queries) InsertJobtraceWorkSearchActivity(ctx context.Context, arg InsertJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error) {
+func (q *Queries) InsertJobtraceWorkSearchActivity(ctx context.Context, arg InsertJobtraceWorkSearchActivityParams) (JobsJobtraceWorkSearchActivity, error) {
 	row := q.db.QueryRow(ctx, insertJobtraceWorkSearchActivity,
 		arg.ProfileID,
 		arg.ClientID,
@@ -133,7 +133,7 @@ func (q *Queries) InsertJobtraceWorkSearchActivity(ctx context.Context, arg Inse
 		arg.Notes,
 		arg.CreatedAt,
 	)
-	var i LinearJobJobtraceWorkSearchActivity
+	var i JobsJobtraceWorkSearchActivity
 	err := row.Scan(
 		&i.ID,
 		&i.ProfileID,
@@ -154,7 +154,7 @@ func (q *Queries) InsertJobtraceWorkSearchActivity(ctx context.Context, arg Inse
 
 const listJobtraceWorkSearchActivities = `-- name: ListJobtraceWorkSearchActivities :many
 select id, profile_id, client_id, activity_date, category, organization, role_or_topic, contact_person, method, result, notes, created_at, updated_at
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = $1::uuid
 order by activity_date desc, created_at desc, client_id
 limit $2::int
@@ -165,15 +165,15 @@ type ListJobtraceWorkSearchActivitiesParams struct {
 	MaxRows   int32       `json:"max_rows"`
 }
 
-func (q *Queries) ListJobtraceWorkSearchActivities(ctx context.Context, arg ListJobtraceWorkSearchActivitiesParams) ([]LinearJobJobtraceWorkSearchActivity, error) {
+func (q *Queries) ListJobtraceWorkSearchActivities(ctx context.Context, arg ListJobtraceWorkSearchActivitiesParams) ([]JobsJobtraceWorkSearchActivity, error) {
 	rows, err := q.db.Query(ctx, listJobtraceWorkSearchActivities, arg.ProfileID, arg.MaxRows)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []LinearJobJobtraceWorkSearchActivity{}
+	items := []JobsJobtraceWorkSearchActivity{}
 	for rows.Next() {
-		var i LinearJobJobtraceWorkSearchActivity
+		var i JobsJobtraceWorkSearchActivity
 		if err := rows.Scan(
 			&i.ID,
 			&i.ProfileID,
@@ -201,7 +201,7 @@ func (q *Queries) ListJobtraceWorkSearchActivities(ctx context.Context, arg List
 
 const listJobtraceWorkSearchActivityClientIDs = `-- name: ListJobtraceWorkSearchActivityClientIDs :many
 select client_id
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = $1::uuid
 `
 
@@ -241,7 +241,7 @@ func (q *Queries) LockJobtraceWorkSearchActivities(ctx context.Context, profileI
 }
 
 const updateJobtraceWorkSearchActivity = `-- name: UpdateJobtraceWorkSearchActivity :one
-update linear_job.jobtrace_work_search_activities
+update jobs.jobtrace_work_search_activities
 set activity_date  = $1::date,
     category       = $2,
     organization   = $3,
@@ -269,7 +269,7 @@ type UpdateJobtraceWorkSearchActivityParams struct {
 	ClientID      string      `json:"client_id"`
 }
 
-func (q *Queries) UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error) {
+func (q *Queries) UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (JobsJobtraceWorkSearchActivity, error) {
 	row := q.db.QueryRow(ctx, updateJobtraceWorkSearchActivity,
 		arg.ActivityDate,
 		arg.Category,
@@ -282,7 +282,7 @@ func (q *Queries) UpdateJobtraceWorkSearchActivity(ctx context.Context, arg Upda
 		arg.ProfileID,
 		arg.ClientID,
 	)
-	var i LinearJobJobtraceWorkSearchActivity
+	var i JobsJobtraceWorkSearchActivity
 	err := row.Scan(
 		&i.ID,
 		&i.ProfileID,

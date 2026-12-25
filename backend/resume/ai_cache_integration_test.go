@@ -39,7 +39,7 @@ func resumeIntegrationPool(t *testing.T) (context.Context, *pgxpool.Pool) {
 func expireDeletedResume(t *testing.T, pool *pgxpool.Pool, id string) {
 	t.Helper()
 	if _, err := pool.Exec(context.Background(), `
-		update linear_job.resumes set deleted_at = now() - interval '31 days'
+		update jobs.resumes set deleted_at = now() - interval '31 days'
 		 where id = $1 and deleted_at is not null`, id); err != nil {
 		t.Fatal(err)
 	}
@@ -48,13 +48,14 @@ func expireDeletedResume(t *testing.T, pool *pgxpool.Pool, id string) {
 func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	cleanup := func() {
-		_, _ = pool.Exec(ctx, `delete from public.profiles where id in ($1, $2)`, aiCacheOwnerID, aiCacheOtherID)
+		_ = database.CleanProfileJobsData(context.Background(), pool, aiCacheOwnerID, aiCacheOtherID)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id in ($1, $2)`, aiCacheOwnerID, aiCacheOtherID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, id := range []string{aiCacheOwnerID, aiCacheOtherID} {
 		if _, err := pool.Exec(ctx, `
-			insert into public.profiles (id, email, display_name, is_anonymous)
+			insert into identity.users (id, email, display_name, is_anonymous)
 			values ($1::uuid, $1::text || '@example.test', 'AI Cache', false)`, id); err != nil {
 			t.Fatal(err)
 		}
@@ -94,13 +95,13 @@ func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows int
-	_ = pool.QueryRow(ctx, `select count(*) from linear_job.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
+	_ = pool.QueryRow(ctx, `select count(*) from jobs.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
 	if rows != 1 {
 		t.Fatalf("rows after a foreign write = %d, want 1", rows)
 	}
 
 	// Expired rows are never served and are pruned by the next write.
-	if _, err := pool.Exec(ctx, `update linear_job.resume_ai_cache set expires_at = now() - interval '1 minute' where resume_id = $1`, res.ID); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.resume_ai_cache set expires_at = now() - interval '1 minute' where resume_id = $1`, res.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, hit, _ := repo.GetResumeAICache(ctx, res.ID, aiCacheOwnerID, key); hit {
@@ -112,7 +113,7 @@ func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 	if err := repo.PutResumeAICache(ctx, next); err != nil {
 		t.Fatal(err)
 	}
-	_ = pool.QueryRow(ctx, `select count(*) from linear_job.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
+	_ = pool.QueryRow(ctx, `select count(*) from jobs.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
 	if rows != 1 {
 		t.Fatalf("rows after pruning write = %d, want 1 (the expired row should be gone)", rows)
 	}
@@ -133,7 +134,7 @@ func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 	if _, err := repo.PurgeDeletedResumes(ctx, restorableAfter(time.Now()), 100); err != nil {
 		t.Fatal(err)
 	}
-	_ = pool.QueryRow(ctx, `select count(*) from linear_job.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
+	_ = pool.QueryRow(ctx, `select count(*) from jobs.resume_ai_cache where resume_id = $1`, res.ID).Scan(&rows)
 	if rows != 0 {
 		t.Fatalf("cache rows after deleting the résumé = %d", rows)
 	}
@@ -143,11 +144,11 @@ func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 // rewrites resume_chunks in its own transaction with local embeddings.
 func TestUpdateResumeReindexesChunksForEveryMappingSave(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, aiCacheOwnerID) }
+	cleanup := func() { _, _ = pool.Exec(ctx, `delete from identity.users where id = $1`, aiCacheOwnerID) }
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Chunks', false)`, aiCacheOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +168,7 @@ func TestUpdateResumeReindexesChunksForEveryMappingSave(t *testing.T) {
 	_ = pool.QueryRow(ctx, `
 		select count(*), count(*) filter (where embedding_dimensions = $2),
 		       coalesce(max(content) filter (where section = 'summary'), '')
-		from linear_job.resume_chunks where resume_id = $1`, res.ID, LocalSemanticEmbeddingDims).Scan(&count, &local, &summary)
+		from jobs.resume_chunks where resume_id = $1`, res.ID, LocalSemanticEmbeddingDims).Scan(&count, &local, &summary)
 	if count != len(want) || local != count || summary != "Second summary." {
 		t.Fatalf("chunks after save: count=%d local=%d summary=%q, want %d local chunks with the new summary", count, local, summary, len(want))
 	}

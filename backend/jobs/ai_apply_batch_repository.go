@@ -34,10 +34,10 @@ func (r *Repository) PrioritizeAIApplyRun(ctx context.Context, profileID, runID 
 	err = tx.QueryRow(ctx, `
 with earliest as (
   select coalesce(min(queued_at), now()) as min_queued_at
-  from linear_job.jobtrace_ai_apply_runs
+  from jobs.jobtrace_ai_apply_runs
   where profile_id = $1 and status = 'queued' and id <> $2
 )
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set queued_at = least(earliest.min_queued_at, now()) - interval '1 second',
     updated_at = now()
 from earliest

@@ -12,7 +12,7 @@ import (
 
 const searchRoleColumns = `r.id::text, r.name, coalesce(r.resume_id::text, ''), r.is_default, r.paused, r.position,
 	r.targeting, r.created_at,
-	(select count(*) from linear_job.jobtrace_applications a
+	(select count(*) from jobs.jobtrace_applications a
 	  where a.profile_id = r.profile_id and (a.role_id = r.id or (r.is_default and a.role_id is null)))::int`
 
 func scanSearchRole(row pgx.Row) (SearchRole, error) {
@@ -37,13 +37,13 @@ func (r *Repository) EnsureDefaultSearchRole(ctx context.Context, profileID stri
 		return SearchRole{}, err
 	}
 	if _, err := r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_search_roles (profile_id, name, is_default, position)
+insert into jobs.jobtrace_search_roles (profile_id, name, is_default, position)
 values ($1, $2, true, 0)
 on conflict (profile_id) where is_default do nothing`, pid, defaultSearchRole); err != nil {
 		return SearchRole{}, err
 	}
 	return scanSearchRole(r.db.Pool().QueryRow(ctx, `select `+searchRoleColumns+`
-  from linear_job.jobtrace_search_roles r where r.profile_id = $1 and r.is_default`, pid))
+  from jobs.jobtrace_search_roles r where r.profile_id = $1 and r.is_default`, pid))
 }
 
 func (r *Repository) ListSearchRoles(ctx context.Context, profileID string) ([]SearchRole, error) {
@@ -52,7 +52,7 @@ func (r *Repository) ListSearchRoles(ctx context.Context, profileID string) ([]S
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `select `+searchRoleColumns+`
-  from linear_job.jobtrace_search_roles r where r.profile_id = $1
+  from jobs.jobtrace_search_roles r where r.profile_id = $1
  order by r.is_default desc, r.position, r.created_at`, pid)
 	if err != nil {
 		return nil, err
@@ -75,7 +75,7 @@ func (r *Repository) GetSearchRole(ctx context.Context, profileID, roleID string
 		return nil, err
 	}
 	role, err := scanSearchRole(r.db.Pool().QueryRow(ctx, `select `+searchRoleColumns+`
-  from linear_job.jobtrace_search_roles r where r.profile_id = $1 and r.id = $2::uuid`, pid, roleID))
+  from jobs.jobtrace_search_roles r where r.profile_id = $1 and r.id = $2::uuid`, pid, roleID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -109,7 +109,7 @@ func (r *Repository) CreateSearchRole(ctx context.Context, profileID, name, resu
 	var nameTaken bool
 	if err := tx.QueryRow(ctx, `
 select count(*)::int, coalesce(bool_or(lower(name) = lower($2)), false)
-  from linear_job.jobtrace_search_roles where profile_id = $1`, pid, name).Scan(&count, &nameTaken); err != nil {
+  from jobs.jobtrace_search_roles where profile_id = $1`, pid, name).Scan(&count, &nameTaken); err != nil {
 		return SearchRole{}, err
 	}
 	if count >= maxSearchRoles {
@@ -120,9 +120,9 @@ select count(*)::int, coalesce(bool_or(lower(name) = lower($2)), false)
 	}
 	var id string
 	if err := tx.QueryRow(ctx, `
-insert into linear_job.jobtrace_search_roles (profile_id, name, resume_id, targeting, position)
+insert into jobs.jobtrace_search_roles (profile_id, name, resume_id, targeting, position)
 values ($1, $2, nullif($3, '')::uuid, $4::jsonb,
-        coalesce((select max(position) + 1 from linear_job.jobtrace_search_roles where profile_id = $1), 1))
+        coalesce((select max(position) + 1 from jobs.jobtrace_search_roles where profile_id = $1), 1))
 returning id::text`, pid, name, resumeID, string(raw)).Scan(&id); err != nil {
 		return SearchRole{}, err
 	}
@@ -166,7 +166,7 @@ func (r *Repository) UpdateSearchRole(ctx context.Context, profileID, roleID str
 		}
 		var taken bool
 		if err := tx.QueryRow(ctx, `
-select exists (select 1 from linear_job.jobtrace_search_roles
+select exists (select 1 from jobs.jobtrace_search_roles
                 where profile_id = $1 and id <> $2::uuid and lower(name) = lower($3))`, pid, roleID, *name).Scan(&taken); err != nil {
 			return nil, err
 		}
@@ -175,7 +175,7 @@ select exists (select 1 from linear_job.jobtrace_search_roles
 		}
 	}
 	tag, err := tx.Exec(ctx, `
-update linear_job.jobtrace_search_roles
+update jobs.jobtrace_search_roles
    set name = coalesce($3, name),
        resume_id = case when $4::text is null then resume_id else nullif($4, '')::uuid end,
        paused = coalesce($5, paused),
@@ -203,7 +203,7 @@ func (r *Repository) DeleteSearchRole(ctx context.Context, profileID, roleID str
 		return false, nil
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_search_roles where profile_id = $1 and id = $2::uuid and not is_default`, pid, roleID)
+delete from jobs.jobtrace_search_roles where profile_id = $1 and id = $2::uuid and not is_default`, pid, roleID)
 	return tag.RowsAffected() == 1, err
 }
 
@@ -213,12 +213,12 @@ func (r *Repository) SetApplicationRole(ctx context.Context, profileID, applicat
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications a
+update jobs.jobtrace_applications a
    set role_id = r.id,
        -- The role's résumé is the one that applies for its matches; a résumé
        -- the candidate already picked for this application stays.
        resume_id = coalesce(a.resume_id, r.resume_id)
-  from linear_job.jobtrace_search_roles r
+  from jobs.jobtrace_search_roles r
  where a.profile_id = $1 and a.id = $2::uuid and r.profile_id = $1 and r.id = $3::uuid and a.role_id is null`,
 		pid, applicationID, roleID)
 	return err

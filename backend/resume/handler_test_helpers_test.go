@@ -1,9 +1,9 @@
 package resume
 
 import (
-	"github.com/LinearBits/linear-job/access/accesstest"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/access/accesstest"
 )
 
 // newTestHandler is NewHandler on a catalog where the paid plans hold AI

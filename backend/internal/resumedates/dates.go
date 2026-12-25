@@ -13,7 +13,7 @@ var (
 
 type DateRanges = shareddates.DateRanges
 
-func MonthNumber(word string) int  { return shareddates.MonthNumber(word) }
+func MonthNumber(word string) int    { return shareddates.MonthNumber(word) }
 func IsPresentWord(word string) bool { return shareddates.IsPresentWord(word) }
-func FindMonth(text string) int    { return shareddates.FindMonth(text) }
-func NewDateRanges() *DateRanges   { return shareddates.NewDateRanges() }
+func FindMonth(text string) int      { return shareddates.FindMonth(text) }
+func NewDateRanges() *DateRanges     { return shareddates.NewDateRanges() }

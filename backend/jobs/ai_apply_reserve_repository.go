@@ -19,14 +19,14 @@ const aiApplyUnsettledSubmitSQL = `((r.status in ('failed', 'canceled', 'needs_u
   or (r.status = 'submitted' and not exists(select 1 from jsonb_array_elements(r.steps) as event(value)
     where value->>'step' = 'reapply')))`
 
-const aiApplyApplicationPossibleSubmitSQL = `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
+const aiApplyApplicationPossibleSubmitSQL = `select exists(select 1 from jobs.jobtrace_ai_apply_runs r
 where r.profile_id = $1 and r.application_id = $2 and ` + aiApplyUnsettledSubmitSQL + `)`
 
 // confirmNotSubmittedSQL records the candidate's confirmation on exactly the
 // runs aiApplyApplicationPossibleSubmitSQL looks at, so the next fresh queue
 // does not ask again: a retry step on a run that may have submitted, a
 // reapply step on one that did.
-const confirmNotSubmittedSQL = `update linear_job.jobtrace_ai_apply_runs r
+const confirmNotSubmittedSQL = `update jobs.jobtrace_ai_apply_runs r
 set steps = (case when jsonb_array_length(r.steps) >= $3 then r.steps - 0 else r.steps end)
   || case when r.status = 'submitted'
     then jsonb_build_array(jsonb_build_object('at', now(), 'step', 'reapply',
@@ -67,7 +67,7 @@ func (r *Repository) ReserveAIApplyRun(ctx context.Context, in AIApplyRunInput, 
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var status string
-	err = tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications
+	err = tx.QueryRow(ctx, `select status from jobs.jobtrace_applications
 where id=$1 and profile_id=$2 for no key update`, appID, pid).Scan(&status)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIApplyRun{}, false, errAIApplyApplicationChanged
@@ -79,7 +79,7 @@ where id=$1 and profile_id=$2 for no key update`, appID, pid).Scan(&status)
 		return AIApplyRun{}, false, errAIApplyApplicationChanged
 	}
 	var existingID string
-	err = tx.QueryRow(ctx, `select id::text from linear_job.jobtrace_ai_apply_runs
+	err = tx.QueryRow(ctx, `select id::text from jobs.jobtrace_ai_apply_runs
 where application_id=$1 and status in ('queued', 'running', 'needs_user') limit 1`, appID).Scan(&existingID)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return AIApplyRun{}, false, err
@@ -174,7 +174,7 @@ func (r *Repository) AIApplyCaptureApplyURL(ctx context.Context, profileID, appl
 	}
 	var applyURL string
 	err = r.db.Pool().QueryRow(ctx, `select coalesce(capture_payload->>'applyUrl', '')
-from linear_job.jobtrace_applications where id = $1 and profile_id = $2`, appID, pid).Scan(&applyURL)
+from jobs.jobtrace_applications where id = $1 and profile_id = $2`, appID, pid).Scan(&applyURL)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}

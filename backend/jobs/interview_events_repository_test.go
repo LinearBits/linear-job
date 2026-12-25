@@ -81,14 +81,14 @@ func TestFirstPartyInterviewQueryContract(t *testing.T) {
 		"submission.private_application_id is not null",
 		"posting.application_route='internal'",
 		"organization.verification_status in ('verified', 'manual_verified')",
-		"from linear_job.employer_message_threads thread",
+		"from jobs.employer_message_threads thread",
 		"($2 or interview.status='scheduled')",
 	} {
 		if !strings.Contains(query, required) {
 			t.Errorf("first-party interview query is missing %q", required)
 		}
 	}
-	if strings.Contains(query, "join linear_job.employer_message_threads") {
+	if strings.Contains(query, "join jobs.employer_message_threads") {
 		t.Fatal("message threads must be resolved by the unique correlated lookup, not a row-multiplying join")
 	}
 }

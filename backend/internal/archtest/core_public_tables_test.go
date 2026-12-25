@@ -29,7 +29,7 @@ const (
 
 var (
 	corePublicCreateRe = regexp.MustCompile(`(?i)create\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?(?:"?([a-z_][a-z0-9_]*)"?\.)?"?([a-z_][a-z0-9_]*)"?`)
-	corePublicRefRe    = regexp.MustCompile(`(?i)\bpublic\.([a-z_][a-z0-9_]*)\b`)
+	corePublicRefRe    = regexp.MustCompile(`(?i)\b(identity|platform|billing|learn|collab|video|public)\.([a-z_][a-z0-9_]*)\b`)
 )
 
 func TestSQLNamesOnlyOwnCorePublicTables(t *testing.T) {
@@ -41,21 +41,34 @@ func TestSQLNamesOnlyOwnCorePublicTables(t *testing.T) {
 		t.Skipf("linear-bits checkout not beside this repository (%v)", err)
 	}
 
-	public := map[string]bool{}
-	migrations, _ := filepath.Glob(filepath.Join(coreBackend, "db", "migrations", "*.sql"))
-	for _, file := range migrations {
-		body, err := os.ReadFile(file)
+	coreTables := map[string]bool{}
+	migrationsRoot := filepath.Join(coreBackend, "db", "migrations")
+	if err := filepath.WalkDir(migrationsRoot, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".sql") {
+			return nil
+		}
+		body, err := os.ReadFile(path)
 		if err != nil {
-			t.Fatal(err)
+			return err
 		}
 		for _, m := range corePublicCreateRe.FindAllStringSubmatch(string(body), -1) {
-			if m[1] == "" || strings.EqualFold(m[1], "public") {
-				public[strings.ToLower(m[2])] = true
+			schema := strings.ToLower(m[1])
+			if schema == "" {
+				schema = "public"
+			}
+			if schema != "jobs" && schema != "erp" {
+				coreTables[schema+"."+strings.ToLower(m[2])] = true
 			}
 		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
 	}
-	if len(public) == 0 {
-		t.Fatalf("read no public tables from %s", coreBackend)
+	if len(coreTables) == 0 {
+		t.Fatalf("read no core tables from %s", coreBackend)
 	}
 
 	// Tables listed under this repository in the owners section.
@@ -66,9 +79,9 @@ func TestSQLNamesOnlyOwnCorePublicTables(t *testing.T) {
 		switch {
 		case strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "    ") && strings.HasSuffix(trimmed, ":"):
 			inOwner = strings.TrimSuffix(trimmed, ":") == corePublicOwner
-		case inOwner && strings.HasPrefix(trimmed, "- public."):
-			name, _, _ := strings.Cut(strings.TrimPrefix(trimmed, "- public."), " ")
-			owned[name] = true
+		case inOwner && strings.HasPrefix(trimmed, "- "):
+			name, _, _ := strings.Cut(strings.TrimPrefix(trimmed, "- "), " ")
+			owned[strings.ToLower(name)] = true
 		}
 	}
 
@@ -102,8 +115,9 @@ func TestSQLNamesOnlyOwnCorePublicTables(t *testing.T) {
 				return true
 			}
 			for _, m := range corePublicRefRe.FindAllStringSubmatch(text, -1) {
-				if name := strings.ToLower(m[1]); public[name] && !owned[name] {
-					violations[filepath.ToSlash(rel)+"\tpublic."+name] = true
+				full := strings.ToLower(m[1]) + "." + strings.ToLower(m[2])
+				if coreTables[full] && !owned[full] {
+					violations[filepath.ToSlash(rel)+"\t"+full] = true
 				}
 			}
 			return true

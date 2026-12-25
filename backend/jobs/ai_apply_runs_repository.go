@@ -68,12 +68,12 @@ func scanAIApplyRuns(rows pgx.Rows) ([]AIApplyRun, error) {
 
 // selectRunByID reads one run joined to its application for the title/company.
 const selectRunByID = `select ` + aiApplyRunColumns + `
-from linear_job.jobtrace_ai_apply_runs r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a on a.id = r.application_id
 where r.profile_id = $1 and r.id = $2`
 
 const insertAIApplyRunSQL = `
-insert into linear_job.jobtrace_ai_apply_runs
+insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, job_id, origin, channel, status, apply_url, ats_provider, site_key, reason, confirmation,
    credit_charged, finished_at)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
@@ -143,14 +143,14 @@ func (r *Repository) ListAIApplyRuns(ctx context.Context, profileID string, limi
 with active as materialized (
   select r.id, case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end as priority,
     r.queued_at as sort_at
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.status in ('needs_user', 'running', 'queued')
   order by case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end,
     r.queued_at desc, r.id desc
   limit $2
 ), finished as materialized (
   select r.id, coalesce(r.finished_at, r.queued_at) as sort_at
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.status in ('submitted', 'failed', 'canceled')
   order by coalesce(r.finished_at, r.queued_at) desc, r.id desc
   limit greatest($2 - (select count(*) from active), 0)
@@ -162,9 +162,9 @@ with active as materialized (
 select `+aiApplyRunColumns+`
 from picked p
 cross join lateral (
-  select * from linear_job.jobtrace_ai_apply_runs where id = p.id limit 1
+  select * from jobs.jobtrace_ai_apply_runs where id = p.id limit 1
 ) r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+left join jobs.jobtrace_applications a on a.id = r.application_id
 order by p.priority, p.sort_at desc, p.id desc
 limit $2`, pid, limit)
 	if err != nil {
@@ -185,7 +185,7 @@ func (r *Repository) ListAIApplyActiveRuns(ctx context.Context, profileID string
 with picked as materialized (
   select r.id, case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end as priority,
     r.queued_at
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.status in ('needs_user', 'running', 'queued')
   order by case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end,
     r.queued_at desc, r.id desc
@@ -194,9 +194,9 @@ with picked as materialized (
 select `+aiApplyRunColumns+`
 from picked p
 cross join lateral (
-  select * from linear_job.jobtrace_ai_apply_runs where id = p.id limit 1
+  select * from jobs.jobtrace_ai_apply_runs where id = p.id limit 1
 ) r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+left join jobs.jobtrace_applications a on a.id = r.application_id
 order by p.priority, p.queued_at desc, p.id desc`, pid, limit)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (r *Repository) AIApplyActiveCursor(ctx context.Context, profileID string) 
 	var total int
 	err = r.db.Pool().QueryRow(ctx, `
 select now(), count(*)::int
-from linear_job.jobtrace_ai_apply_runs r
+from jobs.jobtrace_ai_apply_runs r
 where r.profile_id = $1 and r.status in ('needs_user', 'running', 'queued')`, pid).Scan(&at, &total)
 	return at, total, err
 }
@@ -234,7 +234,7 @@ func (r *Repository) ListAIApplyActiveChanges(ctx context.Context, profileID str
 	rows, err := r.db.Pool().Query(ctx, `
 with changed as materialized (
   select r.id
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.updated_at > $2
     and (r.status in ('needs_user', 'running', 'queued')
       or coalesce(r.finished_at, r.queued_at) > $2)
@@ -243,9 +243,9 @@ with changed as materialized (
 select `+aiApplyRunColumns+`
 from changed c
 cross join lateral (
-  select * from linear_job.jobtrace_ai_apply_runs where id = c.id limit 1
+  select * from jobs.jobtrace_ai_apply_runs where id = c.id limit 1
 ) r
-left join linear_job.jobtrace_applications a on a.id = r.application_id`, pid, since, limit)
+left join jobs.jobtrace_applications a on a.id = r.application_id`, pid, since, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (r *Repository) ListOpenAIApplyApplications(ctx context.Context, profileID 
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select application_id::text, id::text
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and status in ('needs_user', 'running', 'queued')`, pid)
 	if err != nil {
 		return nil, err
@@ -285,8 +285,8 @@ func (r *Repository) ListAIApplyHistory(ctx context.Context, profileID string, b
 		limit = 100
 	}
 	query := `select ` + aiApplyRunColumns + `
-from linear_job.jobtrace_ai_apply_runs r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a on a.id = r.application_id
 where r.profile_id = $1 and r.status in ('submitted', 'failed', 'canceled')`
 	args := []any{pid}
 	if beforeAt != nil {
@@ -375,8 +375,8 @@ func (r *Repository) SearchAIApplyRuns(ctx context.Context, profileID string, se
 	if needle == "" {
 		args = append(args, search.Limit)
 		query = fmt.Sprintf(`select %s
-from linear_job.jobtrace_ai_apply_runs r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a on a.id = r.application_id
 where %s
 order by r.updated_at %s, r.id %s limit $%d`,
 			aiApplyRunColumns, where, order, order, len(args))
@@ -393,7 +393,7 @@ order by r.updated_at %s, r.id %s limit $%d`,
 			providerMatches = fmt.Sprintf(`,
 provider_matches as materialized (
   select r.id, r.updated_at
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where %s and r.ai_providers && %s::text[]
   order by r.updated_at %s, r.id %s limit %s
 )`, where, providerArg, order, order, limitArg)
@@ -401,10 +401,10 @@ provider_matches as materialized (
 		}
 		query = fmt.Sprintf(`with app_matches as materialized (
   select matched.id, matched.updated_at
-  from linear_job.jobtrace_applications a
+  from jobs.jobtrace_applications a
   cross join lateral (
     select r.id, r.updated_at
-    from linear_job.jobtrace_ai_apply_runs r
+    from jobs.jobtrace_ai_apply_runs r
     where r.application_id = a.id and %s
     order by r.updated_at %s, r.id %s limit %s
   ) matched
@@ -413,7 +413,7 @@ provider_matches as materialized (
 ),
 run_matches as materialized (
   select r.id, r.updated_at
-  from linear_job.jobtrace_ai_apply_runs r
+  from jobs.jobtrace_ai_apply_runs r
   where %s and %s like %s escape E'\\'
   order by r.updated_at %s, r.id %s limit %s
 )%s,
@@ -424,9 +424,9 @@ picked as materialized (
 select %s
 from picked p
 cross join lateral (
-  select * from linear_job.jobtrace_ai_apply_runs where id = p.id limit 1
+  select * from jobs.jobtrace_ai_apply_runs where id = p.id limit 1
 ) r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+left join jobs.jobtrace_applications a on a.id = r.application_id
 order by p.updated_at %s, p.id %s`,
 			where, order, order, limitArg, appText, patternArg, order, order, limitArg,
 			where, runText, patternArg, order, order, limitArg, providerMatches,
@@ -468,8 +468,8 @@ func (r *Repository) GetOpenAIApplyRunForApplication(ctx context.Context, profil
 		return nil, err
 	}
 	run, err := scanAIApplyRun(r.db.Pool().QueryRow(ctx, `select `+aiApplyRunColumns+`
-from linear_job.jobtrace_ai_apply_runs r
-left join linear_job.jobtrace_applications a on a.id = r.application_id
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a on a.id = r.application_id
 where r.profile_id = $1 and r.application_id = $2 and r.status in ('queued', 'running', 'needs_user')`, pid, appID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -486,7 +486,7 @@ func (r *Repository) CountAIApplyRuns(ctx context.Context, profileID string) (ma
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
-select status, count(*)::int from linear_job.jobtrace_ai_apply_runs
+select status, count(*)::int from jobs.jobtrace_ai_apply_runs
 where profile_id = $1
 group by status`, pid)
 	if err != nil {

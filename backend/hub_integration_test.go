@@ -30,8 +30,12 @@ func (p *pgHubProfiles) ProfileByID(ctx context.Context, id string) (*jobcontrac
 	var out jobcontract.Profile
 	var email, adminRole, planID, subStatus *string
 	err := p.db.Pool().QueryRow(ctx, `
-select id::text, coalesce(display_name, ''), email, admin_role, is_anonymous, plan_id, subscription_status
-from public.profiles where id = $1::uuid`, id).Scan(
+select u.id::text, coalesce(u.display_name, ''), u.email, ur.role, u.is_anonymous,
+       coalesce(ba.plan_id, 'free'), coalesce(ba.subscription_status, 'none')
+from identity.users u
+left join identity.user_roles ur on ur.user_id = u.id
+left join billing.accounts ba on ba.user_id = u.id
+where u.id = $1::uuid`, id).Scan(
 		&out.ID, &out.DisplayName, &email, &adminRole, &out.IsAnonymous, &planID, &subStatus,
 	)
 	if err != nil {
@@ -117,14 +121,23 @@ func newHubEnv(t *testing.T) *hubEnv {
 func (e *hubEnv) member(t *testing.T, id, adminRole string) *jobcontract.Profile {
 	t.Helper()
 	if _, err := e.db.Pool().Exec(e.ctx, `
-insert into public.profiles (id, email, display_name, admin_role, is_anonymous)
-values ($1::uuid, $2, 'Jobs Test', $3, false)
-on conflict (id) do nothing`, id, "jobhub-"+id[len(id)-6:]+"@linearbits.com", adminRole); err != nil {
+insert into identity.users (id, email, display_name, is_anonymous)
+values ($1::uuid, $2, 'Jobs Test', false)
+on conflict (id) do nothing`, id, "jobhub-"+id[len(id)-6:]+"@linearbits.com"); err != nil {
 		t.Fatal(err)
 	}
+	if adminRole != "" {
+		if _, err := e.db.Pool().Exec(e.ctx, `
+insert into identity.user_roles (user_id, role)
+values ($1::uuid, $2)
+on conflict (user_id) do update set role = excluded.role`, id, adminRole); err != nil {
+			t.Fatal(err)
+		}
+	}
 	t.Cleanup(func() {
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_credit_ledger where profile_id = $1::uuid`, id)
-		_, _ = e.db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, e.db.Pool(), id)
+		_, _ = e.db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, id)
 	})
 	p, err := e.profiles.ProfileByID(e.ctx, id)
 	if err != nil || p == nil {
@@ -148,7 +161,7 @@ func (l pgHubProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (
 	err := l.db.Pool().QueryRow(ctx, `
 		select id::text, coalesce(display_name, ''), coalesce(avatar_seed, ''),
 		       email, email_verified_at, is_anonymous, coalesce(account_status, 'active'), created_at
-		from public.profiles where id = $1`, uid).Scan(
+		from identity.users where id = $1`, uid).Scan(
 		&p.ID, &p.DisplayName, &p.AvatarSeed, &email, &verifiedAt, &p.IsAnonymous, &p.AccountStatus, &createdAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -274,7 +287,7 @@ func TestExtensionTokensFollowTheirOwnersAudience(t *testing.T) {
 }
 
 // The account export carries the Jobs sections Pad's export plan does not read.
-// Pad's profile erasure rules for every linear_job foreign key are enforced in
+// Pad's profile erasure rules for every jobs foreign key are enforced in
 // linear-bits/backend/internal/domains/identity/profile.
 func TestAccountExportCoversJobsData(t *testing.T) {
 	e := newHubEnv(t)
@@ -285,7 +298,7 @@ func TestAccountExportCoversJobsData(t *testing.T) {
 		t.Fatalf("retired catalog saved search returned %d", res.Code)
 	}
 	// Existing saved searches must still be exportable and erasable.
-	if _, err := e.db.Exec(e.ctx, `insert into linear_job.jobtrace_saved_searches(profile_id,name) values ($1,'Remote Go')`, admin.ID); err != nil {
+	if _, err := e.db.Exec(e.ctx, `insert into jobs.jobtrace_saved_searches(profile_id,name) values ($1,'Remote Go')`, admin.ID); err != nil {
 		t.Fatal(err)
 	}
 	if res := call(mux, http.MethodPost, "/api/jobs/contacts", `{"fullName":"Ada Recruiter","email":"ada@example.com"}`, ""); res.Code != http.StatusCreated {
@@ -317,11 +330,11 @@ func TestAccountExportCoversJobsData(t *testing.T) {
 	}
 
 	owned := []struct{ table, column string }{
-		{"linear_job.jobtrace_saved_searches", "profile_id"},
-		{"linear_job.jobtrace_contacts", "profile_id"},
-		{"linear_job.jobtrace_work_search_activities", "profile_id"},
-		{"linear_job.jobtrace_extension_tokens", "profile_id"},
-		{"linear_job.jobtrace_apply_credits", "profile_id"},
+		{"jobs.jobtrace_saved_searches", "profile_id"},
+		{"jobs.jobtrace_contacts", "profile_id"},
+		{"jobs.jobtrace_work_search_activities", "profile_id"},
+		{"jobs.jobtrace_extension_tokens", "profile_id"},
+		{"jobs.jobtrace_apply_credits", "profile_id"},
 	}
 	for _, o := range owned {
 		if e.count(t, o.table, o.column, admin.ID) == 0 {

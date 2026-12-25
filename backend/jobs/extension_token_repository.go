@@ -40,7 +40,7 @@ type extensionDeviceInput struct {
 // lockExtensionConnections serializes connection changes for one profile, so
 // the live-connection cap holds when two browsers pair at once.
 func lockExtensionConnections(ctx context.Context, tx pgx.Tx, pid pgtype.UUID) error {
-	_, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('linear_job.jobtrace_extension_tokens:' || $1::text, 0))`, pid)
+	_, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs.jobtrace_extension_tokens:' || $1::text, 0))`, pid)
 	return err
 }
 
@@ -49,7 +49,7 @@ func insertExtensionDeviceRow(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, i
 		return ExtensionDevice{}, errors.New("extension token scopes are required")
 	}
 	return scanExtensionDevice(tx.QueryRow(ctx, `
-		insert into linear_job.jobtrace_extension_tokens
+		insert into jobs.jobtrace_extension_tokens
 			(profile_id, name, token_hash, token_prefix, scopes, expires_at, client_version, client_build)
 		values ($1, $2, $3, $4, $5, $6, $7, $8)
 		returning `+extensionDeviceColumns,
@@ -68,12 +68,12 @@ func insertExtensionDevice(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, in e
 	}
 	_, err = tx.Exec(ctx, `
 		with evicted as (
-			select id from linear_job.jobtrace_extension_tokens
+			select id from jobs.jobtrace_extension_tokens
 			where profile_id = $1 and revoked_at is null and rotated_at is null and expires_at > now()
 			order by (id = $3::uuid) desc, coalesce(last_used_at, created_at) desc, created_at desc
 			offset $2
 		)
-		update linear_job.jobtrace_extension_tokens
+		update jobs.jobtrace_extension_tokens
 		set revoked_at = now()
 		where profile_id = $1 and revoked_at is null
 		  and (id in (select id from evicted) or replaced_by in (select id from evicted))
@@ -98,7 +98,7 @@ func (r *Repository) InspectExtensionToken(ctx context.Context, tokenHash string
 			rotated_at is not null as rotated,
 			(last_used_at is null or last_used_at < now() - interval '5 minutes'
 				or ($2 <> '' and client_version <> $2) or ($3 <> '' and client_build <> $3))
-		from linear_job.jobtrace_extension_tokens
+		from jobs.jobtrace_extension_tokens
 		where token_hash = $1
 	`, tokenHash, client.Version, client.Build).Scan(&conn.ID, &conn.ProfileID, &conn.Name, &conn.Scopes,
 		&conn.CreatedAt, &conn.ExpiresAt, &revoked, &expired, &conn.Rotated, &shouldTouch)
@@ -120,7 +120,7 @@ func (r *Repository) InspectExtensionToken(ctx context.Context, tokenHash string
 	}
 	if shouldTouch {
 		_, _ = r.db.Pool().Exec(ctx, `
-			update linear_job.jobtrace_extension_tokens
+			update jobs.jobtrace_extension_tokens
 			set last_used_at = case when last_used_at is null or last_used_at < now() - interval '5 minutes' then now() else last_used_at end,
 				client_version = case when $2 <> '' then $2 else client_version end,
 				client_build = case when $3 <> '' then $3 else client_build end
@@ -157,7 +157,7 @@ func (r *Repository) RotateExtensionToken(ctx context.Context, profileID, tokenI
 	var replacement pgtype.UUID
 	err = tx.QueryRow(ctx, `
 		select name, scopes, client_version, client_build, rotated_at is not null, replaced_by
-		from linear_job.jobtrace_extension_tokens
+		from jobs.jobtrace_extension_tokens
 		where id = $1::uuid and profile_id = $2 and revoked_at is null and expires_at > now()
 		for update
 	`, tokenID, pid).Scan(&in.name, &in.scopes, &in.client.Version, &in.client.Build, &rotated, &replacement)
@@ -169,7 +169,7 @@ func (r *Repository) RotateExtensionToken(ctx context.Context, profileID, tokenI
 	}
 	if rotated {
 		tag, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_extension_tokens
+			update jobs.jobtrace_extension_tokens
 			set revoked_at = now()
 			where id = $1 and profile_id = $2 and revoked_at is null and last_used_at is null
 		`, replacement, pid)
@@ -185,7 +185,7 @@ func (r *Repository) RotateExtensionToken(ctx context.Context, profileID, tokenI
 		return ExtensionDevice{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.jobtrace_extension_tokens
+		update jobs.jobtrace_extension_tokens
 		set replaced_by = $3::uuid, rotated_at = coalesce(rotated_at, now()),
 			expires_at = case when rotated_at is null then least(expires_at, now() + make_interval(secs => $4)) else expires_at end
 		where id = $1::uuid and profile_id = $2
@@ -211,10 +211,10 @@ func (r *Repository) RevokeOtherExtensionDevices(ctx context.Context, profileID,
 	var revoked int
 	err = r.db.Pool().QueryRow(ctx, `
 		with keep as (
-			select id from linear_job.jobtrace_extension_tokens
+			select id from jobs.jobtrace_extension_tokens
 			where id = $2 and profile_id = $1 and revoked_at is null and rotated_at is null and expires_at > now()
 		), revoked as (
-			update linear_job.jobtrace_extension_tokens t
+			update jobs.jobtrace_extension_tokens t
 			set revoked_at = now()
 			where t.profile_id = $1 and t.revoked_at is null and t.expires_at > now()
 			  and exists (select 1 from keep)
@@ -235,10 +235,10 @@ func (r *Repository) CreateExtensionPairingCode(ctx context.Context, profileID, 
 	}
 	_, err = r.db.Pool().Exec(ctx, `
 		with cleared as (
-			delete from linear_job.jobtrace_extension_pairing_codes
+			delete from jobs.jobtrace_extension_pairing_codes
 			where expires_at < now() - interval '1 hour' or (profile_id = $2 and expires_at <= now())
 		)
-		insert into linear_job.jobtrace_extension_pairing_codes (code_hash, profile_id, name, scopes, expires_at)
+		insert into jobs.jobtrace_extension_pairing_codes (code_hash, profile_id, name, scopes, expires_at)
 		values ($1, $2, $3, $4, $5)
 	`, codeHash, pid, name, scopes, expiresAt)
 	return err
@@ -261,7 +261,7 @@ func (r *Repository) RedeemExtensionPairingCode(ctx context.Context, codeHash, n
 	var codeName string
 	err = tx.QueryRow(ctx, `
 		select profile_id, name, scopes
-		from linear_job.jobtrace_extension_pairing_codes
+		from jobs.jobtrace_extension_pairing_codes
 		where code_hash = $1 and redeemed_at is null and expires_at > now()
 		for update
 	`, codeHash).Scan(&pid, &codeName, &in.scopes)
@@ -279,7 +279,7 @@ func (r *Repository) RedeemExtensionPairingCode(ctx context.Context, codeHash, n
 		return ExtensionDevice{}, "", false, nil
 	}
 	tag, err := tx.Exec(ctx, `
-		update linear_job.jobtrace_extension_pairing_codes
+		update jobs.jobtrace_extension_pairing_codes
 		set redeemed_at = now()
 		where code_hash = $1 and redeemed_at is null and expires_at > now()`,
 		codeHash,

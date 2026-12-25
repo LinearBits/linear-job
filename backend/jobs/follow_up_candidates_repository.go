@@ -20,10 +20,10 @@ from (
       (app.priority = 'high') desc,
       coalesce(app.pipeline_activity_at, app.applied_at, app.updated_at) asc
     ) as queue_rank
-  from linear_job.jobtrace_applications app
+  from jobs.jobtrace_applications app
   left join (
     select application_id, min(due_at) as next_due_at
-    from linear_job.jobtrace_application_events
+    from jobs.jobtrace_application_events
     where profile_id = $1 and kind = 'reminder' and completed_at is null and due_at is not null
     group by application_id
   ) due on due.application_id = app.id
@@ -39,7 +39,7 @@ from (
 const followUpSignalsSQL = `
 left join lateral (
   select p.id, p.round_name, coalesce(p.scheduled_at, p.updated_at) as past_round_at
-  from linear_job.jobtrace_interview_prep_notes p
+  from jobs.jobtrace_interview_prep_notes p
   where p.application_id = a.id and p.profile_id = a.profile_id
     and p.thank_you_sent_at is null
     and (p.outcome in ('passed', 'mixed') or (p.scheduled_at is not null and p.scheduled_at < now()))
@@ -52,7 +52,7 @@ left join lateral (
     max(e.created_at) filter (where e.kind = 'outreach') as last_outreach_at,
     min(e.due_at) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null) as next_reminder_due_at,
     (array_agg(e.note order by e.due_at asc) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null))[1] as next_reminder_note
-  from linear_job.jobtrace_application_events e
+  from jobs.jobtrace_application_events e
   where e.application_id = a.id and e.profile_id = a.profile_id
     and (e.kind in ('outreach', 'reminder') or (e.kind = 'note' and e.completed_at is not null))
 ) le on true`
@@ -91,18 +91,18 @@ select
   a.snoozed_until,
   coalesce(nullif(j.apply_url, ''), nullif(a.capture_payload->>'applyUrl', ''), nullif(a.canonical_url, ''), a.source_url, '')
 `+followUpRankedSQL+`
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 left join lateral (
   select t.id, t.counterpart
-  from linear_job.jobtrace_email_threads t
+  from jobs.jobtrace_email_threads t
   where t.application_id = a.id and t.profile_id = a.profile_id and t.deleted_at is null
   order by t.last_message_at desc
   limit 1
 ) lt on true
 left join lateral (
-  select ct.id, ct.email, ct.full_name, ct.linkedin_url from linear_job.jobtrace_application_contacts ac
-  join linear_job.jobtrace_contacts ct on ct.id = ac.contact_id
+  select ct.id, ct.email, ct.full_name, ct.linkedin_url from jobs.jobtrace_application_contacts ac
+  join jobs.jobtrace_contacts ct on ct.id = ac.contact_id
   where ac.application_id = a.id and ct.profile_id = a.profile_id
   order by (ct.email <> '') desc, ct.updated_at desc, ct.id
   limit 1
@@ -162,7 +162,7 @@ select
   coalesce(a.priority, 'medium'),
   least(a.next_follow_up_at, le.next_reminder_due_at),
   a.snoozed_until`+followUpRankedSQL+`
-left join linear_job.jobtrace_jobs j on j.id = a.job_id`+followUpSignalsSQL, pid)
+left join jobs.jobtrace_jobs j on j.id = a.job_id`+followUpSignalsSQL, pid)
 	if err != nil {
 		return 0, err
 	}
@@ -178,11 +178,11 @@ left join linear_job.jobtrace_jobs j on j.id = a.job_id`+followUpSignalsSQL, pid
 	var contacts int
 	err = r.db.Pool().QueryRow(ctx, `
 select count(*)
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 where c.profile_id = $1
   and coalesce(c.next_follow_up_at, (
     select min(t.follow_up_at)
-    from linear_job.jobtrace_contact_touches t
+    from jobs.jobtrace_contact_touches t
     where t.contact_id = c.id and t.profile_id = c.profile_id
   )) <= $2`, pid, now.Add(24*time.Hour)).Scan(&contacts)
 	if err != nil {

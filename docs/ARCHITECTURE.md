@@ -46,7 +46,7 @@ flowchart LR
     hub["Jobs hub (backend/hub.go)"]
     workers["Jobs background workers"]
   end
-  db[("PostgreSQL: linear_job schema")]
+  db[("PostgreSQL: jobs schema")]
   files["Host file storage"]
   mail["Host mail service"]
   parser["Résumé file service (optional)"]
@@ -74,7 +74,7 @@ flowchart LR
 | Operator console | `web/jobsPlatform/` | Jobs tab of the host's admin console, imported as `@jobs-platform/*` |
 | Module manifests | `web/modules/career/` | `module.ts` files the host discovers at build time |
 | Host contract | `../linear-bits/backend/shared/jobcontract/` | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker` |
-| Database migrations | `../linear-bits/backend/db/migrations/` | The host creates and changes the `linear_job` schema. This repository only queries it |
+| Database migrations | `../linear-bits/backend/db/migrations/` | The host creates and changes the `jobs` schema. This repository only queries it |
 | Job Companion | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome |
 
 ### Request path
@@ -104,7 +104,7 @@ one designated account instead. The rules live in `backend/guard.go` and `Hub.Re
 | `backend/employer/` | Hiring workspace, postings, applicants and the ERP link |
 | `backend/mailinbound/` | Inbound mail webhook, classification and forwarding |
 | `backend/notify/` | In-app notifications and the notification email outbox |
-| `backend/privacy/` | Account export and erasure plans for the `linear_job` schema |
+| `backend/privacy/` | Account export and erasure plans for the `jobs` schema |
 | `backend/access/`, `backend/eligibility/` | Plan checks and posting-age rules |
 | `backend/internal/` | Helpers that only this module may import: database access, AI prompts, posting parsing, the private workspace and architecture tests |
 
@@ -144,7 +144,7 @@ it only through the lazy imports in `../linear-bits/web/src/shell/routing/pages/
 renders inside Learn's chrome with Learn's session, components, design tokens, toasts, analytics,
 and checkout; its own styles are scoped under `.jobs-app`. The API is `backend/`
 (`github.com/LinearBits/linear-job`, injected via `-tags jobs_embedded` through
-`../linear-bits/backend/shared/jobcontract`) on the `linear_job` schema (see
+`../linear-bits/backend/shared/jobcontract`) on the `jobs` schema (see
 [DATABASE.md](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md)). Jobs pages
 remount on a session or account change so in-memory application, letter, and profile data cannot
 carry into another account; shared provider settings remount on account change as well.
@@ -306,7 +306,7 @@ available separately.
 
 The server rechecks the current designated administrator, the session's profile ID against
 `X-Jobs-Profile` and the authenticated archive index on every read and write. The
-`linear_job.private_follow_ups` table holds a single ciphertext per profile. A dedicated
+`jobs.private_follow_ups` table holds a single ciphertext per profile. A dedicated
 HKDF-derived AES-GCM key authenticates the data against the profile, file ID, workbook hash and
 revision. SQL checks the previous revision atomically, including initial creation. A stale write
 returns 409. A changed archive or key cannot silently replace an existing tracker. The account
@@ -430,8 +430,8 @@ the device until sign-in.
 ### Original résumé files
 
 Uploads (`backend/resume/original_file.go`, `backend/resume/source_storage.go`,
-`backend/resume/source_compaction.go`) initially keep `linear_job.resumes.file_bytes` and a private
-object at `private/resumes/{owner}/{résumé}/{sha256}{ext}`, indexed by `public.user_files`. Owner
+`backend/resume/source_compaction.go`) initially keep `jobs.resumes.file_bytes` and a private
+object at `private/resumes/{owner}/{résumé}/{sha256}{ext}`, indexed by `identity.user_files`. Owner
 downloads, parsing retries, variant attachments and employer submissions resolve private sources
 through the same owner-scoped repository. Reads verify size and SHA-256 before returning any object
 bytes, falling back to legacy database bytes when available. An unavailable object without a
@@ -718,7 +718,7 @@ the same way. A score of 65 or more counts as a strong fit (`STRONG_FIT_SCORE` i
 
 The work-search record (`/jobs/work-search`) counts tracked applications plus activities logged by
 hand. A signed-in member's hand-logged activities live in
-`linear_job.jobtrace_work_search_activities` (`/api/jobs/work-search/activities`, at most 2,000 per
+`jobs.jobtrace_work_search_activities` (`/api/jobs/work-search/activities`, at most 2,000 per
 member), addressed by the browser-made `wsa_…` id so saves and the one-time upload of a device's log
 are idempotent; `web/apps/jobs/shell/hub/workSearch/workSearchStore.ts` applies changes at once,
 keeps unsent ones in a per-account device outbox and resends them. Guests keep theirs in
@@ -993,8 +993,8 @@ it opens a drawer that cannot load the details, because the catalog endpoint beh
 | `GET /api/jobs/companies/excluded` | The slugs of the employers the member excluded |
 | `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time, without the excluded ones |
 
-The handlers are in `backend/jobs/company_openings.go`, and the tables are `linear_job.company_openings`
-and `linear_job.company_opening_stats`.
+The handlers are in `backend/jobs/company_openings.go`, and the tables are `jobs.company_openings`
+and `jobs.company_opening_stats`.
 
 **Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three

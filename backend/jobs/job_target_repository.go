@@ -80,9 +80,9 @@ select
   (asked.owner_profile_id is null or coalesce(asked.owner_profile_id = $2::uuid, false)),
   j.id::text, c.name, c.ats_provider, j.title, j.apply_url, j.apply_email,
   j.status, j.posted_at, j.first_seen_at, j.last_seen_at
-from linear_job.jobtrace_jobs asked
-join linear_job.jobtrace_jobs j on j.id = coalesce(asked.canonical_job_id, asked.id)
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_jobs asked
+join jobs.jobtrace_jobs j on j.id = coalesce(asked.canonical_job_id, asked.id)
+join jobs.jobtrace_companies c on c.id = j.company_id
 where asked.id = any($1::uuid[]) and not asked.hidden and not j.hidden
   and (j.owner_profile_id is null or coalesce(j.owner_profile_id = $2::uuid, false))`, uids, viewer)
 	if err != nil {

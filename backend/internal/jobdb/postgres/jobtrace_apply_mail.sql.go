@@ -14,7 +14,7 @@ import (
 const claimJobtraceEmailForward = `-- name: ClaimJobtraceEmailForward :one
 with candidate as (
   select message_id
-  from linear_job.jobtrace_email_forward_outbox
+  from jobs.jobtrace_email_forward_outbox
   where delivered_at is null
     and attempts < 12
     and next_attempt_at <= now()
@@ -23,7 +23,7 @@ with candidate as (
   for update skip locked
   limit 1
 )
-update linear_job.jobtrace_email_forward_outbox o
+update jobs.jobtrace_email_forward_outbox o
 set lease_token = $1,
     lease_expires_at = $2,
     attempts = o.attempts + 1,
@@ -60,7 +60,7 @@ func (q *Queries) ClaimJobtraceEmailForward(ctx context.Context, arg ClaimJobtra
 }
 
 const ensureJobtraceApplicantProfileRow = `-- name: EnsureJobtraceApplicantProfileRow :exec
-insert into linear_job.jobtrace_applicant_profile (profile_id)
+insert into jobs.jobtrace_applicant_profile (profile_id)
 values ($1::uuid)
 on conflict (profile_id) do nothing
 `
@@ -74,8 +74,8 @@ const getJobtraceEmailForwardPayload = `-- name: GetJobtraceEmailForwardPayload 
 select
   o.message_id, o.profile_id, o.to_address, o.attempts, o.lease_token,
   m.thread_id::text as thread_id, m.from_address, m.subject, m.body_text
-from linear_job.jobtrace_email_forward_outbox o
-join linear_job.jobtrace_email_messages m on m.id = o.message_id
+from jobs.jobtrace_email_forward_outbox o
+join jobs.jobtrace_email_messages m on m.id = o.message_id
 where o.message_id = $1
   and o.lease_token = $2
   and o.delivered_at is null
@@ -119,7 +119,7 @@ const getJobtraceEmailMessageByProviderID = `-- name: GetJobtraceEmailMessageByP
 select
   id, thread_id::text, profile_id, direction, provider_id, from_address, to_addresses,
   subject, body_text, body_html, raw_payload, label, read_at, received_at
-from linear_job.jobtrace_email_messages
+from jobs.jobtrace_email_messages
 where profile_id = $1::uuid
   and provider_id = $2
   and provider_id <> ''
@@ -174,7 +174,7 @@ func (q *Queries) GetJobtraceEmailMessageByProviderID(ctx context.Context, arg G
 
 const getJobtraceJobApplyEmail = `-- name: GetJobtraceJobApplyEmail :one
 select apply_email, apply_url
-from linear_job.jobtrace_jobs
+from jobs.jobtrace_jobs
 where id = $1::uuid
 `
 
@@ -191,7 +191,7 @@ func (q *Queries) GetJobtraceJobApplyEmail(ctx context.Context, id pgtype.UUID) 
 }
 
 const insertJobtraceEmailMessage = `-- name: InsertJobtraceEmailMessage :one
-insert into linear_job.jobtrace_email_messages (
+insert into jobs.jobtrace_email_messages (
   thread_id, profile_id, direction, provider_id, from_address, to_addresses,
   subject, body_text, body_html, raw_payload
 ) values (
@@ -278,7 +278,7 @@ func (q *Queries) InsertJobtraceEmailMessage(ctx context.Context, arg InsertJobt
 }
 
 const insertJobtraceEmailThread = `-- name: InsertJobtraceEmailThread :one
-insert into linear_job.jobtrace_email_threads (
+insert into jobs.jobtrace_email_threads (
   profile_id, application_id, job_id, subject, counterpart
 ) values (
   $1::uuid,
@@ -337,7 +337,7 @@ const listJobtraceEmailMessages = `-- name: ListJobtraceEmailMessages :many
 select
   id, thread_id::text, profile_id, direction, provider_id, from_address, to_addresses,
   subject, body_text, body_html, raw_payload, label, read_at, received_at
-from linear_job.jobtrace_email_messages
+from jobs.jobtrace_email_messages
 where thread_id = $1::uuid and profile_id = $2::uuid
 order by received_at asc, id asc
 `
@@ -400,7 +400,7 @@ func (q *Queries) ListJobtraceEmailMessages(ctx context.Context, arg ListJobtrac
 }
 
 const markAllJobtraceEmailMessagesRead = `-- name: MarkAllJobtraceEmailMessagesRead :execrows
-update linear_job.jobtrace_email_messages
+update jobs.jobtrace_email_messages
 set read_at = now()
 where profile_id = $1::uuid and read_at is null and direction = 'inbound'
 `
@@ -414,7 +414,7 @@ func (q *Queries) MarkAllJobtraceEmailMessagesRead(ctx context.Context, profileI
 }
 
 const markJobtraceEmailForwardDelivered = `-- name: MarkJobtraceEmailForwardDelivered :execrows
-update linear_job.jobtrace_email_forward_outbox
+update jobs.jobtrace_email_forward_outbox
 set provider_id = $1,
     delivered_at = now(),
     lease_token = '',
@@ -441,7 +441,7 @@ func (q *Queries) MarkJobtraceEmailForwardDelivered(ctx context.Context, arg Mar
 }
 
 const markJobtraceEmailThreadRead = `-- name: MarkJobtraceEmailThreadRead :execrows
-update linear_job.jobtrace_email_messages
+update jobs.jobtrace_email_messages
 set read_at = now()
 where thread_id = $1::uuid and profile_id = $2::uuid
   and read_at is null and direction = 'inbound'
@@ -464,7 +464,7 @@ func (q *Queries) MarkJobtraceEmailThreadRead(ctx context.Context, arg MarkJobtr
 }
 
 const rescheduleJobtraceEmailForward = `-- name: RescheduleJobtraceEmailForward :execrows
-update linear_job.jobtrace_email_forward_outbox
+update jobs.jobtrace_email_forward_outbox
 set next_attempt_at = $1,
     lease_token = '',
     lease_expires_at = null,
@@ -497,7 +497,7 @@ func (q *Queries) RescheduleJobtraceEmailForward(ctx context.Context, arg Resche
 
 const resendWebhookEventExists = `-- name: ResendWebhookEventExists :one
 select exists (
-  select 1 from linear_job.resend_webhook_events
+  select 1 from jobs.resend_webhook_events
   where event_id = $1
 )::bool
 `
@@ -511,7 +511,7 @@ func (q *Queries) ResendWebhookEventExists(ctx context.Context, eventID string) 
 
 const setJobtraceApplyInbox = `-- name: SetJobtraceApplyInbox :one
 
-update linear_job.jobtrace_applicant_profile
+update jobs.jobtrace_applicant_profile
 set apply_inbox_local_part = coalesce(nullif(apply_inbox_local_part, ''), $1),
     apply_inbox_address    = coalesce(nullif(apply_inbox_address, ''), $2),
     apply_inbox_enabled    = true,
@@ -590,7 +590,7 @@ func (q *Queries) SetJobtraceApplyInbox(ctx context.Context, arg SetJobtraceAppl
 }
 
 const setJobtraceEmailMessageLabel = `-- name: SetJobtraceEmailMessageLabel :execrows
-update linear_job.jobtrace_email_messages
+update jobs.jobtrace_email_messages
 set label = $1
 where id = $2 and profile_id = $3::uuid
 `
@@ -611,7 +611,7 @@ func (q *Queries) SetJobtraceEmailMessageLabel(ctx context.Context, arg SetJobtr
 }
 
 const setJobtraceJobApplyEmail = `-- name: SetJobtraceJobApplyEmail :exec
-update linear_job.jobtrace_jobs
+update jobs.jobtrace_jobs
 set apply_email = $1
 where id = $2::uuid
 `
@@ -627,7 +627,7 @@ func (q *Queries) SetJobtraceJobApplyEmail(ctx context.Context, arg SetJobtraceJ
 }
 
 const touchJobtraceEmailThread = `-- name: TouchJobtraceEmailThread :exec
-update linear_job.jobtrace_email_threads
+update jobs.jobtrace_email_threads
 set last_message_at = now()
 where id = $1::uuid
 `
@@ -638,7 +638,7 @@ func (q *Queries) TouchJobtraceEmailThread(ctx context.Context, id pgtype.UUID) 
 }
 
 const tryInsertResendWebhookEvent = `-- name: TryInsertResendWebhookEvent :execrows
-insert into linear_job.resend_webhook_events (event_id, event_type)
+insert into jobs.resend_webhook_events (event_id, event_type)
 values ($1, $2)
 on conflict (event_id) do nothing
 `

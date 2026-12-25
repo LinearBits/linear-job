@@ -9,13 +9,13 @@ import (
 )
 
 var (
-	publicPrefixRef = regexp.MustCompile(`\bpublic\."?([a-z_][a-z0-9_]*)"?`)
-	// Shrink-only baseline of pre-existing cross-schema public.* references in sqlc queries.
+	crossSchemaPrefixRef = regexp.MustCompile(`\b(identity|platform|billing|learn|collab|video|erp|public)\."?([a-z_][a-z0-9_]*)"?`)
+	// Shrink-only baseline of pre-existing cross-schema references in sqlc queries.
 	allowedPublicRefsInSqlc = map[string]bool{}
 )
 
 // TestSchemaQualifiedRefs_NoNewPublicRefsInSqlc ensures sqlc query files stay
-// inside linear_job and do not add new direct `public.*` table references.
+// inside jobs and do not add direct cross-schema table references.
 func TestSchemaQualifiedRefs_NoNewPublicRefsInSqlc(t *testing.T) {
 	queriesDir := filepath.Join("..", "..", "db", "sqlc", "queries")
 	entries, err := os.ReadDir(queriesDir)
@@ -33,8 +33,8 @@ func TestSchemaQualifiedRefs_NoNewPublicRefsInSqlc(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read %s: %v", entry.Name(), err)
 		}
-		for _, m := range publicPrefixRef.FindAllStringSubmatch(string(raw), -1) {
-			key := entry.Name() + ": public." + m[1]
+		for _, m := range crossSchemaPrefixRef.FindAllStringSubmatch(string(raw), -1) {
+			key := entry.Name() + ": " + m[1] + "." + m[2]
 			seen[key] = true
 			if !allowedPublicRefsInSqlc[key] {
 				refs = append(refs, key)

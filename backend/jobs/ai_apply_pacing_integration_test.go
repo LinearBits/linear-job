@@ -53,13 +53,14 @@ func TestAIApplyPacedClaim(t *testing.T) {
 	)
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id in ($1::uuid, $2::uuid)`, profileA, profileB)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, siteX, siteY)
+		_ = database.CleanProfileJobsData(bg, db.Pool(), profileA, profileB)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id in ($1::uuid, $2::uuid)`, profileA, profileB)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_site_pacing where site_key in ($1, $2)`, siteX, siteY)
 	}
 	cleanup()
 	defer cleanup()
 	for _, id := range []string{profileA, profileB} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,13 +68,13 @@ func TestAIApplyPacedClaim(t *testing.T) {
 		t.Helper()
 		var appID, runID string
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 			t.Fatal(err)
 		}
 		provider, _, _ := strings.Cut(siteKey, ":")
 		if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs (profile_id, application_id, origin, apply_url, ats_provider, site_key)
+insert into jobs.jobtrace_ai_apply_runs (profile_id, application_id, origin, apply_url, ats_provider, site_key)
 values ($1::uuid, $2::uuid, $3, 'https://example.test/apply', $4, $5) returning id::text`,
 			profileID, appID, origin, provider, siteKey).Scan(&runID); err != nil {
 			t.Fatal(err)
@@ -119,11 +120,11 @@ values ($1::uuid, $2::uuid, $3, 'https://example.test/apply', $4, $5) returning 
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing set next_start_at = now() - interval '1 second' where site_key = $1`, siteX); err != nil {
+update jobs.jobtrace_ai_apply_site_pacing set next_start_at = now() - interval '1 second' where site_key = $1`, siteX); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_starts set created_at = created_at - interval '10 minutes' where profile_id = $1::uuid`, profileA); err != nil {
+update jobs.jobtrace_ai_apply_starts set created_at = created_at - interval '10 minutes' where profile_id = $1::uuid`, profileA); err != nil {
 		t.Fatal(err)
 	}
 	run, hold, err = repo.ClaimPacedAIApplyRun(ctx, profileA, "runner-a", time.Minute, 10, pacing)
@@ -152,11 +153,11 @@ update linear_job.jobtrace_ai_apply_starts set created_at = created_at - interva
 	}
 	queue(profileA, "auto", siteX)
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_starts set created_at = created_at - interval '10 minutes' where profile_id = $1::uuid`, profileA); err != nil {
+update jobs.jobtrace_ai_apply_starts set created_at = created_at - interval '10 minutes' where profile_id = $1::uuid`, profileA); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing set next_start_at = now() - interval '1 second' where site_key = $1`, siteX); err != nil {
+update jobs.jobtrace_ai_apply_site_pacing set next_start_at = now() - interval '1 second' where site_key = $1`, siteX); err != nil {
 		t.Fatal(err)
 	}
 	run, hold, err = repo.ClaimPacedAIApplyRun(ctx, profileA, "runner-a", time.Minute, 10, pacing)
@@ -187,12 +188,13 @@ func TestAIApplyEmailPacing(t *testing.T) {
 	employer := emailSiteKey("Jobs@Pacing-Test.example")
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key = $1`, employer)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_site_pacing where site_key = $1`, employer)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	pacing := &aiApplyClaimPacing{Config: defaultAIApplyPacing()}
@@ -215,12 +217,12 @@ func TestAIApplyEmailPacing(t *testing.T) {
 	// A held send becomes a queued email run that the pacer claims once due.
 	var appID, runID string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs (profile_id, application_id, origin, channel, apply_url, ats_provider, site_key)
+insert into jobs.jobtrace_ai_apply_runs (profile_id, application_id, origin, channel, apply_url, ats_provider, site_key)
 values ($1::uuid, $2::uuid, 'auto', 'email', 'mailto:jobs@pacing-test.example', 'email', $3) returning id::text`,
 		profileID, appID, employer).Scan(&runID); err != nil {
 		t.Fatal(err)
@@ -239,7 +241,7 @@ values ($1::uuid, $2::uuid, 'auto', 'email', 'mailto:jobs@pacing-test.example', 
 	if due, err := repo.ClaimDueAIApplyEmailRuns(ctx, 100); err != nil || mine(due) != nil {
 		t.Fatalf("held run claimed early: %v", err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_ai_apply_runs set hold_until = now() - interval '1 second' where id = $1::uuid`, runID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set hold_until = now() - interval '1 second' where id = $1::uuid`, runID); err != nil {
 		t.Fatal(err)
 	}
 	due, err := repo.ClaimDueAIApplyEmailRuns(ctx, 100)
@@ -273,17 +275,18 @@ func TestAIApplyConcurrentProviderCap(t *testing.T) {
 		id := profiles[i]
 		site := provider + ":" + id
 		defer func() {
-			_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, id)
-			_, _ = db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key=$1`, site)
+			_ = database.CleanProfileJobsData(context.Background(), db.Pool(), id)
+			_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id=$1::uuid`, id)
+			_, _ = db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_ai_apply_site_pacing where site_key=$1`, site)
 		}()
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id) values($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users(id) values($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 		var app string
-		if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company) values($1::uuid,'saved','Engineer','Acme') returning id::text`, id).Scan(&app); err != nil {
+		if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company) values($1::uuid,'saved','Engineer','Acme') returning id::text`, id).Scan(&app); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,origin,apply_url,ats_provider,site_key) values($1::uuid,$2::uuid,'manual','https://example.test/apply',$3,$4)`, id, app, provider, site); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,origin,apply_url,ats_provider,site_key) values($1::uuid,$2::uuid,'manual','https://example.test/apply',$3,$4)`, id, app, provider, site); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -305,7 +308,7 @@ func TestAIApplyConcurrentProviderCap(t *testing.T) {
 	close(start)
 	wg.Wait()
 	var running int
-	if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_ai_apply_runs where ats_provider=$1 and status='running'`, provider).Scan(&running); err != nil {
+	if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_ai_apply_runs where ats_provider=$1 and status='running'`, provider).Scan(&running); err != nil {
 		t.Fatal(err)
 	}
 	if running != 1 {
@@ -324,22 +327,23 @@ func TestAIApplyBlockedRunWaitsForSiteRest(t *testing.T) {
 	)
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_ai_apply_site_pacing where site_key = $1`, siteKey)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_ai_apply_site_pacing where site_key = $1`, siteKey)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	var appID, runID string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_runs (profile_id, application_id, origin, apply_url, ats_provider, site_key)
+insert into jobs.jobtrace_ai_apply_runs (profile_id, application_id, origin, apply_url, ats_provider, site_key)
 values ($1::uuid, $2::uuid, 'auto', 'https://example.test/apply', 'greenhouse', $3) returning id::text`,
 		profileID, appID, siteKey).Scan(&runID); err != nil {
 		t.Fatal(err)
@@ -348,10 +352,10 @@ values ($1::uuid, $2::uuid, 'auto', 'https://example.test/apply', 'greenhouse', 
 	cfg := defaultAIApplyPacing()
 	for visit := 1; visit <= aiApplyBlockedRetries; visit++ {
 		if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing set cooldown_until = null, next_start_at = now() - interval '1 second' where site_key = $1;`, siteKey); err != nil {
+update jobs.jobtrace_ai_apply_site_pacing set cooldown_until = null, next_start_at = now() - interval '1 second' where site_key = $1;`, siteKey); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Pool().Exec(ctx, `delete from linear_job.jobtrace_ai_apply_starts where profile_id = $1::uuid`, profileID); err != nil {
+		if _, err := db.Pool().Exec(ctx, `delete from jobs.jobtrace_ai_apply_starts where profile_id = $1::uuid`, profileID); err != nil {
 			t.Fatal(err)
 		}
 		run, hold, err := repo.ClaimPacedAIApplyRun(ctx, profileID, "runner", time.Minute, 5, pacing)

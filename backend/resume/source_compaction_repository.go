@@ -32,7 +32,7 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 		return false, nil
 	}
 	result, err := tx.Exec(ctx, `
- update linear_job.resumes r
+ update jobs.resumes r
  set file_bytes = null, file_sha256 = $4, original_file_verified_at = now()
  where r.id=$1::uuid and r.owner_profile_id=$2::uuid and r.deleted_at is null
    and r.original_file_id=$3::uuid
@@ -53,7 +53,7 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 
 func (r *Repository) compactOriginalBatch(ctx context.Context, after string) (string, error) {
 	rows, err := r.db.Pool().Query(ctx, `
- select id::text, owner_profile_id::text from linear_job.resumes
+ select id::text, owner_profile_id::text from jobs.resumes
  where original_file_id is not null and file_bytes is not null and deleted_at is null
    and ($1::uuid is null or id > $1::uuid)
  order by id limit 25`, nullableCursor(after))

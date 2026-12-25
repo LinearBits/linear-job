@@ -4,9 +4,9 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 // Feature access states for GET /api/jobs/access.

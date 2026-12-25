@@ -8,18 +8,18 @@ func (r *Repository) CareerPresence(ctx context.Context, profileID string) (Care
 	out := CareerPresence{Applications: []CandidateApplicationSummary{}, Memberships: []MembershipSummary{}}
 	if err := r.db.Pool().QueryRow(ctx, `
 		select
-		  (select count(*) from linear_job.resumes
+		  (select count(*) from jobs.resumes
 		    where owner_profile_id=$1::uuid and deleted_at is null),
-		  (select count(*) from linear_job.employer_application_submissions
+		  (select count(*) from jobs.employer_application_submissions
 		    where candidate_profile_id=$1::uuid)`, profileID,
 	).Scan(&out.Resumes, &out.ApplicationCount); err != nil {
 		return out, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select s.id::text, o.name, p.title, s.stage, s.submitted_at
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_organizations o on o.id=s.organization_id
-		join linear_job.employer_job_postings p on p.id=s.posting_id
+		from jobs.employer_application_submissions s
+		join jobs.employer_organizations o on o.id=s.organization_id
+		join jobs.employer_job_postings p on p.id=s.posting_id
 		where s.candidate_profile_id=$1::uuid
 		order by s.submitted_at desc, s.id
 		limit $2`, profileID, presenceApplicationLimit)
@@ -62,9 +62,9 @@ func (r *Repository) MembershipsForProfiles(ctx context.Context, profileIDs []st
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select m.profile_id::text, o.id::text, o.name, m.role, m.status, (l.employer_org_id is not null)
-		from linear_job.employer_memberships m
-		join linear_job.employer_organizations o on o.id=m.organization_id
-		left join linear_job.employer_erp_links l on l.employer_org_id=o.id
+		from jobs.employer_memberships m
+		join jobs.employer_organizations o on o.id=m.organization_id
+		left join jobs.employer_erp_links l on l.employer_org_id=o.id
 		where m.profile_id = any($1::uuid[]) and m.status <> 'revoked'
 		order by m.profile_id, o.name, o.id`, ids)
 	if err != nil {

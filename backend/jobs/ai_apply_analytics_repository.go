@@ -55,8 +55,8 @@ select
       and r.started_at is not null and r.finished_at is not null
       and r.finished_at >= r.started_at
   )
-from linear_job.jobtrace_ai_apply_runs r
-left join linear_job.jobtrace_applications a
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a
   on a.id = r.application_id and a.profile_id = r.profile_id
 where r.profile_id = $1
   and ($2 = 0 or r.queued_at >= now() - make_interval(days => $2))`,
@@ -99,7 +99,7 @@ select
   count(*) filter (where status = 'failed')::int,
   count(*) filter (where status = 'needs_user')::int,
   count(*) filter (where status in ('queued', 'running'))::int
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where profile_id = $1
   and queued_at >= date_trunc('day', now() at time zone 'UTC') - make_interval(days => $2 - 1)
 group by 1
@@ -141,7 +141,7 @@ select
   avg(extract(epoch from (finished_at - started_at))) filter (
     where status = 'submitted' and started_at is not null and finished_at is not null and finished_at >= started_at
   )
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where profile_id = $1
   and channel = 'browser'
   and ($2 = 0 or queued_at >= now() - make_interval(days => $2))
@@ -179,7 +179,7 @@ select
     else trim(reason)
   end as reason_code,
   count(*)::int
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where profile_id = $1
   and ($2 = 0 or queued_at >= now() - make_interval(days => $2))
   and status in ('failed', 'needs_user')

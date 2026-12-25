@@ -25,7 +25,7 @@ func (r *Repository) ListCompanyOpeningStats(ctx context.Context, slugs []string
 select company_slug, source, open_roles, new_roles_7d, remote_roles,
        case when $1::text[] is null then '[]'::jsonb else role_mix end,
        checked_at, failures > 0
-  from linear_job.company_opening_stats
+  from jobs.company_opening_stats
  where case when $1::text[] is null then checked_at is not null else company_slug = any($1) end
  order by company_slug`, slugs)
 	if err != nil {
@@ -51,7 +51,7 @@ func collectOpeningRows[T any](rows pgx.Rows, scan pgx.RowToFunc[T]) ([]T, error
 // was cut short, and twice as long after each failure, up to a day.
 func (r *Repository) ClaimCompanyBoards(ctx context.Context, slugs []string, maxAge time.Duration) ([]string, error) {
 	rows, err := r.db.Pool().Query(ctx, `
-insert into linear_job.company_opening_stats as s (company_slug, attempted_at)
+insert into jobs.company_opening_stats as s (company_slug, attempted_at)
 select slug, now() from unnest($1::text[]) as slug order by slug
 on conflict (company_slug) do update set attempted_at = now()
  where (s.checked_at is null or s.checked_at < now() - make_interval(secs => $2))
@@ -72,7 +72,7 @@ func (r *Repository) SaveCompanyBoard(ctx context.Context, slug string, board ca
 	}
 	return pgx.BeginFunc(ctx, r.db.Pool(), func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.company_opening_stats
+insert into jobs.company_opening_stats
   (company_slug, source, open_roles, new_roles_7d, remote_roles, role_mix, checked_at, attempted_at)
 values ($1, 'board', $2, $3, $4, $5::jsonb, now(), now())
 on conflict (company_slug) do update set
@@ -85,20 +85,20 @@ on conflict (company_slug) do update set
 			return err
 		}
 		_, err := tx.Exec(ctx, `
-delete from linear_job.company_openings where company_slug = $1 and last_seen_at < now()`, slug)
+delete from jobs.company_openings where company_slug = $1 and last_seen_at < now()`, slug)
 		return err
 	})
 }
 
 func (r *Repository) FailCompanyBoard(ctx context.Context, slug string) error {
 	_, err := r.db.Pool().Exec(ctx, `
-update linear_job.company_opening_stats set failures = failures + 1 where company_slug = $1`, slug)
+update jobs.company_opening_stats set failures = failures + 1 where company_slug = $1`, slug)
 	return err
 }
 
 func (r *Repository) ReleaseCompanyBoard(ctx context.Context, slug string) error {
 	_, err := r.db.Pool().Exec(ctx, `
-update linear_job.company_opening_stats set attempted_at = null where company_slug = $1`, slug)
+update jobs.company_opening_stats set attempted_at = null where company_slug = $1`, slug)
 	return err
 }
 
@@ -115,7 +115,7 @@ func putOpenings(ctx context.Context, tx pgx.Tx, slug string, openings []careers
 		}
 	}
 	_, err := tx.Exec(ctx, `
-insert into linear_job.company_openings (company_slug, url, title, location, remote, posted_at)
+insert into jobs.company_openings (company_slug, url, title, location, remote, posted_at)
 select distinct on (url) $1, url, title, location, remote, posted_at
   from unnest($2::text[], $3::text[], $4::text[], $5::boolean[], $6::timestamptz[])
        as o(url, title, location, remote, posted_at)
@@ -132,7 +132,7 @@ func (r *Repository) ShareCompanyOpenings(ctx context.Context, slug string, open
 		// The upsert holds the employer's row, so two members sharing one page
 		// take turns.
 		if _, err := tx.Exec(ctx, `
-insert into linear_job.company_opening_stats (company_slug, source, checked_at) values ($1, 'companion', now())
+insert into jobs.company_opening_stats (company_slug, source, checked_at) values ($1, 'companion', now())
 on conflict (company_slug) do update set source = 'companion', checked_at = now()`, slug); err != nil {
 			return err
 		}
@@ -140,16 +140,16 @@ on conflict (company_slug) do update set source = 'companion', checked_at = now(
 			return err
 		}
 		if _, err := tx.Exec(ctx, `
-delete from linear_job.company_openings o
+delete from jobs.company_openings o
  where o.company_slug = $1
    and (o.last_seen_at < now() - make_interval(secs => $2)
-        or o.url in (select url from linear_job.company_openings where company_slug = $1
+        or o.url in (select url from jobs.company_openings where company_slug = $1
                       order by last_seen_at desc, first_seen_at desc, url offset $3))`,
 			slug, sharedOpeningMaxAge.Seconds(), careersite.MaxOpenings); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `
-select title, remote from linear_job.company_openings where company_slug = $1`, slug)
+select title, remote from jobs.company_openings where company_slug = $1`, slug)
 		if err != nil {
 			return err
 		}
@@ -171,7 +171,7 @@ select title, remote from linear_job.company_openings where company_slug = $1`, 
 			return err
 		}
 		_, err = tx.Exec(ctx, `
-update linear_job.company_opening_stats
+update jobs.company_opening_stats
    set open_roles = $2, new_roles_7d = null, remote_roles = $3, role_mix = $4::jsonb
  where company_slug = $1`, slug, len(titles), remote, mix)
 		return err
@@ -188,7 +188,7 @@ func scanOpening(row pgx.CollectableRow) (CompanyOpening, error) {
 
 func (r *Repository) ListCompanyOpenings(ctx context.Context, slug string) ([]CompanyOpening, error) {
 	rows, err := r.db.Pool().Query(ctx, `
-select `+openingColumns+` from linear_job.company_openings o
+select `+openingColumns+` from jobs.company_openings o
  where o.company_slug = $1
  order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url`, slug)
 	if err != nil {
@@ -225,8 +225,8 @@ func (r *Repository) SearchCompanyOpenings(ctx context.Context, q openingsQuery)
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select `+openingColumns+`
-  from linear_job.company_openings o
-  join linear_job.company_opening_stats s on s.company_slug = o.company_slug
+  from jobs.company_openings o
+  join jobs.company_opening_stats s on s.company_slug = o.company_slug
  where s.checked_at > now() - make_interval(secs => $1)`+where.String()+`
  order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url
  limit $2 offset $3`, args...)

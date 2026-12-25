@@ -16,10 +16,25 @@ jobs:
         with:
           path: linear-job
           persist-credentials: false
+      - name: Resolve the matching LinearBits revision
+        id: host
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          repo=https://github.com/LinearBits/linear-bits.git
+          revision=
+          if [ -n "$HEAD_REF" ]; then
+            revision=$(git ls-remote "$repo" "refs/heads/$HEAD_REF" | cut -f1)
+          fi
+          if [ -z "$revision" ]; then
+            revision=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+          fi
+          test -n "$revision"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: LinearBits/linear-bits
-          ref: main
+          ref: ${{ steps.host.outputs.revision }}
           path: linear-bits
           sparse-checkout: backend
           persist-credentials: false

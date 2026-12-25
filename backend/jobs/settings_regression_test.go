@@ -61,7 +61,9 @@ func TestSettingsTelegramRetriesAndIncludesWaitingMatches(t *testing.T) {
 	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values($1,'Settings Fixture',$2,'greenhouse',$2)`, board, board); err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(ctx, `delete from jobs.jobtrace_companies where id = $1`, board)
+	defer func() {
+		_, _ = pool.Exec(ctx, `delete from jobs.jobtrace_companies where id = $1`, board)
+	}()
 	var job string
 	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_jobs(company_id,external_id,title,role_category,status,posted_at,first_seen_at)
 		values($1,'fixture','Backend Engineer','backend','active',now(),now()) returning id::text`, board).Scan(&job); err != nil {

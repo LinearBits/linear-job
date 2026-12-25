@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -103,11 +104,13 @@ func TestMailReviewFixes(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, profileID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	repo := NewRepository(db)
 	newInbound := func(subject string) string {
@@ -145,7 +148,7 @@ func TestMailReviewFixes(t *testing.T) {
 	if inFolder("archived", snoozed) || !inFolder("snoozed", snoozed) {
 		t.Fatal("a snoozed thread must leave Archived for Snoozed")
 	}
-	if _, err := pool.Exec(ctx, `update linear_job.jobtrace_email_threads set snoozed_until = now() - interval '1 minute' where id = $1::uuid`, snoozed); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.jobtrace_email_threads set snoozed_until = now() - interval '1 minute' where id = $1::uuid`, snoozed); err != nil {
 		t.Fatal(err)
 	}
 	if !inFolder("inbox", snoozed) {
@@ -200,7 +203,7 @@ func TestMailReviewFixes(t *testing.T) {
 
 	// The export preserves the full stored body.
 	long := newInbound("Long mail")
-	if _, err := pool.Exec(ctx, `update linear_job.jobtrace_email_messages set body_text = repeat('x', 40000) where thread_id = $1::uuid`, long); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.jobtrace_email_messages set body_text = repeat('x', 40000) where thread_id = $1::uuid`, long); err != nil {
 		t.Fatal(err)
 	}
 	maxBody := 0

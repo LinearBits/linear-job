@@ -87,8 +87,8 @@ func (r *Repository) sameJobCandidates(ctx context.Context, pid pgtype.UUID) ([]
 			coalesce(nullif(a.capture_payload->>'location', ''), j.location, ''),
 			coalesce(a.capture_payload->'seenOn', '[]'::jsonb), coalesce(a.capture_payload->>'applyUrl', ''),
 			coalesce(j.apply_url, ''), a.applied_at, a.created_at, a.updated_at
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_jobs j on j.id = a.job_id
 		where a.profile_id = $1
 		order by a.updated_at desc, a.id desc
 		limit $2
@@ -251,7 +251,7 @@ func (r *Repository) findSameJobCapture(ctx context.Context, pid pgtype.UUID, lo
 	record := same.record
 	record.MatchedBy = matchedBySameJob
 	err = r.db.Pool().QueryRow(ctx, `
-		select detection_payload from linear_job.jobtrace_applications where id = $1::uuid and profile_id = $2
+		select detection_payload from jobs.jobtrace_applications where id = $1::uuid and profile_id = $2
 	`, record.ApplicationID, pid).Scan(&record.Detection)
 	if database.IsNoRows(err) {
 		return nil, nil, nil
@@ -282,11 +282,11 @@ func (r *Repository) FindSavedSameJob(ctx context.Context, profileID, jobID stri
 	var tracked bool
 	err = r.db.Pool().QueryRow(ctx, `
 		select j.title, coalesce(c.name, ''), j.location, j.apply_url, exists (
-			select 1 from linear_job.jobtrace_applications a
+			select 1 from jobs.jobtrace_applications a
 			where a.profile_id = $1 and a.job_id in (j.id, j.canonical_job_id)
 		)
-		from linear_job.jobtrace_jobs j
-		left join linear_job.jobtrace_companies c on c.id = j.company_id
+		from jobs.jobtrace_jobs j
+		left join jobs.jobtrace_companies c on c.id = j.company_id
 		where j.id = $2::uuid
 	`, pid, jobID).Scan(&lookup.Title, &lookup.Company, &lookup.Location, &applyURL, &tracked)
 	if database.IsNoRows(err) || (err == nil && tracked) {
@@ -333,7 +333,7 @@ func (r *Repository) recordJobSighting(ctx context.Context, pid pgtype.UUID, app
 	var raw json.RawMessage
 	err = tx.QueryRow(ctx, `
 		select source_url, canonical_url, coalesce(capture_payload->'seenOn', '[]'::jsonb)
-		from linear_job.jobtrace_applications
+		from jobs.jobtrace_applications
 		where id = $1::uuid and profile_id = $2
 		for update
 	`, applicationID, pid).Scan(&sourceURL, &canonicalURL, &raw)
@@ -358,7 +358,7 @@ func (r *Repository) recordJobSighting(ctx context.Context, pid pgtype.UUID, app
 		return err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.jobtrace_applications
+		update jobs.jobtrace_applications
 		set capture_payload = jsonb_set(capture_payload, '{seenOn}', $3::jsonb), updated_at = now()
 		where id = $1::uuid and profile_id = $2
 	`, applicationID, pid, encoded); err != nil {
@@ -395,8 +395,8 @@ func (r *Repository) captureFieldsAlreadyKnown(ctx context.Context, pid pgtype.U
 	var fields []string
 	err := r.db.Pool().QueryRow(ctx, `
 		select coalesce(array_agg(field.key) filter (where field.key is not null), '{}'::text[]) || case when coalesce(max(j.location), '') <> '' then '{location}'::text[] else '{}' end
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_jobs j on j.id = a.job_id
 		left join lateral jsonb_each(a.capture_payload) field on field.value not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, '{}'::jsonb)
 		where a.id = $1::uuid and a.profile_id = $2
 	`, applicationID, pid).Scan(&fields)

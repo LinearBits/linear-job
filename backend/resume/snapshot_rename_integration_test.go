@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -12,11 +13,15 @@ import (
 func TestSnapshotRenameKeepsKindAndNote(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	const owner = "30000000-0000-4000-8000-000000000414"
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, owner) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, owner)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, owner)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Renames', false)`, owner); err != nil {
 		t.Fatal(err)
 	}

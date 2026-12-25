@@ -50,9 +50,9 @@ select id::text, attempted_at
 from (
   select unnest($1::uuid[]) as id
 ) p
-left join linear_job.jobtrace_applicant_profile a on a.profile_id = p.id
-left join linear_job.jobtrace_ai_apply_settings s on s.profile_id = p.id
-left join linear_job.jobtrace_apply_identity_attempts r on r.profile_id = p.id
+left join jobs.jobtrace_applicant_profile a on a.profile_id = p.id
+left join jobs.jobtrace_ai_apply_settings s on s.profile_id = p.id
+left join jobs.jobtrace_apply_identity_attempts r on r.profile_id = p.id
 where (
   coalesce(a.apply_inbox_address, '') = ''
   or a.apply_inbox_enabled is not true
@@ -107,7 +107,7 @@ where (
 		selectedIDs[i] = c.profileID
 	}
 	if _, err := r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_apply_identity_attempts (profile_id, attempted_at)
+insert into jobs.jobtrace_apply_identity_attempts (profile_id, attempted_at)
 select unnest($1::uuid[]), now()
 on conflict (profile_id) do update set attempted_at = excluded.attempted_at`, selectedIDs); err != nil {
 		return nil, err

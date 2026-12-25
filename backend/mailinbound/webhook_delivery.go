@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 func outboundDeliveryEvent(eventType string) (status, defaultReason string) {

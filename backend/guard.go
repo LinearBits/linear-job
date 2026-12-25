@@ -6,11 +6,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LinearBits/linear-job/jobs"
-	"github.com/LinearBits/linear-job/resume"
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/jobs"
+	"github.com/LinearBits/linear-job/resume"
 )
 
 const adminPreviewMessage = "Jobs is in admin preview"
@@ -187,10 +187,10 @@ const (
 
 var (
 	memberOnlyPrefixes = map[string]string{
-		"/api/jobs/mail":                 privateMailRefusal,
-		"/api/jobs/inbox":                privateMailRefusal,
-		"/api/jobs/first-party/messages": privateMailRefusal,
-		"/api/jobs/notifications/stream": privateMailRefusal,
+		"/api/jobs/mail":                     privateMailRefusal,
+		"/api/jobs/inbox":                    privateMailRefusal,
+		"/api/jobs/first-party/messages":     privateMailRefusal,
+		"/api/jobs/notifications/stream":     privateMailRefusal,
 		"/api/employer/notifications/stream": privateMailRefusal,
 	}
 	memberOnlyPatterns = map[string]string{

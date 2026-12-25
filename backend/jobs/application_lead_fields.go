@@ -299,7 +299,7 @@ func applyApplicationLeadUpdate(ctx context.Context, q rowQuerier, uid, pid pgty
 		tags = []string{}
 	}
 	_, err := q.Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
    set employment_type   = coalesce($3::text, employment_type),
        contract_type     = coalesce($4::text, contract_type),
        work_mode         = coalesce($5::text, work_mode),

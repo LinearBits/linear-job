@@ -20,7 +20,7 @@ func (r *Repository) ListWarmContactsAtCompany(ctx context.Context, profileID, c
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select id::text, full_name, role, relationship, company_name
-from linear_job.jobtrace_contacts
+from jobs.jobtrace_contacts
 where profile_id = $1
 order by updated_at desc
 limit 250`, pid)

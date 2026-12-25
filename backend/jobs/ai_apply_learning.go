@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
+	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
-	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 // The AI Apply learning loop: what a run answered (and whether the candidate

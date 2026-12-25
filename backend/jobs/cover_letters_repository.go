@@ -15,7 +15,7 @@ func (r *Repository) CoverLetterJobExists(ctx context.Context, jobID string) (bo
 	}
 	var exists bool
 	err := r.db.Pool().QueryRow(ctx,
-		`select exists(select 1 from linear_job.jobtrace_jobs where id = $1)`, uid,
+		`select exists(select 1 from jobs.jobtrace_jobs where id = $1)`, uid,
 	).Scan(&exists)
 	return exists, err
 }

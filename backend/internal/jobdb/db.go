@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-bits/shared/pgkit"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"

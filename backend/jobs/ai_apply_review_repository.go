@@ -16,7 +16,7 @@ func (r *Repository) RecordAIApplyConsent(ctx context.Context, profileID, versio
 	}
 	var row aiApplyConsentRow
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_settings as s (profile_id, consent_at, consent_version, consent_actor)
+insert into jobs.jobtrace_ai_apply_settings as s (profile_id, consent_at, consent_version, consent_actor)
 values ($1, now(), $2, $3)
 on conflict (profile_id) do update set
   consent_at = now(), consent_version = excluded.consent_version, consent_actor = excluded.consent_actor, updated_at = now()
@@ -43,7 +43,7 @@ func (r *Repository) SetAIApplyReviewAnswers(ctx context.Context, profileID, run
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
    set review_answers = $4::jsonb, updated_at = now()
  where profile_id = $1 and id = $2 and status = 'running' and runner_id = $3 and lease_expires_at > now()`,
 		pid, rid, runnerID, payload)
@@ -69,7 +69,7 @@ func (r *Repository) ApproveAIApplyRun(ctx context.Context, profileID, runID str
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
    set approved = true, approved_answers = $3::jsonb,
        steps = (case when jsonb_array_length(r.steps) >= $5 then r.steps - 0 else r.steps end)
          || jsonb_build_array(jsonb_build_object('at', now(), 'step', 'approved',
@@ -96,8 +96,8 @@ func (r *Repository) ClaimNeedsYouDigests(ctx context.Context, limit int) ([]nee
 	rows, err := r.db.Pool().Query(ctx, `
 with due as (
   select r.profile_id
-    from linear_job.jobtrace_ai_apply_runs r
-    left join linear_job.jobtrace_ai_apply_settings s on s.profile_id = r.profile_id
+    from jobs.jobtrace_ai_apply_runs r
+    left join jobs.jobtrace_ai_apply_settings s on s.profile_id = r.profile_id
    where r.status = 'needs_user' and r.reason <> 'email-pending'
      and (r.needs_you_alerted_at is null or r.needs_you_alerted_at < r.queued_at)
      and (s.needs_you_digest_at is null or s.needs_you_digest_at <= now() - $2::float8 * interval '1 second')
@@ -105,14 +105,14 @@ with due as (
    limit $1
 ),
 stamped as (
-  insert into linear_job.jobtrace_ai_apply_settings as s (profile_id, needs_you_digest_at)
+  insert into jobs.jobtrace_ai_apply_settings as s (profile_id, needs_you_digest_at)
   select profile_id, now() from due
   on conflict (profile_id) do update set needs_you_digest_at = now()
    where s.needs_you_digest_at is null or s.needs_you_digest_at <= now() - $2::float8 * interval '1 second'
   returning s.profile_id
 ),
 marked as (
-  update linear_job.jobtrace_ai_apply_runs r
+  update jobs.jobtrace_ai_apply_runs r
      set needs_you_alerted_at = now()
     from stamped
    where r.profile_id = stamped.profile_id and r.status = 'needs_user' and r.reason <> 'email-pending'
@@ -122,7 +122,7 @@ marked as (
 select m.profile_id::text, m.id::text, m.application_id::text, m.reason,
        coalesce(a.job_title, ''), coalesce(a.job_company, '')
   from marked m
-  left join linear_job.jobtrace_applications a on a.id = m.application_id
+  left join jobs.jobtrace_applications a on a.id = m.application_id
  order by m.profile_id, m.id`, limit, needsYouDigestInterval.Seconds())
 	if err != nil {
 		return nil, err
@@ -157,7 +157,7 @@ func (r *Repository) AppendAIApplyScreenshot(ctx context.Context, profileID, run
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
    set proof_screenshots = proof_screenshots || jsonb_build_array($4::jsonb), updated_at = now()
  where profile_id = $1 and id = $2 and runner_id = $3 and status in ('running', 'needs_user', 'submitted')
    and jsonb_array_length(proof_screenshots) < $5`,
@@ -180,7 +180,7 @@ func (r *Repository) AIApplyScreenshot(ctx context.Context, profileID, runID, sh
 	}
 	var raw []byte
 	err = r.db.Pool().QueryRow(ctx, `
-select proof_screenshots from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and id = $2`, pid, rid).Scan(&raw)
+select proof_screenshots from jobs.jobtrace_ai_apply_runs where profile_id = $1 and id = $2`, pid, rid).Scan(&raw)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

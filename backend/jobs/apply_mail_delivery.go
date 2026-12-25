@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobmail"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobmail"
 )
 
 func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {

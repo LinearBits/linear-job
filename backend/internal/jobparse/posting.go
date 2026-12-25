@@ -90,12 +90,12 @@ func SourcePriority(provider string) int32 {
 }
 
 var (
-	legalSuffixRe     = regexp.MustCompile(`(?i)[,.]?\s*\b(inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc)\b\.?\s*$`)
-	fpParenOrBracket  = regexp.MustCompile(`\(([^)]*)\)|\[([^\]]*)\]`)
-	fpNoiseContentRe  = regexp.MustCompile(`(?i)^\s*(?:fully\s+)?(?:remote|hybrid|onsite|on-?site|in[- ]?office|in[- ]?person|wfh|anywhere|m/f/d|f/m/d|f/m/x|d/f/m|all\s+genders?|any\s+gender|full[- ]?time|part[- ]?time|us|usa|u\.s\.a?\.|uk|gb|eu|emea|apac|latam|americas|north america|canada|germany|relocation(?:\s+available)?|remote\s*[-–/:]\s*[a-z0-9\s,./-]+)\s*$`)
-	fpNonAlnumRe      = regexp.MustCompile(`[^a-z0-9]+`)
-	titleSpaceRe      = regexp.MustCompile(`\s+`)
-	titleReqIDRe      = regexp.MustCompile(`(?i)\s*(?:[-–—|,]\s*|\(\s*|\[\s*)(?:req(?:uisition)?\.?\s*(?:id)?\s*[#:]?\s*|job\s*(?:id)?\s*[#:]\s*|r-?|jr-?|req-?)\d{4,}\s*[)\]]?\s*$`)
+	legalSuffixRe    = regexp.MustCompile(`(?i)[,.]?\s*\b(inc|incorporated|llc|ltd|limited|gmbh|corp|corporation|co|plc)\b\.?\s*$`)
+	fpParenOrBracket = regexp.MustCompile(`\(([^)]*)\)|\[([^\]]*)\]`)
+	fpNoiseContentRe = regexp.MustCompile(`(?i)^\s*(?:fully\s+)?(?:remote|hybrid|onsite|on-?site|in[- ]?office|in[- ]?person|wfh|anywhere|m/f/d|f/m/d|f/m/x|d/f/m|all\s+genders?|any\s+gender|full[- ]?time|part[- ]?time|us|usa|u\.s\.a?\.|uk|gb|eu|emea|apac|latam|americas|north america|canada|germany|relocation(?:\s+available)?|remote\s*[-–/:]\s*[a-z0-9\s,./-]+)\s*$`)
+	fpNonAlnumRe     = regexp.MustCompile(`[^a-z0-9]+`)
+	titleSpaceRe     = regexp.MustCompile(`\s+`)
+	titleReqIDRe     = regexp.MustCompile(`(?i)\s*(?:[-–—|,]\s*|\(\s*|\[\s*)(?:req(?:uisition)?\.?\s*(?:id)?\s*[#:]?\s*|job\s*(?:id)?\s*[#:]\s*|r-?|jr-?|req-?)\d{4,}\s*[)\]]?\s*$`)
 )
 
 // CompanyNormalizedKey returns a lowercased, legal-suffix-stripped company key.

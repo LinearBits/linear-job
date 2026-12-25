@@ -26,24 +26,24 @@ func (r *Repository) ListCandidateMessageThreads(
 		select count(*)::int,
 		  coalesce(sum((
 		    select count(*)
-		    from linear_job.employer_messages unread_message
+		    from jobs.employer_messages unread_message
 		    where unread_message.thread_id=t.id
 		      and unread_message.organization_id=t.organization_id
 		      and unread_message.direction='employer'
 		      and unread_message.read_at is null
 		  )), 0)::int
-		from linear_job.employer_message_threads t
-		join linear_job.employer_application_submissions s
+		from jobs.employer_message_threads t
+		join jobs.employer_application_submissions s
 		  on s.id=t.submission_id and s.organization_id=t.organization_id
-		join linear_job.employer_job_postings p
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
-		join linear_job.employer_organizations o on o.id=s.organization_id
+		join jobs.employer_organizations o on o.id=s.organization_id
 		where s.candidate_profile_id=$1::uuid
 		  and s.private_application_id is not null
 		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
-		    select 1 from linear_job.employer_messages message
+		    select 1 from jobs.employer_messages message
 		    where message.thread_id=t.id
 		      and message.organization_id=t.organization_id
 		  )
@@ -53,7 +53,7 @@ func (r *Repository) ListCandidateMessageThreads(
 		    or o.name ilike '%' || $2 || '%'
 		    or p.title ilike '%' || $2 || '%'
 		    or exists (
-		      select 1 from linear_job.employer_messages searched_message
+		      select 1 from jobs.employer_messages searched_message
 		      where searched_message.thread_id=t.id
 		        and searched_message.organization_id=t.organization_id
 		        and searched_message.body ilike '%' || $2 || '%'
@@ -68,15 +68,15 @@ func (r *Repository) ListCandidateMessageThreads(
 		  o.id::text, o.name, coalesce(s.catalog_job_id::text, ''),
 		  p.title, t.subject, coalesce(last_message.body, ''),
 		  t.last_message_at, coalesce(unread.count, 0)
-		from linear_job.employer_message_threads t
-		join linear_job.employer_application_submissions s
+		from jobs.employer_message_threads t
+		join jobs.employer_application_submissions s
 		  on s.id=t.submission_id and s.organization_id=t.organization_id
-		join linear_job.employer_job_postings p
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
-		join linear_job.employer_organizations o on o.id=s.organization_id
+		join jobs.employer_organizations o on o.id=s.organization_id
 		left join lateral (
 		  select body
-		  from linear_job.employer_messages message
+		  from jobs.employer_messages message
 		  where message.thread_id=t.id
 		    and message.organization_id=t.organization_id
 		  order by message.created_at desc, message.id desc
@@ -84,7 +84,7 @@ func (r *Repository) ListCandidateMessageThreads(
 		) last_message on true
 		left join lateral (
 		  select count(*)::int as count
-		  from linear_job.employer_messages unread_message
+		  from jobs.employer_messages unread_message
 		  where unread_message.thread_id=t.id
 		    and unread_message.organization_id=t.organization_id
 		    and unread_message.direction='employer'
@@ -95,7 +95,7 @@ func (r *Repository) ListCandidateMessageThreads(
 		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
-		    select 1 from linear_job.employer_messages message
+		    select 1 from jobs.employer_messages message
 		    where message.thread_id=t.id
 		      and message.organization_id=t.organization_id
 		  )
@@ -105,7 +105,7 @@ func (r *Repository) ListCandidateMessageThreads(
 		    or o.name ilike '%' || $2 || '%'
 		    or p.title ilike '%' || $2 || '%'
 		    or exists (
-		      select 1 from linear_job.employer_messages searched_message
+		      select 1 from jobs.employer_messages searched_message
 		      where searched_message.thread_id=t.id
 		        and searched_message.organization_id=t.organization_id
 		        and searched_message.body ilike '%' || $2 || '%'
@@ -147,15 +147,15 @@ func (r *Repository) GetCandidateMessageThread(
 		  o.id::text, o.name, coalesce(s.catalog_job_id::text, ''),
 		  p.title, t.subject, coalesce(last_message.body, ''),
 		  t.last_message_at, coalesce(unread.count, 0)
-		from linear_job.employer_message_threads t
-		join linear_job.employer_application_submissions s
+		from jobs.employer_message_threads t
+		join jobs.employer_application_submissions s
 		  on s.id=t.submission_id and s.organization_id=t.organization_id
-		join linear_job.employer_job_postings p
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
-		join linear_job.employer_organizations o on o.id=s.organization_id
+		join jobs.employer_organizations o on o.id=s.organization_id
 		left join lateral (
 		  select body
-		  from linear_job.employer_messages message
+		  from jobs.employer_messages message
 		  where message.thread_id=t.id
 		    and message.organization_id=t.organization_id
 		  order by message.created_at desc, message.id desc
@@ -163,7 +163,7 @@ func (r *Repository) GetCandidateMessageThread(
 		) last_message on true
 		left join lateral (
 		  select count(*)::int as count
-		  from linear_job.employer_messages unread_message
+		  from jobs.employer_messages unread_message
 		  where unread_message.thread_id=t.id
 		    and unread_message.organization_id=t.organization_id
 		    and unread_message.direction='employer'
@@ -175,7 +175,7 @@ func (r *Repository) GetCandidateMessageThread(
 		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
-		    select 1 from linear_job.employer_messages message
+		    select 1 from jobs.employer_messages message
 		    where message.thread_id=t.id
 		      and message.organization_id=t.organization_id
 		  )`,
@@ -199,10 +199,10 @@ func (r *Repository) GetCandidateMessageThread(
 			  coalesce(message.sender_profile_id::text, '') as sender_profile_id,
 			  message.direction, message.body, message.delivery_status,
 			  message.provider_id, message.read_at, message.created_at
-			from linear_job.employer_messages message
-			join linear_job.employer_message_threads t
+			from jobs.employer_messages message
+			join jobs.employer_message_threads t
 			  on t.id=message.thread_id and t.organization_id=message.organization_id
-			join linear_job.employer_application_submissions s
+			join jobs.employer_application_submissions s
 			  on s.id=t.submission_id and s.organization_id=t.organization_id
 			where message.thread_id=$1::uuid
 			  and s.candidate_profile_id=$2::uuid
@@ -244,19 +244,19 @@ func (r *Repository) MarkCandidateMessageThreadRead(
 	err := r.db.Pool().QueryRow(ctx, `
 		with owned as materialized (
 		  select t.id, t.organization_id
-		  from linear_job.employer_message_threads t
-		  join linear_job.employer_application_submissions s
+		  from jobs.employer_message_threads t
+		  join jobs.employer_application_submissions s
 		    on s.id=t.submission_id and s.organization_id=t.organization_id
-		  join linear_job.employer_job_postings p
+		  join jobs.employer_job_postings p
 		    on p.id=s.posting_id and p.organization_id=s.organization_id
-		  join linear_job.employer_organizations o on o.id=s.organization_id
+		  join jobs.employer_organizations o on o.id=s.organization_id
 		  where t.id=$1::uuid
 		    and s.candidate_profile_id=$2::uuid
 		    and s.private_application_id is not null
 		    and p.application_route='internal'
 		    and o.verification_status in ('verified', 'manual_verified')
 		), marked as (
-		  update linear_job.employer_messages message
+		  update jobs.employer_messages message
 		  set read_at=now()
 		  where (message.thread_id, message.organization_id) in (
 		    select id, organization_id from owned
@@ -297,17 +297,17 @@ func (r *Repository) CreateCandidateReply(
 	err = tx.QueryRow(ctx, `
 		select s.organization_id::text, s.id::text, s.posting_id::text,
 		  t.id::text, p.title, o.verification_status
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_message_threads t
+		from jobs.employer_application_submissions s
+		join jobs.employer_message_threads t
 		  on t.submission_id=s.id and t.organization_id=s.organization_id
-		join linear_job.employer_job_postings p
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
-		join linear_job.employer_organizations o on o.id=s.organization_id
+		join jobs.employer_organizations o on o.id=s.organization_id
 		where s.private_application_id=$1::uuid
 		  and s.candidate_profile_id=$2::uuid
 		  and p.application_route='internal'
 		  and exists (
-		    select 1 from linear_job.employer_messages employer_message
+		    select 1 from jobs.employer_messages employer_message
 		    where employer_message.thread_id=t.id
 		      and employer_message.organization_id=t.organization_id
 		      and employer_message.direction='employer'
@@ -332,7 +332,7 @@ func (r *Repository) CreateCandidateReply(
 	err = tx.QueryRow(ctx, `
 		select id, thread_id::text, coalesce(sender_profile_id::text, ''),
 		  direction, body, delivery_status, provider_id, read_at, created_at
-		from linear_job.employer_messages
+		from jobs.employer_messages
 		where organization_id=$1::uuid
 		  and thread_id=$2::uuid
 		  and direction='candidate'
@@ -364,7 +364,7 @@ func (r *Repository) CreateCandidateReply(
 		DeliveryStatus:  "received",
 	}
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_messages(
+		insert into jobs.employer_messages(
 		  organization_id, thread_id, sender_profile_id, direction, body,
 		  delivery_status, idempotency_key
 		) values (
@@ -377,14 +377,14 @@ func (r *Repository) CreateCandidateReply(
 		return CandidateReplyResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_message_threads
+		update jobs.employer_message_threads
 		set last_message_at=now()
 		where id=$1::uuid and organization_id=$2::uuid`,
 		threadID, organizationID); err != nil {
 		return CandidateReplyResult{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind, payload
 		) values (
 		  $1::uuid, $2::uuid, $3::uuid, 'candidate_replied',

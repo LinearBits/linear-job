@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -14,13 +15,14 @@ func TestApplicationUpdateRejectsStaleVersion(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	profileID, applicationID := uuid.NewString(), uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	})
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications
 (id, profile_id, status, job_title, notes, updated_at) values ($1::uuid, $2::uuid, 'applied', 'Test role', 'Original note', now() - interval '1 minute')`, applicationID, profileID); err != nil {
 		t.Fatal(err)
 	}
@@ -51,12 +53,13 @@ func TestMailApplicationOutcomesNeverRegressOrReopenPipeline(t *testing.T) {
 	ctx := context.Background()
 	owner, other := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{owner, other} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = any($1::uuid[])`, []string{owner, other})
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = any($1::uuid[])`, []string{owner, other})
 	})
 	repo := NewRepository(db)
 	for _, tc := range []struct{ current, next, want string }{
@@ -70,7 +73,7 @@ func TestMailApplicationOutcomesNeverRegressOrReopenPipeline(t *testing.T) {
 		{"withdrawn", "interviewing", "withdrawn"},
 	} {
 		id := uuid.NewString()
-		if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title) values ($1::uuid, $2::uuid, $3, 'Mail outcome test')`, id, owner, tc.current); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications (id, profile_id, status, job_title) values ($1::uuid, $2::uuid, $3, 'Mail outcome test')`, id, owner, tc.current); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := repo.AdvanceApplicationFromMail(ctx, id, other, tc.next); err != nil {
@@ -90,7 +93,7 @@ func TestMailApplicationOutcomesNeverRegressOrReopenPipeline(t *testing.T) {
 		// A move from mail lands on the timeline with the stage it left; a
 		// refused move writes nothing.
 		var from, note string
-		err = db.Pool().QueryRow(ctx, `select from_status, note from linear_job.jobtrace_application_events where application_id=$1::uuid and kind='stage_change'`, id).Scan(&from, &note)
+		err = db.Pool().QueryRow(ctx, `select from_status, note from jobs.jobtrace_application_events where application_id=$1::uuid and kind='stage_change'`, id).Scan(&from, &note)
 		if moved := tc.want != tc.current; moved {
 			if err != nil || from != tc.current || !strings.HasSuffix(note, "from mail") {
 				t.Fatalf("%s -> %s: event from=%q note=%q err=%v", tc.current, tc.next, from, note, err)
@@ -106,27 +109,28 @@ func TestListApplicationsStatusFilterAcrossOlderPages(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 select $1::uuid, 'applied', 'Recent role ' || n, now() - n * interval '1 minute'
 from generate_series(1, 100) n`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 select $1::uuid, 'interviewing', 'Interview role ' || n,
        now() - interval '1 day' - n * interval '1 minute'
 from generate_series(1, 9) n`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set notes = 'Relocation note for the candidate',
     canonical_url = 'https://careers.example.test/unique-opening',
     capture_payload = '{"location":"Portland, Oregon"}'::jsonb
@@ -192,9 +196,10 @@ func TestListApplicationsByJobIDsReadsOnlyTheCallersRows(t *testing.T) {
 	oldJob, newJob, otherJob, untracked := uuid.NewString(), uuid.NewString(), uuid.NewString(), uuid.NewString()
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = any($1::uuid[])`, []string{owner, other})
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, company)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = any($1::uuid[])`, []string{owner, other})
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, company)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, company)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
@@ -202,22 +207,22 @@ func TestListApplicationsByJobIDsReadsOnlyTheCallersRows(t *testing.T) {
 		sql  string
 		args []any
 	}{
-		{`insert into public.profiles (id) values ($1::uuid), ($2::uuid)`, []any{owner, other}},
-		{`insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+		{`insert into identity.users (id) values ($1::uuid), ($2::uuid)`, []any{owner, other}},
+		{`insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
 values ($1::uuid, 'By Job Co', 'by-job-' || $1, 'manual', '')`, []any{company}},
-		{`insert into linear_job.jobtrace_jobs (id, company_id, external_id, title)
+		{`insert into jobs.jobtrace_jobs (id, company_id, external_id, title)
 values ($1::uuid, $5::uuid, 'old', 'Old role'), ($2::uuid, $5::uuid, 'new', 'New role'),
        ($3::uuid, $5::uuid, 'other', 'Other role'), ($4::uuid, $5::uuid, 'none', 'Untracked role')`,
 			[]any{oldJob, newJob, otherJob, untracked, company}},
 		// The caller's old application sits behind a full newest page of 100.
-		{`insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title, updated_at)
+		{`insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title, updated_at)
 values ($1::uuid, $2::uuid, 'applied', 'Old role', now() - interval '30 days'),
        ($1::uuid, $3::uuid, 'saved', 'New role', now())`, []any{owner, oldJob, newJob}},
-		{`insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+		{`insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 select $1::uuid, 'saved', 'Captured role ' || n, now() - n * interval '1 minute'
 from generate_series(1, 100) n`, []any{owner}},
 		// Another account tracks the same posting and one the caller does not.
-		{`insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title)
+		{`insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title)
 values ($1::uuid, $2::uuid, 'interviewing', 'Old role'), ($1::uuid, $3::uuid, 'saved', 'Other role')`,
 			[]any{other, oldJob, otherJob}},
 	} {
@@ -241,7 +246,7 @@ values ($1::uuid, $2::uuid, 'interviewing', 'Old role'), ($1::uuid, $3::uuid, 's
 
 	// The employer's original date wins over a fresh crawl. A batch can only
 	// return this owner's applications, even when both owners saved the job.
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_jobs set posted_at = now() - interval '31 days', remote = true, work_mode = '' where id = $1`, oldJob); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_jobs set posted_at = now() - interval '31 days', remote = true, work_mode = '' where id = $1`, oldJob); err != nil {
 		t.Fatal(err)
 	}
 	others, err := repo.ListApplicationsByJobIDs(ctx, other, []string{oldJob})
@@ -267,25 +272,26 @@ func TestListInterviewLoopApplicationsReachesPastTheNewestPage(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	var interviewing, referenced string
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 values ($1::uuid, 'interviewing', 'Old interview', now() - interval '60 days') returning id::text`, profileID).Scan(&interviewing); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 values ($1::uuid, 'rejected', 'Old round notes', now() - interval '90 days') returning id::text`, profileID).Scan(&referenced); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, status, job_title, updated_at)
+insert into jobs.jobtrace_applications (profile_id, status, job_title, updated_at)
 select $1::uuid, 'saved', 'Newer save ' || n, now() - n * interval '1 minute'
 from generate_series(1, 120) n`, profileID); err != nil {
 		t.Fatal(err)

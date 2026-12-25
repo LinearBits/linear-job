@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // applyResumeSelection validates an explicit resume/variant selection or,

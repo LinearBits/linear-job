@@ -46,7 +46,7 @@ func (r *Repository) AttachResumeOriginalFile(
 	var sourceSize int64
 	var sourceHash string
 	err = tx.QueryRow(ctx, `
-select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from linear_job.resumes
+select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from jobs.resumes
  where id = $1 and owner_profile_id = $2 and deleted_at is null
  for update`, rid, uid).Scan(&previous, &sourceOnly, &sourceSize, &sourceHash)
 	if database.IsNoRows(err) {
@@ -82,7 +82,7 @@ select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from l
 		return nil, false, err
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.resumes set original_file_id = $3
+update jobs.resumes set original_file_id = $3
  where id = $1 and owner_profile_id = $2`, rid, uid, fileID); err != nil {
 		return nil, false, err
 	}
@@ -118,7 +118,7 @@ func (r *Repository) ResumeOriginalFileForOwner(ctx context.Context, resumeID, o
 	var fileID string
 	err = r.db.Pool().QueryRow(ctx, `
 select coalesce(original_file_id::text, '')
-  from linear_job.resumes
+  from jobs.resumes
  where id = $1 and owner_profile_id = $2 and deleted_at is null`, rid, uid).Scan(&fileID)
 	if database.IsNoRows(err) || (err == nil && fileID == "") {
 		return nil, nil

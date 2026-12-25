@@ -33,7 +33,7 @@ packages at `../../linear-bits/backend/shared`, so keep `linear-bits` beside thi
 | `employer/` | Hiring workspace, postings, applicants and the ERP link |
 | `mailinbound/` | Inbound mail webhook, labels and forwarding |
 | `notify/` | In-app notifications and queued notification email |
-| `privacy/` | Which `linear_job` rows an account export contains and an erasure deletes |
+| `privacy/` | Which `jobs` rows an account export contains and an erasure deletes |
 | `access/`, `eligibility/` | Plan checks, and rules for how old a posting may be |
 | `internal/jobdb/` | Database pool and the code sqlc generates |
 | `internal/jobai/` | Prompts for résumé edits, letters and mail labels |

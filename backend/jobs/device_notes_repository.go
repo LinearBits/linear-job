@@ -36,7 +36,7 @@ func (r *Repository) readDeviceNote(ctx context.Context, profileID, kind, subjec
 	var raw []byte
 	var updated time.Time
 	err = r.db.Pool().QueryRow(ctx, `
-select body, updated_at from linear_job.jobtrace_device_notes
+select body, updated_at from jobs.jobtrace_device_notes
  where profile_id = $1 and kind = $2 and subject = $3`, pid, kind, subject).Scan(&raw, &updated)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return time.Time{}, false, nil
@@ -72,12 +72,12 @@ func (r *Repository) PutRoleNote(ctx context.Context, profileID, jobID, text str
 	}
 	var updated time.Time
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_device_notes as n (profile_id, kind, subject, body)
+insert into jobs.jobtrace_device_notes as n (profile_id, kind, subject, body)
 select $1, 'role_note', $2, $3::jsonb
  where exists (
-         select 1 from linear_job.jobtrace_device_notes
+         select 1 from jobs.jobtrace_device_notes
           where profile_id = $1 and kind = 'role_note' and subject = $2)
-    or (select count(*) from linear_job.jobtrace_device_notes
+    or (select count(*) from jobs.jobtrace_device_notes
          where profile_id = $1 and kind = 'role_note') < $4
 on conflict (profile_id, kind, subject) do update set body = excluded.body, updated_at = now()
 returning n.updated_at`, pid, jobID, payload, maxNotes).Scan(&updated)
@@ -96,7 +96,7 @@ func (r *Repository) DeleteRoleNote(ctx context.Context, profileID, jobID string
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_device_notes
+delete from jobs.jobtrace_device_notes
  where profile_id = $1 and kind = 'role_note' and subject = $2`, pid, jobID)
 	return err
 }
@@ -127,7 +127,7 @@ func (r *Repository) PutInterviewPad(ctx context.Context, profileID string, pad 
 	}
 	var updated time.Time
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_device_notes as n (profile_id, kind, subject, body)
+insert into jobs.jobtrace_device_notes as n (profile_id, kind, subject, body)
 values ($1, 'interview_pad', '', $2::jsonb)
 on conflict (profile_id, kind, subject) do update set body = excluded.body, updated_at = now()
 returning n.updated_at`, pid, payload).Scan(&updated)

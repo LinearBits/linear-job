@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -20,8 +21,12 @@ func TestDeleteApplicationPreservesUnfinishedDelivery(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(t, `insert into public.profiles(id) values ($1),($2)`, owner, other)
-	defer func() { _, _ = db.Pool().Exec(ctx, `delete from public.profiles where id in ($1,$2)`, owner, other) }()
+	exec(t, `insert into identity.users(id) values ($1),($2)`, owner, other)
+	defer func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, db.Pool(), owner, other)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id in ($1,$2)`, owner, other)
+	}()
 	for _, tc := range []struct {
 		kind, state string
 		blocked     bool
@@ -32,11 +37,11 @@ func TestDeleteApplicationPreservesUnfinishedDelivery(t *testing.T) {
 	} {
 		t.Run(tc.kind+"/"+tc.state, func(t *testing.T) {
 			id := uuid.NewString()
-			exec(t, `insert into linear_job.jobtrace_applications(id,profile_id,status) values ($1,$2,'applied')`, id, owner)
+			exec(t, `insert into jobs.jobtrace_applications(id,profile_id,status) values ($1,$2,'applied')`, id, owner)
 			if tc.kind == "browser" {
-				exec(t, `insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status) values ($1,$2,$3)`, owner, id, tc.state)
+				exec(t, `insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status) values ($1,$2,$3)`, owner, id, tc.state)
 			} else {
-				exec(t, `insert into linear_job.jobtrace_email_apply_operations(application_id,profile_id,state,idempotency_key,from_address,to_address,subject,completed_at) values ($1::uuid,$2::uuid,$3,$1::text,'from@example.test','to@example.test','Test',case when $3='completed' then now() end)`, id, owner, tc.state)
+				exec(t, `insert into jobs.jobtrace_email_apply_operations(application_id,profile_id,state,idempotency_key,from_address,to_address,subject,completed_at) values ($1::uuid,$2::uuid,$3,$1::text,'from@example.test','to@example.test','Test',case when $3='completed' then now() end)`, id, owner, tc.state)
 			}
 			if deleted, err := repo.DeleteApplication(ctx, id, other); err != nil || deleted {
 				t.Fatalf("other owner delete=%v err=%v", deleted, err)
@@ -57,14 +62,14 @@ func TestDeleteApplicationPreservesUnfinishedDelivery(t *testing.T) {
 	}
 	t.Run("delivery being updated", func(t *testing.T) {
 		id := uuid.NewString()
-		exec(t, `insert into linear_job.jobtrace_applications(id,profile_id,status) values ($1,$2,'saved')`, id, owner)
-		exec(t, `insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status) values ($1,$2,'failed')`, owner, id)
+		exec(t, `insert into jobs.jobtrace_applications(id,profile_id,status) values ($1,$2,'saved')`, id, owner)
+		exec(t, `insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status) values ($1,$2,'failed')`, owner, id)
 		tx, err := db.Pool().Begin(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer tx.Rollback(ctx)
-		if _, err := tx.Exec(ctx, `select id from linear_job.jobtrace_ai_apply_runs where application_id=$1 for update`, id); err != nil {
+		if _, err := tx.Exec(ctx, `select id from jobs.jobtrace_ai_apply_runs where application_id=$1 for update`, id); err != nil {
 			t.Fatal(err)
 		}
 		if deleted, err := repo.DeleteApplication(ctx, id, owner); deleted || !errors.Is(err, errApplicationDeliveryActive) {

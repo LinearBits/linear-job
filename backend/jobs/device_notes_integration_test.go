@@ -13,11 +13,13 @@ import (
 	"github.com/google/uuid"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	_ "github.com/LinearBits/linear-job/privacy"
 )
 
 // Role notes and the interview pad persist per account through the real
-// schema: replace, delete, the per-account cap, and the cascade on account
-// deletion.
+// schema: replace, delete, the per-account cap, and privacy-plan erasure on
+// account deletion.
 func TestDeviceNotesRepositoryIntegration(t *testing.T) {
 	db := openJobsIntegrationDatabase(t)
 	t.Cleanup(db.Close)
@@ -25,10 +27,14 @@ func TestDeviceNotesRepositoryIntegration(t *testing.T) {
 	repo := NewRepository(db)
 	member, other := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{member, other} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { _, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id) })
+		t.Cleanup(func() {
+			bg := context.Background()
+			_ = database.CleanProfileJobsData(bg, db.Pool(), id)
+			_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, id)
+		})
 	}
 	jobA, jobB, jobC := uuid.NewString(), uuid.NewString(), uuid.NewString()
 
@@ -85,11 +91,23 @@ func TestDeviceNotesRepositoryIntegration(t *testing.T) {
 		t.Fatalf("pad = %+v, %v", got, err)
 	}
 
-	if _, err := db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, member); err != nil {
+	plan, ok := profile.RegisteredPrivacyPlan()
+	if !ok {
+		t.Fatal("jobs privacy plan not registered")
+	}
+	for _, rule := range plan.ErasureRules {
+		if rule.Table != "jobs.jobtrace_device_notes" {
+			continue
+		}
+		if _, err := db.Pool().Exec(ctx, `delete from `+rule.Table+` where `+rule.Column+` = $1::uuid`, member); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.Pool().Exec(ctx, `delete from identity.users where id = $1::uuid`, member); err != nil {
 		t.Fatal(err)
 	}
 	var left int
-	if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_device_notes where profile_id = $1::uuid`, member).Scan(&left); err != nil {
+	if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_device_notes where profile_id = $1::uuid`, member).Scan(&left); err != nil {
 		t.Fatal(err)
 	}
 	if left != 0 {
@@ -103,10 +121,14 @@ func TestDeviceNoteRoutesIntegration(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	member := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, member); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, member); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, member) })
+	t.Cleanup(func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, db.Pool(), member)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, member)
+	})
 	mux := http.NewServeMux()
 	NewHandler(NewRepository(db), fakeAuth{p: &profile.Profile{ID: member}}, richResumeSource{}, nil, nil, nil).Register(mux)
 	do := func(method, path, body string) *httptest.ResponseRecorder {

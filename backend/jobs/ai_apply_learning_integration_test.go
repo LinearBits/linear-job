@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -14,22 +15,23 @@ func TestAIApplyLearningRepository(t *testing.T) {
 	pool := db.Pool()
 	profileID, companyID := uuid.NewString(), uuid.NewString()
 	jobA, jobB := uuid.NewString(), uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
 		bg := context.Background()
-		_, _ = pool.Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
-		_, _ = pool.Exec(bg, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, companyID)
-		_, _ = pool.Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
+		_, _ = pool.Exec(bg, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, companyID)
+		_, _ = pool.Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, companyID)
 	}()
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
 values ($1::uuid, 'Learning Co', $2, 'manual', '')`, companyID, "learning-co-"+companyID[:8]); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_jobs (id, company_id, external_id, title, role_category) values
+insert into jobs.jobtrace_jobs (id, company_id, external_id, title, role_category) values
   ($1::uuid, $3::uuid, 'a', 'Senior Data Engineer', 'data'),
   ($2::uuid, $3::uuid, 'b', 'Backend Engineer', 'backend')`, jobA, jobB, companyID); err != nil {
 		t.Fatal(err)
@@ -54,7 +56,7 @@ insert into linear_job.jobtrace_jobs (id, company_id, external_id, title, role_c
 
 	var appA string
 	if err := pool.QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
 values ($1::uuid, $2::uuid, 'saved', 'Senior Data Engineer', 'Learning Co') returning id::text`, profileID, jobA).Scan(&appA); err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +158,7 @@ values ($1::uuid, $2::uuid, 'saved', 'Senior Data Engineer', 'Learning Co') retu
 	}
 	var appB string
 	if err := pool.QueryRow(ctx, `
-insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
 values ($1::uuid, $2::uuid, 'saved', 'Backend Engineer', 'Learning Co') returning id::text`, profileID, jobB).Scan(&appB); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +181,7 @@ values ($1::uuid, $2::uuid, 'saved', 'Backend Engineer', 'Learning Co') returnin
 		}
 	}
 	var attached string
-	if err := pool.QueryRow(ctx, `select cover_letter_id::text from linear_job.jobtrace_applications where id = $1::uuid`, appB).Scan(&attached); err != nil || attached != first.ID {
+	if err := pool.QueryRow(ctx, `select cover_letter_id::text from jobs.jobtrace_applications where id = $1::uuid`, appB).Scan(&attached); err != nil || attached != first.ID {
 		t.Fatalf("attached letter = %q, want %q (err %v)", attached, first.ID, err)
 	}
 }

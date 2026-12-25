@@ -253,8 +253,8 @@ var errAIApplyApplicationChanged = errors.New("application is no longer saved")
 var errAIApplyPossibleSubmit = errors.New("an earlier AI Apply run may already have submitted this application")
 
 const (
-	aiApplySiteRunningCountSQL     = `select count(*) from linear_job.jobtrace_ai_apply_runs where site_key = $1 and status = 'running' and (lease_expires_at is null or lease_expires_at > now())`
-	aiApplyProviderRunningCountSQL = `select count(*) from linear_job.jobtrace_ai_apply_runs where ats_provider = $1 and status = 'running' and (lease_expires_at is null or lease_expires_at > now())`
+	aiApplySiteRunningCountSQL     = `select count(*) from jobs.jobtrace_ai_apply_runs where site_key = $1 and status = 'running' and (lease_expires_at is null or lease_expires_at > now())`
+	aiApplyProviderRunningCountSQL = `select count(*) from jobs.jobtrace_ai_apply_runs where ats_provider = $1 and status = 'running' and (lease_expires_at is null or lease_expires_at > now())`
 )
 
 // errAIApplyNoHeadroom: every remaining credit is already reserved by a run
@@ -282,7 +282,7 @@ func (r *Repository) GetAIApplySettings(ctx context.Context, profileID string) (
 	err = r.db.Pool().QueryRow(ctx, `
 select enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days,
   review_before_submit, consent_at, consent_version, consent_actor
-from linear_job.jobtrace_ai_apply_settings where profile_id = $1`, pid).
+from jobs.jobtrace_ai_apply_settings where profile_id = $1`, pid).
 		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
 			&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -302,7 +302,7 @@ func (r *Repository) EnsureAIApplySiteUsername(ctx context.Context, profileID, c
 	}
 	var username string
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_settings as s (profile_id, site_username)
+insert into jobs.jobtrace_ai_apply_settings as s (profile_id, site_username)
 values ($1, $2)
 on conflict (profile_id) do update set
   site_username = coalesce(s.site_username, excluded.site_username),
@@ -327,7 +327,7 @@ func (r *Repository) UpsertAIApplySettings(ctx context.Context, profileID string
 	var s AIApplySettings
 	var consent aiApplyConsentRow
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_settings
+insert into jobs.jobtrace_ai_apply_settings
   (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
    review_before_submit)
 values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0), $9, $10)
@@ -379,7 +379,7 @@ func (r *Repository) ListSiteAccounts(ctx context.Context, profileID string) ([]
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `select `+siteAccountListColumns+`
-from linear_job.jobtrace_site_accounts where profile_id = $1
+from jobs.jobtrace_site_accounts where profile_id = $1
 order by coalesce(last_used_at, created_at) desc limit 500`, pid)
 	if err != nil {
 		return nil, err
@@ -406,7 +406,7 @@ func (r *Repository) GetSiteAccount(ctx context.Context, profileID, id string) (
 		return nil, err
 	}
 	a, err := scanSiteAccount(r.db.Pool().QueryRow(ctx, `select `+siteAccountColumns+`
-from linear_job.jobtrace_site_accounts where profile_id = $1 and id = $2`, pid, aid))
+from jobs.jobtrace_site_accounts where profile_id = $1 and id = $2`, pid, aid))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -422,7 +422,7 @@ func (r *Repository) GetSiteAccountByKey(ctx context.Context, profileID, siteKey
 		return nil, err
 	}
 	a, err := scanSiteAccount(r.db.Pool().QueryRow(ctx, `select `+siteAccountColumns+`
-from linear_job.jobtrace_site_accounts where profile_id = $1 and site_key = $2`, pid, siteKey))
+from jobs.jobtrace_site_accounts where profile_id = $1 and site_key = $2`, pid, siteKey))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -444,9 +444,9 @@ func (r *Repository) UpsertSiteAccount(ctx context.Context, profileID string, in
 		in.CreatedBy = "ai"
 	}
 	return scanSiteAccount(r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_site_accounts
+insert into jobs.jobtrace_site_accounts
   (profile_id, site_key, site_label, login_url, username, password_enc, status, created_by, last_used_at, login_email)
-values ($1, $2, $3, $4, $5, coalesce($6, ''::bytea), $7, $8, now(), coalesce(nullif($9,''), case when $5 ~ '^[^[:space:]@]+@[^[:space:]@]+$' then $5 end, (select apply_inbox_address from linear_job.jobtrace_applicant_profile where profile_id=$1), ''))
+values ($1, $2, $3, $4, $5, coalesce($6, ''::bytea), $7, $8, now(), coalesce(nullif($9,''), case when $5 ~ '^[^[:space:]@]+@[^[:space:]@]+$' then $5 end, (select apply_inbox_address from jobs.jobtrace_applicant_profile where profile_id=$1), ''))
 on conflict (profile_id, site_key) do update set
   site_label = case when excluded.site_label <> '' then excluded.site_label else jobtrace_site_accounts.site_label end,
   login_url = case when excluded.login_url <> '' then excluded.login_url else jobtrace_site_accounts.login_url end,
@@ -469,7 +469,7 @@ func (r *Repository) DeleteSiteAccount(ctx context.Context, profileID, id string
 	if err != nil {
 		return false, err
 	}
-	tag, err := r.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_site_accounts where profile_id = $1 and id = $2`, pid, aid)
+	tag, err := r.db.Pool().Exec(ctx, `delete from jobs.jobtrace_site_accounts where profile_id = $1 and id = $2`, pid, aid)
 	if err != nil {
 		return false, err
 	}

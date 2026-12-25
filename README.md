@@ -112,7 +112,7 @@ flowchart LR
   companion --> jobs
   console --> jobs
   contract --- jobs
-  jobs --> db[("PostgreSQL<br/>linear_job schema")]
+  jobs --> db[("PostgreSQL<br/>jobs schema")]
 ```
 
 The backend is a Go module that registers itself with the host through a small set of interfaces, `shared/jobcontract`. The host links it when the server is built with the `jobs_embedded` tag, and passes in the database pool, sign-in checks, mail and AI clients. The host also owns the database migrations.

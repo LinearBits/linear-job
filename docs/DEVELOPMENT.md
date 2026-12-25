@@ -228,7 +228,7 @@ caller in production Go code. Delete an unused query and run `make sqlc-generate
 
 ## Database and SQL changes
 
-The host owns the `linear_job` schema. To change it:
+The host owns the `jobs` schema. To change it:
 
 1. Add a timestamped migration in `../linear-bits/backend/db/migrations/`, following the host's
    [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).

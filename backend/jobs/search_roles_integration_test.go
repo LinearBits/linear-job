@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -18,11 +19,12 @@ func TestSearchRolesSplitPreferencesAndTagApplications(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	repo := NewRepository(db)
 	p := &profile.Profile{ID: profileID, IsAdmin: true}
@@ -103,14 +105,14 @@ func TestSearchRolesSplitPreferencesAndTagApplications(t *testing.T) {
 
 	// An application found by the role is filed under it, once.
 	var appID string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 		values ($1::uuid, 'saved', 'Data Engineer', 'Globex') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
 	h.tagApplicationRole(ctx, profileID, appID, &data)
 	h.tagApplicationRole(ctx, profileID, appID, &SearchRole{ID: mainID})
 	var tagged string
-	if err := pool.QueryRow(ctx, `select role_id::text from linear_job.jobtrace_applications where id = $1::uuid`, appID).Scan(&tagged); err != nil || tagged != data.ID {
+	if err := pool.QueryRow(ctx, `select role_id::text from jobs.jobtrace_applications where id = $1::uuid`, appID).Scan(&tagged); err != nil || tagged != data.ID {
 		t.Fatalf("role tag = %q %v", tagged, err)
 	}
 	rec = call(http.MethodGet, "/api/jobs/roles", "")
@@ -128,7 +130,7 @@ func TestSearchRolesSplitPreferencesAndTagApplications(t *testing.T) {
 		t.Fatalf("delete role = %d", rec.Code)
 	}
 	var left int
-	_ = pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&left)
+	_ = pool.QueryRow(ctx, `select count(*) from jobs.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&left)
 	if left != 1 {
 		t.Fatalf("applications after role delete = %d", left)
 	}

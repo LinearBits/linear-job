@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -19,13 +20,14 @@ func TestMailThreadActions(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 	}
 	defer func() {
 		for _, id := range []string{profileID, otherID} {
-			_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+			_ = jobdb.CleanProfileJobsData(context.Background(), pool, id)
+			_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
 		}
 	}()
 	repo := NewRepository(db)
@@ -100,11 +102,11 @@ func TestMailThreadActions(t *testing.T) {
 
 	// Linking to an application the profile owns, and not to anyone else's.
 	var appID, otherApp string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'applied', 'Engineer', 'Other') returning id::text`, otherID).Scan(&otherApp); err != nil {
 		t.Fatal(err)
 	}

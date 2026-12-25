@@ -27,7 +27,7 @@ func newPossibleSubmitFixture(t *testing.T) *possibleSubmitFixture {
 	t.Cleanup(db.Close)
 	f := &possibleSubmitFixture{t: t, ctx: context.Background(), pool: db.Pool(), repo: NewRepository(db), owner: uuid.NewString()}
 	cleanApplyFixtureProfiles(t, f.pool, f.owner)
-	if _, err := f.pool.Exec(f.ctx, `insert into public.profiles(id,email) values($1,$2)`, f.owner, f.owner+"@example.test"); err != nil {
+	if _, err := f.pool.Exec(f.ctx, `insert into identity.users(id,email) values($1,$2)`, f.owner, f.owner+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -36,7 +36,7 @@ func newPossibleSubmitFixture(t *testing.T) *possibleSubmitFixture {
 func (f *possibleSubmitFixture) application(capture string) string {
 	f.t.Helper()
 	var id string
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company,capture_payload)
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company,capture_payload)
 values($1,'saved','Backend Engineer','Example',$2::jsonb) returning id::text`, f.owner, capture).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
@@ -49,7 +49,7 @@ func (f *possibleSubmitFixture) run(appID, status string, steps ...string) strin
 	f.t.Helper()
 	var id string
 	if err := f.pool.QueryRow(f.ctx, `
-insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key,steps,runner_id,lease_expires_at,attempts)
+insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key,steps,runner_id,lease_expires_at,attempts)
 select $1,$2,$3,'https://jobs.example.test/apply','generic','generic:jobs.example.test',
   coalesce((select jsonb_agg(jsonb_build_object('at', now(), 'step', s)) from unnest($4::text[]) s), '[]'::jsonb),
   case when $3 = 'running' then 'runner-1' else '' end,
@@ -129,7 +129,7 @@ func TestReserveRefusesPossiblePreviousSubmitUnlessConfirmed(t *testing.T) {
 		t.Fatalf("reserve without confirmation: created=%v err=%v", created, err)
 	}
 	var reserved int
-	if err := f.pool.QueryRow(f.ctx, `select count(*)::int from linear_job.jobtrace_ai_apply_runs where application_id=$1`, appID).Scan(&reserved); err != nil || reserved != 1 {
+	if err := f.pool.QueryRow(f.ctx, `select count(*)::int from jobs.jobtrace_ai_apply_runs where application_id=$1`, appID).Scan(&reserved); err != nil || reserved != 1 {
 		t.Fatalf("refused reservation left %d runs: %v", reserved, err)
 	}
 
@@ -149,13 +149,13 @@ func TestReserveRefusesPossiblePreviousSubmitUnlessConfirmed(t *testing.T) {
 
 func TestCompleteAfterPossibleSubmitChargesOnce(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
-	if _, err := f.pool.Exec(f.ctx, `insert into linear_job.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
+	if _, err := f.pool.Exec(f.ctx, `insert into jobs.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	balance := func() int {
 		t.Helper()
 		var n int
-		if err := f.pool.QueryRow(f.ctx, `select balance from linear_job.jobtrace_apply_credits where profile_id=$1`, f.owner).Scan(&n); err != nil {
+		if err := f.pool.QueryRow(f.ctx, `select balance from jobs.jobtrace_apply_credits where profile_id=$1`, f.owner).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
 		return n
@@ -163,7 +163,7 @@ func TestCompleteAfterPossibleSubmitChargesOnce(t *testing.T) {
 	ledger := func(runID string) int {
 		t.Helper()
 		var n int
-		if err := f.pool.QueryRow(f.ctx, `select count(*)::int from linear_job.jobtrace_credit_ledger
+		if err := f.pool.QueryRow(f.ctx, `select count(*)::int from jobs.jobtrace_credit_ledger
 where profile_id=$1 and reason='ai_apply' and ref_id=$2`, f.owner, runID).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
@@ -207,7 +207,7 @@ func TestBlockedRunAfterPossibleSubmitIsNotRequeued(t *testing.T) {
 
 func TestRetryRefusesWhileAnotherRunMayHaveSubmitted(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
-	if _, err := f.pool.Exec(f.ctx, `insert into linear_job.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
+	if _, err := f.pool.Exec(f.ctx, `insert into jobs.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
 		t.Fatal(err)
 	}
 	appID := f.application(`{}`)

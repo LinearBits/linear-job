@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobparse"
-	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 

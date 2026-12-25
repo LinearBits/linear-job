@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"slices"
 	"testing"
 	"time"
@@ -25,18 +26,19 @@ func TestAuthenticateExtensionTokenThrottlesLastUsedPostgres(t *testing.T) {
 		"expired": "e7e0000000000000000000000000000000000000000000000000000000000005",
 	}
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	recentUse := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
 	staleUse := time.Now().UTC().Add(-time.Hour).Truncate(time.Microsecond)
 	if _, err := db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, last_used_at, expires_at, revoked_at)
+		insert into jobs.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, last_used_at, expires_at, revoked_at)
 		values
 			($1::uuid, 'recent', $2, 'ljx_', $7, now() + interval '1 day', null),
 			($1::uuid, 'stale', $3, 'ljx_', $8, now() + interval '1 day', null),
@@ -49,7 +51,7 @@ func TestAuthenticateExtensionTokenThrottlesLastUsedPostgres(t *testing.T) {
 	lastUsed := func(name string) *time.Time {
 		t.Helper()
 		var at *time.Time
-		if err := db.Pool().QueryRow(ctx, `select last_used_at from linear_job.jobtrace_extension_tokens where token_hash = $1`, tokens[name]).Scan(&at); err != nil {
+		if err := db.Pool().QueryRow(ctx, `select last_used_at from jobs.jobtrace_extension_tokens where token_hash = $1`, tokens[name]).Scan(&at); err != nil {
 			t.Fatal(err)
 		}
 		return at
@@ -92,23 +94,24 @@ func TestAuthenticateExtensionTokenRefusesSuspendedAccountPostgres(t *testing.T)
 	const profileID = "a1111111-1111-1111-1111-11111111e7e1"
 	const token = "e7e1000000000000000000000000000000000000000000000000000000000001"
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, expires_at)
+		insert into jobs.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, expires_at)
 		values ($1::uuid, 'browser', $2, 'ljx_', now() + interval '1 day')`, profileID, token); err != nil {
 		t.Fatal(err)
 	}
 	if got, _, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || !ok || got != profileID {
 		t.Fatalf("active account: profile=%q ok=%v err=%v", got, ok, err)
 	}
-	if _, err := db.Pool().Exec(ctx, `update public.profiles set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update identity.users set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	if got, _, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || ok || got != "" {
@@ -130,12 +133,13 @@ func TestExtensionTokenScopesRoundTripPostgres(t *testing.T) {
 	const legacy = "e7e2000000000000000000000000000000000000000000000000000000000002"
 	const unscoped = "e7e2000000000000000000000000000000000000000000000000000000000003"
 	cleanup := func() {
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	defer cleanup()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	device, err := repo.CreateExtensionDevice(ctx, profileID, "base", scoped, "ljx_", baseExtensionScopes, time.Now().Add(time.Hour))
@@ -146,7 +150,7 @@ func TestExtensionTokenScopesRoundTripPostgres(t *testing.T) {
 		t.Fatalf("scoped token: profile=%q scopes=%v ok=%v err=%v", got, scopes, ok, err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, expires_at)
+		insert into jobs.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, expires_at)
 		values ($1::uuid, 'legacy', $2, 'ljx_', now() + interval '1 day')`, profileID, legacy); err != nil {
 		t.Fatal(err)
 	}

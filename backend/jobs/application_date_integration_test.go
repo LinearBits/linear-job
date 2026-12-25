@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -23,20 +24,21 @@ func TestDatedApplicationCreationIsAtomicAndIdempotent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`insert into public.profiles(id) values ($1)`, owner)
+	exec(`insert into identity.users(id) values ($1)`, owner)
 	defer func() {
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1`, owner)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where id=$1`, jobID)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1`, owner)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where id=$1`, jobID)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1`, company)
 	}()
-	exec(`insert into linear_job.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1::uuid,'Date Test',$1::text,'manual','')`, company)
-	exec(`insert into linear_job.jobtrace_jobs(id,company_id,external_id,title) values ($1,$2,'dated-test','Engineer')`, jobID, company)
+	exec(`insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1::uuid,'Date Test',$1::text,'manual','')`, company)
+	exec(`insert into jobs.jobtrace_jobs(id,company_id,external_id,title) values ($1,$2,'dated-test','Engineer')`, jobID, company)
 	name := "test_application_date_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	exec(fmt.Sprintf(`create function public.%s() returns trigger language plpgsql as $$ begin
+	exec(fmt.Sprintf(`create function jobs.%s() returns trigger language plpgsql as $$ begin
 if NEW.profile_id='%s'::uuid then raise exception 'simulated date write failure'; end if;
 return NEW; end $$`, name, owner))
-	defer db.Pool().Exec(ctx, fmt.Sprintf(`drop function if exists public.%s() cascade`, name))
-	exec(fmt.Sprintf(`create trigger %s before update of applied_at on linear_job.jobtrace_applications for each row execute function public.%s()`, name, name))
+	defer db.Pool().Exec(ctx, fmt.Sprintf(`drop function if exists jobs.%s() cascade`, name))
+	exec(fmt.Sprintf(`create trigger %s before update of applied_at on jobs.jobtrace_applications for each row execute function jobs.%s()`, name, name))
 	repo := NewRepository(db)
 	at := time.Date(2020, 3, 4, 12, 0, 0, 0, time.UTC)
 	profile := proProfile()
@@ -59,10 +61,10 @@ return NEW; end $$`, name, owner))
 		t.Fatalf("failed date write: app=%+v created=%v status=%d", app, created, code)
 	}
 	var count int
-	if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_applications where profile_id=$1`, owner).Scan(&count); err != nil || count != 0 {
+	if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_applications where profile_id=$1`, owner).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("partial rows=%d err=%v", count, err)
 	}
-	exec(fmt.Sprintf(`drop function public.%s() cascade`, name))
+	exec(fmt.Sprintf(`drop function jobs.%s() cascade`, name))
 	app, created, code := create()
 	if code != 201 || !created || app == nil || app.AppliedAt == nil || !app.AppliedAt.Equal(at) {
 		t.Fatalf("dated creation: app=%+v created=%v status=%d", app, created, code)
@@ -80,11 +82,12 @@ func TestManualApplicationPreservesHistoricalClosedStageDate(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, "insert into public.profiles(id) values ($1)", owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, "insert into identity.users(id) values ($1)", owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		if _, err := db.Pool().Exec(ctx, "delete from public.profiles where id=$1", owner); err != nil {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		if _, err := db.Pool().Exec(ctx, "delete from identity.users where id=$1", owner); err != nil {
 			t.Error(err)
 		}
 	})

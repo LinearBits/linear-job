@@ -29,7 +29,7 @@ func (r *Repository) ListMembers(ctx context.Context, organizationID string) ([]
 		select m.id::text, m.organization_id::text, coalesce(m.profile_id::text, ''),
 		  coalesce(m.invite_email, ''), m.role, m.status,
 		  m.invited_at, m.joined_at, m.updated_at
-		from linear_job.employer_memberships m
+		from jobs.employer_memberships m
 		where m.organization_id=$1::uuid and m.status <> 'revoked'`, organizationID)
 	if err != nil {
 		return nil, err
@@ -88,7 +88,7 @@ func (r *Repository) GetMember(ctx context.Context, organizationID, memberID str
 		select m.id::text, m.organization_id::text, coalesce(m.profile_id::text, ''),
 		  coalesce(m.invite_email, ''), m.role, m.status,
 		  m.invited_at, m.joined_at, m.updated_at
-		from linear_job.employer_memberships m
+		from jobs.employer_memberships m
 		where m.id=$1::uuid and m.organization_id=$2::uuid and m.status <> 'revoked'`,
 		memberID, organizationID,
 	).Scan(
@@ -163,7 +163,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 	var existingID, existingStatus, existingRole string
 	err = tx.QueryRow(ctx, `
 		select id::text, status, role
-		from linear_job.employer_memberships
+		from jobs.employer_memberships
 		where organization_id=$1::uuid
 		  and status <> 'revoked'
 		  and (
@@ -194,7 +194,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 			}
 		}
 		err = tx.QueryRow(ctx, `
-			update linear_job.employer_memberships
+			update jobs.employer_memberships
 			set role=$2,
 			  invited_by_profile_id=$3::uuid,
 			  invited_at=now(),
@@ -219,7 +219,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 	}
 	action := "membership.reactivated"
 	err = tx.QueryRow(ctx, `
-		update linear_job.employer_memberships
+		update jobs.employer_memberships
 		set profile_id=nullif($2, '')::uuid,
 		  invite_email=nullif($3, ''),
 		  role=$4,
@@ -230,7 +230,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 		  updated_at=now()
 		where id=(
 		  select id
-		  from linear_job.employer_memberships
+		  from jobs.employer_memberships
 		  where organization_id=$1::uuid
 		    and status='revoked'
 		    and (
@@ -253,7 +253,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 	if errors.Is(err, pgx.ErrNoRows) {
 		action = "membership.created"
 		err = tx.QueryRow(ctx, `
-			insert into linear_job.employer_memberships(
+			insert into jobs.employer_memberships(
 			  organization_id, profile_id, invite_email, role, status, invited_by_profile_id
 			) values ($1::uuid, nullif($2, '')::uuid, nullif($3, ''), $4, 'invited', $5::uuid)
 			returning id::text, organization_id::text, coalesce(profile_id::text, ''),
@@ -285,7 +285,7 @@ func (r *Repository) UpdateMemberRole(ctx context.Context, organizationID, membe
 	}
 	var oldRole, targetStatus string
 	err = tx.QueryRow(ctx, `
-		select role, status from linear_job.employer_memberships
+		select role, status from jobs.employer_memberships
 		where id=$1::uuid and organization_id=$2::uuid and status <> 'revoked'
 		for update`, memberID, organizationID).Scan(&oldRole, &targetStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -304,7 +304,7 @@ func (r *Repository) UpdateMemberRole(ctx context.Context, organizationID, membe
 	if targetStatus == "active" && oldRole == RoleOwner && role != RoleOwner {
 		var owners int
 		if err := tx.QueryRow(ctx, `
-			select count(*) from linear_job.employer_memberships
+			select count(*) from jobs.employer_memberships
 			where organization_id=$1::uuid and role='owner' and status='active'`,
 			organizationID).Scan(&owners); err != nil {
 			return Membership{}, err
@@ -315,7 +315,7 @@ func (r *Repository) UpdateMemberRole(ctx context.Context, organizationID, membe
 	}
 	var m Membership
 	err = tx.QueryRow(ctx, `
-		update linear_job.employer_memberships
+		update jobs.employer_memberships
 		set role=$3, updated_at=now()
 		where id=$1::uuid and organization_id=$2::uuid and status <> 'revoked'
 		returning id::text, organization_id::text, coalesce(profile_id::text, ''),
@@ -346,7 +346,7 @@ func (r *Repository) RemoveMember(ctx context.Context, organizationID, memberID,
 	}
 	var role, targetStatus string
 	err = tx.QueryRow(ctx, `
-		select role, status from linear_job.employer_memberships
+		select role, status from jobs.employer_memberships
 		where id=$1::uuid and organization_id=$2::uuid and status <> 'revoked'
 		for update`, memberID, organizationID).Scan(&role, &targetStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -365,7 +365,7 @@ func (r *Repository) RemoveMember(ctx context.Context, organizationID, memberID,
 	if targetStatus == "active" && role == RoleOwner {
 		var owners int
 		if err := tx.QueryRow(ctx, `
-			select count(*) from linear_job.employer_memberships
+			select count(*) from jobs.employer_memberships
 			where organization_id=$1::uuid and role='owner' and status='active'`,
 			organizationID).Scan(&owners); err != nil {
 			return err
@@ -375,7 +375,7 @@ func (r *Repository) RemoveMember(ctx context.Context, organizationID, memberID,
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_memberships
+		update jobs.employer_memberships
 		set status='revoked', updated_at=now()
 		where id=$1::uuid and organization_id=$2::uuid`, memberID, organizationID); err != nil {
 		return err
@@ -398,7 +398,7 @@ func activeMemberRoleTx(ctx context.Context, tx pgx.Tx, organizationID, profileI
 	var role string
 	err := tx.QueryRow(ctx, `
 		select role
-		from linear_job.employer_memberships
+		from jobs.employer_memberships
 		where organization_id=$1::uuid
 		  and profile_id=$2::uuid
 		  and status='active'`,
@@ -414,7 +414,7 @@ func lockOrganizationTx(ctx context.Context, tx pgx.Tx, organizationID string) e
 	var lockedID string
 	err := tx.QueryRow(ctx, `
 		select id::text
-		from linear_job.employer_organizations
+		from jobs.employer_organizations
 		where id=$1::uuid
 		for update`,
 		organizationID,
@@ -424,7 +424,7 @@ func lockOrganizationTx(ctx context.Context, tx pgx.Tx, organizationID string) e
 
 func auditTx(ctx context.Context, tx pgx.Tx, organizationID, actorID, action, targetType, targetID, metadata string) error {
 	_, err := tx.Exec(ctx, `
-		insert into linear_job.employer_audit_records(
+		insert into jobs.employer_audit_records(
 		  organization_id, actor_profile_id, action, target_type, target_id, metadata
 		) values ($1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6::jsonb)`,
 		organizationID, actorID, action, targetType, targetID, metadata)

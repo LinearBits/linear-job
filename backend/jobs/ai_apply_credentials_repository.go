@@ -17,7 +17,7 @@ func (r *Repository) GetAIApplyCredentials(ctx context.Context, profileID string
 	var out AIApplyCredentialsRecord
 	err = r.db.Pool().QueryRow(ctx, `
 select coalesce(site_username, ''), site_password_enc, site_password_set_at
-from linear_job.jobtrace_ai_apply_settings
+from jobs.jobtrace_ai_apply_settings
 where profile_id = $1`, pid).Scan(&out.Username, &out.PasswordEnc, &out.PasswordSetAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return AIApplyCredentialsRecord{}, nil
@@ -39,19 +39,19 @@ func (r *Repository) UpsertAIApplyCredentials(ctx context.Context, profileID str
 		pwEnc = passwordEnc
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_ai_apply_settings (profile_id, site_username, site_password_enc, site_password_set_at)
+insert into jobs.jobtrace_ai_apply_settings (profile_id, site_username, site_password_enc, site_password_set_at)
 values ($1, $2, $3, case when $3 is not null then now() else null end)
 on conflict (profile_id) do update set
-  site_username = coalesce($2, linear_job.jobtrace_ai_apply_settings.site_username),
+  site_username = coalesce($2, jobs.jobtrace_ai_apply_settings.site_username),
   site_password_enc = case
     when $4 then null
     when $3 is not null then $3
-    else linear_job.jobtrace_ai_apply_settings.site_password_enc
+    else jobs.jobtrace_ai_apply_settings.site_password_enc
   end,
   site_password_set_at = case
     when $4 then null
     when $3 is not null then now()
-    else linear_job.jobtrace_ai_apply_settings.site_password_set_at
+    else jobs.jobtrace_ai_apply_settings.site_password_set_at
   end,
   updated_at = now()`, pid, uname, pwEnc, clearPassword)
 	return err
@@ -63,7 +63,7 @@ func (r *Repository) CancelOpenAIApplyRuns(ctx context.Context, profileID, reaso
 		return 0, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set status = 'canceled',
     reason = $2,
     lease_expires_at = null,

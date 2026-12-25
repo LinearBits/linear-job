@@ -19,11 +19,15 @@ const trashOwnerID = "30000000-0000-4000-8000-000000000442"
 // back with its history on restore, and is purged after the window.
 func TestDeletedResumeIsHiddenRestorableAndPurged(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, trashOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, trashOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, trashOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Trash', false)`, trashOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +119,7 @@ func TestDeletedResumeIsHiddenRestorableAndPurged(t *testing.T) {
 		t.Fatalf("restore into a full library err = %v, want the limit", err)
 	}
 	// The database refuses it too, whoever writes.
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set deleted_at = null where id = $1`, target); err == nil ||
+	if _, err := pool.Exec(ctx, `update jobs.resumes set deleted_at = null where id = $1`, target); err == nil ||
 		!errors.Is(normalizeResumeCreateError(err), ErrResumeLimitReached) {
 		t.Fatalf("direct restore into a full library err = %v, want resume_limit_reached", err)
 	}
@@ -146,15 +150,15 @@ func TestDeletedResumeIsHiddenRestorableAndPurged(t *testing.T) {
 
 	// The purge takes only what is past the window, with its dependants.
 	stored := UserFile{StorageKey: "private/resumes/" + trashOwnerID + "/" + refill.ID + "/r.txt", FileName: "r.txt", ContentType: "text/plain"}
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set deleted_at = null where id = $1`, refill.ID); err == nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set deleted_at = null where id = $1`, refill.ID); err == nil {
 		t.Fatal("restored a fifth résumé behind the trigger's back")
 	}
 	if _, err := pool.Exec(ctx, `
 		with f as (
-		  insert into public.user_files (owner_profile_id, purpose, storage_key, created_at)
+		  insert into identity.user_files (owner_profile_id, purpose, storage_key, created_at)
 		  values ($1, 'resume_original', $3, now() - interval '2 hours') returning id
 		)
-		update linear_job.resumes set original_file_id = (select id from f), deleted_at = now() - interval '31 days'
+		update jobs.resumes set original_file_id = (select id from f), deleted_at = now() - interval '31 days'
 		 where id = $2`, trashOwnerID, refill.ID, stored.StorageKey); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +170,7 @@ func TestDeletedResumeIsHiddenRestorableAndPurged(t *testing.T) {
 		t.Fatalf("purged %d (err=%v), want the résumé past its window", n, err)
 	}
 	var left int
-	_ = pool.QueryRow(ctx, `select count(*) from linear_job.resumes where id = $1`, refill.ID).Scan(&left)
+	_ = pool.QueryRow(ctx, `select count(*) from jobs.resumes where id = $1`, refill.ID).Scan(&left)
 	if left != 0 {
 		t.Fatal("the résumé past its window survived the purge")
 	}
@@ -237,11 +241,17 @@ func containsJSONID(t *testing.T, raw json.RawMessage, id string) bool {
 func TestDeletedResumeListShowsEveryRetainedFile(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	owner := "30000000-0000-4000-8000-000000000443"
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email,display_name,is_anonymous) values($1::uuid,$1::text||'@example.test','Trash list',false)`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email,display_name,is_anonymous) values($1::uuid,$1::text||'@example.test','Trash list',false)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(context.Background(), `delete from public.profiles where id=$1`, owner) })
-	if _, err := pool.Exec(ctx, `insert into linear_job.resumes(owner_profile_id,title,original_filename,content_type,file_bytes,mapping,deleted_at) select $1::uuid,'Trashed','resume.txt','text/plain',null,'{}',now() - make_interval(secs => g) from generate_series(1,$2::int) g`, owner, MaxRetainedResumes); err != nil {
+	cleanOwner := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, owner)
+		_, _ = pool.Exec(bg, `delete from identity.users where id=$1`, owner)
+	}
+	cleanOwner()
+	t.Cleanup(cleanOwner)
+	if _, err := pool.Exec(ctx, `insert into jobs.resumes(owner_profile_id,title,original_filename,content_type,file_bytes,mapping,deleted_at) select $1::uuid,'Trashed','resume.txt','text/plain',null,'{}',now() - make_interval(secs => g) from generate_series(1,$2::int) g`, owner, MaxRetainedResumes); err != nil {
 		t.Fatal(err)
 	}
 	list, err := NewRepository(database.NewDB(pool)).ListDeletedResumes(ctx, owner, restorableAfter(time.Now()))

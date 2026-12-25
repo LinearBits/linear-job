@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -25,10 +26,13 @@ func TestCoverLettersPageSearchAndProfileIsolation(t *testing.T) {
 	ctx := context.Background()
 	profileID, otherProfileID := uuid.NewString(), uuid.NewString()
 	for _, id := range []string{profileID, otherProfileID} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
-		defer db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, id)
+		defer func() {
+			_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), id)
+			_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, id)
+		}()
 	}
 	repo := NewRepository(db)
 	for _, entry := range []struct{ title, jobTitle, company, body string }{

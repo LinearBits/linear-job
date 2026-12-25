@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -19,24 +20,27 @@ func TestAnswerLibraryQueueFiltersBeforeLimitAndKeepsDistinctLongPrompts(t *test
 	ctx := context.Background()
 	pool := db.Pool()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1::uuid`, owner) })
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_answer_requests(profile_id, question_norm, label, seen_count)
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id = $1::uuid`, owner)
+	})
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_answer_requests(profile_id, question_norm, label, seen_count)
 		select $1::uuid,'interview prompt '||n,'Interview prompt '||n,2 from generate_series(1,50)n`, owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_answers(profile_id,category,question,answer)
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_answers(profile_id,category,question,answer)
 		select $1::uuid,'general','Interview prompt '||n,'Prepared response '||n from generate_series(1,50)n`, owner); err != nil {
 		t.Fatal(err)
 	}
 	var application, run string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company)
 		values($1::uuid,'saved','Engineer','Fixture') returning id::text`, owner).Scan(&application); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id)
 		values ($1::uuid,$2::uuid) returning id::text`, owner, application).Scan(&run); err != nil {
 		t.Fatal(err)
 	}
@@ -73,10 +77,13 @@ func TestApplicantProfileKeepsLongLinksAndRoundsFractionalPay(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, owner) })
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id = $1::uuid`, owner)
+	})
 	repo := NewRepository(db)
 	h := &Handler{repo: repo, auth: fakeAuthAllowing(owner)}
 	link := "https://portfolio.example.test/projects/" + strings.Repeat("portfolio/", 18) + "systems"

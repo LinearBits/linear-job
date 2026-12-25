@@ -60,10 +60,10 @@ type resumeProcessingJob struct {
 	ownerID         string
 	expectedVersion int
 	rawText         string
-	mapping       json.RawMessage
-	parseMode     string
-	useAI         bool
-	initialUpload bool
+	mapping         json.RawMessage
+	parseMode       string
+	useAI           bool
+	initialUpload   bool
 	// extraction records how rawText was produced, so provenance survives into
 	// persisted diagnostics across both initial processing and retries.
 	extraction *ExtractionInfo

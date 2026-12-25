@@ -39,7 +39,7 @@ func (r *Repository) fillApplicationLeadDefaults(ctx context.Context, id, profil
 		return v
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
    set employment_type = case when employment_type = '' then $3 else employment_type end,
        contract_type   = case when contract_type = '' then $4 else contract_type end,
        work_mode       = case when work_mode = '' then $5 else work_mode end,

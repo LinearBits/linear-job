@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -14,13 +15,14 @@ func TestAdminCreditCorrectionsMoveTheJobsLedgerOnce(t *testing.T) {
 	repo := NewRepository(db)
 	const profileID = "f1000000-0000-4000-8000-000000000001"
 	cleanup := func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_credit_ledger where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_apply_credits where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_credit_ledger where profile_id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_apply_credits where profile_id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	audits := 0

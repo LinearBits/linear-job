@@ -14,7 +14,7 @@ func (r *Repository) CountOutboundMailSince(ctx context.Context, profileID strin
 	}
 	var n int
 	err = r.db.Pool().QueryRow(ctx, `
-		select count(*)::int from linear_job.jobtrace_email_messages
+		select count(*)::int from jobs.jobtrace_email_messages
 		where profile_id = $1 and direction = 'outbound' and received_at >= $2`, pid, since).Scan(&n)
 	return n, err
 }

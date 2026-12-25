@@ -36,7 +36,7 @@ func (r *Repository) OrphanedOriginalFilesAfter(ctx context.Context, before time
 		linked := make(map[string]struct{}, len(page))
 		rows, err := r.db.Pool().Query(ctx, `
 			select original_file_id::text
-			from linear_job.resumes
+			from jobs.resumes
 			where original_file_id = any($1::uuid[])`, ids)
 		if err != nil {
 			return nil, err
@@ -91,7 +91,7 @@ func (r *Repository) PurgeOrphanedOriginal(ctx context.Context, id string, befor
 				return false, fmt.Errorf("invalid private original key")
 			}
 			var linked bool
-			if err := tx.QueryRow(ctx, `select exists(select 1 from linear_job.resumes where original_file_id=$1)`, fid).Scan(&linked); err != nil {
+			if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.resumes where original_file_id=$1)`, fid).Scan(&linked); err != nil {
 				return false, err
 			}
 			if linked {

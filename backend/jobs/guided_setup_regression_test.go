@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -20,11 +21,12 @@ func TestGuidedSetupTargetingPersistsWithoutCatalog(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id) values ($1)`, owner); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id) values ($1)`, owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, owner)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id = $1`, owner)
 	})
 	repo := NewRepository(db)
 	p := &profile.Profile{ID: owner, IsAdmin: true}

@@ -42,7 +42,7 @@ func (r *Repository) ListApplicantNotes(ctx context.Context, organizationID, sub
 	rows, err := r.db.Pool().Query(ctx, `
 		select n.id::text, n.author_profile_id::text,
 		  n.body, n.created_at, n.updated_at
-		from linear_job.employer_applicant_notes n
+		from jobs.employer_applicant_notes n
 		where n.organization_id=$1::uuid and n.submission_id=$2::uuid
 		order by n.created_at desc`, organizationID, submissionID)
 	if err != nil {

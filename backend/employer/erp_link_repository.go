@@ -15,7 +15,7 @@ func (r *Repository) GetERPLink(ctx context.Context, organizationID string) (*ER
 	err := r.db.Pool().QueryRow(ctx, `
 		select employer_org_id::text, erp_tenant_id::text, erp_company_id,
 		  coalesce(linked_by_profile_id::text, ''), last_synced_at, created_at
-		from linear_job.employer_erp_links
+		from jobs.employer_erp_links
 		where employer_org_id=$1::uuid`, organizationID,
 	).Scan(&link.OrganizationID, &link.TenantID, &link.CompanyID, &link.LinkedByProfileID,
 		&link.LastSyncedAt, &link.CreatedAt)
@@ -32,7 +32,7 @@ func (r *Repository) GetERPLink(ctx context.Context, organizationID string) (*ER
 func lockCurrentERPLink(ctx context.Context, tx pgx.Tx, link ERPLink) (bool, error) {
 	var current bool
 	err := tx.QueryRow(ctx, `
-		select true from linear_job.employer_erp_links
+		select true from jobs.employer_erp_links
 		where employer_org_id=$1::uuid and erp_tenant_id=$2::uuid and erp_company_id=$3
 		for share`, link.OrganizationID, link.TenantID, link.CompanyID).Scan(&current)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -52,7 +52,7 @@ func (r *Repository) PutERPLink(ctx context.Context, organizationID, tenantID, c
 	defer tx.Rollback(ctx)
 	var link ERPLink
 	err = tx.QueryRow(ctx, `
-		insert into linear_job.employer_erp_links(
+		insert into jobs.employer_erp_links(
 		  employer_org_id, erp_tenant_id, erp_company_id, linked_by_profile_id)
 		values ($1::uuid, $2::uuid, $3, nullif($4, '')::uuid)
 		on conflict (employer_org_id) do update set
@@ -60,9 +60,9 @@ func (r *Repository) PutERPLink(ctx context.Context, organizationID, tenantID, c
 		  erp_company_id=excluded.erp_company_id,
 		  linked_by_profile_id=excluded.linked_by_profile_id,
 		  last_synced_at=case
-		    when linear_job.employer_erp_links.erp_tenant_id=excluded.erp_tenant_id
-		     and linear_job.employer_erp_links.erp_company_id=excluded.erp_company_id
-		    then linear_job.employer_erp_links.last_synced_at end,
+		    when jobs.employer_erp_links.erp_tenant_id=excluded.erp_tenant_id
+		     and jobs.employer_erp_links.erp_company_id=excluded.erp_company_id
+		    then jobs.employer_erp_links.last_synced_at end,
 		  updated_at=now()
 		returning employer_org_id::text, erp_tenant_id::text, erp_company_id,
 		  coalesce(linked_by_profile_id::text, ''), last_synced_at, created_at`,
@@ -86,7 +86,7 @@ func (r *Repository) DeleteERPLink(ctx context.Context, organizationID, actorID 
 		return false, err
 	}
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx, `delete from linear_job.employer_erp_links where employer_org_id=$1::uuid`, organizationID)
+	tag, err := tx.Exec(ctx, `delete from jobs.employer_erp_links where employer_org_id=$1::uuid`, organizationID)
 	if err != nil {
 		return false, err
 	}
@@ -104,7 +104,7 @@ func (r *Repository) ListERPLinks(ctx context.Context) ([]ERPLink, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 		select employer_org_id::text, erp_tenant_id::text, erp_company_id,
 		  coalesce(linked_by_profile_id::text, ''), last_synced_at, created_at
-		from linear_job.employer_erp_links
+		from jobs.employer_erp_links
 		order by employer_org_id`)
 	if err != nil {
 		return nil, err
@@ -126,7 +126,7 @@ func (r *Repository) ListERPLinks(ctx context.Context) ([]ERPLink, error) {
 // or went away while the sync ran.
 func (r *Repository) markERPSynced(ctx context.Context, link ERPLink, at time.Time) error {
 	_, err := r.db.Pool().Exec(ctx, `
-		update linear_job.employer_erp_links
+		update jobs.employer_erp_links
 		set last_synced_at=greatest(coalesce(last_synced_at, $4), $4)
 		where employer_org_id=$1::uuid and erp_tenant_id=$2::uuid and erp_company_id=$3`,
 		link.OrganizationID, link.TenantID, link.CompanyID, at)
@@ -175,8 +175,8 @@ func (r *Repository) erpSyncSubmissionByID(ctx context.Context, submissionID str
 		select `+erpSyncSubmissionColumns+`,
 		  l.erp_tenant_id::text, coalesce(l.erp_company_id, ''), coalesce(l.linked_by_profile_id::text, ''),
 		  l.last_synced_at, coalesce(l.created_at, now())
-		from linear_job.employer_application_submissions s
-		left join linear_job.employer_erp_links l on l.employer_org_id=s.organization_id
+		from jobs.employer_application_submissions s
+		left join jobs.employer_erp_links l on l.employer_org_id=s.organization_id
 		where s.id=$1::uuid`, submissionID,
 	).Scan(&s.ID, &s.OrganizationID, &s.PostingID, &candidateID, &s.CandidateName, &s.CandidateEmail, &s.Stage,
 		&s.SubmittedAt, &tenantID, &link.CompanyID, &link.LinkedByProfileID, &link.LastSyncedAt, &link.CreatedAt)
@@ -202,7 +202,7 @@ func (r *Repository) erpSyncSubmissionByID(ctx context.Context, submissionID str
 func (r *Repository) erpSyncPostingByID(ctx context.Context, organizationID, postingID string) (erpSyncPosting, error) {
 	p, err := scanERPSyncPosting(r.db.Pool().QueryRow(ctx, `
 		select `+erpSyncPostingColumns+`
-		from linear_job.employer_job_postings p
+		from jobs.employer_job_postings p
 		where p.id=$1::uuid and p.organization_id=$2::uuid`, postingID, organizationID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNotFound
@@ -217,7 +217,7 @@ func (r *Repository) erpSyncPostingsByIDs(ctx context.Context, organizationID st
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+erpSyncPostingColumns+`
-		from linear_job.employer_job_postings p
+		from jobs.employer_job_postings p
 		where p.organization_id=$1::uuid and p.id = any($2::uuid[])`, organizationID, postingIDs)
 	if err != nil {
 		return nil, err
@@ -234,10 +234,10 @@ func (r *Repository) erpSyncPostingsByIDs(ctx context.Context, organizationID st
 }
 
 func (r *Repository) erpSyncPostings(ctx context.Context, organizationID string, since *time.Time, limit int) ([]erpSyncPosting, error) {
-	window, newestFirst := erpSyncWindow("linear_job.employer_job_postings", "p", since)
+	window, newestFirst := erpSyncWindow("jobs.employer_job_postings", "p", since)
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+erpSyncPostingColumns+`
-		from linear_job.employer_job_postings p`+window,
+		from jobs.employer_job_postings p`+window,
 		erpSyncWindowArgs(organizationID, since, limit)...)
 	if err != nil {
 		return nil, err
@@ -258,10 +258,10 @@ func (r *Repository) erpSyncPostings(ctx context.Context, organizationID string,
 }
 
 func (r *Repository) erpSyncSubmissions(ctx context.Context, organizationID string, since *time.Time, limit int) ([]erpSyncSubmission, error) {
-	window, newestFirst := erpSyncWindow("linear_job.employer_application_submissions", "s", since)
+	window, newestFirst := erpSyncWindow("jobs.employer_application_submissions", "s", since)
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+erpSyncSubmissionColumns+`, s.updated_at
-		from linear_job.employer_application_submissions s`+window,
+		from jobs.employer_application_submissions s`+window,
 		erpSyncWindowArgs(organizationID, since, limit)...)
 	if err != nil {
 		return nil, err
@@ -294,7 +294,7 @@ func (r *Repository) erpSyncSubmissions(ctx context.Context, organizationID stri
 func (r *Repository) openSubmissionIDs(ctx context.Context, organizationID, after string, limit int) ([]string, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 		select id::text
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where organization_id=$1::uuid and stage not in ('hired', 'rejected', 'withdrawn')
 		  and (nullif($2, '') is null or id > nullif($2, '')::uuid)
 		order by id
@@ -316,7 +316,7 @@ func (r *Repository) openSubmissionIDs(ctx context.Context, organizationID, afte
 
 func (r *Repository) linksForTenant(ctx context.Context, tenantID string) ([]string, error) {
 	rows, err := r.db.Pool().Query(ctx, `
-		select employer_org_id::text from linear_job.employer_erp_links where erp_tenant_id=$1::uuid`, tenantID)
+		select employer_org_id::text from jobs.employer_erp_links where erp_tenant_id=$1::uuid`, tenantID)
 	if err != nil {
 		return nil, err
 	}

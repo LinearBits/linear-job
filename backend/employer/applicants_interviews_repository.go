@@ -45,7 +45,7 @@ func interviewCancelScope(stage string) (cancel, includeStarted bool) {
 func (r *Repository) ListInterviews(ctx context.Context, organizationID, submissionID string) ([]EmployerInterview, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+employerInterviewColumns+`
-		from linear_job.employer_interviews
+		from jobs.employer_interviews
 		where organization_id=$1::uuid and submission_id=$2::uuid
 		order by starts_at desc`, organizationID, submissionID)
 	if err != nil {
@@ -73,8 +73,8 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 	err = tx.QueryRow(ctx, `
 		select s.candidate_profile_id::text, coalesce(s.private_application_id::text, ''),
 		  coalesce(s.catalog_job_id::text, ''), p.id::text, p.title, s.stage
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_job_postings p
+		from jobs.employer_application_submissions s
+		join jobs.employer_job_postings p
 		  on p.id=s.posting_id and p.organization_id=s.organization_id
 		where s.id=$1::uuid and s.organization_id=$2::uuid
 		for update`, submissionID, organizationID,
@@ -95,7 +95,7 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 		nextStage = "interview"
 	}
 	created, err := scanEmployerInterview(tx.QueryRow(ctx, `
-		insert into linear_job.employer_interviews(
+		insert into jobs.employer_interviews(
 		  organization_id, submission_id, created_by_profile_id, starts_at, ends_at,
 		  timezone, location, meeting_url, notes
 		) values ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9)
@@ -107,14 +107,14 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 		return EmployerInterview{}, err
 	}
 	if _, err := tx.Exec(ctx, `
-		update linear_job.employer_application_submissions
+		update jobs.employer_application_submissions
 		set stage=$2, updated_at=now()
 		where id=$1::uuid`, submissionID, nextStage); err != nil {
 		return EmployerInterview{}, err
 	}
 	if privateID != "" && nextStage != currentStage {
 		if _, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_applications
+			update jobs.jobtrace_applications
 			set status='interviewing', updated_at=now()
 			where id=$1::uuid`, privateID); err != nil {
 			return EmployerInterview{}, err
@@ -127,7 +127,7 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 	}
 	var interviewEventID int64
 	if err := tx.QueryRow(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind, from_stage, to_stage, payload
 		) values (
 		  $1::uuid, $2::uuid, $3::uuid, 'interview_scheduled', nullif($4, ''), nullif($8, ''),
@@ -143,7 +143,7 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 	notificationTitle := "Interview scheduled: " + jobTitle
 	notificationBody := "Your interview is on " + formatInterviewWhen(created.StartsAt, created.Timezone) + "."
 	if _, err := tx.Exec(ctx, `
-		insert into linear_job.jobtrace_notifications(
+		insert into jobs.jobtrace_notifications(
 		  profile_id, kind, title, body, job_id, application_id
 		) values (
 		  $1::uuid, 'interview_scheduled', $2, $3, $4::uuid, nullif($5, '')::uuid
@@ -185,7 +185,7 @@ func (r *Repository) UpdateInterview(
 	var submissionStage string
 	err = tx.QueryRow(ctx, `
 		select stage
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where id=$1::uuid and organization_id=$2::uuid
 		for update`,
 		submissionID, organizationID,
@@ -201,7 +201,7 @@ func (r *Repository) UpdateInterview(
 	}
 	current, err := scanEmployerInterview(tx.QueryRow(ctx, `
 		select `+employerInterviewColumns+`
-		from linear_job.employer_interviews
+		from jobs.employer_interviews
 		where id=$1::uuid and organization_id=$2::uuid and submission_id=$3::uuid
 		for update`,
 		interviewID, organizationID, submissionID,
@@ -218,7 +218,7 @@ func (r *Repository) UpdateInterview(
 		return EmployerInterview{}, err
 	}
 	updated, err := scanEmployerInterview(tx.QueryRow(ctx, `
-		update linear_job.employer_interviews
+		update jobs.employer_interviews
 		set starts_at=$4, ends_at=$5, timezone=$6, location=$7,
 		  meeting_url=$8, notes=$9, status=$10, updated_at=now()
 		where id=$1::uuid and organization_id=$2::uuid and submission_id=$3::uuid
@@ -232,7 +232,7 @@ func (r *Repository) UpdateInterview(
 	}
 	var interviewEventID int64
 	if err := tx.QueryRow(ctx, `
-		insert into linear_job.employer_applicant_events(
+		insert into jobs.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind, payload
 		) values (
 		  $1::uuid, $2::uuid, $3::uuid, 'interview_updated',
@@ -245,18 +245,18 @@ func (r *Repository) UpdateInterview(
 	var candidateID, postingID string
 	if interviewChangedForCandidate(current, updated) {
 		if err := tx.QueryRow(ctx, `
-			insert into linear_job.jobtrace_notifications(
+			insert into jobs.jobtrace_notifications(
 			  profile_id, kind, title, body, job_id, application_id
 			)
 			select s.candidate_profile_id, 'interview_updated', $3,
 			  $4, s.catalog_job_id, s.private_application_id
-			from linear_job.employer_application_submissions s
-			join linear_job.employer_job_postings p
+			from jobs.employer_application_submissions s
+			join jobs.employer_job_postings p
 			  on p.id=s.posting_id and p.organization_id=s.organization_id
 			where s.id=$1::uuid and s.organization_id=$2::uuid
 			returning profile_id::text, (
 			  select posting_id::text
-			  from linear_job.employer_application_submissions
+			  from jobs.employer_application_submissions
 			  where id=$1::uuid and organization_id=$2::uuid
 			)`,
 			submissionID, organizationID, notificationTitle, notificationBody).
@@ -272,7 +272,7 @@ func (r *Repository) UpdateInterview(
 		}
 	} else if err := tx.QueryRow(ctx, `
 		select posting_id::text
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where id=$1::uuid and organization_id=$2::uuid`,
 		submissionID, organizationID).Scan(&postingID); err != nil {
 		return EmployerInterview{}, err

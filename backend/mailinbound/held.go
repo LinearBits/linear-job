@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 // holdInbound keeps mail to a suspended account's inbox stored but

@@ -30,7 +30,7 @@ func (r *Repository) RecordOutboundEmailDeliveryStatus(
 	errText := sanitizeOutboundDeliveryReason(reason)
 	nowISO := time.Now().UTC().Format(time.RFC3339)
 	if _, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_messages
+update jobs.jobtrace_email_messages
 set raw_payload = coalesce(raw_payload, '{}'::jsonb) || jsonb_build_object(
   'deliveryStatus', $2::text,
   'deliveryError', $3::text,
@@ -51,7 +51,7 @@ where provider_id = $1::text
 		}
 	}
 	if _, err := r.db.Pool().Exec(ctx, `
-update linear_job.notification_email_outbox
+update jobs.notification_email_outbox
 set suppressed_at = coalesce(suppressed_at, now()),
     last_error = case when last_error = '' then $3::text else last_error end,
     updated_at = now()
@@ -78,7 +78,7 @@ func (r *Repository) IsSuppressedBounceRecipient(ctx context.Context, profileID,
 	err := r.db.Pool().QueryRow(ctx, `
 select exists(
   select 1
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
   where m.profile_id = $1::uuid
     and m.direction = 'outbound'
     and coalesce(m.raw_payload->>'deliveryStatus', '') in ('bounced', 'complained')

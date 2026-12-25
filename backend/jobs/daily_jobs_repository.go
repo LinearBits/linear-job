@@ -9,8 +9,8 @@ import (
 // trackedJobMatch selects profile $1's applications for catalog job $2, whether
 // they hold the job itself or the canonical row it was merged into.
 const trackedJobMatch = `
-	from linear_job.jobtrace_jobs j
-	join linear_job.jobtrace_applications a on a.job_id in (j.id, j.canonical_job_id)
+	from jobs.jobtrace_jobs j
+	join jobs.jobtrace_applications a on a.job_id in (j.id, j.canonical_job_id)
 	where j.id = $2 and a.profile_id = $1`
 
 func (r *Repository) TracksJob(ctx context.Context, profileID, jobID string) (bool, error) {

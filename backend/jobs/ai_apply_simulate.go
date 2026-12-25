@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/jobai"
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/internal/jobai"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 // SimulateResponse is returned by POST /api/jobs/ai-apply/simulate.

@@ -1,6 +1,7 @@
 package archtest
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -10,34 +11,40 @@ import (
 
 var (
 	createTableStmt = regexp.MustCompile(`(?is)\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z0-9_."]+)`)
-	sqlcTableRef    = regexp.MustCompile(`(?is)\b(?:FROM|JOIN|INTO|UPDATE)\s+(linear_job\.[a-z0-9_]+)\b`)
+	sqlcTableRef    = regexp.MustCompile(`(?is)\b(?:FROM|JOIN|INTO|UPDATE)\s+(jobs\.[a-z0-9_]+)\b`)
 )
 
 // TestTableOwnership_JobsQueriesUseOwnedSchema verifies that schema-qualified
-// linear_job.* table references in sqlc queries point to tables created inside
+// jobs.* table references in sqlc queries point to tables created inside
 // linear-bits/backend/db/migrations.
 func TestTableOwnership_JobsQueriesUseOwnedSchema(t *testing.T) {
 	migrationsDir := filepath.Join("..", "..", "..", "..", "linear-bits", "backend", "db", "migrations")
-	entries, err := os.ReadDir(migrationsDir)
-	if err != nil {
+	if _, err := os.Stat(migrationsDir); err != nil {
 		t.Skipf("host migrations directory unavailable (%v)", err)
 	}
 
 	owned := map[string]bool{}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
-			continue
+	err := filepath.WalkDir(migrationsDir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
 		}
-		raw, err := os.ReadFile(filepath.Join(migrationsDir, entry.Name()))
+		if d.IsDir() || !strings.HasSuffix(d.Name(), ".sql") {
+			return nil
+		}
+		raw, err := os.ReadFile(path)
 		if err != nil {
-			t.Fatalf("read migration %s: %v", entry.Name(), err)
+			return err
 		}
 		for _, m := range createTableStmt.FindAllStringSubmatch(string(raw), -1) {
 			name := strings.ReplaceAll(strings.ToLower(m[1]), `"`, "")
-			if strings.HasPrefix(name, "linear_job.") {
+			if strings.HasPrefix(name, "jobs.") {
 				owned[name] = true
 			}
 		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("read migrations: %v", err)
 	}
 
 	queriesDir := filepath.Join("..", "..", "db", "sqlc", "queries")
@@ -63,6 +70,6 @@ func TestTableOwnership_JobsQueriesUseOwnedSchema(t *testing.T) {
 		}
 	}
 	if len(unknown) > 0 {
-		t.Logf("note: linear_job sqlc refs without linear_job.* CREATE TABLE match (may be created via SET search_path): %s", strings.Join(unknown, ", "))
+		t.Errorf("jobs sqlc refs without jobs.* CREATE TABLE match: %s", strings.Join(unknown, ", "))
 	}
 }

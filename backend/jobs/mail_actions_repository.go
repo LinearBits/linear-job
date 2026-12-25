@@ -101,7 +101,7 @@ func mailFolderSQL(folder string) (string, string) {
 }
 
 const threadTable = `
-from linear_job.jobtrace_email_threads t`
+from jobs.jobtrace_email_threads t`
 
 // Per-thread message reads: the newest inbound label, the newest message (its
 // id and direction), and message counts.
@@ -109,7 +109,7 @@ var (
 	threadLatestLabel = `
 left join lateral (
   select m.label
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
   where m.thread_id = t.id and m.direction = 'inbound'
   order by m.received_at desc, m.id desc
   limit 1
@@ -117,7 +117,7 @@ left join lateral (
 	threadNewest = `
 left join lateral (
   select m.id, m.direction
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
   where m.thread_id = t.id and not ` + forwardedCopy("m") + `
   order by m.received_at desc, m.id desc
   limit 1
@@ -127,14 +127,14 @@ left join lateral (
   select count(*) filter (where u.read_at is null and u.direction = 'inbound')::int as unread,
          count(*) filter (where u.direction = 'outbound' and not ` + forwardedCopy("u") + `)::int as outbound,
          count(*)::int as total
-  from linear_job.jobtrace_email_messages u
+  from jobs.jobtrace_email_messages u
   where u.thread_id = t.id
 ) counts on true`
 )
 
 // threadJoins adds what a thread row shows to a set of threads t.
 var threadJoins = `
-left join linear_job.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id` +
+left join jobs.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id` +
 	threadLatestLabel + threadNewest + threadCounts
 
 // threadFrom reads every thread with its joins. ListEmailThreads picks its
@@ -147,10 +147,10 @@ select t.id::text, coalesce(t.application_id::text, ''), coalesce(t.job_id::text
   coalesce((
     select case when p.direction = 'outbound' then 'You: ' else '' end
       || left(regexp_replace(left(p.body_text, 2000), '\s+', ' ', 'g'), 160)
-      from linear_job.jobtrace_email_messages p where p.id = newest.id), ''),
+      from jobs.jobtrace_email_messages p where p.id = newest.id), ''),
   t.archived_at is not null, t.user_label is not null,
   coalesce((
-    select n.raw_payload->>'from' from linear_job.jobtrace_email_messages n
+    select n.raw_payload->>'from' from jobs.jobtrace_email_messages n
      where n.thread_id = t.id and n.direction = 'inbound' and lower(n.from_address) = lower(t.counterpart)
      order by n.received_at desc, n.id desc limit 1), ''),
   t.starred_at is not null, case when t.snoozed_until > now() then t.snoozed_until end, t.deleted_at is not null,
@@ -212,7 +212,7 @@ where t.profile_id = $1 and ` + folderWhere
 		where += `
   and (t.subject` + like + ` or t.counterpart` + like + `
     or exists (
-      select 1 from linear_job.jobtrace_email_messages s
+      select 1 from jobs.jobtrace_email_messages s
       where s.thread_id = t.id
         and (s.subject` + like + ` or s.body_text` + like + ` or s.from_address` + like + `)))`
 	}
@@ -234,7 +234,7 @@ where t.profile_id = $1 and ` + folderWhere
 		where += `
   and (t.counterpart` + like + `
     or exists (
-      select 1 from linear_job.jobtrace_email_messages s
+      select 1 from jobs.jobtrace_email_messages s
       where s.thread_id = t.id
         and (s.from_address` + like + ` or coalesce(s.raw_payload->>'from', '')` + like + `)))`
 	}
@@ -334,7 +334,7 @@ func (r *Repository) setThreadFlag(ctx context.Context, profileID, threadID, col
 		}
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads set `+column+` = `+value+also+`
+update jobs.jobtrace_email_threads set `+column+` = `+value+also+`
 where id = $1 and profile_id = $2`+scope, tid, pid)
 	if err != nil {
 		return false, err
@@ -344,7 +344,7 @@ where id = $1 and profile_id = $2`+scope, tid, pid)
 	}
 	if on {
 		if _, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_messages set read_at = now()
+update jobs.jobtrace_email_messages set read_at = now()
 where thread_id = $1 and profile_id = $2 and read_at is null and direction = 'inbound'`, tid, pid); err != nil {
 			return true, err
 		}
@@ -364,7 +364,7 @@ func (r *Repository) ReviveEmailThread(ctx context.Context, profileID, threadID 
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads set archived_at = null, deleted_at = null, snoozed_until = null
+update jobs.jobtrace_email_threads set archived_at = null, deleted_at = null, snoozed_until = null
 where id = $1 and profile_id = $2
   and (archived_at is not null or deleted_at is not null or snoozed_until is not null)`, tid, pid)
 	return err
@@ -384,7 +384,7 @@ func (r *Repository) LinkEmailThreadApplication(ctx context.Context, profileID, 
 	}
 	if applicationID == "" {
 		tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads set application_id = null, job_id = null
+update jobs.jobtrace_email_threads set application_id = null, job_id = null
 where id = $1 and profile_id = $2 and deleted_at is null`, tid, pid)
 		return err == nil && tag.RowsAffected() > 0, err
 	}
@@ -393,9 +393,9 @@ where id = $1 and profile_id = $2 and deleted_at is null`, tid, pid)
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads t
+update jobs.jobtrace_email_threads t
 set application_id = a.id, job_id = a.job_id
-from linear_job.jobtrace_applications a
+from jobs.jobtrace_applications a
 where t.id = $1 and t.profile_id = $2 and t.deleted_at is null and a.id = $3 and a.profile_id = $2`, tid, pid, aid)
 	if err != nil {
 		return false, err
@@ -413,8 +413,8 @@ func (r *Repository) GetEmailMessage(ctx context.Context, profileID string, mess
 	err = r.db.Pool().QueryRow(ctx, `
 select m.id, m.thread_id::text, m.direction, m.provider_id, m.from_address, m.to_addresses, m.subject,
   m.body_text, m.body_html, m.label, m.read_at, m.received_at
-from linear_job.jobtrace_email_messages m
-join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.deleted_at is null
+from jobs.jobtrace_email_messages m
+join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.deleted_at is null
 where m.id = $1 and m.profile_id = $2`, messageID, pid).Scan(
 		&m.ID, &m.ThreadID, &m.Direction, &m.ProviderID, &m.FromAddress, &m.ToAddresses, &m.Subject,
 		&m.BodyText, &m.BodyHTML, &m.Label, &m.ReadAt, &m.ReceivedAt)
@@ -434,7 +434,7 @@ func (r *Repository) GetMailForwardSettings(ctx context.Context, profileID strin
 	}
 	s := MailForwardSettings{ForwardAll: true, Labels: []string{}}
 	err = r.db.Pool().QueryRow(ctx, `
-select forward_all, labels from linear_job.jobtrace_mail_forward_settings where profile_id = $1`, pid).
+select forward_all, labels from jobs.jobtrace_mail_forward_settings where profile_id = $1`, pid).
 		Scan(&s.ForwardAll, &s.Labels)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return MailForwardSettings{ForwardAll: true, Labels: []string{}}, nil
@@ -452,7 +452,7 @@ func (r *Repository) PutMailForwardSettings(ctx context.Context, profileID strin
 	}
 	out := MailForwardSettings{}
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_mail_forward_settings (profile_id, forward_all, labels)
+insert into jobs.jobtrace_mail_forward_settings (profile_id, forward_all, labels)
 values ($1, $2, $3)
 on conflict (profile_id) do update set forward_all = excluded.forward_all, labels = excluded.labels, updated_at = now()
 returning forward_all, labels`, pid, in.ForwardAll, nonNilSlice(in.Labels)).Scan(&out.ForwardAll, &out.Labels)
@@ -503,7 +503,7 @@ func (r *Repository) SetEmailThreadLabel(ctx context.Context, profileID, threadI
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads set user_label = nullif($3, '')
+update jobs.jobtrace_email_threads set user_label = nullif($3, '')
  where profile_id = $1 and id = $2 and deleted_at is null`, pid, tid, strings.TrimSpace(label))
 	if err != nil {
 		return false, err
@@ -521,11 +521,11 @@ func (r *Repository) EmailThreadLabel(ctx context.Context, profileID, threadID s
 	var tagged bool
 	err = r.db.Pool().QueryRow(ctx, `
 select coalesce(t.user_label, (
-         select m.label from linear_job.jobtrace_email_messages m
+         select m.label from jobs.jobtrace_email_messages m
           where m.thread_id = t.id and m.direction = 'inbound'
           order by m.received_at desc, m.id desc limit 1), ''),
        t.user_label is not null
-  from linear_job.jobtrace_email_threads t
+  from jobs.jobtrace_email_threads t
  where t.profile_id = $1 and t.id = $2::uuid and t.deleted_at is null`, pid, threadID).Scan(&label, &tagged)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", nil
@@ -545,7 +545,7 @@ func (r *Repository) EmailThreadReplyIDs(ctx context.Context, profileID, threadI
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select coalesce(m.raw_payload->>'message_id', '')
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
  where m.profile_id = $1 and m.thread_id = $2::uuid and m.direction = 'inbound'
  order by m.received_at, m.id`, pid, threadID)
 	if err != nil {
@@ -572,7 +572,7 @@ func (r *Repository) EmailThreadArchived(ctx context.Context, profileID, threadI
 	}
 	var archived bool
 	err = r.db.Pool().QueryRow(ctx, `
-select archived_at is not null from linear_job.jobtrace_email_threads
+select archived_at is not null from jobs.jobtrace_email_threads
  where profile_id = $1 and id = $2::uuid and deleted_at is null`, pid, threadID).Scan(&archived)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil

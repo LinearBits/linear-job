@@ -13,7 +13,7 @@ import (
 
 func insertAppliedApplication(t *testing.T, repo *Repository, profileID, status string, appliedAt time.Time) {
 	t.Helper()
-	if _, err := repo.db.Pool().Exec(context.Background(), `insert into linear_job.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url, applied_at)
+	if _, err := repo.db.Pool().Exec(context.Background(), `insert into jobs.jobtrace_applications (id, profile_id, status, job_title, job_company, source_url, applied_at)
 		values ($1::uuid, $2::uuid, $3, 'Engineer', 'Acme', '', $4)`, uuid.NewString(), profileID, status, appliedAt); err != nil {
 		t.Fatal(err)
 	}

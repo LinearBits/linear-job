@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestNewJobsFeaturesDatabaseIntegration(t *testing.T) {
@@ -26,29 +27,30 @@ func TestNewJobsFeaturesDatabaseIntegration(t *testing.T) {
 	)
 	bg := context.Background()
 	cleanup := func() {
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_applications where id = $1::uuid`, appID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_jobs where id = $1::uuid`, jobID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_offers where profile_id = $1::uuid`, userID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_bookmarks where profile_id = $1::uuid`, userID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_mutes where profile_id = $1::uuid`, userID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_company_watches where profile_id = $1::uuid`, userID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_company_suggestions where profile_id = $1::uuid`, userID)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, userID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_applications where id = $1::uuid`, appID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_jobs where id = $1::uuid`, jobID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, companyID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_offers where profile_id = $1::uuid`, userID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_bookmarks where profile_id = $1::uuid`, userID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_mutes where profile_id = $1::uuid`, userID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_company_watches where profile_id = $1::uuid`, userID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_company_suggestions where profile_id = $1::uuid`, userID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), userID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, userID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, userID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, userID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token, poll_enabled, auto_created)
+insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token, poll_enabled, auto_created)
 values ($1::uuid, 'Linear TestCo', 'linear-feat-testco', 'ashby', 'linear-feat-test', true, false)`, companyID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_jobs
+insert into jobs.jobtrace_jobs
   (id, company_id, external_id, title, location, country, remote, department, apply_url, role_category, skills, salary_min, salary_max, salary_currency, description, sponsorship, sponsorship_details, status, is_canonical, first_seen_at, last_seen_at)
 values
   ($1::uuid, $2::uuid, 'ext-feat-1', 'Staff Distributed Systems Engineer', 'Toronto, Canada', 'Canada', true, 'Infra', 'https://jobs.ashbyhq.com/linear/1', 'backend', array['Go','PostgreSQL','Kubernetes'], 190000, 235000, 'USD', 'Visa sponsorship available. Build Go and PostgreSQL infrastructure.', true, 'visa_sponsorship_available', 'active', true, now() - interval '2 days', now())`,
@@ -56,12 +58,12 @@ values
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_job_sources (canonical_job_id, source_job_id, source, company_name, external_id, apply_url)
+insert into jobs.jobtrace_job_sources (canonical_job_id, source_job_id, source, company_name, external_id, apply_url)
 values ($1::uuid, $1::uuid, 'ashby', 'Linear TestCo', 'ext-feat-1', 'https://jobs.ashbyhq.com/linear/1')`, jobID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_applications (id, profile_id, job_id, status, job_title, job_company)
+insert into jobs.jobtrace_applications (id, profile_id, job_id, status, job_title, job_company)
 values ($1::uuid, $2::uuid, $3::uuid, 'interviewing', 'Staff Distributed Systems Engineer', 'Linear TestCo')`,
 		appID, userID, jobID); err != nil {
 		t.Fatal(err)

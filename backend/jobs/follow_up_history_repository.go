@@ -93,12 +93,12 @@ select
   coalesce(lc.linkedin_url, ''),
   coalesce(lt.thread_id, ''),
   coalesce(lt.counterpart, '')
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies jc on jc.id = j.company_id
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies jc on jc.id = j.company_id
 left join lateral (
   select e.due_at, e.note
-  from linear_job.jobtrace_application_events e
+  from jobs.jobtrace_application_events e
   where e.application_id = a.id
     and e.profile_id = a.profile_id
     and e.kind = 'reminder'
@@ -109,15 +109,15 @@ left join lateral (
 ) pr on true
 left join lateral (
   select c.id::text as contact_id, c.full_name, c.email, c.linkedin_url
-  from linear_job.jobtrace_application_contacts ac
-  join linear_job.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = a.profile_id
+  from jobs.jobtrace_application_contacts ac
+  join jobs.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = a.profile_id
   where ac.application_id = a.id
   order by c.updated_at desc
   limit 1
 ) lc on true
 left join lateral (
   select t.id::text as thread_id, t.counterpart
-  from linear_job.jobtrace_email_threads t
+  from jobs.jobtrace_email_threads t
   where t.profile_id = a.profile_id
     and t.application_id = a.id
     and t.deleted_at is null
@@ -180,23 +180,23 @@ select
   coalesce(la.id::text, ''),
   coalesce(la.job_title, ''),
   coalesce(la.status, '')
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 left join lateral (
   select t.follow_up_at, t.summary, t.application_id
-  from linear_job.jobtrace_contact_touches t
+  from jobs.jobtrace_contact_touches t
   where t.profile_id = c.profile_id and t.contact_id = c.id
   order by t.occurred_at desc
   limit 1
 ) lt on true
 left join lateral (
   select ac.contact_id
-  from linear_job.jobtrace_application_contacts ac
+  from jobs.jobtrace_application_contacts ac
   where ac.contact_id = c.id
   limit 1
 ) ac on true
 left join lateral (
   select a.id, a.job_title, a.status
-  from linear_job.jobtrace_applications a
+  from jobs.jobtrace_applications a
   where a.profile_id = c.profile_id
     and a.status not in ('rejected', 'withdrawn', 'no_response', 'accepted')
     and (a.id = lt.application_id or ac.contact_id is not null or (c.company_name <> '' and lower(trim(a.job_company)) = lower(trim(c.company_name))))
@@ -265,22 +265,22 @@ with combined as (
     e.due_at as due_at,
     coalesce(e.completed_at, e.created_at) as occurred_at,
     a.next_follow_up_at as follow_up_at
-  from linear_job.jobtrace_application_events e
-  join linear_job.jobtrace_applications a
+  from jobs.jobtrace_application_events e
+  join jobs.jobtrace_applications a
     on a.id = e.application_id and a.profile_id = e.profile_id
-  left join linear_job.jobtrace_jobs j on j.id = a.job_id
-  left join linear_job.jobtrace_companies jc on jc.id = j.company_id
+  left join jobs.jobtrace_jobs j on j.id = a.job_id
+  left join jobs.jobtrace_companies jc on jc.id = j.company_id
   left join lateral (
     select c.id::text as contact_id, c.full_name, c.email, c.linkedin_url
-    from linear_job.jobtrace_application_contacts ac
-    join linear_job.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = a.profile_id
+    from jobs.jobtrace_application_contacts ac
+    join jobs.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = a.profile_id
     where ac.application_id = a.id
     order by c.updated_at desc
     limit 1
   ) lc on true
   left join lateral (
     select t.counterpart
-    from linear_job.jobtrace_email_threads t
+    from jobs.jobtrace_email_threads t
     where t.profile_id = a.profile_id and t.application_id = a.id and t.deleted_at is null
     order by t.last_message_at desc
     limit 1
@@ -313,10 +313,10 @@ with combined as (
     t.follow_up_at as due_at,
     t.occurred_at as occurred_at,
     coalesce(c.next_follow_up_at, t.follow_up_at) as follow_up_at
-  from linear_job.jobtrace_contact_touches t
-  join linear_job.jobtrace_contacts c
+  from jobs.jobtrace_contact_touches t
+  join jobs.jobtrace_contacts c
     on c.id = t.contact_id and c.profile_id = t.profile_id
-  left join linear_job.jobtrace_applications a
+  left join jobs.jobtrace_applications a
     on a.id = t.application_id and a.profile_id = t.profile_id
   where t.profile_id = $1
 )

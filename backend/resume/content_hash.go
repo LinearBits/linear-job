@@ -15,17 +15,17 @@ import (
 // sections are omitted so updates to the base résumé propagate cleanly and
 // variant rows stay small.
 type ResumeVariantPatch struct {
-	Version        int                         `json:"v"`
-	Summary        *string                     `json:"summary,omitempty"`
-	Skills         *[]resumefocus.Skill        `json:"skills,omitempty"`
-	Experience     *[]resumefocus.Experience   `json:"experience,omitempty"`
-	Projects       *[]resumefocus.Project      `json:"projects,omitempty"`
-	Education      *[]resumefocus.Education    `json:"education,omitempty"`
+	Version        int                          `json:"v"`
+	Summary        *string                      `json:"summary,omitempty"`
+	Skills         *[]resumefocus.Skill         `json:"skills,omitempty"`
+	Experience     *[]resumefocus.Experience    `json:"experience,omitempty"`
+	Projects       *[]resumefocus.Project       `json:"projects,omitempty"`
+	Education      *[]resumefocus.Education     `json:"education,omitempty"`
 	Certifications *[]resumefocus.Certification `json:"certifications,omitempty"`
-	Awards         *[]string                   `json:"awards,omitempty"`
-	Publications   *[]string                   `json:"publications,omitempty"`
-	Languages      *[]string                   `json:"languages,omitempty"`
-	Contact        *resumefocus.Contact        `json:"contact,omitempty"`
+	Awards         *[]string                    `json:"awards,omitempty"`
+	Publications   *[]string                    `json:"publications,omitempty"`
+	Languages      *[]string                    `json:"languages,omitempty"`
+	Contact        *resumefocus.Contact         `json:"contact,omitempty"`
 }
 
 func sha256HexBytes(b []byte) string {

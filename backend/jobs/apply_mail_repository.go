@@ -7,10 +7,10 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -82,16 +82,16 @@ func (r *Repository) setApplyInbox(ctx context.Context, profileID pgtype.UUID, l
 	}
 	defer tx.Rollback(ctx)
 	var oldAddress string
-	if err = tx.QueryRow(ctx, `select coalesce(apply_inbox_address,'') from linear_job.jobtrace_applicant_profile where profile_id=$1 for update`, profileID).Scan(&oldAddress); err != nil {
+	if err = tx.QueryRow(ctx, `select coalesce(apply_inbox_address,'') from jobs.jobtrace_applicant_profile where profile_id=$1 for update`, profileID).Scan(&oldAddress); err != nil {
 		return ApplicantProfile{}, err
 	}
 	if oldAddress != "" && oldAddress != address {
-		if _, err = tx.Exec(ctx, `update linear_job.jobtrace_site_accounts set login_email=$2 where profile_id=$1 and login_email=''`, profileID, oldAddress); err != nil {
+		if _, err = tx.Exec(ctx, `update jobs.jobtrace_site_accounts set login_email=$2 where profile_id=$1 and login_email=''`, profileID, oldAddress); err != nil {
 			return ApplicantProfile{}, err
 		}
 	}
 	if mail.IsLegacyApplyAddress(oldAddress) && oldAddress != address {
-		if _, err = tx.Exec(ctx, `update linear_job.jobtrace_applicant_profile set apply_inbox_address=$2,updated_at=now() where profile_id=$1`, profileID, address); err != nil {
+		if _, err = tx.Exec(ctx, `update jobs.jobtrace_applicant_profile set apply_inbox_address=$2,updated_at=now() where profile_id=$1`, profileID, address); err != nil {
 			return ApplicantProfile{}, err
 		}
 	}
@@ -116,7 +116,7 @@ func (r *Repository) allocateApplyInbox(ctx context.Context, profileID string, p
 	}
 	defer tx.Rollback(ctx)
 	var oldLocal, oldAddress string
-	err = tx.QueryRow(ctx, `select coalesce(apply_inbox_local_part,''), coalesce(apply_inbox_address,'') from linear_job.jobtrace_applicant_profile where profile_id=$1 for update`, pid).Scan(&oldLocal, &oldAddress)
+	err = tx.QueryRow(ctx, `select coalesce(apply_inbox_local_part,''), coalesce(apply_inbox_address,'') from jobs.jobtrace_applicant_profile where profile_id=$1 for update`, pid).Scan(&oldLocal, &oldAddress)
 	if err != nil {
 		return ApplicantProfile{}, err
 	}
@@ -130,7 +130,7 @@ func (r *Repository) allocateApplyInbox(ctx context.Context, profileID string, p
 	}
 	if oldLocal == "" || legacyApplyInboxLocal.MatchString(oldLocal) {
 		if oldLocal != "" && oldAddress != "" {
-			tag, aliasErr := tx.Exec(ctx, `insert into linear_job.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3) on conflict(local_part) do update set address=excluded.address where jobtrace_apply_inbox_aliases.profile_id=excluded.profile_id`, oldLocal, pid, oldAddress)
+			tag, aliasErr := tx.Exec(ctx, `insert into jobs.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3) on conflict(local_part) do update set address=excluded.address where jobtrace_apply_inbox_aliases.profile_id=excluded.profile_id`, oldLocal, pid, oldAddress)
 			if aliasErr != nil {
 				return ApplicantProfile{}, aliasErr
 			}
@@ -138,13 +138,13 @@ func (r *Repository) allocateApplyInbox(ctx context.Context, profileID string, p
 				return ApplicantProfile{}, fmt.Errorf("apply inbox alias belongs to another profile")
 			}
 		}
-		_, err = tx.Exec(ctx, `insert into linear_job.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3)`, local, pid, address)
+		_, err = tx.Exec(ctx, `insert into jobs.jobtrace_apply_inbox_aliases(local_part,profile_id,address) values($1,$2,$3)`, local, pid, address)
 		if err != nil {
 			return ApplicantProfile{}, err
 		}
-		_, err = tx.Exec(ctx, `update linear_job.jobtrace_applicant_profile set apply_inbox_local_part=$2,apply_inbox_address=$3,apply_inbox_enabled=true,updated_at=now() where profile_id=$1`, pid, local, address)
+		_, err = tx.Exec(ctx, `update jobs.jobtrace_applicant_profile set apply_inbox_local_part=$2,apply_inbox_address=$3,apply_inbox_enabled=true,updated_at=now() where profile_id=$1`, pid, local, address)
 	} else {
-		_, err = tx.Exec(ctx, `update linear_job.jobtrace_applicant_profile set apply_inbox_enabled=true where profile_id=$1`, pid)
+		_, err = tx.Exec(ctx, `update jobs.jobtrace_applicant_profile set apply_inbox_enabled=true where profile_id=$1`, pid)
 	}
 	if err != nil {
 		return ApplicantProfile{}, err
@@ -180,9 +180,9 @@ func existingApplyInboxIdentity(profile *ApplicantProfile, domain string) (strin
 // Caller checks profileLookup for suspension and erasure markers.
 const inboxOwnerByLocalSQL = `
 select coalesce(
-  (select p.profile_id from linear_job.jobtrace_applicant_profile p
+  (select p.profile_id from jobs.jobtrace_applicant_profile p
     where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
-  (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1)
+  (select a.profile_id from jobs.jobtrace_apply_inbox_aliases a where a.local_part = $1)
 )`
 
 func (r *Repository) GetApplicantProfileByInboxLocal(ctx context.Context, localPart string) (*ApplicantProfile, error) {
@@ -251,7 +251,7 @@ func (r *Repository) QuotesOutboundMessage(ctx context.Context, profileID, threa
 	var quoted bool
 	err = r.db.Pool().QueryRow(ctx, `
 select exists (
-  select 1 from linear_job.jobtrace_email_messages m
+  select 1 from jobs.jobtrace_email_messages m
    where m.provider_id = any($3::text[]) and m.provider_id <> ''
      and m.profile_id = $1 and m.thread_id = $2 and m.direction = 'outbound'
      and not `+forwardedCopy("m")+`)`, pid, tid, messageIDs).Scan(&quoted)
@@ -271,7 +271,7 @@ func (r *Repository) OutboundThreadByMessageIDs(ctx context.Context, profileID s
 	}
 	var threadID string
 	err = r.db.Pool().QueryRow(ctx, `
-select m.thread_id::text from linear_job.jobtrace_email_messages m
+select m.thread_id::text from jobs.jobtrace_email_messages m
  where m.provider_id = any($2::text[]) and m.provider_id <> ''
    and m.profile_id = $1 and m.direction = 'outbound'
    and not `+forwardedCopy("m")+`
@@ -309,12 +309,12 @@ func (r *Repository) IsCandidateAddress(ctx context.Context, profileID, address 
 	var own bool
 	err = r.db.Pool().QueryRow(ctx, `
 select ($3::boolean or exists (
-  select 1 from linear_job.jobtrace_applicant_profile a where a.profile_id = $1 and lower(btrim(a.email)) = $2
+  select 1 from jobs.jobtrace_applicant_profile a where a.profile_id = $1 and lower(btrim(a.email)) = $2
 )) and not exists (
-  select 1 from linear_job.jobtrace_applicant_profile a
+  select 1 from jobs.jobtrace_applicant_profile a
    where a.profile_id = $1 and lower(btrim(a.apply_inbox_address)) = $2
   union all
-  select 1 from linear_job.jobtrace_apply_inbox_aliases x where x.profile_id = $1 and lower(btrim(x.address)) = $2
+  select 1 from jobs.jobtrace_apply_inbox_aliases x where x.profile_id = $1 and lower(btrim(x.address)) = $2
 )`, pid, address, matchesProfileEmail).Scan(&own)
 	return own, err
 }
@@ -382,8 +382,8 @@ func (r *Repository) SearchEmailMessagesInFolder(ctx context.Context, profileID,
 	rows, err := r.db.Pool().Query(ctx, `
 select m.id, m.thread_id::text, m.direction, m.provider_id, m.from_address, m.to_addresses,
   m.subject, m.body_text, m.body_html, m.label, m.read_at, m.received_at, m.sender_verified
-from linear_job.jobtrace_email_messages m
-join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
+from jobs.jobtrace_email_messages m
+join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
 where m.profile_id = $1
   and ($2 = '' or m.subject ilike '%' || $2 || '%' or m.body_text ilike '%' || $2 || '%'
     or m.from_address ilike '%' || $2 || '%')
@@ -465,8 +465,8 @@ func (r *Repository) CountEmailUnread(ctx context.Context, profileID string) (in
 	var n int
 	err = r.db.Pool().QueryRow(ctx, `
 select count(*)::int
-from linear_job.jobtrace_email_messages m
-join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id
+from jobs.jobtrace_email_messages m
+join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id
 where m.profile_id = $1 and m.read_at is null and m.direction = 'inbound' and `+threadInInbox, pid).Scan(&n)
 	return n, err
 }

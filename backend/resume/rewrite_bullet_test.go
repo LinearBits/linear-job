@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LinearBits/linear-job/access/accesstest"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access/accesstest"
 )
 
 func ownedResume(mapping []byte) *Resume {

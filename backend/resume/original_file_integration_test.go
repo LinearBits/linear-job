@@ -3,6 +3,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -18,13 +19,14 @@ const (
 func TestResumeOriginalFileIndexRoundTrip(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	cleanup := func() {
-		_, _ = pool.Exec(ctx, `delete from public.profiles where id in ($1, $2)`, userFileOwnerID, userFileOtherID)
+		_ = database.CleanProfileJobsData(context.Background(), pool, userFileOwnerID, userFileOtherID)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id in ($1, $2)`, userFileOwnerID, userFileOtherID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, id := range []string{userFileOwnerID, userFileOtherID} {
 		if _, err := pool.Exec(ctx, `
-			insert into public.profiles (id, email, display_name, is_anonymous)
+			insert into identity.users (id, email, display_name, is_anonymous)
 			values ($1::uuid, $1::text || '@example.test', 'User Files', false)`, id); err != nil {
 			t.Fatal(err)
 		}

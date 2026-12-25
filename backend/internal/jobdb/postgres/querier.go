@@ -113,7 +113,7 @@ type Querier interface {
 	InsertJobtraceNotification(ctx context.Context, arg InsertJobtraceNotificationParams) (InsertJobtraceNotificationRow, error)
 	// Returns no row when the member already has this client_id: the one-time
 	// upload of a device's log keeps whatever the account already holds.
-	InsertJobtraceWorkSearchActivity(ctx context.Context, arg InsertJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error)
+	InsertJobtraceWorkSearchActivity(ctx context.Context, arg InsertJobtraceWorkSearchActivityParams) (JobsJobtraceWorkSearchActivity, error)
 	// Per-status totals over the whole pipeline. The tiles/tabs/badges used to be
 	// counted client-side over the first page, so anything past the page limit was
 	// invisible to them; this counts every row.
@@ -161,7 +161,7 @@ type Querier interface {
 	// A null snooze_until still hides the row forever (apply/decline always mean
 	// that, and pre-049 skips were backfilled null).
 	ListJobtraceReviewedJobIDs(ctx context.Context, dollar_1 pgtype.UUID) ([]string, error)
-	ListJobtraceWorkSearchActivities(ctx context.Context, arg ListJobtraceWorkSearchActivitiesParams) ([]LinearJobJobtraceWorkSearchActivity, error)
+	ListJobtraceWorkSearchActivities(ctx context.Context, arg ListJobtraceWorkSearchActivitiesParams) ([]JobsJobtraceWorkSearchActivity, error)
 	ListJobtraceWorkSearchActivityClientIDs(ctx context.Context, profileID pgtype.UUID) ([]string, error)
 	ListPublicResumeDirectory(ctx context.Context) ([]ListPublicResumeDirectoryRow, error)
 	ListResumeChunks(ctx context.Context, resumeID pgtype.UUID) ([]ListResumeChunksRow, error)
@@ -247,7 +247,7 @@ type Querier interface {
 	UpdateJobtraceAnswer(ctx context.Context, arg UpdateJobtraceAnswerParams) (UpdateJobtraceAnswerRow, error)
 	UpdateJobtraceApplication(ctx context.Context, arg UpdateJobtraceApplicationParams) (string, error)
 	UpdateJobtraceCoverLetter(ctx context.Context, arg UpdateJobtraceCoverLetterParams) (UpdateJobtraceCoverLetterRow, error)
-	UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error)
+	UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (JobsJobtraceWorkSearchActivity, error)
 	UpdateResume(ctx context.Context, arg UpdateResumeParams) (int64, error)
 	// Updates only template_id/presentation (and keeps mapping in sync) without
 	// changing mapping_version, content_hash, section_hashes, raw_text, or resume_chunks.

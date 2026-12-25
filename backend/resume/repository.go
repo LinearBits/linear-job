@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -23,7 +23,7 @@ func syncResumeStructureMeta(ctx context.Context, tx pgx.Tx, resumeID pgtype.UUI
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		update linear_job.resumes
+		update jobs.resumes
 		set template_id = $2,
 		    presentation = $3::jsonb,
 		    content_hash = $4,
@@ -67,7 +67,7 @@ func (r *Repository) SetLearningEvidenceReader(l jobcontract.LearningEvidenceRea
 
 func resumeSourceLimit(ctx context.Context, q postgres.DBTX, ownerID pgtype.UUID) (int, error) {
 	var limit int
-	err := q.QueryRow(ctx, `select linear_job.resume_source_limit($1)`, ownerID).Scan(&limit)
+	err := q.QueryRow(ctx, `select jobs.resume_source_limit($1)`, ownerID).Scan(&limit)
 	return limit, err
 }
 
@@ -211,7 +211,7 @@ func (r *Repository) CreateResumeUpload(
 
 	if _, err := tx.Exec(
 		ctx,
-		`select pg_advisory_xact_lock(hashtextextended('linear_job.resume_quota:' || $1, 0))`,
+		`select pg_advisory_xact_lock(hashtextextended('jobs.resume_quota:' || $1, 0))`,
 		ownerID,
 	); err != nil {
 		return nil, err
@@ -353,7 +353,7 @@ func (r *Repository) ListResumeMappingsForOwner(
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select r.id::text, r.title, r.original_filename, r.mapping
-from linear_job.resumes r
+from jobs.resumes r
 where r.owner_profile_id = $1
   and r.deleted_at is null
 order by r.created_at desc
@@ -417,7 +417,7 @@ func (r *Repository) UpdateResume(
 	if expectedVersion != nil {
 		var current int
 		err := tx.QueryRow(ctx, `
-select mapping_version from linear_job.resumes
+select mapping_version from jobs.resumes
 where id = $1 and owner_profile_id = $2 and deleted_at is null
 for update`, resumeID, ownerUUID).Scan(&current)
 		if database.IsNoRows(err) {
@@ -453,7 +453,7 @@ for update`, resumeID, ownerUUID).Scan(&current)
 		var prevContentHash, prevHeadlineHash string
 		if err := tx.QueryRow(ctx, `
 			select content_hash, coalesce(section_hashes->>'headline', '')
-			from linear_job.resumes where id = $1::uuid
+			from jobs.resumes where id = $1::uuid
 		`, resumeID).Scan(&prevContentHash, &prevHeadlineHash); err != nil {
 			return nil, false, err
 		}
@@ -515,7 +515,7 @@ func (r *Repository) UpdateResumePresentation(
 	qtx := r.db.Q.WithTx(tx)
 	var existingMapping []byte
 	err = tx.QueryRow(ctx, `
-		select mapping from linear_job.resumes
+		select mapping from jobs.resumes
 		where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
 		for update
 	`, resumeID, ownerUUID).Scan(&existingMapping)

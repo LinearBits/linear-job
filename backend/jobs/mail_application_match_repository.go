@@ -16,9 +16,9 @@ func (r *Repository) FindApplicationForInboundMail(ctx context.Context, profileI
 select a.id::text, coalesce(a.job_id::text, ''),
   coalesce(nullif(a.job_title, ''), j.title, ''),
   coalesce(nullif(a.job_company, ''), c.name, '')
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.profile_id = $1 and a.updated_at > now() - interval '180 days'
 order by a.updated_at desc, a.id desc
 limit 201`, pid)

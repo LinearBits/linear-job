@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"sync"
@@ -16,11 +17,15 @@ const snapshotOwnerID = "30000000-0000-4000-8000-000000000413"
 // not found, not a server error.
 func TestResumeSnapshotPinCapListAndMalformedIDs(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, snapshotOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, snapshotOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, snapshotOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Snapshots', false)`, snapshotOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -79,11 +84,15 @@ const concurrentPinOwnerID = "30000000-0000-4000-8000-000000000414"
 // double click) cannot both take the last place.
 func TestResumeSnapshotPinCapHoldsUnderConcurrentPins(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, concurrentPinOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, concurrentPinOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, concurrentPinOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Pins', false)`, concurrentPinOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +119,7 @@ func TestResumeSnapshotPinCapHoldsUnderConcurrentPins(t *testing.T) {
 	}
 	wg.Wait()
 	var pinned int
-	if err := pool.QueryRow(ctx, `select count(*) from linear_job.resume_snapshots where resume_id = $1::uuid and kind = 'manual'`, res.ID).Scan(&pinned); err != nil {
+	if err := pool.QueryRow(ctx, `select count(*) from jobs.resume_snapshots where resume_id = $1::uuid and kind = 'manual'`, res.ID).Scan(&pinned); err != nil {
 		t.Fatal(err)
 	}
 	if pinned != maxManualSnapshotsPerResume {
@@ -123,11 +132,15 @@ func TestResumeSnapshotPinCapHoldsUnderConcurrentPins(t *testing.T) {
 func TestResumeVariantTextDropsNUL(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	const owner = "30000000-0000-4000-8000-000000000414"
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, owner) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, owner)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, owner)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Variants', false)`, owner); err != nil {
 		t.Fatal(err)
 	}

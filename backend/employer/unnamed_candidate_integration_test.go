@@ -13,14 +13,14 @@ import (
 // notification, never "<nil>".
 func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
-	if _, err := pool.Exec(ctx, `update linear_job.employer_organizations
+	if _, err := pool.Exec(ctx, `update jobs.employer_organizations
 		set verification_status='verified' where id=$1::uuid`, org.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `update public.profiles set display_name='' where id=$1::uuid`, integrationCandidateID); err != nil {
+	if _, err := pool.Exec(ctx, `update identity.users set display_name='' where id=$1::uuid`, integrationCandidateID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `delete from linear_job.jobtrace_applicant_profile where profile_id=$1::uuid`, integrationCandidateID); err != nil {
+	if _, err := pool.Exec(ctx, `delete from jobs.jobtrace_applicant_profile where profile_id=$1::uuid`, integrationCandidateID); err != nil {
 		t.Fatal(err)
 	}
 	posting, _, err := repo.CreatePosting(ctx, org.ID, integrationOwnerID, PostingInput{
@@ -41,7 +41,7 @@ func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 	}
 	var resumeID string
 	if err := pool.QueryRow(ctx, `
-		insert into linear_job.resumes (owner_profile_id, title, original_filename, content_type, file_bytes, mapping)
+		insert into jobs.resumes (owner_profile_id, title, original_filename, content_type, file_bytes, mapping)
 		values ($1::uuid, 'Candidate résumé', 'cv.pdf', 'application/pdf', '\x255044462d'::bytea, '{"summary":"Night-shift nurse","awards":["Private note"],"presentation":{"hiddenSections":["awards"]}}'::jsonb)
 		returning id::text`, integrationCandidateID).Scan(&resumeID); err != nil {
 		t.Fatal(err)
@@ -52,7 +52,7 @@ func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 		t.Fatal(err)
 	}
 	var submissionID string
-	if err := pool.QueryRow(ctx, `select id::text from linear_job.employer_application_submissions
+	if err := pool.QueryRow(ctx, `select id::text from jobs.employer_application_submissions
 		where organization_id=$1::uuid`, org.ID).Scan(&submissionID); err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 		t.Fatalf("another organization read the résumé: %v", err)
 	}
 	var body string
-	if err := pool.QueryRow(ctx, `select body from linear_job.employer_notifications
+	if err := pool.QueryRow(ctx, `select body from jobs.employer_notifications
 		where organization_id=$1::uuid and kind='new_application' order by created_at desc limit 1`, org.ID).Scan(&body); err != nil {
 		t.Fatal(err)
 	}

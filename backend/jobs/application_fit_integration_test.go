@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -13,11 +14,12 @@ func TestCapturedJobDetailsReachTheApplicationPostgres(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	})
 	repo := NewRepository(db)
 	pageURL := "https://www.indeed.com/viewjob?jk=" + uuid.NewString()
@@ -37,7 +39,7 @@ func TestCapturedJobDetailsReachTheApplicationPostgres(t *testing.T) {
 	if first.JobCompany != "" {
 		t.Fatalf("unknown employer was saved as %q", first.JobCompany)
 	}
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications set job_company = 'indeed.com' where id = $1::uuid`, record.ApplicationID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications set job_company = 'indeed.com' where id = $1::uuid`, record.ApplicationID); err != nil {
 		t.Fatal(err)
 	}
 

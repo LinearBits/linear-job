@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	learnresume "github.com/LinearBits/linear-bits/shared/resumekit"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // SkillPrepLookup resolves Tech Encyclopedia skill briefs from a resume mapping.

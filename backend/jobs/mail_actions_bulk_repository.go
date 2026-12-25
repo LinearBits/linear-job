@@ -54,7 +54,7 @@ func (r *Repository) SetEmailThreadStarred(ctx context.Context, profileID, threa
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads
+update jobs.jobtrace_email_threads
    set starred_at = case when $3 then coalesce(starred_at, now()) end
  where id = $1 and profile_id = $2 and deleted_at is null`, tid, pid, starred)
 	if err != nil {
@@ -75,7 +75,7 @@ func (r *Repository) SetEmailThreadSnoozed(ctx context.Context, profileID, threa
 		at = pgtype.Timestamptz{Time: *until, Valid: true}
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_email_threads
+update jobs.jobtrace_email_threads
    set snoozed_until = $3,
        -- A snoozed thread comes back to the inbox, so it cannot stay archived.
        archived_at = case when $3::timestamptz is null then archived_at end
@@ -96,13 +96,13 @@ func (r *Repository) MarkEmailThreadUnread(ctx context.Context, profileID, threa
 	}
 	err = r.db.Pool().QueryRow(ctx, `
 with th as (
-  select id from linear_job.jobtrace_email_threads where id = $1 and profile_id = $2
+  select id from jobs.jobtrace_email_threads where id = $1 and profile_id = $2
 ), target as (
-  select m.id from linear_job.jobtrace_email_messages m
+  select m.id from jobs.jobtrace_email_messages m
    where m.thread_id in (select id from th) and m.direction = 'inbound'
    order by m.received_at desc, m.id desc limit 1
 ), upd as (
-  update linear_job.jobtrace_email_messages set read_at = null
+  update jobs.jobtrace_email_messages set read_at = null
    where id in (select id from target) and read_at is not null
   returning 1
 )
@@ -119,7 +119,7 @@ func (r *Repository) PurgeEmailThread(ctx context.Context, profileID, threadID s
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-delete from linear_job.jobtrace_email_threads
+delete from jobs.jobtrace_email_threads
  where id = $1 and profile_id = $2 and deleted_at is not null`, tid, pid)
 	if err != nil {
 		return false, err
@@ -152,11 +152,11 @@ func (r *Repository) BulkUpdateEmailThreads(ctx context.Context, profileID strin
 	markRead := func(set, extra string) string {
 		return `
 with upd as (
-  update linear_job.jobtrace_email_threads set ` + set + `
+  update jobs.jobtrace_email_threads set ` + set + `
    where ` + owned + extra + `
   returning id
 ), seen as (
-  update linear_job.jobtrace_email_messages set read_at = now()
+  update jobs.jobtrace_email_messages set read_at = now()
    where thread_id in (select id from upd) and read_at is null and direction = 'inbound'
 )
 select count(*)::int from upd`
@@ -164,7 +164,7 @@ select count(*)::int from upd`
 	plain := func(set, extra string) string {
 		return `
 with upd as (
-  update linear_job.jobtrace_email_threads set ` + set + `
+  update jobs.jobtrace_email_threads set ` + set + `
    where ` + owned + extra + `
   returning id
 )
@@ -191,7 +191,7 @@ select count(*)::int from upd`
 	case "purge":
 		stmt = `
 with del as (
-  delete from linear_job.jobtrace_email_threads
+  delete from jobs.jobtrace_email_threads
    where ` + owned + ` and deleted_at is not null
   returning id
 )
@@ -199,7 +199,7 @@ select count(*)::int from del`
 	case "read":
 		stmt = `
 with upd as (
-  update linear_job.jobtrace_email_messages set read_at = now()
+  update jobs.jobtrace_email_messages set read_at = now()
    where profile_id = $1 and thread_id = any($2::uuid[]) and read_at is null and direction = 'inbound'
   returning 1
 )
@@ -208,11 +208,11 @@ select count(*)::int from upd`
 		stmt = `
 with target as (
   select distinct on (m.thread_id) m.id
-    from linear_job.jobtrace_email_messages m
+    from jobs.jobtrace_email_messages m
    where m.profile_id = $1 and m.thread_id = any($2::uuid[]) and m.direction = 'inbound'
    order by m.thread_id, m.received_at desc, m.id desc
 ), upd as (
-  update linear_job.jobtrace_email_messages set read_at = null
+  update jobs.jobtrace_email_messages set read_at = null
    where id in (select id from target) and read_at is not null
   returning 1
 )
@@ -291,15 +291,15 @@ select t.application_id::text,
        max(t.last_message_at),
        coalesce((array_agg(newest.direction order by t.last_message_at desc, t.id desc))[1], ''),
        (array_agg(t.id::text order by t.last_message_at desc, t.id desc))[1]
-  from linear_job.jobtrace_email_threads t
+  from jobs.jobtrace_email_threads t
   left join lateral (
-    select m.direction from linear_job.jobtrace_email_messages m
+    select m.direction from jobs.jobtrace_email_messages m
      where m.thread_id = t.id and not `+forwardedCopy("m")+`
      order by m.received_at desc, m.id desc limit 1
   ) newest on true
   left join lateral (
     select count(*) filter (where u.read_at is null and u.direction = 'inbound')::int as unread
-      from linear_job.jobtrace_email_messages u where u.thread_id = t.id
+      from jobs.jobtrace_email_messages u where u.thread_id = t.id
   ) counts on true
  where t.profile_id = $1 and t.deleted_at is null and t.application_id is not null
    and (cardinality($2::uuid[]) = 0 or t.application_id = any($2::uuid[]))
@@ -328,7 +328,7 @@ func (r *Repository) GetMailSignature(ctx context.Context, profileID string) (st
 	}
 	var sig string
 	err = r.db.Pool().QueryRow(ctx, `
-select signature from linear_job.jobtrace_mail_forward_settings where profile_id = $1`, pid).Scan(&sig)
+select signature from jobs.jobtrace_mail_forward_settings where profile_id = $1`, pid).Scan(&sig)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
 	}
@@ -344,7 +344,7 @@ func (r *Repository) PutMailSignature(ctx context.Context, profileID, signature 
 	}
 	var saved string
 	err = r.db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_mail_forward_settings (profile_id, signature)
+insert into jobs.jobtrace_mail_forward_settings (profile_id, signature)
 values ($1, $2)
 on conflict (profile_id) do update set signature = excluded.signature, updated_at = now()
 returning signature`, pid, signature).Scan(&saved)

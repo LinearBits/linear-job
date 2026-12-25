@@ -19,7 +19,7 @@ func TestCareerSearchHitURLOpensTheHitItself(t *testing.T) {
 }
 
 func TestCareerSearchSQLFiltersExtensionAndInvisibleCompanies(t *testing.T) {
-	idx := strings.Index(careerSearchSQL, "FROM linear_job.jobtrace_companies c, q")
+	idx := strings.Index(careerSearchSQL, "FROM jobs.jobtrace_companies c, q")
 	if idx < 0 {
 		t.Fatalf("company branch missing from careerSearchSQL:\n%s", careerSearchSQL)
 	}
@@ -28,7 +28,7 @@ func TestCareerSearchSQLFiltersExtensionAndInvisibleCompanies(t *testing.T) {
 	required := []string{
 		`WHERE (lower(c.name) LIKE lower(q.pat) ESCAPE '\' OR lower(c.domain) LIKE lower(q.pat) ESCAPE '\')`,
 		`AND c.ats_provider <> 'extension'`,
-		`AND EXISTS ( SELECT 1 FROM linear_job.jobtrace_jobs j WHERE j.company_id = c.id AND NOT j.hidden AND j.status = 'active' AND (j.owner_profile_id IS NULL OR j.owner_profile_id = $1) )`,
+		`AND EXISTS ( SELECT 1 FROM jobs.jobtrace_jobs j WHERE j.company_id = c.id AND NOT j.hidden AND j.status = 'active' AND (j.owner_profile_id IS NULL OR j.owner_profile_id = $1) )`,
 	}
 	for _, fragment := range required {
 		if !strings.Contains(companyBranch, fragment) {

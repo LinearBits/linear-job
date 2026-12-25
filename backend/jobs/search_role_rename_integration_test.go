@@ -6,6 +6,7 @@ import (
 	"sync"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -16,11 +17,12 @@ func TestConcurrentSearchRoleRenamesCannotShareAName(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, owner)
 	})
 	repo := NewRepository(db)
 	var ids []string
@@ -52,7 +54,7 @@ func TestConcurrentSearchRoleRenamesCannotShareAName(t *testing.T) {
 			}
 		}
 		var same int
-		if err := db.Pool().QueryRow(ctx, `select count(*) from linear_job.jobtrace_search_roles where profile_id = $1::uuid and lower(name) = lower($2)`, owner, name).Scan(&same); err != nil {
+		if err := db.Pool().QueryRow(ctx, `select count(*) from jobs.jobtrace_search_roles where profile_id = $1::uuid and lower(name) = lower($2)`, owner, name).Scan(&same); err != nil {
 			t.Fatal(err)
 		}
 		if same != 1 || taken != 1 {

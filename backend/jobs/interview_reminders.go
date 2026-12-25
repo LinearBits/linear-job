@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
+	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-job/notify"
-	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 const (

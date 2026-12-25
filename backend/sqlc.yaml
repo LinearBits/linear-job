@@ -3,21 +3,15 @@ sql:
   - engine: "postgresql"
     queries: "db/sqlc/queries"
     schema:
-      - "../../linear-bits/backend/db/migrations/001_platform_extensions_and_schemas.sql"
-      - "../../linear-bits/backend/db/migrations/003_identity_and_access.sql"
-      - "../../linear-bits/backend/db/migrations/004_learning_and_content.sql"
-      - "../../linear-bits/backend/db/migrations/005_billing_and_revenue.sql"
-      - "../../linear-bits/backend/db/migrations/006_jobs_and_resumes.sql"
-      - "../../linear-bits/backend/db/migrations/007_collab_and_interviews.sql"
-      - "../../linear-bits/backend/db/migrations/009_platform_defaults_and_cms.sql"
-      - "../../linear-bits/backend/db/migrations/20261201013502_platform_fk_indexes_and_hardening.sql"
-      - "../../linear-bits/backend/db/migrations/20261213174624_jobs_search_organizer_leads_and_types.sql"
-      - "../../linear-bits/backend/db/migrations/20261215004000_jobs_fit_board_ranking.sql"
-      - "../../linear-bits/backend/db/migrations/20261215004100_jobs_board_restriction_flags.sql"
-      - "../../linear-bits/backend/db/migrations/20261215005000_jobs_catalog_credibility_and_link_out.sql"
-      - "../../linear-bits/backend/db/migrations/20261215005100_jobs_work_restrictions.sql"
-      - "../../linear-bits/backend/db/migrations/20261219162545_ai_providers_universal_endpoints.sql"
-      - "../../linear-bits/backend/db/migrations/20261219162546_jobs_resumes_structure_and_delta_variants.sql"
+      - "../../linear-bits/backend/db/migrations/base/001_extensions_and_ledger.sql"
+      - "../../linear-bits/backend/db/migrations/identity/001_identity_schema.sql"
+      - "../../linear-bits/backend/db/migrations/platform/001_platform_schema.sql"
+      - "../../linear-bits/backend/db/migrations/billing/001_billing_schema.sql"
+      - "../../linear-bits/backend/db/migrations/learn/001_learn_schema.sql"
+      - "../../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql"
+      - "../../linear-bits/backend/db/migrations/jobs/002_jobs_defaults.sql"
+      - "../../linear-bits/backend/db/migrations/collab/001_collab_schema.sql"
+      - "../../linear-bits/backend/db/migrations/erp/001_erp_schema.sql"
     gen:
       go:
         package: "postgres"
@@ -28,6 +22,6 @@ sql:
         emit_empty_slices: true
         omit_unused_structs: true
         rename:
-          linear_job_jobtrace_credit_ledger: "JobtraceCreditLedger"
-          linear_job_company: "Company"
-          linear_job_company_enrichment_queue: "CompanyEnrichmentQueue"
+          jobs_jobtrace_credit_ledger: "JobtraceCreditLedger"
+          jobs_company: "Company"
+          jobs_company_enrichment_queue: "CompanyEnrichmentQueue"

@@ -43,33 +43,34 @@ func newBusyMember(t *testing.T) (*Handler, string, *queryCounter) {
 		}
 	}
 	t.Cleanup(func() {
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1`, owner)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1`, company)
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1`, owner)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1`, company)
 	})
-	exec(`insert into public.profiles(id, email) values ($1::uuid, $1::uuid::text || '@example.invalid')`, owner)
-	exec(`insert into linear_job.jobtrace_companies(id, slug, name, domain, ats_provider, board_token) values ($1::uuid, 'reads-' || $1::uuid::text, 'Reads Inc', 'reads.example', 'greenhouse', $1::uuid::text)`, company)
-	exec(`insert into linear_job.jobtrace_jobs(company_id, external_id, title, location, apply_url, description, status, employment_type, work_mode, posted_at)
+	exec(`insert into identity.users(id, email) values ($1::uuid, $1::uuid::text || '@example.invalid')`, owner)
+	exec(`insert into jobs.jobtrace_companies(id, slug, name, domain, ats_provider, board_token) values ($1::uuid, 'reads-' || $1::uuid::text, 'Reads Inc', 'reads.example', 'greenhouse', $1::uuid::text)`, company)
+	exec(`insert into jobs.jobtrace_jobs(company_id, external_id, title, location, apply_url, description, status, employment_type, work_mode, posted_at)
 select $1::uuid, 'reads-' || i, 'Engineer ' || i, 'Berlin', 'https://reads.example/jobs/' || i, repeat('Build services in Go and Kubernetes. ', 60), 'active', 'full_time', 'hybrid', now() - interval '9 days'
 from generate_series(1, $2::int) i`, company, seededApplications)
-	exec(`insert into linear_job.jobtrace_applications(profile_id, job_id, job_title, job_company, status, applied_at, updated_at, created_at, pipeline_activity_at, priority, lead_source, tags, answers_snapshot, capture_payload)
+	exec(`insert into jobs.jobtrace_applications(profile_id, job_id, job_title, job_company, status, applied_at, updated_at, created_at, pipeline_activity_at, priority, lead_source, tags, answers_snapshot, capture_payload)
 select $1::uuid, j.id, j.title, 'Reads Inc',
   (array['saved','applied','interviewing','applied','rejected'])[1 + n % 5],
   case when n % 5 <> 0 then now() - make_interval(days => n, hours => 1) end,
   now() - make_interval(hours => n), now() - make_interval(days => n + 1), now() - make_interval(days => n % 30, hours => 1),
   'high', 'referral', array['remote'], jsonb_build_object('q', repeat('answer ', 40)),
   jsonb_build_object('source', 'extension', 'location', 'Berlin', 'description', repeat('Build services in Go and Kubernetes. ', 120))
-from (select id, title, substr(external_id, 7)::int as n from linear_job.jobtrace_jobs where company_id = $2::uuid) j`, owner, company)
-	exec(`insert into linear_job.jobtrace_application_events(application_id, profile_id, kind, note, due_at)
-select id, profile_id, 'reminder', 'Check in', now() - interval '1 day' from linear_job.jobtrace_applications where profile_id = $1 order by id limit 7`, owner)
-	exec(`insert into linear_job.jobtrace_application_events(application_id, profile_id, kind, note, created_at)
-select id, profile_id, 'outreach', 'Wrote to them', now() - interval '2 days' from linear_job.jobtrace_applications where profile_id = $1 order by id desc limit 9`, owner)
-	exec(`insert into linear_job.jobtrace_interview_prep_notes(application_id, profile_id, round_name, scheduled_at)
-select id, profile_id, 'Phone screen', now() - interval '3 days' from linear_job.jobtrace_applications where profile_id = $1 and status = 'interviewing' order by id limit 5`, owner)
-	exec(`insert into linear_job.jobtrace_contacts(profile_id, full_name, email, next_follow_up_at)
+from (select id, title, substr(external_id, 7)::int as n from jobs.jobtrace_jobs where company_id = $2::uuid) j`, owner, company)
+	exec(`insert into jobs.jobtrace_application_events(application_id, profile_id, kind, note, due_at)
+select id, profile_id, 'reminder', 'Check in', now() - interval '1 day' from jobs.jobtrace_applications where profile_id = $1 order by id limit 7`, owner)
+	exec(`insert into jobs.jobtrace_application_events(application_id, profile_id, kind, note, created_at)
+select id, profile_id, 'outreach', 'Wrote to them', now() - interval '2 days' from jobs.jobtrace_applications where profile_id = $1 order by id desc limit 9`, owner)
+	exec(`insert into jobs.jobtrace_interview_prep_notes(application_id, profile_id, round_name, scheduled_at)
+select id, profile_id, 'Phone screen', now() - interval '3 days' from jobs.jobtrace_applications where profile_id = $1 and status = 'interviewing' order by id limit 5`, owner)
+	exec(`insert into jobs.jobtrace_contacts(profile_id, full_name, email, next_follow_up_at)
 select $1::uuid, 'Contact ' || i, 'c' || i || '@example.invalid', now() + make_interval(hours => i * 6 - 13) from generate_series(1, 8) i`, owner)
-	exec(`insert into linear_job.jobtrace_contacts(profile_id, full_name, email) values ($1, 'Touched', 'touched@example.invalid')`, owner)
-	exec(`insert into linear_job.jobtrace_contact_touches(profile_id, contact_id, follow_up_at)
-select profile_id, id, now() - interval '1 day' from linear_job.jobtrace_contacts where profile_id = $1 and full_name = 'Touched'`, owner)
+	exec(`insert into jobs.jobtrace_contacts(profile_id, full_name, email) values ($1, 'Touched', 'touched@example.invalid')`, owner)
+	exec(`insert into jobs.jobtrace_contact_touches(profile_id, contact_id, follow_up_at)
+select profile_id, id, now() - interval '1 day' from jobs.jobtrace_contacts where profile_id = $1 and full_name = 'Touched'`, owner)
 
 	cfg := db.Pool().Config()
 	counter := new(queryCounter)

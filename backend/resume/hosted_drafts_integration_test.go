@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -20,10 +21,13 @@ func TestHostedDraftPilotReservesAndDeduplicatesJobDrafts(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	var ownerID string
 	if err := pool.QueryRow(ctx, `
-insert into public.profiles (display_name, is_anonymous) values ('Hosted draft test', false) returning id::text`).Scan(&ownerID); err != nil {
+insert into identity.users (display_name, is_anonymous) values ('Hosted draft test', false) returning id::text`).Scan(&ownerID); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1::uuid`, ownerID) })
+	t.Cleanup(func() {
+		_ = database.CleanProfileJobsData(context.Background(), pool, ownerID)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id = $1::uuid`, ownerID)
+	})
 	db := database.NewDB(pool)
 	repo := NewRepository(db)
 	seedMapping := json.RawMessage(`{"summary":"Backend engineer.","skills":[{"name":"Go"}]}`)

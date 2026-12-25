@@ -75,7 +75,7 @@ func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookup, p
 		err = db.QueryRow(ctx, `
 			select exists (
 			  select 1
-			  from linear_job.employer_memberships membership
+			  from jobs.employer_memberships membership
 			  where membership.organization_id=$1::uuid
 			    and membership.profile_id=$2::uuid
 			    and membership.status='active'
@@ -146,7 +146,7 @@ func insertOutbox(ctx context.Context, db DBTX, params Params, toAddress, cadenc
 	}
 	var id int64
 	err := db.QueryRow(ctx, `
-		insert into linear_job.notification_email_outbox as outbox(
+		insert into jobs.notification_email_outbox as outbox(
 		  profile_id, organization_id, workspace, event, dedupe_key,
 		  to_address, subject, body_text, employer_message_id, cadence,
 		  scheduled_for, next_attempt_at
@@ -170,7 +170,7 @@ func listEmailPreferences(ctx context.Context, db DBTX, params Params) ([]emailP
 		select event, cadence, enabled, coalesce(nullif(timezone, ''), 'UTC'),
 		  coalesce(to_char(quiet_hours_start, 'HH24:MI'), ''),
 		  coalesce(to_char(quiet_hours_end, 'HH24:MI'), '')
-		from linear_job.notification_preferences
+		from jobs.notification_preferences
 		where profile_id=$1::uuid
 		  and organization_id is not distinct from nullif($2, '')::uuid
 		  and workspace=$3

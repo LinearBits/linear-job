@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-job/internal/applymail"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -17,11 +18,12 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	owner := uuid.NewString()
 	other := uuid.NewString()
 	for _, id := range []string{owner, other} {
-		if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id) values($1::uuid)`, id); err != nil {
+		if _, err := db.Pool().Exec(ctx, `insert into identity.users(id) values($1::uuid)`, id); err != nil {
 			t.Fatal(err)
 		}
 		defer func(id string) {
-			_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id=$1::uuid`, id)
+			_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), id)
+			_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id=$1::uuid`, id)
 		}(id)
 	}
 	now := time.Now().UTC().Truncate(time.Microsecond)
@@ -29,7 +31,7 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	insertAt := func(status string, applied *time.Time, activity time.Time) string {
 		t.Helper()
 		id := uuid.NewString()
-		_, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications(id,profile_id,status,job_title,applied_at,pipeline_activity_at,created_at,updated_at) values($1::uuid,$2::uuid,$3,'Role',$4,$5,$5,now())`, id, owner, status, applied, activity)
+		_, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications(id,profile_id,status,job_title,applied_at,pipeline_activity_at,created_at,updated_at) values($1::uuid,$2::uuid,$3,'Role',$4,$5,$5,now())`, id, owner, status, applied, activity)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -43,7 +45,7 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	recent := insert("applied", &recentAt)
 	missing := insert("applied", nil)
 	reminder := insert("applied", &old)
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_application_events(application_id,profile_id,kind,due_at) values($1::uuid,$2::uuid,'reminder',$3)`, reminder, owner, now.Add(time.Hour)); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_application_events(application_id,profile_id,kind,due_at) values($1::uuid,$2::uuid,'reminder',$3)`, reminder, owner, now.Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	// Interviewing closes after half the window (30 days by default), counted
@@ -56,14 +58,14 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_interview_events(profile_id,source_message_id,thread_id,application_id,status,title,starts_at,ends_at,confidence) values($1::uuid,$2,$3::uuid,$4::uuid,'completed','Onsite',$5,$5::timestamptz+interval '1 hour',100)`, owner, invite.ID, inviteThread.ID, recentInterview, daysAgo(5)); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_interview_events(profile_id,source_message_id,thread_id,application_id,status,title,starts_at,ends_at,confidence) values($1::uuid,$2,$3::uuid,$4::uuid,'completed','Onsite',$5,$5::timestamptz+interval '1 hour',100)`, owner, invite.ID, inviteThread.ID, recentInterview, daysAgo(5)); err != nil {
 		t.Fatal(err)
 	}
 	legacyLoop := insert("interviewing", &old)
-	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_applications set pipeline_activity_at=null where id=$1::uuid`, legacyLoop); err != nil {
+	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications set pipeline_activity_at=null where id=$1::uuid`, legacyLoop); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,created_at) values($1::uuid,$2::uuid,'stage_change','applied','interviewing',$3)`, legacyLoop, owner, daysAgo(10)); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,created_at) values($1::uuid,$2::uuid,'stage_change','applied','interviewing',$3)`, legacyLoop, owner, daysAgo(10)); err != nil {
 		t.Fatal(err)
 	}
 	protected := []string{recent, missing, reminder, activeLoop, recentInterview, legacyLoop}
@@ -79,7 +81,7 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 		t.Fatalf("close pass count=%d err=%v", count, err)
 	}
 	var note string
-	if err := db.Pool().QueryRow(ctx, `select from_status||':'||note from linear_job.jobtrace_application_events where application_id=$1::uuid and to_status='no_response'`, silentLoop).Scan(&note); err != nil || note != "interviewing:Closed after 30 days with no word since the last interview step. This is not a rejection." {
+	if err := db.Pool().QueryRow(ctx, `select from_status||':'||note from jobs.jobtrace_application_events where application_id=$1::uuid and to_status='no_response'`, silentLoop).Scan(&note); err != nil || note != "interviewing:Closed after 30 days with no word since the last interview step. This is not a rejection." {
 		t.Fatalf("interviewing closure event %q %v", note, err)
 	}
 	if err := repo.RecordRecruiterActivity(ctx, owner, silentLoop, "recruiter", now); err != nil {
@@ -190,13 +192,13 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	}
 	companyID, jobID := uuid.NewString(), uuid.NewString()
 	postingURL := "https://jobs.example.test/jobs/" + jobID
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_companies(id,name,slug,ats_provider,board_token) values($1::uuid,'Catalog Company',$2,'greenhouse',$2)`, companyID, "pipeline-"+companyID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values($1::uuid,'Catalog Company',$2,'greenhouse',$2)`, companyID, "pipeline-"+companyID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id=$1::uuid`, companyID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from jobs.jobtrace_companies where id=$1::uuid`, companyID)
 	}()
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_jobs(id,company_id,external_id,title,location,description,apply_url,canonical_apply_url,owner_profile_id) values($1::uuid,$2::uuid,$1,'Catalog Engineer','Chicago','Build reliable systems.',$3,$4,$5::uuid)`, jobID, companyID, postingURL, "jobs.example.test/jobs/"+jobID, owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_jobs(id,company_id,external_id,title,location,description,apply_url,canonical_apply_url,owner_profile_id) values($1::uuid,$2::uuid,$1,'Catalog Engineer','Chicago','Build reliable systems.',$3,$4,$5::uuid)`, jobID, companyID, postingURL, "jobs.example.test/jobs/"+jobID, owner); err != nil {
 		t.Fatal(err)
 	}
 	catalogCandidate := candidate

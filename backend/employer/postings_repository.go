@@ -51,7 +51,7 @@ const postingColumns = `
 func (r *Repository) ListPostings(ctx context.Context, organizationID string) ([]Posting, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+postingColumns+`
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where organization_id=$1::uuid
 		order by
 		  case status when 'published' then 0 when 'draft' then 1 when 'paused' then 2 else 3 end,
@@ -83,7 +83,7 @@ func (r *Repository) attachApplicantCounts(ctx context.Context, organizationID s
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select posting_id::text, count(*)::int
-		from linear_job.employer_application_submissions
+		from jobs.employer_application_submissions
 		where organization_id=$1::uuid
 		group by posting_id`, organizationID)
 	if err != nil {
@@ -112,7 +112,7 @@ func (r *Repository) attachApplicantCounts(ctx context.Context, organizationID s
 func (r *Repository) GetPosting(ctx context.Context, organizationID, postingID string) (Posting, error) {
 	p, err := scanPosting(r.db.Pool().QueryRow(ctx, `
 		select `+postingColumns+`
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where id=$1::uuid and organization_id=$2::uuid`, postingID, organizationID))
 	return p, wrapNotFound(err)
 }
@@ -128,7 +128,7 @@ func (r *Repository) CreatePosting(ctx context.Context, organizationID, actorID 
 	}
 	defer tx.Rollback(ctx)
 	p, err := scanPosting(tx.QueryRow(ctx, `
-		insert into linear_job.employer_job_postings(
+		insert into jobs.employer_job_postings(
 		  organization_id, created_by_profile_id, idempotency_key, title, department,
 		  location, work_mode, employment_type, seniority, industry, company_size,
 		  salary_min, salary_max, salary_currency, sponsorship, skills, benefits, description,
@@ -152,7 +152,7 @@ func (r *Repository) CreatePosting(ctx context.Context, organizationID, actorID 
 		created = false
 		p, err = scanPosting(tx.QueryRow(ctx, `
 			select `+postingColumns+`
-			from linear_job.employer_job_postings
+			from jobs.employer_job_postings
 			where organization_id=$1::uuid and idempotency_key=$2`,
 			organizationID, input.IdempotencyKey))
 	}
@@ -244,7 +244,7 @@ func (r *Repository) UpdatePosting(
 	var currentStatus string
 	var currentVersion int
 	if err := tx.QueryRow(ctx, `
-		select status, version from linear_job.employer_job_postings
+		select status, version from jobs.employer_job_postings
 		where id=$1::uuid and organization_id=$2::uuid for update`,
 		postingID, organizationID).Scan(&currentStatus, &currentVersion); errors.Is(err, pgx.ErrNoRows) {
 		return Posting{}, ErrNotFound
@@ -255,7 +255,7 @@ func (r *Repository) UpdatePosting(
 		return Posting{}, err
 	}
 	p, err := scanPosting(tx.QueryRow(ctx, `
-		update linear_job.employer_job_postings
+		update jobs.employer_job_postings
 		set title=$3, department=$4, location=$5, work_mode=$6,
 		  employment_type=$7, seniority=$8, industry=$9, company_size=$10,
 		  salary_min=$11, salary_max=$12, salary_currency=$13,
@@ -283,7 +283,7 @@ func (r *Repository) UpdatePosting(
 		// back on the board. Posting, then organization: the publish order.
 		var verification string
 		if err := tx.QueryRow(ctx, `
-			select verification_status from linear_job.employer_organizations
+			select verification_status from jobs.employer_organizations
 			where id=$1::uuid for update`, organizationID).Scan(&verification); err != nil {
 			return Posting{}, err
 		}
@@ -311,7 +311,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 	defer tx.Rollback(ctx)
 	p, err := scanPosting(tx.QueryRow(ctx, `
 		select `+postingColumns+`
-		from linear_job.employer_job_postings
+		from jobs.employer_job_postings
 		where id=$1::uuid and organization_id=$2::uuid for update`,
 		postingID, organizationID))
 	if err != nil {
@@ -321,7 +321,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 	case "publish":
 		var verification string
 		if err := tx.QueryRow(ctx, `
-			select verification_status from linear_job.employer_organizations
+			select verification_status from jobs.employer_organizations
 			where id=$1::uuid for update`, organizationID).Scan(&verification); err != nil {
 			return Posting{}, err
 		}
@@ -343,7 +343,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 		p.ClosedAt = nil
 		p.Version++
 		_, err = tx.Exec(ctx, `
-			update linear_job.employer_job_postings
+			update jobs.employer_job_postings
 			set status='published', published_at=coalesce(published_at, now()),
 			  closed_at=null, version=version+1, updated_at=now()
 			where id=$1::uuid`, postingID)
@@ -360,7 +360,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 		p.Status = "paused"
 		p.Version++
 		if _, err := tx.Exec(ctx, `
-			update linear_job.employer_job_postings
+			update jobs.employer_job_postings
 			set status='paused', version=version+1, updated_at=now()
 			where id=$1::uuid`, postingID); err != nil {
 			return Posting{}, err
@@ -377,7 +377,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 		p.ClosedAt = &now
 		p.Version++
 		if _, err := tx.Exec(ctx, `
-			update linear_job.employer_job_postings
+			update jobs.employer_job_postings
 			set status='closed', closed_at=now(), version=version+1, updated_at=now()
 			where id=$1::uuid`, postingID); err != nil {
 			return Posting{}, err
@@ -446,7 +446,7 @@ func snapshotPostingTx(ctx context.Context, tx pgx.Tx, p Posting, actorID string
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		insert into linear_job.employer_job_posting_versions(
+		insert into jobs.employer_job_posting_versions(
 		  posting_id, version, changed_by_profile_id, snapshot
 		) values ($1::uuid, $2, $3::uuid, $4::jsonb)
 		on conflict (posting_id, version) do nothing`,

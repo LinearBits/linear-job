@@ -25,19 +25,19 @@ select
   ms.score,
   coalesce((
     select r.channel
-    from linear_job.jobtrace_ai_apply_runs r
+    from jobs.jobtrace_ai_apply_runs r
     where r.application_id = a.id and r.profile_id = a.profile_id and r.status = 'submitted'
     order by r.finished_at desc nulls last, r.created_at desc
     limit 1
   ), ''),
   coalesce(nullif(a.employment_type, ''), coalesce(j.employment_type, '')),
   coalesce(a.lead_source, ''),
-  (exists (select 1 from linear_job.jobtrace_application_contacts ac where ac.application_id = a.id)
-   or exists (select 1 from linear_job.jobtrace_application_events e where e.application_id = a.id and e.profile_id = a.profile_id and e.kind = 'outreach'))
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
-left join linear_job.jobtrace_match_scores ms on ms.job_id = a.job_id and ms.resume_id = a.resume_id
+  (exists (select 1 from jobs.jobtrace_application_contacts ac where ac.application_id = a.id)
+   or exists (select 1 from jobs.jobtrace_application_events e where e.application_id = a.id and e.profile_id = a.profile_id and e.kind = 'outreach'))
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
+left join jobs.jobtrace_match_scores ms on ms.job_id = a.job_id and ms.resume_id = a.resume_id
 where a.profile_id = $1
   and coalesce(a.applied_at, a.created_at) >= $2
 order by a.created_at desc
@@ -68,8 +68,8 @@ limit 5000`, pid, since)
 
 	evRows, err := r.db.Pool().Query(ctx, `
 select e.application_id::text, coalesce(e.from_status, ''), coalesce(e.to_status, ''), e.created_at
-from linear_job.jobtrace_application_events e
-join linear_job.jobtrace_applications a on a.id = e.application_id
+from jobs.jobtrace_application_events e
+join jobs.jobtrace_applications a on a.id = e.application_id
 where e.profile_id = $1
   and e.kind in ('stage_change', 'status_change')
   and coalesce(a.applied_at, a.created_at) >= $2

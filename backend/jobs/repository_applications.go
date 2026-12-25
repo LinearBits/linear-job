@@ -91,7 +91,7 @@ where a.profile_id = $1 and (
   a.job_id = any($2::uuid[])
   or coalesce(j.canonical_job_id, j.id) = any(
     select coalesce(jj.canonical_job_id, jj.id)
-    from linear_job.jobtrace_jobs jj
+    from jobs.jobtrace_jobs jj
     where jj.id = any($2::uuid[])
   )
 )
@@ -143,7 +143,7 @@ func (r *Repository) ListSentDates(ctx context.Context, profileID string, since 
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select applied_at
-from linear_job.jobtrace_applications
+from jobs.jobtrace_applications
 where profile_id = $1 and applied_at >= $2
 order by applied_at desc
 limit $3`, pid, since, sentDatesLimit)
@@ -263,7 +263,7 @@ func (r *Repository) createApplication(ctx context.Context, profileID, jobID, st
 	}
 	if tx != nil {
 		if created {
-			if _, err := tx.Exec(ctx, `update linear_job.jobtrace_applications set applied_at=$3 where id=$1::uuid and profile_id=$2`, id, pid, at.UTC()); err != nil {
+			if _, err := tx.Exec(ctx, `update jobs.jobtrace_applications set applied_at=$3 where id=$1::uuid and profile_id=$2`, id, pid, at.UTC()); err != nil {
 				return nil, false, err
 			}
 		}
@@ -364,7 +364,7 @@ func (r *Repository) updateApplication(ctx context.Context, id, profileID string
 		defer func() { _ = tx.Rollback(ctx) }()
 		if cancelRuns {
 			var activeRunID string
-			err = tx.QueryRow(ctx, `select id::text from linear_job.jobtrace_ai_apply_runs
+			err = tx.QueryRow(ctx, `select id::text from jobs.jobtrace_ai_apply_runs
 where application_id=$1::uuid and profile_id=$2::uuid
   and status in ('queued', 'running', 'needs_user') for update`, uid, pid).Scan(&activeRunID)
 			if err != nil && !database.IsNoRows(err) {
@@ -374,7 +374,7 @@ where application_id=$1::uuid and profile_id=$2::uuid
 		var current string
 		if upd.Status != nil || upd.ExpectedUpdatedAt != nil {
 			var sameVersion bool
-			if err := tx.QueryRow(ctx, `select status, $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz) from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`, uid, pid, upd.ExpectedUpdatedAt).Scan(&current, &sameVersion); err != nil {
+			if err := tx.QueryRow(ctx, `select status, $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz) from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`, uid, pid, upd.ExpectedUpdatedAt).Scan(&current, &sameVersion); err != nil {
 				if database.IsNoRows(err) {
 					return nil, nil
 				}
@@ -405,7 +405,7 @@ where application_id=$1::uuid and profile_id=$2::uuid
 			}
 		}
 		if cancelRuns {
-			if _, err := tx.Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+			if _, err := tx.Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 set status='canceled', reason=$3, lease_expires_at=null,
   finished_at=now(), updated_at=now()
 where application_id=$1::uuid and profile_id=$2::uuid

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // The browser runner's half of AI Apply, under /api/extension/v1/ai-apply and

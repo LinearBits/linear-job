@@ -18,16 +18,16 @@ func TestLinkOwnershipReadsTheJobsPipeline(t *testing.T) {
 	env.member(t, stranger, "")
 	cleanup := func() {
 		ctx := context.Background()
-		_, _ = env.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_applications where id = $1::uuid`, application)
-		_, _ = env.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, company)
-		_, _ = env.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id = $1::uuid`, company)
+		_, _ = env.db.Pool().Exec(ctx, `delete from jobs.jobtrace_applications where id = $1::uuid`, application)
+		_, _ = env.db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, company)
+		_, _ = env.db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id = $1::uuid`, company)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, sql := range []string{
-		`insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token) values ('` + company + `', 'Link Co', 'link-co-test', 'manual', '')`,
-		`insert into linear_job.jobtrace_jobs (id, company_id, external_id, title) values ('` + job + `', '` + company + `', 'link-job', 'Backend Engineer')`,
-		`insert into linear_job.jobtrace_applications (id, profile_id, job_id, status) values ('` + application + `', '` + owner + `', '` + job + `', 'applied')`,
+		`insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token) values ('` + company + `', 'Link Co', 'link-co-test', 'manual', '')`,
+		`insert into jobs.jobtrace_jobs (id, company_id, external_id, title) values ('` + job + `', '` + company + `', 'link-job', 'Backend Engineer')`,
+		`insert into jobs.jobtrace_applications (id, profile_id, job_id, status) values ('` + application + `', '` + owner + `', '` + job + `', 'applied')`,
 	} {
 		if _, err := env.db.Pool().Exec(env.ctx, sql); err != nil {
 			t.Fatalf("%v\n%s", err, sql)

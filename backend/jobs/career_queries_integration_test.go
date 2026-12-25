@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -13,12 +14,15 @@ func TestCareerQueriesUseStoredApplicationDetails(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id) values ($1)`, owner); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users(id) values ($1)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	defer db.Pool().Exec(ctx, `delete from public.profiles where id=$1`, owner)
+	defer func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id=$1`, owner)
+	}()
 	var appID string
-	if err := db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_applications
+	if err := db.Pool().QueryRow(ctx, `insert into jobs.jobtrace_applications
  (profile_id,status,job_title,job_company,applied_at) values ($1,'applied','Stored Role','Stored Company',now()) returning id::text`, owner).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}

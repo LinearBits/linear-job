@@ -28,7 +28,7 @@ const listFirstPartyInterviewEventsSQL = `
 	select interview.id::text, submission.candidate_profile_id::text,
 	  coalesce((
 	    select thread.id::text
-	    from linear_job.employer_message_threads thread
+	    from jobs.employer_message_threads thread
 	    where thread.submission_id=submission.id
 	      and thread.organization_id=submission.organization_id
 	    limit 1
@@ -39,14 +39,14 @@ const listFirstPartyInterviewEventsSQL = `
 	  interview.starts_at, interview.ends_at, interview.timezone,
 	  interview.location, interview.meeting_url,
 	  interview.created_at, interview.updated_at
-	from linear_job.employer_interviews interview
-	join linear_job.employer_application_submissions submission
+	from jobs.employer_interviews interview
+	join jobs.employer_application_submissions submission
 	  on submission.id=interview.submission_id
 	  and submission.organization_id=interview.organization_id
-	join linear_job.employer_job_postings posting
+	join jobs.employer_job_postings posting
 	  on posting.id=submission.posting_id
 	  and posting.organization_id=submission.organization_id
-	join linear_job.employer_organizations organization
+	join jobs.employer_organizations organization
 	  on organization.id=submission.organization_id
 	where submission.candidate_profile_id=$1::uuid
 	  and submission.private_application_id is not null
@@ -316,14 +316,14 @@ func (r *Repository) isFirstPartyInterview(ctx context.Context, id, profileID st
 	err := r.db.Pool().QueryRow(ctx, `
 		select exists(
 		  select 1
-		  from linear_job.employer_interviews interview
-		  join linear_job.employer_application_submissions submission
+		  from jobs.employer_interviews interview
+		  join jobs.employer_application_submissions submission
 		    on submission.id=interview.submission_id
 		    and submission.organization_id=interview.organization_id
-		  join linear_job.employer_job_postings posting
+		  join jobs.employer_job_postings posting
 		    on posting.id=submission.posting_id
 		    and posting.organization_id=submission.organization_id
-		  join linear_job.employer_organizations organization
+		  join jobs.employer_organizations organization
 		    on organization.id=submission.organization_id
 		  where interview.id=$1::uuid
 		    and submission.candidate_profile_id=$2::uuid

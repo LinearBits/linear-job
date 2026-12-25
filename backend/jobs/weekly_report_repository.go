@@ -26,7 +26,7 @@ with applications as (
   select status, coalesce(nullif(trim(apply_method), ''), 'manual') as channel,
          count(*) as total,
          count(*) filter (where applied_at > $2 and applied_at <= $3) as applied
-  from linear_job.jobtrace_applications where profile_id = $1 group by 1, 2
+  from jobs.jobtrace_applications where profile_id = $1 group by 1, 2
 ), pipeline as (
   select coalesce(sum(total) filter (where status = 'saved'),0)::bigint,
          coalesce(sum(total) filter (where status = 'applied'),0)::bigint,
@@ -40,16 +40,16 @@ with applications as (
   from applications where applied > 0 group by channel
 ), moves as (
   select (
-    select count(*) from linear_job.jobtrace_application_events e
+    select count(*) from jobs.jobtrace_application_events e
     where e.profile_id = $1 and e.kind in ('stage_change', 'status_change')
       and e.from_status <> '' and e.to_status <> e.from_status
       and e.created_at > $2 and e.created_at <= $3
   ) + (
-    select count(*) from linear_job.jobtrace_applications a
+    select count(*) from jobs.jobtrace_applications a
     where a.profile_id = $1 and a.stage_entered_at > a.created_at
       and a.stage_entered_at > $2 and a.stage_entered_at <= $3
       and not exists (
-        select 1 from linear_job.jobtrace_application_events e
+        select 1 from jobs.jobtrace_application_events e
         where e.application_id = a.id and e.profile_id = a.profile_id and e.kind in ('stage_change', 'status_change')
       )
   ) as total
@@ -58,21 +58,21 @@ with applications as (
          count(*) filter (where status = 'needs_user'),
          count(*) filter (where status = 'failed' and coalesce(finished_at, updated_at) > $2 and coalesce(finished_at, updated_at) <= $3),
          count(*) filter (where status in ('queued','running'))
-  from linear_job.jobtrace_ai_apply_runs where profile_id = $1
+  from jobs.jobtrace_ai_apply_runs where profile_id = $1
 ), inbox as (
   select count(*) filter (where direction = 'inbound' and coalesce(label,'') not in ('auto_reply','application_confirmation','newsletter')),
          count(*) filter (where direction = 'outbound')
-  from linear_job.jobtrace_email_messages where profile_id = $1 and received_at > $2 and received_at <= $3
+  from jobs.jobtrace_email_messages where profile_id = $1 and received_at > $2 and received_at <= $3
 ), interviews as (
   select count(*) filter (where created_at > $2 and created_at <= $3),
          count(*) filter (where status in ('action_required','scheduled') and (starts_at is null or starts_at >= $3)),
          count(*) filter (where status = 'completed' and updated_at > $2 and updated_at <= $3)
-  from linear_job.jobtrace_interview_events where profile_id = $1
+  from jobs.jobtrace_interview_events where profile_id = $1
 )
 select pipeline.*, moves.total,
        coalesce((select jsonb_agg(to_jsonb(channels) order by count desc,channel) from channels),'[]'::jsonb),
        runs.*, inbox.*, interviews.*,
-       (select count(*) from linear_job.resumes where owner_profile_id = $1 and deleted_at is null)
+       (select count(*) from jobs.resumes where owner_profile_id = $1 and deleted_at is null)
 from pipeline cross join moves cross join runs cross join inbox cross join interviews
 `, pid, since, now).Scan(
 		&report.Pipeline.Saved, &report.Pipeline.Applied, &report.Pipeline.Interviewing, &report.Pipeline.Offers,

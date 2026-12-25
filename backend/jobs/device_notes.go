@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-job/access"
 )
 
 // Notes the web once kept only in the browser that wrote them, now kept with

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -61,14 +62,15 @@ func TestInboxPagesAndCountsAcrossOlderRows(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 	if _, err := db.Pool().Exec(ctx, `
-insert into linear_job.jobtrace_notifications (profile_id, kind, title, body, read_at, created_at)
+insert into jobs.jobtrace_notifications (profile_id, kind, title, body, read_at, created_at)
 select $1::uuid,
   case when i % 10 = 0 and i = 20 then 'interview_request'
        when i % 10 = 0 then 'email_reply' else 'stage_change' end,

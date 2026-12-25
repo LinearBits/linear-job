@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -42,10 +43,13 @@ func TestFollowUpContactUpdatesAreAtomic(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Exec(ctx, `delete from public.profiles where id=$1::uuid`, owner) })
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db, owner)
+		_, _ = db.Exec(ctx, `delete from identity.users where id=$1::uuid`, owner)
+	})
 	repo := NewRepository(db)
 	c, err := repo.CreateContact(ctx, ContactInput{ProfileID: owner, FullName: "QA contact", Relationship: "recruiter", Source: "manual"})
 	if err != nil {
@@ -66,7 +70,7 @@ func TestFollowUpContactUpdatesAreAtomic(t *testing.T) {
 		var status string
 		var next *time.Time
 		if err := db.QueryRow(ctx, `select count(*), count(t.follow_up_at), c.lead_status, c.next_follow_up_at
-          from linear_job.jobtrace_contact_touches t join linear_job.jobtrace_contacts c on c.id=t.contact_id
+          from jobs.jobtrace_contact_touches t join jobs.jobtrace_contacts c on c.id=t.contact_id
           where c.id=$1::uuid group by c.id`, c.ID).Scan(&n, &pending, &status, &next); err != nil {
 			t.Fatal(err)
 		}
@@ -97,13 +101,16 @@ func TestApplicationFollowUpCompletionSurvivesReload(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner, app := uuid.NewString(), uuid.NewString()
-	if _, err := db.Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, owner); err != nil {
+	if _, err := db.Exec(ctx, `insert into identity.users (id) values ($1::uuid)`, owner); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Exec(ctx, `delete from public.profiles where id=$1::uuid`, owner) })
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db, owner)
+		_, _ = db.Exec(ctx, `delete from identity.users where id=$1::uuid`, owner)
+	})
 	now := time.Now().UTC().Truncate(time.Second)
 	activity := now.Add(-8 * 24 * time.Hour)
-	if _, err := db.Exec(ctx, `insert into linear_job.jobtrace_applications
+	if _, err := db.Exec(ctx, `insert into jobs.jobtrace_applications
         (id,profile_id,status,job_title,applied_at,pipeline_activity_at)
         values ($1::uuid,$2::uuid,'applied','Engineer',$3,$3)`, app, owner, activity); err != nil {
 		t.Fatal(err)
@@ -134,10 +141,10 @@ func TestApplicationFollowUpCompletionSurvivesReload(t *testing.T) {
 	queue(now, "")
 	queue(now.Add(6*24*time.Hour), "applied_checkin_14d")
 	var count int
-	if err := db.QueryRow(ctx, `select count(*) from linear_job.jobtrace_application_events where application_id=$1::uuid and kind='outreach'`, app).Scan(&count); err != nil || count != 0 {
+	if err := db.QueryRow(ctx, `select count(*) from jobs.jobtrace_application_events where application_id=$1::uuid and kind='outreach'`, app).Scan(&count); err != nil || count != 0 {
 		t.Fatalf("false outreach %d: %v", count, err)
 	}
-	if _, err := db.Exec(ctx, `insert into linear_job.jobtrace_application_events(application_id,profile_id,kind,due_at) values ($1::uuid,$2::uuid,'reminder',now())`, app, owner); err != nil {
+	if _, err := db.Exec(ctx, `insert into jobs.jobtrace_application_events(application_id,profile_id,kind,due_at) values ($1::uuid,$2::uuid,'reminder',now())`, app, owner); err != nil {
 		t.Fatal(err)
 	}
 	queue(now, "explicit_reminder")

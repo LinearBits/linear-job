@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -13,11 +14,15 @@ import (
 func TestStaleResumeSaveIsRefused(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
 	const owner = "6f1c0d2e-7a4b-4c1d-9e2f-3a4b5c6d7e8f"
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, owner) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, owner)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, owner)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Versions', false)`, owner); err != nil {
 		t.Fatal(err)
 	}

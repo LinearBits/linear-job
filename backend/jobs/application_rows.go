@@ -81,9 +81,9 @@ select
   coalesce(a.detection_payload->>'datePosted', ''),
   case when coalesce(a.capture_payload->>'description', '') = '' then left(coalesce(j.description, ''), 20000) else '' end,
   coalesce(a.capture_payload->'seenOn', '[]'::jsonb)
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id`
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id`
 
 // applicationRow is one applicationSelectSQL row, in column order.
 type applicationRow struct {

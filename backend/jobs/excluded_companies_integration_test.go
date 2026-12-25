@@ -23,7 +23,7 @@ func TestExcludedCompanyLeavesTheSearchAndNotThePipelinePostgres(t *testing.T) {
 
 	const skipped, kept = "capgemini", "1password"
 	remove := func() {
-		if _, err := db.Pool().Exec(context.Background(), `delete from linear_job.company_opening_stats where company_slug = any($1)`, []string{skipped, kept}); err != nil {
+		if _, err := db.Pool().Exec(context.Background(), `delete from jobs.company_opening_stats where company_slug = any($1)`, []string{skipped, kept}); err != nil {
 			t.Error(err)
 		}
 	}

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobmail"
-	"github.com/LinearBits/linear-bits/shared/httputil"
-	"github.com/LinearBits/linear-bits/shared/mail"
 )
 
 func (h *Handler) handleListMailThreads(w http.ResponseWriter, r *http.Request) {

@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/postingtext"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/internal/postingtext"
 )
 
 type candidateReplyAuth struct {

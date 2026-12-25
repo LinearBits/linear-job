@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -16,11 +17,15 @@ const variantOwnerID = "30000000-0000-4000-8000-000000000415"
 // keeps working, and every text field is clamped before it is stored.
 func TestResumeVariantCapAndClampedFields(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, variantOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, variantOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, variantOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Variants', false)`, variantOwnerID); err != nil {
 		t.Fatal(err)
 	}

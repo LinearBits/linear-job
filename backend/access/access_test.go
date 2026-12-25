@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/access/accesstest"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 var (

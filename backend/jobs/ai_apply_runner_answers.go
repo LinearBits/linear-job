@@ -7,11 +7,11 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-job/internal/jobai"
 )
 
 // handleRunnerAnswers answers still-empty form fields: saved answers first,

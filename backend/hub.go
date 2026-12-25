@@ -1,7 +1,7 @@
 // Package jobhub is the Linear Jobs runtime: the job board and job-hunt hub,
 // the résumé studio, the employer workspace, the browser extension API and the
 // apply-inbox webhook. It mounts into Linear Pad via shared/jobcontract on
-// Pad's sessions, Pad's database (the linear_job schema) and Pad's plan catalog.
+// Pad's sessions, Pad's database (the jobs schema) and Pad's plan catalog.
 package jobhub
 
 import (
@@ -40,9 +40,9 @@ type Hub struct {
 	profiles      jobcontract.ProfileStore
 	profileLookup jobcontract.ProfileLookup
 	db            *database.DB
-	ai       *resumeopenai.Client
-	mail     *mail.Service
-	cfg      Config
+	ai            *resumeopenai.Client
+	mail          *mail.Service
+	cfg           Config
 
 	jobsRepo  *jobs.Repository
 	jobs      *jobs.Handler
@@ -118,15 +118,15 @@ func New(deps Deps, cfg Config) *Hub {
 		profiles:      deps.Profiles,
 		profileLookup: deps.ProfileLookup,
 		db:            db,
-		ai:        deps.AI,
-		mail:      deps.Mail,
-		cfg:       cfg,
-		jobsRepo:  jobsRepo,
-		jobs:      jobsHandler,
-		resumes:   resumeHandler,
-		employer:  employerHandler,
-		mailIn:    mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
-		workspace: privateworkspace.New(deps.Auth, deps.PrivateWorkspace, privateworkspace.NewFollowUpRepository(db)),
+		ai:            deps.AI,
+		mail:          deps.Mail,
+		cfg:           cfg,
+		jobsRepo:      jobsRepo,
+		jobs:          jobsHandler,
+		resumes:       resumeHandler,
+		employer:      employerHandler,
+		mailIn:        mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
+		workspace:     privateworkspace.New(deps.Auth, deps.PrivateWorkspace, privateworkspace.NewFollowUpRepository(db)),
 	}
 	return hub
 }

@@ -3,6 +3,7 @@
 package resume
 
 import (
+	"context"
 	"encoding/json"
 	"testing"
 
@@ -15,11 +16,15 @@ const proposalOwnerID = "30000000-0000-4000-8000-000000000429"
 // its check constraint and the version/status guards.
 func TestResumeParseProposalRoundTrip(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1`, proposalOwnerID) }
+	cleanup := func() {
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, proposalOwnerID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, proposalOwnerID)
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
-		insert into public.profiles (id, email, display_name, is_anonymous)
+		insert into identity.users (id, email, display_name, is_anonymous)
 		values ($1::uuid, $1::text || '@example.test', 'Proposal', false)`, proposalOwnerID); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +74,7 @@ func TestResumeParseProposalRoundTrip(t *testing.T) {
 	}
 	countSnapshots := func() int {
 		var n int
-		if err := pool.QueryRow(ctx, `select count(*)::int from linear_job.resume_snapshots
+		if err := pool.QueryRow(ctx, `select count(*)::int from jobs.resume_snapshots
 			where resume_id = $1::uuid and label = $2`, res.ID, acceptSnapshotLabel).Scan(&n); err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +111,7 @@ func TestResumeParseProposalRoundTrip(t *testing.T) {
 	}
 
 	// Dismiss: a second reading, dropped, leaves the résumé alone.
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set parse_status = 'processing' where id = $1::uuid`, res.ID); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set parse_status = 'processing' where id = $1::uuid`, res.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok, err := repo.ProposeResumeParse(ctx, res.ID, proposalOwnerID, "Jane Doe", "ready", "", proposal); err != nil || !ok {
@@ -120,7 +125,7 @@ func TestResumeParseProposalRoundTrip(t *testing.T) {
 		t.Fatalf("second dismiss: ok=%v err=%v", ok, err)
 	}
 	// A failed run that lost its version race still leaves "processing".
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set parse_status = 'processing' where id = $1::uuid`, res.ID); err != nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set parse_status = 'processing' where id = $1::uuid`, res.ID); err != nil {
 		t.Fatal(err)
 	}
 	if settled, err := repo.SettleResumeProcessing(ctx, res.ID, proposalOwnerID, "needs_review", "Could not read it"); err != nil || !settled {
@@ -130,7 +135,7 @@ func TestResumeParseProposalRoundTrip(t *testing.T) {
 	if err != nil || after.ParseStatus != "needs_review" || after.MappingVersion != dismissed.MappingVersion {
 		t.Fatalf("settled résumé: %+v err=%v", after, err)
 	}
-	if _, err := pool.Exec(ctx, `update linear_job.resumes set parse_proposal = '[]'::jsonb where id = $1::uuid`, res.ID); err == nil {
+	if _, err := pool.Exec(ctx, `update jobs.resumes set parse_proposal = '[]'::jsonb where id = $1::uuid`, res.ID); err == nil {
 		t.Fatal("check constraint accepted a non-object proposal")
 	}
 }

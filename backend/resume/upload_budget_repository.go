@@ -17,7 +17,7 @@ func (r *Repository) ReserveUploadProcessing(ctx context.Context, owner string, 
 	}
 	var accepted bool
 	err = r.db.Pool().QueryRow(ctx, `
- insert into linear_job.resume_upload_usage(owner_profile_id,usage_day,bytes_processed,attempts)
+ insert into jobs.resume_upload_usage(owner_profile_id,usage_day,bytes_processed,attempts)
  values($1,(now() at time zone 'UTC')::date,$2,1)
  on conflict(owner_profile_id) do update
  set usage_day=excluded.usage_day,

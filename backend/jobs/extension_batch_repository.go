@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/LinearBits/linear-job/internal/jobparse"
+	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log/slog"
@@ -44,8 +44,8 @@ func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID
 			a.external_job_id,
 			coalesce(j.apply_url, '') as apply_url,
 			coalesce(a.capture_payload->'seenOn', '[]'::jsonb)
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_jobs j on j.id = a.job_id
 		where a.profile_id = $1
 		order by a.updated_at desc, a.id desc
 	`, pid)
@@ -170,7 +170,7 @@ func (r *Repository) attachExtensionBatchNotes(ctx context.Context, pid pgtype.U
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select id::text, notes, tags
-		from linear_job.jobtrace_applications
+		from jobs.jobtrace_applications
 		where profile_id = $1 and id = any($2::uuid[])
 	`, pid, ids)
 	if err != nil {
@@ -249,7 +249,7 @@ func (r *Repository) promoteOrLinkExtensionJob(ctx context.Context, pid pgtype.U
 	var appTitle, appCompany, appLocation, appDesc string
 	err = r.db.Pool().QueryRow(ctx, `
 select job_id, job_title, job_company, coalesce(capture_payload->>'location', ''), coalesce(capture_payload->>'description', '')
-from linear_job.jobtrace_applications
+from jobs.jobtrace_applications
 where id = $1::uuid and profile_id = $2::uuid`, appUID, pid).Scan(&currentJobID, &appTitle, &appCompany, &appLocation, &appDesc)
 	if err != nil {
 		return
@@ -271,11 +271,11 @@ where id = $1::uuid and profile_id = $2::uuid`, appUID, pid).Scan(&currentJobID,
 	// If already linked, refresh owner-scoped metadata when richer capture details arrive.
 	if currentJobID.Valid {
 		var existingOwner pgtype.UUID
-		if qerr := r.db.Pool().QueryRow(ctx, `select owner_profile_id from linear_job.jobtrace_jobs where id = $1::uuid`, currentJobID).Scan(&existingOwner); qerr == nil && existingOwner == pid {
+		if qerr := r.db.Pool().QueryRow(ctx, `select owner_profile_id from jobs.jobtrace_jobs where id = $1::uuid`, currentJobID).Scan(&existingOwner); qerr == nil && existingOwner == pid {
 			skills := SkillsForJob(title, "", desc, nil)
 			roleCat := string(roles.Classify(title, ""))
 			_, _ = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_jobs
+update jobs.jobtrace_jobs
 set title = case when title in ('', 'Job application') and $2::text <> '' and $2::text <> 'Job application' then $2::text else title end,
     location = case when location = '' and $3::text <> '' then $3::text else location end,
     remote = (remote or $4::bool),
@@ -295,8 +295,8 @@ where id = $1::uuid and owner_profile_id = $8::uuid`, currentJobID, title, locat
 with matches as (
   select winner.id::text as id,
          bool_or($2::text <> '' and j.canonical_apply_url = $2::text) as exact_url
-  from linear_job.jobtrace_jobs j
-  join linear_job.jobtrace_jobs winner on winner.id = coalesce(j.canonical_job_id, j.id)
+  from jobs.jobtrace_jobs j
+  join jobs.jobtrace_jobs winner on winner.id = coalesce(j.canonical_job_id, j.id)
   where not j.hidden and not winner.hidden
     and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
     and (winner.owner_profile_id is null or winner.owner_profile_id = $1::uuid)
@@ -308,7 +308,7 @@ with matches as (
 select id from preferred where (select count(*) from preferred) = 1`, pid, canonApplyURL).Scan(&matchedID)
 		if merr == nil && matchedID != "" {
 			if mUID, perr := database.ParseUUID(matchedID); perr == nil {
-				_, _ = r.db.Pool().Exec(ctx, `update linear_job.jobtrace_applications set job_id = $2::uuid where id = $1::uuid and job_id is null`, appUID, mUID)
+				_, _ = r.db.Pool().Exec(ctx, `update jobs.jobtrace_applications set job_id = $2::uuid where id = $1::uuid and job_id is null`, appUID, mUID)
 				return
 			}
 		}
@@ -328,7 +328,7 @@ select id from preferred where (select count(*) from preferred) = 1`, pid, canon
 	compSlug := extensionCompanySlug(companyName)
 	var compID pgtype.UUID
 	if err := tx.QueryRow(ctx, `
-insert into linear_job.jobtrace_companies
+insert into jobs.jobtrace_companies
   (name, slug, ats_provider, board_token, poll_enabled, auto_created)
 values ($1, $2, 'extension', '', false, true)
 on conflict (slug) do update set slug = excluded.slug
@@ -356,7 +356,7 @@ returning id`, companyName, compSlug).Scan(&compID); err != nil {
 
 	var jobID pgtype.UUID
 	if err := tx.QueryRow(ctx, `
-insert into linear_job.jobtrace_jobs (
+insert into jobs.jobtrace_jobs (
   company_id, external_id, title, location, remote, department, apply_url, content_hash,
   status, description, skills, role_category, dedupe_fingerprint, canonical_apply_url,
   source_priority, sponsorship, sponsorship_details, work_mode, employment_type, seniority,
@@ -406,7 +406,7 @@ returning id`,
 		return
 	}
 
-	if _, err := tx.Exec(ctx, `update linear_job.jobtrace_applications set job_id = $2::uuid where id = $1::uuid and job_id is null`, appUID, jobID); err != nil {
+	if _, err := tx.Exec(ctx, `update jobs.jobtrace_applications set job_id = $2::uuid where id = $1::uuid and job_id is null`, appUID, jobID); err != nil {
 		slog.Warn("jobs: extension job link application failed", "error", err)
 		return
 	}

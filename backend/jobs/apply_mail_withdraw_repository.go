@@ -35,18 +35,18 @@ select x.thread_id, x.address, x.reply_to from (
   select m.thread_id::text as thread_id, m.from_address as address,
          coalesce(m.raw_payload->'reply_to', 'null'::jsonb) as reply_to,
          0 as rank, m.received_at as at, m.id
-    from linear_job.jobtrace_email_messages m
-    join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
+    from jobs.jobtrace_email_messages m
+    join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
    where m.profile_id = $1 and t.application_id = $2 and m.direction = 'inbound' and m.sender_verified
   union all
   select m.thread_id::text, unnest(m.to_addresses), 'null'::jsonb, 1, m.received_at, m.id
-    from linear_job.jobtrace_email_messages m
-    join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
+    from jobs.jobtrace_email_messages m
+    join jobs.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
    where m.profile_id = $1 and t.application_id = $2 and m.direction = 'outbound' and not `+forwardedCopy("m")+`
   union all
   select '', c.email, 'null'::jsonb, 2, c.updated_at, 0
-    from linear_job.jobtrace_application_contacts ac
-    join linear_job.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = $1
+    from jobs.jobtrace_application_contacts ac
+    join jobs.jobtrace_contacts c on c.id = ac.contact_id and c.profile_id = $1
    where ac.application_id = $2 and c.email <> ''
 ) x
 order by x.rank, x.at desc, x.id desc

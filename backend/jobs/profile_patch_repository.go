@@ -24,7 +24,7 @@ func (r *Repository) PatchApplicantProfile(ctx context.Context, profileID string
 		return ApplicantProfile{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_applicant_profile", pid); err != nil {
+	if err := lockOwnRow(ctx, tx, "jobs.jobtrace_applicant_profile", pid); err != nil {
 		return ApplicantProfile{}, err
 	}
 	row, err := r.db.Q.WithTx(tx).GetJobtraceApplicantProfile(ctx, pid)
@@ -64,7 +64,7 @@ func (r *Repository) FillApplicantProfile(ctx context.Context, profileID string,
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_applicant_profile", pid); err != nil {
+	if err := lockOwnRow(ctx, tx, "jobs.jobtrace_applicant_profile", pid); err != nil {
 		return nil, err
 	}
 	row, err := r.db.Q.WithTx(tx).GetJobtraceApplicantProfile(ctx, pid)
@@ -96,7 +96,7 @@ func (r *Repository) FillApplyPreferences(ctx context.Context, profileID string,
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_apply_preferences", pid); err != nil {
+	if err := lockOwnRow(ctx, tx, "jobs.jobtrace_apply_preferences", pid); err != nil {
 		return nil, err
 	}
 	row, err := r.db.Q.WithTx(tx).GetJobtraceApplyPreferences(ctx, pid)
@@ -129,7 +129,7 @@ func (r *Repository) MergeApplicantProfileExtra(ctx context.Context, profileID s
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_applicant_profile (profile_id, extra)
+		insert into jobs.jobtrace_applicant_profile (profile_id, extra)
 		values ($1, $2::jsonb)
 		on conflict (profile_id) do update
 		set extra = jobtrace_applicant_profile.extra || $2::jsonb,
@@ -160,7 +160,7 @@ func (r *Repository) EditApplyPreferences(ctx context.Context, profileID string,
 		return ApplyPreferences{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_apply_preferences", pid); err != nil {
+	if err := lockOwnRow(ctx, tx, "jobs.jobtrace_apply_preferences", pid); err != nil {
 		return ApplyPreferences{}, err
 	}
 	row, err := r.db.Q.WithTx(tx).GetJobtraceApplyPreferences(ctx, pid)
@@ -206,7 +206,7 @@ func (r *Repository) SetApplicantProfileExtra(ctx context.Context, profileID str
 		return err
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_applicant_profile (profile_id, extra)
+		insert into jobs.jobtrace_applicant_profile (profile_id, extra)
 		values ($1, $2::jsonb)
 		on conflict (profile_id) do update
 		set extra = (jobtrace_applicant_profile.extra - $3::text[]) || $2::jsonb,

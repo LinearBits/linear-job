@@ -295,7 +295,7 @@ func TestAIApplyActivityFormattingHelpers(t *testing.T) {
 	}
 
 	blockerCases := map[string]string{
-		aiApplyNeedsUserExpiredReason:         "Expired after 14d",
+		aiApplyNeedsUserExpiredReason:          "Expired after 14d",
 		"expired after waiting 7 days for you": "Expired after 7d",
 		"error":                                "Page error",
 		"failed":                               "Did not finish",
@@ -306,7 +306,7 @@ func TestAIApplyActivityFormattingHelpers(t *testing.T) {
 		"interrupted":                          "Extension restarted",
 		"invalid-url":                          "Invalid link",
 		"invalid-packet":                       "Incomplete details",
-		aiApplySkipPossibleSubmit:             "Verify submission",
+		aiApplySkipPossibleSubmit:              "Verify submission",
 	}
 	for reason, want := range blockerCases {
 		if got := aiApplyBlockerLabel(reason); got != want {

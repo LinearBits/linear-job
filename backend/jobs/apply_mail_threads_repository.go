@@ -42,17 +42,17 @@ select t.id::text, coalesce(t.application_id::text, ''), coalesce(t.job_id::text
        t.last_message_at, t.created_at
   from (
     select m.thread_id, m.received_at
-      from linear_job.jobtrace_email_messages m
+      from jobs.jobtrace_email_messages m
      where m.provider_id = any($2::text[]) and m.provider_id <> '' and m.profile_id = $1
     union all
     select m.thread_id, m.received_at
-      from linear_job.jobtrace_email_threads o
-      join linear_job.jobtrace_email_messages m on m.thread_id = o.id
+      from jobs.jobtrace_email_threads o
+      join jobs.jobtrace_email_messages m on m.thread_id = o.id
      where o.profile_id = $1 and m.profile_id = $1
        and coalesce(m.raw_payload->>'message_id', '') <> ''
        and btrim(m.raw_payload->>'message_id', '<> ') = any($2::text[])
   ) hit
-  join linear_job.jobtrace_email_threads t on t.id = hit.thread_id
+  join jobs.jobtrace_email_threads t on t.id = hit.thread_id
  order by hit.received_at desc
  limit 1`, pid, messageIDs).Scan(&t.ID, &t.ApplicationID, &t.JobID, &t.Subject, &t.Counterpart, &t.LastMessageAt, &t.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -88,7 +88,7 @@ func (r *Repository) EmailThreadReplyTarget(ctx context.Context, profileID, thre
 	var replyTo json.RawMessage
 	err = r.db.Pool().QueryRow(ctx, `
 select m.from_address, coalesce(m.raw_payload->'reply_to', 'null'::jsonb)
-  from linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_messages m
  where m.profile_id = $1 and m.thread_id = $2::uuid and m.direction = 'inbound'
  order by m.received_at desc, m.id desc
  limit 1`, pid, threadID).Scan(&from, &replyTo)
@@ -124,8 +124,8 @@ func (r *Repository) InboundMailFlood(ctx context.Context, profileID string) boo
 	var n int
 	if err := r.db.Pool().QueryRow(ctx, `
 select count(*)::int
-  from linear_job.jobtrace_email_threads t
-  join linear_job.jobtrace_email_messages m
+  from jobs.jobtrace_email_threads t
+  join jobs.jobtrace_email_messages m
     on m.thread_id = t.id and m.received_at > now() - interval '1 hour'
  where t.profile_id = $1 and m.profile_id = $1 and m.direction = 'inbound'`, pid).Scan(&n); err != nil {
 		return false
@@ -176,12 +176,12 @@ func (r *Repository) FindEmailThreadBySubject(ctx context.Context, profileID, co
 	err = r.db.Pool().QueryRow(ctx, `
 select t.id::text, coalesce(t.application_id::text, ''), coalesce(t.job_id::text, ''), t.subject, t.counterpart,
        t.last_message_at, t.created_at
-  from linear_job.jobtrace_email_threads t
+  from jobs.jobtrace_email_threads t
  where t.profile_id = $1 and t.deleted_at is null
    and lower(t.counterpart) = lower($2)
    and t.last_message_at > now() - interval '120 days'
    and exists (
-     select 1 from linear_job.jobtrace_email_messages o
+     select 1 from jobs.jobtrace_email_messages o
       where o.thread_id = t.id and o.direction = 'outbound')
    and regexp_replace(
          regexp_replace(lower(btrim(t.subject)), '^\s*((re|fw|fwd|aw|sv|wg|tr|antw)\s*(\[[0-9]+\])?\s*:\s*)+', ''),
@@ -365,7 +365,7 @@ func (r *Repository) AppendEmailMessage(ctx context.Context, profileID string, a
 			return EmailThread{}, EmailMessage{}, err
 		}
 		if err := r.db.Pool().QueryRow(ctx, `
-select id from linear_job.jobtrace_applications where id = $1 and profile_id = $2`, aid, pid).Scan(&appUUID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+select id from jobs.jobtrace_applications where id = $1 and profile_id = $2`, aid, pid).Scan(&appUUID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return EmailThread{}, EmailMessage{}, err
 		}
 	}
@@ -375,13 +375,13 @@ select id from linear_job.jobtrace_applications where id = $1 and profile_id = $
 			return EmailThread{}, EmailMessage{}, err
 		}
 		if err := r.db.Pool().QueryRow(ctx, `
-select id from linear_job.jobtrace_jobs where id = $1`, jid).Scan(&jobUUID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+select id from jobs.jobtrace_jobs where id = $1`, jid).Scan(&jobUUID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return EmailThread{}, EmailMessage{}, err
 		}
 	}
 	const baseThread = `select id::text, coalesce(application_id::text, ''), coalesce(job_id::text, ''),
   subject, counterpart, last_message_at, created_at
-from linear_job.jobtrace_email_threads`
+from jobs.jobtrace_email_threads`
 	scanBase := func(row pgx.Row) (EmailThread, error) {
 		var id, app, job, subj, cp string
 		var last, created pgtype.Timestamptz
@@ -455,7 +455,7 @@ order by last_message_at desc limit 1`, pid, counterpart, appUUID, jobUUID))
 		}
 		// An unlinked thread the anchored mail joined takes its anchors.
 		if err := r.db.Pool().QueryRow(ctx, `
-update linear_job.jobtrace_email_threads
+update jobs.jobtrace_email_threads
    set last_message_at = now(),
        application_id = coalesce(application_id, $2::uuid),
        job_id = coalesce(job_id, $3::uuid)

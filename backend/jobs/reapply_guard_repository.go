@@ -22,9 +22,9 @@ select
   coalesce(nullif(trim(a.job_title), ''), nullif(trim(j.title), ''), ''),
   a.status,
   coalesce(a.applied_at, a.created_at) as eff_at
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_jobs j on j.id = a.job_id
+left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.profile_id = $1
   and a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response')
   and coalesce(a.applied_at, a.created_at) >= $2

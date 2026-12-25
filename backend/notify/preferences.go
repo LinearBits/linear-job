@@ -3,7 +3,7 @@ package notify
 import "context"
 
 // resolveDeliveryPreference asks whether we may mail this person about this event.
-// Jobs only uses linear_job.notification_preferences (no Learn review digests).
+// Jobs only uses jobs.notification_preferences (no Learn review digests).
 func resolveDeliveryPreference(
 	ctx context.Context,
 	db DBTX,

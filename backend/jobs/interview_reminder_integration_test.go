@@ -11,13 +11,13 @@ func TestDeliveredActionReminderLeavesTheStaleListPostgres(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	var thread, event string
 	var message int64
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_email_threads(profile_id,subject) values($1,'Interview') returning id::text`, f.owner).Scan(&thread); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_email_threads(profile_id,subject) values($1,'Interview') returning id::text`, f.owner).Scan(&thread); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_email_messages(profile_id,thread_id,direction) values($1,$2,'inbound') returning id`, f.owner, thread).Scan(&message); err != nil {
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_email_messages(profile_id,thread_id,direction) values($1,$2,'inbound') returning id`, f.owner, thread).Scan(&message); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_interview_events(profile_id,thread_id,source_message_id,status,created_at)
+	if err := f.pool.QueryRow(f.ctx, `insert into jobs.jobtrace_interview_events(profile_id,thread_id,source_message_id,status,created_at)
 values($1,$2,$3,'action_required',now()-interval '2 days') returning id::text`, f.owner, thread, message).Scan(&event); err != nil {
 		t.Fatal(err)
 	}

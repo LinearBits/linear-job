@@ -21,7 +21,7 @@ func (r *Repository) QuerySearchFunnel(ctx context.Context, profileID string, da
 		  count(*) filter (where status = 'offer')::int,
 		  count(*) filter (where status = 'rejected')::int,
 		  count(*) filter (where status = 'withdrawn')::int
-		from linear_job.jobtrace_applications
+		from jobs.jobtrace_applications
 		where profile_id = $1
 		  and created_at >= now() - ($2 * interval '1 day')
 	`, pid, days).Scan(
@@ -32,7 +32,7 @@ func (r *Repository) QuerySearchFunnel(ctx context.Context, profileID string, da
 		return SearchFunnelDTO{}, err
 	}
 	if err := r.db.Pool().QueryRow(ctx, `
-		select count(*)::int from linear_job.jobtrace_offers
+		select count(*)::int from jobs.jobtrace_offers
 		where profile_id = $1 and status in ('pending', 'negotiating')
 	`, pid).Scan(&out.ActiveOffers); err != nil {
 		return SearchFunnelDTO{}, err
@@ -45,7 +45,7 @@ func (r *Repository) QuerySearchFunnel(ctx context.Context, profileID string, da
 		  count(*) filter (where status in ('interviewing','offer'))::int,
 		  count(*) filter (where status = 'offer')::int,
 		  count(*) filter (where status = 'rejected')::int
-		from linear_job.jobtrace_applications
+		from jobs.jobtrace_applications
 		where profile_id = $1
 		  and created_at >= now() - interval '8 weeks'
 		group by 1

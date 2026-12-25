@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// attachTopSources populates TopSources on browse rows from linear_job.jobtrace_job_sources.
+// attachTopSources populates TopSources on browse rows from jobs.jobtrace_job_sources.
 func (r *Repository) attachTopSources(ctx context.Context, jobs []*JobSummary) {
 	for _, j := range jobs {
 		if j != nil && j.Source != "" && len(j.TopSources) == 0 {
@@ -33,8 +33,8 @@ func (r *Repository) attachTopSources(ctx context.Context, jobs []*JobSummary) {
 
 	rows, err := r.db.Pool().Query(ctx, `
 		select s.canonical_job_id::text, s.source
-		from linear_job.jobtrace_job_sources s
-		join linear_job.jobtrace_jobs j on j.id = s.source_job_id
+		from jobs.jobtrace_job_sources s
+		join jobs.jobtrace_jobs j on j.id = s.source_job_id
 		where s.canonical_job_id = any($1::uuid[]) and j.owner_profile_id is null and not j.hidden
 		order by s.first_seen_at asc`, ids)
 	if err != nil {
@@ -82,8 +82,8 @@ func (r *Repository) attachDetailSources(ctx context.Context, detail *JobDetail)
 	if r != nil && r.db != nil {
 		rows, err := r.db.Pool().Query(ctx, `
 			select s.source, s.company_name, s.external_id, s.apply_url, s.first_seen_at, s.last_seen_at
-			from linear_job.jobtrace_job_sources s
-			join linear_job.jobtrace_jobs j on j.id = s.source_job_id
+			from jobs.jobtrace_job_sources s
+			join jobs.jobtrace_jobs j on j.id = s.source_job_id
 			where (s.canonical_job_id = $1::uuid or s.source_job_id = $1::uuid)
 			  and j.owner_profile_id is null and not j.hidden
 			order by s.first_seen_at asc`, detail.ID)

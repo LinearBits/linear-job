@@ -25,7 +25,7 @@ func chunksSemanticReady(chunks []ResumeChunk) bool {
 }
 
 const insertResumeChunkSQL = `
-insert into linear_job.resume_chunks (
+insert into jobs.resume_chunks (
   resume_id, ordinal, section, source_path, content, token_count, content_hash,
   embedding, embedding_model, embedding_dimensions
 ) values ($1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
@@ -217,7 +217,7 @@ func (r *Repository) CompleteResumeProcessing(
 }
 
 // HydrateResumeChunks rebuilds canonical chunks from mapping/rawText and merges
-// stored embeddings from linear_job.resume_chunks when available.
+// stored embeddings from jobs.resume_chunks when available.
 func (r *Repository) HydrateResumeChunks(
 	ctx context.Context,
 	resumeID string,
@@ -240,7 +240,7 @@ func (r *Repository) HydrateResumeChunks(
 }
 
 // SyncResumeChunks persists the latest chunks + embeddings for resumeID into
-// linear_job.resume_chunks while preserving matching neural embeddings.
+// jobs.resume_chunks while preserving matching neural embeddings.
 func (r *Repository) SyncResumeChunks(
 	ctx context.Context,
 	resumeID string,
@@ -301,7 +301,7 @@ func (r *Repository) IndexResumeChunks(
 	defer tx.Rollback(ctx) //nolint:errcheck
 	var locked int
 	err = tx.QueryRow(ctx, `
-		select 1 from linear_job.resumes
+		select 1 from jobs.resumes
 		where id = $1 and owner_profile_id = $2 and mapping_version = $3
 		  and deleted_at is null
 		for update`, rid, owner, int32(expectedVersion)).Scan(&locked)
@@ -341,7 +341,7 @@ func (r *Repository) RenewResumeProcessingLease(ctx context.Context, id, ownerID
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-		update linear_job.resumes set updated_at = now()
+		update jobs.resumes set updated_at = now()
 		where id = $1 and owner_profile_id = $2
 		  and parse_status = 'processing' and deleted_at is null`, rid, owner)
 	if err != nil {

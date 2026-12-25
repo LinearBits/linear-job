@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -71,7 +71,7 @@ func inviteHarness(t *testing.T, mailer *fakeInviteMailer) (context.Context, *pg
 func backdateInviteEmails(t *testing.T, ctx context.Context, pool *pgxpool.Pool, orgID string, by time.Duration) {
 	t.Helper()
 	if _, err := pool.Exec(ctx, `
-		update linear_job.employer_audit_records
+		update jobs.employer_audit_records
 		set created_at=created_at - make_interval(secs => $3)
 		where organization_id=$1::uuid and action=$2`,
 		orgID, inviteEmailedAction, by.Seconds()); err != nil {
@@ -136,7 +136,7 @@ func TestInvitationEmailFailureFreesTheResend(t *testing.T) {
 	}
 	var booked int
 	if err := pool.QueryRow(ctx, `
-		select count(*) from linear_job.employer_audit_records
+		select count(*) from jobs.employer_audit_records
 		where organization_id=$1::uuid and action=$2`, org.ID, inviteEmailedAction).Scan(&booked); err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestInvitationEmailsStopAtTheCompanyDailyLimit(t *testing.T) {
 	mailer := &fakeInviteMailer{available: true}
 	ctx, pool, org, do := inviteHarness(t, mailer)
 	if _, err := pool.Exec(ctx, `
-		insert into linear_job.employer_audit_records(organization_id, actor_profile_id, action, target_type, target_id)
+		insert into jobs.employer_audit_records(organization_id, actor_profile_id, action, target_type, target_id)
 		select $1::uuid, $2::uuid, $3, 'membership', gen_random_uuid()::text
 		from generate_series(1, $4)`,
 		org.ID, integrationOwnerID, inviteEmailedAction, inviteEmailsPerOrganization); err != nil {

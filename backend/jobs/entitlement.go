@@ -6,14 +6,14 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 const noApplicationCreditsMessage = "out of application credits available for this application. Check your balance and any credits held by open AI Apply runs" // #nosec G101 -- user-facing quota copy, not a credential.
 
 // SetEntitlementEngine wires Jobs feature gates and allowances to Pad's plan
-// catalog. Apply credits stay on the Jobs ledger (linear_job tables); the
+// catalog. Apply credits stay on the Jobs ledger (jobs tables); the
 // catalog only decides the monthly allotment.
 func (h *Handler) SetEntitlementEngine(e jobcontract.EntitlementEngine) {
 	h.engine = e

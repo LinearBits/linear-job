@@ -18,7 +18,7 @@ import (
 // --- Credits ---
 
 const countApplyCreditReservations = `
-select count(*)::int from linear_job.jobtrace_ai_apply_runs
+select count(*)::int from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and ` + aiApplyHoldsCreditSQL + `
   and ($2::uuid is null or application_id <> $2::uuid)`
 
@@ -47,7 +47,7 @@ func (r *Repository) lockApplyCredits(ctx context.Context, tx pgx.Tx, profileID 
 	err = tx.QueryRow(ctx, `select
   count(*) filter (where $2::uuid is null or not (application_id = $2 and channel = 'email'))::int,
   count(*) filter (where status = 'queued')::int
-from linear_job.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and `+aiApplyHoldsCreditSQL, profileID, req.convertingEmailFor).Scan(&held, &queued)
 	if err != nil {
 		return applyCreditCapacity{}, err
@@ -230,8 +230,8 @@ func settleCreditDebtTx(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, periodR
 	var open, balance int
 	if err := tx.QueryRow(ctx, `
 select coalesce(sum(case when reason = 'credit_debt' then 1 else delta end), 0)::int,
-       (select balance from linear_job.jobtrace_apply_credits where profile_id = $1)
-  from linear_job.jobtrace_credit_ledger
+       (select balance from jobs.jobtrace_apply_credits where profile_id = $1)
+  from jobs.jobtrace_credit_ledger
  where profile_id = $1
    and ((reason = 'credit_debt' and delta = 0)
      or (reason = 'credit_debt_settled' and ref_id like 'calendar:%'))`, pid).Scan(&open, &balance); err != nil {
@@ -242,12 +242,12 @@ select coalesce(sum(case when reason = 'credit_debt' then 1 else delta end), 0):
 		return nil
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_apply_credits set balance = balance - $2, updated_at = now()
+update jobs.jobtrace_apply_credits set balance = balance - $2, updated_at = now()
 where profile_id = $1`, pid, settle); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 values ($1, $2, 'credit_debt_settled', $3)`, pid, -settle, periodRef)
 	return err
 }
@@ -482,7 +482,7 @@ func (r *Repository) SubmitApplication(ctx context.Context, id, profileID, apply
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Same lock order as UpdateApplication: the runs, then the application.
-	if _, err := tx.Exec(ctx, `select id from linear_job.jobtrace_ai_apply_runs
+	if _, err := tx.Exec(ctx, `select id from jobs.jobtrace_ai_apply_runs
 where application_id=$1 and profile_id=$2
   and status in ('queued', 'running', 'needs_user') for update`, uid, pid); err != nil {
 		return false, err
@@ -498,7 +498,7 @@ where application_id=$1 and profile_id=$2
 	if err != nil {
 		return false, err
 	}
-	if _, err := tx.Exec(ctx, `update linear_job.jobtrace_ai_apply_runs
+	if _, err := tx.Exec(ctx, `update jobs.jobtrace_ai_apply_runs
 set status='canceled', reason=$3, lease_expires_at=null,
   finished_at=now(), updated_at=now()
 where application_id=$1 and profile_id=$2

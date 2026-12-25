@@ -97,7 +97,7 @@ func (r *Repository) createResumeVariant(
 		var dbHash string
 		if scanErr := tx.QueryRow(ctx, `
 			select mapping, mapping_version, content_hash
-			from linear_job.resumes
+			from jobs.resumes
 			where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
 		`, rid, uid).Scan(&dbBase, &dbVer, &dbHash); scanErr != nil {
 			if database.IsNoRows(scanErr) {
@@ -119,12 +119,12 @@ func (r *Repository) createResumeVariant(
 		baseMapping, baseVersion, baseContentHash, meta,
 	)
 	if limit > 0 {
-		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('linear_job.resume_variants:' || $1::text, 0))`, rid); err != nil {
+		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs.resume_variants:' || $1::text, 0))`, rid); err != nil {
 			return nil, err
 		}
 		var n int
 		if err := tx.QueryRow(ctx, `
-select count(*)::int from linear_job.resume_variants
+select count(*)::int from jobs.resume_variants
  where resume_id = $1 and owner_profile_id = $2`, rid, uid).Scan(&n); err != nil {
 			return nil, err
 		}
@@ -368,7 +368,7 @@ func (r *Repository) ResumeDocumentMetaForOwner(ctx context.Context, resumeID, o
 	var title string
 	err = r.db.Pool().QueryRow(ctx, `
 select title
-from linear_job.resumes
+from jobs.resumes
 where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null`, rid, uid).Scan(&title)
 	if database.IsNoRows(err) {
 		return "", "", false, nil
@@ -398,8 +398,8 @@ func (r *Repository) ResumeDocumentMetaForVariant(ctx context.Context, variantID
 	var v ResumeVariantExport
 	err = r.db.Pool().QueryRow(ctx, `
 select v.label, v.target_role, r.title
-from linear_job.resume_variants v
-join linear_job.resumes r on r.id = v.resume_id and r.deleted_at is null
+from jobs.resume_variants v
+join jobs.resumes r on r.id = v.resume_id and r.deleted_at is null
 where v.id = $1::uuid and v.owner_profile_id = $2::uuid`, vid, uid).Scan(&v.Label, &v.TargetRole, &v.ResumeTitle)
 	if database.IsNoRows(err) {
 		return "", "", false, nil
@@ -471,7 +471,7 @@ func (r *Repository) DeleteResumeVariant(ctx context.Context, resumeID, variantI
 		return false, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-		delete from linear_job.resume_variants
+		delete from jobs.resume_variants
 		where id = $1::uuid and resume_id = $2::uuid and owner_profile_id = $3::uuid`,
 		vid, rid, uid)
 	if err != nil {

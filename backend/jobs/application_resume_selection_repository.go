@@ -15,7 +15,7 @@ func (r *Repository) normalizeApplicationResumeSelection(ctx context.Context, pa
 	}
 	if params.SetResume && params.ResumeID.Valid {
 		var owned bool
-		if err := r.db.Pool().QueryRow(ctx, `select exists(select 1 from linear_job.resumes
+		if err := r.db.Pool().QueryRow(ctx, `select exists(select 1 from jobs.resumes
 			where id=$1 and owner_profile_id=$2 and deleted_at is null)`, params.ResumeID, params.ProfileID).Scan(&owned); err != nil {
 			return err
 		}
@@ -27,8 +27,8 @@ func (r *Repository) normalizeApplicationResumeSelection(ctx context.Context, pa
 		return nil
 	}
 	var parent pgtype.UUID
-	err := r.db.Pool().QueryRow(ctx, `select v.resume_id from linear_job.resume_variants v
-		join linear_job.resumes r on r.id=v.resume_id
+	err := r.db.Pool().QueryRow(ctx, `select v.resume_id from jobs.resume_variants v
+		join jobs.resumes r on r.id=v.resume_id
 		where v.id=$1 and v.owner_profile_id=$2 and r.owner_profile_id=$2 and r.deleted_at is null`,
 		params.ResumeVariantID, params.ProfileID).Scan(&parent)
 	if database.IsNoRows(err) {

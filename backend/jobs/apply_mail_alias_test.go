@@ -10,6 +10,7 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -76,11 +77,12 @@ func TestEnableApplyInboxProvisionsOnceAndReusesAddress(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	profileID := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id, display_name, email) values ($1::uuid, 'Ada Lovelace', 'ada@example.test')`, profileID); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id, display_name, email) values ($1::uuid, 'Ada Lovelace', 'ada@example.test')`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}()
 
 	repo := NewRepository(db)

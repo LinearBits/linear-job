@@ -39,7 +39,7 @@ func (l dbLearningEvidenceReader) WeeklyLearningProgress(ctx context.Context, pr
 	if err := l.db.Pool().QueryRow(ctx, `
 		select count(*)::int,
 		       count(distinct date(created_at at time zone 'UTC'))::int
-		from public.study_events
+		from learn.study_events
 		where profile_id = $1
 		  and created_at > $2
 		  and created_at <= $3`,
@@ -56,13 +56,13 @@ func (l dbLearningEvidenceReader) WeeklyLearningProgress(ctx context.Context, pr
 		        and coalesce(run_passed_at, last_attempt_at) > $2
 		        and coalesce(run_passed_at, last_attempt_at) <= $3
 		    )::int as solved_in_window
-		  from public.problem_progress
+		  from learn.problem_progress
 		  where profile_id = $1
 		)
 		select
 		  progress.total_solved,
 		  progress.solved_in_window,
-		  (select count(*)::int from public.learning_mistake_journal where profile_id = $1 and resolved_at is null)
+		  (select count(*)::int from learn.learning_mistake_journal where profile_id = $1 and resolved_at is null)
 		from progress`,
 		oid, since, until,
 	).Scan(&out.TotalSolved, &out.SolvedInWindow, &out.OpenMistakes); err != nil {
@@ -77,17 +77,20 @@ func TestWeeklyReportUsesActualSubmissionMovesAndSolves(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email) values($1::uuid,$2)`, owner, owner+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id = $1::uuid`, owner) })
+	t.Cleanup(func() {
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id = $1::uuid`, owner)
+	})
 	now := time.Now().UTC()
 	var application, thread string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company,capture_payload)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company,capture_payload)
 		values($1,'tentative','Engineer','Fixture','{"source":"forwarded_email"}') returning id::text`, owner).Scan(&application); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_email_threads(profile_id,subject)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_email_threads(profile_id,subject)
 		values($1,'Application confirmation') returning id::text`, owner).Scan(&thread); err != nil {
 		t.Fatal(err)
 	}
@@ -95,16 +98,16 @@ func TestWeeklyReportUsesActualSubmissionMovesAndSolves(t *testing.T) {
 		query string
 		args  []any
 	}{
-		{`insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status,created_at,queued_at,finished_at)
+		{`insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status,created_at,queued_at,finished_at)
 		  values($1,$2,'submitted',$3::timestamptz-interval '8 days',$3::timestamptz-interval '8 days',$3::timestamptz-interval '1 day')`, []any{owner, application, now}},
-		{`insert into linear_job.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,created_at) values
+		{`insert into jobs.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,created_at) values
 		  ($1,$2,'stage_change','saved','applied',$3::timestamptz-interval '2 days'),
 		  ($1,$2,'stage_change','applied','interviewing',$3::timestamptz-interval '1 day'),
 		  ($1,$2,'stage_change','','saved',$3::timestamptz-interval '3 days')`, []any{application, owner, now}},
-		{`insert into public.problem_progress(profile_id,problem_id,attempts,correct,run_passed,run_passed_version,run_passed_at,updated_at) values
+		{`insert into learn.problem_progress(profile_id,problem_id,attempts,correct,run_passed,run_passed_version,run_passed_at,updated_at) values
 		  ($1,'two-sum',1,1,true,'1',$2::timestamptz-interval '40 days',$2),
 		  ($1,'two-sum-sorted',1,1,true,'1',$2::timestamptz-interval '2 days',$2)`, []any{owner, now}},
-		{`insert into linear_job.jobtrace_email_messages(thread_id,profile_id,direction,label,subject,received_at) values
+		{`insert into jobs.jobtrace_email_messages(thread_id,profile_id,direction,label,subject,received_at) values
 		  ($1,$2,'inbound','auto_reply','We received your application',$3::timestamptz-interval '1 day')`, []any{thread, owner, now}},
 	}
 	for _, fixture := range fixtures {
@@ -133,7 +136,7 @@ type weeklyReportTracer struct {
 }
 
 func (tr *weeklyReportTracer) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
-	if tr.refuseAI && strings.Contains(data.SQL, "linear_job.jobtrace_ai_apply_runs") {
+	if tr.refuseAI && strings.Contains(data.SQL, "jobs.jobtrace_ai_apply_runs") {
 		canceled, cancel := context.WithCancel(ctx)
 		cancel()
 		return canceled
@@ -150,11 +153,14 @@ func TestWeeklyCareerReportAggregatesAndPropagatesReadFailure(t *testing.T) {
 	t.Cleanup(db.Close)
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := db.Pool().Exec(ctx, "insert into public.profiles(id,email) values($1,$2)", owner, owner+"@example.invalid"); err != nil {
+	if _, err := db.Pool().Exec(ctx, "insert into identity.users(id,email) values($1,$2)", owner, owner+"@example.invalid"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = db.Pool().Exec(ctx, "delete from public.profiles where id=$1", owner) })
-	if _, err := db.Pool().Exec(ctx, `insert into linear_job.jobtrace_applications(profile_id,job_title,job_company,status,applied_at)
+	t.Cleanup(func() {
+		_ = database.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, "delete from identity.users where id=$1", owner)
+	})
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications(profile_id,job_title,job_company,status,applied_at)
 		select $1,'Engineer '||i,'Example','applied',now()-interval '1 day' from generate_series(1,500) i`, owner); err != nil {
 		t.Fatal(err)
 	}
@@ -193,12 +199,15 @@ func TestWeeklyCareerReportHonorsEventWindowAndAttendedStatus(t *testing.T) {
 	pool := db.Pool()
 	ctx := context.Background()
 	owner := uuid.NewString()
-	if _, err := pool.Exec(ctx, "insert into public.profiles(id,email) values($1,$2)", owner, owner+"@example.invalid"); err != nil {
+	if _, err := pool.Exec(ctx, "insert into identity.users(id,email) values($1,$2)", owner, owner+"@example.invalid"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _, _ = pool.Exec(ctx, "delete from public.profiles where id=$1", owner) })
+	t.Cleanup(func() {
+		_ = database.CleanProfileJobsData(context.Background(), pool, owner)
+		_, _ = pool.Exec(ctx, "delete from identity.users where id=$1", owner)
+	})
 	var thread string
-	if err := pool.QueryRow(ctx, "insert into linear_job.jobtrace_email_threads(profile_id,subject) values($1,'Hiring') returning id::text", owner).Scan(&thread); err != nil {
+	if err := pool.QueryRow(ctx, "insert into jobs.jobtrace_email_threads(profile_id,subject) values($1,'Hiring') returning id::text", owner).Scan(&thread); err != nil {
 		t.Fatal(err)
 	}
 	end := time.Now().UTC().AddDate(0, 0, -14).Truncate(time.Microsecond)
@@ -208,19 +217,19 @@ func TestWeeklyCareerReportHonorsEventWindowAndAttendedStatus(t *testing.T) {
 		when   time.Time
 	}{{"completed", end.Add(-time.Hour)}, {"dismissed", end.Add(-time.Hour)}, {"scheduled", end.Add(-time.Hour)}, {"completed", start.Add(-time.Hour)}, {"scheduled", end.Add(time.Hour)}} {
 		var msg int64
-		if err := pool.QueryRow(ctx, "insert into linear_job.jobtrace_email_messages(profile_id,thread_id,direction) values($1,$2,'inbound') returning id", owner, thread).Scan(&msg); err != nil {
+		if err := pool.QueryRow(ctx, "insert into jobs.jobtrace_email_messages(profile_id,thread_id,direction) values($1,$2,'inbound') returning id", owner, thread).Scan(&msg); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_interview_events(profile_id,thread_id,source_message_id,status,starts_at,created_at,updated_at)
+		if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_interview_events(profile_id,thread_id,source_message_id,status,starts_at,created_at,updated_at)
 			values($1,$2,$3,$4,$5,$5,$5)`, owner, thread, msg, item.status, item.when); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := pool.Exec(ctx, `insert into public.study_events(id,profile_id,kind,created_at) values($4,$1,'run',$2),($5,$1,'run',$3)`, owner, end.Add(-time.Hour), end.Add(time.Hour), uuid.NewString(), uuid.NewString()); err != nil {
+	if _, err := pool.Exec(ctx, `insert into learn.study_events(id,profile_id,kind,created_at) values($4,$1,'run',$2),($5,$1,'run',$3)`, owner, end.Add(-time.Hour), end.Add(time.Hour), uuid.NewString(), uuid.NewString()); err != nil {
 		t.Fatal(err)
 	}
 	var completedID string
-	if err := pool.QueryRow(ctx, `select id::text from linear_job.jobtrace_interview_events
+	if err := pool.QueryRow(ctx, `select id::text from jobs.jobtrace_interview_events
 		where profile_id=$1 and status='completed' order by updated_at desc limit 1`, owner).Scan(&completedID); err != nil {
 		t.Fatal(err)
 	}

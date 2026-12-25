@@ -406,4 +406,3 @@ func mcpLogFollowUp(ctx context.Context, h *Handler, p *jobcontract.Profile, arg
 		return nil, mcpUserError{"action must be log_outreach, done, or snooze."}
 	}
 }
-

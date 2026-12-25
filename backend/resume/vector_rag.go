@@ -18,7 +18,7 @@ const (
 )
 
 // TokenSavingsStats reports how many tokens were saved by retrieving top-K
-// chunks from linear_job.resume_chunks, distilling job description boilerplate,
+// chunks from jobs.resume_chunks, distilling job description boilerplate,
 // provider prompt prefix caching, and exact/similarity cache reuse instead of
 // sending and echoing the full ResumeMapping JSON.
 type TokenSavingsStats struct {
@@ -46,7 +46,7 @@ type TokenSavingsStats struct {
 	TailorDepth        string   `json:"tailorDepth,omitempty"` // "lean" | "full"
 }
 
-// ResumeChunkVectorInfo describes one indexed chunk in linear_job.resume_chunks.
+// ResumeChunkVectorInfo describes one indexed chunk in jobs.resume_chunks.
 type ResumeChunkVectorInfo struct {
 	Ordinal             int    `json:"ordinal"`
 	Section             string `json:"section"`

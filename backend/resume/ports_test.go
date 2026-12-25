@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// dbUserFileStore reads and writes public.user_files in the test database,
+// dbUserFileStore reads and writes identity.user_files in the test database,
 // matching the host adapter's semantics.
 type dbUserFileStore struct {
 	db *database.DB
@@ -29,7 +29,7 @@ func (s dbUserFileStore) UpsertResumeOriginalFileTx(ctx context.Context, tx pgx.
 	}
 	var fileID string
 	err = tx.QueryRow(ctx, `
-		insert into public.user_files
+		insert into identity.user_files
 			(owner_profile_id, purpose, storage_key, file_name, content_type, size_bytes, sha256)
 		values ($1, $2, $3, $4, $5, $6, $7)
 		on conflict (storage_key) do update
@@ -37,7 +37,7 @@ func (s dbUserFileStore) UpsertResumeOriginalFileTx(ctx context.Context, tx pgx.
 		       content_type = excluded.content_type,
 		       size_bytes = excluded.size_bytes,
 		       sha256 = excluded.sha256
-		 where public.user_files.owner_profile_id = excluded.owner_profile_id
+		 where identity.user_files.owner_profile_id = excluded.owner_profile_id
 		returning id::text`,
 		uid, purpose, file.StorageKey, file.FileName,
 		file.ContentType, file.SizeBytes, file.SHA256,
@@ -65,7 +65,7 @@ func (s dbUserFileStore) GetUserFileByIDAndOwner(ctx context.Context, fileID, ow
 	err = s.db.Pool().QueryRow(ctx, `
 		select id::text, owner_profile_id::text, purpose, storage_key, file_name,
 		       content_type, size_bytes, sha256, created_at
-		from public.user_files
+		from identity.user_files
 		where id = $1 and owner_profile_id = $2`,
 		fid, uid,
 	).Scan(
@@ -96,7 +96,7 @@ func (s dbUserFileStore) GetUserFileByIDAndOwnerTx(ctx context.Context, tx pgx.T
 	err = tx.QueryRow(ctx, `
 		select id::text, owner_profile_id::text, purpose, storage_key, file_name,
 		       content_type, size_bytes, sha256, created_at
-		from public.user_files
+		from identity.user_files
 		where id = $1 and owner_profile_id = $2
 		for share`,
 		fid, uid,
@@ -124,7 +124,7 @@ func (s dbUserFileStore) DeleteUserFile(ctx context.Context, fileID, ownerID str
 		return err
 	}
 	_, err = s.db.Pool().Exec(ctx,
-		`delete from public.user_files where id = $1 and owner_profile_id = $2`,
+		`delete from identity.user_files where id = $1 and owner_profile_id = $2`,
 		fid, uid,
 	)
 	return err
@@ -141,7 +141,7 @@ func (s dbUserFileStore) DeleteUserFileTx(ctx context.Context, tx pgx.Tx, fileID
 	}
 	var key string
 	err = tx.QueryRow(ctx, `
-		delete from public.user_files
+		delete from identity.user_files
 		where id = $1 and owner_profile_id = $2
 		returning storage_key`,
 		fid, uid,
@@ -161,7 +161,7 @@ func (s dbUserFileStore) ListUserFileKeysByOwner(ctx context.Context, ownerID st
 		return nil, err
 	}
 	rows, err := s.db.Pool().Query(ctx,
-		`select storage_key from public.user_files where owner_profile_id = $1 order by created_at`,
+		`select storage_key from identity.user_files where owner_profile_id = $1 order by created_at`,
 		uid,
 	)
 	if err != nil {
@@ -200,7 +200,7 @@ func (s dbUserFileStore) ListUserFilesByPurposeBefore(
 	rows, err := s.db.Pool().Query(ctx, `
 		select id::text, owner_profile_id::text, purpose, storage_key,
 		       file_name, content_type, size_bytes, sha256, created_at
-		from public.user_files
+		from identity.user_files
 		where purpose = $1
 		  and created_at < $2
 		  and ($3::uuid is null or id > $3::uuid)
@@ -249,7 +249,7 @@ func (s dbUserFileStore) LockAndPurgeUserFile(
 	err = tx.QueryRow(ctx, `
 		select id::text, owner_profile_id::text, purpose, storage_key,
 		       file_name, content_type, size_bytes, sha256, created_at
-		from public.user_files
+		from identity.user_files
 		where id = $1 and purpose = $2 and created_at < $3
 		for update skip locked`,
 		fid, purpose, before.UTC(),
@@ -269,7 +269,7 @@ func (s dbUserFileStore) LockAndPurgeUserFile(
 	if err != nil || !shouldDelete {
 		return false, err
 	}
-	if _, err := tx.Exec(ctx, `delete from public.user_files where id = $1`, fid); err != nil {
+	if _, err := tx.Exec(ctx, `delete from identity.user_files where id = $1`, fid); err != nil {
 		return false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -300,8 +300,8 @@ func (l dbLearningEvidenceReader) ListIssuedPublicCredentials(ctx context.Contex
 		       e.evidence,
 		       c.public_slug,
 		       c.issued_at
-		from public.credentials c
-		join public.credential_evidence e on e.id = c.evidence_id
+		from learn.credentials c
+		join learn.credential_evidence e on e.id = c.evidence_id
 		where c.profile_id = $1
 		  and c.status = 'issued'
 		  and c.revoked_at is null
@@ -340,11 +340,11 @@ func (l dbLearningEvidenceReader) ResumePortfolioProgress(ctx context.Context, p
 		  coalesce((select max(run_length)::int from (
 		    select count(*) as run_length from (
 		      select day - row_number() over (order by day)::int as run_key
-		      from (select distinct day from public.learning_activity_days
+		      from (select distinct day from learn.learning_activity_days
 		            where profile_id = $1 and day <= current_date) activity
 		    ) grouped_days group by run_key
 		  ) runs), 0)
-		from public.problem_progress
+		from learn.problem_progress
 		where profile_id = $1`,
 		oid,
 	).Scan(&out.SolvedCount, &out.MasteredCount, &out.BestStreakDays)

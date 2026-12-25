@@ -15,15 +15,15 @@ const attachContactToApplication = `-- name: AttachContactToApplication :one
 with valid as (
   select
     exists (
-      select 1 from linear_job.jobtrace_applications a
+      select 1 from jobs.jobtrace_applications a
       where a.id = $1::uuid and a.profile_id = $2::uuid
     ) as has_app,
     exists (
-      select 1 from linear_job.jobtrace_contacts c
+      select 1 from jobs.jobtrace_contacts c
       where c.id = $3::uuid and c.profile_id = $2::uuid
     ) as has_contact
 ), ins as (
-  insert into linear_job.jobtrace_application_contacts (application_id, contact_id)
+  insert into jobs.jobtrace_application_contacts (application_id, contact_id)
   select $1::uuid, $3::uuid
   from valid
   where valid.has_app and valid.has_contact
@@ -48,13 +48,13 @@ func (q *Queries) AttachContactToApplication(ctx context.Context, arg AttachCont
 
 const countContacts = `-- name: CountContacts :one
 select count(*)::int as total
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 where c.profile_id = $1::uuid
   and ($2::uuid is null or c.company_id = $2::uuid)
   and (
     $3::uuid is null
     or c.id in (
-      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      select ac.contact_id from jobs.jobtrace_application_contacts ac
       where ac.application_id = $3::uuid
     )
   )
@@ -75,7 +75,7 @@ func (q *Queries) CountContacts(ctx context.Context, arg CountContactsParams) (i
 
 const createContact = `-- name: CreateContact :one
 
-insert into linear_job.jobtrace_contacts
+insert into jobs.jobtrace_contacts
   (profile_id, company_id, company_name, full_name, role, email, linkedin_url, relationship, source, notes)
 values (
   $1::uuid,
@@ -159,7 +159,7 @@ func (q *Queries) CreateContact(ctx context.Context, arg CreateContactParams) (C
 }
 
 const createContactTouch = `-- name: CreateContactTouch :one
-insert into linear_job.jobtrace_contact_touches
+insert into jobs.jobtrace_contact_touches
   (profile_id, contact_id, application_id, channel, direction, summary, follow_up_at)
 select
   $1::uuid,
@@ -170,13 +170,13 @@ select
   $6,
   $7::timestamptz
 where exists (
-  select 1 from linear_job.jobtrace_contacts c
+  select 1 from jobs.jobtrace_contacts c
   where c.id = $2::uuid and c.profile_id = $1::uuid
 )
   and (
     $3::uuid is null
     or exists (
-      select 1 from linear_job.jobtrace_applications a
+      select 1 from jobs.jobtrace_applications a
       where a.id = $3::uuid and a.profile_id = $1::uuid
     )
   )
@@ -234,7 +234,7 @@ func (q *Queries) CreateContactTouch(ctx context.Context, arg CreateContactTouch
 }
 
 const deleteContact = `-- name: DeleteContact :execrows
-delete from linear_job.jobtrace_contacts
+delete from jobs.jobtrace_contacts
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -252,14 +252,14 @@ func (q *Queries) DeleteContact(ctx context.Context, arg DeleteContactParams) (i
 }
 
 const detachContactFromApplication = `-- name: DetachContactFromApplication :execrows
-delete from linear_job.jobtrace_application_contacts ac
-using linear_job.jobtrace_contacts c
+delete from jobs.jobtrace_application_contacts ac
+using jobs.jobtrace_contacts c
 where ac.contact_id = c.id
   and ac.application_id = $1::uuid
   and ac.contact_id = $2::uuid
   and c.profile_id = $3::uuid
   and exists (
-    select 1 from linear_job.jobtrace_applications a
+    select 1 from jobs.jobtrace_applications a
     where a.id = ac.application_id and a.profile_id = $3::uuid
   )
 `
@@ -284,7 +284,7 @@ select
   coalesce(company_id::text, '')::text as company_id,
   company_name, full_name, role, email, linkedin_url, relationship, source, notes,
   created_at, updated_at
-from linear_job.jobtrace_contacts
+from jobs.jobtrace_contacts
 where profile_id = $1::uuid
   and (
     ($2::text <> '' and lower(email) = lower($2::text))
@@ -341,7 +341,7 @@ select
   coalesce(company_id::text, '')::text as company_id,
   company_name, full_name, role, email, linkedin_url, relationship, source, notes,
   created_at, updated_at
-from linear_job.jobtrace_contacts
+from jobs.jobtrace_contacts
 where id = $1::uuid and profile_id = $2::uuid
 `
 
@@ -391,7 +391,7 @@ select
   contact_id::text as contact_id,
   coalesce(application_id::text, '')::text as application_id,
   channel, direction, summary, occurred_at, follow_up_at
-from linear_job.jobtrace_contact_touches
+from jobs.jobtrace_contact_touches
 where profile_id = $1::uuid and contact_id = $2::uuid
 order by occurred_at desc
 limit 200
@@ -448,13 +448,13 @@ select
   coalesce(c.company_id::text, '')::text as company_id,
   c.company_name, c.full_name, c.role, c.email, c.linkedin_url, c.relationship, c.source, c.notes,
   c.created_at, c.updated_at
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 where c.profile_id = $1::uuid
   and ($2::uuid is null or c.company_id = $2::uuid)
   and (
     $3::uuid is null
     or c.id in (
-      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      select ac.contact_id from jobs.jobtrace_application_contacts ac
       where ac.application_id = $3::uuid
     )
   )
@@ -523,13 +523,13 @@ select
   coalesce(c.company_id::text, '')::text as company_id,
   c.company_name, c.full_name, c.role, c.email, c.linkedin_url, c.relationship, c.source, c.notes,
   c.created_at, c.updated_at
-from linear_job.jobtrace_contacts c
+from jobs.jobtrace_contacts c
 where c.profile_id = $1::uuid
   and ($2::uuid is null or c.company_id = $2::uuid)
   and (
     $3::uuid is null
     or c.id in (
-      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      select ac.contact_id from jobs.jobtrace_application_contacts ac
       where ac.application_id = $3::uuid
     )
   )
@@ -609,8 +609,8 @@ select
   coalesce(t.application_id::text, '')::text as application_id,
   t.channel, t.summary, t.follow_up_at,
   c.full_name, c.company_name
-from linear_job.jobtrace_contact_touches t
-join linear_job.jobtrace_contacts c on c.id = t.contact_id
+from jobs.jobtrace_contact_touches t
+join jobs.jobtrace_contacts c on c.id = t.contact_id
 where t.profile_id = $1::uuid
   and t.follow_up_at is not null
   and t.follow_up_at <= $2::timestamptz
@@ -664,7 +664,7 @@ func (q *Queries) ListDueFollowUps(ctx context.Context, arg ListDueFollowUpsPara
 }
 
 const updateContact = `-- name: UpdateContact :one
-update linear_job.jobtrace_contacts set
+update jobs.jobtrace_contacts set
   company_id   = $1::uuid,
   company_name = $2,
   full_name    = $3,

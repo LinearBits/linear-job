@@ -26,7 +26,7 @@ const aiApplyLeaseAttemptsSQL = `3`
 // releaseExpiredRunsUpdateSQL releases running runs whose lease lapsed; the
 // per-profile release and the all-profile sweep add their own scope.
 const releaseExpiredRunsUpdateSQL = `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = case when ` + aiApplyPossibleSubmitSQL + `
       then 'needs_user' when r.attempts >= ` + aiApplyLeaseAttemptsSQL + ` then 'failed' else 'queued' end,
     reason = case when ` + aiApplyPossibleSubmitSQL + `
@@ -76,14 +76,14 @@ func (r *Repository) AppendAIApplyStep(ctx context.Context, profileID, id, runne
 		return nil, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set steps = case when jsonb_array_length(steps) >= $4 then (steps - 0) || $3::jsonb else steps || $3::jsonb end,
     ai_providers = array(select distinct value from unnest(ai_providers || coalesce($7::text[], '{}'::text[])) as provider(value)),
     lease_expires_at = now() + make_interval(secs => $5), updated_at = now()
 where profile_id = $1 and id = $2 and status = 'running' and runner_id = $6
   and lease_expires_at > now()
-  and exists (select 1 from linear_job.jobtrace_applications a
-    where a.id = linear_job.jobtrace_ai_apply_runs.application_id
+  and exists (select 1 from jobs.jobtrace_applications a
+    where a.id = jobs.jobtrace_ai_apply_runs.application_id
       and a.profile_id = $1 and a.status = 'saved')`,
 		pid, rid, string(entry), aiApplyMaxSteps, lease.Seconds(), clampLen(runnerID, 100), step.Providers)
 	if err != nil {
@@ -114,7 +114,7 @@ func (r *Repository) FinishAIApplyRun(ctx context.Context, profileID, id, status
 		return nil, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = case when `+aiApplyEndsAfterSubmitSQL+` then 'needs_user' else $3 end,
     reason = case when `+aiApplyEndsAfterSubmitSQL+` then 'uncertain-submit' else $4 end,
     confirmation = case when $5 <> '' then $5 else r.confirmation end,
@@ -158,13 +158,13 @@ func (r *Repository) SubmitLateRunnerAIApplyRun(ctx context.Context, profileID, 
 }
 
 const submitLiveRunSQL = `
-select application_id::text, created_at from linear_job.jobtrace_ai_apply_runs
+select application_id::text, created_at from jobs.jobtrace_ai_apply_runs
 where id = $1 and profile_id = $2 and status = 'running'
   and runner_id = $3 and lease_expires_at > now()
 for update`
 
 const submitLateRunSQL = `
-select application_id::text, created_at from linear_job.jobtrace_ai_apply_runs
+select application_id::text, created_at from jobs.jobtrace_ai_apply_runs
 where id = $1 and profile_id = $2 and channel = 'browser' and runner_id = $3 and runner_id <> ''
   and ((status = 'running' and lease_expires_at <= now()) or status = 'queued'
     or (status = 'needs_user' and reason = 'uncertain-submit') or (status = 'failed' and reason = 'timeout'))
@@ -198,7 +198,7 @@ func (r *Repository) submitRunnerAIApplyRun(ctx context.Context, profileID, id, 
 		return nil, false, err
 	}
 	tag, err := tx.Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status = 'applied', apply_method = 'ai',
     applied_at = coalesce(applied_at, now()), updated_at = now()
 where id = $1::uuid and profile_id = $2 and status = 'saved'`, applicationID, pid)
@@ -213,7 +213,7 @@ where id = $1::uuid and profile_id = $2 and status = 'saved'`, applicationID, pi
 		}
 	}
 	tag, err = tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set status = 'submitted', reason = '', confirmation = $3,
     credit_charged = credit_charged or $4, hold_reason = '', hold_until = null,
     lease_expires_at = null, finished_at = now(), updated_at = now()
@@ -228,7 +228,7 @@ where id = $1 and profile_id = $2`, rid, pid, clampLen(confirmation, 500), charg
 	// queued; that one must not submit again or keep holding a credit. A run
 	// that may itself have submitted stays for its own outcome and charge.
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'canceled', reason = 'application already submitted',
     lease_expires_at = null, finished_at = now(), updated_at = now()
 where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
@@ -250,18 +250,18 @@ where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
 // grant settles, and returns false.
 func chargeAIApplyCreditTx(ctx context.Context, tx pgx.Tx, pid, rid pgtype.UUID) (bool, error) {
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_apply_credits (profile_id, balance)
+insert into jobs.jobtrace_apply_credits (profile_id, balance)
 values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
 		return false, err
 	}
 	var balance int
 	if err := tx.QueryRow(ctx, `
-select balance from linear_job.jobtrace_apply_credits where profile_id = $1 for update`, pid).Scan(&balance); err != nil {
+select balance from jobs.jobtrace_apply_credits where profile_id = $1 for update`, pid).Scan(&balance); err != nil {
 		return false, err
 	}
 	var already bool
 	if err := tx.QueryRow(ctx, `
-select exists(select 1 from linear_job.jobtrace_credit_ledger
+select exists(select 1 from jobs.jobtrace_credit_ledger
   where profile_id = $1 and reason = 'ai_apply' and ref_id = $2::uuid::text)`, pid, rid).Scan(&already); err != nil {
 		return false, err
 	}
@@ -270,19 +270,19 @@ select exists(select 1 from linear_job.jobtrace_credit_ledger
 	}
 	if balance < 1 {
 		_, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 select $1, 0, 'credit_debt', $2::uuid::text
-where not exists (select 1 from linear_job.jobtrace_credit_ledger
+where not exists (select 1 from jobs.jobtrace_credit_ledger
   where profile_id = $1 and reason = 'credit_debt' and ref_id = $2::uuid::text)`, pid, rid)
 		return false, err
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_apply_credits set balance = balance - 1, updated_at = now()
+update jobs.jobtrace_apply_credits set balance = balance - 1, updated_at = now()
 where profile_id = $1`, pid); err != nil {
 		return false, err
 	}
 	if _, err := tx.Exec(ctx, `
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 values ($1, -1, 'ai_apply', $2::uuid::text)`, pid, rid); err != nil {
 		return false, err
 	}
@@ -299,7 +299,7 @@ func aiApplySentDuringRunTx(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, app
 	var during bool
 	err := tx.QueryRow(ctx, `
 select status = 'saved' or applied_at is null or applied_at >= $3
-from linear_job.jobtrace_applications where id = $1::uuid and profile_id = $2
+from jobs.jobtrace_applications where id = $1::uuid and profile_id = $2
 for update`, applicationID, pid, runCreatedAt).Scan(&during)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
@@ -338,7 +338,7 @@ func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id strin
 	var possibleSubmit bool
 	var runCreatedAt time.Time
 	err = tx.QueryRow(ctx, `
-select r.application_id::text, `+aiApplyPossibleSubmitSQL+`, r.created_at from linear_job.jobtrace_ai_apply_runs r
+select r.application_id::text, `+aiApplyPossibleSubmitSQL+`, r.created_at from jobs.jobtrace_ai_apply_runs r
 where r.id = $1 and r.profile_id = $2
   and (r.status = 'needs_user' or (r.status in ('failed', 'canceled')
     and (r.reason = 'uncertain-submit' or `+aiApplyPossibleSubmitSQL+`)))
@@ -351,7 +351,7 @@ for update`, rid, pid).Scan(&applicationID, &possibleSubmit, &runCreatedAt)
 	}
 	var applicationStatus string
 	err = tx.QueryRow(ctx, `
-select status from linear_job.jobtrace_applications
+select status from jobs.jobtrace_applications
 where id = $1::uuid and profile_id = $2
 for update`, applicationID, pid).Scan(&applicationStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -368,7 +368,7 @@ for update`, applicationID, pid).Scan(&applicationStatus)
 	switch {
 	case applicationStatus == "saved":
 		if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status = 'applied', apply_method = 'ai',
     applied_at = coalesce(applied_at, now()), updated_at = now()
 where id = $1::uuid and profile_id = $2`, applicationID, pid); err != nil {
@@ -386,7 +386,7 @@ where id = $1::uuid and profile_id = $2`, applicationID, pid); err != nil {
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set status = 'canceled', reason = 'application already submitted',
     lease_expires_at = null, finished_at = now(), updated_at = now()
 where profile_id = $1 and application_id = $2::uuid and id <> $3
@@ -394,7 +394,7 @@ where profile_id = $1 and application_id = $2::uuid and id <> $3
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set status = 'submitted', reason = 'finished by you', credit_charged = credit_charged or $3,
     lease_expires_at = null, finished_at = now(), updated_at = now()
 where id = $1 and profile_id = $2`, rid, pid, charged)
@@ -430,7 +430,7 @@ func (r *Repository) SaveAIApplySubmissionProof(ctx context.Context, profileID, 
 		capturedAt = time.Now().UTC()
 	}
 	_, err = r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs
 set confirmation_url = $3,
     confirmation_snippet = $4,
     proof_hash = $5,
@@ -463,7 +463,7 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	var status, channel string
 	var holdsCredit, approvedReview bool
 	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3
-from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
+from jobs.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
 		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -477,7 +477,7 @@ from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`
 		return nil, nil
 	}
 	var applicationStatus string
-	err = tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications
+	err = tx.QueryRow(ctx, `select status from jobs.jobtrace_applications
 where id=$1::uuid and profile_id=$2 for no key update`, applicationID, pid).Scan(&applicationStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -493,7 +493,7 @@ where id=$1::uuid and profile_id=$2 for no key update`, applicationID, pid).Scan
 		return nil, err
 	}
 	var otherPossibleSubmit bool
-	if err := tx.QueryRow(ctx, `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
+	if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.jobtrace_ai_apply_runs r
 where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUnsettledSubmitSQL+`)`,
 		pid, appID, rid).Scan(&otherPossibleSubmit); err != nil {
 		return nil, err
@@ -513,7 +513,7 @@ where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUn
 		}
 	}
 	tag, err := tx.Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs r
+update jobs.jobtrace_ai_apply_runs r
 set status = 'queued', reason = '',
     steps = (case when jsonb_array_length(r.steps) >= $4 then r.steps - 0 else r.steps end)
       || jsonb_build_array(jsonb_build_object('at', now(), 'step', 'retry',
@@ -557,7 +557,7 @@ func (r *Repository) RecentInboundApplyMail(ctx context.Context, profileID strin
 	// directly instead of scanning all threads for the profile.
 	rows, err := r.db.Pool().Query(ctx, `
 select m.from_address, m.subject, m.body_text, m.body_html, m.received_at, m.sender_verified
-from linear_job.jobtrace_email_messages m
+from jobs.jobtrace_email_messages m
 where m.profile_id = $1
   and m.received_at >= $2
   and m.direction = 'inbound'

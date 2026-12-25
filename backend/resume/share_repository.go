@@ -22,7 +22,7 @@ func (r *Repository) GetResumeShare(ctx context.Context, resumeID, ownerID strin
 	var out ResumeShare
 	var slug *string
 	err = r.db.Pool().QueryRow(ctx, `
-select share_enabled, share_slug, share_views from linear_job.resumes
+select share_enabled, share_slug, share_views from jobs.resumes
  where id = $1 and owner_profile_id = $2 and deleted_at is null`, rid, oid).Scan(&out.Enabled, &slug, &out.Views)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ResumeShare{}, false, nil
@@ -51,7 +51,7 @@ func (r *Repository) SetResumeShare(ctx context.Context, resumeID, ownerID strin
 	var out ResumeShare
 	var slug *string
 	err = r.db.Pool().QueryRow(ctx, `
-update linear_job.resumes
+update jobs.resumes
    set share_enabled = $3,
        share_slug = case when $5 then $4 when $3 then coalesce(share_slug, $4) else share_slug end,
        share_views = case when $5 then 0 else share_views end
@@ -73,7 +73,7 @@ func (r *Repository) GetSharedResume(ctx context.Context, slug string) (*SharedR
 	var out SharedResume
 	var mapping []byte
 	err := r.db.Pool().QueryRow(ctx, `
-select owner_profile_id::text, title, mapping, updated_at from linear_job.resumes
+select owner_profile_id::text, title, mapping, updated_at from jobs.resumes
  where share_slug = $1 and share_enabled and deleted_at is null`, slug).Scan(&out.OwnerID, &out.Title, &mapping, &out.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -102,7 +102,7 @@ func publicShareMapping(raw []byte) json.RawMessage {
 
 func (r *Repository) CountResumeShareView(ctx context.Context, slug string) error {
 	_, err := r.db.Pool().Exec(ctx, `
-update linear_job.resumes set share_views = share_views + 1
+update jobs.resumes set share_views = share_views + 1
  where share_slug = $1 and share_enabled and deleted_at is null`, slug)
 	return err
 }

@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/jobai"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/internal/jobai"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // errAINotConfigured: platform AI is reserved for the owner and admins, so a

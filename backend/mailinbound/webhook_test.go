@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 // Resend's payload shape for the RFC threading headers is not contractual, so

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -26,11 +27,13 @@ func newConnectedAppsMux(t *testing.T) (*http.ServeMux, *Handler, string, func()
 	ctx := context.Background()
 	pool := db.Pool()
 	profileID := uuid.NewString()
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, email, is_anonymous) values ($1::uuid, $2, false)`, profileID, profileID+"@example.test"); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, email, is_anonymous) values ($1::uuid, $2, false)`, profileID, profileID+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	cleanup := func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		bg := context.Background()
+		_ = database.CleanProfileJobsData(bg, pool, profileID)
+		_, _ = pool.Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 		db.Close()
 	}
 	p := &profile.Profile{ID: profileID, IsAdmin: true, Email: profileID + "@example.test"}
@@ -247,7 +250,7 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 			setProfile := func(status string, anonymous bool) {
 				t.Helper()
 				_, err := h.repo.(*Repository).db.Pool().Exec(context.Background(),
-					`update public.profiles set account_status = $2, is_anonymous = $3 where id = $1::uuid`, profileID, status, anonymous)
+					`update identity.users set account_status = $2, is_anonymous = $3 where id = $1::uuid`, profileID, status, anonymous)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -354,21 +357,21 @@ func TestTelegramLinkSummaryAndButtons(t *testing.T) {
 	pool := h.repo.(*Repository).db.Pool()
 	companyID, jobID := uuid.NewString(), uuid.NewString()
 	if _, err := pool.Exec(context.Background(), `
-insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
 values ($1::uuid, 'Globex', $2, 'manual', '')`, companyID, "globex-"+companyID[:8]); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
 		bg := context.Background()
-		_, _ = pool.Exec(bg, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, companyID)
-		_, _ = pool.Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
+		_, _ = pool.Exec(bg, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, companyID)
+		_, _ = pool.Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, companyID)
 	}()
 	if _, err := pool.Exec(context.Background(), `
-insert into linear_job.jobtrace_jobs (id, company_id, external_id, title, role_category)
+insert into jobs.jobtrace_jobs (id, company_id, external_id, title, role_category)
 values ($1::uuid, $2::uuid, 'telegram-match', 'Platform Engineer', 'backend')`, jobID, companyID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(context.Background(), `insert into linear_job.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
+	if err := pool.QueryRow(context.Background(), `insert into jobs.jobtrace_applications (profile_id, job_id, status, job_title, job_company)
 		values ($1::uuid, $2::uuid, 'saved', 'Platform Engineer', 'Globex') returning id::text`, profileID, jobID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +393,7 @@ values ($1::uuid, $2::uuid, 'telegram-match', 'Platform Engineer', 'backend')`, 
 		t.Fatalf("decline = %q", text)
 	}
 	var left int
-	_ = pool.QueryRow(context.Background(), `select count(*) from linear_job.jobtrace_applications where id = $1::uuid`, appID).Scan(&left)
+	_ = pool.QueryRow(context.Background(), `select count(*) from jobs.jobtrace_applications where id = $1::uuid`, appID).Scan(&left)
 	if left != 0 {
 		t.Fatal("declined match still listed")
 	}
@@ -423,11 +426,11 @@ func TestMailExportEscapesFormulas(t *testing.T) {
 	pool := h.repo.(*Repository).db.Pool()
 	ctx := context.Background()
 	var threadID string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_email_threads (profile_id, subject, counterpart)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_email_threads (profile_id, subject, counterpart)
 		values ($1::uuid, 'Interview', 'hr@globex.test') returning id::text`, profileID).Scan(&threadID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text)
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text)
 		values ($1::uuid, $2::uuid, 'inbound', 'hr@globex.test', '{me@careers.test}', '=HYPERLINK("x")', 'See you Tuesday')`, threadID, profileID); err != nil {
 		t.Fatal(err)
 	}

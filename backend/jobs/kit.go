@@ -7,10 +7,10 @@ import (
 	"net/http"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // resolveAllowedAI selects a personal client or an entitled platform client in

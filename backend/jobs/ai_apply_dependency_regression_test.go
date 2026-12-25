@@ -15,6 +15,7 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,7 +24,11 @@ import (
 func cleanApplyFixtureProfiles(t *testing.T, pool *pgxpool.Pool, ids ...string) {
 	t.Helper()
 	t.Cleanup(func() {
-		if _, err := pool.Exec(context.Background(), `delete from public.profiles where id = any($1::uuid[])`, ids); err != nil {
+		bg := context.Background()
+		if err := database.CleanProfileJobsData(bg, pool, ids...); err != nil {
+			t.Errorf("clean AI Apply fixture jobs data: %v", err)
+		}
+		if _, err := pool.Exec(bg, `delete from identity.users where id = any($1::uuid[])`, ids); err != nil {
 			t.Errorf("remove AI Apply fixture profiles: %v", err)
 		}
 	})
@@ -37,7 +42,7 @@ func TestAIApplyDegradedInboxRetainsHistoryAndCancellation(t *testing.T) {
 	owner := uuid.NewString()
 	email := owner + "@example.test"
 	cleanApplyFixtureProfiles(t, pool, owner)
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email) values($1,$2)`, owner, email); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email) values($1,$2)`, owner, email); err != nil {
 		t.Fatal(err)
 	}
 	repo := NewRepository(db)
@@ -48,9 +53,9 @@ func TestAIApplyDegradedInboxRetainsHistoryAndCancellation(t *testing.T) {
 	makeRuns := func() string {
 		var runID string
 		if err := pool.QueryRow(ctx, `
-      with a as (insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company)
+      with a as (insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company)
           values($1,'saved','Existing Backend Engineer','Example') returning id)
-      insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key)
+      insert into jobs.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key)
       select $1,id,'queued','https://jobs.example.test/apply','generic','generic:jobs.example.test' from a returning id::text`, owner).Scan(&runID); err != nil {
 			t.Fatal(err)
 		}
@@ -146,12 +151,12 @@ func TestApplyIdentityFailuresDoNotStarveNewerProfiles(t *testing.T) {
 	}
 	recent := uuid.NewString()
 	cleanApplyFixtureProfiles(t, pool, append(older, recent)...)
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email,created_at)
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email,created_at)
     select id, id::text || '@example.test', '2000-01-01T00:00:00Z'::timestamptz + n * interval '1 second'
     from unnest($1::uuid[]) with ordinality as fixture(id, n)`, older); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `insert into public.profiles(id,email,created_at) values($1,$2,'2001-01-01T00:00:00Z')`, recent, recent+"@example.test"); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users(id,email,created_at) values($1,$2,'2001-01-01T00:00:00Z')`, recent, recent+"@example.test"); err != nil {
 		t.Fatal(err)
 	}
 	wrapped := &auditProvisionWriteFailure{Repository: repo, blocked: blocked}
@@ -187,7 +192,7 @@ func TestAIApplyReportsUnavailableCreditBalance(t *testing.T) {
 	owner := uuid.NewString()
 	email := owner + "@example.test"
 	cleanApplyFixtureProfiles(t, db.Pool(), owner)
-	if _, err := db.Pool().Exec(ctx, `insert into public.profiles(id,email) values($1,$2)`, owner, email); err != nil {
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users(id,email) values($1,$2)`, owner, email); err != nil {
 		t.Fatal(err)
 	}
 	repo := NewRepository(db)

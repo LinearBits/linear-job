@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 const emailApplyReviewPageLimit = 50

@@ -110,17 +110,19 @@ func TestRetentionRulesAreBoundedByTheCutoff(t *testing.T) {
 
 func TestLegacyArchiveStaysInTheJobsSchema(t *testing.T) {
 	legacy := Plan().Legacy
-	if !jobsTable.MatchString(legacy.SchemaProbe) {
+	const legacySchema = "linear_job"
+	legacyJobsTable := regexp.MustCompile(`^linear_job\.[a-z_][a-z0-9_]*$`)
+	if !legacyJobsTable.MatchString(legacy.SchemaProbe) {
 		t.Fatalf("schema probe %q", legacy.SchemaProbe)
 	}
 	for _, q := range legacy.ExportQueries {
-		if q.Key == "" || !strings.Contains(q.SQL, "$1") || !strings.Contains(q.SQL, jobcontract.JobsSchema+".") {
-			t.Errorf("legacy export %s must read %s for the profile", q.Key, jobcontract.JobsSchema)
+		if q.Key == "" || !strings.Contains(q.SQL, "$1") || !strings.Contains(q.SQL, legacySchema+".") {
+			t.Errorf("legacy export %s must read %s for the profile", q.Key, legacySchema)
 		}
 	}
 	for _, stmt := range legacy.ErasureStatements {
-		if !strings.Contains(stmt, "$1") || !strings.Contains(stmt, jobcontract.JobsSchema+".") {
-			t.Errorf("legacy erasure %q must be scoped to the profile in %s", stmt, jobcontract.JobsSchema)
+		if !strings.Contains(stmt, "$1") || !strings.Contains(stmt, legacySchema+".") {
+			t.Errorf("legacy erasure %q must be scoped to the profile in %s", stmt, legacySchema)
 		}
 	}
 }
@@ -138,7 +140,7 @@ func erasureRule(t *testing.T, table, column string) jobcontract.ErasureRule {
 }
 
 func TestCandidateSubmissionsAreScrubbedNotRetained(t *testing.T) {
-	r := erasureRule(t, "linear_job.employer_application_submissions", "candidate_profile_id")
+	r := erasureRule(t, "jobs.employer_application_submissions", "candidate_profile_id")
 	if r.Action != jobcontract.ErasureScrub {
 		t.Fatalf("action = %s, want scrub", r.Action)
 	}
@@ -158,10 +160,10 @@ func TestCandidateSubmissionsAreScrubbedNotRetained(t *testing.T) {
 }
 
 func TestMembershipErasureHandsSoleOwnershipOn(t *testing.T) {
-	r := erasureRule(t, "linear_job.employer_memberships", "profile_id")
+	r := erasureRule(t, "jobs.employer_memberships", "profile_id")
 	sql := r.SQL
 	promote := strings.Index(sql, "set role = 'owner'")
-	del := strings.Index(sql, "delete from linear_job.employer_memberships where profile_id = $1")
+	del := strings.Index(sql, "delete from jobs.employer_memberships where profile_id = $1")
 	if promote < 0 || del < 0 || promote > del {
 		t.Fatal("membership erasure must promote a successor before deleting the memberships")
 	}
@@ -189,7 +191,7 @@ func TestMembershipErasureLocksOrganisationsFirst(t *testing.T) {
 	if rules[lock].Action != jobcontract.ErasureDelete || rules[succession].Action != rules[lock].Action {
 		t.Fatal("both steps must classify membership erasure as deletion")
 	}
-	for _, want := range []string{"from linear_job.employer_organizations o", "order by o.id", "for update of o"} {
+	for _, want := range []string{"from jobs.employer_organizations o", "order by o.id", "for update of o"} {
 		if !strings.Contains(lockMemberOrganizationsSQL, want) {
 			t.Errorf("organisation lock is missing %q", want)
 		}
@@ -210,7 +212,7 @@ func TestErasureClosesPostingsOfAnOrganisationLeftWithoutMembers(t *testing.T) {
 			t.Errorf("abandoned-organisation closure is missing %q", want)
 		}
 	}
-	if strings.Index(sql, "closed as (") > strings.Index(sql, "delete from linear_job.employer_memberships") {
+	if strings.Index(sql, "closed as (") > strings.Index(sql, "delete from jobs.employer_memberships") {
 		t.Error("postings must be closed before the memberships are deleted")
 	}
 }
@@ -224,7 +226,7 @@ func setsColumn(sql, column string) bool {
 }
 
 func TestApplicantProfileScrubClearsTheInboxAndEveryPersonalColumn(t *testing.T) {
-	r := erasureRule(t, "linear_job.jobtrace_applicant_profile", "profile_id")
+	r := erasureRule(t, "jobs.jobtrace_applicant_profile", "profile_id")
 	if r.Action != jobcontract.ErasureScrub || !strings.Contains(r.SQL, "where profile_id = $1") {
 		t.Fatalf("applicant profile rule = %s, %q", r.Action, r.SQL)
 	}
@@ -244,12 +246,12 @@ func TestApplicantProfileScrubClearsTheInboxAndEveryPersonalColumn(t *testing.T)
 // new column cannot slip past erasure. Reads the host's migrations beside
 // this checkout, as the architecture tests do.
 func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
-	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits", "backend", "db", "migrations", "*.sql"))
+	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits", "backend", "db", "migrations", "*", "*.sql"))
 	if len(migrations) == 0 {
 		t.Skip("linear-bits checkout not beside this repository")
 	}
-	create := regexp.MustCompile(`(?is)create table linear_job\.jobtrace_applicant_profile \((.*?)\n\);`)
-	addColumn := regexp.MustCompile(`(?i)alter table (?:only )?linear_job\.jobtrace_applicant_profile\s+add column (?:if not exists )?([a-z_][a-z0-9_]*)`)
+	create := regexp.MustCompile(`(?is)create table jobs\.jobtrace_applicant_profile \((.*?)\n\);`)
+	addColumn := regexp.MustCompile(`(?i)alter table (?:only )?jobs\.jobtrace_applicant_profile\s+add column (?:if not exists )?([a-z_][a-z0-9_]*)`)
 	columns := map[string]bool{}
 	for _, file := range migrations {
 		body, err := os.ReadFile(file)
@@ -270,7 +272,7 @@ func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
 	if !columns["apply_inbox_local_part"] || !columns["extra"] {
 		t.Fatalf("read columns %v, want the applicant profile table", columns)
 	}
-	scrub := erasureRule(t, "linear_job.jobtrace_applicant_profile", "profile_id").SQL
+	scrub := erasureRule(t, "jobs.jobtrace_applicant_profile", "profile_id").SQL
 	for column := range columns {
 		if !applicantProfileKept[column] && !setsColumn(scrub, column) {
 			t.Errorf("erasure leaves jobtrace_applicant_profile.%s in place", column)
@@ -282,8 +284,8 @@ func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
 // the vault scrub and the alias registry belong to the candidate's own list.
 func TestSeekerRulesScrubTheVaultAndDeleteTheAliases(t *testing.T) {
 	want := map[string]jobcontract.ErasureAction{
-		"linear_job.jobtrace_applicant_profile":   jobcontract.ErasureScrub,
-		"linear_job.jobtrace_apply_inbox_aliases": jobcontract.ErasureDelete,
+		"jobs.jobtrace_applicant_profile":   jobcontract.ErasureScrub,
+		"jobs.jobtrace_apply_inbox_aliases": jobcontract.ErasureDelete,
 	}
 	for _, r := range seekerErasureRules {
 		if action, ok := want[r.Table]; ok && action == r.Action {

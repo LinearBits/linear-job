@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// dbProfileLookup reads public.profiles from the test database, matching the
+// dbProfileLookup reads identity.users from the test database, matching the
 // host adapter's ProfileSummaryByID projection.
 type dbProfileLookup struct {
 	pool *pgxpool.Pool
@@ -27,7 +27,7 @@ func (l dbProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*jo
 	err := l.pool.QueryRow(ctx, `
 		select id::text, coalesce(display_name, ''), coalesce(avatar_seed, ''),
 		       email, email_verified_at, is_anonymous, coalesce(account_status, 'active'), created_at
-		from public.profiles where id = $1::uuid`, id).Scan(
+		from identity.users where id = $1::uuid`, id).Scan(
 		&p.ID, &p.DisplayName, &p.AvatarSeed, &email, &verifiedAt, &p.IsAnonymous, &p.AccountStatus, &createdAt,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {

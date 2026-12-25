@@ -10,7 +10,7 @@ import (
 )
 
 // The enum mirrors the vocabulary documented on
-// linear_job.jobtrace_email_messages.label (migration 050). That column is free
+// jobs.jobtrace_email_messages.label (migration 050). That column is free
 // text so the list can grow without a migration, but a value outside this set
 // would not match the label index's callers, so keep the two in sync.
 var emailClassificationSchema = map[string]any{

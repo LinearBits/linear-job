@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -16,24 +17,25 @@ func TestLatestApplicationMailReadsOnlyTheNewestMessageIntegration(t *testing.T)
 	pool := db.Pool()
 	const profileID = "e8d00000-0000-4000-8000-0000000000a1"
 	cleanup := func() {
-		_, _ = pool.Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+		_ = jobdb.CleanProfileJobsData(context.Background(), pool, profileID)
+		_, _ = pool.Exec(context.Background(), `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
-	if _, err := pool.Exec(ctx, `insert into public.profiles (id, email) values ($1::uuid, 'latest-mail@example.test')`, profileID); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, email) values ($1::uuid, 'latest-mail@example.test')`, profileID); err != nil {
 		t.Fatal(err)
 	}
 	var appID, threadID string
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_applications (profile_id, status, job_title, job_company)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 		values ($1::uuid, 'applied', 'Platform Engineer', 'Globex') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
-	if err := pool.QueryRow(ctx, `insert into linear_job.jobtrace_email_threads (profile_id, application_id, subject, counterpart)
+	if err := pool.QueryRow(ctx, `insert into jobs.jobtrace_email_threads (profile_id, application_id, subject, counterpart)
 		values ($1::uuid, $2::uuid, 'Interview', 'hr@globex.test') returning id::text`, profileID, appID).Scan(&threadID); err != nil {
 		t.Fatal(err)
 	}
 	long := "Thanks   for\n\n applying. " + strings.Repeat("We will be in touch soon. ", 400)
-	if _, err := pool.Exec(ctx, `insert into linear_job.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text, received_at) values
+	if _, err := pool.Exec(ctx, `insert into jobs.jobtrace_email_messages (thread_id, profile_id, direction, from_address, to_addresses, subject, body_text, received_at) values
 		($1::uuid, $2::uuid, 'outbound', 'me@careers.test', '{hr@globex.test}', 'Following up', 'Older note', now() - interval '2 days'),
 		($1::uuid, $2::uuid, 'inbound', 'hr@globex.test', '{me@careers.test}', 'Re: Following up', $3, now() - interval '1 hour')`,
 		threadID, profileID, long); err != nil {

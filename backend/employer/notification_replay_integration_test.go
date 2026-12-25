@@ -11,12 +11,12 @@ func TestNotificationReplayStartsAtTheNewestPage(t *testing.T) {
 		t.Fatalf("an empty history starts at %d, %d (%v), want 0, 0", candidate, employer, err)
 	}
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.jobtrace_notifications(profile_id,kind,title) select $1::uuid,'system','candidate '||n from generate_series(1,$2::int) n`,
+insert into jobs.jobtrace_notifications(profile_id,kind,title) select $1::uuid,'system','candidate '||n from generate_series(1,$2::int) n`,
 		integrationOwnerID, notificationPageSize+extra); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
-insert into linear_job.employer_notifications(profile_id,organization_id,kind,title) select $1::uuid,$2::uuid,'system','employer '||n from generate_series(1,$3::int) n`,
+insert into jobs.employer_notifications(profile_id,organization_id,kind,title) select $1::uuid,$2::uuid,'system','employer '||n from generate_series(1,$3::int) n`,
 		integrationOwnerID, organization.ID, notificationPageSize); err != nil {
 		t.Fatal(err)
 	}

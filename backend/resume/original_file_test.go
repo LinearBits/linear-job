@@ -78,7 +78,7 @@ func (s *fakeFileStore) keys() []string {
 	return out
 }
 
-// originalFileFakeStore adds the public.user_files index to the ingestion fake.
+// originalFileFakeStore adds the identity.user_files index to the ingestion fake.
 type originalFileFakeStore struct {
 	*ingestionFakeStore
 	fmu       sync.Mutex

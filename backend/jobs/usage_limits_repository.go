@@ -12,7 +12,7 @@ func (r *Repository) ReleaseUsage(ctx context.Context, profileID string, id int6
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Pool().Exec(ctx, `delete from linear_job.jobtrace_usage_events where id = $2 and profile_id = $1`, pid, id)
+	_, err = r.db.Pool().Exec(ctx, `delete from jobs.jobtrace_usage_events where id = $2 and profile_id = $1`, pid, id)
 	return err
 }
 
@@ -31,7 +31,7 @@ func (r *Repository) TakeUsage(ctx context.Context, profileID, kind string, limi
 	}
 	var used int
 	if err := tx.QueryRow(ctx, `
-select count(*) from linear_job.jobtrace_usage_events
+select count(*) from jobs.jobtrace_usage_events
  where profile_id = $1 and kind = $2 and created_at >= $3`, pid, kind, since).Scan(&used); err != nil {
 		return 0, false, err
 	}
@@ -39,7 +39,7 @@ select count(*) from linear_job.jobtrace_usage_events
 		return 0, false, nil
 	}
 	var id int64
-	if err := tx.QueryRow(ctx, `insert into linear_job.jobtrace_usage_events (profile_id, kind) values ($1, $2) returning id`, pid, kind).Scan(&id); err != nil {
+	if err := tx.QueryRow(ctx, `insert into jobs.jobtrace_usage_events (profile_id, kind) values ($1, $2) returning id`, pid, kind).Scan(&id); err != nil {
 		return 0, false, err
 	}
 	return id, true, tx.Commit(ctx)

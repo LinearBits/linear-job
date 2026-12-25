@@ -52,15 +52,15 @@ func (s dailyJobsSession) catalogJob(t *testing.T, title string) string {
 	id := uuid.NewString()
 	pool := s.repo.db.Pool()
 	if _, err := pool.Exec(ctx, `
-		insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token)
+		insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token)
 		values ($1::uuid, 'Acme', 'daily-' || $1, 'manual', '')`, id); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(ctx, `delete from linear_job.jobtrace_companies where id = $1::uuid`, id)
+		_, _ = pool.Exec(ctx, `delete from jobs.jobtrace_companies where id = $1::uuid`, id)
 	})
 	if _, err := pool.Exec(ctx, `
-		insert into linear_job.jobtrace_jobs (id, company_id, external_id, title)
+		insert into jobs.jobtrace_jobs (id, company_id, external_id, title)
 		values ($1::uuid, $1::uuid, 'daily', $2)`, id, title); err != nil {
 		t.Fatal(err)
 	}
@@ -69,7 +69,7 @@ func (s dailyJobsSession) catalogJob(t *testing.T, title string) string {
 
 func (s dailyJobsSession) backdate(t *testing.T, applicationID string) {
 	t.Helper()
-	if _, err := s.repo.db.Pool().Exec(context.Background(), `update linear_job.jobtrace_applications set created_at = now() - interval '3 days' where id = $1::uuid`, applicationID); err != nil {
+	if _, err := s.repo.db.Pool().Exec(context.Background(), `update jobs.jobtrace_applications set created_at = now() - interval '3 days' where id = $1::uuid`, applicationID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -191,7 +191,7 @@ func TestApplicationForJobFollowsMergedPostingsPostgres(t *testing.T) {
 	s := newDailyJobsSession(t, 5)
 	ctx := context.Background()
 	canonical, duplicate := s.catalogJob(t, "Merged engineer"), s.catalogJob(t, "Merged engineer copy")
-	if _, err := s.repo.db.Pool().Exec(ctx, `update linear_job.jobtrace_jobs set canonical_job_id = $2::uuid where id = $1::uuid`, duplicate, canonical); err != nil {
+	if _, err := s.repo.db.Pool().Exec(ctx, `update jobs.jobtrace_jobs set canonical_job_id = $2::uuid where id = $1::uuid`, duplicate, canonical); err != nil {
 		t.Fatal(err)
 	}
 	if code, body := syncTestCall(t, s.h, http.MethodPost, "/api/jobs/applications", "", map[string]any{"jobId": canonical, "status": "saved"}); code >= 300 {

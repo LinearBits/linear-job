@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 func TestReplyRecipientPrefersAPersonOutsideTheApplyDomain(t *testing.T) {

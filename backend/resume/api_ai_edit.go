@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/internal/jobai"
 )
 
 // decodeOptionalAIBody reads an AI request's options. An empty body keeps

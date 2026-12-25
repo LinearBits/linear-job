@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -35,12 +36,13 @@ func TestRetrackingPreservesConcurrentPipelineAdvancement(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec(`insert into public.profiles(id) values ($1)`, owner)
-	exec(`insert into linear_job.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1::uuid,'Tracking Test',$1::text,'manual','')`, company)
+	exec(`insert into identity.users(id) values ($1)`, owner)
+	exec(`insert into jobs.jobtrace_companies(id,name,slug,ats_provider,board_token) values ($1::uuid,'Tracking Test',$1::text,'manual','')`, company)
 	defer func() {
-		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id=$1`, owner)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_jobs where company_id=$1`, company)
-		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_companies where id=$1`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id=$1`, owner)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_jobs where company_id=$1`, company)
+		_, _ = db.Pool().Exec(ctx, `delete from jobs.jobtrace_companies where id=$1`, company)
 	}()
 	for _, tc := range []struct{ concurrent, requested, want string }{
 		{"offer", "applied", "offer"},
@@ -50,7 +52,7 @@ func TestRetrackingPreservesConcurrentPipelineAdvancement(t *testing.T) {
 	} {
 		t.Run(tc.concurrent+"_"+tc.requested, func(t *testing.T) {
 			jobID := uuid.NewString()
-			exec(`insert into linear_job.jobtrace_jobs(id,company_id,external_id,title) values ($1::uuid,$2::uuid,$1::text,'Engineer')`, jobID, company)
+			exec(`insert into jobs.jobtrace_jobs(id,company_id,external_id,title) values ($1::uuid,$2::uuid,$1::text,'Engineer')`, jobID, company)
 			repo := NewRepository(db)
 			original, _, err := repo.CreateApplication(ctx, owner, jobID, "saved", "Engineer", "Tracking Test")
 			if err != nil {

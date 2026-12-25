@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestOperatorConsoleRepairsTheJobsCatalogAndMail(t *testing.T) {
@@ -23,20 +24,21 @@ func TestOperatorConsoleRepairsTheJobsCatalogAndMail(t *testing.T) {
 	)
 	cleanup := func() {
 		bg := context.Background()
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.notification_email_outbox where profile_id = $1::uuid`, profileID)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, company)
-		_, _ = db.Pool().Exec(bg, `delete from linear_job.jobtrace_companies where id = $1::uuid`, company)
-		_, _ = db.Pool().Exec(bg, `delete from public.profiles where id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.notification_email_outbox where profile_id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_jobs where company_id = $1::uuid`, company)
+		_, _ = db.Pool().Exec(bg, `delete from jobs.jobtrace_companies where id = $1::uuid`, company)
+		_ = jobdb.CleanProfileJobsData(context.Background(), db.Pool(), profileID)
+		_, _ = db.Pool().Exec(bg, `delete from identity.users where id = $1::uuid`, profileID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, sql := range []string{
-		`insert into public.profiles (id) values ('` + profileID + `')`,
-		`insert into linear_job.jobtrace_companies (id, name, slug, ats_provider, board_token) values ('` + company + `', 'Ops Co', 'ops-co-test', 'manual', '')`,
-		`insert into linear_job.jobtrace_jobs (id, company_id, external_id, title, hidden, moderation_reason, role_category) values
+		`insert into identity.users (id) values ('` + profileID + `')`,
+		`insert into jobs.jobtrace_companies (id, name, slug, ats_provider, board_token) values ('` + company + `', 'Ops Co', 'ops-co-test', 'manual', '')`,
+		`insert into jobs.jobtrace_jobs (id, company_id, external_id, title, hidden, moderation_reason, role_category) values
   ('` + nurse + `', '` + company + `', 'rn', 'Clinical Informatics Nurse', true, 'not_it_role', 'other'),
   ('` + backend + `', '` + company + `', 'be', 'Backend Engineer', false, null, 'backend')`,
-		`insert into linear_job.notification_email_outbox (profile_id, workspace, event, dedupe_key, to_address, subject, body_text, cadence, attempts, dead_lettered_at, last_error)
+		`insert into jobs.notification_email_outbox (profile_id, workspace, event, dedupe_key, to_address, subject, body_text, cadence, attempts, dead_lettered_at, last_error)
 values ('` + profileID + `', 'candidate', 'interview', 'ops-test-1', 'a@example.com', 'Reminder', 'Body', 'immediate', 12, now(), 'smtp 550')`,
 	} {
 		if _, err := db.Pool().Exec(ctx, sql); err != nil {
@@ -62,7 +64,7 @@ values ('` + profileID + `', 'candidate', 'interview', 'ops-test-1', 'a@example.
 	}
 	var attempts int
 	var deadLettered bool
-	if err := db.Pool().QueryRow(ctx, `select attempts, dead_lettered_at is not null from linear_job.notification_email_outbox where id = $1`, id).Scan(&attempts, &deadLettered); err != nil || attempts != 0 || deadLettered {
+	if err := db.Pool().QueryRow(ctx, `select attempts, dead_lettered_at is not null from jobs.notification_email_outbox where id = $1`, id).Scan(&attempts, &deadLettered); err != nil || attempts != 0 || deadLettered {
 		t.Fatalf("after retry attempts=%d dead=%v err=%v", attempts, deadLettered, err)
 	}
 	for _, kind := range []string{outboxForward, outboxEmailApply} {

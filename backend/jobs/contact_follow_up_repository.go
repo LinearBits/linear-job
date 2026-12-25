@@ -15,7 +15,7 @@ func (r *Repository) UpdateContactFollowUp(ctx context.Context, in ContactTouchI
 	defer tx.Rollback(ctx)
 	outreach := in.Channel != ""
 	tag, err := tx.Exec(ctx, `
-update linear_job.jobtrace_contacts
+update jobs.jobtrace_contacts
    set next_follow_up_at = $3,
        lead_status = case when $4::bool and lead_status in ('new','cold') then 'reached_out' else lead_status end,
        updated_at = now()
@@ -27,7 +27,7 @@ update linear_job.jobtrace_contacts
 		return errContactMissing
 	}
 	if _, err := tx.Exec(ctx, `
-update linear_job.jobtrace_contact_touches
+update jobs.jobtrace_contact_touches
    set follow_up_at = null
  where profile_id = $1::uuid and contact_id = $2::uuid and follow_up_at <= $3`, in.ProfileID, in.ContactID, horizon); err != nil {
 		return err

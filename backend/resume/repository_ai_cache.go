@@ -34,7 +34,7 @@ func (r *Repository) ListRecentCustomizeAICache(
 	rows, err := r.db.Pool().Query(ctx, `
 		/* resume-ai-cache-list-customize */
 		select cache_key, operation, provider, model, response
-		from linear_job.resume_ai_cache
+		from jobs.resume_ai_cache
 		where resume_id = $1
 		  and owner_profile_id = $2
 		  and operation = 'customize'

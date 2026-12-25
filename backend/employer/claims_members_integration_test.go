@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -27,7 +27,7 @@ import (
 const employerProfileSummarySelect = `
 	select id::text, coalesce(display_name, ''), coalesce(avatar_seed, ''),
 	       email, email_verified_at, is_anonymous, coalesce(account_status, 'active'), created_at
-	from public.profiles`
+	from identity.users`
 
 type employerDBProfileLookup struct {
 	db *database.DB
@@ -137,7 +137,7 @@ func (l employerDBProfileLookup) ListProfileIDsMatchingNameOrEmail(ctx context.C
 		limit = 500
 	}
 	rows, err := l.db.Pool().Query(ctx, `
-		select id::text from public.profiles
+		select id::text from identity.users
 		where strpos(lower(coalesce(display_name, '')), $1) > 0
 		   or strpos(lower(coalesce(email, '')), $1) > 0
 		limit $2`, q, limit)
@@ -183,26 +183,27 @@ func employerIntegrationRepo(t *testing.T) (context.Context, *pgxpool.Pool, *Rep
 	}
 	cleanup := func() {
 		for _, statement := range []string{
-			`delete from linear_job.employer_application_submissions s
-			 using linear_job.employer_organizations o
+			`delete from jobs.employer_application_submissions s
+			 using jobs.employer_organizations o
 			 where s.organization_id=o.id and o.created_by_profile_id=$1::uuid`,
-			`delete from linear_job.jobtrace_companies c
-			 using linear_job.employer_organizations o
+			`delete from jobs.jobtrace_companies c
+			 using jobs.employer_organizations o
 			 where c.board_token='employer:' || o.id::text and o.created_by_profile_id=$1::uuid`,
-			`delete from linear_job.employer_organizations where created_by_profile_id=$1::uuid`,
+			`delete from jobs.employer_organizations where created_by_profile_id=$1::uuid`,
 		} {
 			for _, creator := range []string{integrationOwnerID, integrationCandidateID} {
 				_, _ = pool.Exec(ctx, statement, creator)
 			}
 		}
-		_, _ = pool.Exec(ctx, `delete from public.profiles where id in ($1::uuid, $2::uuid, $3::uuid)`,
+		_ = database.CleanProfileJobsData(context.Background(), pool, integrationOwnerID, integrationCandidateID, integrationOtherID)
+		_, _ = pool.Exec(ctx, `delete from identity.users where id in ($1::uuid, $2::uuid, $3::uuid)`,
 			integrationOwnerID, integrationCandidateID, integrationOtherID)
 	}
 	cleanup()
 	t.Cleanup(cleanup)
 	for _, id := range []string{integrationOwnerID, integrationCandidateID, integrationOtherID} {
 		if _, err := pool.Exec(ctx, `
-			insert into public.profiles (id, email, display_name, is_anonymous, email_verified_at)
+			insert into identity.users (id, email, display_name, is_anonymous, email_verified_at)
 			values ($1::uuid, $1::text || '@example.test', 'Hiring Integration', false, now())`, id); err != nil {
 			t.Fatal(err)
 		}
@@ -227,13 +228,13 @@ func TestDerivedSlugConflictIsRecognized(t *testing.T) {
 func TestClaimRefusesTheVerifiedDomainWithoutDeadlocking(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
 	if _, err := pool.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set verification_status='verified', verification_method='dns', claimed_domain='robotics-441.test'
 		where id=$1::uuid`, org.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
-		insert into linear_job.employer_job_postings(
+		insert into jobs.employer_job_postings(
 		  organization_id, created_by_profile_id, title, location, description, status, published_at
 		) values ($1::uuid, $2::uuid, 'Platform Engineer', 'Remote', 'Own the platform.', 'published', now())`,
 		org.ID, integrationOwnerID); err != nil {
@@ -248,7 +249,7 @@ func TestClaimRefusesTheVerifiedDomainWithoutDeadlocking(t *testing.T) {
 		t.Fatalf("manual review of the verified domain: err=%v, want ErrAlreadyVerified", err)
 	}
 	var status string
-	if err := pool.QueryRow(ctx, `select verification_status from linear_job.employer_organizations where id=$1::uuid`,
+	if err := pool.QueryRow(ctx, `select verification_status from jobs.employer_organizations where id=$1::uuid`,
 		org.ID).Scan(&status); err != nil || status != "verified" {
 		t.Fatalf("a refused claim changed the company: status=%q err=%v", status, err)
 	}
@@ -280,13 +281,13 @@ func TestClaimRefusesTheVerifiedDomainWithoutDeadlocking(t *testing.T) {
 			}
 			defer tx.Rollback(ctx)
 			if _, err := tx.Exec(ctx, `
-				select id from linear_job.employer_job_postings
+				select id from jobs.employer_job_postings
 				where organization_id=$1::uuid for update`, org.ID); err != nil {
 				errs <- err
 				return
 			}
 			if _, err := tx.Exec(ctx, `
-				update linear_job.employer_organizations set updated_at=now()
+				update jobs.employer_organizations set updated_at=now()
 				where id=$1::uuid`, org.ID); err != nil {
 				errs <- err
 				return
@@ -330,7 +331,7 @@ func TestInviteRefreshesAPendingInvitation(t *testing.T) {
 // declined invitation is gone.
 func TestInvitationWaitsForTheInviteeToAccept(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
-	if _, err := pool.Exec(ctx, `update public.profiles set email_verified_at=null where id=$1::uuid`, integrationCandidateID); err != nil {
+	if _, err := pool.Exec(ctx, `update identity.users set email_verified_at=null where id=$1::uuid`, integrationCandidateID); err != nil {
 		t.Fatal(err)
 	}
 	invited, err := repo.AddMember(ctx, org.ID, integrationOwnerID, "", integrationCandidateID+"@example.test", RoleAdmin)
@@ -349,7 +350,7 @@ func TestInvitationWaitsForTheInviteeToAccept(t *testing.T) {
 	if _, err := repo.RespondToInvitation(ctx, integrationCandidateID, invited.ID, true); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unconfirmed account accepts: err=%v, want not found", err)
 	}
-	if _, err := pool.Exec(ctx, `update public.profiles set email_verified_at=now() where id=$1::uuid`, integrationCandidateID); err != nil {
+	if _, err := pool.Exec(ctx, `update identity.users set email_verified_at=now() where id=$1::uuid`, integrationCandidateID); err != nil {
 		t.Fatal(err)
 	}
 	pending, err := repo.ListInvitations(ctx, integrationCandidateID)
@@ -379,7 +380,7 @@ func TestInvitationWaitsForTheInviteeToAccept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `
-		update public.profiles set email='decline-441@example.test', email_verified_at=now()
+		update identity.users set email='decline-441@example.test', email_verified_at=now()
 		where id=$1::uuid`, integrationOtherID); err != nil {
 		t.Fatal(err)
 	}
@@ -413,14 +414,14 @@ func TestSchedulingKeepsAnOfferStageCandidateAtOffer(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
 	var postingID, submissionID string
 	if err := pool.QueryRow(ctx, `
-		insert into linear_job.employer_job_postings(
+		insert into jobs.employer_job_postings(
 		  organization_id, created_by_profile_id, title, location, description, status
 		) values ($1::uuid, $2::uuid, 'Data Engineer', 'Remote', 'Pipelines.', 'draft')
 		returning id::text`, org.ID, integrationOwnerID).Scan(&postingID); err != nil {
 		t.Fatal(err)
 	}
 	if err := pool.QueryRow(ctx, `
-		insert into linear_job.employer_application_submissions(
+		insert into jobs.employer_application_submissions(
 		  organization_id, posting_id, candidate_profile_id, consent_version, consented_at, stage
 		) values ($1::uuid, $2::uuid, $3::uuid, 'first-party-v1', now(), 'offer')
 		returning id::text`, org.ID, postingID, integrationCandidateID).Scan(&submissionID); err != nil {
@@ -436,8 +437,8 @@ func TestSchedulingKeepsAnOfferStageCandidateAtOffer(t *testing.T) {
 	var toStage *string
 	if err := pool.QueryRow(ctx, `
 		select s.stage, e.to_stage
-		from linear_job.employer_application_submissions s
-		join linear_job.employer_applicant_events e on e.submission_id=s.id and e.kind='interview_scheduled'
+		from jobs.employer_application_submissions s
+		join jobs.employer_applicant_events e on e.submission_id=s.id and e.kind='interview_scheduled'
 		where s.id=$1::uuid`, submissionID).Scan(&stage, &toStage); err != nil {
 		t.Fatal(err)
 	}
@@ -498,7 +499,7 @@ func TestAdminCannotRewriteAnOwnerInvitation(t *testing.T) {
 	}
 	var role string
 	if err := pool.QueryRow(ctx, `
-		select role from linear_job.employer_memberships
+		select role from jobs.employer_memberships
 		where organization_id=$1::uuid and invite_email='next-owner-441@example.test'`, org.ID).Scan(&role); err != nil || role != RoleOwner {
 		t.Fatalf("owner invitation after the refused re-invite: role=%q err=%v", role, err)
 	}
@@ -520,8 +521,8 @@ func catalogJobHidden(t *testing.T, ctx context.Context, pool *pgxpool.Pool, pos
 	var hidden bool
 	if err := pool.QueryRow(ctx, `
 		select j.hidden
-		from linear_job.employer_job_postings p
-		join linear_job.jobtrace_jobs j on j.id=p.catalog_job_id
+		from jobs.employer_job_postings p
+		join jobs.jobtrace_jobs j on j.id=p.catalog_job_id
 		where p.id=$1::uuid`, postingID).Scan(&hidden); err != nil {
 		t.Fatal(err)
 	}
@@ -533,7 +534,7 @@ func catalogJobHidden(t *testing.T, ctx context.Context, pool *pgxpool.Pool, pos
 func TestClaimHidesARolePublishedWhileItWaited(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
 	if _, err := pool.Exec(ctx, `
-		update linear_job.employer_organizations
+		update jobs.employer_organizations
 		set verification_status='verified', verification_method='dns', claimed_domain='robotics-441.test'
 		where id=$1::uuid`, org.ID); err != nil {
 		t.Fatal(err)
@@ -555,7 +556,7 @@ func TestClaimHidesARolePublishedWhileItWaited(t *testing.T) {
 	}
 	defer publish.Rollback(ctx)
 	if _, err := publish.Exec(ctx, `
-		select id from linear_job.employer_organizations where id=$1::uuid for update`, org.ID); err != nil {
+		select id from jobs.employer_organizations where id=$1::uuid for update`, org.ID); err != nil {
 		t.Fatal(err)
 	}
 	claimed := make(chan error, 1)
@@ -582,7 +583,7 @@ func TestClaimHidesARolePublishedWhileItWaited(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 	if _, err := publish.Exec(ctx, `
-		update linear_job.employer_job_postings
+		update jobs.employer_job_postings
 		set status='published', published_at=now(), version=version+1
 		where id=$1::uuid`, posting.ID); err != nil {
 		t.Fatal(err)

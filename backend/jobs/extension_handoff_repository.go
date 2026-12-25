@@ -14,9 +14,9 @@ import (
 // what the client last saw.
 func (r *Repository) RecordExtensionApplicationWrite(ctx context.Context, profileID, applicationID, tokenID string) error {
 	_, err := r.db.Pool().Exec(ctx, `
-		update linear_job.jobtrace_applications a
+		update jobs.jobtrace_applications a
 		set last_extension_token_id = t.id
-		from linear_job.jobtrace_extension_tokens t
+		from jobs.jobtrace_extension_tokens t
 		where a.id = $1::uuid and a.profile_id = $2::uuid and t.id = $3::uuid and t.profile_id = a.profile_id
 		  and a.last_extension_token_id is distinct from t.id
 	`, applicationID, profileID, tokenID)
@@ -25,11 +25,11 @@ func (r *Repository) RecordExtensionApplicationWrite(ctx context.Context, profil
 
 func (r *Repository) InsertExtensionApplicationEvent(ctx context.Context, applicationID, profileID, tokenID, kind, fromStatus, toStatus, note string) error {
 	_, err := r.db.Pool().Exec(ctx, `
-		insert into linear_job.jobtrace_application_events
+		insert into jobs.jobtrace_application_events
 			(application_id, profile_id, kind, from_status, to_status, note, extension_token_id)
 		select a.id, a.profile_id, $4, $5, $6, $7, t.id
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_extension_tokens t on t.id = $3::uuid and t.profile_id = a.profile_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_extension_tokens t on t.id = $3::uuid and t.profile_id = a.profile_id
 		where a.id = $1::uuid and a.profile_id = $2::uuid
 	`, applicationID, profileID, tokenID, kind, fromStatus, toStatus, note)
 	return err
@@ -58,8 +58,8 @@ func (r *Repository) attachExtensionCapture(ctx context.Context, pid pgtype.UUID
 	err := r.db.Pool().QueryRow(ctx, `
 		select a.id::text, a.source_url, a.canonical_url, a.ats_provider, a.ats_tenant, a.external_job_id,
 			a.detection_payload, coalesce(j.apply_url, '')
-		from linear_job.jobtrace_applications a
-		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		from jobs.jobtrace_applications a
+		left join jobs.jobtrace_jobs j on j.id = a.job_id
 		where a.id = $1::uuid and a.profile_id = $2
 	`, input.ApplicationID, pid).Scan(&existing.ApplicationID, &existing.SourceURL, &existing.CanonicalURL,
 		&existing.ATSProvider, &existing.ATSTenant, &existing.ExternalJobID, &existing.Detection, &applyURL)

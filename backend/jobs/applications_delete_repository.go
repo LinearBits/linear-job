@@ -27,10 +27,10 @@ func (r *Repository) UndoExtensionCapture(ctx context.Context, id, profileID str
 				and a.next_follow_up_at is null and a.snoozed_until is null and a.next_action = ''
 				and a.priority = 'medium' and cardinality(a.tags) = 0
 				and exists (
-					select 1 from linear_job.jobtrace_application_events e
+					select 1 from jobs.jobtrace_application_events e
 					where e.application_id = a.id and e.extension_token_id is not null and e.from_status = ''
 				)
-			from linear_job.jobtrace_applications a
+			from jobs.jobtrace_applications a
 			where a.id = $1 and a.profile_id = $2
 		`, uid, pid, window.Seconds()).Scan(&untouched)
 		if err == nil && !untouched {
@@ -56,15 +56,15 @@ func (r *Repository) deleteApplicationIf(ctx context.Context, id, profileID stri
 	defer func() { _ = tx.Rollback(ctx) }()
 	// Avoid waiting on delivery locks while holding another delivery row.
 	for _, query := range []string{
-		`select id from linear_job.jobtrace_ai_apply_runs where application_id=$1 and profile_id=$2 for update nowait`,
-		`select id from linear_job.jobtrace_email_apply_operations where application_id=$1 and profile_id=$2 for update nowait`,
+		`select id from jobs.jobtrace_ai_apply_runs where application_id=$1 and profile_id=$2 for update nowait`,
+		`select id from jobs.jobtrace_email_apply_operations where application_id=$1 and profile_id=$2 for update nowait`,
 	} {
 		if _, err := tx.Exec(ctx, query, uid, pid); err != nil {
 			return false, applicationDeleteError(err)
 		}
 	}
 	var found string
-	if err := tx.QueryRow(ctx, `select id::text from linear_job.jobtrace_applications where id=$1 and profile_id=$2 for update nowait`, uid, pid).Scan(&found); err != nil {
+	if err := tx.QueryRow(ctx, `select id::text from jobs.jobtrace_applications where id=$1 and profile_id=$2 for update nowait`, uid, pid).Scan(&found); err != nil {
 		if database.IsNoRows(err) {
 			return false, nil
 		}
@@ -72,8 +72,8 @@ func (r *Repository) deleteApplicationIf(ctx context.Context, id, profileID stri
 	}
 	var active bool
 	if err := tx.QueryRow(ctx, `select
-		exists(select 1 from linear_job.jobtrace_ai_apply_runs where application_id=$1 and status in ('queued','running','needs_user'))
-		or exists(select 1 from linear_job.jobtrace_email_apply_operations where application_id=$1 and completed_at is null)`, uid).Scan(&active); err != nil {
+		exists(select 1 from jobs.jobtrace_ai_apply_runs where application_id=$1 and status in ('queued','running','needs_user'))
+		or exists(select 1 from jobs.jobtrace_email_apply_operations where application_id=$1 and completed_at is null)`, uid).Scan(&active); err != nil {
 		return false, err
 	}
 	if active {

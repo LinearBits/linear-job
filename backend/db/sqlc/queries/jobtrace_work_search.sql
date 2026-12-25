@@ -9,23 +9,23 @@ select pg_advisory_xact_lock(hashtextextended('jobtrace_work_search_activities:'
 
 -- name: ListJobtraceWorkSearchActivities :many
 select *
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = sqlc.arg(profile_id)::uuid
 order by activity_date desc, created_at desc, client_id
 limit sqlc.arg(max_rows)::int;
 
 -- name: CountJobtraceWorkSearchActivities :one
 select count(*)::int
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = sqlc.arg(profile_id)::uuid;
 
 -- name: ListJobtraceWorkSearchActivityClientIDs :many
 select client_id
-from linear_job.jobtrace_work_search_activities
+from jobs.jobtrace_work_search_activities
 where profile_id = sqlc.arg(profile_id)::uuid;
 
 -- name: UpdateJobtraceWorkSearchActivity :one
-update linear_job.jobtrace_work_search_activities
+update jobs.jobtrace_work_search_activities
 set activity_date  = sqlc.arg(activity_date)::date,
     category       = sqlc.arg(category),
     organization   = sqlc.arg(organization),
@@ -42,7 +42,7 @@ returning *;
 -- name: InsertJobtraceWorkSearchActivity :one
 -- Returns no row when the member already has this client_id: the one-time
 -- upload of a device's log keeps whatever the account already holds.
-insert into linear_job.jobtrace_work_search_activities (
+insert into jobs.jobtrace_work_search_activities (
   profile_id, client_id, activity_date, category, organization, role_or_topic,
   contact_person, method, result, notes, created_at, updated_at
 ) values (
@@ -63,18 +63,18 @@ on conflict (profile_id, client_id) do nothing
 returning *;
 
 -- name: ImportJobtraceWorkSearchActivities :many
-insert into linear_job.jobtrace_work_search_activities (
+insert into jobs.jobtrace_work_search_activities (
   profile_id, client_id, activity_date, category, organization, role_or_topic,
   contact_person, method, result, notes, created_at, updated_at
 )
 select sqlc.arg(profile_id)::uuid, entry.client_id, entry.activity_date, entry.category,
        entry.organization, entry.role_or_topic, entry.contact_person, entry.method,
        entry.result, entry.notes, coalesce(entry.created_at, now()), now()
-from jsonb_populate_recordset(null::linear_job.jobtrace_work_search_activities, sqlc.arg(activities)::jsonb) as entry
+from jsonb_populate_recordset(null::jobs.jobtrace_work_search_activities, sqlc.arg(activities)::jsonb) as entry
 on conflict (profile_id, client_id) do nothing
 returning client_id;
 
 -- name: DeleteJobtraceWorkSearchActivity :execrows
-delete from linear_job.jobtrace_work_search_activities
+delete from jobs.jobtrace_work_search_activities
 where profile_id = sqlc.arg(profile_id)::uuid
   and client_id = sqlc.arg(client_id);

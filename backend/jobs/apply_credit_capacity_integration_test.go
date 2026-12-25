@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 )
 
@@ -18,11 +19,15 @@ func TestApplyCreditCapacity(t *testing.T) {
 	setup := func(t *testing.T) ([]AIApplyRunInput, EmailApplyPrepare) {
 		t.Helper()
 		profileID := uuid.NewString()
-		if _, err := db.Pool().Exec(ctx, "insert into public.profiles(id) values($1)", profileID); err != nil {
+		if _, err := db.Pool().Exec(ctx, "insert into identity.users(id) values($1)", profileID); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			if _, err := db.Pool().Exec(ctx, "delete from public.profiles where id=$1", profileID); err != nil {
+			bg := context.Background()
+			if err := database.CleanProfileJobsData(bg, db.Pool(), profileID); err != nil {
+				t.Error(err)
+			}
+			if _, err := db.Pool().Exec(bg, "delete from identity.users where id=$1", profileID); err != nil {
 				t.Error(err)
 			}
 		})
@@ -30,7 +35,7 @@ func TestApplyCreditCapacity(t *testing.T) {
 		for i := range runs {
 			var id string
 			if err := db.Pool().QueryRow(ctx, `
-insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company)
+insert into jobs.jobtrace_applications(profile_id,status,job_title,job_company)
 values ($1,'saved','Engineer','Company') returning id::text`, profileID).Scan(&id); err != nil {
 				t.Fatal(err)
 			}
@@ -84,9 +89,9 @@ values ($1,'saved','Engineer','Company') returning id::text`, profileID).Scan(&i
 		var balance, holds, debits int
 		if err := db.Pool().QueryRow(ctx, `
 select balance,
-  (select count(*) from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and status='queued'),
-  (select count(*) from linear_job.jobtrace_credit_ledger where profile_id=$1 and delta=-1)
-from linear_job.jobtrace_apply_credits where profile_id=$1`, email.ProfileID).Scan(&balance, &holds, &debits); err != nil {
+  (select count(*) from jobs.jobtrace_ai_apply_runs where profile_id=$1 and status='queued'),
+  (select count(*) from jobs.jobtrace_credit_ledger where profile_id=$1 and delta=-1)
+from jobs.jobtrace_apply_credits where profile_id=$1`, email.ProfileID).Scan(&balance, &holds, &debits); err != nil {
 			t.Fatal(err)
 		}
 		if wins != 1 || holds+debits != 1 || balance != holds {

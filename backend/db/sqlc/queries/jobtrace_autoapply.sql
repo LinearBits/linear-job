@@ -22,11 +22,11 @@ select
   apply_inbox_enabled,
   created_at,
   updated_at
-from linear_job.jobtrace_applicant_profile
+from jobs.jobtrace_applicant_profile
 where profile_id = $1::uuid;
 
 -- name: UpsertJobtraceApplicantProfile :one
-insert into linear_job.jobtrace_applicant_profile (
+insert into jobs.jobtrace_applicant_profile (
   profile_id, full_name, email, phone, location, address,
   work_authorized, needs_sponsorship, willing_to_relocate, salary_expectation,
   linkedin_url, github_url, portfolio_url, gender, veteran_status, disability_status, extra
@@ -64,7 +64,7 @@ returning
 
 -- name: ListJobtraceAnswers :many
 select id::text, profile_id, category, question, answer, is_default, created_at, updated_at
-from linear_job.jobtrace_answers
+from jobs.jobtrace_answers
 where profile_id = $1::uuid
 order by category asc, created_at asc;
 
@@ -73,7 +73,7 @@ with matching as (
   select id::text as id, profile_id, category, question, answer, is_default, created_at, updated_at,
     row_number() over (partition by category order by created_at desc, id desc)::int as row_number,
     count(*) over (partition by category)::int as category_total
-  from linear_job.jobtrace_answers
+  from jobs.jobtrace_answers
   where profile_id = sqlc.arg(profile_id)::uuid
     and (not sqlc.arg(favorites_only)::bool or id = any(sqlc.arg(favorite_ids)::uuid[]))
     and (sqlc.arg(category_filter)::text = '' or category = sqlc.arg(category_filter)::text)
@@ -90,16 +90,16 @@ order by category asc, row_number asc;
 -- name: GetJobtraceAnswerLibraryStats :one
 select count(distinct category)::int as covered_categories,
   count(*) filter (where is_default)::int as default_count
-from linear_job.jobtrace_answers
+from jobs.jobtrace_answers
 where profile_id = $1::uuid;
 
 -- name: InsertJobtraceAnswer :one
-insert into linear_job.jobtrace_answers (profile_id, category, question, answer, is_default)
+insert into jobs.jobtrace_answers (profile_id, category, question, answer, is_default)
 values (sqlc.arg(profile_id)::uuid, sqlc.arg(category), sqlc.arg(question), sqlc.arg(answer), sqlc.arg(is_default))
 returning id::text, profile_id, category, question, answer, is_default, created_at, updated_at;
 
 -- name: UpdateJobtraceAnswer :one
-update linear_job.jobtrace_answers
+update jobs.jobtrace_answers
 set category   = coalesce(sqlc.narg(category), category),
     question   = coalesce(sqlc.narg(question), question),
     answer     = coalesce(sqlc.narg(answer), answer),
@@ -109,18 +109,18 @@ where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 returning id::text, profile_id, category, question, answer, is_default, created_at, updated_at;
 
 -- name: DeleteJobtraceAnswer :execrows
-delete from linear_job.jobtrace_answers
+delete from jobs.jobtrace_answers
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
 
 -- name: ListJobtraceCoverLetters :many
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where profile_id = $1::uuid
 order by created_at desc;
 
 -- name: PageJobtraceCoverLetters :many
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where profile_id = sqlc.arg(profile_id)::uuid
   and (sqlc.arg(search_query)::text = ''
     or position(lower(sqlc.arg(search_query)::text) in lower(title)) > 0
@@ -132,16 +132,16 @@ limit sqlc.arg(page_limit)::int offset sqlc.arg(page_offset)::int;
 
 -- name: GetJobtraceCoverLetter :one
 select id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at
-from linear_job.jobtrace_cover_letters
+from jobs.jobtrace_cover_letters
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
 
 -- name: InsertJobtraceCoverLetter :one
-insert into linear_job.jobtrace_cover_letters (profile_id, job_id, title, job_title, job_company, body, tone, source, model)
+insert into jobs.jobtrace_cover_letters (profile_id, job_id, title, job_title, job_company, body, tone, source, model)
 values (sqlc.arg(profile_id)::uuid, sqlc.narg(job_id)::uuid, sqlc.arg(title), sqlc.arg(job_title), sqlc.arg(job_company), sqlc.arg(body), sqlc.arg(tone), sqlc.arg(source), sqlc.arg(model))
 returning id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at;
 
 -- name: UpdateJobtraceCoverLetter :one
-update linear_job.jobtrace_cover_letters
+update jobs.jobtrace_cover_letters
 set title      = coalesce(sqlc.narg(title), title),
     body       = coalesce(sqlc.narg(body), body),
     tone       = coalesce(sqlc.narg(tone), tone),
@@ -151,16 +151,16 @@ where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 returning id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at;
 
 -- name: DeleteJobtraceCoverLetter :execrows
-delete from linear_job.jobtrace_cover_letters
+delete from jobs.jobtrace_cover_letters
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
 
 -- name: GetJobtraceApplyPreferences :one
 select profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled, created_at, updated_at
-from linear_job.jobtrace_apply_preferences
+from jobs.jobtrace_apply_preferences
 where profile_id = $1::uuid;
 
 -- name: UpsertJobtraceApplyPreferences :one
-insert into linear_job.jobtrace_apply_preferences (profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled)
+insert into jobs.jobtrace_apply_preferences (profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled)
 values (sqlc.arg(profile_id)::uuid, sqlc.arg(titles), sqlc.arg(locations), sqlc.arg(remote_pref), sqlc.arg(match_floor), sqlc.arg(daily_cap), sqlc.arg(sources), sqlc.arg(excluded_companies), sqlc.arg(autopilot_enabled))
 on conflict (profile_id) do update
   set titles             = excluded.titles,
@@ -184,14 +184,14 @@ returning profile_id, titles, locations, remote_pref, match_floor, daily_cap, so
 -- There's no processing-touched timestamp on this row to self-cursor by (unlike
 -- the poll loop's last_polled_at), so the sweep uses the primary key instead.
 select pr.profile_id, pr.titles, pr.locations, pr.remote_pref, pr.match_floor, pr.daily_cap, pr.sources, pr.excluded_companies, pr.autopilot_enabled, pr.created_at, pr.updated_at
-from linear_job.jobtrace_apply_preferences pr
+from jobs.jobtrace_apply_preferences pr
 where pr.autopilot_enabled = true
   and pr.profile_id > sqlc.arg(cursor)::uuid
 order by pr.profile_id asc
 limit sqlc.arg(lim)::int;
 
 -- name: UpsertJobtraceReviewDecision :one
-insert into linear_job.jobtrace_review_decisions (profile_id, job_id, decision, reason, snooze_until)
+insert into jobs.jobtrace_review_decisions (profile_id, job_id, decision, reason, snooze_until)
 values (sqlc.arg(profile_id)::uuid, sqlc.arg(job_id)::uuid, sqlc.arg(decision), sqlc.arg(reason), sqlc.narg(snooze_until)::timestamptz)
 on conflict (profile_id, job_id) do update
   set decision     = excluded.decision,
@@ -205,11 +205,11 @@ returning id, profile_id, job_id::text, decision, reason, snooze_until, created_
 -- is deliberately NOT returned: that is what makes "Skip for now" temporary.
 -- A null snooze_until still hides the row forever (apply/decline always mean
 -- that, and pre-049 skips were backfilled null).
-select job_id::text from linear_job.jobtrace_review_decisions
+select job_id::text from jobs.jobtrace_review_decisions
 where profile_id = $1::uuid
   and (decision <> 'skip' or snooze_until is null or snooze_until > now())
 union
-select job_id::text from linear_job.jobtrace_applications where profile_id = $1::uuid and job_id is not null;
+select job_id::text from jobs.jobtrace_applications where profile_id = $1::uuid and job_id is not null;
 
 -- name: ListJobtraceDeclinedJobs :many
 -- The decline list, so a decline can be reviewed and undone instead of being
@@ -230,9 +230,9 @@ select
   c.name as company_name,
   c.slug as company_slug,
   c.logo_url as company_logo_url
-from linear_job.jobtrace_review_decisions d
-join linear_job.jobtrace_jobs j on j.id = d.job_id
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_review_decisions d
+join jobs.jobtrace_jobs j on j.id = d.job_id
+join jobs.jobtrace_companies c on c.id = j.company_id
 where d.profile_id = sqlc.arg(profile_id)::uuid
   and d.decision = 'decline'
 order by d.created_at desc, d.id desc
@@ -243,31 +243,31 @@ limit sqlc.arg(lim)::int offset sqlc.arg(off)::int;
 -- through this list (it is excluded from the review deck), so without a pager
 -- everything past the first page would be unreachable and un-undoable.
 select count(*)::bigint
-from linear_job.jobtrace_review_decisions d
-join linear_job.jobtrace_jobs j on j.id = d.job_id
-join linear_job.jobtrace_companies c on c.id = j.company_id
+from jobs.jobtrace_review_decisions d
+join jobs.jobtrace_jobs j on j.id = d.job_id
+join jobs.jobtrace_companies c on c.id = j.company_id
 where d.profile_id = sqlc.arg(profile_id)::uuid
   and d.decision = 'decline';
 
 -- name: DeleteJobtraceReviewDecision :execrows
 -- Undo: dropping the row returns the job to the Quick Review feed. Owner-scoped,
 -- and :execrows so the caller can tell "undone" from "was never decided".
-delete from linear_job.jobtrace_review_decisions
+delete from jobs.jobtrace_review_decisions
 where profile_id = sqlc.arg(profile_id)::uuid and job_id = sqlc.arg(job_id)::uuid;
 
 -- name: GetJobtraceCreditBalance :one
-select balance from linear_job.jobtrace_apply_credits where profile_id = $1::uuid;
+select balance from jobs.jobtrace_apply_credits where profile_id = $1::uuid;
 
 -- name: EnsureJobtraceCreditBalance :exec
 -- Seeds a first balance once, with its initial_grant ledger row, so the
 -- ledger adds up to the balance from the start.
 with seeded as (
-  insert into linear_job.jobtrace_apply_credits (profile_id, balance)
+  insert into jobs.jobtrace_apply_credits (profile_id, balance)
   values ($1::uuid, $2)
   on conflict (profile_id) do nothing
   returning profile_id, balance
 )
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 select profile_id, balance, 'initial_grant', ''
   from seeded
  where balance > 0;
@@ -275,19 +275,19 @@ select profile_id, balance, 'initial_grant', ''
 -- name: AdjustJobtraceCreditBalance :one
 -- Guards against going negative: returns the row unchanged (no error) if the
 -- balance would drop below zero, and the caller checks rows_affected.
-update linear_job.jobtrace_apply_credits
+update jobs.jobtrace_apply_credits
 set balance    = balance + sqlc.arg(delta)::int,
     updated_at = now()
 where profile_id = sqlc.arg(profile_id)::uuid and balance + sqlc.arg(delta)::int >= 0
 returning balance;
 
 -- name: InsertJobtraceCreditLedger :exec
-insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
 values ($1::uuid, $2, $3, $4);
 
 -- name: ListJobtraceCreditLedger :many
 select id, profile_id, delta, reason, ref_id, created_at
-from linear_job.jobtrace_credit_ledger
+from jobs.jobtrace_credit_ledger
 where profile_id = $1::uuid
 order by created_at desc
 limit 50;
@@ -299,8 +299,8 @@ limit 50;
 -- provider accepted the message. Applications created before the outbox migration
 -- have no operation row, so their historical applied_at remains the fallback.
 select count(*)::int
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_email_apply_operations o
+from jobs.jobtrace_applications a
+left join jobs.jobtrace_email_apply_operations o
   on o.application_id = a.id
  and o.profile_id = a.profile_id
 where a.profile_id = sqlc.arg(profile_id)::uuid
@@ -316,7 +316,7 @@ where a.profile_id = sqlc.arg(profile_id)::uuid
 -- name: LockJobtraceCreditBalance :one
 -- Row-locks the credit balance so a per-cycle grant serializes against any
 -- concurrent grant for the same profile (the monthly-grant idempotency gate).
-select balance from linear_job.jobtrace_apply_credits
+select balance from jobs.jobtrace_apply_credits
 where profile_id = $1::uuid
 for update;
 
@@ -326,19 +326,19 @@ for update;
 -- period adds the full allotment, a mid-cycle upgrade adds only the difference,
 -- and a re-delivered event / downgrade adds nothing. Purchased packs live under
 -- a different reason, so they never suppress the recurring grant.
-select coalesce(sum(delta), 0)::int from linear_job.jobtrace_credit_ledger
+select coalesce(sum(delta), 0)::int from jobs.jobtrace_credit_ledger
 where profile_id = sqlc.arg(profile_id)::uuid
   and reason = 'monthly_grant'
   and ref_id = sqlc.arg(ref_id);
 
 -- name: InsertJobtraceNotification :one
-insert into linear_job.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
+insert into jobs.jobtrace_notifications (profile_id, kind, title, body, job_id, application_id)
 values (sqlc.arg(profile_id)::uuid, sqlc.arg(kind), sqlc.arg(title), sqlc.arg(body), sqlc.narg(job_id)::uuid, sqlc.narg(application_id)::uuid)
 returning id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at;
 
 -- name: ListJobtraceNotifications :many
 select id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
-from linear_job.jobtrace_notifications
+from jobs.jobtrace_notifications
 where profile_id = sqlc.arg(profile_id)::uuid
   and (
     not sqlc.arg(updates_only)::boolean
@@ -361,16 +361,16 @@ select count(*)::int as unread,
     kind in ('email_reply', 'interview_request')
     and (body like 'mail-thread:%' or position(chr(10) || 'mail-thread:' in body) > 0)
   ))::int as unread_updates
-from linear_job.jobtrace_notifications
+from jobs.jobtrace_notifications
 where profile_id = $1::uuid and read_at is null;
 
 -- name: MarkJobtraceNotificationRead :execrows
-update linear_job.jobtrace_notifications
+update jobs.jobtrace_notifications
 set read_at = now()
 where id = sqlc.arg(id) and profile_id = sqlc.arg(profile_id)::uuid and read_at is null;
 
 -- name: MarkAllJobtraceNotificationsRead :execrows
-update linear_job.jobtrace_notifications
+update jobs.jobtrace_notifications
 set read_at = now()
 where profile_id = $1::uuid and read_at is null;
 
@@ -378,7 +378,7 @@ where profile_id = $1::uuid and read_at is null;
 -- Rebuilding a kit without a cover letter preserves any previously-linked one:
 -- coalesce keeps the existing cover_letter_id when the arg is null instead of
 -- silently unlinking it.
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set cover_letter_id  = coalesce(sqlc.narg(cover_letter_id)::uuid, cover_letter_id),
     kit_ready         = sqlc.arg(kit_ready),
     answers_snapshot  = sqlc.arg(answers_snapshot),
@@ -391,7 +391,7 @@ returning id::text;
 -- re-submit/replay or a concurrent apply returns zero rows (already applied /
 -- advanced in the pipeline) rather than re-charging a credit or resetting a
 -- later status back to 'applied'. The RETURNING id present ⇔ this call won the claim.
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status       = 'applied',
     apply_method = sqlc.arg(apply_method),
     applied_at   = coalesce(applied_at, now()),
@@ -404,7 +404,7 @@ returning id::text;
 -- email send that followed a successful claim failed, so the user can retry.
 -- Clears applied_at too, so a later re-apply stamps a fresh timestamp and the
 -- per-day send-cap window stays accurate.
-update linear_job.jobtrace_applications
+update jobs.jobtrace_applications
 set status       = 'saved',
     applied_at   = null,
     updated_at   = now()

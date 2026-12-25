@@ -10,7 +10,7 @@ import (
 // Role notes and the interview prep pad moved from the browser to the account
 // (migration 20261215003100): erasure deletes them and the export carries them.
 func TestDeviceNotesAreErasedAndExported(t *testing.T) {
-	const table = "linear_job.jobtrace_device_notes"
+	const table = "jobs.jobtrace_device_notes"
 	if r := erasureRule(t, table, "profile_id"); r.Action != jobcontract.ErasureDelete || r.SQL != "" {
 		t.Fatalf("erasure rule = %+v, want a plain delete", r)
 	}

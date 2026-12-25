@@ -41,22 +41,22 @@ func (r *hiresERP) CompanyApplicationForEvent(context.Context, string, string) (
 func seedHiringApplicants(t *testing.T, ctx context.Context, pool *pgxpool.Pool, orgID string, others int) {
 	t.Helper()
 	if _, err := pool.Exec(ctx, `
-		insert into kernel.tenants (id, name) values ($1::uuid, 'Jobs hire fixture')`, hiringFixtureTenant); err != nil {
+		insert into erp.tenants (id, name) values ($1::uuid, 'Jobs hire fixture')`, hiringFixtureTenant); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = pool.Exec(context.Background(), `delete from kernel.tenants where id=$1::uuid`, hiringFixtureTenant)
+		_, _ = pool.Exec(context.Background(), `delete from erp.tenants where id=$1::uuid`, hiringFixtureTenant)
 	})
 	if _, err := pool.Exec(ctx, `
 		with postings as (
-			insert into linear_job.employer_job_postings (organization_id, created_by_profile_id, title)
+			insert into jobs.employer_job_postings (organization_id, created_by_profile_id, title)
 			select $1::uuid, $2::uuid, 'ERP hire fixture'
 			from generate_series(1, $5::int + 1)
 			returning id
 		), numbered as (
 			select id, row_number() over (order by id) as n from postings
 		)
-		insert into linear_job.employer_application_submissions
+		insert into jobs.employer_application_submissions
 			(id, organization_id, posting_id, candidate_profile_id, consent_version, consented_at, stage, updated_at)
 		select case when n > $5 then $4::uuid else lpad(to_hex(n), 32, '0')::uuid end,
 			$1::uuid, id, $3::uuid, 'fixture', now(), 'offer', now() - n * interval '1 second'
@@ -69,7 +69,7 @@ func requireHiringApplicantStage(t *testing.T, ctx context.Context, pool *pgxpoo
 	t.Helper()
 	var stage string
 	if err := pool.QueryRow(ctx, `
-		select stage from linear_job.employer_application_submissions where id=$1::uuid`, hiringFixtureApplicant).Scan(&stage); err != nil {
+		select stage from jobs.employer_application_submissions where id=$1::uuid`, hiringFixtureApplicant).Scan(&stage); err != nil {
 		t.Fatal(err)
 	}
 	if stage != want {

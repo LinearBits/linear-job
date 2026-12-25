@@ -37,7 +37,9 @@ func TestDatedApplicationCreationIsAtomicAndIdempotent(t *testing.T) {
 	exec(fmt.Sprintf(`create function jobs.%s() returns trigger language plpgsql as $$ begin
 if NEW.profile_id='%s'::uuid then raise exception 'simulated date write failure'; end if;
 return NEW; end $$`, name, owner))
-	defer db.Pool().Exec(ctx, fmt.Sprintf(`drop function if exists jobs.%s() cascade`, name))
+	defer func() {
+		_, _ = db.Pool().Exec(ctx, fmt.Sprintf(`drop function if exists jobs.%s() cascade`, name))
+	}()
 	exec(fmt.Sprintf(`create trigger %s before update of applied_at on jobs.jobtrace_applications for each row execute function jobs.%s()`, name, name))
 	repo := NewRepository(db)
 	at := time.Date(2020, 3, 4, 12, 0, 0, 0, time.UTC)

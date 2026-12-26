@@ -47,6 +47,7 @@ type Repository struct {
 	resumeSource               ResumeSource
 	profileLookup              jobcontract.ProfileLookup
 	db                         *database.DB
+	files                      jobcontract.FileStore
 	notificationEmailAvailable bool
 	renderResume               ResumeRenderer
 }
@@ -54,6 +55,13 @@ type Repository struct {
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
 
 func (r *Repository) SetResumeSource(source ResumeSource) { r.resumeSource = source }
+
+// SetFileStore wires shared object storage for submitted résumé PDF/DOCX copies.
+func (r *Repository) SetFileStore(store jobcontract.FileStore) {
+	if r != nil {
+		r.files = store
+	}
+}
 
 func (r *Repository) SetProfileLookup(lookup jobcontract.ProfileLookup) {
 	if r != nil {

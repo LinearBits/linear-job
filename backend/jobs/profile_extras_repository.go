@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -150,16 +152,40 @@ func (r *Repository) GetApplicantPhoto(ctx context.Context, profileID string) (s
 	if err != nil {
 		return "", nil, false, err
 	}
-	var contentType string
-	var data []byte
+	var (
+		contentType string
+		storageKey  string
+		digest      string
+		byteSize    int
+		data        []byte
+	)
 	err = r.db.Pool().QueryRow(ctx, `
-select content_type, bytes from jobs.jobtrace_applicant_photos where profile_id = $1`, pid).
-		Scan(&contentType, &data)
+select content_type, coalesce(storage_key, ''), coalesce(sha256, ''), coalesce(byte_size, 0), bytes
+from jobs.jobtrace_applicant_photos
+where profile_id = $1`, pid).Scan(&contentType, &storageKey, &digest, &byteSize, &data)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, false, nil
 	}
 	if err != nil {
 		return "", nil, false, err
+	}
+	if storageKey != "" {
+		loaded, loadErr := downloadVerifiedApplicantPhoto(ctx, r.files, storageKey, digest, byteSize)
+		if loadErr == nil {
+			return contentType, loaded, true, nil
+		}
+		if len(data) > 0 {
+			slog.Warn("jobs: applicant photo bucket read failed; falling back to legacy DB bytes",
+				"profile", profileID, "error", loadErr)
+			return contentType, data, true, nil
+		}
+		if errors.Is(loadErr, jobcontract.ErrFileNotFound) {
+			return "", nil, false, nil
+		}
+		return "", nil, false, loadErr
+	}
+	if len(data) == 0 {
+		return "", nil, false, nil
 	}
 	return contentType, data, true, nil
 }
@@ -169,13 +195,49 @@ func (r *Repository) PutApplicantPhoto(ctx context.Context, profileID, contentTy
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Pool().Exec(ctx, `
-insert into jobs.jobtrace_applicant_photos (profile_id, content_type, bytes)
-values ($1, $2, $3)
-on conflict (profile_id) do update
-   set content_type = excluded.content_type, bytes = excluded.bytes, updated_at = now()`,
-		pid, contentType, data)
-	return err
+	var (
+		storageKey *string
+		digest     *string
+		dbBytes    = data
+	)
+	if key, sha, uploaded, upErr := uploadApplicantPhotoObject(ctx, r.files, profileID, contentType, data); upErr != nil {
+		return upErr
+	} else if uploaded {
+		storageKey = &key
+		digest = &sha
+		dbBytes = nil
+	}
+
+	var prevKey string
+	err = r.db.Pool().QueryRow(ctx, `
+with prev as (
+  select storage_key
+  from jobs.jobtrace_applicant_photos
+  where profile_id = $1
+), upserted as (
+  insert into jobs.jobtrace_applicant_photos (profile_id, content_type, bytes, storage_key, byte_size, sha256)
+  values ($1, $2, $3, $4, $5, $6)
+  on conflict (profile_id) do update
+     set content_type = excluded.content_type,
+         bytes = excluded.bytes,
+         storage_key = excluded.storage_key,
+         byte_size = excluded.byte_size,
+         sha256 = excluded.sha256,
+         updated_at = now()
+  returning profile_id
+)
+select coalesce((select storage_key from prev limit 1), '') from upserted`,
+		pid, contentType, dbBytes, storageKey, len(data), digest).Scan(&prevKey)
+	if err != nil {
+		if storageKey != nil && *storageKey != prevKey {
+			deleteApplicantPhotoObject(ctx, r.files, *storageKey)
+		}
+		return err
+	}
+	if prevKey != "" && (storageKey == nil || prevKey != *storageKey) {
+		deleteApplicantPhotoObject(ctx, r.files, prevKey)
+	}
+	return nil
 }
 
 func (r *Repository) DeleteApplicantPhoto(ctx context.Context, profileID string) error {
@@ -183,6 +245,39 @@ func (r *Repository) DeleteApplicantPhoto(ctx context.Context, profileID string)
 	if err != nil {
 		return err
 	}
-	_, err = r.db.Pool().Exec(ctx, `delete from jobs.jobtrace_applicant_photos where profile_id = $1`, pid)
-	return err
+	var storageKey string
+	err = r.db.Pool().QueryRow(ctx, `
+delete from jobs.jobtrace_applicant_photos
+where profile_id = $1
+returning coalesce(storage_key, '')`, pid).Scan(&storageKey)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if storageKey != "" {
+		deleteApplicantPhotoObject(ctx, r.files, storageKey)
+	}
+	return nil
+}
+
+// PurgeApplicantPhotoObject deletes any bucket-backed applicant photo for
+// profileID ahead of GDPR account erasure.
+func (r *Repository) PurgeApplicantPhotoObject(ctx context.Context, profileID string) {
+	if r == nil || r.files == nil {
+		return
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return
+	}
+	var storageKey string
+	err = r.db.Pool().QueryRow(ctx, `
+select coalesce(storage_key, '')
+from jobs.jobtrace_applicant_photos
+where profile_id = $1`, pid).Scan(&storageKey)
+	if err == nil && storageKey != "" {
+		deleteApplicantPhotoObject(ctx, r.files, storageKey)
+	}
 }

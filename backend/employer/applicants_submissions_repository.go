@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -188,6 +189,30 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		filename: filename, contentType: contentType, original: resumeFile,
 	})
 
+	resumeFileSize := len(resumeFile)
+	var (
+		resumeStorageKey *string
+		resumeFileSHA256 string
+		dbResumeFile     = resumeFile
+		uploadedKey      string
+		committed        bool
+	)
+	key, sha, uploaded, upErr := uploadSubmissionResumeObject(ctx, r.files, target.OrganizationID, filename, contentType, resumeFile)
+	resumeFileSHA256 = sha
+	if upErr != nil {
+		slog.Warn("employer: submission resume bucket upload failed; falling back to database copy",
+			"organization", target.OrganizationID, "error", upErr)
+	} else if uploaded {
+		resumeStorageKey = &key
+		uploadedKey = key
+		dbResumeFile = nil
+		defer func() {
+			if !committed && uploadedKey != "" {
+				deleteSubmissionResumeObject(ctx, r.files, uploadedKey)
+			}
+		}()
+	}
+
 	var contactSnapshot json.RawMessage
 	err = tx.QueryRow(ctx, `
 		select jsonb_build_object(
@@ -253,18 +278,20 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		insert into jobs.employer_application_submissions(
 		  organization_id, posting_id, catalog_job_id, candidate_profile_id,
 		  private_application_id, resume_id, resume_variant_id, resume_title,
-		  resume_filename, resume_content_type, resume_file, resume_snapshot,
+		  resume_filename, resume_content_type, resume_file, resume_storage_key,
+		  resume_file_sha256, resume_file_size_bytes, resume_snapshot,
 		  contact_snapshot, cover_letter, answers_snapshot, consent_version,
 		  consented_at, idempotency_key
 		) values (
 		  $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid,
-		  nullif($7, '')::uuid, $8, $9, $10, $11, $12::jsonb, $13::jsonb,
-		  $14, $15::jsonb, $16, now(), $17
+		  nullif($7, '')::uuid, $8, $9, $10, $11, $12, $13, $14, $15::jsonb,
+		  $16::jsonb, $17, $18::jsonb, $19, now(), $20
 		)
 		returning id::text, submitted_at, updated_at`,
 		target.OrganizationID, target.PostingID, target.CatalogJobID, candidateID,
 		privateApplicationID, resumeID, input.ResumeVariantID, resumeTitle,
-		filename, contentType, resumeFile, resumeSnapshot, contactSnapshot,
+		filename, contentType, dbResumeFile, resumeStorageKey,
+		resumeFileSHA256, resumeFileSize, resumeSnapshot, contactSnapshot,
 		input.CoverLetter, input.Answers, input.ConsentVersion, input.IdempotencyKey,
 	).Scan(&submission.ID, &submission.SubmittedAt, &submission.UpdatedAt)
 	if err != nil {
@@ -319,6 +346,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	if err := tx.Commit(ctx); err != nil {
 		return ApplyResult{}, err
 	}
+	committed = true
 	return ApplyResult{Submission: submission, Created: true}, nil
 }
 

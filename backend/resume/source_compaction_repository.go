@@ -1,8 +1,14 @@
 package resume
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"log/slog"
+
+	"github.com/jackc/pgx/v5"
 )
 
 // ReleaseResumeDatabaseCopy rechecks the object and conditionally releases only the
@@ -33,10 +39,10 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 	}
 	result, err := tx.Exec(ctx, `
  update jobs.resumes r
- set file_bytes = null, file_sha256 = $4, original_file_verified_at = now()
+ set file_bytes = null, file_size_bytes = $5, file_sha256 = $4, original_file_verified_at = now()
  where r.id=$1::uuid and r.owner_profile_id=$2::uuid and r.deleted_at is null
    and r.original_file_id=$3::uuid
-   and r.file_size_bytes=$5
+   and coalesce(nullif(r.file_size_bytes, 0), octet_length(r.file_bytes))=$5
    and encode(sha256(r.file_bytes), 'hex')=$4`,
 		resumeID, ownerID, locked.ID, locked.SHA256, locked.SizeBytes)
 	if err != nil {
@@ -51,20 +57,77 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 	return true, nil
 }
 
+// backfillUnlinkedOriginal uploads legacy database-only file_bytes to durable
+// object storage and links identity.user_files so ReleaseResumeDatabaseCopy can
+// verify and release the database copy.
+func (r *Repository) backfillUnlinkedOriginal(ctx context.Context, resumeID, ownerID string) error {
+	if !canCompactOriginals(r.files) || r.userFiles == nil {
+		return nil
+	}
+	var (
+		filename    string
+		contentType string
+		data        []byte
+	)
+	err := r.db.Pool().QueryRow(ctx, `
+select original_filename, content_type, file_bytes
+from jobs.resumes
+where id = $1::uuid and owner_profile_id = $2::uuid
+  and deleted_at is null and original_file_id is null
+  and file_bytes is not null and octet_length(file_bytes) > 0`,
+		resumeID, ownerID).Scan(&filename, &contentType, &data)
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && len(data) == 0) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(data)
+	digest := hex.EncodeToString(sum[:])
+	key := originalFileKey(ownerID, resumeID, digest, filename, contentType)
+	if _, err := r.files.Upload(ctx, key, bytes.NewReader(data), contentType); err != nil {
+		return err
+	}
+	replaced, found, err := r.AttachResumeOriginalFile(ctx, resumeID, ownerID, UserFile{
+		OwnerProfileID: ownerID,
+		Purpose:        userFilePurposeResumeOriginal,
+		StorageKey:     key,
+		FileName:       filename,
+		ContentType:    contentType,
+		SizeBytes:      int64(len(data)),
+		SHA256:         digest,
+	})
+	if err != nil || !found {
+		deleteStoredObject(ctx, r.files, key)
+		return err
+	}
+	for _, old := range replaced {
+		if old != key {
+			deleteStoredObject(ctx, r.files, old)
+		}
+	}
+	return nil
+}
+
 func (r *Repository) compactOriginalBatch(ctx context.Context, after string) (string, error) {
 	rows, err := r.db.Pool().Query(ctx, `
- select id::text, owner_profile_id::text from jobs.resumes
- where original_file_id is not null and file_bytes is not null and deleted_at is null
+ select id::text, owner_profile_id::text, (original_file_id is not null)
+ from jobs.resumes
+ where file_bytes is not null and octet_length(file_bytes) > 0 and deleted_at is null
    and ($1::uuid is null or id > $1::uuid)
  order by id limit 25`, nullableCursor(after))
 	if err != nil {
 		return after, err
 	}
-	type candidate struct{ id, owner string }
+	type candidate struct {
+		id     string
+		owner  string
+		linked bool
+	}
 	var candidates []candidate
 	for rows.Next() {
 		var item candidate
-		if err := rows.Scan(&item.id, &item.owner); err != nil {
+		if err := rows.Scan(&item.id, &item.owner, &item.linked); err != nil {
 			rows.Close()
 			return after, err
 		}
@@ -80,6 +143,13 @@ func (r *Repository) compactOriginalBatch(ctx context.Context, after string) (st
 	for _, item := range candidates {
 		if ctx.Err() != nil {
 			return after, ctx.Err()
+		}
+		if !item.linked {
+			if err := r.backfillUnlinkedOriginal(ctx, item.id, item.owner); err != nil {
+				slog.Warn("resume: unlinked original backfill deferred", "resume", item.id, "error", err)
+				after = item.id
+				continue
+			}
 		}
 		if _, err := r.ReleaseResumeDatabaseCopy(ctx, item.id, item.owner); err != nil {
 			slog.Warn("resume: original compaction deferred", "resume", item.id, "error", err)

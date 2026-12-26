@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { BellIcon, CheckCheckIcon, Loader2Icon, LockKeyholeIcon, SettingsIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useAppHeaderExtraNotificationHost } from '@/shell/jobsHostSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   getCandidateInboxUnread,
@@ -89,42 +91,17 @@ function ago(iso: string, now: number): string {
   return `${Math.round(hours / 24)}d`;
 }
 
-/**
- * The Jobs bell: unread count from the inbox badge, and on open the recent
- * notifications grouped by kind, with Mark all read and a link to settings.
- * Inbox details load on open. Separately authorized private reminders
- * contribute to the badge without entering the inbox or its read receipts.
- */
-export function NotificationBell() {
+function useJobsAlerts(active: boolean) {
   const unread = useInboxUnread();
   const { reminders, status: reminderStatus, retry } = usePrivateReminders();
   const due = reminders?.due ?? 0;
   const count = unread + due;
-  const label = [
-    'Jobs notifications',
-    unread > 0 && `${unread} unread`,
-    due > 0 && `${due} private follow-up${due === 1 ? '' : 's'} due`,
-  ]
-    .filter(Boolean)
-    .join(', ');
-  const { pathname } = useLocation();
-  const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<NotificationGroup[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState(false);
   const [status, setStatus] = useState('');
-  const panelId = useId();
-  const headingRef = useRef<HTMLParagraphElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (open) {
-      panelRef.current?.querySelector<HTMLElement>('button:not(:disabled), a[href]')?.focus();
-    }
-  }, [open]);
-
   const requestVersion = useRef(0);
+
   const load = useCallback(() => {
     const version = ++requestVersion.current;
     setError(null);
@@ -141,7 +118,7 @@ export function NotificationBell() {
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    if (!active) return;
     load();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = subscribeNotificationEvents({
@@ -156,12 +133,295 @@ export function NotificationBell() {
       clearTimeout(timer);
       requestVersion.current++;
     };
-  }, [open, load]);
+  }, [active, load]);
+
+  const markRead = (group: NotificationGroup) => {
+    if (group.kind !== 'ai_apply' || !group.unread) return;
+    void markInboxRead(group.latest.id)
+      .then(getCandidateInboxUnread)
+      .then(publishInboxUnread)
+      .catch(() => {
+        // A failed read stays unread. The next open fetches the server state.
+      });
+  };
+
+  const markAll = async (focusHeading?: () => void) => {
+    setMarking(true);
+    requestVersion.current++;
+    const mailUnread = Math.max(0, unread - (groups ?? []).reduce((sum, g) => sum + g.unread, 0));
+    try {
+      await markAllInboxRead();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not mark them read');
+      setMarking(false);
+      return;
+    }
+    setGroups((prev) => prev?.map((g) => ({ ...g, unread: 0 })) ?? prev);
+    setStatus('All notifications marked read.');
+    focusHeading?.();
+    const recount = await getCandidateInboxUnread().catch(() => mailUnread);
+    publishInboxUnread(recount);
+    setMarking(false);
+  };
+
+  return {
+    unread,
+    reminders,
+    reminderStatus,
+    retry,
+    due,
+    count,
+    groups,
+    error,
+    marking,
+    status,
+    load,
+    markRead,
+    markAll,
+  };
+}
+
+function JobsAlertsContent({
+  alerts,
+  onClose,
+  headingRef,
+  compact = false,
+}: {
+  alerts: ReturnType<typeof useJobsAlerts>;
+  onClose: () => void;
+  headingRef?: React.RefObject<HTMLParagraphElement | null>;
+  compact?: boolean;
+}) {
+  const now = Date.now();
+  const { unread, reminders, reminderStatus, retry, due, groups, error, marking, status } = alerts;
+  const anyUnread = groups?.some((g) => g.unread > 0) ?? false;
+  const elsewhere = groups ? Math.max(0, unread - groups.reduce((sum, g) => sum + g.unread, 0)) : 0;
+
+  return (
+    <div className={cn('jobs-app flex flex-col', compact && 'border-b border-edge')}>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] px-3 py-2">
+        <p
+          ref={headingRef}
+          tabIndex={-1}
+          className={cn(
+            'font-semibold text-ink focus:outline-none',
+            compact ? 'text-[12px]' : 'text-[14px]',
+          )}
+        >
+          Jobs notifications
+        </p>
+        <span className="flex items-center gap-1">
+          <button
+            tabIndex={!anyUnread || marking ? -1 : 0}
+            type="button"
+            className="jobs-btn-soft"
+            disabled={!anyUnread || marking}
+            onClick={() => void alerts.markAll(() => headingRef?.current?.focus())}
+          >
+            {marking ? (
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <CheckCheckIcon className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Mark all read
+          </button>
+          <Link
+            to={`${JOBS_PATHS.settings}#notifications`}
+            className="jobs-btn-soft"
+            aria-label="Notification settings"
+            onClick={onClose}
+          >
+            <SettingsIcon className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </span>
+      </div>
+      {error && groups && groups.length > 0 ? (
+        <p
+          role="alert"
+          className="border-b border-[var(--jobs-hairline)] px-3 py-2 text-[length:var(--fs-xs)] text-bad"
+        >
+          {error}
+        </p>
+      ) : null}
+      <p role="status" className="sr-only">
+        {status}
+      </p>
+      <div className={cn('min-h-0 overflow-y-auto overscroll-contain', compact ? 'max-h-56' : 'max-h-96')}>
+        {reminders && (
+          <Link
+            to={`${JOBS_PATHS.pipeline}?followups=1`}
+            onClick={onClose}
+            className="flex items-start gap-2 border-b border-[var(--jobs-hairline)] px-3 py-3 text-[length:var(--fs-xs)] text-ink hover:bg-[var(--jobs-muted-fill)]"
+          >
+            <LockKeyholeIcon aria-hidden className="size-4 shrink-0 text-ink2" />
+            <span className="flex flex-col gap-1">
+              <strong className="font-medium">Private follow-ups</strong>
+              <span className="tabular-nums text-ink2">
+                {due
+                  ? `${reminders.overdue} overdue · ${due - reminders.overdue} due today`
+                  : 'None due today'}
+                {' · Open queue'}
+              </span>
+            </span>
+          </Link>
+        )}
+        {reminderStatus === 'error' && (
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]">
+            <span role="alert">Couldn’t check private reminders.</span>
+            <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={retry}>
+              Retry
+            </button>
+          </div>
+        )}
+        {groups === null ? (
+          <p
+            role="status"
+            className="flex items-center gap-2 px-3 py-4 text-[length:var(--fs-xs)] text-ink3"
+          >
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            Loading…
+          </p>
+        ) : groups.length === 0 ? (
+          <div className="grid justify-items-center gap-2 px-3 py-6 text-center text-[length:var(--fs-xs)] text-ink3">
+            <p role={error ? 'alert' : undefined}>
+              {error ??
+                (reminderStatus === 'hidden'
+                  ? 'You are all caught up.'
+                  : 'No other notifications.')}
+            </p>
+            {error ? (
+              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={alerts.load}>
+                Try again
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <ul className="flex flex-col">
+            {groups.map((g) => (
+              <li key={g.latest.id} className="border-b border-edge last:border-0">
+                <Link
+                  to={g.to}
+                  onClick={() => {
+                    onClose();
+                    alerts.markRead(g);
+                  }}
+                  className="flex items-start gap-2.5 px-3 py-2 transition hover:bg-[var(--jobs-muted-fill)]"
+                >
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'mt-1.5 size-2 shrink-0 rounded-full',
+                      g.unread > 0 ? 'bg-[var(--jh)]' : 'bg-transparent',
+                    )}
+                  />
+                  <span className="min-w-0 flex-1">
+                    {g.unread > 0 ? <span className="sr-only">Unread: </span> : null}
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span
+                        className={cn(
+                          'text-[13px] text-ink',
+                          g.kind === 'ai_apply' ? 'break-words' : 'truncate',
+                          g.unread > 0 && 'font-semibold',
+                        )}
+                      >
+                        {g.title}
+                      </span>
+                      <time
+                        dateTime={g.latest.createdAt}
+                        title={
+                          ago(g.latest.createdAt, now)
+                            ? new Date(g.latest.createdAt).toLocaleString()
+                            : undefined
+                        }
+                        className="shrink-0 text-[length:var(--fs-2xs)] tabular-nums text-ink3"
+                      >
+                        {ago(g.latest.createdAt, now)}
+                      </time>
+                    </span>
+                    {g.count > 1 || g.latest.title.trim() !== g.title.trim() ? (
+                      <span className="block truncate text-[length:var(--fs-xs)] text-ink3">
+                        {g.count > 1 ? 'Most recent: ' : ''}
+                        {g.latest.title}
+                      </span>
+                    ) : null}
+                    {displayNotificationBody(g.latest.body) ? (
+                      <span
+                        className={cn(
+                          'mt-1 block text-[12px] leading-5 text-ink2',
+                          g.kind === 'ai_apply' ? 'break-words' : 'truncate',
+                        )}
+                      >
+                        {displayNotificationBody(g.latest.body)}
+                      </span>
+                    ) : null}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <Link
+        to={JOBS_PATHS.inbox}
+        onClick={onClose}
+        className="border-t border-[var(--jobs-hairline)] px-3 py-2 text-center text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline"
+      >
+        View all in Inbox{elsewhere > 0 ? ` · ${elsewhere} more unread` : ''}
+      </Link>
+    </div>
+  );
+}
+
+/**
+ * Feeds Jobs alerts and private follow-up counts into the host's single
+ * NotificationCenter bell instead of rendering a second bell in the header.
+ */
+export function JobsHeaderAlertsPortal() {
+  const { host, setCount, closePanel } = useAppHeaderExtraNotificationHost();
+  const alerts = useJobsAlerts(host != null);
+
+  useEffect(() => {
+    if (!setCount) return undefined;
+    setCount(alerts.count);
+    return () => setCount(0);
+  }, [setCount, alerts.count]);
+
+  if (!host) return null;
+  return createPortal(
+    <JobsAlertsContent alerts={alerts} onClose={() => closePanel?.()} compact />,
+    host,
+  );
+}
+
+/**
+ * The standalone Jobs bell (used when Jobs renders without the host header).
+ */
+export function NotificationBell() {
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const alerts = useJobsAlerts(open);
+  const { unread, due, count } = alerts;
+  const label = [
+    'Jobs notifications',
+    unread > 0 && `${unread} unread`,
+    due > 0 && `${due} private follow-up${due === 1 ? '' : 's'} due`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const panelId = useId();
+  const headingRef = useRef<HTMLParagraphElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      panelRef.current?.querySelector<HTMLElement>('button:not(:disabled), a[href]')?.focus();
+    }
+  }, [open]);
 
   useEffect(() => setOpen(false), [pathname]);
 
-  // Anchored to the bell's right edge, the panel ran past the left edge of a
-  // phone (the bell is not the last control there). Nudge it back inside.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
@@ -209,43 +469,6 @@ export function NotificationBell() {
     };
   }, [open]);
 
-  const openUpdate = (group: NotificationGroup) => {
-    setOpen(false);
-    if (group.kind !== 'ai_apply' || !group.unread) return;
-    void markInboxRead(group.latest.id)
-      .then(getCandidateInboxUnread)
-      .then(publishInboxUnread)
-      .catch(() => {
-        // A failed read stays unread. The next open fetches the server state.
-      });
-  };
-
-  const markAll = async () => {
-    setMarking(true);
-    requestVersion.current++;
-    const mailUnread = Math.max(0, unread - (groups ?? []).reduce((sum, g) => sum + g.unread, 0));
-    try {
-      await markAllInboxRead();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not mark them read');
-      setMarking(false);
-      return;
-    }
-    setGroups((prev) => prev?.map((g) => ({ ...g, unread: 0 })) ?? prev);
-    setStatus('All notifications marked read.');
-    // The button disables under the focus; keep the keyboard in the panel.
-    headingRef.current?.focus();
-    // A failed recount must not report the marking as failed: unread mail is what remains.
-    const recount = await getCandidateInboxUnread().catch(() => mailUnread);
-    publishInboxUnread(recount);
-    setMarking(false);
-  };
-
-  const now = Date.now();
-  const anyUnread = groups?.some((g) => g.unread > 0) ?? false;
-  // The badge also counts unread mail, which lives in the Inbox, not here.
-  const elsewhere = groups ? Math.max(0, unread - groups.reduce((sum, g) => sum + g.unread, 0)) : 0;
-
   return (
     <div
       ref={rootRef}
@@ -283,170 +506,7 @@ export function NotificationBell() {
           aria-label="Jobs notifications"
           className="absolute right-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
         >
-          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] px-3 py-2">
-            <p
-              ref={headingRef}
-              tabIndex={-1}
-              className="text-[14px] font-semibold text-ink focus:outline-none"
-            >
-              Jobs notifications
-            </p>
-            <span className="flex items-center gap-1">
-              <button
-                tabIndex={!anyUnread || marking ? -1 : 0}
-                type="button"
-                className="jobs-btn-soft"
-                disabled={!anyUnread || marking}
-                onClick={() => void markAll()}
-              >
-                {marking ? (
-                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                ) : (
-                  <CheckCheckIcon className="h-3.5 w-3.5" aria-hidden />
-                )}
-                Mark all read
-              </button>
-              <Link
-                to={`${JOBS_PATHS.settings}#notifications`}
-                className="jobs-btn-soft"
-                aria-label="Notification settings"
-                onClick={() => setOpen(false)}
-              >
-                <SettingsIcon className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-            </span>
-          </div>
-          {error && groups && groups.length > 0 ? (
-            <p
-              role="alert"
-              className="border-b border-[var(--jobs-hairline)] px-3 py-2 text-[length:var(--fs-xs)] text-bad"
-            >
-              {error}
-            </p>
-          ) : null}
-          <p role="status" className="sr-only">
-            {status}
-          </p>
-          <div className="min-h-0 max-h-96 overflow-y-auto overscroll-contain">
-            {reminders && (
-              <Link
-                to={`${JOBS_PATHS.pipeline}?followups=1`}
-                onClick={() => setOpen(false)}
-                className="flex items-start gap-2 border-b border-[var(--jobs-hairline)] px-3 py-3 text-[length:var(--fs-xs)] text-ink hover:bg-[var(--jobs-muted-fill)]"
-              >
-                <LockKeyholeIcon aria-hidden className="size-4 shrink-0 text-ink2" />
-                <span className="flex flex-col gap-1">
-                  <strong className="font-medium">Private follow-ups</strong>
-                  <span className="tabular-nums text-ink2">
-                    {due
-                      ? `${reminders.overdue} overdue · ${due - reminders.overdue} due today`
-                      : 'None due today'}
-                    {' · Open queue'}
-                  </span>
-                </span>
-              </Link>
-            )}
-            {reminderStatus === 'error' && (
-              <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]">
-                <span role="alert">Couldn’t check private reminders.</span>
-                <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={retry}>
-                  Retry
-                </button>
-              </div>
-            )}
-            {groups === null ? (
-              <p
-                role="status"
-                className="flex items-center gap-2 px-3 py-4 text-[length:var(--fs-xs)] text-ink3"
-              >
-                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                Loading…
-              </p>
-            ) : groups.length === 0 ? (
-              <div className="grid justify-items-center gap-2 px-3 py-6 text-center text-[length:var(--fs-xs)] text-ink3">
-                <p role={error ? 'alert' : undefined}>
-                  {error ??
-                    (reminderStatus === 'hidden'
-                      ? 'You are all caught up.'
-                      : 'No other notifications.')}
-                </p>
-                {error ? (
-                  <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={load}>
-                    Try again
-                  </button>
-                ) : null}
-              </div>
-            ) : (
-              <ul className="flex flex-col">
-                {groups.map((g) => (
-                  <li key={g.latest.id} className="border-b border-edge last:border-0">
-                    <Link
-                      to={g.to}
-                      onClick={() => openUpdate(g)}
-                      className="flex items-start gap-2.5 px-3 py-2 transition hover:bg-[var(--jobs-muted-fill)]"
-                    >
-                      <span
-                        aria-hidden
-                        className={cn(
-                          'mt-1.5 size-2 shrink-0 rounded-full',
-                          g.unread > 0 ? 'bg-[var(--jh)]' : 'bg-transparent',
-                        )}
-                      />
-                      <span className="min-w-0 flex-1">
-                        {g.unread > 0 ? <span className="sr-only">Unread: </span> : null}
-                        <span className="flex items-baseline justify-between gap-2">
-                          <span
-                            className={cn(
-                              'text-[13px] text-ink',
-                              g.kind === 'ai_apply' ? 'break-words' : 'truncate',
-                              g.unread > 0 && 'font-semibold',
-                            )}
-                          >
-                            {g.title}
-                          </span>
-                          <time
-                            dateTime={g.latest.createdAt}
-                            title={
-                              ago(g.latest.createdAt, now)
-                                ? new Date(g.latest.createdAt).toLocaleString()
-                                : undefined
-                            }
-                            className="shrink-0 text-[length:var(--fs-2xs)] tabular-nums text-ink3"
-                          >
-                            {ago(g.latest.createdAt, now)}
-                          </time>
-                        </span>
-                        {/* A lone notification of an unknown kind is its own group title: say it once. */}
-                        {g.count > 1 || g.latest.title.trim() !== g.title.trim() ? (
-                          <span className="block truncate text-[length:var(--fs-xs)] text-ink3">
-                            {g.count > 1 ? 'Most recent: ' : ''}
-                            {g.latest.title}
-                          </span>
-                        ) : null}
-                        {displayNotificationBody(g.latest.body) ? (
-                          <span
-                            className={cn(
-                              'mt-1 block text-[12px] leading-5 text-ink2',
-                              g.kind === 'ai_apply' ? 'break-words' : 'truncate',
-                            )}
-                          >
-                            {displayNotificationBody(g.latest.body)}
-                          </span>
-                        ) : null}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <Link
-            to={JOBS_PATHS.inbox}
-            onClick={() => setOpen(false)}
-            className="border-t border-[var(--jobs-hairline)] px-3 py-2 text-center text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline"
-          >
-            View all in Inbox{elsewhere > 0 ? ` · ${elsewhere} more unread` : ''}
-          </Link>
+          <JobsAlertsContent alerts={alerts} onClose={() => setOpen(false)} headingRef={headingRef} />
         </div>
       ) : null}
     </div>

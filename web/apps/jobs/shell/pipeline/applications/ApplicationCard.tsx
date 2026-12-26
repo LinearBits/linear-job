@@ -1,3 +1,5 @@
+import { AIApplyRunLink } from './AIApplyRunLink';
+import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { memo, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
   BellRingIcon,
@@ -118,7 +120,7 @@ export const ApplicationCard = memo(function ApplicationCard({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
-  aiQueued,
+  aiOpenRun,
   aiApplying,
   onDragStart,
   onDragEnd,
@@ -139,7 +141,7 @@ export const ApplicationCard = memo(function ApplicationCard({
   onAIApply?: ((app: Application) => void) | undefined;
   aiApplyProLocked?: boolean;
   onSnooze?: ((app: Application, days: number) => void) | undefined;
-  aiQueued?: boolean;
+  aiOpenRun?: AIApplyOpenApplication | undefined;
   aiApplying?: boolean;
   onDragStart: (event: DragEvent<HTMLElement>, id: string) => void;
   onDragEnd: () => void;
@@ -157,7 +159,7 @@ export const ApplicationCard = memo(function ApplicationCard({
     typeof stageIndex === 'number' &&
     typeof stageCount === 'number' &&
     stageIndex < stageCount - 1;
-  const showAIControl = app.status === 'saved' && (Boolean(onAIApply) || aiQueued);
+  const showAIControl = app.status === 'saved' && Boolean(onAIApply || aiOpenRun);
   const postingClosed = closed ? null : postingNotice(app);
   const move = nextMove(app, interview);
   const MoveIcon = move?.icon;
@@ -304,11 +306,8 @@ export const ApplicationCard = memo(function ApplicationCard({
       {showAIControl || mailKind ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2.5 py-1.5">
           {showAIControl ? (
-            aiQueued ? (
-              <span className="jobs-tag">
-                <span aria-hidden className="jobs-dot jobs-dot--accent" />
-                AI queued
-              </span>
+            aiOpenRun ? (
+              <AIApplyRunLink run={aiOpenRun} />
             ) : (
               <button
                 tabIndex={aiApplying ? -1 : 0}

@@ -15,6 +15,7 @@ import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { isActiveStatus } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
+import { subscribeApplicationEvents } from './applications/applicationEvents';
 
 /**
  * The two Pipeline badges — active applications on the nav item, unread inbox
@@ -252,7 +253,11 @@ function scheduleInboxRefresh(store: PipelineBadgesStore, event: LiveNotificatio
 }
 
 /** One live subscription however many badges are mounted. */
-function watchInbox(store: PipelineBadgesStore, accountKey: string): () => void {
+function watchInbox(
+  store: PipelineBadgesStore,
+  accountKey: string,
+  runtime: AppRuntime,
+): () => void {
   const token = Symbol();
   store.inboxWatchers.set(token, accountKey);
   if (store.inboxAccountKey !== accountKey) {
@@ -268,9 +273,20 @@ function watchInbox(store: PipelineBadgesStore, accountKey: string): () => void 
   }
   if (!store.stopInboxWatch) {
     refreshInboxUnread(store);
-    store.stopInboxWatch = subscribeNotificationEvents({
+    const stopNotifications = subscribeNotificationEvents({
+      runtime,
       onEvent: (event) => scheduleInboxRefresh(store, event),
     });
+    // A retry or recovered queue can remove an alert without a new notification ID.
+    const stopApplications = subscribeApplicationEvents((event) => {
+      if (event.kind === 'resync' || event.change.source === 'ai-apply') {
+        scheduleInboxRefresh(store, {});
+      }
+    }, runtime);
+    store.stopInboxWatch = () => {
+      stopNotifications();
+      stopApplications();
+    };
   }
   return () => {
     store.inboxWatchers.delete(token);
@@ -302,8 +318,8 @@ export function useInboxUnread(): number {
       publish(store, { unread: 0 });
       return;
     }
-    return watchInbox(store, accountKey);
-  }, [store, accountKey]);
+    return watchInbox(store, accountKey, runtime);
+  }, [store, accountKey, runtime]);
   const unread = useBadgeStore(store).unread;
   return accountKey ? unread : 0;
 }

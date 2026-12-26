@@ -10,7 +10,11 @@ import {
   formatDispatchToast,
   isAIApplyUpgradeError,
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
-import { getAIApplyOpenApplications } from '@jobs/shell/apply/ai-apply/aiApplyApi';
+import {
+  getAIApplyOpenApplications,
+  type AIApplyOpenApplication,
+} from '@jobs/shell/apply/ai-apply/aiApplyApi';
+import { subscribeApplicationEvents } from './applicationEvents';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import {
@@ -33,7 +37,7 @@ export function useApplicationsAIApply({
 }) {
   const runtime = useAppRuntime();
   const { push } = useToast();
-  const [emptyQueuedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [emptyRuns] = useState<ReadonlyMap<string, AIApplyOpenApplication>>(() => new Map());
   const [aiApplyingAppId, setAiApplyingAppId] = useState<string | null>(null);
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'applications-tracker');
@@ -42,23 +46,27 @@ export function useApplicationsAIApply({
     {
       queryKey: ['jobs', 'ai-apply-open-applications'],
       queryFn: async () =>
-        new Set((await getAIApplyOpenApplications()).map((r) => r.applicationId)),
+        new Map((await getAIApplyOpenApplications()).map((run) => [run.applicationId, run])),
       enabled: canAutoApply,
       staleTime: 0,
     },
     runtime.queryClient,
   );
-  const aiQueuedAppIds = canAutoApply ? (aiQueuedQuery.data ?? emptyQueuedIds) : emptyQueuedIds;
+  const aiOpenRuns = canAutoApply ? (aiQueuedQuery.data ?? emptyRuns) : emptyRuns;
   const refetchQueued = aiQueuedQuery.refetch;
 
   useEffect(() => {
     if (!canAutoApply) return;
     const refresh = () => void refetchQueued();
     window.addEventListener(AI_APPLY_CHANGED_EVENT, refresh);
+    const stop = subscribeApplicationEvents((event) => {
+      if (event.kind === 'resync' || event.change.source === 'ai-apply') refresh();
+    }, runtime);
     return () => {
+      stop();
       window.removeEventListener(AI_APPLY_CHANGED_EVENT, refresh);
     };
-  }, [canAutoApply, refetchQueued]);
+  }, [canAutoApply, refetchQueued, runtime]);
 
   const handleQuickAIApply = useCallback(
     async (app: Application) => {
@@ -74,10 +82,16 @@ export function useApplicationsAIApply({
           autoEnableIfPaused: true,
           bridge,
         });
-        if (result.queued.some((run) => run.applicationId === app.id)) {
-          runtime.queryClient.setQueryData<Set<string>>(
+        const run = result.queued.find((item) => item.applicationId === app.id);
+        if (run && !['submitted', 'failed', 'canceled'].includes(run.status)) {
+          runtime.queryClient.setQueryData<Map<string, AIApplyOpenApplication>>(
             ['jobs', 'ai-apply-open-applications'],
-            (prev) => new Set(prev).add(app.id),
+            (prev) =>
+              new Map(prev).set(app.id, {
+                applicationId: app.id,
+                runId: run.id,
+                status: run.status,
+              }),
           );
         }
         const toast = formatDispatchToast(result);
@@ -110,7 +124,7 @@ export function useApplicationsAIApply({
   );
 
   return {
-    aiQueuedAppIds,
+    aiOpenRuns,
     aiApplyingAppId,
     handleQuickAIApplyClick,
   };
@@ -118,7 +132,7 @@ export function useApplicationsAIApply({
 
 export function useApplicationsPageMoves({
   pipeline,
-  aiQueuedAppIds,
+  aiOpenRuns,
   snooze,
   wake,
   setShowPeripheral,
@@ -126,7 +140,7 @@ export function useApplicationsPageMoves({
   setAnnouncement,
 }: {
   pipeline: PipelineApplications;
-  aiQueuedAppIds: ReadonlySet<string>;
+  aiOpenRuns: ReadonlyMap<string, AIApplyOpenApplication>;
   snooze: (id: string, days: number) => string;
   wake: (id: string) => void;
   setShowPeripheral: (show: boolean) => void;
@@ -137,8 +151,8 @@ export function useApplicationsPageMoves({
   // Undo reads the rows and AI Apply queue as they are when it is clicked, not when the move ran.
   const rowsRef = useRef(pipeline.applications);
   rowsRef.current = pipeline.applications;
-  const aiQueuedRef = useRef(aiQueuedAppIds);
-  aiQueuedRef.current = aiQueuedAppIds;
+  const aiQueuedRef = useRef(aiOpenRuns);
+  aiQueuedRef.current = aiOpenRuns;
 
   /**
    * Whether a stage move can be put back by a plain move. Not when the server

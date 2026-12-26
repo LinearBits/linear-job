@@ -1,3 +1,4 @@
+import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
 import { ArchiveIcon, MoveDownIcon } from 'lucide-react';
 import { StageDot } from './StageDot';
@@ -57,7 +58,7 @@ function StageColumn({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
-  aiQueuedAppIds,
+  aiOpenRuns,
   aiApplyingAppId,
   onDragStart,
   onDragEnd,
@@ -82,7 +83,7 @@ function StageColumn({
   onAIApply?: ((app: Application) => void) | undefined;
   aiApplyProLocked?: boolean;
   onSnooze?: ((app: Application, days: number) => void) | undefined;
-  aiQueuedAppIds?: ReadonlySet<string> | undefined;
+  aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication> | undefined;
   aiApplyingAppId?: string | null | undefined;
   onDragStart: (event: DragEvent<HTMLElement>, id: string) => void;
   onDragEnd: () => void;
@@ -140,7 +141,7 @@ function StageColumn({
                 onAIApply={onAIApply}
                 aiApplyProLocked={aiApplyProLocked}
                 onSnooze={onSnooze}
-                aiQueued={Boolean(aiQueuedAppIds?.has(app.id))}
+                aiOpenRun={aiOpenRuns?.get(app.id)}
                 aiApplying={aiApplyingAppId === app.id}
                 onDragStart={onDragStart}
                 onDragEnd={onDragEnd}
@@ -236,7 +237,7 @@ export function PipelineBoard({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
-  aiQueuedAppIds,
+  aiOpenRuns,
   aiApplyingAppId,
 }: {
   showPeripheral?: boolean;
@@ -255,7 +256,7 @@ export function PipelineBoard({
   aiApplyProLocked?: boolean;
   /** Hides a card until later (this device only); absent for read-only viewers. */
   onSnooze?: ((app: Application, days: number) => void) | undefined;
-  aiQueuedAppIds?: ReadonlySet<string>;
+  aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication>;
   aiApplyingAppId?: string | null;
 }) {
   const [localPeripheral, setLocalPeripheral] = useState(showPeripheral);
@@ -344,7 +345,7 @@ export function PipelineBoard({
     onAIApply,
     aiApplyProLocked,
     onSnooze,
-    aiQueuedAppIds,
+    aiOpenRuns,
     aiApplyingAppId,
     onDragStart,
     onDragEnd,

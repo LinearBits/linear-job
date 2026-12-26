@@ -293,6 +293,8 @@ func listCreditLedger(ctx context.Context, q *postgres.Queries, pid pgtype.UUID)
 
 // --- Notifications (inbox) ---
 
+const aiApplyQueueHoldTitle = "AI Apply is waiting"
+
 // Serialize with claims so concurrent retries see the first alert and only
 // report a hold while there is still browser work in the queue.
 func (r *Repository) NotifyAIApplyQueueHold(ctx context.Context, profileID, body string) error {
@@ -308,7 +310,7 @@ func (r *Repository) NotifyAIApplyQueueHold(ctx context.Context, profileID, body
 	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs-ai-apply-claim:' || $1::text, 0))`, pid); err != nil {
 		return err
 	}
-	const title = "AI Apply is waiting"
+	const title = aiApplyQueueHoldTitle
 	var needed bool
 	err = tx.QueryRow(ctx, `
 select exists (select 1 from jobs.jobtrace_ai_apply_runs

@@ -522,12 +522,12 @@ from applications`, profileID); err != nil {
 	if err != nil || len(activePage) != 104 {
 		t.Fatalf("expanded active runs = %d, error = %v", len(activePage), err)
 	}
-	seenActive := make(map[string]bool, len(activePage))
+	seenActive := make(map[string]string, len(activePage))
 	for _, run := range activePage {
-		if seenActive[run.ID] || (run.Status != aiRunQueued && run.Status != aiRunRunning && run.Status != aiRunNeedsUser) {
+		if seenActive[run.ID] != "" || (run.Status != aiRunQueued && run.Status != aiRunRunning && run.Status != aiRunNeedsUser) {
 			t.Fatalf("expanded active page contains repeated or finished run %s (%s)", run.ID, run.Status)
 		}
-		seenActive[run.ID] = true
+		seenActive[run.ID] = run.Status
 	}
 	openApplications, err := repo.ListOpenAIApplyApplications(ctx, profileID)
 	if err != nil || len(openApplications) != 104 {
@@ -535,7 +535,7 @@ from applications`, profileID); err != nil {
 	}
 	openIDs := make(map[string]bool, len(openApplications))
 	for _, item := range openApplications {
-		if item.ApplicationID == "" || !seenActive[item.RunID] || openIDs[item.ApplicationID] {
+		if item.ApplicationID == "" || item.Status == "" || seenActive[item.RunID] != item.Status || openIDs[item.ApplicationID] {
 			t.Fatalf("unexpected active application mapping: %+v", item)
 		}
 		openIDs[item.ApplicationID] = true
@@ -971,6 +971,10 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	code, out, _ = call("POST", "/api/extension/v1/ai-apply/claim", token, map[string]any{"runnerId": "runner-1"})
 	if code != 200 || out["packet"] == nil {
 		t.Fatalf("claim %d %v", code, out)
+	}
+	notes, err = repo.ListNotifications(ctx, profileID, NotificationFilter{Search: "AI Apply is waiting", UpdatesOnly: true})
+	if err != nil || len(notes.Notifications) != 0 {
+		t.Fatalf("recovered queue still has an outage alert: %+v, %v", notes, err)
 	}
 	packet := out["packet"].(map[string]any)
 	if packet["coverLetter"] != "" {

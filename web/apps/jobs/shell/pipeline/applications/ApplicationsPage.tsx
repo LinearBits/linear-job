@@ -236,7 +236,7 @@ function ApplicationsPageContent() {
   const aiApplyPlan = useAiApplyPlan(can);
   const canAutoApply = signedIn && aiApplyPlan === 'granted';
   const aiApplyLocked = !signedIn || aiApplyPlan === 'locked';
-  const { aiQueuedAppIds, aiApplyingAppId, handleQuickAIApplyClick } = useApplicationsAIApply({
+  const { aiOpenRuns, aiApplyingAppId, handleQuickAIApplyClick } = useApplicationsAIApply({
     canAutoApply,
     aiApplyLocked,
     bridge,
@@ -282,7 +282,7 @@ function ApplicationsPageContent() {
   const { move, bulkMove, moveToStage, snoozeApplications, snoozeApplication } =
     useApplicationsPageMoves({
       pipeline,
-      aiQueuedAppIds,
+      aiOpenRuns,
       snooze,
       wake,
       setShowPeripheral,
@@ -455,7 +455,7 @@ function ApplicationsPageContent() {
         tableSort={tableSort}
         selectedId={selectedId}
         selectedIds={selectedIds}
-        aiQueuedAppIds={aiQueuedAppIds}
+        aiOpenRuns={aiOpenRuns}
         aiApplyingAppId={aiApplyingAppId}
         listRef={listRef}
         currentPage={view.currentPage}

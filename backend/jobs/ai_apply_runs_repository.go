@@ -292,7 +292,7 @@ func (r *Repository) ListOpenAIApplyApplications(ctx context.Context, profileID 
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
-select application_id::text, id::text
+select application_id::text, id::text, status
 from jobs.jobtrace_ai_apply_runs
 where profile_id = $1 and status in ('needs_user', 'running', 'queued')`, pid)
 	if err != nil {
@@ -302,7 +302,7 @@ where profile_id = $1 and status in ('needs_user', 'running', 'queued')`, pid)
 	out := make([]AIApplyOpenApplication, 0)
 	for rows.Next() {
 		var item AIApplyOpenApplication
-		if err := rows.Scan(&item.ApplicationID, &item.RunID); err != nil {
+		if err := rows.Scan(&item.ApplicationID, &item.RunID, &item.Status); err != nil {
 			return nil, err
 		}
 		out = append(out, item)

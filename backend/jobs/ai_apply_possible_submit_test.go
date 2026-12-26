@@ -243,6 +243,9 @@ func TestQueueHandlerThreadsConfirmNotSubmitted(t *testing.T) {
 			t.Fatalf("queue %s = %s", tc.body, rec.Body.String())
 		}
 	}
+	if len(store.queueNotifications) != 1 || !strings.Contains(store.queueNotifications[0], "may already have submitted") {
+		t.Fatalf("possible submission alerts = %v", store.queueNotifications)
+	}
 	if len(store.reservedRuns) != 1 || !store.reservedRuns[0].ConfirmNotSubmitted {
 		t.Fatalf("reserved = %+v, want one confirmed reservation", store.reservedRuns)
 	}

@@ -204,7 +204,7 @@ means the plan could not be read and the client asks again).
 
 | Workspace | Routes | What is there |
 | --- | --- | --- |
-| Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic; neither until the member picks one), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
+| Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: next steps, customizable cards for interviews, résumé, watchlist and inbox, then the Job Companion switch (Ask me or Automatic; neither until the member picks one). The signed-out host opens the public overview with links to search and the pipeline |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
 | Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then Salaries & offers (the offer calculator and official pay bands). `/jobs/companies` redirects to `/jobs/search` |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai` | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply |
@@ -917,15 +917,18 @@ use plain rows or compact cards with the company logo and no artwork.
 Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
 always show, so the Home cards list (in the ⋯ menu, with the weekly report and AI providers) holds
 only the cards below them. Home's toolbar is the setup chip until setup is done, the Needs attention
-menu, ⋯ and **Add a job**. Home tiles load independently, so one slow read does not hold the tracker
+menu when there are actions to review, ⋯, **Find jobs** and **Add a job**. Home tiles load independently, so one slow read does not hold the tracker
 or interviews. The Needs attention menu shows time-sensitive work other than follow-ups, which have
 their own card; setup actions live in the cards below.
 
 A page toolbar holds what the member does on most visits: the view switch, the filters and one
-primary action. Upkeep goes in the page's **More** menu. On Applications the top row is the title,
+primary action. Upkeep goes in the page's **More** menu. An empty tracker offers Find jobs and Add application
+in one panel. For a manual lead, enter the role and company and expand Job details, pay and follow-up
+for optional fields. On a populated Applications page the top row is the title,
 Table or Board, **More** and **Add application**. More holds imports, exports, insights, **Refresh
 applications** and **Pipeline rules** (a dialog that asks before closing with unsaved edits).
-Everything that narrows the list is on the filter row under it: search, **Stage** (one pill that
+Follow-ups shows the counts on the Due, Upcoming and History controls, with channel filters beside the history list.
+Everything that narrows the applications list is on the filter row under it: search, **Stage** (one pill that
 lists every stage with its count and shows the picked one), Filters, signals and the reply rate.
 
 Home refreshes its clock every minute while visible and again on tab return, so a passed interview
@@ -950,7 +953,7 @@ tentative applications as active.
 ### Companies & Jobs and Salaries & offers
 
 **Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
-adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. The address holds the whole view
+adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
 (`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
 or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
 `?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting
@@ -1202,6 +1205,11 @@ With `auto_tailor` on, queuing an application attaches a rule-based tailored ré
 connection is allowed; a letter is attached only if the application has none.
 
 ### AI Apply queue and activity
+
+An empty queue shows the company and saved-job actions and a link to the readiness check.
+The controls panel opens on demand. Queue counts omit zeroes and show pending reviews first.
+The queue shows search and status filters when multiple applications are active or a filter
+is in use. The stage selector opens Companies and Saved jobs. The Jobs header shows credits.
 
 AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the run queue grouped as
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
@@ -1481,6 +1489,9 @@ sessions a day. Roles in the interview stage link straight to a session for that
 
 ### Apply inbox
 
+**Sender verification.** The webhook records a verified inbound sender when the provider reports
+DMARC pass. Inbox search and the open thread use the same stored `sender_verified` value.
+
 **Labels.** Inbound mail (`backend/jobs/mail_actions*.go`) gets one of 11 labels
 (`jobs.MailLabels`): rejection, offer, assessment invite, incomplete application, interview, EEO
 form, application confirmation, auto-reply, newsletter, recruiter or other. The AI classifier decides
@@ -1525,6 +1536,13 @@ count, and on open the latest updates grouped by kind with Mark all read. Notifi
 shared per scope, close on page navigation, and resume from their latest cursor when browser history
 restores the page, avoiding abandoned connections consuming the per-session stream allowance. The
 Interviews page adds a month calendar of interviews with a confirmed time.
+
+AI Apply alerts appear individually, with unread issues first. Opening one marks only that alert
+read. Run alerts carry an `ai-apply-run:` reference and open the exact run, even outside the
+current activity page. The bell and inbox hide the reference. Queue problems link to setup or
+the saved application. The runner reports unavailable roles, duplicate checks, preparation errors,
+and temporary site blocks. A claim blocked before it starts reports each reason once per day while
+work is queued. The open bell refreshes on live AI Apply updates.
 
 The CSV export streams every message that is not deleted and keeps the stored body. It exports the
 original HTML when no plain-text body is available.

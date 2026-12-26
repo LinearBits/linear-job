@@ -293,6 +293,38 @@ func listCreditLedger(ctx context.Context, q *postgres.Queries, pid pgtype.UUID)
 
 // --- Notifications (inbox) ---
 
+// Serialize with claims so concurrent retries see the first alert and only
+// report a hold while there is still browser work in the queue.
+func (r *Repository) NotifyAIApplyQueueHold(ctx context.Context, profileID, body string) error {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs-ai-apply-claim:' || $1::text, 0))`, pid); err != nil {
+		return err
+	}
+	const title = "AI Apply is waiting"
+	var needed bool
+	err = tx.QueryRow(ctx, `
+select exists (select 1 from jobs.jobtrace_ai_apply_runs
+               where profile_id = $1 and status = 'queued' and channel = 'browser')
+   and not exists (select 1 from jobs.jobtrace_notifications
+                   where profile_id = $1 and kind = 'ai_apply' and title = $2 and body = $3
+                     and created_at > now() - interval '24 hours')`, pid, title, body).Scan(&needed)
+	if err != nil || !needed {
+		return err
+	}
+	if _, err := createJobNotification(ctx, r.db.Q.WithTx(tx), profileID, "ai_apply", title, body, nil, nil); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
 func (r *Repository) CreateNotification(ctx context.Context, profileID, kind, title, body string, jobID, applicationID *string) (Notification, error) {
 	return createJobNotification(ctx, r.db.Q, profileID, kind, title, body, jobID, applicationID)
 }

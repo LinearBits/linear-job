@@ -116,7 +116,7 @@ function eventTitle(verb: string, at: string): string | undefined {
   return `${verb.replace(/\s*·$/, '')} ${when}`;
 }
 
-const CELL = 'px-3 py-1.5';
+const CELL = 'px-3 py-2.5';
 
 /** A sortable column head: the arrow shows the active direction, or a hint on hover. */
 function SortButton({
@@ -252,12 +252,12 @@ export function PipelineTable({
         aria-label="Scrollable applications table"
       >
         {/* Phones keep role, stage and actions; the role cell carries the company. */}
-        <table className="w-full border-collapse text-left sm:min-w-[44rem]">
+        <table className="w-full border-collapse text-left text-[13px] sm:min-w-[44rem]">
           <caption className="sr-only">
             Tracked applications. Open a role for its full record.
           </caption>
           <thead className="sticky top-0 z-10 bg-surface-100 shadow-[0_1px_0_var(--border-default,var(--jobs-hairline))]">
-            <tr className="border-b border-border-default text-[length:var(--fs-xs)] font-medium text-foreground-lighter">
+            <tr className="border-b border-border-default text-[12px] font-medium text-foreground-lighter">
               {canMove ? (
                 <th className="w-9 px-3 py-2">
                   <label className="jobs-row-check">
@@ -371,7 +371,7 @@ export function PipelineTable({
                       </span>
                       <span
                         aria-hidden
-                        className="min-w-0 max-w-full text-[13px] font-medium leading-snug tracking-[-0.01em] text-ink [overflow-wrap:anywhere]"
+                        className="min-w-0 max-w-full text-[14px] font-medium leading-snug tracking-[-0.01em] text-ink [overflow-wrap:anywhere]"
                       >
                         {title}
                       </span>

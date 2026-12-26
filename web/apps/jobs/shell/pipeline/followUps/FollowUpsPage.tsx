@@ -18,9 +18,7 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import {
   JobsCommandRow,
   JobsSegmented,
-  JobsStatPills,
   type JobsSegment,
-  type JobsStat,
 } from '@jobs/design/components/JobsCommandRow';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -70,7 +68,7 @@ function EmptyRow({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-4 py-4 text-[12px] text-ink3">
       <p className="m-0">{filtered ? 'Nothing here matches your filter.' : children}</p>
       {filtered ? (
         <Button size="xs" variant="quiet" onClick={onClear}>
@@ -183,37 +181,10 @@ export function FollowUpsPage() {
     });
   }, [data?.history, channelFilter, normalizedQuery]);
 
-  const stats = useMemo<JobsStat[]>(() => {
-    const dueCount = data?.counts.due ?? 0;
-    const upCount = data?.counts.upcoming ?? 0;
-    const histCount = data?.counts.history ?? 0;
-    return [
-      {
-        id: 'due',
-        label: 'Due',
-        value: dueCount,
-        ...(dueCount > 0 ? { hue: 'amber' as const } : {}),
-        active: view === 'due',
-        onClick: () => setView('due'),
-      },
-      {
-        id: 'upcoming',
-        label: 'Upcoming',
-        value: upCount,
-        hue: 'sky',
-        active: view === 'upcoming',
-        onClick: () => setView('upcoming'),
-      },
-      {
-        id: 'history',
-        label: 'Completed',
-        value: histCount,
-        ...(histCount > 0 ? { hue: 'emerald' as const } : {}),
-        active: view === 'history',
-        onClick: () => setView('history'),
-      },
-    ];
-  }, [data?.counts, view]);
+  const views = VIEW_SEGMENTS.map((segment) => ({
+    ...segment,
+    badge: segment.id === 'all' ? undefined : data?.counts[segment.id],
+  }));
 
   async function handleExportXlsx() {
     if (exporting) return;
@@ -310,15 +281,13 @@ export function FollowUpsPage() {
       <JobsCommandRow
         title="Follow-ups"
         hue="amber"
-        subtitle="Stay ahead of due nudges, upcoming schedules, and completed outreach"
-        stats={firstVisit ? null : <JobsStatPills label="Follow-up counts" items={stats} />}
         views={
           firstVisit ? null : (
             <JobsSegmented
               label="Follow-ups view"
               size="sm"
               value={view}
-              options={VIEW_SEGMENTS}
+              options={views}
               onChange={setView}
             />
           )
@@ -353,7 +322,7 @@ export function FollowUpsPage() {
 
       {firstVisit ? null : (
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative block min-w-0 flex-1 sm:max-w-sm">
+          <label className="relative block min-w-0 flex-[1_1_16rem] sm:max-w-sm">
             <SearchIcon
               className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
               aria-hidden
@@ -364,21 +333,13 @@ export function FollowUpsPage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Filter by role, company, note, contact…"
               aria-label="Filter follow-ups"
-              className="h-8 w-full rounded-[0.625rem] border border-edge bg-panel pl-8 pr-3 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+              className="h-9 w-full max-sm:h-11 rounded-[0.625rem] border border-edge bg-panel pl-8 pr-3 text-[12px] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
             />
           </label>
-          {showHistory ? (
-            <JobsSegmented
-              label="History channel"
-              size="sm"
-              value={channelFilter}
-              options={HISTORY_CHANNELS}
-              onChange={setChannelFilter}
-            />
-          ) : null}
+
           <Link
             to={JOBS_PATHS.pipeline}
-            className="ml-auto text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink hover:underline"
+            className="ml-auto text-[12px] font-medium text-ink2 hover:text-ink hover:underline"
           >
             Back to applications
           </Link>
@@ -420,14 +381,9 @@ export function FollowUpsPage() {
 
       {data && showDue ? (
         <section className="grid gap-2" aria-labelledby="due-followups-heading">
-          <div className="flex items-center justify-between">
-            <h2
-              id="due-followups-heading"
-              className="text-[length:var(--fs-sm)] font-semibold text-ink"
-            >
-              Due &amp; Overdue ({filteredDue.length})
-            </h2>
-          </div>
+          <h2 id="due-followups-heading" className="text-[14px] font-semibold text-ink">
+            Due &amp; Overdue ({filteredDue.length})
+          </h2>
           {filteredDue.length === 0 ? (
             <EmptyRow filtered={Boolean(data.due.length)} onClear={clearFilters}>
               Nothing overdue right now.
@@ -463,16 +419,12 @@ export function FollowUpsPage() {
 
       {data && showUpcoming ? (
         <section className="grid gap-2" aria-labelledby="upcoming-followups-heading">
-          <h2
-            id="upcoming-followups-heading"
-            className="text-[length:var(--fs-sm)] font-semibold text-ink"
-          >
-            Upcoming Scheduled ({filteredUpcoming.length})
+          <h2 id="upcoming-followups-heading" className="text-[14px] font-semibold text-ink">
+            Upcoming ({filteredUpcoming.length})
           </h2>
           {filteredUpcoming.length === 0 ? (
             <EmptyRow filtered={Boolean(data.upcoming.length)} onClear={clearFilters}>
-              No future follow-ups scheduled yet. Use +3d / +7d or import a tracker sheet to
-              schedule one.
+              No future follow-ups scheduled yet.
             </EmptyRow>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
@@ -507,17 +459,22 @@ export function FollowUpsPage() {
         <section className="grid gap-2" aria-labelledby="history-followups-heading">
           <div className="flex items-center gap-1.5">
             <CheckCircle2Icon className="h-4 w-4 text-good" aria-hidden />
-            <h2
-              id="history-followups-heading"
-              className="text-[length:var(--fs-sm)] font-semibold text-ink"
-            >
-              Completed Follow-up History ({filteredHistory.length})
+            <h2 id="history-followups-heading" className="text-[14px] font-semibold text-ink">
+              History ({filteredHistory.length})
             </h2>
           </div>
+          {data.history.length > 0 ? (
+            <JobsSegmented
+              label="History channel"
+              size="sm"
+              value={channelFilter}
+              options={HISTORY_CHANNELS}
+              onChange={setChannelFilter}
+            />
+          ) : null}
           {filteredHistory.length === 0 ? (
             <EmptyRow filtered={Boolean(data.history.length)} onClear={clearFilters}>
-              Completed reminders, outreach messages, emails, and CRM touches appear here
-              automatically.
+              No completed follow-ups yet.
             </EmptyRow>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">

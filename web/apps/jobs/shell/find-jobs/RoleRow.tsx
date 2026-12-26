@@ -28,13 +28,13 @@ export function RoleRow({
           href={role.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="wrap-anywhere text-sm font-medium text-ink hover:text-accent hover:underline"
+          className="wrap-anywhere text-[14px] font-medium text-ink hover:text-[var(--accent-text)] hover:underline"
         >
           {role.title}
           <ExternalLinkIcon className="ml-1 inline size-3 align-baseline text-ink3" aria-hidden />
           <span className="sr-only"> (opens the employer’s site)</span>
         </a>
-        <p className="mt-0.5 text-xs text-ink3">
+        <p className="mt-0.5 text-[12px] text-ink3">
           {company ? (
             <>
               <button
@@ -56,7 +56,7 @@ export function RoleRow({
         type="button"
         onClick={onSave}
         aria-label={`Save ${role.title} to pipeline`}
-        className="jobs-btn-soft !h-7 shrink-0 text-xs"
+        className="jobs-btn-soft shrink-0 text-[12px] max-sm:!h-11"
       >
         <BookmarkPlusIcon className="size-3.5" aria-hidden />
         Save

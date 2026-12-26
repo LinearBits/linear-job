@@ -957,6 +957,13 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if waiting, err := repo.GetAIApplyRun(ctx, profileID, runID); err != nil || waiting == nil || waiting.Status != aiRunQueued || waiting.Attempts != 0 {
 		t.Fatalf("inbox outage consumed a runner attempt: error=%v", err)
 	}
+	if code, _, _ := call("POST", "/api/extension/v1/ai-apply/claim", token, map[string]any{"runnerId": "runner-1"}); code != http.StatusServiceUnavailable {
+		t.Fatalf("second claim without delivery = %d", code)
+	}
+	notes, err := repo.ListNotifications(ctx, profileID, NotificationFilter{Search: "AI Apply is waiting", UpdatesOnly: true})
+	if err != nil || len(notes.Notifications) != 1 || notes.Notifications[0].ReadAt != nil {
+		t.Fatalf("queue outage must create one unread notification, got %+v, %v", notes, err)
+	}
 	h.mail = readyMail
 	code, out, _ = call("POST", "/api/extension/v1/ai-apply/claim", token, map[string]any{"runnerId": "runner-1"})
 	if code != 200 || out["packet"] == nil {
@@ -1386,6 +1393,13 @@ returning id::text`, companyID).Scan(&job2); err != nil {
 		t.Fatalf("needs_user %d %v", code, out)
 	}
 	balanceBefore, _ = repo.GetCreditBalance(ctx, profileID, 0)
+	notes, err = repo.ListNotifications(ctx, profileID, NotificationFilter{Search: "AI Apply needs you:", UpdatesOnly: true})
+	if err != nil || len(notes.Notifications) == 0 || !strings.HasPrefix(notes.Notifications[0].Body, "ai-apply-run:"+run2+"\n") {
+		t.Fatalf("runner alert must identify the exact run: %+v, %v", notes, err)
+	}
+	if code, out, _ := call("GET", "/api/jobs/ai-apply/runs/"+run2, "", nil); code != 200 || out["status"] != "needs_user" {
+		t.Fatalf("linked run: %d %v", code, out)
+	}
 	if code, out, _ := call("POST", "/api/jobs/ai-apply/runs/"+run2+"/complete", "", nil); code != 200 || out["run"].(map[string]any)["status"] != "submitted" {
 		t.Fatalf("complete %d %v", code, out)
 	}

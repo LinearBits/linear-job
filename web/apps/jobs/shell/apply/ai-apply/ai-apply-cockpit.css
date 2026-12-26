@@ -20,7 +20,7 @@
 
 @media (min-width: 1280px) {
   .jobs-app .ai-cockpit[data-controls-open='true'] {
-    grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1fr) minmax(17.5rem, 19.5rem);
+    grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1fr) minmax(19rem, 21rem);
   }
 }
 
@@ -32,6 +32,20 @@
   min-block-size: 0;
   background: var(--studio, color-mix(in oklab, var(--jobs-muted-fill) 32%, var(--surface)));
   border-block-end: 1px solid var(--border-default, var(--jobs-hairline));
+}
+
+.jobs-app .ai-rail[data-empty] {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .jobs-app .ai-cockpit:has(> .ai-rail[data-empty]) {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+  .jobs-app .ai-cockpit[data-controls-open='true']:has(> .ai-rail[data-empty]) {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
+  }
 }
 
 @media (min-width: 1024px) {
@@ -57,6 +71,13 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
+}
+
+@media (max-width: 1023px) {
+  .jobs-app .ai-rail__scroll {
+    min-block-size: 0;
+    max-block-size: 18rem;
+  }
 }
 
 .jobs-app .ai-rail__group {
@@ -166,6 +187,12 @@
   background: var(--surface);
   font-size: 0.6875rem;
   color: var(--text-3);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .jobs-app .ai-rail__foot {
+    display: none;
+  }
 }
 
 /* ── Center Stage ── */

@@ -8,12 +8,13 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { InboxComposeIcon } from '@jobs/design/components/InboxIcons';
+import { Link } from 'react-router-dom';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import type { JobsNotification } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { MailCounts } from './mailActionsApi';
 import { messageTime } from './mailText';
 import { MAIL_LABEL_HUE, MailAvatar, mailLabelText } from './mailUi';
-import { displayNotificationBody } from './mailThreadsHelpers';
+import { aiApplyNotificationHref, displayNotificationBody } from '../notificationLinks';
 
 export function MailThreadEmptyState({
   genuinelyEmpty,
@@ -192,7 +193,7 @@ export function MailNotificationDetail({
           />
           <div className="min-w-0 flex-1">
             <span className="mx-chip" data-hue="indigo">
-              Application update
+              {notification.kind === 'ai_apply' ? 'AI Apply' : 'Application update'}
             </span>
             <h2 className="mx-subject mt-1">{notification.title}</h2>
             <p className="mt-0.5 text-[12px] text-ink3">
@@ -213,6 +214,14 @@ export function MailNotificationDetail({
         <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-ink">
           {displayNotificationBody(notification.body) || 'No additional details.'}
         </p>
+        {notification.kind === 'ai_apply' ? (
+          <Link to={aiApplyNotificationHref(notification)} className="jobs-btn-hue w-fit">
+            {notification.title.startsWith('AI Apply could not queue:') &&
+            notification.applicationId
+              ? 'View application'
+              : 'Open AI Apply'}
+          </Link>
+        ) : null}
         {notification.kind.includes('interview') && onOpenInterviews ? (
           <button
             tabIndex={0}

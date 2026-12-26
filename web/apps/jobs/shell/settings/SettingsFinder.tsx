@@ -234,7 +234,7 @@ export function SettingsSearchField({
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={finder.onKeyDown}
         {...finder.inputProps}
-        className={cn(INPUT_CLS, 'w-full min-w-0 ps-8 pe-12', large && 'h-10 text-sm')}
+        className={cn(INPUT_CLS, 'w-full min-w-0 ps-8 pe-12 [&::-webkit-search-cancel-button]:hidden', large && 'h-10 text-sm')}
       />
       {query ? (
         <button

@@ -87,7 +87,7 @@ returning
 -- name: ListJobtraceEmailMessages :many
 select
   id, thread_id::text, profile_id, direction, provider_id, from_address, to_addresses,
-  subject, body_text, body_html, raw_payload, label, read_at, received_at
+  subject, body_text, body_html, raw_payload, label, read_at, received_at, sender_verified
 from jobs.jobtrace_email_messages
 where thread_id = sqlc.arg(thread_id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 order by received_at asc, id asc;

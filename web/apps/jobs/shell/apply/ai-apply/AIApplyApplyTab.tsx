@@ -337,16 +337,8 @@ export function AIApplyApplyTab({
           onSelectEmailReview={handlePickEmailReview}
           onRunAction={onRunAction}
           onViewProof={onViewProof}
-          onOpenDiscover={() => onSetStage('discover')}
           hasHistory={overview.runs.length > 0}
           onOpenActivity={onOpenActivity}
-          onOpenSaved={() =>
-            onSetStage('saved', () =>
-              window.requestAnimationFrame(() =>
-                readySearchRef.current?.focus({ preventScroll: true }),
-              ),
-            )
-          }
           onLoadMore={(limit) => void onRefreshExpandedActive(limit)}
           onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
@@ -378,7 +370,7 @@ export function AIApplyApplyTab({
                     ? 'Batch queue up to 25 roles'
                     : selectedQueueRun
                       ? `Run ${selectedQueueRun.id.slice(0, 8)}`
-                      : 'Ready'}
+                      : null}
               </span>
             </div>
           </div>
@@ -417,15 +409,15 @@ export function AIApplyApplyTab({
                   onRunApproved={() => void onWakeRunner()}
                 />
               ) : (
-                <div className="flex flex-col items-start gap-3 p-5">
+                <div className="flex flex-col items-start gap-4 p-5 sm:p-6">
                   <div>
-                    <h3 className="text-[13px] font-semibold text-ink">
+                    <h3 className="text-base font-semibold text-ink">
                       {overview.runs.length === 0
                         ? 'No applications queued yet'
                         : 'No active runs waiting right now'}
                     </h3>
-                    <p className="mt-1 text-[12px] text-ink3">
-                      Find a company that is hiring or choose a saved role to review.
+                    <p className="mt-1 text-[13px] text-ink3">
+                      Choose a saved role or find a company to review its openings.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -446,6 +438,14 @@ export function AIApplyApplyTab({
                     >
                       <BookmarkIcon className="size-3.5" aria-hidden />
                       Add from saved jobs
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={0}
+                      onClick={onOpenPreflight}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
+                    >
+                      Check setup
                     </button>
                   </div>
                   <nav

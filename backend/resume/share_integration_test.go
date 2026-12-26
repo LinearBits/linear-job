@@ -15,6 +15,9 @@ func TestResumeShareLinkLifecycle(t *testing.T) {
 	cleanup := func() {
 		bg := context.Background()
 		_ = database.CleanProfileJobsData(bg, pool, shareOwnerID)
+		if _, err := pool.Exec(bg, `delete from learn.learning_activity_days where profile_id = $1::uuid`, shareOwnerID); err != nil {
+			t.Error(err)
+		}
 		_, _ = pool.Exec(bg, `delete from identity.users where id = $1`, shareOwnerID)
 	}
 	cleanup()

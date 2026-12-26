@@ -44,10 +44,10 @@ function Row({ text, note, children }: { text: string; note?: string; children?:
     <section aria-labelledby="home-companion" className="jobs-home-companion">
       <PuzzleIcon className="size-4 shrink-0 text-ink3" aria-hidden />
       <div className="min-w-0 flex-[1_1_16rem]">
-        <h2 id="home-companion" className="text-[length:var(--fs-sm)] font-medium text-ink">
+        <h2 id="home-companion" className="text-[13px] font-semibold text-ink">
           Jobs you open
         </h2>
-        <p className="text-[length:var(--fs-xs)] leading-5 text-ink3">{text}</p>
+        <p className="text-[12px] leading-5 text-ink3">{text}</p>
         <p role="status" className="text-[length:var(--fs-xs)] leading-5 text-ink2">
           {note}
         </p>

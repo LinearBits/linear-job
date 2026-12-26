@@ -24,7 +24,7 @@
 
 .jobs-app .jobs-home {
   container: jobs-home / inline-size;
-  gap: 1.25rem;
+  gap: var(--jobs-gap);
   padding-bottom: max(4.5rem, env(safe-area-inset-bottom));
 }
 
@@ -65,6 +65,14 @@
 .jobs-app .jobs-home-head__title {
   margin: 0;
   color: var(--text);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.jobs-app .jobs-home-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 .jobs-app .jobs-home-add {
   display: inline-flex;
@@ -75,8 +83,27 @@
   border-radius: var(--radius);
   background: var(--accent);
   color: var(--accent-contrast);
-  font-size: var(--fs-xs);
+  font-size: max(12px, var(--fs-sm));
   font-weight: 600;
+}
+@media (pointer: coarse) {
+  .jobs-app .jobs-home-add,
+  .jobs-app .jobs-home-head .jobs-btn-soft,
+  .jobs-app .jobs-setup-chip {
+    min-height: 44px;
+  }
+}
+@container jobs-home (max-width: 32rem) {
+  .jobs-app .jobs-home-head > div {
+    width: 100%;
+  }
+  .jobs-app .jobs-home-actions {
+    width: 100%;
+  }
+  .jobs-app .jobs-home-actions > a {
+    flex: 1;
+    justify-content: center;
+  }
 }
 .jobs-app .jobs-home-add:hover {
   background: color-mix(in oklab, var(--accent) 88%, var(--text));
@@ -89,8 +116,8 @@
 .jobs-app .jobs-home-lead {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 0.75rem;
+  align-items: stretch;
+  gap: var(--jobs-gap);
 }
 @container jobs-home (min-width: 56rem) {
   .jobs-app .jobs-home-lead {
@@ -219,7 +246,7 @@
 .jobs-app .jobs-stage-row__label {
   overflow: hidden;
   color: var(--text-2);
-  font-size: var(--fs-xs);
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -233,6 +260,12 @@
   }
   .jobs-app .jobs-stage-row > li:nth-child(3n + 1) {
     border-inline-start: 0;
+  }
+  .jobs-app .jobs-stage-row > li:nth-child(3):nth-last-child(3) {
+    border-bottom: 1px solid var(--jobs-hairline);
+  }
+  .jobs-app .jobs-stage-row > li:nth-child(5):last-child {
+    grid-column: span 2;
   }
   .jobs-app .jobs-recent-job__link time {
     display: none;
@@ -1063,7 +1096,7 @@
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-control);
   background: var(--surface);
-  font-size: var(--fs-xs, 0.75rem);
+  font-size: 12px;
 }
 .jobs-app .jobs-setup-chip__link {
   display: inline-flex;

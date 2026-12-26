@@ -356,7 +356,11 @@ export function QuickAddDialog({
   return (
     <PipelineDialog
       title="Add application"
-      description="Paste a posting link from LinearBits or any careers site."
+      description={
+        entryMode === 'manual'
+          ? 'Enter the role and company to start tracking this lead.'
+          : 'Paste a job link from any careers site.'
+      }
       icon={PlusIcon}
       onClose={onClose}
       dirty={typed && !tracked && !added}
@@ -372,7 +376,9 @@ export function QuickAddDialog({
           event.preventDefault();
           save();
         }}
-        aria-label="Add an application from a link"
+        aria-label={
+          entryMode === 'manual' ? 'Add a manual application' : 'Add an application from a link'
+        }
       >
         <div className="jobs-dialog__body grid gap-3">
           {signedIn ? (

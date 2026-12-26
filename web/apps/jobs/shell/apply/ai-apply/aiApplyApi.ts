@@ -64,6 +64,10 @@ export async function getAIApplyOverview(signal?: AbortSignal): Promise<AIApplyO
   return apiRequestOrThrow<AIApplyOverview>(BASE, signal ? { signal } : {});
 }
 
+export async function getAIApplyRun(id: string, signal: AbortSignal): Promise<AIApplyRun> {
+  return apiRequestOrThrow<AIApplyRun>(`${BASE}/runs/${encodeURIComponent(id)}`, { signal });
+}
+
 export async function getAIApplyActivity(signal?: AbortSignal): Promise<AIApplyActivity> {
   return apiRequestOrThrow<AIApplyActivity>(`${BASE}/activity`, signal ? { signal } : {});
 }

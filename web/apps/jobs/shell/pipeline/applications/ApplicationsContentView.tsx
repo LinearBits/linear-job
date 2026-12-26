@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Link2Icon, SearchIcon } from 'lucide-react';
+import { PlusIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -139,8 +139,8 @@ export function ApplicationsContentView({
               </Button>
               {canWrite ? (
                 <Button size="sm" variant="primary" onClick={onOpenAdd} aria-haspopup="dialog">
-                  <Link2Icon className="h-3.5 w-3.5" aria-hidden />
-                  Paste a job link
+                  <PlusIcon className="h-3.5 w-3.5" aria-hidden />
+                  Add application
                 </Button>
               ) : null}
             </>

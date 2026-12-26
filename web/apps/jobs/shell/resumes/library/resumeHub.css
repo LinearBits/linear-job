@@ -28,22 +28,8 @@
 }
 .jobs-app .resume-hub__meter {
   font-variant-numeric: tabular-nums;
-  margin-inline-start: 0.5rem;
-  padding-inline-start: 1rem;
-  border-inline-start: 1px solid var(--border);
-}
-.jobs-app .resume-hub__meter-dots {
-  display: flex;
-  gap: 3px;
-}
-.jobs-app .resume-hub__meter-dots span {
-  width: 0.875rem;
-  height: 0.375rem;
-  border-radius: 2px;
-  background: color-mix(in oklab, var(--text) 12%, var(--bg));
-}
-.jobs-app .resume-hub__meter-dots [data-filled] {
-  background: var(--accent);
+  font-size: 12px;
+  color: var(--text-3);
 }
 .jobs-app .resume-hub__device {
   color: var(--text-3);
@@ -203,7 +189,7 @@
 }
 .jobs-app .resume-intake__hint {
   color: var(--text-2);
-  font-size: 0.78125rem;
+  font-size: 12px;
   line-height: 1.5;
   margin-top: 0.35rem;
   text-wrap: balance;
@@ -376,9 +362,7 @@
   .jobs-app .resume-intake {
     padding: 1rem;
   }
-  .jobs-app .resume-intake__hint {
-    font-size: 0.75rem;
-  }
+
   .jobs-app .resume-hub__layout.jobs-seg .jobs-seg__btn {
     min-width: 2rem;
     height: 2rem;

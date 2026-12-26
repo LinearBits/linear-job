@@ -107,12 +107,12 @@ export function JobsLiveFeedbackStage({
           ))}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
           <button
             tabIndex={0}
             type="button"
             onClick={() => setTailored(true)}
-            className="lb-btn lb-btn--primary lb-btn--sm"
+            className="lb-btn lb-btn--primary lb-btn--sm max-sm:min-h-11"
           >
             <SparklesIcon className="size-3.5" aria-hidden="true" />
             {tailored ? 'Résumé tailored' : 'Tailor résumé & kit'}
@@ -121,7 +121,7 @@ export function JobsLiveFeedbackStage({
             tabIndex={0}
             type="button"
             onClick={() => setStageIdx((curr) => (curr + 1) % STAGES.length)}
-            className="lb-btn lb-btn--ghost lb-btn--sm"
+            className="lb-btn lb-btn--ghost lb-btn--sm max-sm:min-h-11"
           >
             {stage === 'Interview' ? 'Reset stage' : `Advance to ${STAGES[stageIdx + 1]}`}
           </button>
@@ -132,7 +132,7 @@ export function JobsLiveFeedbackStage({
             ? `Interview stage active — ${role.interviewNote} queued in Jobs Interviews.`
             : tailored
               ? `Tailored bullets raised role match to ${role.tailoredMatch}% and drafted your cover letter.`
-              : 'Click Tailor résumé or Advance stage to preview live pipeline feedback.'}
+              : 'Try tailoring a résumé or moving this sample role through the pipeline.'}
         </LandingFeedbackBadge>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-3 text-xs">
@@ -150,7 +150,7 @@ export function JobsLiveFeedbackStage({
             }
             className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
           >
-            {signedIn ? 'Open Pipeline' : 'Browse open roles'}
+            {signedIn ? 'Open Pipeline' : 'Browse companies'}
             <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </LandingLink>
         </div>

@@ -152,6 +152,9 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		}
 		if skip != nil {
 			skipped = append(skipped, *skip)
+			if skip.Title != "" && skip.Reason != "already applied" {
+				h.notifyRun(ctx, p.ID, &AIApplyRun{ApplicationID: appID}, "AI Apply could not queue: "+skip.Title, aiApplySkipCopy(skip.Reason))
+			}
 			continue
 		}
 		queued = append(queued, run)
@@ -435,34 +438,6 @@ func (h *Handler) employerApplyEmail(ctx context.Context, app *Application, appl
 		}
 	}
 	return ExtractMailto(applyURL)
-}
-
-// aiApplyRunFromPath loads the caller's run named in the path. Every write on a
-// run is the candidate's own act, so a support session may only read.
-func (h *Handler) aiApplyRunFromPath(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, aiApplyStore, *AIApplyRun, bool) {
-	p, ok := h.requireSignedIn(w, r)
-	if !ok || r.Method != http.MethodGet && h.refuseWhileImpersonating(w, r) {
-		return nil, nil, nil, false
-	}
-	store, ok := h.aiApplyStore(w)
-	if !ok {
-		return nil, nil, nil, false
-	}
-	id := r.PathValue("id")
-	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
-		return nil, nil, nil, false
-	}
-	run, err := store.GetAIApplyRun(r.Context(), p.ID, id)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
-		return nil, nil, nil, false
-	}
-	if run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
-		return nil, nil, nil, false
-	}
-	return p, store, run, true
 }
 
 func (h *Handler) handleCancelAIApplyRun(w http.ResponseWriter, r *http.Request) {

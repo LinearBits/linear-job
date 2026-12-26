@@ -347,6 +347,10 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 		var requeued *AIApplyRun
 		requeued, struck = h.requeueBlockedRun(ctx, profileID, run, body.RunnerID, reason)
 		if requeued != nil {
+			if struck {
+				h.notifyRun(ctx, profileID, requeued, "AI Apply will retry: "+run.JobTitle,
+					"The employer site temporarily blocked the request ("+needsUserCopy(reason)+"). The application is back in the queue.")
+			}
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": requeued})
 			return
 		}
@@ -484,8 +488,13 @@ func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyR
 	if run.JobID != "" {
 		jobID = &run.JobID
 	}
+	if run.ID != "" {
+		body = "ai-apply-run:" + run.ID + "\n" + body
+	}
 	appID := run.ApplicationID
-	if _, err := h.repo.CreateNotification(ctx, profileID, "ai_apply", clampLen(title, 200), clampLen(body, 500), jobID, &appID); err != nil {
+	notifyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if _, err := h.repo.CreateNotification(notifyCtx, profileID, "ai_apply", clampLen(title, 200), clampLen(body, 500), jobID, &appID); err != nil {
 		slog.Warn("jobs: AI Apply notification failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 }

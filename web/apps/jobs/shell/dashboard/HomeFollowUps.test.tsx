@@ -78,7 +78,7 @@ describe('HomeFollowUps', () => {
       expect.objectContaining({ action: 'done', applicationId: 'app-1' }),
     );
     expect(screen.queryByRole('list', { name: 'Follow-ups due' })).toBeNull();
-    expect(screen.getByText('Nothing to chase today')).toBeTruthy();
+    expect(screen.getByText('No follow-ups due today')).toBeTruthy();
   });
 
   it('moves on to the next follow-up after one is finished', async () => {

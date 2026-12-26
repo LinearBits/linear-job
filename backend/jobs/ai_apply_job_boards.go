@@ -105,6 +105,12 @@ func employerApplyURL(ctx context.Context, store aiApplyStore, profileID string,
 // aiApplySkipCopy words a skip code for chat surfaces; the web has its own.
 func aiApplySkipCopy(reason string) string {
 	switch reason {
+	case "application removed":
+		return "The saved job was removed. Add it to your pipeline again if you still want to apply."
+	case "reapply_cooldown":
+		return "You recently applied to a similar role at this company. Check your previous application before trying again."
+	case "no apply link for this job":
+		return "Add the employer’s application link to this saved job, then queue it again."
 	case aiApplySkipJobBoard:
 		return "its only apply link is a job board page (LinkedIn, Indeed and similar), where AI Apply does not apply for you"
 	case aiApplySkipPossibleSubmit:

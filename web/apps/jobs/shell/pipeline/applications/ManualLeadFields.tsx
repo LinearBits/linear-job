@@ -217,24 +217,6 @@ export function ManualLeadFields({
       onDraft({ ...draft, [key]: value });
   return (
     <>
-      <div
-        role="group"
-        aria-label="Quick-fill lead presets"
-        className="flex flex-wrap items-center gap-1.5"
-      >
-        <span className="text-[length:var(--fs-xs)] font-medium text-ink3">Preset:</span>
-        {MANUAL_LEAD_PRESETS.map((preset) => (
-          <button
-            tabIndex={0}
-            key={preset.id}
-            type="button"
-            onClick={() => onDraft({ ...draft, ...preset.patch })}
-            className="rounded-md border border-edge bg-panel2 px-2 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:bg-panel hover:text-ink"
-          >
-            {preset.label}
-          </button>
-        ))}
-      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <LabeledInput
           label="Role"
@@ -251,90 +233,115 @@ export function ManualLeadFields({
           placeholder="e.g. Stripe / Apex Staffing"
         />
       </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        <LabeledSelect
-          label="Job type"
-          value={draft.employmentType}
-          onChange={set('employmentType')}
-          options={EMPLOYMENT_OPTIONS}
-        />
-        <LabeledSelect
-          label="Contract subtype"
-          value={draft.contractType}
-          onChange={set('contractType')}
-          options={[['', 'None'], ...Object.entries(CONTRACT_TYPE_LABELS)]}
-        />
-        <LabeledSelect
-          label="Priority"
-          value={draft.priority}
-          onChange={(value) => set('priority')(value as ApplicationPriority)}
-          options={Object.entries(PRIORITY_LABELS)}
-        />
-      </div>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        <LabeledSelect
-          label="Lead source"
-          value={draft.leadSource}
-          onChange={set('leadSource')}
-          options={Object.entries(LEAD_SOURCE_LABELS)}
-        />
-        <LabeledSelect
-          label="Work mode"
-          value={draft.workMode}
-          onChange={set('workMode')}
-          options={WORK_MODE_OPTIONS}
-        />
-        <LabeledInput
-          label="Follow-up date"
-          type="date"
-          value={draft.nextFollowUp}
-          onChange={set('nextFollowUp')}
-        />
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <LabeledInput
-          label="Min pay"
-          type="number"
-          min={0}
-          value={draft.compMin}
-          onChange={set('compMin')}
-          placeholder="85"
-        />
-        <LabeledInput
-          label="Max pay"
-          type="number"
-          min={0}
-          value={draft.compMax}
-          onChange={set('compMax')}
-          placeholder="110"
-        />
-        <LabeledSelect
-          label="Unit"
-          value={draft.compUnit}
-          onChange={set('compUnit')}
-          options={COMP_UNIT_OPTIONS}
-        />
-      </div>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <LabeledInput
-          label="Location (optional)"
-          value={location}
-          onChange={onLocation}
-          placeholder="e.g. Austin, or Remote"
-        />
-        <LabeledInput
-          label="Posting URL (optional)"
-          value={link}
-          onChange={onLink}
-          placeholder="https://…"
-        />
-      </div>
-      <LabeledInput
-        label="Next action (optional)"
-        value={draft.nextAction}
-        onChange={set('nextAction')}
-        placeholder="e.g. Send updated Go résumé"
-      />
+      <details className="rounded-lg border border-edge bg-panel2/40">
+        <summary className="cursor-pointer px-3 py-2.5 text-sm font-medium text-ink2 hover:text-ink">
+          Job details, pay and follow-up
+        </summary>
+        <div className="grid gap-3 px-3 pb-3">
+          <div
+            role="group"
+            aria-label="Quick-fill lead presets"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <span className="text-[length:var(--fs-xs)] font-medium text-ink3">Preset:</span>
+            {MANUAL_LEAD_PRESETS.map((preset) => (
+              <button
+                tabIndex={0}
+                key={preset.id}
+                type="button"
+                onClick={() => onDraft({ ...draft, ...preset.patch })}
+                className="rounded-md border border-edge bg-panel2 px-2 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:bg-panel hover:text-ink"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <LabeledSelect
+              label="Job type"
+              value={draft.employmentType}
+              onChange={set('employmentType')}
+              options={EMPLOYMENT_OPTIONS}
+            />
+            <LabeledSelect
+              label="Contract subtype"
+              value={draft.contractType}
+              onChange={set('contractType')}
+              options={[['', 'None'], ...Object.entries(CONTRACT_TYPE_LABELS)]}
+            />
+            <LabeledSelect
+              label="Priority"
+              value={draft.priority}
+              onChange={(value) => set('priority')(value as ApplicationPriority)}
+              options={Object.entries(PRIORITY_LABELS)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <LabeledSelect
+              label="Lead source"
+              value={draft.leadSource}
+              onChange={set('leadSource')}
+              options={Object.entries(LEAD_SOURCE_LABELS)}
+            />
+            <LabeledSelect
+              label="Work mode"
+              value={draft.workMode}
+              onChange={set('workMode')}
+              options={WORK_MODE_OPTIONS}
+            />
+            <LabeledInput
+              label="Follow-up date"
+              type="date"
+              value={draft.nextFollowUp}
+              onChange={set('nextFollowUp')}
+            />
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <LabeledInput
+              label="Min pay"
+              type="number"
+              min={0}
+              value={draft.compMin}
+              onChange={set('compMin')}
+              placeholder="85"
+            />
+            <LabeledInput
+              label="Max pay"
+              type="number"
+              min={0}
+              value={draft.compMax}
+              onChange={set('compMax')}
+              placeholder="110"
+            />
+            <LabeledSelect
+              label="Unit"
+              value={draft.compUnit}
+              onChange={set('compUnit')}
+              options={COMP_UNIT_OPTIONS}
+            />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <LabeledInput
+              label="Location (optional)"
+              value={location}
+              onChange={onLocation}
+              placeholder="e.g. Austin, or Remote"
+            />
+            <LabeledInput
+              label="Posting URL (optional)"
+              value={link}
+              onChange={onLink}
+              placeholder="https://…"
+            />
+          </div>
+          <LabeledInput
+            label="Next action (optional)"
+            value={draft.nextAction}
+            onChange={set('nextAction')}
+            placeholder="e.g. Send updated Go résumé"
+          />
+        </div>
+      </details>
       <label className="grid gap-1">
         <span className={LABEL}>Notes (optional)</span>
         <textarea

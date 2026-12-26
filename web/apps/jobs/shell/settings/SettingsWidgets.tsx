@@ -29,7 +29,7 @@ export function SettingsToolbar({
         className,
       )}
     >
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{start}</div>
+      <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-2">{start}</div>
       {end ? <div className="flex flex-wrap items-center gap-2">{end}</div> : null}
     </div>
   );

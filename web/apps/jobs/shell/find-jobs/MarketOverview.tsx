@@ -47,15 +47,15 @@ export function MarketOverview({
     <div className="flex flex-col gap-4 p-4">
       <header>
         <h2 className="text-base font-semibold text-ink">Who’s hiring</h2>
-        <p className="mt-1 text-xs text-ink3">
+        <p className="mt-1 text-[13px] text-ink3">
           {counted
-            ? `${open.toLocaleString()} open roles at the ${counted.toLocaleString()} companies counted so far. Open a company to add its numbers.`
+            ? `${open.toLocaleString()} open roles across ${counted.toLocaleString()} ${counted === 1 ? 'company' : 'companies'} with recent counts.`
             : counts.canCount
-              ? 'Open a company to count its roles. The count is shared, so the next person sees it too.'
+              ? 'Open a company to check its current openings.'
               : 'Sign in to see how many roles each company has open.'}
         </p>
       </header>
-      <table className="w-full text-xs">
+      <table className="w-full text-[12px]">
         <thead>
           <tr className="text-left text-ink3">
             <th scope="col" className="pb-1 font-normal">

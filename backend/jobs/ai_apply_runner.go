@@ -263,15 +263,18 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 	// Without secret storage no site password can be handed out; refuse before
 	// leasing so a misconfigured server does not fail the candidate's queue.
 	if !sharedcrypto.SecretsEncryptionConfigured() {
+		h.notifyQueueHold(ctx, profileID, "Secure site accounts are unavailable. Your applications will wait until they are available.")
 		httputil.WriteErr(w, http.StatusServiceUnavailable, errSecretsUnavailable.Error())
 		return
 	}
 	vault, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
+		h.notifyQueueHold(ctx, profileID, "Your apply inbox is unavailable. Check inbox setup before retrying.")
 		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "apply inbox is not ready")
 		return
 	}
 	if !h.currentApplyInboxHealth(ctx, &vault, p.Email).Active {
+		h.notifyQueueHold(ctx, profileID, "Apply inbox delivery is unavailable. Your applications will wait until delivery is restored.")
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "Apply inbox delivery is not ready. Your queued applications will wait until it is restored.")
 		return
 	}
@@ -281,6 +284,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if balance <= 0 {
+		h.notifyQueueHold(ctx, profileID, noApplicationCreditsMessage)
 		httputil.WriteErr(w, http.StatusPaymentRequired, noApplicationCreditsMessage)
 		return
 	}
@@ -317,12 +321,12 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
 			return
 		}
-		if app == nil || app.Status != "saved" {
-			reason := "already applied"
-			if app == nil {
-				reason = "application removed"
-			}
-			if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false, []string{aiRunRunning}, body.RunnerID); err != nil {
+		if app == nil {
+			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunCanceled, "application removed")
+			continue
+		}
+		if app.Status != "saved" {
+			if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "already applied", "", false, []string{aiRunRunning}, body.RunnerID); err != nil {
 				slog.Warn("jobs: AI Apply stale run close failed", "run", run.ID, "error", err)
 			}
 			h.releaseRunStart(ctx, profileID, run)
@@ -338,8 +342,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if reason != "" {
-			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, reason, "", false, []string{aiRunRunning}, body.RunnerID)
-			h.releaseRunStart(ctx, profileID, run)
+			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunFailed, reason)
 			continue
 		}
 		if reason, err := h.claimDuplicateReason(ctx, profileID, settings.ReapplyCooldownDays, run, app); reason != "" {
@@ -347,15 +350,13 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 				h.returnUncheckedRun(ctx, w, store, profileID, body.RunnerID, run, reason, err)
 				return
 			}
-			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false, []string{aiRunRunning}, body.RunnerID)
-			h.releaseRunStart(ctx, profileID, run)
+			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunCanceled, reason)
 			continue
 		}
 		packet, err := h.buildRunnerPacket(ctx, store, p, settings, run, app)
 		if err != nil {
 			// The run's reason is shown to the candidate; err is logged below.
-			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, "could not prepare the application", "", false, []string{aiRunRunning}, body.RunnerID)
-			h.releaseRunStart(ctx, profileID, run)
+			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunFailed, "could not prepare the application")
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not prepare the application")
 			return
 		}
@@ -365,6 +366,34 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) closeUnavailableRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, status, reason string) {
+	closed, err := store.FinishAIApplyRun(ctx, profileID, run.ID, status, reason, "", false, []string{aiRunRunning}, runnerID)
+	h.releaseRunStart(ctx, profileID, run)
+	if err != nil {
+		slog.Warn("jobs: AI Apply could not close unavailable run", "run", run.ID, "error", err)
+		return
+	}
+	if closed == nil || closed.Status != status {
+		return
+	}
+	h.PublishApplicationChange(ctx, profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
+	h.notifyRun(ctx, profileID, closed, "AI Apply stopped: "+firstNonBlank(run.JobTitle, "an application"), aiApplySkipCopy(reason))
+}
+
+type aiApplyQueueHoldStore interface {
+	NotifyAIApplyQueueHold(ctx context.Context, profileID, body string) error
+}
+
+func (h *Handler) notifyQueueHold(ctx context.Context, profileID, body string) {
+	store, ok := h.repo.(aiApplyQueueHoldStore)
+	if !ok {
+		return
+	}
+	if err := store.NotifyAIApplyQueueHold(ctx, profileID, body); err != nil {
+		slog.Warn("jobs: AI Apply queue alert failed", "profile", profileID, "error", err)
+	}
 }
 
 func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *jobcontract.Profile, settings AIApplySettings, run *AIApplyRun, app *Application) (runnerPacket, error) {

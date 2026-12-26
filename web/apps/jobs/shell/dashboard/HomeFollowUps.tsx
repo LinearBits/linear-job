@@ -210,8 +210,8 @@ export function HomeFollowUps({
                 </ul>
               ) : (
                 <CompactPrompt
-                  title="Nothing to chase today"
-                  hint="A job shows up here a few days after you apply, or on the date you set."
+                  title="No follow-ups due today"
+                  hint="Set a reminder on an application to see it here."
                 />
               )}
               {due.length > MAX_ROWS ? (

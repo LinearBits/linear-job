@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { MapPinIcon, SearchIcon, XIcon } from 'lucide-react';
+import { MapPinIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { ButtonGroup, FilterPopover } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -58,7 +58,7 @@ function SearchField({
         value={draft}
         onChange={(event) => change(event.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-edge bg-bg pl-9 pr-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-lg border border-edge bg-bg pl-9 pr-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-search-cancel-button]:hidden"
       />
       {draft ? (
         <button
@@ -91,9 +91,9 @@ function Toggle({
       aria-pressed={on}
       onClick={() => onChange(!on)}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
+        'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border px-3 text-[12px] font-medium transition-colors max-sm:min-h-11',
         on
-          ? 'border-accent bg-accent/10 text-accent'
+          ? 'border-accent bg-accent/10 text-[var(--accent-text)]'
           : 'border-edge text-ink2 hover:border-ink3 hover:text-ink',
       )}
     >
@@ -122,6 +122,8 @@ export function FindFilters({
   hasCounts: boolean;
 }) {
   const sortId = useId();
+  const filtersId = useId();
+  const [showFilters, setShowFilters] = useState(false);
   const roles = state.view === 'roles';
   const types = useMemo(
     () =>
@@ -139,10 +141,17 @@ export function FindFilters({
     [dataset],
   );
   const flag = (on: boolean) => (on ? '1' : '');
+  const filterCount = [
+    state.type,
+    state.watching,
+    state.remote,
+    !roles && state.hiring,
+    !roles && state.providers.length,
+  ].filter(Boolean).length;
   return (
     <section
       aria-label="Search and filter"
-      className="grid gap-3 rounded-xl border border-edge bg-panel p-3"
+      className="grid gap-3 rounded-lg border border-edge bg-panel p-3"
     >
       <div className="flex flex-wrap items-center gap-2">
         <ButtonGroup aria-label="Search for">
@@ -159,6 +168,19 @@ export function FindFilters({
             </button>
           ))}
         </ButtonGroup>
+        <div className="ml-auto sm:hidden">
+          <button
+            type="button"
+            tabIndex={0}
+            aria-controls={filtersId}
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((open) => !open)}
+            className="jobs-btn-soft !h-10"
+          >
+            <SlidersHorizontalIcon className="size-4" aria-hidden />
+            Filters{filterCount ? ` (${filterCount})` : ''}
+          </button>
+        </div>
         <SearchField
           key={state.view}
           name="q"
@@ -181,7 +203,10 @@ export function FindFilters({
           />
         ) : null}
       </div>
-      <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+      <div
+        id={filtersId}
+        className={cn('flex-wrap items-center gap-1.5 sm:flex', showFilters ? 'flex' : 'hidden')}
+      >
         <div role="group" aria-label="Company type" className="contents">
           {types.map((type) => (
             <Toggle
@@ -236,7 +261,7 @@ export function FindFilters({
         {!roles && hasCounts ? (
           <label
             htmlFor={sortId}
-            className="flex shrink-0 items-center gap-1.5 text-xs text-ink3 sm:ml-auto"
+            className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink3 sm:ml-auto"
           >
             Sort
             <select
@@ -245,7 +270,7 @@ export function FindFilters({
               onChange={(event) =>
                 set({ sort: event.target.value === 'open' ? '' : event.target.value })
               }
-              className="h-8 rounded-lg border border-edge bg-bg px-2 text-xs text-ink"
+              className="h-8 rounded-lg border border-edge bg-bg px-2 text-[12px] text-ink max-sm:h-11"
             >
               {SORTS.map((sort) => (
                 <option key={sort.id} value={sort.id}>

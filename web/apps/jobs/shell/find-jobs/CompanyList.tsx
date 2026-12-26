@@ -1,4 +1,5 @@
 import { BookmarkCheckIcon, BookmarkIcon } from 'lucide-react';
+import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { cn } from '@/lib/utils/cn';
 import {
   RADAR_TYPES,
@@ -13,7 +14,7 @@ export function CompanyTypeTags({ company }: { company: RadarCompany }) {
     (type) => (
       <span
         key={type.id}
-        className="shrink-0 rounded-full border border-edge bg-panel2 px-1.5 py-px text-[11px] text-ink2"
+        className="shrink-0 rounded-full border border-edge bg-panel2 px-1.5 py-px text-[12px] text-ink2"
       >
         {type.label}
       </span>
@@ -71,7 +72,7 @@ function Count({
 }) {
   if (!stats?.checkedAt || stats.openRoles === null) {
     return (
-      <span className="text-xs text-ink3">
+      <span className="text-[12px] text-ink3">
         {counting ? 'Counting…' : radarReadable(company) ? 'Not counted yet' : 'Careers site'}
       </span>
     );
@@ -86,7 +87,7 @@ function Count({
         {seen ? 'seen' : 'open'}
       </span>
       {stats.newRoles ? (
-        <span className="text-xs tabular-nums text-good">
+        <span className="text-[12px] tabular-nums text-good">
           {stats.newRoles.toLocaleString()} new this week
         </span>
       ) : null}
@@ -133,9 +134,10 @@ export function CompanyList({
               onToggle={() => onToggleWatch(company)}
               className="relative z-10"
             />
+            <CompanyAvatar name={company.n} className="hidden size-9 sm:grid" />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="min-w-0 text-sm font-semibold text-ink">
+                <h3 className="min-w-0 text-[14px] font-semibold text-ink">
                   <button
                     tabIndex={0}
                     type="button"
@@ -148,7 +150,7 @@ export function CompanyList({
                 </h3>
                 <CompanyTypeTags company={company} />
               </div>
-              <p className="mt-0.5 truncate text-xs text-ink3">
+              <p className="mt-0.5 truncate text-[12px] text-ink3">
                 {company.d ?? radarProviderLabel(company.p)}
               </p>
             </div>

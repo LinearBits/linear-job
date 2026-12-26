@@ -7,12 +7,15 @@ import {
   getCandidateInboxUnread,
   listInbox,
   markAllInboxRead,
+  markInboxRead,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { JobsNotification } from '@jobs/lib/types/jobTypes';
 // The barrel's hook, so screens that stub the pipeline module stub the bell's count too.
 import { useInboxUnread } from '@jobs/shell/pipeline';
 import { usePrivateReminders } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { publishInboxUnread } from './pipelineBadges';
+import { aiApplyNotificationHref, displayNotificationBody } from './notificationLinks';
+import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
 
 /** One bell row: every notification of a kind, newest first. */
 export interface NotificationGroup {
@@ -29,10 +32,6 @@ const GROUPS: Record<string, { title: (n: number) => string; to: string }> = {
     title: (n) => (n === 1 ? 'New matches to review' : `${n} rounds of new matches`),
     to: JOBS_PATHS.applyAI,
   },
-  ai_apply: {
-    title: (n) => (n === 1 ? 'AI Apply update' : `${n} AI Apply updates`),
-    to: `${JOBS_PATHS.applyAI}?view=activity`,
-  },
   interview_request: {
     title: (n) => (n === 1 ? 'Interview request' : `${n} interview requests`),
     to: JOBS_PATHS.interviews,
@@ -43,8 +42,21 @@ const GROUPS: Record<string, { title: (n: number) => string; to: string }> = {
 /** Groups notifications by kind, the group with the newest item first. */
 export function groupNotifications(items: JobsNotification[]): NotificationGroup[] {
   const groups = new Map<string, JobsNotification[]>();
-  for (const n of items) groups.set(n.kind, [...(groups.get(n.kind) ?? []), n]);
   const out: NotificationGroup[] = [];
+  for (const n of items) {
+    if (n.kind === 'ai_apply') {
+      out.push({
+        kind: n.kind,
+        title: n.title,
+        latest: n,
+        count: 1,
+        unread: n.readAt ? 0 : 1,
+        to: aiApplyNotificationHref(n),
+      });
+    } else {
+      groups.set(n.kind, [...(groups.get(n.kind) ?? []), n]);
+    }
+  }
   for (const [kind, list] of groups) {
     list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
     const latest = list[0]!;
@@ -58,17 +70,13 @@ export function groupNotifications(items: JobsNotification[]): NotificationGroup
       to: known?.to ?? JOBS_PATHS.inbox,
     });
   }
-  return out.sort((a, b) => Date.parse(b.latest.createdAt) - Date.parse(a.latest.createdAt));
-}
-
-/** The latest line of a notification body, without the inbox's deep-link prefixes. */
-function bodyLine(body: string): string {
-  return (
-    body
-      .split('\n')
-      .map((l) => l.trim())
-      .find((l) => l && !/^(mail-thread|interview-event):/.test(l)) ?? ''
-  );
+  return out.sort((a, b) => {
+    const priority = (g: NotificationGroup) =>
+      g.kind === 'ai_apply' && g.unread && !g.title.startsWith('Applied:') ? 1 : 0;
+    return (
+      priority(b) - priority(a) || Date.parse(b.latest.createdAt) - Date.parse(a.latest.createdAt)
+    );
+  });
 }
 
 function ago(iso: string, now: number): string {
@@ -116,19 +124,38 @@ export function NotificationBell() {
     }
   }, [open]);
 
+  const requestVersion = useRef(0);
   const load = useCallback(() => {
+    const version = ++requestVersion.current;
     setError(null);
     setStatus('');
     listInbox({ source: 'updates', limit: 40 })
-      .then((res) => setGroups(groupNotifications(res.notifications)))
+      .then((res) => {
+        if (version === requestVersion.current) setGroups(groupNotifications(res.notifications));
+      })
       .catch((err: unknown) => {
+        if (version !== requestVersion.current) return;
         setGroups([]);
         setError(err instanceof Error ? err.message : 'Could not load notifications');
       });
   }, []);
 
   useEffect(() => {
-    if (open) load();
+    if (!open) return;
+    load();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = subscribeNotificationEvents({
+      onEvent: (event) => {
+        if (event.kind && event.kind !== 'ai_apply') return;
+        clearTimeout(timer);
+        timer = setTimeout(load, 250);
+      },
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+      requestVersion.current++;
+    };
   }, [open, load]);
 
   useEffect(() => setOpen(false), [pathname]);
@@ -182,8 +209,20 @@ export function NotificationBell() {
     };
   }, [open]);
 
+  const openUpdate = (group: NotificationGroup) => {
+    setOpen(false);
+    if (group.kind !== 'ai_apply' || !group.unread) return;
+    void markInboxRead(group.latest.id)
+      .then(getCandidateInboxUnread)
+      .then(publishInboxUnread)
+      .catch(() => {
+        // A failed read stays unread. The next open fetches the server state.
+      });
+  };
+
   const markAll = async () => {
     setMarking(true);
+    requestVersion.current++;
     const mailUnread = Math.max(0, unread - (groups ?? []).reduce((sum, g) => sum + g.unread, 0));
     try {
       await markAllInboxRead();
@@ -230,7 +269,7 @@ export function NotificationBell() {
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[11px] font-bold leading-4 text-white tabular-nums"
+            className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[12px] font-bold leading-4 text-[var(--bad-contrast)] tabular-nums"
           >
             {count > 99 ? '99+' : count}
           </span>
@@ -242,13 +281,13 @@ export function NotificationBell() {
           id={panelId}
           role="dialog"
           aria-label="Jobs notifications"
-          className="absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
+          className="absolute right-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] px-3 py-2">
             <p
               ref={headingRef}
               tabIndex={-1}
-              className="text-[length:var(--fs-sm)] font-semibold text-ink focus:outline-none"
+              className="text-[14px] font-semibold text-ink focus:outline-none"
             >
               Jobs notifications
             </p>
@@ -340,10 +379,10 @@ export function NotificationBell() {
             ) : (
               <ul className="flex flex-col">
                 {groups.map((g) => (
-                  <li key={g.kind}>
+                  <li key={g.latest.id} className="border-b border-edge last:border-0">
                     <Link
                       to={g.to}
-                      onClick={() => setOpen(false)}
+                      onClick={() => openUpdate(g)}
                       className="flex items-start gap-2.5 px-3 py-2 transition hover:bg-[var(--jobs-muted-fill)]"
                     >
                       <span
@@ -358,7 +397,8 @@ export function NotificationBell() {
                         <span className="flex items-baseline justify-between gap-2">
                           <span
                             className={cn(
-                              'truncate text-[length:var(--fs-sm)] text-ink',
+                              'text-[13px] text-ink',
+                              g.kind === 'ai_apply' ? 'break-words' : 'truncate',
                               g.unread > 0 && 'font-semibold',
                             )}
                           >
@@ -383,9 +423,14 @@ export function NotificationBell() {
                             {g.latest.title}
                           </span>
                         ) : null}
-                        {bodyLine(g.latest.body) ? (
-                          <span className="block truncate text-[length:var(--fs-2xs)] text-ink3">
-                            {bodyLine(g.latest.body)}
+                        {displayNotificationBody(g.latest.body) ? (
+                          <span
+                            className={cn(
+                              'mt-1 block text-[12px] leading-5 text-ink2',
+                              g.kind === 'ai_apply' ? 'break-words' : 'truncate',
+                            )}
+                          >
+                            {displayNotificationBody(g.latest.body)}
                           </span>
                         ) : null}
                       </span>

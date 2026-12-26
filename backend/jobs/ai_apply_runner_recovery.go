@@ -107,11 +107,10 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 // run goes back in the queue, and fails with reason only once out of attempts.
 func (h *Handler) returnUncheckedRun(ctx context.Context, w http.ResponseWriter, store aiApplyStore, profileID, runnerID string, run *AIApplyRun, reason string, checkErr error) {
 	if h.requeueInterruptedRun(ctx, profileID, run, runnerID) == nil {
-		if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, reason, "", false, []string{aiRunRunning}, runnerID); err != nil {
-			slog.Warn("jobs: AI Apply unchecked run close failed", "run", run.ID, "error", err)
-		}
+		h.closeUnavailableRun(ctx, store, profileID, run, runnerID, aiRunFailed, reason)
+	} else {
+		h.releaseRunStart(ctx, profileID, run)
 	}
-	h.releaseRunStart(ctx, profileID, run)
 	httputil.LogAndWriteErr(w, checkErr, http.StatusServiceUnavailable, "could not check the next application; try again shortly")
 }
 

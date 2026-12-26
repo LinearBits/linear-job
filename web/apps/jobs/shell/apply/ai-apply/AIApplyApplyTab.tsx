@@ -417,15 +417,15 @@ export function AIApplyApplyTab({
                   onRunApproved={() => void onWakeRunner()}
                 />
               ) : (
-                <div className="flex flex-col items-start gap-3 p-5">
+                <div className="flex flex-col items-start gap-4 p-5 sm:p-6">
                   <div>
-                    <h3 className="text-[13px] font-semibold text-ink">
+                    <h3 className="text-base font-semibold text-ink">
                       {overview.runs.length === 0
                         ? 'No applications queued yet'
                         : 'No active runs waiting right now'}
                     </h3>
-                    <p className="mt-1 text-[12px] text-ink3">
-                      Find a company that is hiring or choose a saved role to review.
+                    <p className="mt-1 text-[13px] text-ink3">
+                      Choose a saved role or find a company to review its openings.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

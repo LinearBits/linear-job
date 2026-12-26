@@ -124,6 +124,8 @@ export function AIApplyQueueRail({
   const allVisibleChecked =
     visibleRunIds.length > 0 && selectedArray.length === visibleRunIds.length;
 
+  const empty =
+    !activeBusy && !activeError && !activeTotal && !allActiveCount && !emailReviews.length;
   const filterTabs: { id: QueueFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'needs_user', label: 'Needs you' },
@@ -132,9 +134,13 @@ export function AIApplyQueueRail({
   ];
 
   return (
-    <section aria-labelledby="ai-apply-current-apps" className="ai-rail">
+    <section
+      aria-labelledby="ai-apply-current-apps"
+      className="ai-rail"
+      data-empty={empty || undefined}
+    >
       <div className="ai-rail__head">
-        <div className="flex items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
           <div className="flex min-w-0 items-center gap-1.5">
             {visibleRunIds.length > 0 ? (
               <input
@@ -149,7 +155,7 @@ export function AIApplyQueueRail({
             ) : null}
             <h2
               id="ai-apply-current-apps"
-              className="truncate text-[12px] font-semibold tracking-[-0.01em] text-ink"
+              className="text-[13px] font-semibold tracking-[-0.01em] text-ink"
             >
               Current applications
             </h2>
@@ -180,29 +186,33 @@ export function AIApplyQueueRail({
           </div>
         </div>
 
-        <JobsSegmented
-          label="Filter queue by status"
-          size="sm"
-          fill
-          value={filter}
-          options={filterTabs}
-          onChange={onSetFilter}
-        />
+        {!empty ? (
+          <>
+            <JobsSegmented
+              label="Filter queue by status"
+              size="sm"
+              fill
+              value={filter}
+              options={filterTabs}
+              onChange={onSetFilter}
+            />
 
-        <div className="relative">
-          <SearchIcon
-            className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-ink3"
-            aria-hidden
-          />
-          <input
-            type="search"
-            aria-label="Filter queue"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Filter role, company, ATS…"
-            className={cn(APPLY_INPUT, 'h-7 w-full pl-6 pr-2 text-[12px]')}
-          />
-        </div>
+            <div className="relative">
+              <SearchIcon
+                className="pointer-events-none absolute left-2 top-1/2 size-3 -translate-y-1/2 text-ink3"
+                aria-hidden
+              />
+              <input
+                type="search"
+                aria-label="Filter queue"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter role, company, ATS…"
+                className={cn(APPLY_INPUT, 'h-7 w-full pl-6 pr-2 text-[12px]')}
+              />
+            </div>
+          </>
+        ) : null}
 
         {selectedArray.length > 0 ? (
           <div
@@ -299,13 +309,13 @@ export function AIApplyQueueRail({
         {groups.length === 0 && emailReviews.length === 0 ? (
           <div className="flex flex-col items-start gap-2 px-3 py-5 text-[12px] text-ink3">
             <p className="font-medium text-ink">
-              {filter !== 'all' || search.trim()
+              {!empty && (filter !== 'all' || search.trim())
                 ? 'No active runs match this filter.'
                 : hasHistory
                   ? 'No applications need attention right now.'
                   : 'Queue is clear'}
             </p>
-            {filter !== 'all' || search.trim() ? (
+            {!empty && (filter !== 'all' || search.trim()) ? (
               <button
                 tabIndex={0}
                 type="button"
@@ -326,11 +336,7 @@ export function AIApplyQueueRail({
               >
                 View activity
               </button>
-            ) : (
-              <p className="text-[12px] leading-4">
-                Find a company or choose saved roles to get started.
-              </p>
-            )}
+            ) : null}
           </div>
         ) : (
           groups.map((group) => (
@@ -404,17 +410,19 @@ export function AIApplyQueueRail({
         ) : null}
       </div>
 
-      <div className="ai-rail__foot">
-        <span className="inline-flex items-center gap-1">
-          <kbd className="ai-kbd">J</kbd>
-          <kbd className="ai-kbd">K</kbd>
-          <span>nav</span>
-          <kbd className="ai-kbd ml-1">X</kbd>
-          <span>sel</span>
-          <kbd className="ai-kbd ml-1">D</kbd>
-          <span>radar</span>
-        </span>
-      </div>
+      {!empty ? (
+        <div className="ai-rail__foot">
+          <span className="inline-flex items-center gap-1">
+            <kbd className="ai-kbd">J</kbd>
+            <kbd className="ai-kbd">K</kbd>
+            <span>nav</span>
+            <kbd className="ai-kbd ml-1">X</kbd>
+            <span>sel</span>
+            <kbd className="ai-kbd ml-1">D</kbd>
+            <span>radar</span>
+          </span>
+        </div>
+      ) : null}
     </section>
   );
 }

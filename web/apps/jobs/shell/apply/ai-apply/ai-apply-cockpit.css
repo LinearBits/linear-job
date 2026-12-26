@@ -34,6 +34,12 @@
   border-block-end: 1px solid var(--border-default, var(--jobs-hairline));
 }
 
+@media (max-width: 1023px) {
+  .jobs-app .ai-rail[data-empty] {
+    display: none;
+  }
+}
+
 @media (min-width: 1024px) {
   .jobs-app .ai-rail {
     border-block-end: 0;

@@ -337,14 +337,16 @@ function JobsHomeContent() {
           <span role="status" className="sr-only">
             {cardsAnnouncement}
           </span>
-          <Link to={JOBS_PATHS.search} className="jobs-btn-soft">
-            <SearchIcon className="size-3.5" aria-hidden />
-            Find jobs
-          </Link>
-          <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
-            <PlusIcon className="size-3.5" aria-hidden />
-            Add a job
-          </Link>
+          <div className="jobs-home-actions">
+            <Link to={JOBS_PATHS.search} className="jobs-btn-soft">
+              <SearchIcon className="size-3.5" aria-hidden />
+              Find jobs
+            </Link>
+            <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
+              <PlusIcon className="size-3.5" aria-hidden />
+              Add a job
+            </Link>
+          </div>
         </div>
       </header>
 

@@ -69,6 +69,11 @@
   font-weight: 600;
   letter-spacing: -0.025em;
 }
+.jobs-app .jobs-home-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
 .jobs-app .jobs-home-add {
   display: inline-flex;
   align-items: center;
@@ -92,8 +97,11 @@
   .jobs-app .jobs-home-head > div {
     width: 100%;
   }
-  .jobs-app .jobs-home-head :is(.jobs-home-add, .jobs-btn-soft) {
-    flex: 1 1 40%;
+  .jobs-app .jobs-home-actions {
+    width: 100%;
+  }
+  .jobs-app .jobs-home-actions > a {
+    flex: 1;
     justify-content: center;
   }
 }

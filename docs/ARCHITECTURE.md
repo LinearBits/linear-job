@@ -1206,6 +1206,9 @@ connection is allowed; a letter is attached only if the application has none.
 
 ### AI Apply queue and activity
 
+An empty queue shows the company and saved-job actions. On phones the queue appears when runs,
+email reviews, loading states or errors need attention.
+
 AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the run queue grouped as
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
 and CSV export. **Setup** holds automation, the extension connection, the apply identity, site

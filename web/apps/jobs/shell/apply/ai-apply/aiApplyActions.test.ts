@@ -117,6 +117,22 @@ describe('dispatchAIApply', () => {
     vi.unstubAllGlobals();
   });
 
+  it('does not wake Chrome for a new email hold beside an existing browser run', async () => {
+    const bridge = bridgeWith({ aiApplyEnabled: false });
+    queueAIApply.mockResolvedValueOnce({
+      queued: [run('existing'), { ...run('held'), channel: 'email' }],
+      newlyQueued: 1,
+      newlyQueuedIds: ['held'],
+      skipped: [],
+    });
+    const result = await dispatchAIApply({ jobIds: ['job-1', 'job-2'], bridge });
+    expect(result.browserQueuedCount).toBe(0);
+    expect(result.emailSentCount).toBe(0);
+    expect(bridge.setAiApplyRunner).not.toHaveBeenCalled();
+    expect(bridge.runAiApplyNow).not.toHaveBeenCalled();
+    expect(formatDispatchToast(result).text).toBe('Queued for AI Apply (role).');
+  });
+
   it('does not try to start a Chrome whose key lacks the AI Apply scope', async () => {
     queueAIApply.mockResolvedValueOnce({ queued: [run('run-1')], skipped: [] });
     const bridge = bridgeWith({ aiApplyPauseReason: 'scope', aiApplyEnabled: false });

@@ -262,7 +262,6 @@ func TestDeferredEmailRunHoldsADraftCoverLetterUntilApproved(t *testing.T) {
 type queueEmailStore struct {
 	*emailLetterStore
 	reserved *AIApplyRunInput
-	hold     *AIApplyHold
 }
 
 func (s *queueEmailStore) TakeAIApplySlot(context.Context, string, string, string, *aiApplyClaimPacing) (*AIApplyHold, error) {
@@ -271,8 +270,7 @@ func (s *queueEmailStore) TakeAIApplySlot(context.Context, string, string, strin
 
 func (s *queueEmailStore) ReleaseAIApplyStart(context.Context, string, string) error { return nil }
 
-func (s *queueEmailStore) SetAIApplyRunHold(_ context.Context, _, _ string, hold AIApplyHold) error {
-	s.hold = &hold
+func (s *queueEmailStore) SetAIApplyRunHold(context.Context, string, string, AIApplyHold) error {
 	return nil
 }
 
@@ -314,7 +312,8 @@ func TestQueuedEmailApplicationWithADraftLetterGoesToReviewNotOut(t *testing.T) 
 	if err != nil || skip != nil || !created || run.ID == "" {
 		t.Fatalf("queue = %+v created=%v skip=%+v err=%v", run, created, skip, err)
 	}
-	if sender.sendCalls != 0 || store.reserved == nil || store.reserved.Channel != "email" || store.hold == nil || store.hold.Until.After(time.Now()) {
-		t.Fatalf("sends=%d reserved=%+v hold=%+v, want an email run due now", sender.sendCalls, store.reserved, store.hold)
+	if sender.sendCalls != 0 || store.reserved == nil || store.reserved.Channel != "email" ||
+		store.reserved.InitialHold == nil || store.reserved.InitialHold.Until.After(time.Now()) {
+		t.Fatalf("sends=%d reserved=%+v, want an email run due now", sender.sendCalls, store.reserved)
 	}
 }

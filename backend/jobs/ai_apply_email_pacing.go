@@ -66,7 +66,7 @@ func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey 
 
 // deferEmailRun queues an email application that pacing held back.
 func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profileID, appID, jobID, origin, employer, siteKey string, hold AIApplyHold, initialGrant, queueMax int, confirmNotSubmitted bool) (AIApplyRun, bool, *aiApplySkip, error) {
-	pacer, ok := h.repo.(aiApplyEmailPacingStore)
+	_, ok := h.repo.(aiApplyEmailPacingStore)
 	if !ok {
 		return AIApplyRun{}, false, nil, errors.New("email pacing unavailable")
 	}
@@ -75,7 +75,7 @@ func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profile
 	run, created, err := store.ReserveAIApplyRun(ctx, AIApplyRunInput{
 		ProfileID: profileID, ApplicationID: appID, JobID: jobID, Origin: origin, Channel: "email",
 		Status: aiRunQueued, ApplyURL: "mailto:" + employer, ATSProvider: "email", SiteKey: siteKey,
-		ConfirmNotSubmitted: confirmNotSubmitted,
+		ConfirmNotSubmitted: confirmNotSubmitted, InitialHold: &hold,
 	}, initialGrant, queueMax)
 	if errors.Is(err, errAIApplyPossibleSubmit) {
 		return AIApplyRun{}, false, &aiApplySkip{ID: appID, Reason: aiApplySkipPossibleSubmit}, nil
@@ -89,16 +89,7 @@ func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profile
 	if errors.Is(err, errAIApplyApplicationChanged) {
 		return AIApplyRun{}, false, &aiApplySkip{ID: appID, Reason: "already applied"}, nil
 	}
-	if err != nil || !created || run.ID == "" {
-		return run, created, nil, err
-	}
-	if err := pacer.SetAIApplyRunHold(ctx, profileID, run.ID, hold); err != nil {
-		return run, created, nil, err
-	}
-	if held, err := store.GetAIApplyRun(ctx, profileID, run.ID); err == nil && held != nil {
-		run = *held
-	}
-	return run, created, nil, nil
+	return run, created, nil, err
 }
 
 // drainPacedEmailRuns sends deferred email applications whose hold passed.

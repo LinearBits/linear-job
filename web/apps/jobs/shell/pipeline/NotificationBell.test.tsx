@@ -158,6 +158,33 @@ describe('NotificationBell', () => {
     expect(api.markAllInboxRead).not.toHaveBeenCalled();
   });
 
+  it('replaces a handoff with the applied link for the same run while open', async () => {
+    const handoff = {
+      ...n(5, 'ai_apply', 'AI Apply needs you: Engineer', 2),
+      body: 'ai-apply-run:run-5\nFinish this application.',
+    };
+    api.listInbox.mockResolvedValueOnce({ notifications: [handoff] });
+    renderBell();
+    fireEvent.click(screen.getByRole('button', { name: 'Jobs notifications, 3 unread' }));
+    const needsYou = await screen.findByRole('link', { name: /needs you: Engineer/ });
+    expect(needsYou.getAttribute('href')).toBe('/jobs/apply/ai?run=run-5');
+    api.listInbox.mockResolvedValueOnce({
+      notifications: [
+        {
+          ...n(6, 'ai_apply', 'Applied: Engineer', 1),
+          body: 'ai-apply-run:run-5\nYou marked this application as applied.',
+        },
+      ],
+    });
+    stream.subscribe.mock.calls[0]![0].onEvent({ kind: 'ai_apply', id: 6 });
+    const applied = await screen.findByRole('link', { name: /Applied: Engineer/ });
+    expect(screen.queryByRole('link', { name: /needs you: Engineer/ })).toBeNull();
+    expect(applied.getAttribute('href')).toBe('/jobs/apply/ai?run=run-5&view=activity');
+    expect(applied.textContent).not.toContain('ai-apply-run:');
+    fireEvent.click(applied);
+    await waitFor(() => expect(api.markInboxRead).toHaveBeenCalledWith(6));
+  });
+
   it('offers a retry when the notifications do not load', async () => {
     api.listInbox.mockRejectedValueOnce(new Error('Could not load notifications'));
     renderBell();

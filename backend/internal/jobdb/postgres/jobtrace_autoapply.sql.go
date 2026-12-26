@@ -864,31 +864,44 @@ func (q *Queries) ListJobtraceDeclinedJobs(ctx context.Context, arg ListJobtrace
 }
 
 const listJobtraceNotifications = `-- name: ListJobtraceNotifications :many
+with alerts as (
+  select n.id, n.profile_id, n.kind, n.job_id, n.application_id, n.read_at, n.created_at,
+    (case when r.id is null then n.title
+      else 'Applied: ' || substr(n.title, length('AI Apply needs you: ') + 1) end)::text as title,
+    (case when r.id is null then n.body
+      else split_part(n.body, chr(10), 1) || chr(10) || 'You marked this application as applied.' end)::text as body
+  from jobs.jobtrace_notifications n
+  left join jobs.jobtrace_ai_apply_runs r
+    on n.kind = 'ai_apply' and n.title like 'AI Apply needs you: %'
+    and r.profile_id = n.profile_id and r.application_id = n.application_id
+    and r.status = 'submitted' and r.reason = 'finished by you'
+    and split_part(n.body, chr(10), 1) = 'ai-apply-run:' || r.id::text
+  where n.profile_id = $5::uuid
+)
 select id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
-from jobs.jobtrace_notifications
-where profile_id = $1::uuid
-  and (
-    not $2::boolean
+from alerts
+where (
+    not $1::boolean
     or not (
       kind in ('email_reply', 'interview_request')
       and (body like 'mail-thread:%' or position(chr(10) || 'mail-thread:' in body) > 0)
     )
   )
   and (
-    $3::text = ''
-    or position(lower($3::text) in lower(title)) > 0
-    or position(lower($3::text) in lower(body)) > 0
+    $2::text = ''
+    or position(lower($2::text) in lower(title)) > 0
+    or position(lower($2::text) in lower(body)) > 0
   )
 order by created_at desc, id desc
-limit $5::int offset $4::int
+limit $4::int offset $3::int
 `
 
 type ListJobtraceNotificationsParams struct {
-	ProfileID   pgtype.UUID `json:"profile_id"`
 	UpdatesOnly bool        `json:"updates_only"`
 	SearchQuery string      `json:"search_query"`
 	PageOffset  int32       `json:"page_offset"`
 	PageLimit   int32       `json:"page_limit"`
+	ProfileID   pgtype.UUID `json:"profile_id"`
 }
 
 type ListJobtraceNotificationsRow struct {
@@ -903,13 +916,15 @@ type ListJobtraceNotificationsRow struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
+// Older manual completions kept their original handoff alert. Resolve just
+// those alerts before search and pagination, preserving their read receipts.
 func (q *Queries) ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, listJobtraceNotifications,
-		arg.ProfileID,
 		arg.UpdatesOnly,
 		arg.SearchQuery,
 		arg.PageOffset,
 		arg.PageLimit,
+		arg.ProfileID,
 	)
 	if err != nil {
 		return nil, err

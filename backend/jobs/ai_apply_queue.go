@@ -96,7 +96,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	queued := []AIApplyRun{}
-	newlyQueued := 0
+	newlyQueuedIDs := []string{}
 	skipped := []aiApplySkip{}
 	grant := aiApplyGrantCache{}
 	targets := make([]string, 0, len(body.JobIDs)+len(body.ApplicationIDs))
@@ -148,21 +148,26 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			slog.Warn("jobs: AI Apply queue failed", "profile", p.ID, "application", appID, "error", err)
 			skipped = append(skipped, aiApplySkip{ID: appID, Reason: "could not queue"})
+			h.notifyRun(ctx, p.ID, &AIApplyRun{ApplicationID: appID}, "AI Apply could not queue: Saved application",
+				"Check the saved application before trying again.")
 			continue
 		}
 		if skip != nil {
 			skipped = append(skipped, *skip)
-			if skip.Title != "" && skip.Reason != "already applied" {
-				h.notifyRun(ctx, p.ID, &AIApplyRun{ApplicationID: appID}, "AI Apply could not queue: "+skip.Title, aiApplySkipCopy(skip.Reason))
+			if skip.Reason != "already applied" && skip.Reason != "application not found" {
+				title := firstNonBlank(skip.Title, "Saved application")
+				h.notifyRun(ctx, p.ID, &AIApplyRun{ApplicationID: appID}, "AI Apply could not queue: "+title, aiApplySkipCopy(skip.Reason))
 			}
 			continue
 		}
 		queued = append(queued, run)
 		if created {
-			newlyQueued++
+			newlyQueuedIDs = append(newlyQueuedIDs, run.ID)
 		}
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"queued": queued, "newlyQueued": newlyQueued, "skipped": skipped})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"queued": queued, "newlyQueued": len(newlyQueuedIDs), "newlyQueuedIds": newlyQueuedIDs, "skipped": skipped,
+	})
 }
 
 // ensureAIApplyEnabled automatically turns AI Apply on when a Pro user takes an

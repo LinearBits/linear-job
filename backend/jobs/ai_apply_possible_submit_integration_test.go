@@ -192,6 +192,94 @@ where profile_id=$1 and reason='ai_apply' and ref_id=$2`, f.owner, runID).Scan(&
 	}
 }
 
+func TestManualCompletionReplacesOnlyTheExactRunAlert(t *testing.T) {
+	for _, read := range []bool{true, false} {
+		name := "unread"
+		if read {
+			name = "read"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := newPossibleSubmitFixture(t)
+			appID := f.application("{}")
+			previous := f.run(appID, aiRunFailed)
+			runID := f.run(appID, aiRunNeedsUser)
+			for _, id := range []string{previous, runID} {
+				n, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", "AI Apply needs you: Backend Engineer",
+					"ai-apply-run:"+id+"\nFinish this application.", nil, &appID)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if id == runID && read {
+					if _, err := f.repo.MarkNotificationRead(f.ctx, n.ID, f.owner); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			if run, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, runID); err != nil || run == nil {
+				t.Fatalf("completion: %v, %v", run, err)
+			}
+			if run, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, runID); err != nil || run != nil {
+				t.Fatalf("duplicate completion: %v, %v", run, err)
+			}
+			page, err := f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{UpdatesOnly: true})
+			if err != nil || len(page.Notifications) != 2 || page.UnreadUpdates != 2 {
+				t.Fatalf("updates: %+v, %v", page, err)
+			}
+			applied, other := page.Notifications[0], page.Notifications[1]
+			if applied.Title != "Applied: Backend Engineer" || applied.ReadAt != nil ||
+				!strings.HasPrefix(applied.Body, "ai-apply-run:"+runID+"\n") ||
+				!strings.HasPrefix(other.Body, "ai-apply-run:"+previous+"\n") {
+				t.Fatalf("wrong run alerts: %+v", page.Notifications)
+			}
+		})
+	}
+}
+
+func TestRetryClearsOnlyTheResolvedRunAlert(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	appID := f.application("{}")
+	runID := f.run(appID, aiRunNeedsUser)
+	_, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", "AI Apply needs you: Backend Engineer",
+		"ai-apply-run:"+runID+"\nFinish this application.", nil, &appID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, runID, false)
+	if err != nil || run == nil || run.Status != aiRunQueued {
+		t.Fatalf("retry: %+v, %v", run, err)
+	}
+	page, err := f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{UpdatesOnly: true})
+	if err != nil || len(page.Notifications) != 0 || page.UnreadUpdates != 0 {
+		t.Fatalf("stale handoff after retry: %+v, %v", page, err)
+	}
+}
+
+func TestLegacyManualCompletionShowsAppliedInInbox(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	appID := f.application("{}")
+	runID := f.run(appID, aiRunSubmitted)
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_ai_apply_runs set reason = 'finished by you' where id = $1`, runID); err != nil {
+		t.Fatal(err)
+	}
+	n, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", "AI Apply needs you: Backend Engineer",
+		"ai-apply-run:"+runID+"\nFinish this application.", nil, &appID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.MarkNotificationRead(f.ctx, n.ID, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{Search: "Applied:", UpdatesOnly: true})
+	if err != nil || len(page.Notifications) != 1 || page.UnreadUpdates != 0 {
+		t.Fatalf("updates: %+v, %v", page, err)
+	}
+	got := page.Notifications[0]
+	if got.ID != n.ID || got.ReadAt == nil || got.Title != "Applied: Backend Engineer" ||
+		!strings.HasPrefix(got.Body, "ai-apply-run:"+runID+"\n") || strings.Contains(got.Body, "Finish") {
+		t.Fatalf("legacy alert: %+v", got)
+	}
+}
+
 func TestBlockedRunAfterPossibleSubmitIsNotRequeued(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	hold := AIApplyHold{Reason: "rate-limited", Until: time.Now().Add(time.Hour)}

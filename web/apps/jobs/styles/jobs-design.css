@@ -225,7 +225,7 @@
   gap: 0.25rem;
   border-radius: 0.375rem;
   color: var(--accent-text);
-  font-size: var(--fs-xs, 12px);
+  font-size: max(12px, var(--fs-xs, 12px));
   font-weight: 600;
   white-space: nowrap;
   transition: color 0.12s ease;
@@ -395,13 +395,13 @@
   font-size: 0.8125rem;
 }
 :where(.jobs-app .jobs-empty__hint) {
-  max-width: 24rem;
+  max-width: 28rem;
   color: var(--text-3);
-  font-size: var(--fs-xs, 12px);
+  font-size: max(13px, var(--fs-sm, 13px));
   line-height: 1.5;
 }
 :where(.jobs-app .jobs-empty[data-compact] .jobs-empty__hint) {
-  font-size: var(--fs-xs, 12px);
+  font-size: max(12px, var(--fs-xs, 12px));
 }
 :where(.jobs-app .jobs-empty__actions) {
   display: flex;

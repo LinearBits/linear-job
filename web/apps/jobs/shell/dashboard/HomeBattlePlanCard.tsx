@@ -111,12 +111,12 @@ export function HomeBattlePlanCard({
   return (
     <section
       aria-labelledby="jobs-battle-plan-title"
-      className="jobs-card grid gap-3 border-border-default bg-surface-100 p-3.5 text-[length:var(--fs-xs)]"
+      className="jobs-card grid gap-3 border-border-default bg-surface-100 p-3.5 text-[12px]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <CalendarCheck2Icon className="size-4 text-foreground-lighter" aria-hidden />
-          <h3 id="jobs-battle-plan-title" className="heading-default text-foreground">
+          <h3 id="jobs-battle-plan-title" className="text-[14px] font-semibold text-foreground">
             Next steps
           </h3>
           {plan.activeTracks?.length > 0 && (

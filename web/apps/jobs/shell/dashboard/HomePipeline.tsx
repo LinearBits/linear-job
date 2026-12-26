@@ -17,15 +17,7 @@ import {
   trackerCardPath,
 } from '@jobs/shell/pipeline/applications/applicationText';
 import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
-import {
-  ActionLink,
-  CompactPrompt,
-  HomeCard,
-  metaClass,
-  RowMark,
-  RowsLabel,
-  TileBody,
-} from './HomeCardParts';
+import { CompactPrompt, HomeCard, metaClass, RowMark, RowsLabel, TileBody } from './HomeCardParts';
 import { PIPELINE_STAGES, weeklyApplied, type StageBreakdown } from './jobsHomeModel';
 import type { PipelineTile, Tile } from './useJobsHomeData';
 import { WeeklyActivityChart } from './WeeklyActivityChart';
@@ -181,11 +173,7 @@ export function HomePipeline({
                   </ul>
                 </div>
               ) : stages.active + stages.closed === 0 ? (
-                <CompactPrompt
-                  title="Add your first job"
-                  hint="Open a job on any website with Job Companion, or paste its link."
-                  action={<ActionLink to={`${JOBS_PATHS.pipeline}?add=1`}>Add a job</ActionLink>}
-                />
+                <CompactPrompt title="Your saved roles will appear here." />
               ) : null}
               {weeks.some((week) => week.applied > 0) ? (
                 <details className="jobs-home-chart">

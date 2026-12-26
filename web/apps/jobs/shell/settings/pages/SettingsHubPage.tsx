@@ -367,7 +367,7 @@ export function SettingsHubPage() {
     <JobsSettingsPageShell
       icon={SettingsIcon}
       title="General settings"
-      description="Manage your job search defaults, matching rules, inbox, AI providers, connections, and display preferences."
+      description="Set your search preferences, manage your inbox and connect apps."
       wide
       actions={
         <>
@@ -403,7 +403,7 @@ export function SettingsHubPage() {
           <SettingsSearchField
             search={search}
             label="Search settings"
-            placeholder="Search settings: salary, inbox, quiet hours, density…"
+            placeholder="Search settings"
             className="max-w-md"
           />
         }
@@ -479,7 +479,7 @@ export function SettingsHubPage() {
               {layout === 'cards' ? (
                 <ul
                   aria-label={group.title}
-                  className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 xl:grid-cols-3"
+                  className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2"
                 >
                   {items}
                 </ul>

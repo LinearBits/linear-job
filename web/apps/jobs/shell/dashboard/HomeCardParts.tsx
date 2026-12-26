@@ -14,7 +14,7 @@ export const cardLinkClass = 'jobs-card__link';
 export const rowLinkClass =
   'jobs-row -mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
 
-export const metaClass = 'text-[length:var(--fs-xs)] text-ink3';
+export const metaClass = 'text-[12px] text-ink3';
 
 /**
  * The list rows' leading mark: the employer's logo when the catalog has one
@@ -64,7 +64,10 @@ export function HomeCard({
       className="jobs-card jobs-home-card flex min-w-0 flex-col border-border-default bg-surface-100"
     >
       <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
-        <h2 id={id} className="heading-default min-w-0 flex-[1_1_8rem] break-words text-foreground">
+        <h2
+          id={id}
+          className="min-w-0 flex-[1_1_8rem] break-words text-[14px] font-semibold text-foreground"
+        >
           {title}
           {count > 0 ? <span className="jobs-home-card__count">{count}</span> : null}
         </h2>
@@ -106,10 +109,10 @@ export function CompactPrompt({
   action?: ReactNode;
 }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[length:var(--fs-sm)] leading-5">
-      <span className="font-medium text-ink2">{title}</span>
+    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px] leading-5">
+      <span className="text-ink2">{title}</span>
       {hint ? <span className={metaClass}>{hint}</span> : null}
-      {action ? <span className="text-[length:var(--fs-xs)]">{action}</span> : null}
+      {action}
     </p>
   );
 }

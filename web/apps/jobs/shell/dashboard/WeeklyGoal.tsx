@@ -27,7 +27,7 @@ export function WeeklyGoal({
   const atMax = goal >= WEEKLY_GOAL_MAX;
   return (
     <div className="flex min-w-[13rem] flex-1 items-center gap-2.5">
-      <span className="shrink-0 text-[length:var(--fs-xs)] font-medium text-ink3">Weekly goal</span>
+      <span className="shrink-0 text-[12px] font-medium text-ink3">Weekly goal</span>
       <div
         role="progressbar"
         aria-label="Applications this week against your weekly goal"
@@ -45,10 +45,7 @@ export function WeeklyGoal({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <span
-        aria-live="polite"
-        className="shrink-0 text-[length:var(--fs-xs)] font-medium tabular-nums text-ink"
-      >
+      <span aria-live="polite" className="shrink-0 text-[12px] font-medium tabular-nums text-ink">
         <span aria-hidden>
           {applied}/{goal}
         </span>

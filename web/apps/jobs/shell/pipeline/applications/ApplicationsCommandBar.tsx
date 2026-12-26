@@ -124,7 +124,7 @@ export function ApplicationsCommandBar({
       hue="amber"
       subtitle={
         empty
-          ? 'Every role from saved to offer'
+          ? undefined
           : filtering
             ? `${visibleCount} matching ${visibleCount === 1 ? 'role' : 'roles'}`
             : pipelineSummary(applications, counts, snoozedCount)
@@ -320,7 +320,7 @@ export function ApplicationsCommandBar({
               )}
             </MoreMenu>
           ) : null}
-          {canWrite ? (
+          {canWrite && !empty ? (
             <button
               tabIndex={0}
               type="button"

@@ -204,7 +204,7 @@ means the plan could not be read and the client asks again).
 
 | Workspace | Routes | What is there |
 | --- | --- | --- |
-| Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic; neither until the member picks one), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
+| Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: next steps, customizable cards for interviews, résumé, watchlist and inbox, then the Job Companion switch (Ask me or Automatic; neither until the member picks one). Visitors get employer search, a sign-in card and the company list instead |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
 | Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then Salaries & offers (the offer calculator and official pay bands). `/jobs/companies` redirects to `/jobs/search` |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai` | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply |
@@ -917,12 +917,14 @@ use plain rows or compact cards with the company logo and no artwork.
 Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
 always show, so the Home cards list (in the ⋯ menu, with the weekly report and AI providers) holds
 only the cards below them. Home's toolbar is the setup chip until setup is done, the Needs attention
-menu, ⋯ and **Add a job**. Home tiles load independently, so one slow read does not hold the tracker
+menu when there are actions to review, ⋯, **Find jobs** and **Add a job**. Home tiles load independently, so one slow read does not hold the tracker
 or interviews. The Needs attention menu shows time-sensitive work other than follow-ups, which have
 their own card; setup actions live in the cards below.
 
 A page toolbar holds what the member does on most visits: the view switch, the filters and one
-primary action. Upkeep goes in the page's **More** menu. On Applications the top row is the title,
+primary action. Upkeep goes in the page's **More** menu. An empty tracker offers Find jobs and Add application
+in one panel. For a manual lead, enter the role and company and expand Job details, pay and follow-up
+for optional fields. On a populated Applications page the top row is the title,
 Table or Board, **More** and **Add application**. More holds imports, exports, insights, **Refresh
 applications** and **Pipeline rules** (a dialog that asks before closing with unsaved edits).
 Everything that narrows the list is on the filter row under it: search, **Stage** (one pill that

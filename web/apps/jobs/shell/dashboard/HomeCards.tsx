@@ -194,10 +194,9 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
     <HomeCard
       id="home-alerts"
       title="Company watchlist"
-      action={{
-        label: 'Manage',
-        to: watching.length ? `${JOBS_PATHS.search}?watchlist=1` : JOBS_PATHS.search,
-      }}
+      action={
+        watching.length ? { label: 'Manage', to: `${JOBS_PATHS.search}?watchlist=1` } : undefined
+      }
     >
       {error ? (
         <p className="text-sm text-ink2">Watchlist unavailable. Retry from Companies &amp; Jobs.</p>
@@ -205,8 +204,7 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
         <Skeleton className="h-12 w-full" />
       ) : watching.length === 0 ? (
         <CompactPrompt
-          title="Keep track of target employers"
-          hint="Watch companies to see their open roles and careers pages here."
+          title="Follow companies to see their open roles."
           action={<ActionLink to={JOBS_PATHS.search}>Choose companies</ActionLink>}
         />
       ) : (
@@ -366,9 +364,8 @@ export function ResumeCard({
         {(data) =>
           !data ? (
             <CompactPrompt
-              title="Upload your résumé"
-              hint="Tailor it for each role you apply to."
-              action={<ActionLink to={JOBS_PATHS.resumes}>Upload</ActionLink>}
+              title="Prepare a résumé for your next role."
+              action={<ActionLink to={JOBS_PATHS.resumes}>Add résumé</ActionLink>}
             />
           ) : (
             <div className="grid gap-3">
@@ -448,12 +445,7 @@ export function InboxCard({
       <TileBody tile={tile} signedOut="Sign in to see your inbox." onRetry={onRetry}>
         {(awaitingReplies) => {
           if (unread === 0 && awaitingReplies === 0) {
-            return (
-              <CompactPrompt
-                title="All caught up"
-                hint="Recruiter replies and application updates arrive here."
-              />
-            );
+            return <CompactPrompt title="All caught up" />;
           }
           const pills: JobsStat[] = [
             {

@@ -217,27 +217,6 @@ function EmptyColumn({
   );
 }
 
-/** The columns shown on a new board. */
-export function BoardPreview() {
-  return (
-    <div aria-hidden className="hidden grid-cols-5 gap-3 md:grid">
-      {PIPELINE_STAGES.filter((stage) => stage.id !== 'closed').map((stage) => (
-        <div
-          key={stage.id}
-          data-hue={stage.hue}
-          className="jobs-stage-col flex min-h-56 flex-col md:min-h-[max(14rem,calc(100dvh-30rem))]"
-        >
-          <StageHeader stage={stage} />
-          <div className="flex flex-1 flex-col gap-2 p-2">
-            <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel" />
-            <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel opacity-60" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /**
  * The applications board: active stage columns on wide screens, a stage switcher
  * over one list on phones. Cards move by drag, by Shift+←/→, or from the detail.

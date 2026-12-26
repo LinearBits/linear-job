@@ -9,6 +9,7 @@ import {
   PlusIcon,
   RefreshCwIcon,
   RocketIcon,
+  SearchIcon,
   RotateCcwIcon,
   SparklesIcon,
   XIcon,
@@ -286,15 +287,17 @@ function JobsHomeContent() {
         <h1 className="jobs-home-head__title heading-title">Today</h1>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <SetupChip />
-          <span className="inline-flex shrink-0" {...tourAnchor(TOUR_ANCHORS.jobsNext)}>
-            <NeedsAttentionMenu
-              actions={actions}
-              dismissedCount={dismissedCount}
-              busy={settling}
-              onDismiss={dismissAction}
-              onRestore={restoreDismissedActions}
-            />
-          </span>
+          {actions.length > 0 || dismissedCount > 0 ? (
+            <span className="inline-flex shrink-0" {...tourAnchor(TOUR_ANCHORS.jobsNext)}>
+              <NeedsAttentionMenu
+                actions={actions}
+                dismissedCount={dismissedCount}
+                busy={settling}
+                onDismiss={dismissAction}
+                onRestore={restoreDismissedActions}
+              />
+            </span>
+          ) : null}
           <MoreMenu
             iconOnly
             label={
@@ -334,6 +337,10 @@ function JobsHomeContent() {
           <span role="status" className="sr-only">
             {cardsAnnouncement}
           </span>
+          <Link to={JOBS_PATHS.search} className="jobs-btn-soft">
+            <SearchIcon className="size-3.5" aria-hidden />
+            Find jobs
+          </Link>
           <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
             <PlusIcon className="size-3.5" aria-hidden />
             Add a job
@@ -361,7 +368,7 @@ function JobsHomeContent() {
         <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
         <HomePipeline tile={pipeline} activity={activity} now={now} onRetry={retry} />
       </div>
-      <HomeCompanion />
+      <HomeBattlePlanCard signedIn={signedIn} version={version} />
 
       {layout.visible.length > 0 ? (
         <div
@@ -381,7 +388,7 @@ function JobsHomeContent() {
           </button>
         </p>
       )}
-      <HomeBattlePlanCard signedIn={signedIn} version={version} />
+      <HomeCompanion />
 
       {reportOpen ? (
         <Suspense fallback={null}>

@@ -337,10 +337,25 @@ values (sqlc.arg(profile_id)::uuid, sqlc.arg(kind), sqlc.arg(title), sqlc.arg(bo
 returning id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at;
 
 -- name: ListJobtraceNotifications :many
+-- Older manual completions kept their original handoff alert. Resolve just
+-- those alerts before search and pagination, preserving their read receipts.
+with alerts as (
+  select n.id, n.profile_id, n.kind, n.job_id, n.application_id, n.read_at, n.created_at,
+    (case when r.id is null then n.title
+      else 'Applied: ' || substr(n.title, length('AI Apply needs you: ') + 1) end)::text as title,
+    (case when r.id is null then n.body
+      else split_part(n.body, chr(10), 1) || chr(10) || 'You marked this application as applied.' end)::text as body
+  from jobs.jobtrace_notifications n
+  left join jobs.jobtrace_ai_apply_runs r
+    on n.kind = 'ai_apply' and n.title like 'AI Apply needs you: %'
+    and r.profile_id = n.profile_id and r.application_id = n.application_id
+    and r.status = 'submitted' and r.reason = 'finished by you'
+    and split_part(n.body, chr(10), 1) = 'ai-apply-run:' || r.id::text
+  where n.profile_id = sqlc.arg(profile_id)::uuid
+)
 select id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
-from jobs.jobtrace_notifications
-where profile_id = sqlc.arg(profile_id)::uuid
-  and (
+from alerts
+where (
     not sqlc.arg(updates_only)::boolean
     or not (
       kind in ('email_reply', 'interview_request')

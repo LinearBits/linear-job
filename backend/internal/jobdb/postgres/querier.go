@@ -154,6 +154,8 @@ type Querier interface {
 	ListJobtraceEvents(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceEventsRow, error)
 	ListJobtraceInterviewEvents(ctx context.Context, arg ListJobtraceInterviewEventsParams) ([]ListJobtraceInterviewEventsRow, error)
 	ListJobtraceJobsByIDs(ctx context.Context, arg ListJobtraceJobsByIDsParams) ([]ListJobtraceJobsByIDsRow, error)
+	// Older manual completions kept their original handoff alert. Resolve just
+	// those alerts before search and pagination, preserving their read receipts.
 	ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error)
 	// All job ids a profile has already decided on OR already tracks — used to
 	// exclude them from the Quick Review feed. A skip whose snooze_until has passed

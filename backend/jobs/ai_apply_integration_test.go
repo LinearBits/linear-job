@@ -903,6 +903,9 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	}
 	run := queued[0].(map[string]any)
 	runID := run["id"].(string)
+	if ids, ok := out["newlyQueuedIds"].([]any); !ok || len(ids) != 1 || ids[0] != runID {
+		t.Fatalf("newly queued run IDs = %v, want %s", ids, runID)
+	}
 	unfinishedLetter, err := repo.CreateCoverLetter(ctx, profileID, &jobID, "Draft", "Platform Engineer", "Acme Robotics", "Dear team, [[specific achievement]]", "professional", "manual", "")
 	if err != nil {
 		t.Fatal(err)

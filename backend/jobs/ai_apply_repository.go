@@ -179,6 +179,7 @@ type AIApplyRunInput struct {
 	Reason        string
 	Confirmation  string
 	CreditCharged bool
+	InitialHold   *AIApplyHold
 	// ConfirmNotSubmitted: the candidate says no earlier run for the
 	// application submitted it (ReserveAIApplyRun).
 	ConfirmNotSubmitted bool

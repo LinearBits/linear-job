@@ -14,6 +14,7 @@ import {
   type AIApplySkip,
 } from './aiApplyApi';
 import { batchAIApplyRuns, type AIApplyBatchAction } from './aiApplyCockpitApi';
+import { newQueueRuns } from './aiApplyActions';
 import { canRetryRun, errorText, needsReviewBeforeRetry } from './aiApplyHelpers';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
@@ -213,23 +214,18 @@ export function useAIApplyActions({
           )
           .map((item) => item.id);
         notifyCreditsChanged();
-        const newlyQueued = Math.min(
-          out.queued.length,
-          Math.max(0, out.newlyQueued ?? out.queued.length),
-        );
-        const alreadyOpen = out.queued.length - newlyQueued;
-        const sentByEmail = out.queued.filter(
+        const created = newQueueRuns(out);
+        const alreadyOpen = out.queued.length - created.length;
+        const sentByEmail = created.filter(
           (run) => run.channel === 'email' && run.status === 'submitted',
         ).length;
-        const queuedInBrowser = Math.max(0, newlyQueued - sentByEmail);
-        if (queuedInBrowser > 0) void wakeExtensionRunner();
+        const waiting = created.length - sentByEmail;
+        if (created.some((run) => run.channel !== 'email')) void wakeExtensionRunner();
         const summary = [
           sentByEmail
             ? `Sent ${sentByEmail} application${sentByEmail === 1 ? '' : 's'} by email`
             : '',
-          queuedInBrowser
-            ? `Queued ${queuedInBrowser} application${queuedInBrowser === 1 ? '' : 's'}`
-            : '',
+          waiting ? `Queued ${waiting} application${waiting === 1 ? '' : 's'}` : '',
           alreadyOpen
             ? `${alreadyOpen} application${alreadyOpen === 1 ? '' : 's'} already in AI Apply`
             : '',
@@ -257,8 +253,13 @@ export function useAIApplyActions({
           origin: 'manual',
           ...(unsent ? { confirmNotSubmitted: true } : { forceReapply: true }),
         });
-        if (out.queued.length > 0) void wakeExtensionRunner();
         const title = item.title || 'selected application';
+        const [created] = newQueueRuns(out);
+        if (created?.channel === 'email' && created.status === 'submitted') {
+          return `Sent ${title} by email.`;
+        }
+        if (created && created.channel !== 'email') void wakeExtensionRunner();
+        if (!created && out.queued.length > 0) return `${title} is already in AI Apply.`;
         return out.queued.length > 0
           ? `${unsent ? 'Queued' : 'Re-apply queued for'} ${title}${unsent ? ' again' : ''}.`
           : `${unsent ? 'Could not queue it' : 'Could not override cooldown'}: ${queueSkipReason(out.skipped[0]?.reason ?? 'skipped')}.`;

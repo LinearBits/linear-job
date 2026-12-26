@@ -97,9 +97,7 @@ describe('ResumeIntake', () => {
     const props = renderIntake();
 
     expect(
-      await screen.findByText(
-        'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-      ),
+      await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default'),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Paste text instead' }));
     expect(props.onPasteText).toHaveBeenCalledOnce();
@@ -108,9 +106,7 @@ describe('ResumeIntake', () => {
   it('does not render Python parser selection UI', async () => {
     renderIntake();
 
-    await screen.findByText(
-      'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-    );
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default');
     expect(screen.queryByRole('button', { name: /Advanced parsing/ })).toBeNull();
     expect(document.body.textContent).not.toMatch(/python|spacy|spark nlp|document reader/i);
   });
@@ -119,9 +115,7 @@ describe('ResumeIntake', () => {
     const resume = { id: 'resume-1', title: 'Uploaded' };
     api.uploadResume.mockResolvedValue({ ok: true, resume });
     const props = renderIntake();
-    await screen.findByText(
-      'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-    );
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default');
     await waitFor(() => expect(screen.queryByText('Checking your AI provider…')).toBeNull());
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
@@ -135,9 +129,7 @@ describe('ResumeIntake', () => {
   it('names the failure and gives the scanned-PDF next step when a PDF has no text', async () => {
     api.uploadResume.mockResolvedValue({ ok: false, error: 'no text', code: 'no_text' });
     const props = renderIntake();
-    await screen.findByText(
-      'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-    );
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default');
     await waitFor(() => expect(screen.queryByText('Checking your AI provider…')).toBeNull());
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
@@ -152,9 +144,7 @@ describe('ResumeIntake', () => {
 
   it('size-checks JSON imports too, and says how big the file is', async () => {
     renderIntake();
-    await screen.findByText(
-      'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-    );
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default');
     const big = new File(['{}'], 'cv.json', { type: 'application/json' });
     Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
 
@@ -167,9 +157,7 @@ describe('ResumeIntake', () => {
 
   it('names every type it really takes when a file is refused', async () => {
     renderIntake();
-    await screen.findByText(
-      'PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default',
-    );
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · Up to 2MB · Private by default');
     const input = screen.getByLabelText('Upload résumé file') as HTMLInputElement;
     expect(input.accept.split(',')).toEqual(
       expect.arrayContaining(['.pdf', '.docx', '.txt', '.md', '.markdown', '.json']),

@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useId, useMemo } from 'react';
 import {
   BarChart3Icon,
   BriefcaseBusinessIcon,
@@ -10,6 +10,7 @@ import {
   SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { Tabs, type TabItem } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { displayMatchScore } from './matchExplain';
 import { jobWorkMode } from '@jobs/shell/jobs/data/jobLocation';
@@ -79,60 +80,29 @@ export function JobDiscoveryTabs({
   value: JobDiscoverySurface;
   onChange: (value: JobDiscoverySurface, opts?: { replace?: boolean }) => void;
 }) {
-  const tabRefs = useRef<Partial<Record<JobDiscoverySurface, HTMLButtonElement | null>>>({});
-
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const currentIndex = TABS.findIndex((tab) => tab.id === value);
-    let nextIndex: number | null = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (currentIndex + 1) % TABS.length;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (currentIndex - 1 + TABS.length) % TABS.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = TABS.length - 1;
-    }
-    const next = nextIndex == null ? undefined : TABS[nextIndex];
-    if (!next) return;
-    event.preventDefault();
-    // Roving through tabs is view-state, not navigation — replace so cycling
-    // Browse/Insights doesn't push a history entry per keystroke.
-    onChange(next.id, { replace: true });
-    tabRefs.current[next.id]?.focus();
-  };
+  const items: TabItem<JobDiscoverySurface>[] = TABS.map((tab) => {
+    const Icon = tab.icon;
+    return {
+      id: tab.id,
+      icon: <Icon className="jobs-seg__icon shrink-0" aria-hidden />,
+      label: <span className="sr-only sm:not-sr-only">{tab.label}</span>,
+      buttonProps: {
+        id: jobDiscoveryTabId(tab.id),
+        'aria-controls': jobDiscoveryPanelId(tab.id),
+        className: 'jobs-seg__btn justify-center',
+      },
+    };
+  });
 
   return (
-    <div
-      role="tablist"
+    <Tabs
+      unstyled
       aria-label="Job discovery workspace"
-      onKeyDown={onKeyDown}
       className="jobs-seg"
-    >
-      {TABS.map((tab) => {
-        const Icon = tab.icon;
-        const selected = value === tab.id;
-        return (
-          <button
-            key={tab.id}
-            ref={(el) => {
-              tabRefs.current[tab.id] = el;
-            }}
-            type="button"
-            role="tab"
-            id={jobDiscoveryTabId(tab.id)}
-            aria-selected={selected}
-            aria-controls={jobDiscoveryPanelId(tab.id)}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onChange(tab.id)}
-            className="jobs-seg__btn justify-center"
-          >
-            <Icon className="jobs-seg__icon shrink-0" aria-hidden />
-            <span className="sr-only sm:not-sr-only">{tab.label}</span>
-          </button>
-        );
-      })}
-    </div>
+      items={items}
+      value={value}
+      onChange={(next) => onChange(next)}
+    />
   );
 }
 

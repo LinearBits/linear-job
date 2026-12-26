@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ATS_SOURCE_KEYS,
@@ -7,30 +7,32 @@ import {
   SOURCE_LABELS,
 } from './jobLabels';
 
-const ingestDir = new URL('../../../../../../backend/jobs/ingest/', import.meta.url);
-const atsFile = new URL('board_provider.go', ingestDir);
-const feedsFile = new URL('aggregators_feeds.go', ingestDir);
+const schema = new URL(
+  '../../../../../../../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql',
+  import.meta.url,
+);
 
-/** The quoted strings of a Go `var name = []string{ ... }` literal. */
-function goStringList(source: string, name: string): string[] {
-  const body = source.match(new RegExp(`var ${name} = \\[\\]string\\{([^}]*)\\}`))?.[1];
-  if (!body) throw new Error(`${name} not found`);
-  return [...body.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+function companySources(): string[] {
+  const migration = readFileSync(schema, 'utf8');
+  const constraint = migration.match(
+    /CONSTRAINT jobtrace_companies_ats_provider_check CHECK \(\(ats_provider = ANY \(ARRAY\[([^\]]+)\]/,
+  );
+  if (!constraint) throw new Error('Missing company source constraint');
+  return Array.from(constraint[1]!.matchAll(/'([^']+)'::text/g), (match) => match[1]!);
 }
 
 describe('job source vocabulary', () => {
-  it.skipIf(!existsSync(atsFile))('lists every board provider the backend polls', () => {
-    const registry = readFileSync(atsFile, 'utf8')
-      .split('range []boardProvider{')[1]
-      ?.split('} {')[0];
-    expect(registry).toBeTruthy();
-    const providers = [...registry!.matchAll(/^\s*\{"([^"]+)",/gm)].map((match) => match[1]!);
-    expect([...ATS_SOURCE_KEYS]).toEqual(providers);
+  it('lists every company board source accepted by the Jobs schema', () => {
+    const sources = companySources();
+    expect(sources.indexOf('manual')).toBeGreaterThan(0);
+    expect([...ATS_SOURCE_KEYS]).toEqual(sources.slice(0, sources.indexOf('manual')));
   });
 
-  it.skipIf(!existsSync(feedsFile))('lists every job feed the backend polls', () => {
-    expect([...FEED_SOURCE_KEYS]).toEqual(
-      goStringList(readFileSync(feedsFile, 'utf8'), 'aggregatorSources'),
+  it('lists every saved feed source accepted by the Jobs schema', () => {
+    const sources = companySources();
+    expect(sources.indexOf('extension')).toBeGreaterThan(0);
+    expect([...FEED_SOURCE_KEYS].sort()).toEqual(
+      sources.slice(sources.indexOf('extension') + 1).sort(),
     );
   });
 

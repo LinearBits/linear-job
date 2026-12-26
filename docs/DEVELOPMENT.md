@@ -185,6 +185,10 @@ npm --prefix ../linear-bits run lint:ratchet:jobs
 The last command runs the lint rules and fails when a count rises above
 `.github/oxlint-rule-baselines.json`. Formatting rules are in `.oxfmtrc.jsonc`.
 
+`jobLabels.test.ts` checks the source filters against the company source constraint in
+`../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql`. It needs the host checkout
+even when you run the test on its own.
+
 ## Go tests
 
 ```bash

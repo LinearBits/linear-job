@@ -69,11 +69,7 @@ export function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
 }
 
-/**
- * Per-company board providers, in the Go order of `ATSProviders`
- * (backend/jobs/ingest/ats_more.go). jobLabels.test.ts pins
- * the copy, so a provider added there fails the test until it is added here.
- */
+/** Company board sources in the order of the Jobs schema's ats_provider constraint. */
 export const ATS_SOURCE_KEYS = [
   'greenhouse',
   'lever',
@@ -106,10 +102,7 @@ export const ATS_SOURCE_KEYS = [
   'bullhorn',
 ] as const;
 
-/**
- * Job feeds, in the Go order of `aggregatorSources`
- * (backend/jobs/ingest/aggregators_feeds.go); pinned the same way.
- */
+/** Saved feed sources in display order. The schema accepts these historical values. */
 export const FEED_SOURCE_KEYS = [
   'usajobs',
   'arbeitnow',

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Loader2Icon, MailIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import { Loader2Icon, MailIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_SOFT, APPLY_INPUT } from '../applyUi';
 import type { AIApplyRun, EmailApplyReview } from './aiApplyApi';
@@ -41,8 +41,6 @@ interface AIApplyQueueRailProps {
     confirmNotSubmitted?: boolean,
   ) => void;
   onViewProof: (run: AIApplyRun) => void;
-  onOpenDiscover: () => void;
-  onOpenSaved: () => void;
   hasHistory?: boolean;
   onOpenActivity?: () => void;
   onLoadMore: (nextLimit: number) => void;
@@ -75,8 +73,6 @@ export function AIApplyQueueRail({
   onSelectEmailReview,
   onRunAction,
   onViewProof,
-  onOpenDiscover,
-  onOpenSaved,
   hasHistory = false,
   onOpenActivity,
   onLoadMore,
@@ -129,15 +125,16 @@ export function AIApplyQueueRail({
   const filterTabs: { id: QueueFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'needs_user', label: 'Needs you' },
-    { id: 'running', label: 'Live' },
+    { id: 'running', label: 'Running' },
     { id: 'queued', label: 'Queued' },
   ];
+  const showFilters = activeTotal > 1 || allActiveCount > 1 || filter !== 'all' || Boolean(search);
 
   return (
     <section
       aria-labelledby="ai-apply-current-apps"
       className="ai-rail"
-      data-empty={empty || undefined}
+      data-empty={(empty && !hasHistory) || undefined}
     >
       <div className="ai-rail__head">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -163,30 +160,9 @@ export function AIApplyQueueRail({
               ({activeTotal || allActiveCount})
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={onOpenDiscover}
-              className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[12px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
-              title="Find companies (D)"
-            >
-              Browse
-            </button>
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={onOpenSaved}
-              className="inline-flex h-6 items-center gap-0.5 rounded bg-[var(--jobs-muted-fill)] px-1.5 text-[12px] font-medium text-ink transition-colors hover:brightness-95"
-              title="Add from saved jobs"
-            >
-              <PlusIcon className="size-3" aria-hidden />
-              Add jobs
-            </button>
-          </div>
         </div>
 
-        {!empty ? (
+        {!empty && showFilters ? (
           <>
             <JobsSegmented
               label="Filter queue by status"
@@ -415,11 +391,11 @@ export function AIApplyQueueRail({
           <span className="inline-flex items-center gap-1">
             <kbd className="ai-kbd">J</kbd>
             <kbd className="ai-kbd">K</kbd>
-            <span>nav</span>
+            <span>Navigate</span>
             <kbd className="ai-kbd ml-1">X</kbd>
-            <span>sel</span>
+            <span>Select</span>
             <kbd className="ai-kbd ml-1">D</kbd>
-            <span>radar</span>
+            <span>Companies</span>
           </span>
         </div>
       ) : null}

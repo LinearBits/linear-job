@@ -7,6 +7,7 @@ import {
   getAIApplyActivity,
   getAIApplyHistory,
   getAIApplyOverview,
+  getAIApplyRun,
   type AIApplyOverview,
   type AIApplyRun,
 } from './aiApplyApi';
@@ -50,7 +51,7 @@ export function tabFromUrl(view: string | null): AIApplyTab {
 }
 
 /** Manages overview loading, polling, incremental active-queue expansion, and activity history. */
-export function useAIApplyData(tab: AIApplyTab) {
+export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
   const runtime = useAppRuntime();
   const { queryClient } = runtime;
   const [overview, setOverview] = useState<AIApplyOverview | null>(null);
@@ -269,11 +270,27 @@ export function useAIApplyData(tab: AIApplyTab) {
   }, [hasOverview, load, loadActivity, runtime]);
   const needsAttention = (overview?.counts.needs_user ?? 0) > 0;
 
+  const linkedRun = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'linked-run', linkedRunId],
+      enabled: Boolean(
+        overview && linkedRunId && !overview.runs.some((run) => run.id === linkedRunId),
+      ),
+      queryFn: ({ signal }) => getAIApplyRun(linkedRunId!, signal),
+      retry: false,
+      staleTime: 0,
+      gcTime: 0,
+    },
+    queryClient,
+  );
   const activityRuns = useMemo(() => {
     const byId = new Map([...olderRuns, ...expandedActive].map((run) => [run.id, run]));
+    if (linkedRun.data && linkedRun.data.id === linkedRunId && !byId.has(linkedRun.data.id)) {
+      byId.set(linkedRun.data.id, linkedRun.data);
+    }
     for (const run of overview?.runs ?? []) byId.set(run.id, run);
     return [...byId.values()];
-  }, [expandedActive, olderRuns, overview?.runs]);
+  }, [expandedActive, olderRuns, overview?.runs, linkedRun.data, linkedRunId]);
 
   const activeRuns = useMemo(
     () => activityRuns.filter((run) => ['queued', 'running', 'needs_user'].includes(run.status)),
@@ -364,6 +381,8 @@ export function useAIApplyData(tab: AIApplyTab) {
     liveError,
     historyBusy,
     historyError,
+    linkedRunError: linkedRun.isError && !activityRuns.some((run) => run.id === linkedRunId),
+    retryLinkedRun: linkedRun.refetch,
     historyExhausted,
     activeLimit,
     activeBusy,

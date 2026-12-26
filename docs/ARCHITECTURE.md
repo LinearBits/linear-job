@@ -1206,8 +1206,10 @@ connection is allowed; a letter is attached only if the application has none.
 
 ### AI Apply queue and activity
 
-An empty queue shows the company and saved-job actions. On phones the queue appears when runs,
-email reviews, loading states or errors need attention.
+An empty queue shows the company and saved-job actions and a link to the readiness check.
+The controls panel opens on demand. Queue counts omit zeroes and show pending reviews first.
+The queue shows search and status filters when multiple applications are active or a filter
+is in use. The stage selector opens Companies and Saved jobs. The Jobs header shows credits.
 
 AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the run queue grouped as
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
@@ -1534,6 +1536,13 @@ count, and on open the latest updates grouped by kind with Mark all read. Notifi
 shared per scope, close on page navigation, and resume from their latest cursor when browser history
 restores the page, avoiding abandoned connections consuming the per-session stream allowance. The
 Interviews page adds a month calendar of interviews with a confirmed time.
+
+AI Apply alerts appear individually, with unread issues first. Opening one marks only that alert
+read. Run alerts carry an `ai-apply-run:` reference and open the exact run, even outside the
+current activity page. The bell and inbox hide the reference. Queue problems link to setup or
+the saved application. The runner reports unavailable roles, duplicate checks, preparation errors,
+and temporary site blocks. A claim blocked before it starts reports each reason once per day while
+work is queued. The open bell refreshes on live AI Apply updates.
 
 The CSV export streams every message that is not deleted and keeps the stored body. It exports the
 original HTML when no plain-text body is available.

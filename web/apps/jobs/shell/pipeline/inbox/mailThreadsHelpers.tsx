@@ -24,24 +24,8 @@ export type InboxListItem =
   | { key: string; source: 'first-party'; at: string; thread: FirstPartyMessageThread }
   | { key: string; source: 'update'; at: string; notification: JobsNotification };
 
-export function parseBodyMetadata(body: string | undefined, prefix: string): string | null {
-  if (!body) return null;
-  for (const raw of body.split('\n')) {
-    const line = raw.trim();
-    if (!line.includes(':')) break;
-    if (line.startsWith(prefix)) return line.slice(prefix.length).trim() || null;
-  }
-  return null;
-}
-
-export function displayNotificationBody(body: string | undefined): string {
-  if (!body) return '';
-  return body
-    .split('\n')
-    .filter((line) => !/^(mail-thread|interview-event):/.test(line.trim()))
-    .join('\n')
-    .trim();
-}
+import { parseBodyMetadata } from '../notificationLinks';
+export { parseBodyMetadata, displayNotificationBody } from '../notificationLinks';
 
 /**
  * Who an update is "from" in the list. Its body is a sentence ("Your

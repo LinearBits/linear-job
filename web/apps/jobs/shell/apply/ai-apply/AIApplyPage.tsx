@@ -105,8 +105,9 @@ function AIApplyWorkspace() {
     if (runParam && !ownRewrite) {
       setSelectedRunId(runParam);
       setStage('inspector');
+      if (viewParam === 'activity') setMobileInspectorOpen(true);
     }
-  }, [location.key, ownRewrite, runParam]);
+  }, [location.key, ownRewrite, runParam, viewParam]);
 
   const handleApplicationsLoaded = useCallback((apps: Application[]) => {
     if (apps.length === 0) return;
@@ -128,11 +129,7 @@ function AIApplyWorkspace() {
       ? window.matchMedia('(min-width: 1280px)').matches
       : true,
   );
-  const [controlsOpen, setControlsOpen] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1280px)').matches
-      : true,
-  );
+  const [controlsOpen, setControlsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [preflightOpen, setPreflightOpen] = useState(false);
   const [simulatorTarget, setSimulatorTarget] = useState<{
@@ -184,6 +181,8 @@ function AIApplyWorkspace() {
     liveError,
     historyBusy,
     historyError,
+    linkedRunError,
+    retryLinkedRun,
     historyExhausted,
     activeLimit,
     activeBusy,
@@ -202,7 +201,7 @@ function AIApplyWorkspace() {
     queueCapacity,
     completedTotal,
     completedLoaded,
-  } = useAIApplyData(tab);
+  } = useAIApplyData(tab, selectedRunId === runParam && tab !== 'setup' ? runParam : null);
 
   const {
     busy,
@@ -310,6 +309,24 @@ function AIApplyWorkspace() {
 
   const dockRun = tab === 'activity' ? selectedActivityRun : null;
 
+  const renderRunInspector = (run: AIApplyRun | null) => (
+    <AIApplyRunInspector
+      run={run}
+      accounts={overview?.accounts ?? []}
+      busy={busy}
+      now={now}
+      onAction={handleRunAction}
+      onPrioritize={handlePrioritizeRun}
+      onFocusTab={handleFocusRunTab}
+      onOpenSetup={() => openView('setup')}
+      onAccountsChanged={() => void load()}
+      onViewProof={viewProof}
+      onAllowConsents={handleAllowConsents}
+      onAnswerSaved={answerSaved}
+      onRunApproved={wakeExtensionRunner}
+    />
+  );
+
   useRegisterStudioInspector(
     dockInspector && overview && dockRun
       ? {
@@ -319,23 +336,7 @@ function AIApplyWorkspace() {
           badge: STATUS_COPY[dockRun.status]?.label ?? dockRun.status,
           revision: `${dockRun.id}:${dockRun.status}:${dockRun.updatedAt}:${dockRun.steps.length}:${busy ?? ''}`,
           onClear: () => leaveUnsaved(() => setSelectedRunId(null)),
-          render: () => (
-            <AIApplyRunInspector
-              run={dockRun}
-              accounts={overview.accounts}
-              busy={busy}
-              now={now}
-              onAction={handleRunAction}
-              onPrioritize={handlePrioritizeRun}
-              onFocusTab={handleFocusRunTab}
-              onOpenSetup={() => openView('setup')}
-              onAccountsChanged={() => void load()}
-              onViewProof={viewProof}
-              onAllowConsents={handleAllowConsents}
-              onAnswerSaved={answerSaved}
-              onRunApproved={wakeExtensionRunner}
-            />
-          ),
+          render: () => renderRunInspector(dockRun),
         }
       : null,
   );
@@ -366,7 +367,6 @@ function AIApplyWorkspace() {
         overview={overview}
         cockpitRun={cockpitRun}
         activeRuns={activeRuns}
-        active={active}
         liveError={liveError}
         queueCapacity={queueCapacity}
         lastSyncAt={lastSyncAt}
@@ -402,6 +402,14 @@ function AIApplyWorkspace() {
           )
         }
       />
+
+      {linkedRunError ? (
+        <ApplyErrorNotice
+          title="Could not open this application"
+          description="Check the activity list or retry loading the run."
+          onRetry={() => void retryLinkedRun()}
+        />
+      ) : null}
 
       {flash ? (
         <AIApplyFlashBanner
@@ -519,27 +527,7 @@ function AIApplyWorkspace() {
             selectedRunId={selectedActivityRun?.id ?? null}
             onSelectRun={handleSelectRun}
             onViewProof={viewProof}
-            renderInspector={
-              dockInspector
-                ? undefined
-                : (activeRun) => (
-                    <AIApplyRunInspector
-                      run={activeRun}
-                      accounts={overview.accounts}
-                      busy={busy}
-                      now={now}
-                      onAction={handleRunAction}
-                      onPrioritize={handlePrioritizeRun}
-                      onFocusTab={handleFocusRunTab}
-                      onOpenSetup={() => openView('setup')}
-                      onAccountsChanged={() => void load()}
-                      onAnswerSaved={answerSaved}
-                      onViewProof={viewProof}
-                      onAllowConsents={handleAllowConsents}
-                      onRunApproved={wakeExtensionRunner}
-                    />
-                  )
-            }
+            renderInspector={dockInspector ? undefined : renderRunInspector}
           />
         </div>
       ) : null}

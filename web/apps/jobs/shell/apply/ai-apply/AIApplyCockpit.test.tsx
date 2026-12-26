@@ -148,8 +148,6 @@ describe('AIApplyQueueRail', () => {
         onSelectEmailReview={vi.fn()}
         onRunAction={vi.fn()}
         onViewProof={vi.fn()}
-        onOpenDiscover={vi.fn()}
-        onOpenSaved={vi.fn()}
         onLoadMore={vi.fn()}
         onRetryActive={vi.fn()}
       />,

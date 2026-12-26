@@ -28,13 +28,10 @@ import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyEngineMenu } from './AIApplyEngineBar';
 import type { AIApplyTab } from './useAIApplyData';
 
-const UNLIMITED_CREDITS = 100000;
-
 interface AIApplyCommandHeaderProps {
   overview: AIApplyOverview;
   cockpitRun: AIApplyRun | null;
   activeRuns: AIApplyRun[];
-  active: boolean;
   liveError: boolean;
   queueCapacity: number | 'Unlimited' | 'Unavailable';
   lastSyncAt: number | null;
@@ -68,7 +65,6 @@ export function AIApplyCommandHeader({
   overview,
   cockpitRun,
   activeRuns,
-  active,
   liveError,
   queueCapacity,
   lastSyncAt,
@@ -95,9 +91,6 @@ export function AIApplyCommandHeader({
   const queuedCount = overview.counts.queued ?? 0;
   const runningCount = overview.counts.running ?? 0;
   const submittedCount = overview.counts.submitted ?? 0;
-  const balance = overview.credits.balance;
-  const creditsLabel =
-    balance == null ? null : balance >= UNLIMITED_CREDITS ? 'UNL' : `${balance} cr`;
   const readinessBlockers = overview.readiness?.blockersCount ?? 0;
 
   const queueFilterOn = (status: 'queued' | 'running' | 'needs_user') =>
@@ -113,10 +106,23 @@ export function AIApplyCommandHeader({
 
   const statItems: JobsStat[] = [
     {
+      id: 'needs-attention',
+      label: 'Needs you',
+      value: needsUserCount,
+      title: firstBlockerRun
+        ? `Next blocker: ${firstBlockerRun.jobTitle}${firstBlockerRun.jobCompany ? ` at ${firstBlockerRun.jobCompany}` : ''}`
+        : 'Nothing is blocked',
+      icon: AlertTriangleIcon,
+      hue: needsUserCount > 0 ? 'amber' : 'teal',
+      alert: needsUserCount > 0,
+      onClick: () => toggleQueueFilter('needs_user'),
+      active: queueFilterOn('needs_user'),
+    },
+    {
       id: 'queued',
       label: 'Queued',
       value: queuedCount,
-      title: 'Ready for the next pass',
+      title: 'Waiting for the runner',
       icon: ClockIcon,
       hue: 'sky',
       onClick: () => toggleQueueFilter('queued'),
@@ -133,19 +139,6 @@ export function AIApplyCommandHeader({
       active: queueFilterOn('running'),
     },
     {
-      id: 'needs-attention',
-      label: 'Needs you',
-      value: needsUserCount,
-      title: firstBlockerRun
-        ? `Next blocker: ${firstBlockerRun.jobTitle}${firstBlockerRun.jobCompany ? ` at ${firstBlockerRun.jobCompany}` : ''}`
-        : 'Nothing is blocked',
-      icon: AlertTriangleIcon,
-      hue: needsUserCount > 0 ? 'amber' : 'teal',
-      alert: needsUserCount > 0,
-      onClick: () => toggleQueueFilter('needs_user'),
-      active: queueFilterOn('needs_user'),
-    },
-    {
       id: 'submitted',
       label: 'Sent',
       value: submittedCount,
@@ -156,7 +149,7 @@ export function AIApplyCommandHeader({
     },
   ];
   if (emailReviewCount > 0) {
-    statItems.push({
+    statItems.unshift({
       id: 'email-reviews',
       label: emailReviewCount === 1 && !emailReviewHasMore ? 'email to check' : 'emails to check',
       value: `${emailReviewCount}${emailReviewHasMore ? '+' : ''}`,
@@ -168,7 +161,7 @@ export function AIApplyCommandHeader({
     });
   }
 
-  const liveLabel = liveError ? 'Updates interrupted' : active ? 'Live' : 'Idle';
+  const visibleStats = statItems.filter((item) => item.value !== 0 || item.active);
 
   return (
     <JobsCommandRow
@@ -177,19 +170,15 @@ export function AIApplyCommandHeader({
       className="jobs-cmd--phone-actions-top"
       status={
         <span className="inline-flex items-center gap-2" role="status">
-          <JobsLiveDot label={liveLabel} tone={liveError ? 'warn' : active ? 'good' : 'idle'} />
-          {creditsLabel ? (
-            <span
-              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[12px] font-medium tabular-nums text-ink2 sm:inline-flex"
-              title="Spendable application credits"
-            >
-              {creditsLabel}
-            </span>
-          ) : null}
+          {liveError ? <JobsLiveDot label="Updates interrupted" tone="warn" /> : null}
           <RoleSwitcher quiet />
         </span>
       }
-      stats={<FoldedStatPills label="AI Apply status" items={statItems} max={2} />}
+      stats={
+        visibleStats.length > 0 ? (
+          <FoldedStatPills label="AI Apply status" items={visibleStats} max={2} />
+        ) : null
+      }
       views={
         <JobsSegmented
           label="AI Apply workspace"
@@ -257,7 +246,7 @@ export function AIApplyCommandHeader({
               type="button"
               aria-pressed={controlsOpen}
               aria-label={controlsOpen ? 'Hide controls rail' : 'Show controls rail'}
-              title="Toggle automation controls and readiness rail"
+              title="Automation and readiness"
               onClick={onToggleControls}
               className={cn(
                 'relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
@@ -267,12 +256,14 @@ export function AIApplyCommandHeader({
               )}
             >
               <PanelRightIcon className="size-3.5" aria-hidden />
-              <span className="hidden xl:inline">Controls</span>
+              <span>Controls</span>
               {readinessBlockers > 0 ? (
                 <span
                   aria-label={`${readinessBlockers} readiness ${readinessBlockers === 1 ? 'blocker' : 'blockers'}`}
-                  className="size-1.5 rounded-full bg-bad"
-                />
+                  className="rounded bg-bad/10 px-1.5 tabular-nums text-bad"
+                >
+                  {readinessBlockers}
+                </span>
               ) : null}
             </button>
           ) : null}
@@ -285,7 +276,7 @@ export function AIApplyCommandHeader({
             title="Review saved roles before queuing them"
           >
             <BookmarkPlusIcon className="size-3.5" aria-hidden />
-            <span className="max-sm:sr-only">Choose saved roles</span>
+            <span>Choose saved roles</span>
           </button>
         </>
       }

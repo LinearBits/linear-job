@@ -32,6 +32,7 @@ vi.mock('@tanstack/react-virtual', () => ({
 
 const api = vi.hoisted(() => ({
   getAIApplyOverview: vi.fn(),
+  getAIApplyRun: vi.fn(),
   getAIApplyActivity: vi.fn(),
   getAIApplyActive: vi.fn(),
   getAIApplyOpenApplications: vi.fn(),
@@ -481,6 +482,21 @@ describe('AIApplyPage', () => {
     await waitFor(() => expect(location()).toBe('/jobs/apply/ai?run=run-q'));
   });
 
+  it('opens a failed run from a notification outside the recent activity window', async () => {
+    api.getAIApplyRun.mockResolvedValue(
+      run({
+        id: 'old-failure',
+        status: 'failed',
+        jobTitle: 'Older role',
+        reason: 'The page timed out.',
+      }),
+    );
+    renderRouted('/jobs/apply/ai?run=old-failure&view=activity');
+    await waitFor(() => expect(api.getAIApplyRun).toHaveBeenCalled());
+    expect((await screen.findAllByText(/Older role/)).length).toBeGreaterThan(0);
+    expect(api.getAIApplyRun).toHaveBeenCalledWith('old-failure', expect.any(AbortSignal));
+  });
+
   it('re-selects a pinned run when its link is followed again after another pick', async () => {
     renderRouted('/jobs/apply/ai?run=run-q');
     const inspecting = () =>
@@ -670,14 +686,14 @@ describe('AIApplyPage', () => {
     const queued = () => within(stats()).getByRole('button', { name: /Queued/ });
     await screen.findByRole('group', { name: 'AI Apply status' });
 
-    // Two pills show; the rest fold into "+2". Sent only opens Activity; it is not a filter.
-    fireEvent.click(within(stats()).getByRole('button', { name: '2 more: AI Apply status' }));
-    const folded = await screen.findByRole('dialog', { name: '+2' });
+    // Empty counts are hidden. Sent opens Activity without setting a queue filter.
+    fireEvent.click(within(stats()).getByRole('button', { name: '1 more: AI Apply status' }));
+    const folded = await screen.findByRole('dialog', { name: '+1' });
     expect(within(folded).getByRole('button', { name: /Sent/ }).hasAttribute('aria-pressed')).toBe(
       false,
     );
     fireEvent.keyDown(document, { key: 'Escape' });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: '+2' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: '+1' })).toBeNull());
     expect(queued().getAttribute('aria-pressed')).toBe('false');
 
     fireEvent.click(queued());

@@ -332,6 +332,12 @@ func TestRunnerClaimRequeuesARunItCannotCheck(t *testing.T) {
 		if attemptsLeft && (strings.Join(store.requeued, "|") != "first" || len(store.finished) != 0) {
 			t.Fatalf("requeued = %v, finished = %v; want the run back in the queue", store.requeued, store.finished)
 		}
+		if attemptsLeft && len(store.notifications) != 0 {
+			t.Fatalf("unexpected alerts for a retry: %v", store.notifications)
+		}
+		if !attemptsLeft && (len(store.notifications) != 1 || !strings.Contains(store.notifications[0], "ai-apply-run:first") || strings.Contains(store.notifications[0], "db down")) {
+			t.Fatalf("failed check alerts = %v", store.notifications)
+		}
 		if !attemptsLeft && strings.Join(store.finished, "|") != "first failed "+aiApplyDuplicateCheckFailed {
 			t.Fatalf("finished = %v; want a run out of attempts failed", store.finished)
 		}

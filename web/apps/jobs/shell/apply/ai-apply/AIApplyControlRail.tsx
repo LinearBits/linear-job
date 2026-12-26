@@ -149,7 +149,7 @@ export function AIApplyControlRail({
         <div className="ai-controls__heading">
           <span>Engine</span>
           <span
-            className={cn('font-mono text-[11px]', settings.enabled ? 'text-good' : 'text-warn')}
+            className={cn('font-mono text-[12px]', settings.enabled ? 'text-good' : 'text-warn')}
           >
             {settings.enabled ? 'ACTIVE' : 'PAUSED'}
           </span>
@@ -165,10 +165,10 @@ export function AIApplyControlRail({
           />
         </div>
 
-        <p className="text-[11px] leading-4 text-ink3">{YOU_PICK_THE_JOBS}</p>
+        <p className="text-[12px] leading-4 text-ink3">{YOU_PICK_THE_JOBS}</p>
 
         {/* Chrome Companion live strip */}
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2 text-[11px]">
+        <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2 text-[12px]">
           <span className="inline-flex min-w-0 items-center gap-1.5 text-ink2">
             <PuzzleIcon
               className={cn(
@@ -194,7 +194,7 @@ export function AIApplyControlRail({
           {needsScope ? (
             <AllowAiApplyButtonOwnBridge
               onResult={(note) => setAllowNote(note)}
-              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[11px]')}
+              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[12px]')}
             />
           ) : readyBridge ? (
             <button
@@ -202,21 +202,21 @@ export function AIApplyControlRail({
               type="button"
               disabled={busy}
               onClick={() => onToggleBrowserRunner(!browserRunnerOn)}
-              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[11px]')}
+              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[12px]')}
             >
               {browserRunnerOn ? 'Pause Chrome' : 'Enable'}
             </button>
           ) : (
             <Link
               to={APPLY_CARDS.extension.to}
-              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[11px]')}
+              className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[12px]')}
             >
               {runner.connected ? 'Set up here' : 'Connect'}
             </Link>
           )}
         </div>
         {allowNote ? (
-          <p role="status" className="text-[11px] text-ink3">
+          <p role="status" className="text-[12px] text-ink3">
             {allowNote}
           </p>
         ) : null}
@@ -269,11 +269,11 @@ export function AIApplyControlRail({
             onChange={(acceptRequiredConsents) => onSettings({ acceptRequiredConsents })}
           />
         </div>
-        <label className="flex items-center justify-between gap-2 text-[11px] text-ink2">
+        <label className="flex items-center justify-between gap-2 text-[12px] text-ink2">
           <span>Re-apply cooldown</span>
           <select
             aria-label="Re-apply cooldown"
-            className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[11px]')}
+            className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[12px]')}
             value={settings.reapplyCooldownDays ?? 90}
             disabled={busy}
             onChange={(e) => onSettings({ reapplyCooldownDays: Number(e.target.value) })}
@@ -293,20 +293,20 @@ export function AIApplyControlRail({
       <section className="ai-controls__section" aria-label="Pacing and credits">
         <div className="ai-controls__heading">
           <span>Pacing &amp; credits</span>
-          <span className="font-mono text-[11px] tabular-nums text-ink2">
+          <span className="font-mono text-[12px] tabular-nums text-ink2">
             {balance == null ? '—' : unlimited ? 'UNL' : `${balance} cr`}
           </span>
         </div>
 
         {pacing ? (
           <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums">
+            <div className="flex items-center justify-between gap-2 text-[12px] tabular-nums">
               <span className="text-ink2">
                 {pacingUsed} / {pacing.dailyLimit} today
               </span>
               <select
                 aria-label="Daily application cap"
-                className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[11px]')}
+                className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[12px]')}
                 value={pacing.personalDaily ?? 0}
                 disabled={busy}
                 onChange={(e) => onSettings({ dailyLimit: Number(e.target.value) })}
@@ -335,7 +335,7 @@ export function AIApplyControlRail({
                 style={{ width: `${Math.min(100, pacingPct)}%` }}
               />
             </div>
-            <p className="font-mono text-[11px] tabular-nums text-ink3">
+            <p className="font-mono text-[12px] tabular-nums text-ink3">
               {pacing.limits.hourlyMax}/h · {pacing.limits.perSiteDailyMax}/site ·{' '}
               {pacing.limits.minGapSeconds}s gap
               {nextHoldActive ? ` · next ${formatHoldTime(nextAtMs)}` : ''}
@@ -344,7 +344,7 @@ export function AIApplyControlRail({
         ) : null}
 
         {!unlimited && balance != null ? (
-          <div className="flex items-center justify-between text-[11px] text-ink3">
+          <div className="flex items-center justify-between text-[12px] text-ink3">
             <span>1 credit per submit</span>
             <a
               href={CREDIT_PLANS_HREF}
@@ -370,11 +370,11 @@ export function AIApplyControlRail({
                 }, 1500);
               });
             }}
-            className="flex min-w-0 items-center gap-1.5 rounded bg-[var(--jobs-muted-fill)] px-2 py-1 text-left text-[11px] text-ink2 hover:text-ink"
+            className="flex min-w-0 items-center gap-1.5 rounded bg-[var(--jobs-muted-fill)] px-2 py-1 text-left text-[12px] text-ink2 hover:text-ink"
             title="Copy private apply email"
           >
             <AtSignIcon className="size-3 shrink-0 text-ink3" aria-hidden />
-            <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{identity.email}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{identity.email}</span>
             {copiedEmail ? (
               <CheckCircle2Icon className="size-3 shrink-0 text-good" aria-hidden />
             ) : (
@@ -392,7 +392,7 @@ export function AIApplyControlRail({
             {readinessPct !== null ? (
               <span
                 className={cn(
-                  'font-mono text-[11px] tabular-nums',
+                  'font-mono text-[12px] tabular-nums',
                   blockersCount > 0 ? 'text-bad' : readinessPct === 100 ? 'text-good' : 'text-warn',
                 )}
               >
@@ -405,7 +405,7 @@ export function AIApplyControlRail({
               tabIndex={0}
               type="button"
               onClick={onOpenPreflight}
-              className="inline-flex items-center gap-0.5 text-[11px] font-medium normal-case tracking-normal text-ink2 hover:text-ink hover:underline"
+              className="inline-flex items-center gap-0.5 text-[12px] font-medium normal-case tracking-normal text-ink2 hover:text-ink hover:underline"
             >
               <ShieldCheckIcon className="size-3" aria-hidden />
               Pre-flight
@@ -429,12 +429,10 @@ export function AIApplyControlRail({
                 <span className="flex min-w-0 flex-1 items-start gap-1.5">
                   {icon}
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[11px] font-medium leading-3.5 text-ink">
+                    <span className="block text-[12px] font-medium leading-4 text-ink">
                       {item.label}
                     </span>
-                    <span className="block truncate text-[11px] leading-3.5 text-ink3">
-                      {item.detail}
-                    </span>
+                    <span className="block text-[12px] leading-4 text-ink3">{item.detail}</span>
                   </span>
                 </span>
               );
@@ -468,14 +466,14 @@ export function AIApplyControlRail({
             })}
           </ul>
         ) : (
-          <p className="text-[11px] text-ink3">Run Pre-flight to inspect full profile readiness.</p>
+          <p className="text-[12px] text-ink3">Run Pre-flight to inspect full profile readiness.</p>
         )}
 
         <button
           tabIndex={0}
           type="button"
           onClick={onOpenSetup}
-          className="mt-1 inline-flex items-center justify-between gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel px-2 py-1.5 text-[11px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
+          className="mt-1 inline-flex items-center justify-between gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel px-2 py-1.5 text-[12px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
         >
           <span className="inline-flex items-center gap-1.5">
             <SlidersHorizontalIcon className="size-3" aria-hidden />

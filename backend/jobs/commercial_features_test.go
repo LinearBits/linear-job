@@ -13,8 +13,14 @@ import (
 	"time"
 )
 
+func (s *commercialTestStore) CreateNotification(_ context.Context, _, _, title, body string, _, _ *string) (Notification, error) {
+	s.queueNotifications = append(s.queueNotifications, title+": "+body)
+	return Notification{}, nil
+}
+
 type commercialTestStore struct {
-	priorReads atomic.Int32
+	queueNotifications []string
+	priorReads         atomic.Int32
 
 	*fakeFeatureStore
 	velocityApps     []velocityAppRow

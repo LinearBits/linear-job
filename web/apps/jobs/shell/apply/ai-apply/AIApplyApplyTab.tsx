@@ -337,16 +337,8 @@ export function AIApplyApplyTab({
           onSelectEmailReview={handlePickEmailReview}
           onRunAction={onRunAction}
           onViewProof={onViewProof}
-          onOpenDiscover={() => onSetStage('discover')}
           hasHistory={overview.runs.length > 0}
           onOpenActivity={onOpenActivity}
-          onOpenSaved={() =>
-            onSetStage('saved', () =>
-              window.requestAnimationFrame(() =>
-                readySearchRef.current?.focus({ preventScroll: true }),
-              ),
-            )
-          }
           onLoadMore={(limit) => void onRefreshExpandedActive(limit)}
           onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
@@ -378,7 +370,7 @@ export function AIApplyApplyTab({
                     ? 'Batch queue up to 25 roles'
                     : selectedQueueRun
                       ? `Run ${selectedQueueRun.id.slice(0, 8)}`
-                      : 'Ready'}
+                      : null}
               </span>
             </div>
           </div>
@@ -446,6 +438,14 @@ export function AIApplyApplyTab({
                     >
                       <BookmarkIcon className="size-3.5" aria-hidden />
                       Add from saved jobs
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={0}
+                      onClick={onOpenPreflight}
+                      className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
+                    >
+                      Check setup
                     </button>
                   </div>
                   <nav

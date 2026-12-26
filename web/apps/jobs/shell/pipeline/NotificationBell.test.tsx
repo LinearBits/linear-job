@@ -9,6 +9,7 @@ import type { JobsNotification } from '@jobs/lib/types/jobTypes';
 const api = vi.hoisted(() => ({
   listInbox: vi.fn(),
   markAllInboxRead: vi.fn(),
+  markInboxRead: vi.fn(),
   getCandidateInboxUnread: vi.fn(),
 }));
 const badges = vi.hoisted(() => ({ unread: 3, publishInboxUnread: vi.fn() }));
@@ -16,6 +17,11 @@ const badges = vi.hoisted(() => ({ unread: 3, publishInboxUnread: vi.fn() }));
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => api);
 vi.mock('@jobs/shell/pipeline', () => ({ useInboxUnread: () => badges.unread }));
 vi.mock('./pipelineBadges', () => ({ publishInboxUnread: badges.publishInboxUnread }));
+
+const stream = vi.hoisted(() => ({ subscribe: vi.fn() }));
+vi.mock('@jobs/platform/api/notificationApi', () => ({
+  subscribeNotificationEvents: stream.subscribe,
+}));
 
 import { groupNotifications, NotificationBell } from './NotificationBell';
 
@@ -37,17 +43,17 @@ function n(
 }
 
 describe('groupNotifications', () => {
-  it('groups by kind, newest group first, with unread counts', () => {
+  it('keeps each AI Apply alert visible alongside grouped updates', () => {
     const groups = groupNotifications([
       n(1, 'ai_apply', 'AI Apply: 2 new applications', 120),
       n(2, 'autopilot', '3 new matches ready to review', 30),
       n(3, 'ai_apply', 'AI Apply: 1 new application', 10, true),
       n(4, 'billing', 'Your plan renews soon', 600),
     ]);
-    expect(groups.map((g) => g.kind)).toEqual(['ai_apply', 'autopilot', 'billing']);
-    expect(groups[0]).toMatchObject({ title: '2 AI Apply updates', count: 2, unread: 1 });
-    expect(groups[0]!.latest.id).toBe(3);
-    expect(groups[2]).toMatchObject({ title: 'Your plan renews soon', to: '/jobs/pipeline/inbox' });
+    expect(groups.map((g) => g.kind)).toEqual(['ai_apply', 'ai_apply', 'autopilot', 'billing']);
+    expect(groups[0]).toMatchObject({ count: 1, unread: 1, latest: { id: 1 } });
+    expect(groups[1]!.latest.id).toBe(3);
+    expect(groups[3]).toMatchObject({ title: 'Your plan renews soon', to: '/jobs/pipeline/inbox' });
   });
 });
 
@@ -64,6 +70,8 @@ describe('NotificationBell', () => {
       hasMore: false,
     });
     api.markAllInboxRead.mockResolvedValue(undefined);
+    api.markInboxRead.mockResolvedValue(undefined);
+    stream.subscribe.mockReturnValue(() => {});
     api.getCandidateInboxUnread.mockResolvedValue(0);
   });
   afterEach(() => cleanup());
@@ -124,6 +132,30 @@ describe('NotificationBell', () => {
     expect(document.activeElement?.textContent).toBe('Jobs notifications');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('All notifications marked read.')).toBeTruthy();
+  });
+
+  it('shows a live failure above a newer success and marks only the opened run read', async () => {
+    renderBell();
+    fireEvent.click(screen.getByRole('button', { name: 'Jobs notifications, 3 unread' }));
+    await screen.findByText('Interview request');
+    api.listInbox.mockResolvedValueOnce({
+      notifications: [
+        { ...n(4, 'ai_apply', 'Applied: Designer', 1), body: 'Sent.' },
+        {
+          ...n(3, 'ai_apply', 'AI Apply could not apply: Engineer', 2),
+          body: 'ai-apply-run:run-3\nThe page timed out.',
+        },
+      ],
+    });
+    stream.subscribe.mock.calls[0]![0].onEvent({ kind: 'ai_apply', id: 3 });
+    const failure = await screen.findByRole('link', { name: /could not apply: Engineer/ });
+    expect(failure.getAttribute('href')).toBe('/jobs/apply/ai?run=run-3&view=activity');
+    expect(failure.textContent).toContain('The page timed out.');
+    expect(failure.textContent).not.toContain('ai-apply-run:');
+    expect(screen.getAllByRole('listitem')[0]!.contains(failure)).toBe(true);
+    fireEvent.click(failure);
+    await waitFor(() => expect(api.markInboxRead).toHaveBeenCalledWith(3));
+    expect(api.markAllInboxRead).not.toHaveBeenCalled();
   });
 
   it('offers a retry when the notifications do not load', async () => {

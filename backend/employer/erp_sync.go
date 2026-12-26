@@ -149,15 +149,28 @@ func (s *ERPSync) mirrorApplicant(ctx context.Context, link ERPLink, sub erpSync
 }
 
 func (s *ERPSync) mirrorApplicantReport(ctx context.Context, link ERPLink, sub erpSyncSubmission) (applicantMirrorResult, error) {
-	state, err := s.erp.UpsertApplication(ctx, applicationMirror(link, sub))
-	if err != nil {
-		return applicantMirrorResult{}, err
+	// A delayed replay can commit after a newer stage change. Check the source
+	// after the ERP write so the last writer repairs any stale stage it published.
+	for attempt := 0; attempt < 3; attempt++ {
+		mirror := applicationMirror(link, sub)
+		state, err := s.erp.UpsertApplication(ctx, mirror)
+		if err != nil {
+			return applicantMirrorResult{}, err
+		}
+		if state.Status == "hired" {
+			hired, skipped, err := s.markHiredOutcome(ctx, link, sub.ID, sub.Stage)
+			return applicantMirrorResult{hired: hired, skippedClosed: skipped}, err
+		}
+		stage, err := s.repo.linkedApplicantStage(ctx, link, sub.ID)
+		if err != nil {
+			return applicantMirrorResult{}, err
+		}
+		if erpApplicationStatus(stage) == mirror.Status {
+			return applicantMirrorResult{}, nil
+		}
+		sub.Stage = stage
 	}
-	if state.Status != "hired" {
-		return applicantMirrorResult{}, nil
-	}
-	hired, skipped, err := s.markHiredOutcome(ctx, link, sub.ID, sub.Stage)
-	return applicantMirrorResult{hired: hired, skippedClosed: skipped}, err
+	return applicantMirrorResult{}, errors.New("applicant stage changed during ERP sync")
 }
 
 // markHired moves an applicant the ERP hired to hired, as no team member.

@@ -77,6 +77,38 @@ func requireHiringApplicantStage(t *testing.T, ctx context.Context, pool *pgxpoo
 	}
 }
 
+type stageRecordingERP struct {
+	recordingERP
+	statuses []string
+}
+
+func (r *stageRecordingERP) UpsertApplication(_ context.Context, mirror ERPApplicationMirror) (ERPApplicationState, error) {
+	r.statuses = append(r.statuses, mirror.Status)
+	return ERPApplicationState{Status: mirror.Status}, nil
+}
+
+func TestERPMirrorRepairsDelayedStageReplay(t *testing.T) {
+	ctx, pool, repo, org := employerIntegrationRepo(t)
+	seedHiringApplicants(t, ctx, pool, org.ID, 0)
+	link, err := repo.PutERPLink(ctx, org.ID, hiringFixtureTenant, "company", integrationOwnerID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub, _, err := repo.erpSyncSubmissionByID(ctx, hiringFixtureApplicant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub.Stage = "new"
+	erp := &stageRecordingERP{}
+	sync := &ERPSync{repo: repo, erp: erp}
+	if _, err := sync.mirrorApplicantReport(ctx, link, sub); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(erp.statuses, []string{"applied", "offer"}) {
+		t.Fatalf("ERP stages = %v, want the current offer restored", erp.statuses)
+	}
+}
+
 func TestERPReconcileHiresChecksApplicantsBeyondTheFirstBatch(t *testing.T) {
 	ctx, pool, repo, org := employerIntegrationRepo(t)
 	seedHiringApplicants(t, ctx, pool, org.ID, erpSyncBatch)

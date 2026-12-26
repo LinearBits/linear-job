@@ -367,3 +367,83 @@ func TestWebhookRecordsOutboundDeliveryTelemetry(t *testing.T) {
 		t.Fatalf("unexpected delayed call: %+v", store.calls[2])
 	}
 }
+
+type routeCaptureStore struct {
+	InboundStore
+	seen    map[string]bool
+	lookups []string
+}
+
+func (s *routeCaptureStore) ResendWebhookEventProcessed(_ context.Context, id string) (bool, error) {
+	return s.seen[id], nil
+}
+func (s *routeCaptureStore) TryRecordResendWebhookEvent(_ context.Context, id, _ string) (bool, error) {
+	if s.seen[id] {
+		return false, nil
+	}
+	s.seen[id] = true
+	return true, nil
+}
+func (s *routeCaptureStore) LookupInboxProfile(_ context.Context, local string) (*applymail.InboxProfile, error) {
+	s.lookups = append(s.lookups, local)
+	return nil, nil
+}
+func (s *routeCaptureStore) HeldInboxProfile(context.Context, string) (*applymail.InboxProfile, error) {
+	return nil, nil
+}
+
+func TestHandleWebhookRoutesExclusivelyOnReceivedForAndCapsFanOut(t *testing.T) {
+	key := []byte("inbound-webhook-route-key")
+	secret := "whsec_" + base64.StdEncoding.EncodeToString(key)
+	mailSvc := sharedmail.NewService(nil, sharedmail.Config{
+		ApplyMailDomain:     "careers.example.test",
+		ResendWebhookSecret: secret,
+	})
+	store := &routeCaptureStore{seen: map[string]bool{}}
+	h := NewHandler(mailSvc, store, nil, nil)
+	h.fetchReceived = func(context.Context, string) (*sharedmail.ReceivedEmail, error) {
+		return &sharedmail.ReceivedEmail{
+			ID: "re_1",
+			To: []string{"victim@careers.example.test"},
+		}, nil
+	}
+
+	send := func(msgID, payload string) int {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/mail/inbound/webhook", strings.NewReader(payload))
+		ts := strconv.FormatInt(time.Now().Unix(), 10)
+		mac := hmac.New(sha256.New, key)
+		_, _ = mac.Write([]byte(msgID + "." + ts + "." + payload))
+		req.Header.Set("svix-id", msgID)
+		req.Header.Set("svix-timestamp", ts)
+		req.Header.Set("svix-signature", "v1,"+base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+		rec := httptest.NewRecorder()
+		h.handleWebhook(rec, req)
+		return rec.Code
+	}
+
+	// ReceivedFor present -> victim only in MIME To MUST NOT be looked up or delivered.
+	if code := send("svix-rf-1", `{"type":"email.received","data":{"email_id":"re_1","received_for":["attacker@careers.example.test"],"to":["victim@careers.example.test"]}}`); code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	if len(store.lookups) != 1 || store.lookups[0] != "attacker" {
+		t.Fatalf("lookups = %v, want [attacker] only", store.lookups)
+	}
+
+	// Excessive recipients in ReceivedFor are capped at maxInboundWebhookRecipients.
+	store.lookups = nil
+	many := make([]string, maxInboundWebhookRecipients+10)
+	for i := range many {
+		many[i] = "u" + strconv.Itoa(i) + "@careers.example.test"
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"type": "email.received",
+		"data": map[string]any{"email_id": "re_2", "received_for": many},
+	})
+	if code := send("svix-rf-2", string(payload)); code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", code)
+	}
+	if len(store.lookups) != maxInboundWebhookRecipients {
+		t.Fatalf("capped lookups = %d, want %d", len(store.lookups), maxInboundWebhookRecipients)
+	}
+}

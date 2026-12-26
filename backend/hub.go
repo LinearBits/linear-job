@@ -219,7 +219,7 @@ func (h *Hub) MCPContribution(ctx context.Context, p *jobcontract.Profile) jobco
 		return jobcontract.MCPContribution{}
 	}
 	contrib := h.jobs.MCPContribution(ctx, p)
-	if p != nil && h.workspace.IsAdminProfile(p) {
+	if p != nil && h.workspace.IsAdmin(ctx, p) {
 		contrib.Tools = append(contrib.Tools, h.privateWorkspaceMCPTools(p)...)
 	}
 	return contrib
@@ -243,7 +243,7 @@ func privateWorkspaceMCPErr(err error) error {
 func (h *Hub) privateWorkspaceMCPTools(p *jobcontract.Profile) []mcp.Tool {
 	return []mcp.Tool{
 		{
-			Scope:       "jobs:read",
+			Scope:       "jobs:private:read",
 			Name:        "get_private_follow_ups",
 			Title:       "Read private follow-up tracker",
 			Description: "Decrypt and return the designated admin's private follow-up tracker snapshot and current revision.",
@@ -258,7 +258,7 @@ func (h *Hub) privateWorkspaceMCPTools(p *jobcontract.Profile) []mcp.Tool {
 			},
 		},
 		{
-			Scope:       "jobs:read",
+			Scope:       "jobs:private:read",
 			Name:        "get_private_reminders",
 			Title:       "Check private follow-up reminders",
 			Description: "Count due and overdue private follow-ups for a calendar date (YYYY-MM-DD).",
@@ -276,7 +276,7 @@ func (h *Hub) privateWorkspaceMCPTools(p *jobcontract.Profile) []mcp.Tool {
 			},
 		},
 		{
-			Scope:       "jobs:write",
+			Scope:       "jobs:private:write",
 			Name:        "save_private_follow_ups",
 			Title:       "Update private follow-up tracker",
 			Description: "Validate, encrypt, and save an updated private follow-up tracker snapshot using optimistic revision locking. Confirm changes before calling.",

@@ -74,10 +74,19 @@ func (ws *Workspace) loadVerifiedTracker(ctx context.Context, admin string) (Fil
 	return file, revision, state, nil
 }
 
+// IsAdmin checks whether p is the configured private workspace administrator
+// and the current session is not impersonated.
+func (ws *Workspace) IsAdmin(ctx context.Context, p *jobcontract.Profile) bool {
+	if ws == nil || ws.auth == nil || ws.auth.IsImpersonating(ctx) {
+		return false
+	}
+	return ws.IsAdminProfile(p)
+}
+
 // LoadTrackerForAdmin decrypts and returns the current private tracker snapshot
 // for the verified administrator profile.
 func (ws *Workspace) LoadTrackerForAdmin(ctx context.Context, p *jobcontract.Profile) (*TrackerSnapshot, error) {
-	if !ws.IsAdminProfile(p) {
+	if !ws.IsAdmin(ctx, p) {
 		return nil, ErrNotFound
 	}
 	file, rev, state, err := ws.loadVerifiedTracker(ctx, p.ID)
@@ -89,7 +98,7 @@ func (ws *Workspace) LoadTrackerForAdmin(ctx context.Context, p *jobcontract.Pro
 
 // RemindersForAdmin computes due and overdue counts for calendar day today (YYYY-MM-DD).
 func (ws *Workspace) RemindersForAdmin(ctx context.Context, p *jobcontract.Profile, today string) (*TrackerReminders, error) {
-	if !ws.IsAdminProfile(p) {
+	if !ws.IsAdmin(ctx, p) {
 		return nil, ErrNotFound
 	}
 	if !trackerDate(today) {
@@ -111,7 +120,7 @@ func (ws *Workspace) RemindersForAdmin(ctx context.Context, p *jobcontract.Profi
 // SaveTrackerForAdmin validates, seals with optimistic revision check, and
 // stores an updated private tracker snapshot for the verified administrator.
 func (ws *Workspace) SaveTrackerForAdmin(ctx context.Context, p *jobcontract.Profile, raw json.RawMessage) (int64, error) {
-	if !ws.IsAdminProfile(p) {
+	if !ws.IsAdmin(ctx, p) {
 		return 0, ErrNotFound
 	}
 	if len(raw) == 0 || len(raw) > MaxTrackerLimit || !utf8.Valid(raw) {

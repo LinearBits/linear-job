@@ -48,7 +48,14 @@ func (h *Handler) classify(ctx context.Context, profileID, subject, from, bodyTe
 	if client == nil {
 		return fallback
 	}
-	ctx, cancel := context.WithTimeout(ctx, classifyTimeout)
+	deadline := time.Now().Add(classifyTimeout)
+	if shared, ok := ctx.Value(classifyDeadlineKey{}).(time.Time); ok && shared.Before(deadline) {
+		deadline = shared
+	}
+	if !time.Now().Before(deadline) {
+		return fallback
+	}
+	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	raw, err := jobai.ClassifyInboundEmail(ctx, client, subject, from, bodyText)
 	if err != nil {

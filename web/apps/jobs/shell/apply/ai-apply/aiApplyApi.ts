@@ -257,6 +257,13 @@ export async function deleteSiteAccount(id: string): Promise<void> {
   });
 }
 
+export interface AIApplyQueueResult {
+  queued: AIApplyRun[];
+  newlyQueued?: number;
+  newlyQueuedIds?: string[];
+  skipped: AIApplySkip[];
+}
+
 /** Queues jobs (by job id) and/or tracked applications for AI Apply. */
 export async function queueAIApply(input: {
   jobIds?: string[];
@@ -267,22 +274,19 @@ export async function queueAIApply(input: {
   forceReapply?: boolean;
   /** The candidate checked that an earlier run did not submit these. */
   confirmNotSubmitted?: boolean;
-}): Promise<{ queued: AIApplyRun[]; newlyQueued?: number; skipped: AIApplySkip[] }> {
-  return apiRequestOrThrow<{ queued: AIApplyRun[]; newlyQueued?: number; skipped: AIApplySkip[] }>(
-    `${BASE}/runs`,
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        jobIds: input.jobIds ?? [],
-        applicationIds: input.applicationIds ?? [],
-        ...(input.origin ? { origin: input.origin } : {}),
-        ...(input.resumeId ? { resumeId: input.resumeId } : {}),
-        ...(input.resumeVariantId ? { resumeVariantId: input.resumeVariantId } : {}),
-        ...(input.forceReapply ? { forceReapply: true } : {}),
-        ...(input.confirmNotSubmitted ? { confirmNotSubmitted: true } : {}),
-      }),
-    },
-  );
+}): Promise<AIApplyQueueResult> {
+  return apiRequestOrThrow<AIApplyQueueResult>(`${BASE}/runs`, {
+    method: 'POST',
+    body: JSON.stringify({
+      jobIds: input.jobIds ?? [],
+      applicationIds: input.applicationIds ?? [],
+      ...(input.origin ? { origin: input.origin } : {}),
+      ...(input.resumeId ? { resumeId: input.resumeId } : {}),
+      ...(input.resumeVariantId ? { resumeVariantId: input.resumeVariantId } : {}),
+      ...(input.forceReapply ? { forceReapply: true } : {}),
+      ...(input.confirmNotSubmitted ? { confirmNotSubmitted: true } : {}),
+    }),
+  });
 }
 
 export interface ResumeRecommendation {

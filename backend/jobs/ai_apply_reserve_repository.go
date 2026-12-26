@@ -114,10 +114,7 @@ where application_id=$1 and status in ('queued', 'running', 'needs_user') limit 
 	if credits.available == 0 {
 		return AIApplyRun{}, false, errAIApplyQueueCapacity
 	}
-	var id string
-	err = tx.QueryRow(ctx, insertAIApplyRunSQL,
-		pid, appID, jobID, in.Origin, in.Channel, in.Status, in.ApplyURL, in.ATSProvider, in.SiteKey,
-		clampLen(in.Reason, 500), clampLen(in.Confirmation, 500), in.CreditCharged).Scan(&id)
+	id, err := insertAIApplyRun(ctx, tx, pid, appID, jobID, in)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return AIApplyRun{}, false, err
 	}

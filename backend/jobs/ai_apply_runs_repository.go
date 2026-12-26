@@ -9,7 +9,9 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const aiApplyRunColumns = `r.id::text, r.application_id::text, coalesce(a.status, ''), coalesce(r.job_id::text, ''), r.origin, r.channel,
@@ -75,11 +77,46 @@ where r.profile_id = $1 and r.id = $2`
 const insertAIApplyRunSQL = `
 insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, job_id, origin, channel, status, apply_url, ats_provider, site_key, reason, confirmation,
-   credit_charged, finished_at)
+   credit_charged, finished_at, hold_reason, hold_until)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-  case when $6 in ('submitted', 'failed', 'canceled') then now() end)
+  case when $6 in ('submitted', 'failed', 'canceled') then now() end, $13, $14)
 on conflict (application_id) where status in ('queued', 'running', 'needs_user') do nothing
 returning id::text`
+
+func clearRunAlerts(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, applicationID, runID string) error {
+	_, err := tx.Exec(ctx, `
+delete from jobs.jobtrace_notifications
+where profile_id = $1 and application_id = $2::uuid and kind = 'ai_apply'
+  and split_part(body, chr(10), 1) = $3`, pid, applicationID, "ai-apply-run:"+runID)
+	return err
+}
+
+func (r *Repository) recordManualCompletionAlert(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, run *AIApplyRun) error {
+	// A fresh ID wakes the bell's live cursor, even when the handoff was already read.
+	if err := clearRunAlerts(ctx, tx, pid, run.ApplicationID, run.ID); err != nil {
+		return fmt.Errorf("replace AI Apply handoff: %w", err)
+	}
+	title := "Applied: " + firstNonBlank(run.JobTitle, "Application")
+	body := "You marked your application to " + firstNonBlank(run.JobCompany, "the employer") + " as applied."
+	jobID, body := runNotificationDetails(run, body)
+	_, err := createJobNotification(ctx, r.db.Q.WithTx(tx), database.PgUUIDString(pid), "ai_apply",
+		clampLen(title, 200), body, jobID, &run.ApplicationID)
+	return err
+}
+
+func insertAIApplyRun(ctx context.Context, db postgres.DBTX, pid, appID pgtype.UUID, jobID any, in AIApplyRunInput) (string, error) {
+	var reason string
+	var until *time.Time
+	if in.InitialHold != nil {
+		reason = in.InitialHold.Reason
+		until = &in.InitialHold.Until
+	}
+	var id string
+	err := db.QueryRow(ctx, insertAIApplyRunSQL,
+		pid, appID, jobID, in.Origin, in.Channel, in.Status, in.ApplyURL, in.ATSProvider, in.SiteKey,
+		clampLen(in.Reason, 500), clampLen(in.Confirmation, 500), in.CreditCharged, reason, until).Scan(&id)
+	return id, err
+}
 
 func (r *Repository) CreateAIApplyRun(ctx context.Context, in AIApplyRunInput) (AIApplyRun, bool, error) {
 	pid, err := database.ParseUUID(in.ProfileID)
@@ -107,10 +144,7 @@ func (r *Repository) CreateAIApplyRun(ctx context.Context, in AIApplyRunInput) (
 	if in.Origin == "" {
 		in.Origin = "manual"
 	}
-	var id string
-	err = r.db.Pool().QueryRow(ctx, insertAIApplyRunSQL,
-		pid, appID, jobID, in.Origin, in.Channel, in.Status, in.ApplyURL, in.ATSProvider, in.SiteKey,
-		clampLen(in.Reason, 500), clampLen(in.Confirmation, 500), in.CreditCharged).Scan(&id)
+	id, err := insertAIApplyRun(ctx, r.db.Pool(), pid, appID, jobID, in)
 	if errors.Is(err, pgx.ErrNoRows) {
 		existing, err := r.GetOpenAIApplyRunForApplication(ctx, in.ProfileID, in.ApplicationID)
 		if err != nil {

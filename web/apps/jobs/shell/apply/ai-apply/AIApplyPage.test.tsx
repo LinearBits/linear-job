@@ -1635,6 +1635,25 @@ describe('AIApplyPage', () => {
     expect(await screen.findByText('Sent 1 application by email.')).toBeTruthy();
   });
 
+  it('queues a delayed email without enabling the browser runner', async () => {
+    bridge.state.installed = true;
+    bridge.state.connected = true;
+    api.queueAIApply.mockResolvedValue({
+      queued: [run({ id: 'held', applicationId: 'app-saved', channel: 'email' })],
+      newlyQueued: 1,
+      newlyQueuedIds: ['held'],
+      skipped: [],
+    });
+    renderPage();
+    await openSavedStage();
+    const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
+    fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
+    fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
+    expect(await screen.findByText('Queued 1 application.')).toBeTruthy();
+    expect(bridge.setAiApplyRunner).not.toHaveBeenCalled();
+    expect(bridge.runAiApplyNow).not.toHaveBeenCalled();
+  });
+
   it('hides an existing open run even when it is outside the live activity window', async () => {
     api.getAIApplyOverview.mockResolvedValue(overview({ runs: [], counts: { queued: 101 } }));
     let releaseLookup: (

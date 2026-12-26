@@ -6,7 +6,13 @@ import {
   CONFIRM_IN_COMPANION,
   quickPairCompanion,
 } from '@jobs/shell/hub/shared/quickPairCompanion';
-import { queueAIApply, saveAIApplySettings, type AIApplyRun, type AIApplySkip } from './aiApplyApi';
+import {
+  queueAIApply,
+  saveAIApplySettings,
+  type AIApplyQueueResult,
+  type AIApplyRun,
+  type AIApplySkip,
+} from './aiApplyApi';
 import type {
   CompanionBridgeState,
   CompanionPairInput,
@@ -39,6 +45,15 @@ export interface DispatchAIApplyResult {
   autoResumed: boolean;
   wakeOutcome: CompanionWakeOutcome;
   wakeError?: string;
+}
+
+export function newQueueRuns(result: AIApplyQueueResult): AIApplyRun[] {
+  const runs = result.queued ?? [];
+  if (result.newlyQueuedIds) {
+    const ids = new Set(result.newlyQueuedIds);
+    return runs.filter((run) => ids.has(run.id));
+  }
+  return runs.slice(0, Math.max(0, result.newlyQueued ?? runs.length));
 }
 
 function isPausedConflict(err: unknown): boolean {
@@ -109,7 +124,7 @@ export async function dispatchAIApply(input: {
   };
 
   let autoResumed = false;
-  let response: { queued: AIApplyRun[]; newlyQueued?: number; skipped: AIApplySkip[] };
+  let response: AIApplyQueueResult;
   try {
     response = await queueAIApply(payload);
   } catch (err) {
@@ -134,7 +149,7 @@ export async function dispatchAIApply(input: {
     const second = again.queued ?? [];
     response = {
       queued: [...first, ...second],
-      newlyQueued: (response.newlyQueued ?? first.length) + (again.newlyQueued ?? second.length),
+      newlyQueuedIds: [...newQueueRuns(response), ...newQueueRuns(again)].map((run) => run.id),
       skipped: [
         ...(response.skipped ?? []).filter((skip) => !unsure.includes(skip)),
         ...(again.skipped ?? []),
@@ -144,11 +159,12 @@ export async function dispatchAIApply(input: {
 
   const queued = response.queued ?? [];
   const skipped = response.skipped ?? [];
-  const newlyQueued = Math.min(queued.length, Math.max(0, response.newlyQueued ?? queued.length));
-  const emailSentCount = queued.filter(
+  const created = newQueueRuns(response);
+  const newlyQueued = created.length;
+  const emailSentCount = created.filter(
     (run) => run.channel === 'email' && run.status === 'submitted',
   ).length;
-  const browserQueuedCount = queued.filter((run) => run.channel !== 'email').length;
+  const browserQueuedCount = created.filter((run) => run.channel !== 'email').length;
 
   if (queued.length > 0) {
     notifyAIApplyChanged();
@@ -158,7 +174,7 @@ export async function dispatchAIApply(input: {
   let wakeOutcome: CompanionWakeOutcome = 'skipped';
   let wakeError: string | undefined;
 
-  if (queued.length > 0 && browserQueuedCount === 0 && emailSentCount > 0) {
+  if (newlyQueued > 0 && emailSentCount === newlyQueued) {
     wakeOutcome = 'email_only';
   } else if (browserQueuedCount > 0) {
     let state = bridge?.state;
@@ -236,6 +252,9 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
       tone: 'bad',
     };
   }
+  if (result.newlyQueued === 0) {
+    return { text: 'Already in AI Apply.', tone: 'info' };
+  }
   if (result.wakeOutcome === 'email_only') {
     return {
       text:
@@ -245,7 +264,7 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
       tone: 'good',
     };
   }
-  const count = result.queued.length;
+  const count = result.newlyQueued;
   const prefix = result.autoResumed ? 'Turned AI Apply on & queued' : 'Queued for AI Apply';
   const unit = count === 1 ? 'role' : `${count} roles`;
   switch (result.wakeOutcome) {

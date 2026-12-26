@@ -404,10 +404,17 @@ where id = $1 and profile_id = $2`, rid, pid, charged)
 	if tag.RowsAffected() != 1 {
 		return nil, fmt.Errorf("AI Apply completion lost its locked run")
 	}
+	run, err := scanAIApplyRun(tx.QueryRow(ctx, selectRunByID, pid, rid))
+	if err != nil {
+		return nil, err
+	}
+	if err := r.recordManualCompletionAlert(ctx, tx, pid, &run); err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetAIApplyRun(ctx, profileID, id)
+	return &run, nil
 }
 
 // SaveAIApplySubmissionProof stores the cryptographic proof receipt and
@@ -538,6 +545,9 @@ where r.profile_id = $1 and r.id = $2
 		if _, err := tx.Exec(ctx, confirmNotSubmittedSQL, pid, appID, aiApplyMaxSteps); err != nil {
 			return nil, err
 		}
+	}
+	if err := clearRunAlerts(ctx, tx, pid, applicationID, id); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err

@@ -483,7 +483,7 @@ func failedRunBody(possibleSubmit bool, reason string) string {
 	return "Retry it from AI Apply or apply yourself (" + failedRunCopy(reason) + ")."
 }
 
-func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyRun, title, body string) {
+func runNotificationDetails(run *AIApplyRun, body string) (*string, string) {
 	var jobID *string
 	if run.JobID != "" {
 		jobID = &run.JobID
@@ -491,10 +491,15 @@ func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyR
 	if run.ID != "" {
 		body = "ai-apply-run:" + run.ID + "\n" + body
 	}
+	return jobID, clampLen(body, 500)
+}
+
+func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyRun, title, body string) {
+	jobID, body := runNotificationDetails(run, body)
 	appID := run.ApplicationID
 	notifyCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if _, err := h.repo.CreateNotification(notifyCtx, profileID, "ai_apply", clampLen(title, 200), clampLen(body, 500), jobID, &appID); err != nil {
+	if _, err := h.repo.CreateNotification(notifyCtx, profileID, "ai_apply", clampLen(title, 200), body, jobID, &appID); err != nil {
 		slog.Warn("jobs: AI Apply notification failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 }

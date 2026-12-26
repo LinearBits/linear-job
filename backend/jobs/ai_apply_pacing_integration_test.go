@@ -215,21 +215,21 @@ func TestAIApplyEmailPacing(t *testing.T) {
 	}
 
 	// A held send becomes a queued email run that the pacer claims once due.
-	var appID, runID string
+	var appID string
 	if err := db.Pool().QueryRow(ctx, `
 insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
 values ($1::uuid, 'saved', 'Engineer', 'Acme') returning id::text`, profileID).Scan(&appID); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Pool().QueryRow(ctx, `
-insert into jobs.jobtrace_ai_apply_runs (profile_id, application_id, origin, channel, apply_url, ats_provider, site_key)
-values ($1::uuid, $2::uuid, 'auto', 'email', 'mailto:jobs@pacing-test.example', 'email', $3) returning id::text`,
-		profileID, appID, employer).Scan(&runID); err != nil {
-		t.Fatal(err)
+	reserved, created, err := repo.ReserveAIApplyRun(ctx, AIApplyRunInput{
+		ProfileID: profileID, ApplicationID: appID, Origin: "auto", Channel: "email", Status: aiRunQueued,
+		ApplyURL: "mailto:jobs@pacing-test.example", ATSProvider: "email", SiteKey: employer,
+		InitialHold: &AIApplyHold{aiHoldGap, time.Now().Add(time.Hour)},
+	}, 1, 0)
+	if err != nil || !created || reserved.HoldReason != aiHoldGap || reserved.HoldUntil == nil {
+		t.Fatalf("reserved email: %+v, created=%v, err=%v", reserved, created, err)
 	}
-	if err := repo.SetAIApplyRunHold(ctx, profileID, runID, AIApplyHold{aiHoldGap, time.Now().Add(time.Hour)}); err != nil {
-		t.Fatal(err)
-	}
+	runID := reserved.ID
 	mine := func(due []dueEmailRun) *dueEmailRun {
 		for i := range due {
 			if due[i].ID == runID {

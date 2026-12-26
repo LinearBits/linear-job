@@ -1211,6 +1211,10 @@ The controls panel opens on demand. Queue counts omit zeroes and show pending re
 The queue shows search and status filters when multiple applications are active or a filter
 is in use. The stage selector opens Companies and Saved jobs. The Jobs header shows credits.
 
+The queue response includes `newlyQueuedIds` so the client can distinguish new runs from
+existing ones in the same batch. Only new browser runs wake the extension. A deferred email
+stores its initial hold with the reservation, before the email worker can claim it.
+
 AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the run queue grouped as
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
 and CSV export. **Setup** holds automation, the extension connection, the apply identity, site
@@ -1543,6 +1547,11 @@ current activity page. The bell and inbox hide the reference. Queue problems lin
 the saved application. The runner reports unavailable roles, duplicate checks, preparation errors,
 and temporary site blocks. A claim blocked before it starts reports each reason once per day while
 work is queued. The open bell refreshes on live AI Apply updates.
+
+**I finished it** replaces the run's handoff with an unread **Applied** update in the same
+transaction as the application and run. Its link opens that run in Activity. Older manual
+completions show the corrected message with their original read state. A successful retry
+clears the previous alert for that run. The next issue gets its own notification.
 
 The CSV export streams every message that is not deleted and keeps the stored body. It exports the
 original HTML when no plain-text body is available.

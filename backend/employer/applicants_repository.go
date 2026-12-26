@@ -515,20 +515,6 @@ func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submi
 	return note, tx.Commit(ctx)
 }
 
-func (r *Repository) ApplicantResume(ctx context.Context, organizationID, submissionID string) (string, string, []byte, error) {
-	var filename, contentType string
-	var data []byte
-	err := r.db.Pool().QueryRow(ctx, `
-		select resume_filename, resume_content_type, resume_file
-		from jobs.employer_application_submissions
-		where id=$1::uuid and organization_id=$2::uuid`,
-		submissionID, organizationID).Scan(&filename, &contentType, &data)
-	if errors.Is(err, pgx.ErrNoRows) || err == nil && len(data) == 0 {
-		return "", "", nil, ErrNotFound
-	}
-	return filename, contentType, data, err
-}
-
 // escapeLike makes a search term match itself literally inside ILIKE '%…%'.
 func escapeLike(value string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(value)

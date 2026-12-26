@@ -89,11 +89,27 @@ func aiApplyScreenshotKey(profileID, runID string, shot AIApplyScreenshot) strin
 	return "private/ai-apply/" + profileID + "/" + runID + "/" + shot.ID + ext
 }
 
-// SetFileStore wires the media store AI Apply keeps page captures in. Nil
-// turns capture uploads off.
+// SetFileStore wires the media store AI Apply keeps page captures in and
+// applicant profile photos use. Nil turns object storage off.
 func (h *Handler) SetFileStore(store jobcontract.FileStore) {
 	if h != nil {
 		h.files = store
+		if repo, ok := h.repo.(interface{ SetFileStore(jobcontract.FileStore) }); ok {
+			repo.SetFileStore(store)
+		}
+	}
+}
+
+// PurgeApplicantPhoto removes any bucket-backed applicant photo owned by
+// profileID ahead of account erasure.
+func (h *Handler) PurgeApplicantPhoto(ctx context.Context, profileID string) {
+	if h == nil {
+		return
+	}
+	if repo, ok := h.repo.(interface {
+		PurgeApplicantPhotoObject(context.Context, string)
+	}); ok {
+		repo.PurgeApplicantPhotoObject(ctx, profileID)
 	}
 }
 

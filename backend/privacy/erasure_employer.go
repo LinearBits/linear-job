@@ -232,7 +232,9 @@ const scrubApplicationSubmissionsSQL = `with subs as (
   returning id
 )
 update jobs.employer_application_submissions
-   set resume_file = null, resume_filename = '', resume_content_type = '', resume_title = '',
+   set resume_file = null, resume_storage_key = null, resume_file_sha256 = '',
+       resume_file_size_bytes = null, resume_filename = '', resume_content_type = '',
+       resume_title = '',
        resume_snapshot = '{}'::jsonb, contact_snapshot = '{}'::jsonb, answers_snapshot = '{}'::jsonb,
        cover_letter = '', idempotency_key = '',
        resume_id = null, resume_variant_id = null, private_application_id = null,

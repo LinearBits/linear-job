@@ -149,4 +149,21 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 		t.Fatalf("backfill: %v %v", missing, err)
 	}
 
+	// Unlinked legacy rows (original_file_id IS NULL, file_bytes IS NOT NULL)
+	// must also be uploaded, indexed, verified, and compacted out of Postgres.
+	unlinked, err := repo.CreateResume(ctx, owner, "Unlinked legacy", "legacy.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", data, "Engineer", mapping, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.compactOriginalBatch(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	var linked bool
+	if err := pool.QueryRow(ctx, `select file_bytes is null, original_file_id is not null from jobs.resumes where id=$1`, unlinked.ID).Scan(&missing, &linked); err != nil || !missing || !linked {
+		t.Fatalf("unlinked backfill: missing=%v linked=%v err=%v", missing, linked, err)
+	}
+	if _, _, got, ok, err := repo.ResumeFileForOwner(ctx, unlinked.ID, owner); err != nil || !ok || string(got) != string(data) {
+		t.Fatalf("unlinked readback: ok=%v err=%v", ok, err)
+	}
+
 }

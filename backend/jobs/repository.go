@@ -12,10 +12,18 @@ type Repository struct {
 	db            *database.DB
 	profileLookup jobcontract.ProfileLookup
 	learning      jobcontract.LearningEvidenceReader
+	files         jobcontract.FileStore
 }
 
 // NewRepository constructs a Repository backed by db.
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
+
+// SetFileStore wires shared object storage for applicant photos.
+func (r *Repository) SetFileStore(store jobcontract.FileStore) {
+	if r != nil {
+		r.files = store
+	}
+}
 
 func (r *Repository) SetProfileLookup(p jobcontract.ProfileLookup) {
 	if r != nil {

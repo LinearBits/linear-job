@@ -309,12 +309,13 @@ func (h *Hub) MCPConnectorAllowed(ctx context.Context, p *jobcontract.Profile) b
 	return h.jobs.MCPConnectorAllowed(ctx, p)
 }
 
-// SetFileStore wires the media store that keeps uploaded résumé originals
-// and AI Apply page captures.
+// SetFileStore wires the media store that keeps uploaded résumé originals,
+// applicant photos, AI Apply page captures, and employer submission résumés.
 func (h *Hub) SetFileStore(store jobcontract.FileStore) {
 	if h != nil && store != nil {
 		h.resumes.SetFileStore(store)
 		h.jobs.SetFileStore(store)
+		h.employer.SetFileStore(store)
 	}
 }
 
@@ -323,6 +324,8 @@ func (h *Hub) PurgeStoredFiles(ctx context.Context, profileID string) {
 	if h != nil {
 		h.resumes.PurgeStoredFiles(ctx, profileID)
 		h.jobs.PurgeAIApplyScreenshots(ctx, profileID)
+		h.jobs.PurgeApplicantPhoto(ctx, profileID)
+		h.employer.PurgeSubmittedResumes(ctx, profileID)
 	}
 }
 

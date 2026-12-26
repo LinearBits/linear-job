@@ -80,6 +80,21 @@ func (h *Handler) SetResumeRenderer(render ResumeRenderer) {
 	}
 }
 
+// SetFileStore wires shared object storage for submitted résumé files.
+func (h *Handler) SetFileStore(store profile.FileStore) {
+	if h != nil {
+		h.repo.SetFileStore(store)
+	}
+}
+
+// PurgeSubmittedResumes deletes every bucket-backed résumé submitted by
+// profileID ahead of GDPR account erasure.
+func (h *Handler) PurgeSubmittedResumes(ctx context.Context, profileID string) {
+	if h != nil {
+		h.repo.PurgeSubmittedResumesForProfile(ctx, profileID)
+	}
+}
+
 func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/employer/organizations", h.handleListOrganizations)
 	mux.HandleFunc("POST /api/employer/organizations", h.handleCreateOrganization)

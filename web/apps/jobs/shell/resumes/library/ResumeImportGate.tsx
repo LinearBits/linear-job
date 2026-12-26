@@ -59,7 +59,7 @@ export function ResumeImportGate({
               ? 'Try again before choosing a file.'
               : guest
                 ? 'Sign in and connect a provider key to import a file. You can still edit manually.'
-                : 'Add a key or set a connected provider as active for Résumé AI. You can still edit manually.'}
+                : 'Choose a provider for automatic parsing, or start with a blank résumé.'}
           </p>
         )}
       </div>

@@ -118,8 +118,8 @@ describe('FollowUpsPage', () => {
     );
 
     expect(await screen.findByText(/Due & Overdue \(1\)/)).toBeTruthy();
-    expect(screen.getByText(/Upcoming Scheduled \(1\)/)).toBeTruthy();
-    expect(screen.getByText(/Completed Follow-up History \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Upcoming \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/History \(1\)/)).toBeTruthy();
     expect(screen.getByText('Sent LinkedIn note to hiring manager')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Filter follow-ups'), {

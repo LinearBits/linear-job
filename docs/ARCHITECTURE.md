@@ -927,7 +927,8 @@ in one panel. For a manual lead, enter the role and company and expand Job detai
 for optional fields. On a populated Applications page the top row is the title,
 Table or Board, **More** and **Add application**. More holds imports, exports, insights, **Refresh
 applications** and **Pipeline rules** (a dialog that asks before closing with unsaved edits).
-Everything that narrows the list is on the filter row under it: search, **Stage** (one pill that
+Follow-ups shows the counts on the Due, Upcoming and History controls, with channel filters beside the history list.
+Everything that narrows the applications list is on the filter row under it: search, **Stage** (one pill that
 lists every stage with its count and shows the picked one), Filters, signals and the reply rate.
 
 Home refreshes its clock every minute while visible and again on tab return, so a passed interview

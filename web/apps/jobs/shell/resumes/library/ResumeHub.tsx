@@ -188,11 +188,6 @@ export function ResumeHub(props: ResumeHubProps) {
                 className="resume-hub__meter"
                 title={`${resumes.length} of ${sourceLimit} résumé slots used`}
               >
-                <span aria-hidden className="resume-hub__meter-dots">
-                  {Array.from({ length: sourceLimit }, (_, i) => (
-                    <span key={i} data-filled={i < resumes.length || undefined} />
-                  ))}
-                </span>
                 <span>
                   {resumes.length} of {sourceLimit} used
                 </span>

@@ -210,7 +210,7 @@ export function ResumeIntake({
     if (file) void handleFile(file);
   };
 
-  const formats = `${extensionList} · up to ${maxSizeLabel} · private by default · parsed with your AI provider`;
+  const formats = `${extensionList} · Up to ${maxSizeLabel} · Private by default`;
 
   const fileInput = (
     <input

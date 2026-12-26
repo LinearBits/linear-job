@@ -336,11 +336,14 @@ func (h *Handler) handleListMembers(w http.ResponseWriter, r *http.Request) {
 		writeRepositoryError(w, err)
 		return
 	}
+	for i := range members {
+		members[i] = sanitizeInvitedMembership(members[i])
+	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"members": members})
 }
 
 func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
-	p, _, ok := h.access(w, r, accessAdmin, false)
+	p, access, ok := h.access(w, r, accessAdmin, false)
 	if !ok {
 		return
 	}
@@ -361,6 +364,10 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "Enter a valid work email and choose a role.")
 		return
 	}
+	if !canInviteByProfileID(body.ProfileID, access) {
+		httputil.WriteErr(w, http.StatusForbidden, "Verify your company before inviting teammates by profile ID, or invite by work email.")
+		return
+	}
 	member, err := h.repo.AddMember(r.Context(), r.PathValue("orgId"), p.ID, body.ProfileID, body.Email, body.Role)
 	if IsConflict(err) {
 		httputil.WriteErr(w, http.StatusConflict, "This person is already on your hiring team.")
@@ -379,7 +386,7 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 			"organizationId", r.PathValue("orgId"), "membershipId", member.ID)
 		emailStatus = InviteEmailFailed
 	}
-	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"member": member, "emailStatus": emailStatus})
+	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"member": sanitizeInvitedMembership(member), "emailStatus": emailStatus})
 }
 
 func (h *Handler) handleListInvitations(w http.ResponseWriter, r *http.Request) {

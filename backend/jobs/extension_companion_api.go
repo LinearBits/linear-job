@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -335,10 +336,11 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 // the cards also count toward the open roles of the employer whose careers page
 // they are on.
 func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
+	profileID := conn.ProfileID
 	store, ok := h.extensionStore(w)
 	if !ok {
 		return
@@ -377,12 +379,12 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 	if len(body.Items) > maxBatchStatusItems {
 		body.Items = body.Items[:maxBatchStatusItems]
 	}
-	if body.Share {
+	if body.Share && slices.Contains(conn.Scopes, scopeApplicationsWrite) {
 		listings := make([]sharedListing, len(body.Items))
 		for i, item := range body.Items {
 			listings[i] = sharedListing{URL: item.URL, Title: item.Title, Location: item.Location}
 		}
-		h.shareListings(listings)
+		h.shareListings(profileID, listings)
 	}
 	matches := make(map[string]any, len(body.Items))
 	type batchEntry struct {

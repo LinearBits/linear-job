@@ -172,9 +172,10 @@ type Handler struct {
 	hostManagedMCP      bool
 	boards              companyBoardReader
 
-	bgMu sync.Mutex
-	bg   *handlerBackgroundTasks
-	ext  extensionRuntime
+	bgMu      sync.Mutex
+	bg        *handlerBackgroundTasks
+	ext       extensionRuntime
+	shareGate openingShareGate
 }
 
 func (h *Handler) SetResumeUploader(u extensionResumeUploader) {

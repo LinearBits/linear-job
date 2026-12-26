@@ -277,13 +277,44 @@ func TestSearchLeavesOutExcludedCompanies(t *testing.T) {
 	}
 }
 
+type multiTokenOpeningsStore struct {
+	*fakeOpeningsStore
+	tokens map[string]struct {
+		profileID string
+		scopes    []string
+	}
+}
+
+func (s *multiTokenOpeningsStore) AuthenticateExtensionToken(_ context.Context, tokenHash string) (string, []string, bool, error) {
+	tok, ok := s.tokens[tokenHash]
+	if !ok {
+		return "", nil, false, nil
+	}
+	return tok.profileID, tok.scopes, true, nil
+}
+
 func TestBatchStatusSharesListingsOnlyWhenAsked(t *testing.T) {
-	const token = "ljx_share-listings"
-	h, store, boards := openingsHandler(fakeAuth{p: proProfile()})
-	store.authTokenHash = extensionTokenHash(token)
+	const (
+		readOnlyToken = "ljx_read-only-listings"
+		writerAToken  = "ljx_share-writer-a"
+		writerBToken  = "ljx_share-writer-b"
+	)
+	baseStore, boards := newFakeOpeningsStore(), &fakeBoards{}
+	store := &multiTokenOpeningsStore{
+		fakeOpeningsStore: baseStore,
+		tokens: map[string]struct {
+			profileID string
+			scopes    []string
+		}{
+			extensionTokenHash(readOnlyToken): {profileID: "p-ro", scopes: []string{scopeApplicationsRead}},
+			extensionTokenHash(writerAToken):  {profileID: "p-a", scopes: []string{scopeApplicationsRead, scopeApplicationsWrite}},
+			extensionTokenHash(writerBToken):  {profileID: "p-b", scopes: []string{scopeApplicationsRead, scopeApplicationsWrite}},
+		},
+	}
+	h := &Handler{repo: store, auth: fakeAuth{p: proProfile()}, boards: boards}
 	mux := http.NewServeMux()
 	h.Register(mux)
-	send := func(share string) {
+	send := func(token, share string) {
 		req := httptest.NewRequest(http.MethodPost, "/api/extension/v1/applications/batch-status", strings.NewReader(`{`+share+`"items":[
 			{"key":"a","url":"https://careers.capgemini.com/job/Paris/1/?sid=x","title":"Cloud Architect","location":"Paris"},
 			{"key":"b","url":"https://careers.capgemini.com/job/Paris/2/","title":"  "},
@@ -297,16 +328,33 @@ func TestBatchStatusSharesListingsOnlyWhenAsked(t *testing.T) {
 		}
 		h.backgroundTasks().wg.Wait()
 	}
-	send("")
-	if len(store.shared) != 0 || len(boards.reads) != 0 {
-		t.Fatalf("shared without being asked: %v, read %v", store.shared, boards.reads)
+	// Omitting share must never publish or refresh.
+	send(writerAToken, "")
+	if len(baseStore.shared) != 0 || len(boards.reads) != 0 {
+		t.Fatalf("shared without being asked: %v, read %v", baseStore.shared, boards.reads)
 	}
-	send(`"share":true,`)
-	want := map[string][]careersite.Opening{"capgemini": {{Title: "Cloud Architect", Location: "Paris", URL: "https://careers.capgemini.com/job/Paris/1/"}}}
-	if !reflect.DeepEqual(store.shared, want) {
-		t.Errorf("shared = %+v", store.shared)
+	// A read-only token must not mutate global company openings or trigger board refreshes.
+	send(readOnlyToken, `"share":true,`)
+	if len(baseStore.shared) != 0 || len(boards.reads) != 0 {
+		t.Fatalf("read-only token mutated openings: %v, read %v", baseStore.shared, boards.reads)
+	}
+	// First write-scoped profile refreshes the readable board but holds companion listing pending quorum.
+	send(writerAToken, `"share":true,`)
+	if len(baseStore.shared) != 0 {
+		t.Fatalf("single profile bypassed quorum: %+v", baseStore.shared)
 	}
 	if !reflect.DeepEqual(boards.reads, []string{"1password"}) {
 		t.Errorf("read %v", boards.reads)
+	}
+	// Repeating from the same profile still does not satisfy quorum.
+	send(writerAToken, `"share":true,`)
+	if len(baseStore.shared) != 0 {
+		t.Fatalf("same profile satisfied quorum twice: %+v", baseStore.shared)
+	}
+	// Second distinct write-scoped profile satisfies quorum and publishes.
+	send(writerBToken, `"share":true,`)
+	want := map[string][]careersite.Opening{"capgemini": {{Title: "Cloud Architect", Location: "Paris", URL: "https://careers.capgemini.com/job/Paris/1/"}}}
+	if !reflect.DeepEqual(baseStore.shared, want) {
+		t.Errorf("shared = %+v, want %+v", baseStore.shared, want)
 	}
 }

@@ -11,9 +11,10 @@ func TestSenderVerifiedReadsOnlyTheProvidersAuthenticationVerdict(t *testing.T) 
 		raw  string
 		want bool
 	}{
-		{"dkim alone does not prove sender alignment", `{"authentication":{"spf":"pass","dkim":"pass","dmarc":"gray"}}`, false},
+		{"dkim pass without aligned dmarc", `{"authentication":{"spf":"pass","dkim":"pass","dmarc":"gray"}}`, false},
+		{"dkim pass with dmarc fail", `{"authentication":{"spf":"pass","dkim":"pass","dmarc":"fail"}}`, false},
 		{"dmarc pass without dkim", `{"authentication":{"spf":"pass","dkim":"gray","dmarc":"pass"}}`, true},
-		{"case and spaces", `{"authentication":{"dmarc":" PASS "}}`, true},
+		{"dmarc pass with case and spaces", `{"authentication":{"dmarc":" PASS "}}`, true},
 		{"spf alone checks only the envelope", `{"authentication":{"spf":"pass","dkim":"gray","dmarc":"gray"}}`, false},
 		{"failures", `{"authentication":{"spf":"fail","dkim":"fail","dmarc":"fail"}}`, false},
 		{"provider could not evaluate", `{"authentication":{"dkim":"processing_failed","dmarc":"unknown"}}`, false},

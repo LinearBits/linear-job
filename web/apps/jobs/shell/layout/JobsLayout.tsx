@@ -1,7 +1,13 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { pageTitle, TOUR_ANCHORS, tourAnchor, useDocumentTitle, useJobSearchPrefsSync } from '@/shell/jobsHostSeam';
+import {
+  pageTitle,
+  TOUR_ANCHORS,
+  tourAnchor,
+  useDocumentTitle,
+  useJobSearchPrefsSync,
+} from '@/shell/jobsHostSeam';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';

@@ -22,10 +22,7 @@ import {
   companionStatus,
 } from '@jobs/shell/layout/CompanionHeaderPill';
 import { JOBS_PALETTE_KEY_LABEL } from '@jobs/shell/layout/JobsQuickPalette';
-import {
-  JobsHeaderAlertsPortal,
-  NotificationBell,
-} from '@jobs/shell/pipeline/NotificationBell';
+import { JobsHeaderAlertsPortal, NotificationBell } from '@jobs/shell/pipeline/NotificationBell';
 import { WorkspaceLink } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
 import { useActiveRole } from '@jobs/shell/roles/activeRole';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
@@ -76,7 +73,7 @@ export function JobsHeaderTools({
         </span>
       ) : null}
 
-      {signedIn ? (hideBell ? <JobsHeaderAlertsPortal /> : <NotificationBell />) : null}
+      {signedIn ? hideBell ? <JobsHeaderAlertsPortal /> : <NotificationBell /> : null}
 
       <span
         className="jobs-topbar-menu relative inline-flex shrink-0"

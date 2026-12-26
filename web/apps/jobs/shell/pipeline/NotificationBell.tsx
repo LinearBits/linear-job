@@ -246,7 +246,12 @@ function JobsAlertsContent({
       <p role="status" className="sr-only">
         {status}
       </p>
-      <div className={cn('min-h-0 overflow-y-auto overscroll-contain', compact ? 'max-h-56' : 'max-h-96')}>
+      <div
+        className={cn(
+          'min-h-0 overflow-y-auto overscroll-contain',
+          compact ? 'max-h-56' : 'max-h-96',
+        )}
+      >
         {reminders && (
           <Link
             to={`${JOBS_PATHS.pipeline}?followups=1`}
@@ -506,7 +511,11 @@ export function NotificationBell() {
           aria-label="Jobs notifications"
           className="absolute right-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
         >
-          <JobsAlertsContent alerts={alerts} onClose={() => setOpen(false)} headingRef={headingRef} />
+          <JobsAlertsContent
+            alerts={alerts}
+            onClose={() => setOpen(false)}
+            headingRef={headingRef}
+          />
         </div>
       ) : null}
     </div>

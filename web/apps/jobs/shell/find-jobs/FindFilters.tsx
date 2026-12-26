@@ -168,17 +168,19 @@ export function FindFilters({
             </button>
           ))}
         </ButtonGroup>
-        <button
-          type="button"
-          tabIndex={0}
-          aria-controls={filtersId}
-          aria-expanded={showFilters}
-          onClick={() => setShowFilters((open) => !open)}
-          className="jobs-btn-soft ml-auto !h-10 sm:hidden"
-        >
-          <SlidersHorizontalIcon className="size-4" aria-hidden />
-          Filters{filterCount ? ` (${filterCount})` : ''}
-        </button>
+        <div className="ml-auto sm:hidden">
+          <button
+            type="button"
+            tabIndex={0}
+            aria-controls={filtersId}
+            aria-expanded={showFilters}
+            onClick={() => setShowFilters((open) => !open)}
+            className="jobs-btn-soft !h-10"
+          >
+            <SlidersHorizontalIcon className="size-4" aria-hidden />
+            Filters{filterCount ? ` (${filterCount})` : ''}
+          </button>
+        </div>
         <SearchField
           key={state.view}
           name="q"

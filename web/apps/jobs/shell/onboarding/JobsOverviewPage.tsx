@@ -128,15 +128,14 @@ export function JobsOverviewPage() {
               <div>
                 <p className="lb-eyebrow">
                   <BriefcaseBusinessIcon className="size-3.5" aria-hidden="true" />
-                  <span>Linear Jobs · Career OS</span>
+                  <span>Linear Jobs</span>
                 </p>
                 <h1 id="jobs-hero-title" className="lb-hero-title">
                   Find the right role.{' '}
                   <span className="lb-hero-accent">Track every application.</span>
                 </h1>
                 <p className="lb-hero-lede">
-                  See who is hiring, tailor résumés and cover letters to each job description,
-                  manage your pipeline, and coordinate interviews from one workspace.
+                  Find employers, tailor your résumé and keep track of follow-ups and interviews.
                 </p>
 
                 <div className="lb-hero-actions">
@@ -149,11 +148,11 @@ export function JobsOverviewPage() {
                         onNavigate={onNavigate}
                         className="lb-btn lb-btn--primary"
                       >
-                        <span>Open Jobs Cockpit</span>
+                        <span>Open Jobs</span>
                         <ArrowRightIcon className="size-4" aria-hidden="true" />
                       </LandingLink>
                       <LandingLink
-                        href={JOBS_PATHS.search}
+                        href={`${JOBS_PATHS.search}?view=roles`}
                         onNavigate={onNavigate}
                         className="lb-btn lb-btn--ghost"
                       >
@@ -181,7 +180,7 @@ export function JobsOverviewPage() {
                         onNavigate={onNavigate}
                         className="lb-btn lb-btn--ghost"
                       >
-                        Browse open roles
+                        Browse companies
                       </LandingLink>
                     </>
                   )}

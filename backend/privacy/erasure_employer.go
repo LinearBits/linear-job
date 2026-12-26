@@ -220,6 +220,16 @@ const scrubApplicationSubmissionsSQL = `with subs as (
               join jobs.employer_message_threads t on t.id = m.thread_id
              where t.submission_id in (select id from subs) and m.direction = 'candidate'))
   returning o.id
+), applicant_notes as (
+  delete from jobs.employer_applicant_notes
+   where submission_id in (select id from subs)
+  returning id
+), interviews as (
+  update jobs.employer_interviews
+     set notes = '', location = '', meeting_url = '', updated_at = now()
+   where submission_id in (select id from subs)
+     and (notes <> '' or location <> '' or meeting_url <> '')
+  returning id
 )
 update jobs.employer_application_submissions
    set resume_file = null, resume_filename = '', resume_content_type = '', resume_title = '',

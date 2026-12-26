@@ -41,7 +41,12 @@ func (m memFileReader) Download(context.Context, string) (io.ReadCloser, error) 
 	return io.NopCloser(bytes.NewReader(m.manifest)), nil
 }
 
-type stubAuth struct{ jobcontract.HubAuthenticator }
+type stubAuth struct {
+	jobcontract.HubAuthenticator
+	impersonating bool
+}
+
+func (s stubAuth) IsImpersonating(context.Context) bool { return s.impersonating }
 
 func TestWorkspaceMCPAdminAndRevisionLocking(t *testing.T) {
 	key := make([]byte, 32)
@@ -91,6 +96,14 @@ func TestWorkspaceMCPAdminAndRevisionLocking(t *testing.T) {
 	ctx := context.Background()
 	if _, err := ws.LoadTrackerForAdmin(ctx, nonAdmin); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for non-admin, got %v", err)
+	}
+	impWS := New(stubAuth{impersonating: true}, jobcontract.PrivateWorkspace{
+		Email: "owner@example.test",
+		Key:   base64.StdEncoding.EncodeToString(key),
+		Store: reader,
+	}, store)
+	if _, err := impWS.LoadTrackerForAdmin(ctx, admin); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("expected ErrNotFound while impersonating, got %v", err)
 	}
 
 	snap, err := ws.LoadTrackerForAdmin(ctx, admin)

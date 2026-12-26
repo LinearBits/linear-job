@@ -29,6 +29,12 @@ import (
 // to a dropped or duplicated one.
 const classifyTimeout = 5 * time.Second
 
+// maxInboundWebhookRecipients bounds fan-out per webhook delivery so a single
+// email cannot trigger unbounded DB writes, forwards, or LLM classification calls.
+const maxInboundWebhookRecipients = 10
+
+type classifyDeadlineKey struct{}
+
 // AIKeyStore exposes per-profile BYOK OpenAI key lookup (implemented by the
 // profile repository) without depending on jobs.
 type AIKeyStore interface {
@@ -248,14 +254,24 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	routeAddrs := append([]string{}, data.ReceivedFor...)
-	routeAddrs = append(routeAddrs, received.To...)
-	routeAddrs = append(routeAddrs, data.To...)
+	// Route exclusively on SMTP envelope recipients when provided; never merge
+	// attacker-controlled MIME To headers onto a real envelope delivery.
+	var routeAddrs []string
+	if len(data.ReceivedFor) > 0 {
+		routeAddrs = append(routeAddrs, data.ReceivedFor...)
+	} else {
+		routeAddrs = append(routeAddrs, received.To...)
+		routeAddrs = append(routeAddrs, data.To...)
+	}
 	var locals []string
 	if h.mail != nil {
 		for _, domain := range h.mail.InboundMailDomains() {
 			locals = append(locals, localPartsForDomain(routeAddrs, domain)...)
 		}
+	}
+	if len(locals) > maxInboundWebhookRecipients {
+		slog.Warn("mailinbound: capping excessive recipient fan-out", "count", len(locals), "cap", maxInboundWebhookRecipients)
+		locals = locals[:maxInboundWebhookRecipients]
 	}
 
 	if len(locals) == 0 {
@@ -271,11 +287,12 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "inbound mail not configured")
 		return
 	}
+	reqCtx := context.WithValue(r.Context(), classifyDeadlineKey{}, time.Now().Add(classifyTimeout))
 	for _, local := range locals {
-		profile, err := h.repo.LookupInboxProfile(r.Context(), local)
+		profile, err := h.repo.LookupInboxProfile(reqCtx, local)
 		deliver := h.deliverInbound
 		if err == nil && profile == nil {
-			profile, err = h.repo.HeldInboxProfile(r.Context(), local)
+			profile, err = h.repo.HeldInboxProfile(reqCtx, local)
 			deliver = h.holdInbound
 		}
 		if err != nil {
@@ -294,7 +311,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		if len(locals) > 1 {
 			providerID = baseProviderID + "#" + local
 		}
-		if code, msg, derr := deliver(r.Context(), profile, received, providerID, eventType); derr != nil {
+		if code, msg, derr := deliver(reqCtx, profile, received, providerID, eventType); derr != nil {
 			httputil.LogAndWriteErr(w, derr, code, msg)
 			return
 		}

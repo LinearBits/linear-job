@@ -26,6 +26,16 @@ func TestSenderVerdictIsStoredOnlyForAnAuthenticatedSender(t *testing.T) {
 	}
 
 	store = candidateThreadStore()
+	deliverForTest(t, store, interviewMail(`{"references":["<sent-1@resend.dev>"],"authentication":{"spf":"pass","dkim":"pass","dmarc":"fail"}}`))
+	if len(store.verified) != 0 {
+		t.Fatalf("an unaligned dkim pass with dmarc fail was recorded verified: %v", store.verified)
+	}
+	store = candidateThreadStore()
+	deliverForTest(t, store, interviewMail(`{"references":["<sent-1@resend.dev>"],"authentication":{"spf":"pass","dkim":"pass"}}`))
+	if len(store.verified) != 0 {
+		t.Fatalf("an unaligned dkim pass without dmarc was recorded verified: %v", store.verified)
+	}
+	store = candidateThreadStore()
 	deliverForTest(t, store, interviewMail(`{"references":["<sent-1@resend.dev>"],"headers":{"authentication-results":"mx.acme.test; dkim=pass; dmarc=pass"},"authentication":{"spf":"pass","dkim":"gray","dmarc":"gray"}}`))
 	if len(store.verified) != 0 {
 		t.Fatalf("an unauthenticated sender was recorded verified: %v", store.verified)

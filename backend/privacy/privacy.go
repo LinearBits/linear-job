@@ -8,6 +8,7 @@ package privacy
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
@@ -23,13 +24,33 @@ func init() {
 // delete finds nothing of theirs still pointing at a job.
 func Plan() jobcontract.PrivacyPlan {
 	return jobcontract.PrivacyPlan{
-		ErasureRules:        slices.Concat(seekerErasureRules, employerErasureRules),
-		ExportQueries:       slices.Clone(exportQueries),
-		ExportExempt:        exportExempt,
-		Retention:           retention,
-		Legacy:              legacyArchive,
-		RevokeConnectedApps: revokeConnectedApps,
+		ErasureRules:                     slices.Concat(seekerErasureRules, employerErasureRules),
+		ExportQueries:                    slices.Clone(exportQueries),
+		ExportExempt:                     exportExempt,
+		Retention:                        retention,
+		Legacy:                           legacyArchive,
+		RevokeConnectedApps:              revokeConnectedApps,
+		EraseUnclaimedInvitationsByEmail: eraseUnclaimedInvitationsByEmail,
 	}
+}
+
+func eraseUnclaimedInvitationsByEmail(ctx context.Context, tx pgx.Tx, email string) error {
+	normalized := strings.ToLower(strings.TrimSpace(email))
+	if normalized == "" {
+		return nil
+	}
+	var hasTable bool
+	if err := tx.QueryRow(ctx, `select to_regclass('jobs.employer_memberships') is not null`).Scan(&hasTable); err != nil {
+		return err
+	}
+	if !hasTable {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+delete from jobs.employer_memberships
+ where profile_id is null
+   and lower(invite_email) = $1`, normalized)
+	return err
 }
 
 var retention = []jobcontract.RetentionRule{

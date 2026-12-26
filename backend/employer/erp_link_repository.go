@@ -199,6 +199,21 @@ func (r *Repository) erpSyncSubmissionByID(ctx context.Context, submissionID str
 	return s, &link, nil
 }
 
+func (r *Repository) linkedApplicantStage(ctx context.Context, link ERPLink, submissionID string) (string, error) {
+	var stage string
+	err := r.db.Pool().QueryRow(ctx, `
+		select s.stage
+		from jobs.employer_application_submissions s
+		join jobs.employer_erp_links l on l.employer_org_id=s.organization_id
+		where s.id=$1::uuid and s.organization_id=$2::uuid
+		  and l.erp_tenant_id=$3::uuid and l.erp_company_id=$4`,
+		submissionID, link.OrganizationID, link.TenantID, link.CompanyID).Scan(&stage)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return stage, err
+}
+
 func (r *Repository) erpSyncPostingByID(ctx context.Context, organizationID, postingID string) (erpSyncPosting, error) {
 	p, err := scanERPSyncPosting(r.db.Pool().QueryRow(ctx, `
 		select `+erpSyncPostingColumns+`

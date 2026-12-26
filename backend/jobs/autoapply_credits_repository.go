@@ -304,7 +304,7 @@ func (r *Repository) NotifyAIApplyQueueHold(ctx context.Context, profileID, body
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs-ai-apply-claim:' || $1::text, 0))`, pid); err != nil {
 		return err
 	}

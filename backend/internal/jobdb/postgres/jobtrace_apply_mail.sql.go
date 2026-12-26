@@ -336,7 +336,7 @@ func (q *Queries) InsertJobtraceEmailThread(ctx context.Context, arg InsertJobtr
 const listJobtraceEmailMessages = `-- name: ListJobtraceEmailMessages :many
 select
   id, thread_id::text, profile_id, direction, provider_id, from_address, to_addresses,
-  subject, body_text, body_html, raw_payload, label, read_at, received_at
+  subject, body_text, body_html, raw_payload, label, read_at, received_at, sender_verified
 from jobs.jobtrace_email_messages
 where thread_id = $1::uuid and profile_id = $2::uuid
 order by received_at asc, id asc
@@ -348,20 +348,21 @@ type ListJobtraceEmailMessagesParams struct {
 }
 
 type ListJobtraceEmailMessagesRow struct {
-	ID          int64              `json:"id"`
-	ThreadID    string             `json:"thread_id"`
-	ProfileID   pgtype.UUID        `json:"profile_id"`
-	Direction   string             `json:"direction"`
-	ProviderID  string             `json:"provider_id"`
-	FromAddress string             `json:"from_address"`
-	ToAddresses []string           `json:"to_addresses"`
-	Subject     string             `json:"subject"`
-	BodyText    string             `json:"body_text"`
-	BodyHtml    string             `json:"body_html"`
-	RawPayload  []byte             `json:"raw_payload"`
-	Label       string             `json:"label"`
-	ReadAt      pgtype.Timestamptz `json:"read_at"`
-	ReceivedAt  pgtype.Timestamptz `json:"received_at"`
+	ID             int64              `json:"id"`
+	ThreadID       string             `json:"thread_id"`
+	ProfileID      pgtype.UUID        `json:"profile_id"`
+	Direction      string             `json:"direction"`
+	ProviderID     string             `json:"provider_id"`
+	FromAddress    string             `json:"from_address"`
+	ToAddresses    []string           `json:"to_addresses"`
+	Subject        string             `json:"subject"`
+	BodyText       string             `json:"body_text"`
+	BodyHtml       string             `json:"body_html"`
+	RawPayload     []byte             `json:"raw_payload"`
+	Label          string             `json:"label"`
+	ReadAt         pgtype.Timestamptz `json:"read_at"`
+	ReceivedAt     pgtype.Timestamptz `json:"received_at"`
+	SenderVerified bool               `json:"sender_verified"`
 }
 
 func (q *Queries) ListJobtraceEmailMessages(ctx context.Context, arg ListJobtraceEmailMessagesParams) ([]ListJobtraceEmailMessagesRow, error) {
@@ -388,6 +389,7 @@ func (q *Queries) ListJobtraceEmailMessages(ctx context.Context, arg ListJobtrac
 			&i.Label,
 			&i.ReadAt,
 			&i.ReceivedAt,
+			&i.SenderVerified,
 		); err != nil {
 			return nil, err
 		}

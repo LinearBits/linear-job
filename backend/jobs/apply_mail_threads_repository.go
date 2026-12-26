@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
@@ -230,9 +229,7 @@ func (r *Repository) ListEmailMessages(ctx context.Context, threadID, profileID 
 			Label:       row.Label,
 			ReadAt:      pgReadAt(row.ReadAt),
 			ReceivedAt:  database.PgTimestamptzTime(row.ReceivedAt),
-			// The verdict the webhook stored in sender_verified, read from the
-			// same provider payload.
-			SenderVerified: row.Direction == "inbound" && applymail.SenderVerified(row.RawPayload),
+			SenderVerified: row.SenderVerified,
 			DeliveryStatus: rawPayloadDeliveryStatus(row.RawPayload),
 			DeliveryError:  rawPayloadDeliveryError(row.RawPayload),
 		}

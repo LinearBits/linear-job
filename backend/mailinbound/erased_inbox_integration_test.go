@@ -174,7 +174,7 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 				receivedID := uuid.NewString()
 				h.fetchReceived = func(context.Context, string) (*sharedmail.ReceivedEmail, error) {
 					return &sharedmail.ReceivedEmail{ID: receivedID, From: "recruiter@acme.test", To: []string{to}, Subject: subject, Text: "Are you still interested?",
-						RawJSON: json.RawMessage(`{"authentication":{"dkim":"pass"}}`)}, nil
+						RawJSON: json.RawMessage(`{"authentication":{"dmarc":"pass"}}`)}, nil
 				}
 				postSignedInbound(t, h, key, receivedID, []string{to})
 			}

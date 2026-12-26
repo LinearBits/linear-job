@@ -167,7 +167,7 @@ func TestInvitationWithoutMailSaysSoAndExistingAccountsAccept(t *testing.T) {
 	mailer.available = true
 	rec, pending := do(http.MethodPost, "/members", `{"email":"`+integrationCandidateID+`@example.test","role":"admin"}`)
 	if rec.Code != http.StatusCreated || pending.Member.Status != "invited" ||
-		pending.Member.ProfileID != integrationCandidateID || pending.EmailStatus != InviteEmailSent {
+		pending.Member.ProfileID != "" || pending.Member.DisplayName != "" || pending.EmailStatus != InviteEmailSent {
 		t.Fatalf("add an existing account = %d %s", rec.Code, rec.Body.String())
 	}
 	if len(mailer.sent) != 1 || !strings.Contains(mailer.sent[0].data.Title, "invited you to Integration Robotics") ||
@@ -176,6 +176,10 @@ func TestInvitationWithoutMailSaysSoAndExistingAccountsAccept(t *testing.T) {
 	}
 	inviteeRepo := NewRepository(database.NewDB(pool))
 	inviteeRepo.SetProfileLookup(employerDBProfileLookup{db: inviteeRepo.db})
+	invitations, err := inviteeRepo.ListInvitations(context.Background(), integrationCandidateID)
+	if err != nil || len(invitations) != 1 || invitations[0].ID != pending.Member.ID {
+		t.Fatalf("pending invitations for the invitee = %+v, %v", invitations, err)
+	}
 	invitee := &Handler{
 		repo: inviteeRepo,
 		auth: candidateReplyAuth{profile: &profile.Profile{ID: integrationCandidateID}},

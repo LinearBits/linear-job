@@ -1481,6 +1481,9 @@ sessions a day. Roles in the interview stage link straight to a session for that
 
 ### Apply inbox
 
+**Sender verification.** The webhook records a verified inbound sender when the provider reports
+DMARC pass. Inbox search and the open thread use the same stored `sender_verified` value.
+
 **Labels.** Inbound mail (`backend/jobs/mail_actions*.go`) gets one of 11 labels
 (`jobs.MailLabels`): rejection, offer, assessment invite, incomplete application, interview, EEO
 form, application confirmation, auto-reply, newsletter, recruiter or other. The AI classifier decides

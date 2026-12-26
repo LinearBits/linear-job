@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httproute"
@@ -358,10 +359,102 @@ type sharedListing struct {
 	URL, Title, Location string
 }
 
+const (
+	openingShareQuorum         = 2
+	openingShareQuorumWindow   = 24 * time.Hour
+	maxSharedCompaniesPerHour  = 20
+	openingShareWindowDuration = time.Hour
+	maxOpeningShareEntries     = 4096
+	maxOpeningShareProfiles    = 2048
+)
+
+type openingShareRecord struct {
+	profiles map[string]time.Time
+}
+
+type openingShareRate struct {
+	windowStart time.Time
+	slugs       map[string]struct{}
+}
+
+// openingShareGate limits how many companies one profile may submit per hour
+// and requires openingShareQuorum distinct profiles to observe an opening URL
+// before publishing companion-shared listings globally.
+type openingShareGate struct {
+	mu       sync.Mutex
+	observed map[string]openingShareRecord
+	rates    map[string]openingShareRate
+}
+
+func (g *openingShareGate) allow(profileID, slug string, openings []careersite.Opening, now time.Time) []careersite.Opening {
+	if g == nil || strings.TrimSpace(profileID) == "" || len(openings) == 0 {
+		return nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.observed == nil {
+		g.observed = map[string]openingShareRecord{}
+	}
+	if g.rates == nil {
+		g.rates = map[string]openingShareRate{}
+	}
+	if len(g.rates) > maxOpeningShareProfiles {
+		for k, v := range g.rates {
+			if now.Sub(v.windowStart) >= openingShareWindowDuration {
+				delete(g.rates, k)
+			}
+		}
+	}
+	rate := g.rates[profileID]
+	if rate.slugs == nil || now.Sub(rate.windowStart) >= openingShareWindowDuration {
+		rate = openingShareRate{windowStart: now, slugs: map[string]struct{}{}}
+	}
+	if _, seen := rate.slugs[slug]; !seen {
+		if len(rate.slugs) >= maxSharedCompaniesPerHour {
+			return nil
+		}
+		rate.slugs[slug] = struct{}{}
+	}
+	g.rates[profileID] = rate
+
+	if len(g.observed) > maxOpeningShareEntries {
+		for k, rec := range g.observed {
+			for p, seenAt := range rec.profiles {
+				if now.Sub(seenAt) >= openingShareQuorumWindow {
+					delete(rec.profiles, p)
+				}
+			}
+			if len(rec.profiles) == 0 {
+				delete(g.observed, k)
+			}
+		}
+	}
+	var approved []careersite.Opening
+	for _, o := range openings {
+		key := slug + "\x00" + o.URL
+		rec := g.observed[key]
+		if rec.profiles == nil {
+			rec.profiles = map[string]time.Time{}
+		}
+		for p, seenAt := range rec.profiles {
+			if now.Sub(seenAt) >= openingShareQuorumWindow {
+				delete(rec.profiles, p)
+			}
+		}
+		rec.profiles[profileID] = now
+		g.observed[key] = rec
+		if len(rec.profiles) >= openingShareQuorum {
+			approved = append(approved, o)
+		}
+	}
+	return approved
+}
+
 // shareListings adds what a member's Companion saw on employers' own careers
 // pages. For a board the server can read, the visit only brings its count up
-// to date. Nothing records who saw it.
-func (h *Handler) shareListings(listings []sharedListing) {
+// to date. Companion-only listings require quorum across distinct profiles and
+// per-profile hourly caps before publishing globally.
+func (h *Handler) shareListings(profileID string, listings []sharedListing) {
 	store, ok := h.repo.(companyOpeningsStore)
 	if !ok {
 		return
@@ -383,11 +476,18 @@ func (h *Handler) shareListings(listings []sharedListing) {
 			seen[company.Slug] = append(seen[company.Slug], opening)
 		}
 	}
-	if len(seen) == 0 && len(stale) == 0 {
+	now := time.Now().UTC()
+	approved := map[string][]careersite.Opening{}
+	for slug, openings := range seen {
+		if ready := h.shareGate.allow(profileID, slug, openings, now); len(ready) > 0 {
+			approved[slug] = ready
+		}
+	}
+	if len(approved) == 0 && len(stale) == 0 {
 		return
 	}
 	h.spawnBackgroundTask(openingsReadTimeout+10*time.Second, nil, "share listings panic", nil, func(ctx context.Context) {
-		for slug, openings := range seen {
+		for slug, openings := range approved {
 			if err := store.ShareCompanyOpenings(ctx, slug, openings); err != nil {
 				slog.ErrorContext(ctx, "share company openings", "company", slug, "error", err)
 			}

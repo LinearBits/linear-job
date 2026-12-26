@@ -93,6 +93,20 @@ func (a Access) CanWorkWithApplicants() bool {
 	return validRoles[a.Role]
 }
 
+// sanitizeInvitedMembership hides the invitee's linked account identity until
+// they accept the invitation, preventing email-to-profile enumeration.
+func sanitizeInvitedMembership(m Membership) Membership {
+	if m.Status == "invited" {
+		m.ProfileID = ""
+		m.DisplayName = ""
+	}
+	return m
+}
+
+func canInviteByProfileID(profileID string, access Access) bool {
+	return profileID == "" || access.Verified()
+}
+
 type OrganizationPatch struct {
 	Name       *string `json:"name"`
 	WebsiteURL *string `json:"websiteUrl"`

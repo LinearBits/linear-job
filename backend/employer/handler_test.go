@@ -473,3 +473,46 @@ func TestDecodeOptionalJSONHandlesChunkedAndEmptyBodies(t *testing.T) {
 		t.Fatal("expected empty chunked body to succeed cleanly")
 	}
 }
+
+func TestSanitizeInvitedMembershipHidesAccountIdentity(t *testing.T) {
+	invited := sanitizeInvitedMembership(Membership{
+		ID:          "m1",
+		ProfileID:   "11111111-1111-4111-8111-111111111111",
+		InviteEmail: "target@example.com",
+		DisplayName: "Secret Person",
+		Status:      "invited",
+	})
+	if invited.ProfileID != "" || invited.DisplayName != "" {
+		t.Fatalf("invited membership leaked identity: %+v", invited)
+	}
+	if invited.InviteEmail != "target@example.com" {
+		t.Fatalf("invited email should be preserved, got %q", invited.InviteEmail)
+	}
+	active := sanitizeInvitedMembership(Membership{
+		ID:          "m2",
+		ProfileID:   "22222222-2222-4222-8222-222222222222",
+		DisplayName: "Active Teammate",
+		Status:      "active",
+	})
+	if active.ProfileID == "" || active.DisplayName != "Active Teammate" {
+		t.Fatalf("active membership lost identity: %+v", active)
+	}
+}
+
+func TestCanInviteByProfileIDRequiresVerifiedOrg(t *testing.T) {
+	pending := Access{VerificationStatus: "pending"}
+	verified := Access{VerificationStatus: "verified"}
+	manual := Access{VerificationStatus: "manual_verified"}
+	if canInviteByProfileID("22222222-2222-4222-8222-222222222222", pending) {
+		t.Fatal("unverified org must not invite by profile ID")
+	}
+	if !canInviteByProfileID("", pending) {
+		t.Fatal("unverified org must still be able to invite by email")
+	}
+	if !canInviteByProfileID("22222222-2222-4222-8222-222222222222", verified) {
+		t.Fatal("verified org must be able to invite by profile ID")
+	}
+	if !canInviteByProfileID("22222222-2222-4222-8222-222222222222", manual) {
+		t.Fatal("manual_verified org must be able to invite by profile ID")
+	}
+}

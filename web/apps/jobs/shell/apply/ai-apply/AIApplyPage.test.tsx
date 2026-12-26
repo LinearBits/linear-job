@@ -491,10 +491,15 @@ describe('AIApplyPage', () => {
         reason: 'The page timed out.',
       }),
     );
-    renderRouted('/jobs/apply/ai?run=old-failure&view=activity');
+    renderRouted('/jobs/apply/ai?run=old-failure');
     await waitFor(() => expect(api.getAIApplyRun).toHaveBeenCalled());
     expect((await screen.findAllByText(/Older role/)).length).toBeGreaterThan(0);
     expect(api.getAIApplyRun).toHaveBeenCalledWith('old-failure', expect.any(AbortSignal));
+    await waitFor(() =>
+      expect(screen.getByTestId('location').textContent).toBe(
+        '/jobs/apply/ai?run=old-failure&view=activity',
+      ),
+    );
   });
 
   it('re-selects a pinned run when its link is followed again after another pick', async () => {

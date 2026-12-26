@@ -260,6 +260,14 @@ function AIApplyWorkspace() {
     [activityRuns, selectedRunId],
   );
 
+  useEffect(() => {
+    if (ownRewrite || tab !== 'apply' || stage !== 'inspector') return;
+    if (selectedActivityRun?.id === runParam && !activeRuns.includes(selectedActivityRun)) {
+      setTab('activity');
+      setMobileInspectorOpen(true);
+    }
+  }, [activeRuns, ownRewrite, runParam, selectedActivityRun, stage, tab]);
+
   const simulatorCandidates = useMemo(() => simulatorCandidatesFrom(activityRuns), [activityRuns]);
 
   const shownRunId = (tab === 'activity' ? selectedActivityRun : selectedQueueRun)?.id;
@@ -358,7 +366,6 @@ function AIApplyWorkspace() {
     );
   }
 
-  const mobileSheetRun = tab === 'activity' ? selectedActivityRun : null;
   const queuedCount = overview.counts.queued ?? 0;
 
   return (
@@ -561,7 +568,7 @@ function AIApplyWorkspace() {
         activeRuns={activeRuns}
         busy={busy}
         now={now}
-        mobileSheetRun={mobileSheetRun}
+        mobileSheetRun={dockRun}
         mobileInspectorOpen={mobileInspectorOpen}
         isDesktop={isDesktop}
         preflightOpen={preflightOpen}

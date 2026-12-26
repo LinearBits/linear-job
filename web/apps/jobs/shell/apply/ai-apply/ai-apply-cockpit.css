@@ -80,12 +80,6 @@
   }
 }
 
-@media (pointer: coarse) {
-  .jobs-app .ai-rail__foot {
-    display: none;
-  }
-}
-
 .jobs-app .ai-rail__group {
   display: flex;
   align-items: center;
@@ -193,6 +187,12 @@
   background: var(--surface);
   font-size: 0.6875rem;
   color: var(--text-3);
+}
+
+@media (max-width: 1023px), (pointer: coarse) {
+  .jobs-app .ai-rail__foot {
+    display: none;
+  }
 }
 
 /* ── Center Stage ── */

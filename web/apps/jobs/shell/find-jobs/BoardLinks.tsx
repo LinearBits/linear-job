@@ -23,9 +23,9 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
   return (
     <section
       aria-label="Search job boards"
-      className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 whitespace-nowrap text-xs text-ink3"
+      className="flex min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-[12px] text-ink3 sm:flex-wrap"
     >
-      <span>{role ? `Search “${role}” on` : 'Search on'}</span>
+      <span className="shrink-0">Search on</span>
       <ul className="contents" aria-label="Job boards">
         {JOB_BOARDS.map((board) => (
           <li key={board.id} className="contents">
@@ -33,7 +33,7 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
               href={board.url(role, place)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full border border-edge px-2 py-0.5 font-medium text-ink2 hover:border-accent hover:text-accent"
+              className="inline-flex min-h-7 items-center gap-1 rounded-md border border-edge px-2 font-medium text-ink2 hover:border-accent hover:text-[var(--accent-text)] max-sm:min-h-11"
             >
               {board.name}
               <ExternalLinkIcon className="size-3 text-ink3" aria-hidden />
@@ -47,7 +47,7 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
             type="button"
             tabIndex={0}
             onClick={() => void openMySites()}
-            className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+            className="inline-flex items-center gap-1 font-medium text-[var(--accent-text)] hover:underline"
           >
             <PanelRightOpenIcon className="size-3.5" aria-hidden />
             All my job sites
@@ -62,7 +62,7 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
       ) : (
         <Link
           to={APPLY_CARDS.extension.to}
-          className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+          className="inline-flex items-center gap-1 font-medium text-[var(--accent-text)] hover:underline"
         >
           <PlugIcon className="size-3.5" aria-hidden />
           {companion.installed ? 'Connect Job Companion' : 'Add Job Companion to Chrome'}

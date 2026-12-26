@@ -186,7 +186,7 @@ describe('Companies & Jobs: companies', () => {
     });
     open();
     await settle();
-    expect(screen.getByText(/^52 open roles at the 2 companies counted so far/)).toBeTruthy();
+    expect(screen.getByText(/^52 open roles across 2 companies with recent counts/)).toBeTruthy();
   });
 
   it('reads nothing for a visitor and still lists every company', async () => {
@@ -229,7 +229,7 @@ describe('Companies & Jobs: companies', () => {
     await waitFor(() => expect(names()[0]).toBe('Beacon Consulting'));
     expect(names()).toHaveLength(4);
     // Neither the totals nor the automatic counts include it.
-    expect(screen.getByText(/^12 open roles at the 1 companies counted so far/)).toBeTruthy();
+    expect(screen.getByText(/^12 open roles across 1 company with recent counts/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe(
       '/jobs/settings/matching',
     );

@@ -952,7 +952,7 @@ tentative applications as active.
 ### Companies & Jobs and Salaries & offers
 
 **Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
-adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. The address holds the whole view
+adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
 (`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
 or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
 `?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting

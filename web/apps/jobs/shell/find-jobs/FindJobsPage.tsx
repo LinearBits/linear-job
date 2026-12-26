@@ -180,21 +180,19 @@ function FindJobs() {
 
   const filtered = Boolean(
     state.q ||
-    state.place ||
+    (state.view === 'roles' ? state.place : state.providers.length || state.hiring) ||
     state.type ||
-    state.providers.length ||
     state.watching ||
-    state.hiring ||
     state.remote,
   );
 
   return (
     <JobsScrollFrame width="wide">
-      <div className="flex w-full flex-col gap-3">
+      <div className="flex w-full min-w-0 flex-col gap-3">
         <WorkspacePageHeader
           variant="inline"
           title="Companies & Jobs"
-          subtitle={`${dataset ? `${dataset.count.toLocaleString()} companies` : 'Companies'}, what they have open, and every job board in one search.`}
+
           actions={
             <button
               tabIndex={0}
@@ -214,7 +212,10 @@ function FindJobs() {
           watching={watchlist.pins.length}
           hasCounts={loaded.size > 0}
         />
-        <BoardLinks role={state.q.trim()} place={state.place.trim()} />
+        <BoardLinks
+          role={state.q.trim()}
+          place={state.view === 'roles' ? state.place.trim() : ''}
+        />
         <WatchlistNotice watchlist={watchlist} />
         {excluded.size ? (
           <p className="text-xs text-ink2">
@@ -230,7 +231,7 @@ function FindJobs() {
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <section
             aria-label={state.view === 'roles' ? 'Open roles' : 'Company directory'}
-            className="min-w-0 overflow-hidden rounded-xl border border-edge bg-panel"
+            className="min-w-0 overflow-hidden rounded-lg border border-edge bg-panel"
           >
             {error ? (
               <p role="alert" className="p-4 text-sm text-bad">
@@ -247,7 +248,7 @@ function FindJobs() {
               counts.canRead ? (
                 <>
                   <ListBar filtered={filtered} onClear={clear}>
-                    Titles from companies counted in the last two weeks, newest first
+                    Open roles from the last two weeks
                   </ListBar>
                   <RolesList
                     key={searchKey}
@@ -324,7 +325,7 @@ function FindJobs() {
           {wide ? (
             <aside
               aria-label={selected ? selected.n : 'Overview'}
-              className="sticky top-3 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto rounded-xl border border-edge bg-panel"
+              className="sticky top-3 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto rounded-lg border border-edge bg-panel"
             >
               {panel ??
                 (listed ? (
@@ -389,7 +390,7 @@ function ListBar({
   children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-edge px-3 py-2 text-xs text-ink3">
+    <div className="flex items-center justify-between gap-2 border-b border-edge px-3 py-2.5 text-[12px] font-medium text-ink2">
       <span role="status">{children}</span>
       {filtered ? (
         <button tabIndex={0} type="button" onClick={onClear} className="jobs-card__link">

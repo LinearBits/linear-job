@@ -214,7 +214,7 @@ export function useJobSearchActions({
       enabled: aiApplyEnabledForUser,
       queryFn: async () => {
         const items = await getAIApplyOpenApplications();
-        return new Set(items.map((item) => item.applicationId));
+        return new Map(items.map((item) => [item.applicationId, item]));
       },
       staleTime: 0,
       retry: false,
@@ -228,7 +228,7 @@ export function useJobSearchActions({
       return;
     }
     if (openRunsQuery.data) {
-      setAiQueuedAppIds(openRunsQuery.data);
+      setAiQueuedAppIds(new Set(openRunsQuery.data.keys()));
     }
   }, [aiApplyEnabledForUser, openRunsQuery.data, openRunsQuery.dataUpdatedAt]);
 

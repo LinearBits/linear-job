@@ -1,3 +1,5 @@
+import { AIApplyRunLink } from './AIApplyRunLink';
+import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   ArrowDownIcon,
@@ -175,7 +177,7 @@ export function PipelineTable({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
-  aiQueuedAppIds,
+  aiOpenRuns,
   aiApplyingAppId,
   emptyMessage,
 }: {
@@ -197,7 +199,7 @@ export function PipelineTable({
   aiApplyProLocked?: boolean;
   /** Hides a row until later (this device only); absent for read-only viewers. */
   onSnooze?: ((app: Application, days: number) => void) | undefined;
-  aiQueuedAppIds?: ReadonlySet<string>;
+  aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication>;
   aiApplyingAppId?: string | null;
   /** The one row shown when there are no applications to list. */
   emptyMessage?: { title: string; description: ReactNode } | undefined;
@@ -327,7 +329,7 @@ export function PipelineTable({
               const stale = !interview && isStaleApplication(app);
               const followUp = !interview && needsFollowUp(app);
               const checked = selectedIds.has(app.id);
-              const aiQueued = Boolean(aiQueuedAppIds?.has(app.id));
+              const aiOpenRun = aiOpenRuns?.get(app.id);
               const aiApplying = aiApplyingAppId === app.id;
               return (
                 <tr
@@ -462,12 +464,9 @@ export function PipelineTable({
                         summary={mail?.get(app.id)}
                         roleLabel={`${title} at ${company}`}
                       />
-                      {app.status === 'saved' && (onAIApply || aiQueued) ? (
-                        aiQueued ? (
-                          <span className="jobs-tag">
-                            <span aria-hidden className="jobs-dot jobs-dot--accent" />
-                            AI queued
-                          </span>
+                      {app.status === 'saved' && (onAIApply || aiOpenRun) ? (
+                        aiOpenRun ? (
+                          <AIApplyRunLink run={aiOpenRun} />
                         ) : (
                           <button
                             tabIndex={aiApplying ? -1 : 0}

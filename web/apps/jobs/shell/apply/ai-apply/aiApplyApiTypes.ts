@@ -288,6 +288,7 @@ export interface EmailApplyReviewPage {
 export interface AIApplyOpenApplication {
   applicationId: string;
   runId: string;
+  status?: AIApplyRunStatus;
 }
 
 export interface AIApplySkip {

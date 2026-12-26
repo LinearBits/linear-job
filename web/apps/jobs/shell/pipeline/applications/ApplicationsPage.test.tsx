@@ -7,6 +7,7 @@ import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
+import type { ApplicationEventsMessage } from './applicationEvents';
 
 const auth = vi.hoisted(() => ({
   loading: false,
@@ -27,6 +28,7 @@ const api = vi.hoisted(() => ({
   push: vi.fn(),
   queueAIApply: vi.fn(),
   getAIApplyOpenApplications: vi.fn(async (): Promise<AIApplyOpenApplication[]> => []),
+  subscribeApplications: vi.fn((_listener: (event: ApplicationEventsMessage) => void) => () => {}),
   listInterviewEvents: vi.fn(async (): Promise<InterviewEvent[]> => []),
   listMailThreads: vi.fn(async () => ({ threads: [], total: 0, unread: 0 })),
   listApplicationMail: vi.fn(async () => []),
@@ -39,6 +41,10 @@ vi.mock('@/platform/session/authContext', () => ({
   useAuthOptional: () => auth,
 }));
 vi.mock('@/shell/auth/AuthButton', () => ({ AuthButton: () => null }));
+vi.mock('./applicationEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./applicationEvents')>()),
+  subscribeApplicationEvents: api.subscribeApplications,
+}));
 vi.mock('@/hooks/useEntitlements', () => ({ useEntitlements: () => ({ can: () => true }) }));
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', () => ({
   queueAIApply: api.queueAIApply,
@@ -485,6 +491,37 @@ describe('ApplicationsPage', () => {
       ),
     );
     expect(api.updateApplication.mock.calls.length).toBe(calls);
+  });
+
+  it('shows live AI Apply handoffs and clears the label after failure without a stage change', async () => {
+    serve([app('a', 'saved')]);
+    const run = { applicationId: 'a', runId: 'run-1' };
+    api.getAIApplyOpenApplications.mockResolvedValue([{ ...run, status: 'queued' }]);
+    renderPage();
+    await screen.findByText('AI queued');
+    const change = {
+      applicationId: 'a',
+      status: 'saved',
+      source: 'ai-apply',
+      updatedAt: '2026-11-02T00:00:00Z',
+    };
+    const updateRun = () =>
+      act(() => {
+        for (const [listener] of api.subscribeApplications.mock.calls) {
+          listener({ kind: 'change', change });
+        }
+      });
+    api.getAIApplyOpenApplications.mockResolvedValue([{ ...run, status: 'running' }]);
+    updateRun();
+    await screen.findByRole('link', { name: 'AI running' });
+    api.getAIApplyOpenApplications.mockResolvedValue([{ ...run, status: 'needs_user' }]);
+    updateRun();
+    const handoff = await screen.findByRole('link', { name: 'AI needs you' });
+    expect(handoff.getAttribute('href')).toBe('/jobs/apply/ai?run=run-1');
+    api.getAIApplyOpenApplications.mockResolvedValue([]);
+    updateRun();
+    await screen.findByRole('button', { name: 'AI Apply to Role a' });
+    expect(screen.queryByText('AI needs you')).toBeNull();
   });
 
   it('offers no Undo when the move canceled a queued AI Apply run, and says so', async () => {

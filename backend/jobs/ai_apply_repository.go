@@ -188,6 +188,7 @@ type AIApplyRunInput struct {
 type AIApplyOpenApplication struct {
 	ApplicationID string `json:"applicationId"`
 	RunID         string `json:"runId"`
+	Status        string `json:"status"`
 }
 
 type AIApplyRunSearch struct {

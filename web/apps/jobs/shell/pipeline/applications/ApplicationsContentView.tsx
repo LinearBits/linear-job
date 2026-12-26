@@ -1,3 +1,4 @@
+import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { Link } from 'react-router-dom';
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -41,7 +42,7 @@ export function ApplicationsContentView({
   tableSort,
   selectedId,
   selectedIds,
-  aiQueuedAppIds,
+  aiOpenRuns,
   aiApplyingAppId,
   listRef,
   currentPage,
@@ -84,7 +85,7 @@ export function ApplicationsContentView({
   tableSort: TableSort;
   selectedId: string | null;
   selectedIds: ReadonlySet<string>;
-  aiQueuedAppIds: ReadonlySet<string>;
+  aiOpenRuns: ReadonlyMap<string, AIApplyOpenApplication>;
   aiApplyingAppId: string | null;
   listRef: React.RefObject<HTMLDivElement | null>;
   currentPage: number;
@@ -193,7 +194,7 @@ export function ApplicationsContentView({
               onAIApply={signedIn && canWrite ? onAIApply : undefined}
               aiApplyProLocked={!canAutoApply}
               onSnooze={canWrite ? onSnooze : undefined}
-              aiQueuedAppIds={aiQueuedAppIds}
+              aiOpenRuns={aiOpenRuns}
               aiApplyingAppId={aiApplyingAppId}
               emptyMessage={{
                 title: noMatch.title,
@@ -221,7 +222,7 @@ export function ApplicationsContentView({
               onAIApply={signedIn && canWrite ? onAIApply : undefined}
               aiApplyProLocked={!canAutoApply}
               onSnooze={canWrite ? onSnooze : undefined}
-              aiQueuedAppIds={aiQueuedAppIds}
+              aiOpenRuns={aiOpenRuns}
               aiApplyingAppId={aiApplyingAppId}
             />
           )}

@@ -46,7 +46,9 @@ vi.mock('@jobs/shell/studio/JobsTopBar', () => ({
   ),
 }));
 vi.mock('@jobs/shell/studio/JobsHeaderTools', () => ({
-  JobsHeaderTools: () => <div data-testid="jobs-header-tools" />,
+  JobsHeaderTools: ({ hideBell }: { hideBell?: boolean }) => (
+    <div data-testid="jobs-header-tools" data-hide-bell={String(Boolean(hideBell))} />
+  ),
 }));
 vi.mock('@jobs/shell/nav/JobsAreaTabs', () => ({
   JobsAreaTabs: () => <div data-testid="jobs-area-tabs" />,
@@ -132,6 +134,10 @@ describe('JobsLayout', () => {
     render(tree());
     expect(screen.queryByTestId('jobs-topbar')).toBeNull();
     expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
+    expect(screen.getByTestId('jobs-header-tools').getAttribute('data-hide-bell')).toBe('true');
+    expect(
+      screen.getByTestId('jobs-header-tools').closest('[data-tour="jobs.nav"]'),
+    ).toBeTruthy();
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
 

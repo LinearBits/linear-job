@@ -22,7 +22,10 @@ import {
   companionStatus,
 } from '@jobs/shell/layout/CompanionHeaderPill';
 import { JOBS_PALETTE_KEY_LABEL } from '@jobs/shell/layout/JobsQuickPalette';
-import { NotificationBell } from '@jobs/shell/pipeline/NotificationBell';
+import {
+  JobsHeaderAlertsPortal,
+  NotificationBell,
+} from '@jobs/shell/pipeline/NotificationBell';
 import { WorkspaceLink } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
 import { useActiveRole } from '@jobs/shell/roles/activeRole';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
@@ -34,7 +37,13 @@ import { useJobsStudio, useStudioDockInline } from './JobsStudioContext';
  * density and keyboard shortcuts). A dot on ⚙ says something in it wants
  * attention (the Companion needs you, an inspector is waiting).
  */
-export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
+export function JobsHeaderTools({
+  signedIn,
+  hideBell = false,
+}: {
+  signedIn: boolean;
+  hideBell?: boolean;
+}) {
   const {
     prefs,
     toggleRightOpen,
@@ -67,7 +76,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         </span>
       ) : null}
 
-      {signedIn ? <NotificationBell /> : null}
+      {signedIn ? (hideBell ? <JobsHeaderAlertsPortal /> : <NotificationBell />) : null}
 
       <span
         className="jobs-topbar-menu relative inline-flex shrink-0"

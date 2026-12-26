@@ -1,7 +1,7 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { pageTitle, useDocumentTitle, useJobSearchPrefsSync } from '@/shell/jobsHostSeam';
+import { pageTitle, TOUR_ANCHORS, tourAnchor, useDocumentTitle, useJobSearchPrefsSync } from '@/shell/jobsHostSeam';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
@@ -127,8 +127,9 @@ function JobsLayoutContent() {
               data-jobs-ui-density={prefs.density}
               data-hue={hue}
               className="jobs-app flex min-w-0 items-center gap-1"
+              {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}
             >
-              <JobsHeaderTools signedIn={signedIn} />
+              <JobsHeaderTools signedIn={signedIn} hideBell />
             </div>
           </AppHeaderActions>
         ) : (

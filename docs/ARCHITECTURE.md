@@ -1303,7 +1303,9 @@ keyboard-scrollable area; selected IDs stay in the parent state while rows enter
 Queue responses keep existing open runs outside the live window out of the picker, clear selections
 for jobs the server says are already applied or missing, and retain selections after retryable
 skips. When active runs exceed the live window, the picker reads a profile-scoped list of active
-application/run IDs, without loading their step histories, before offering saved roles. It refreshes
+application/run IDs and statuses, without loading their step histories, before offering saved roles.
+Pipeline refreshes this list on live AI Apply changes. The table and board link queued, running
+and needs-you labels to their exact runs, even when the application stays in Saved. The picker refreshes
 that list while open, pauses the check in hidden tabs, resumes it on visibility, and pauses new
 selections if the check fails. Failed reads remain errors, and a failed saved-job refresh keeps the
 prior list visible but disables sending and pagination until a retry succeeds. Failed queue requests
@@ -1546,7 +1548,9 @@ read. Run alerts carry an `ai-apply-run:` reference and open the exact run, even
 current activity page. The bell and inbox hide the reference. Queue problems link to setup or
 the saved application. The runner reports unavailable roles, duplicate checks, preparation errors,
 and temporary site blocks. A claim blocked before it starts reports each reason once per day while
-work is queued. The open bell refreshes on live AI Apply updates.
+work is queued. A successful browser claim clears the account's setup warning. The badge
+recounts on AI Apply changes, including retries that clear an alert without adding a new one.
+The open bell refreshes on live AI Apply updates.
 
 **I finished it** replaces the run's handoff with an unread **Applied** update in the same
 transaction as the application and run. Its link opens that run in Activity. Older manual

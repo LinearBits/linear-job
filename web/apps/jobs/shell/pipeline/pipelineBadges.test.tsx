@@ -10,6 +10,9 @@ const state = vi.hoisted(() => ({ signedIn: true, hidden: false, userId: 'accoun
 const api = vi.hoisted(() => ({
   getCandidateInboxActivity: vi.fn(),
   fetchApplicationCounts: vi.fn(),
+  subscribeApplications: vi.fn(
+    (_listener: (message: { kind: string; change: { source: string } }) => void) => () => {},
+  ),
   subscribe: vi.fn(
     (_options: { onEvent: (event: { id?: number; scope?: string }) => void }) => () => {},
   ),
@@ -30,6 +33,9 @@ vi.mock('@jobs/shell/jobs/data/applicationReads', () => ({
 }));
 vi.mock('@jobs/platform/api/notificationApi', () => ({
   subscribeNotificationEvents: api.subscribe,
+}));
+vi.mock('./applications/applicationEvents', () => ({
+  subscribeApplicationEvents: api.subscribeApplications,
 }));
 
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
@@ -165,6 +171,19 @@ describe('pipeline badges', () => {
 
     onEvent({ scope: 'candidate', id: 201 });
     await waitFor(() => expect(screen.getByText('active:7 unread:4')).toBeTruthy());
+    expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the count when a run replaces or clears an alert before notification delivery', async () => {
+    api.getCandidateInboxActivity
+      .mockResolvedValueOnce(inbox(1, 10))
+      .mockResolvedValueOnce(inbox(2, 11));
+    render(<Badges />);
+    await waitFor(() => expect(screen.getByText('active:7 unread:1')).toBeTruthy());
+    const onChange = api.subscribeApplications.mock.calls[0]![0];
+    onChange({ kind: 'change', change: { source: 'ai-apply' } });
+    onChange({ kind: 'change', change: { source: 'ai-apply' } });
+    await waitFor(() => expect(screen.getByText('active:7 unread:2')).toBeTruthy());
     expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(2);
   });
 

@@ -302,6 +302,13 @@ insert into jobs.jobtrace_ai_apply_starts (profile_id, origin, site_key) values 
 		pid, chosenOrigin, chosenSite); err != nil {
 		return nil, nil, err
 	}
+	// A successful browser claim proves the setup hold is over. Keep run-specific alerts.
+	if _, err := tx.Exec(ctx, `
+delete from jobs.jobtrace_notifications
+where profile_id = $1 and kind = 'ai_apply' and title = $2
+  and job_id is null and application_id is null`, pid, aiApplyQueueHoldTitle); err != nil {
+		return nil, nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, nil, err
 	}

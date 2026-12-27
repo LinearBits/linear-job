@@ -74,6 +74,8 @@
 
 .jobs-app .jobs-nav-label {
   min-width: 0;
+  /* The box clips: at a line height of 1 it would cut "g" and "p". */
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

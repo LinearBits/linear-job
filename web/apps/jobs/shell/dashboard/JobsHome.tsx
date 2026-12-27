@@ -370,10 +370,12 @@ function JobsHomeContent() {
 
       <PrivateReminderLink />
       <div className="jobs-home-lead" {...tourAnchor(TOUR_ANCHORS.jobsCards)}>
-        <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
+        <div className="jobs-home-lead__next">
+          <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
+          <HomeBattlePlanCard signedIn={signedIn} version={version} />
+        </div>
         <HomePipeline tile={pipeline} activity={activity} now={now} onRetry={retry} />
       </div>
-      <HomeBattlePlanCard signedIn={signedIn} version={version} />
 
       {layout.visible.length > 0 ? (
         <div

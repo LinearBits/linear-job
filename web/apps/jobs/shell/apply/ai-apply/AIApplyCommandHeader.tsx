@@ -24,6 +24,7 @@ import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBr
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { cn } from '@/lib/utils/cn';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyEngineMenu } from './AIApplyEngineBar';
 import type { AIApplyTab } from './useAIApplyData';
@@ -87,6 +88,7 @@ export function AIApplyCommandHeader({
   onOpenAutomation,
   onChooseSaved,
 }: AIApplyCommandHeaderProps) {
+  const phone = useMediaQuery('(max-width: 639px)');
   const needsUserCount = overview.counts.needs_user ?? 0;
   const queuedCount = overview.counts.queued ?? 0;
   const runningCount = overview.counts.running ?? 0;
@@ -161,7 +163,11 @@ export function AIApplyCommandHeader({
     });
   }
 
-  const visibleStats = statItems.filter((item) => item.value !== 0 || item.active);
+  // On a phone the list right below repeats these counts, and filters by them.
+  const listShowsCounts = phone && tab === 'apply';
+  const visibleStats = statItems.filter((item) =>
+    listShowsCounts ? item.id === 'email-reviews' : item.value !== 0 || item.active,
+  );
 
   return (
     <JobsCommandRow

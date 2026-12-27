@@ -86,7 +86,7 @@ export function AIApplyQueueRow({
         <span className="flex min-w-0 items-baseline gap-1 text-[12px] leading-4">
           <span className="min-w-0 truncate font-medium text-ink">{title}</span>
           {company ? (
-            <span className="shrink-0 truncate text-[11px] text-ink3">{company}</span>
+            <span className="min-w-8 shrink-[8] truncate text-[11px] text-ink3">{company}</span>
           ) : null}
         </span>
         <span className="flex min-w-0 items-center gap-1 text-[11px] leading-3.5 tabular-nums text-ink3">

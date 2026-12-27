@@ -14,7 +14,7 @@
 /* data-columns follows the page's own width, not the window's: the side rails take
    width too. The controls open in the grid only where three columns fit. */
 .jobs-app .ai-cockpit:not([data-columns='1']) {
-  grid-template-columns: minmax(17.5rem, 20.5rem) minmax(0, 1fr);
+  grid-template-columns: minmax(17.5rem, 24rem) minmax(0, 1fr);
   min-block-size: min(44rem, calc(100dvh - 11.75rem));
 }
 
@@ -168,6 +168,12 @@
   outline: 2px solid var(--ring, var(--accent));
   outline-offset: -2px;
   border-radius: 0.25rem;
+}
+
+@media (max-width: 639px) {
+  .jobs-app .ai-qrow button:not(.ai-qrow__trigger) {
+    min-block-size: 1.75rem;
+  }
 }
 
 .jobs-app .ai-rail__foot {
@@ -356,8 +362,8 @@
 }
 
 .jobs-app .ai-funnel-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.25rem, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 1px;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--radius);
@@ -365,7 +371,9 @@
   overflow: hidden;
 }
 
+/* A short last row grows to fill its width, so no tile is left empty. */
 .jobs-app .ai-funnel-cell {
+  flex: 1 1 6.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.125rem;

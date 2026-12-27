@@ -430,7 +430,7 @@ export function AIApplyRunFooterActions({
             <button
               tabIndex={pending ? -1 : 0}
               type="button"
-              className="ml-auto text-[12px] font-medium text-ink3 hover:text-bad"
+              className="ml-auto text-[12px] font-medium text-ink3 hover:text-bad max-sm:min-h-8"
               disabled={pending}
               onClick={() => onAction(run, 'cancel')}
             >
@@ -465,7 +465,7 @@ export function AIApplyRunFooterActions({
             <button
               tabIndex={pending ? -1 : 0}
               type="button"
-              className="shrink-0 text-[12px] font-medium text-ink3 hover:text-bad"
+              className="shrink-0 text-[12px] font-medium text-ink3 hover:text-bad max-sm:min-h-8"
               disabled={pending}
               onClick={() => onAction(run, 'cancel')}
             >

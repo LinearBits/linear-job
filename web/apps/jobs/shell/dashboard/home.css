@@ -125,6 +125,27 @@
   }
 }
 
+/* Follow-ups with the next steps under them, beside the pipeline. In one column
+   the pipeline comes between the two. */
+.jobs-app .jobs-home-lead__next {
+  display: contents;
+}
+.jobs-app .jobs-home-lead__next > :nth-child(n + 2) {
+  order: 1;
+}
+@container jobs-home (min-width: 56rem) {
+  .jobs-app .jobs-home-lead__next {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: var(--jobs-gap);
+  }
+  .jobs-app .jobs-home-lead__next > :last-child {
+    flex: 1 1 auto;
+    align-content: start;
+  }
+}
+
 .jobs-app .jobs-home-card__count {
   display: inline-grid;
   place-items: center;

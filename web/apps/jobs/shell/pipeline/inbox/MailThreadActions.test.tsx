@@ -148,6 +148,13 @@ describe('MailThreadActions', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Delete forever' }));
   });
 
+  it('wraps the Delete forever question, so Keep never slides under the Newer arrow', () => {
+    renderActions({ deleted: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete forever' }));
+    expect(screen.getByRole('group', { name: 'Thread actions' }).className).toContain('flex-wrap');
+    expect(screen.getByRole('alert').className).toContain('flex-wrap');
+  });
+
   it('forwards the latest inbound message with a note', async () => {
     renderActions();
     fireEvent.click(screen.getByRole('button', { name: 'Forward' }));

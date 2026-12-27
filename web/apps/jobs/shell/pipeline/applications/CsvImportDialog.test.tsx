@@ -221,7 +221,7 @@ describe('CsvImportDialog', () => {
         status: 'saved',
         priority: 'high',
         nextAction: 'Submit ATS',
-        nextFollowUpAt: '2026-12-18T14:00:00.000Z',
+        nextFollowUpAt: new Date(2026, 11, 18, 9).toISOString(),
       }),
     );
   });

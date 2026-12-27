@@ -186,7 +186,7 @@ export function ApplicationsToolbarAndBanners({
             </Button>
           ) : null}
           {!empty && hasMore ? (
-            <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
+            <span className="text-[12px] tabular-nums text-ink3">
               {loadingMore ? 'Loading more…' : `${applications.length} of ${total} loaded`}
             </span>
           ) : null}
@@ -208,7 +208,7 @@ export function ApplicationsToolbarAndBanners({
       <PipelineFilterSummary params={searchParams} onChange={onReplaceParam} focusRef={filterRef} />
 
       {filtering && hasMore ? (
-        <p className="-mt-1.5 px-1 text-[length:var(--fs-2xs)] text-ink3">
+        <p className="-mt-1.5 px-1 text-[12px] text-ink3">
           Filtering the {applications.length} loaded of {total}.{' '}
           <button
             tabIndex={loadingMore ? -1 : 0}
@@ -273,7 +273,7 @@ export function ApplicationsToolbarAndBanners({
           <span className="font-medium tabular-nums text-ink">
             {selectedVisible.length} selected
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <label className="inline-flex items-center gap-1.5 text-ink2">
               Move to
               <select
@@ -333,7 +333,7 @@ export function ApplicationsToolbarAndBanners({
               tabIndex={0}
               type="button"
               onClick={onClearSelection}
-              className="text-[length:var(--fs-2xs)] font-medium text-ink3 hover:text-ink"
+              className="h-7 px-1 text-[12px] font-medium text-ink3 hover:text-ink"
             >
               Clear
             </button>
@@ -352,12 +352,12 @@ export function ApplicationsToolbarAndBanners({
             </strong>{' '}
             have gone quiet for 14+ days without an interview.
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <button
               tabIndex={0}
               type="button"
               onClick={() => onBulkMove(visible, 'no_response')}
-              className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"
+              className="jobs-btn-soft !h-7 !px-2.5 !text-[12px]"
             >
               Archive all to No response
             </button>
@@ -365,7 +365,7 @@ export function ApplicationsToolbarAndBanners({
               tabIndex={0}
               type="button"
               onClick={() => onSnoozeApplications(visible, 7)}
-              className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"
+              className="jobs-btn-soft !h-7 !px-2.5 !text-[12px]"
             >
               Snooze 7d
             </button>

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { track } from '@/lib/analytics/track';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
@@ -28,7 +29,7 @@ import {
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useSettledSearch } from './useSettledSearch';
-import { EmployerInboxThreadView, REPLY_TEMPLATES, deliveryLabel } from './EmployerInboxThreadView';
+import { EmployerInboxThreadView, deliveryLabel } from './EmployerInboxThreadView';
 
 export { deliveryLabel };
 
@@ -70,10 +71,14 @@ export function EmployerInbox({
   useUnsavedGuard(Object.values(replyDrafts).some((draft) => draft.trim() !== ''));
   const [sendingThreads, setSendingThreads] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
+  const [failedList, setFailedList] = useState<'' | 'refresh' | 'view'>('');
+  const [threadRefreshFailed, setThreadRefreshFailed] = useState(false);
   const listRequestRef = useRef(0);
   const threadRequestRef = useRef(0);
+  const openThreadIdRef = useRef('');
   const messagesRef = useRef<HTMLOListElement>(null);
-  const hasLoadedRef = useRef(false);
+  // The search, filter and page the rows on screen answer; null until a first load.
+  const shownViewRef = useRef<string | null>(null);
   const replyAttemptsRef = useRef<
     Record<
       string,
@@ -91,7 +96,8 @@ export function EmployerInbox({
 
   const load = useCallback(async () => {
     const requestId = ++listRequestRef.current;
-    if (!hasLoadedRef.current) setLoading(true);
+    const view = JSON.stringify([search, unreadOnly, page]);
+    if (shownViewRef.current === null) setLoading(true);
     else setRefreshing(true);
     setError('');
     setUnavailable(false);
@@ -114,13 +120,16 @@ export function EmployerInbox({
       setThreads(result.items);
       setTotalThreads(result.total);
       setUnreadTotal(result.unreadTotal);
+      shownViewRef.current = view;
+      setFailedList('');
     } catch (nextError) {
       if (requestId !== listRequestRef.current) return;
-      if (isEmployerCapabilityUnavailable(nextError)) setUnavailable(true);
+      if (shownViewRef.current !== null)
+        setFailedList(shownViewRef.current === view ? 'refresh' : 'view');
+      else if (isEmployerCapabilityUnavailable(nextError)) setUnavailable(true);
       else setError(compactError(nextError));
     } finally {
       if (requestId === listRequestRef.current) {
-        hasLoadedRef.current = true;
         setLoading(false);
         setRefreshing(false);
       }
@@ -138,15 +147,18 @@ export function EmployerInbox({
   const openThread = useCallback(
     async (id: string, preserveContent = false) => {
       const requestId = ++threadRequestRef.current;
+      openThreadIdRef.current = id;
       setSelectedId(id);
       if (!preserveContent) {
         setSelected(null);
         setThreadLoading(true);
+        setThreadError('');
+        setThreadRefreshFailed(false);
       }
-      setThreadError('');
       try {
         const next = await getEmployerMessageThread(organization.id, id);
         if (requestId !== threadRequestRef.current) return;
+        setThreadRefreshFailed(false);
         const summary = threads.find((thread) => thread.id === id);
         const wasUnread = (summary?.unreadCount ?? next.unreadCount) > 0;
         setSelected(
@@ -168,7 +180,8 @@ export function EmployerInbox({
         if (requestId !== threadRequestRef.current) return;
         // Surface the failure and let the user retry loading the thread explicitly
         // rather than silently firing a second request here.
-        setThreadError(compactError(nextError));
+        if (preserveContent) setThreadRefreshFailed(true);
+        else setThreadError(compactError(nextError));
       } finally {
         if (requestId === threadRequestRef.current) setThreadLoading(false);
       }
@@ -178,9 +191,11 @@ export function EmployerInbox({
 
   const closeThread = useCallback(() => {
     threadRequestRef.current += 1;
+    openThreadIdRef.current = '';
     setSelectedId('');
     setSelected(null);
     setThreadLoading(false);
+    setThreadRefreshFailed(false);
   }, []);
 
   useEffect(() => {
@@ -197,8 +212,8 @@ export function EmployerInbox({
   useEffect(() => {
     if (previousRefreshVersionRef.current === refreshVersion) return;
     previousRefreshVersionRef.current = refreshVersion;
-    if (selectedId) void openThread(selectedId, true);
-  }, [openThread, refreshVersion, selectedId]);
+    if (selectedId) void openThread(selectedId, Boolean(selected));
+  }, [openThread, refreshVersion, selected, selectedId]);
 
   useEffect(() => {
     const container = messagesRef.current;
@@ -210,7 +225,6 @@ export function EmployerInbox({
     async (targetId: string, rawBody: string) => {
       const body = rawBody.trim();
       if (!targetId || !body) return;
-      const requestId = threadRequestRef.current;
       const existingAttempt = replyAttemptsRef.current[targetId];
       const attempt =
         existingAttempt?.body === body
@@ -245,9 +259,8 @@ export function EmployerInbox({
           };
           return [updated, ...current.filter((thread) => thread.id !== targetId)];
         });
-        if (requestId !== threadRequestRef.current) return;
         setSelected((current) =>
-          current
+          current?.id === targetId
             ? {
                 ...current,
                 messages: current.messages.some((message) => message.id === result.message.id)
@@ -257,9 +270,7 @@ export function EmployerInbox({
             : current,
         );
       } catch (nextError) {
-        if (requestId === threadRequestRef.current) {
-          setThreadError(compactError(nextError));
-        }
+        if (openThreadIdRef.current === targetId) setThreadError(compactError(nextError));
       } finally {
         setSendingThreads((current) => {
           const next = { ...current };
@@ -276,17 +287,23 @@ export function EmployerInbox({
     void submitReply(selectedId, replyDrafts[selectedId] ?? '');
   }
 
-  function applyReplyTemplate(templateId: string) {
-    const template = REPLY_TEMPLATES.find((item) => item.id === templateId);
-    if (!template) return;
-    const candidate = selected?.applicantName?.trim().split(/\s+/)[0] || 'there';
-    if (!selectedId) return;
-    delete replyAttemptsRef.current[selectedId];
-    setReplyDrafts((current) => ({
-      ...current,
-      [selectedId]: template.body.split('{candidate}').join(candidate),
-    }));
+  function retryRefresh() {
+    void load();
+    if (selectedId) void openThread(selectedId, Boolean(selected));
   }
+
+  const sender = useAuthOptional()?.profile?.display_name?.trim();
+  const candidateName = selected?.applicantName?.trim();
+  const roleTitle = selected?.jobTitle?.trim();
+  const templateContext = useMemo(
+    () => ({
+      company: organization.name,
+      ...(candidateName ? { candidate: candidateName } : {}),
+      ...(roleTitle ? { role: roleTitle } : {}),
+      ...(sender ? { sender } : {}),
+    }),
+    [candidateName, organization.name, roleTitle, sender],
+  );
 
   const reply = selectedId ? (replyDrafts[selectedId] ?? '') : '';
 
@@ -325,8 +342,19 @@ export function EmployerInbox({
       ) : null}
       {verified && !loading && !error && !unavailable ? (
         // md+: the panel fills the view, and the list and the conversation scroll on their own.
-        <EmployerPanel className="overflow-hidden md:h-[max(32rem,calc(100dvh-13.5rem))]">
-          <div className="grid min-h-[30rem] md:h-full md:min-h-0 md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <EmployerPanel className="flex flex-col overflow-hidden md:h-[max(32rem,calc(100dvh-13.5rem))]">
+          {failedList === 'refresh' || threadRefreshFailed ? (
+            <div
+              role="status"
+              className="flex items-center gap-2 border-b border-edge px-3 py-1.5 text-xs text-ink3"
+            >
+              Could not refresh the inbox.
+              <Button size="xs" variant="quiet" disabled={refreshing} onClick={retryRefresh}>
+                Try again
+              </Button>
+            </div>
+          ) : null}
+          <div className="grid min-h-[30rem] md:min-h-0 md:flex-1 md:grid-cols-[18rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
             <section
               className={`min-h-0 flex-col border-b border-edge md:flex md:border-b-0 md:border-r ${
                 selectedId ? 'hidden' : 'flex'
@@ -370,7 +398,15 @@ export function EmployerInbox({
                   Updating…
                 </div>
               ) : null}
-              {threads.length ? (
+              {failedList === 'view' ? (
+                <div className="min-h-0 flex-1 p-2">
+                  <ErrorState
+                    title="Could not load conversations"
+                    message="Check your connection and try again."
+                    onRetry={() => void load()}
+                  />
+                </div>
+              ) : threads.length ? (
                 <ul
                   aria-busy={refreshing}
                   className="max-h-[28rem] min-h-0 flex-1 divide-y divide-edge overflow-y-auto md:max-h-none"
@@ -437,7 +473,6 @@ export function EmployerInbox({
               ) : (
                 <EmptyState
                   inline
-
                   art={query || unreadOnly ? 'search' : 'letter'}
                   title={query || unreadOnly ? 'No conversations match' : 'No conversations yet'}
                   description={
@@ -488,7 +523,7 @@ export function EmployerInbox({
               }}
               onSendReply={sendReply}
               onResend={(body) => void submitReply(selectedId, body)}
-              onApplyTemplate={applyReplyTemplate}
+              templateContext={templateContext}
             />
           </div>
         </EmployerPanel>

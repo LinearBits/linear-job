@@ -307,6 +307,24 @@ describe('PipelineBoard', () => {
     expect(screen.getByRole('button', { name: /^Role c at Acme.*Rejected/ })).toBeTruthy();
   });
 
+  it('lets the page scroll a phone’s stage list instead of a box inside it', () => {
+    wide.value = false;
+    render(
+      <PipelineBoard
+        applications={rows}
+        counts={undefined}
+        selectedId={null}
+        canMove
+        onOpen={() => {}}
+        onMoveToStage={() => {}}
+      />,
+    );
+    const list = screen.getByRole('group', { name: 'Scroll Saved applications' });
+    const always = list.className.split(' ').filter((name) => !name.includes(':'));
+    expect(always.join(' ')).not.toMatch(/max-h-|overflow-|overscroll-/);
+    expect(list.className).toContain('md:max-h-[65dvh]');
+  });
+
   it('lets a phone reader pick another stage tab while a stage filter is on', () => {
     wide.value = false;
     render(

@@ -146,9 +146,12 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 		updated, failure := h.executeBatchRunAction(ctx, store, p.ID, run, action)
 		if failure != "" {
 			resp.Failed = append(resp.Failed, AIApplyBatchFailure{ID: id, Error: failure})
+		} else {
+			resp.Succeeded = append(resp.Succeeded, updated.ID)
+		}
+		if updated == nil {
 			continue
 		}
-		resp.Succeeded = append(resp.Succeeded, updated.ID)
 		resp.Runs = append(resp.Runs, *updated)
 		h.PublishApplicationChange(ctx, p.ID, updated.ApplicationID, ApplicationChangeSourceAIApply)
 	}
@@ -157,18 +160,25 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }
 
+// executeBatchRunAction returns the changed run, a failure text, or both when a
+// cancel left the run waiting for the candidate instead.
 func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, action string) (*AIApplyRun, string) {
 	switch action {
 	case "cancel":
-		updated, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "canceled by you", "", false,
-			[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
-		if err != nil {
+		updated, err := h.cancelAIApplyRun(ctx, store, profileID, run)
+		switch {
+		case errors.Is(err, errEmailApplyDelivering):
+			return nil, emailApplyDeliveringMessage
+		case err != nil:
 			return nil, "cancel failed"
-		}
-		if updated == nil {
+		case updated == nil:
 			return nil, "this run already finished"
+		case updated.Status == aiRunCanceled:
+			return updated, ""
+		case updated.Reason == "email-review":
+			return updated, "delivery stopped; confirm in Email reviews whether the email was sent"
 		}
-		return updated, ""
+		return updated, "this application may already have been submitted; check the employer site, then mark it finished or retry"
 
 	case "retry":
 		if run.Channel != "browser" {
@@ -211,6 +221,9 @@ func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore,
 		if run.Status != aiRunQueued {
 			return nil, "only queued runs can be prioritized"
 		}
+		if run.Channel == "email" {
+			return nil, "email applications are sent when their wait ends and cannot be moved"
+		}
 		pStore, ok := h.repo.(aiApplyPriorityStore)
 		if !ok {
 			return nil, "queue prioritization is unavailable"
@@ -226,4 +239,25 @@ func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore,
 	default:
 		return nil, "unsupported action"
 	}
+}
+
+const emailApplyDeliveringMessage = "This email is already being delivered"
+
+type aiApplyEmailCancelStore interface {
+	CancelEmailAIApplyRun(ctx context.Context, profileID, runID, reason string) (*AIApplyRun, error)
+}
+
+// cancelAIApplyRun cancels an open run for the candidate. A run that may have
+// reached the employer comes back as needs_user instead of canceled: see
+// FinishAIApplyRun and CancelEmailAIApplyRun.
+func (h *Handler) cancelAIApplyRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun) (*AIApplyRun, error) {
+	if run.Channel != "email" {
+		return store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "canceled by you", "", false,
+			[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
+	}
+	emails, ok := h.repo.(aiApplyEmailCancelStore)
+	if !ok {
+		return nil, errors.New("email runs cannot be canceled here")
+	}
+	return emails.CancelEmailAIApplyRun(ctx, profileID, run.ID, canceledByCandidate)
 }

@@ -53,6 +53,8 @@ const MODES: ReadonlyArray<{ id: WorkMode; label: string }> = [
   { id: 'on_site', label: 'On-site' },
 ];
 
+const MAX_TITLES = 10;
+
 function TargetsForm({ onSaved }: { onSaved: () => void }) {
   const { queryClient } = useAppRuntime();
   const ids = useId();
@@ -95,6 +97,10 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
       setError('Add at least one job title.');
       return;
     }
+    if (edited.current.titles && list.length > MAX_TITLES) {
+      setError(`Add up to ${MAX_TITLES} job titles. You have ${list.length}.`);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -124,7 +130,7 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
       }
       await saveApplyPreferences({
         ...prefs,
-        titles: list.slice(0, 10),
+        titles: edited.current.titles ? list : prefs.titles,
         locations: locationPrefs.map((entry) => entry.name),
         locationPrefs,
         remotePref,

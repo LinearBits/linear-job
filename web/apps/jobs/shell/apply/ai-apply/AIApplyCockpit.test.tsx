@@ -13,6 +13,7 @@ import * as cockpitApi from './aiApplyCockpitApi';
 import { aiApplyCountsKey } from './aiApplyCompany';
 import {
   blockerGuidance,
+  canPrioritizeRun,
   displayRunCompany,
   isAtsCompanyHostname,
   runRootCause,
@@ -173,7 +174,73 @@ describe('AIApplyQueueRail', () => {
   });
 });
 
+describe('AIApplyQueueRail footer', () => {
+  it('counts every loaded run, not only the ones the status filter shows', () => {
+    const rail = (allActiveCount: number, activeTotal: number) => (
+      <AIApplyQueueRail
+        runs={[makeRun()]}
+        allActiveCount={allActiveCount}
+        activeTotal={activeTotal}
+        emailReviews={[]}
+        selectedRunId={null}
+        selectedEmailReviewId={null}
+        filter="queued"
+        busy={null}
+        now={Date.parse('2026-12-16T18:05:00Z')}
+        activeLimit={100}
+        activeBusy={false}
+        activeError=""
+        maxVisibleActive={300}
+        activePageSize={50}
+        checkedIds={new Set()}
+        onToggleCheck={vi.fn()}
+        onSelectAllChecked={vi.fn()}
+        onClearChecked={vi.fn()}
+        onBatchAction={vi.fn()}
+        onPrioritizeRun={vi.fn()}
+        onSetFilter={vi.fn()}
+        onSelectRun={vi.fn()}
+        onSelectEmailReview={vi.fn()}
+        onRunAction={vi.fn()}
+        onViewProof={vi.fn()}
+        onLoadMore={vi.fn()}
+        onRetryActive={vi.fn()}
+      />
+    );
+    const view = render(rail(3, 3));
+    expect(screen.queryByText(/active applications$/)).toBeNull();
+    view.rerender(rail(100, 130));
+    expect(screen.getByText('Showing 100 of 130 active applications')).toBeTruthy();
+  });
+
+  it('offers Move to top only for a queued run the browser sends', () => {
+    expect(canPrioritizeRun(makeRun())).toBe(true);
+    expect(canPrioritizeRun(makeRun({ channel: 'email' }))).toBe(false);
+    expect(canPrioritizeRun(makeRun({ status: 'needs_user' }))).toBe(false);
+  });
+});
+
 describe('AIApplyControlRail', () => {
+  it('asks to reconnect a Companion whose key stopped working', () => {
+    render(
+      <MemoryRouter>
+        <AIApplyControlRail
+          overview={makeOverview()}
+          bridgeState={{ ...CONNECTED_BRIDGE, needsReconnect: true }}
+          busy={false}
+          onSettings={vi.fn()}
+          onToggleBrowserRunner={vi.fn()}
+          onOpenPreflight={vi.fn()}
+          onOpenSetup={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText('Connected & runner on')).toBeNull();
+    expect(screen.getByText('Job Companion needs to reconnect')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reconnect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Pause Chrome' })).toBeNull();
+  });
+
   it('renders everyday automation controls, guardrails, and merges live companion readiness', () => {
     const onSettings = vi.fn();
     const onToggleBrowserRunner = vi.fn();
@@ -433,5 +500,22 @@ describe('displayRunCompany and expired-run inspector guidance', () => {
     });
     expect(runRootCause(expired).label).toBe('Expired while waiting for you');
     expect(blockerGuidance(expired).actionHint).toMatch(/freed its credit/i);
+  });
+
+  it('names the real reason a run stopped', () => {
+    expect(runRootCause(makeRun({ status: 'needs_user', reason: 'signature' })).label).toBe(
+      'Your signature',
+    );
+    expect(runRootCause(makeRun({ status: 'failed', reason: 'posting-closed' })).label).toBe(
+      'The job is closed',
+    );
+    for (const reason of ['blocked', 'rate-limited']) {
+      expect(blockerGuidance(makeRun({ status: 'failed', reason })).actionHint).toBe(
+        'Open the employer site and apply there, then mark the job as applied in your tracker. Or try again later.',
+      );
+      expect(blockerGuidance(makeRun({ status: 'needs_user', reason })).actionHint).toBe(
+        'Open the employer site and apply there, then choose “I finished it”.',
+      );
+    }
   });
 });

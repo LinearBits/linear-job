@@ -14,7 +14,7 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getCredits: (...args: unknown[]) => mockGetCredits(...args),
 }));
 
-import { CreditsWidget } from './CreditsWidget';
+import { CreditsMenuItem, CreditsWidget } from './CreditsWidget';
 import { notifyCreditsChanged } from './creditsSignal';
 
 function credits(overrides: Record<string, unknown> = {}) {
@@ -189,5 +189,13 @@ describe('CreditsWidget', () => {
       cleanup();
       vi.useRealTimers();
     }
+  });
+
+  it('shows the spendable balance as a menu row that leads to the plans', async () => {
+    mockGetCredits.mockResolvedValue(credits({ balance: 9, availableBalance: 4 }));
+    render(<CreditsMenuItem close={() => {}} />);
+
+    expect(await screen.findByText('4 left · one per application sent')).toBeTruthy();
+    expect(screen.getByRole('link').getAttribute('href')).toBe('/pricing');
   });
 });

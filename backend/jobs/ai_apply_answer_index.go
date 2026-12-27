@@ -1,6 +1,9 @@
 package jobs
 
-import "strings"
+import (
+	"strings"
+	"unicode/utf8"
+)
 
 func validExactAnswerKey(answer Answer) (string, bool) {
 	key := savedQuestionKey(answer.Question)
@@ -21,8 +24,18 @@ func indexExactAnswers(answers []Answer) map[string]string {
 	return index
 }
 
+// libraryReusable is whether a saved answer to the question may fill other
+// forms. A signature or declaration never does, and motivation text stays with
+// the employer it was written for; a choice between a form's own options is
+// not such text.
+func libraryReusable(q aiQuestion) bool {
+	return savedQuestionKey(q.Label) != "" && !q.thisJobOnly &&
+		!signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) &&
+		(len(q.Options) > 0 || !jobSpecificQuestion(q.Label))
+}
+
 func exactAnswerFromIndex(q aiQuestion, index map[string]string) (string, bool) {
-	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) {
+	if !libraryReusable(q) {
 		return "", false
 	}
 	answer, found := index[savedQuestionKey(q.Label)]
@@ -80,7 +93,7 @@ func (idx answerLibraryIndex) lookup(q aiQuestion) (string, bool) {
 	best, bestScore := "", 0.0
 	for _, entry := range idx.entries {
 		score := jaccard(targetWords, entry.words)
-		if len(entry.normalized) >= 12 && (strings.Contains(target, entry.normalized) || strings.Contains(entry.normalized, target)) {
+		if utf8.RuneCountInString(entry.normalized) >= 12 && (strings.Contains(target, entry.normalized) || strings.Contains(entry.normalized, target)) {
 			score = max(score, 0.8)
 		}
 		if score > bestScore {

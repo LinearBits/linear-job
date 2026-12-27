@@ -85,7 +85,7 @@
 .jobs-app .jobs-stats__more > .jobs-filter-pill {
   height: 1.75rem;
   padding-inline: 0.5rem 0.375rem;
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
 }
 /* Two classes: the base .jobs-stats rule comes later in this file and would win otherwise. */
 .jobs-app .jobs-stats.jobs-stats--stack {
@@ -108,7 +108,7 @@
   border-radius: 999px;
   background: transparent;
   color: var(--good-text);
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-weight: 500;
 }
 .jobs-app .jobs-live[data-tone='warn'] {
@@ -354,7 +354,7 @@
   border-radius: 999px;
   background: color-mix(in oklab, var(--jobs-aqua) 18%, var(--surface));
   color: var(--accent-text);
-  font-size: max(0.6875rem, 11px);
+  font-size: max(12px, 0.75rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -804,6 +804,16 @@
   }
   .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__actions > * {
     order: -1;
+  }
+  /* The search picker gives way before the page's own title does. */
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :first-child {
+    flex-shrink: 0;
+  }
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :last-child:not(:first-child),
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :last-child:not(:first-child) > *,
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead [role='status'] > :has(> button) {
+    flex-shrink: 1;
+    min-width: 0;
   }
   /* Labelled actions that fold to their icon on phones; the name stays for screen readers. */
   .jobs-app .jobs-cmd .jobs-cmd-phone-icon__label,

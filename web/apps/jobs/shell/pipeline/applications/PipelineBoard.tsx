@@ -115,7 +115,7 @@ function StageColumn({
     >
       <StageHeader stage={stage} headingId={headingId} count={count} />
       <div
-        className="flex max-h-[65dvh] min-h-0 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain p-2"
+        className="flex min-h-0 flex-col gap-2 p-2 md:max-h-[65dvh] md:overflow-x-hidden md:overflow-y-auto"
         tabIndex={0}
         role="group"
         aria-label={`Scroll ${stage.label} applications`}
@@ -445,7 +445,7 @@ export function PipelineBoard({
               data-hue={stage.hue}
               onClick={() => setMobilePick({ id: stage.id, under: preferredStage })}
               className={cn(
-                'flex flex-col items-center gap-0.5 border-b-2 border-transparent px-2 py-1.5 text-[length:var(--fs-2xs)] font-medium transition-colors',
+                'flex flex-col items-center gap-0.5 border-b-2 border-transparent px-2 py-1.5 text-[12px] font-medium transition-colors',
                 selected ? 'border-accent text-ink' : 'text-ink3 hover:text-ink',
               )}
             >

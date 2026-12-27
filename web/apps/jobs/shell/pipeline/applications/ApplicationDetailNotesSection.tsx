@@ -1,12 +1,21 @@
 import { useId } from 'react';
 import { CalendarPlusIcon, NotebookPenIcon, PencilIcon, SparklesIcon } from 'lucide-react';
+import type { TemplateValues } from '@linearbits/shared/templates';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { NotesReader } from './ApplicationNotesView';
+import {
+  APPLICATION_NOTE_CATEGORIES,
+  APPLICATION_NOTE_TEMPLATES,
+} from './applicationNoteTemplates';
 import type { ParsedNotes } from './applicationNotes';
 import { Section } from './applicationDetailParts';
 
 const MOD_KEY =
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
+
+/** The server cuts notes past this length without saying so. */
+const NOTES_MAX_LENGTH = 20_000;
 
 export function ApplicationDetailNotesSection({
   appId,
@@ -18,6 +27,7 @@ export function ApplicationDetailNotesSection({
   showEditor,
   notesDirty,
   savingNotes,
+  templateContext,
   onNotesChange,
   onSaveNotes,
   onDiscardNotes,
@@ -33,6 +43,8 @@ export function ApplicationDetailNotesSection({
   showEditor: boolean;
   notesDirty: boolean;
   savingNotes: boolean;
+  /** What a note template can fill by itself: the company and the role. */
+  templateContext: TemplateValues;
   onNotesChange: (draft: string) => void;
   onSaveNotes: (next: string) => void;
   onDiscardNotes: () => void;
@@ -93,11 +105,25 @@ export function ApplicationDetailNotesSection({
             }}
             aria-keyshortcuts="Control+Enter Meta+Enter"
             rows={Math.min(16, Math.max(5, notes.split('\n').length + 1))}
-            placeholder="Next steps, pay range, who you spoke to… Paste links freely — they show up under Links."
+            placeholder={
+              'Recruiter: Mona Adel\nPay: $110,000 to $130,000\nNext: send two project links. Pasted links show up under Links.'
+            }
             className="w-full resize-y rounded-[calc(var(--radius)+0.25rem)] border border-edge bg-panel px-3 py-2.5 text-[length:var(--fs-sm)] leading-relaxed text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
           />
+          <TextTemplateTools
+            surface="application-notes"
+            templates={APPLICATION_NOTE_TEMPLATES}
+            categories={APPLICATION_NOTE_CATEGORIES}
+            context={templateContext}
+            noun="notes"
+            value={notes}
+            onChange={onNotesChange}
+            maxLength={NOTES_MAX_LENGTH}
+            disabled={savingNotes}
+            label="Note templates"
+          />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[length:var(--fs-2xs)] text-ink3">
+            <span className="text-[12px] text-ink3">
               {notesDirty ? 'Unsaved changes' : 'Saved'} · {notes.length.toLocaleString()}{' '}
               characters · <kbd className="jobs-kbd">{MOD_KEY}</kbd>
               <kbd className="jobs-kbd">↵</kbd> to save

@@ -64,6 +64,20 @@ describe('EmployerDashboard', () => {
     apiMocks.listApplicants.mockResolvedValue({ items: [], total: 0, limit: 5, offset: 0 });
   });
 
+  it('keeps the page of an unverified company when a refresh fails', async () => {
+    const unverified = { ...organization, verificationStatus: 'unverified' as const };
+    const view = render(
+      <EmployerDashboard organization={unverified} onRouteChange={vi.fn()} refreshVersion={0} />,
+    );
+    expect(await screen.findByText(/You can draft your 1 role now/)).toBeTruthy();
+    apiMocks.listJobs.mockRejectedValueOnce(new Error('offline'));
+    view.rerender(
+      <EmployerDashboard organization={unverified} onRouteChange={vi.fn()} refreshVersion={1} />,
+    );
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not refresh/);
+    expect(screen.getByText(/You can draft your 1 role now/)).toBeTruthy();
+  });
+
   it('does not stamp the pipeline stage counts with a job’s edit date', async () => {
     render(<EmployerDashboard organization={organization} onRouteChange={vi.fn()} />);
 

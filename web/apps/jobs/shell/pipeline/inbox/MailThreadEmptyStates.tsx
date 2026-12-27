@@ -134,7 +134,7 @@ export function MailThreadErrorState({ error, onRetry }: { error: string; onRetr
     >
       <XCircleIcon className="h-4 w-4 text-bad" aria-hidden />
       <p className="text-[length:var(--fs-xs)] font-medium text-ink">Could not open this item</p>
-      <p className="max-w-xs text-[length:var(--fs-2xs)] text-ink3">{error}</p>
+      <p className="max-w-xs text-[12px] text-ink3">{error}</p>
       <button
         tabIndex={0}
         type="button"

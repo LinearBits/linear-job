@@ -506,12 +506,12 @@ describe('Your original template', () => {
   });
 });
 
-describe('the twenty-template catalog on the page', () => {
+describe('the template catalog on the page', () => {
   it('offers the public templates to everyone and the rest to staff', () => {
     const everyone = availableResumeTemplates(mapping()).map((t) => t.id);
     const staff = availableResumeTemplates(mapping(), { staff: true }).map((t) => t.id);
-    expect(everyone).toHaveLength(12);
-    expect(staff).toHaveLength(20);
+    expect(everyone).toHaveLength(18);
+    expect(staff).toHaveLength(26);
     expect(everyone).not.toContain('atlas');
     // The template a résumé already uses always shows, released or not.
     expect(

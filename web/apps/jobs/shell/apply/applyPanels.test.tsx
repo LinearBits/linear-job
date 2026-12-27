@@ -55,6 +55,10 @@ const mockSubmitReviewDecision = vi.fn();
 const mockUndoReviewDecision = vi.fn();
 const mockToastPush = vi.fn();
 
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getApplicantProfile: (...args: unknown[]) => mockGetApplicantProfile(...args),
   getApplyInboxHealth: (...args: unknown[]) => mockGetApplyInboxHealth(...args),
@@ -84,6 +88,7 @@ const mockUseAuth = vi.fn(() => ({
 }));
 vi.mock('@/platform/session/authContext', () => ({
   useAuth: () => mockUseAuth(),
+  useAuthOptional: () => mockUseAuth(),
 }));
 vi.mock('./ai-apply/learningApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./ai-apply/learningApi')>()),
@@ -325,7 +330,7 @@ describe('AnswerLibraryPanel', () => {
     fireEvent.change(questionInput, {
       target: { value: 'Why us?' },
     });
-    fireEvent.change(screen.getByPlaceholderText('Your answer…'), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Answer' }), {
       target: { value: 'Because of the mission.' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Add answer/ }));
@@ -445,7 +450,7 @@ describe('AnswerLibraryPanel', () => {
     fireEvent.change(questionInput, {
       target: { value: 'Why us?' },
     });
-    const answer = screen.getByPlaceholderText('Your answer…') as HTMLTextAreaElement;
+    const answer = screen.getByRole('textbox', { name: 'Answer' }) as HTMLTextAreaElement;
     fireEvent.change(answer, { target: { value: 'My own words.' } });
     fireEvent.click(screen.getByRole('button', { name: /Suggest with AI/ }));
 

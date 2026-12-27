@@ -59,7 +59,7 @@ export function ApplicationDetailHeaderActions({
       />
       {nav ? (
         <>
-          <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3 max-sm:sr-only">
+          <span className="text-[12px] tabular-nums text-ink3 max-sm:sr-only">
             {nav.index + 1} of {nav.total}
           </span>
           <button

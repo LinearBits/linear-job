@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthApi } from '@/platform/session/authContext';
 import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { computeAccountFingerprint } from './accountFingerprint';
 import {
@@ -14,6 +15,7 @@ import {
   COMPANION_CHANNEL,
   COMPANION_OTHER_ACCOUNT,
   PAIRING_CONFIRM_TTL_MS,
+  companionPairingPending,
   onCompanionApplicationsChanged,
   useCompanionBridge,
 } from './useCompanionBridge';
@@ -217,6 +219,44 @@ describe('useCompanionBridge account binding', () => {
     answer(post, 'ping', { connected: false });
     await settle();
     expect(result.current.state.pairingPending).toBe(false);
+    unmount();
+  });
+
+  it('takes the Companion’s word on whether a pairing still waits', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge(), { wrapper: signedIn });
+    const connected = { connected: true, accountFingerprint: FINGERPRINT };
+    answer(post, 'ping', { ...connected, pairingPending: false });
+    await settle();
+    expect(companionPairingPending()).toBe(false);
+
+    // Confirming a new key on a Chrome that already works for this account.
+    const pairing = result.current.pairBrowser({ pairingCode: 'ABCD-EFGH' });
+    answer(post, 'pair', { paired: false, pendingConfirmation: true, pairingPending: true });
+    await act(async () => pairing);
+    expect(result.current.state).toMatchObject({ pairingPending: true, connected: true });
+    expect(companionPairingPending()).toBe(true);
+
+    // The member closed the window: the Companion says so and its next answer ends the wait.
+    fromExtension({ type: 'connectionChanged' });
+    answer(post, 'ping', { ...connected, pairingPending: false });
+    await settle();
+    expect(result.current.state).toMatchObject({ pairingPending: false, connected: true });
+    unmount();
+  });
+
+  it('keeps listening on a page that stays mounted while the account changes', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    answer(post, 'ping', { connected: false });
+    await settle();
+    const before = posted(post, 'ping').length;
+
+    act(() => currentAppRuntime().resetAccountState());
+    expect(posted(post, 'ping').length).toBe(before + 1);
+    answer(post, 'ping', { connected: true });
+    await settle();
+    expect(result.current.state).toMatchObject({ installed: true, connected: true });
     unmount();
   });
 

@@ -223,7 +223,7 @@ export function MailThreadDetailPane({
             <span className="flex-1" />
           )}
           {activeIndex >= 0 ? (
-            <span className="flex shrink-0 items-center text-[11.5px] tabular-nums text-ink3">
+            <span className="flex shrink-0 items-center text-[12px] tabular-nums text-ink3">
               <button
                 tabIndex={0}
                 type="button"
@@ -420,6 +420,11 @@ export function MailThreadDetailPane({
               : ''
           }
           senderName={myName}
+          role={activeSource === 'mail' ? active?.jobTitle : activeFirstParty?.jobTitle}
+          company={
+            activeSource === 'mail' ? active?.jobCompany : activeFirstParty?.organizationName
+          }
+          stage={activeSource === 'mail' ? active?.applicationStatus : undefined}
           signature={signature}
           applicationId={activeSource === 'mail' ? active?.applicationId : undefined}
           awaitingDays={awaitingDays}

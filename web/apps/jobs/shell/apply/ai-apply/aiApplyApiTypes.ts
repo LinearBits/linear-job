@@ -109,6 +109,8 @@ export interface AIApplyRunAnswer {
   source: 'library' | 'profile' | 'ai' | 'template' | 'none';
   review: '' | 'correct' | 'corrected';
   correctedAnswer?: string;
+  /** False for a question about this employer: its answer is never used for another job. */
+  reusable?: boolean;
   updatedAt: string;
 }
 

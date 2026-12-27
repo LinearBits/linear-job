@@ -78,6 +78,8 @@ export function useEmployerCandidatesData({
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  // The filters, page and layout the rows on screen answer; empty until a first load.
+  const [shownView, setShownView] = useState('');
   // Selection survives paging, so it keeps each picked row, not just its id:
   // Export and Compare need rows that are no longer on screen.
   const [selected, setSelected] = useState<ReadonlyMap<string, ApplicantSummary>>(() => new Map());
@@ -133,6 +135,7 @@ export function useEmployerCandidatesData({
     [assigneeId, jobId, search, stageFilter],
   );
 
+  const view = JSON.stringify([layout, page, filters]);
   const applicantsQuery = useQuery(
     {
       queryKey: [
@@ -184,6 +187,7 @@ export function useEmployerCandidatesData({
       countedOutRef.current = new Set();
       setApplicants([]);
       setTotalApplicants(0);
+      setShownView('');
       setError('');
       setLoading(false);
       setRefreshing(false);
@@ -205,6 +209,7 @@ export function useEmployerCandidatesData({
       countedOutRef.current = new Set();
       setApplicants(applicantsQuery.data.items);
       setTotalApplicants(applicantsQuery.data.total);
+      setShownView(view);
       hasLoadedRef.current = true;
       setError('');
       setLoading(false);
@@ -218,6 +223,7 @@ export function useEmployerCandidatesData({
     applicantsQuery.isError,
     applicantsQuery.isFetching,
     verified,
+    view,
   ]);
 
   // Clear selections when the filter set actually changes — but not on mere
@@ -480,7 +486,8 @@ export function useEmployerCandidatesData({
     membersLoadError,
     loading,
     refreshing,
-    error,
+    error: shownView === view ? '' : error,
+    refreshError: shownView === view ? error : '',
     selected,
     selectedApplicants,
     visibleApplicants,

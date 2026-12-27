@@ -1,5 +1,6 @@
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import type { AIApplyReadiness, AIApplyReadinessItem, AIApplyRun } from './aiApplyApi';
+import { errorText, idGroups } from './aiApplyHelpers';
 export type { AIApplyReadiness, AIApplyReadinessItem };
 
 const BASE = '/api/jobs/ai-apply';
@@ -92,13 +93,39 @@ export async function getAIApplyReadiness(signal?: AbortSignal): Promise<AIApply
   return apiRequestOrThrow<AIApplyReadiness>(`${BASE}/readiness`, signal ? { signal } : {});
 }
 
-/** Runs a bulk cancel, retry, or prioritize action across up to 50 runs. */
+/**
+ * Runs a bulk cancel, retry, or prioritize action, in as many requests as the
+ * server's limit needs. Once one request worked, a later one that fails is
+ * reported per run, so what already changed is never hidden.
+ */
 export async function batchAIApplyRuns(
   action: AIApplyBatchAction,
   runIds: string[],
 ): Promise<AIApplyBatchResponse> {
-  return apiRequestOrThrow<AIApplyBatchResponse>(`${BASE}/runs/batch`, {
-    method: 'POST',
-    body: JSON.stringify({ action, runIds }),
-  });
+  const groups = idGroups(runIds);
+  // Every prioritize request goes ahead of the whole queue, so the first runs go last.
+  if (action === 'prioritize') groups.reverse();
+  const total: AIApplyBatchResponse = { action, succeeded: [], failed: [], runs: [] };
+  for (const [index, group] of groups.entries()) {
+    try {
+      const part = await apiRequestOrThrow<AIApplyBatchResponse>(`${BASE}/runs/batch`, {
+        method: 'POST',
+        body: JSON.stringify({ action, runIds: group }),
+      });
+      total.succeeded.push(...part.succeeded);
+      total.failed.push(...part.failed);
+      total.runs.push(...part.runs);
+    } catch (err) {
+      if (index === 0) throw err;
+      const error = errorText(err, 'Could not update this application');
+      total.failed.push(
+        ...groups
+          .slice(index)
+          .flat()
+          .map((id) => ({ id, error })),
+      );
+      break;
+    }
+  }
+  return total;
 }

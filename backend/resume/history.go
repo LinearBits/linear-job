@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"reflect"
 	"strings"
@@ -459,8 +458,8 @@ func (h *Handler) handleUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
 		Kind  *string `json:"kind"`
 		Note  *string `json:"note"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 32*1024)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err, "invalid request body")
 		return
 	}
 	if strings.TrimSpace(body.Label) == "" {

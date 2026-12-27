@@ -103,7 +103,7 @@ export function FollowUpHistoryRow({
             {formatShortDate(item.occurredAt)}
           </time>
           {item.followUpAt ? (
-            <span className="text-[11px] text-ink2">Next: {formatShortDate(item.followUpAt)}</span>
+            <span className="text-[12px] text-ink2">Next: {formatShortDate(item.followUpAt)}</span>
           ) : null}
         </div>
       </div>
@@ -123,7 +123,7 @@ export function FollowUpHistoryRow({
             href={item.applyUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-6 items-center gap-1 rounded px-2 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:bg-panel2 hover:text-ink"
+            className="inline-flex h-6 items-center gap-1 rounded px-2 text-[12px] font-medium text-ink2 hover:bg-panel2 hover:text-ink"
           >
             <ExternalLinkIcon className="h-3 w-3" aria-hidden />
             Posting

@@ -4,7 +4,7 @@ import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { EmployerJob } from '@jobs/platform/api/employerApi';
-import { EMPLOYER_JOB_TEMPLATES } from './employerIntelligence';
+import { quickJobPosts, useJobPostTemplates } from './EmployerJobTemplateBar';
 import { departmentLabel } from './roleCategories';
 import {
   EmptyState,
@@ -19,8 +19,11 @@ import {
   filterChipClass,
   formatEmployerDate,
   roleTitle,
+  RefreshFailedAlert,
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
+
+const LIST_TEMPLATES = 5;
 
 interface EmployerJobsListViewProps {
   jobs: EmployerJob[];
@@ -43,6 +46,7 @@ interface EmployerJobsListViewProps {
   onPageChange: (page: number) => void;
   onReload: () => void;
   onStartDraft: () => void;
+  /** Opens a new draft on this template, or on the gallery for ''. */
   onStartFromTemplate: (templateId: string) => void;
   onStartEditing: (job: EmployerJob) => void;
   onReviewCandidates?: ((jobId: string) => void) | undefined;
@@ -80,6 +84,7 @@ export function EmployerJobsListView({
   onCopyPublicLink,
   onDuplicate,
 }: EmployerJobsListViewProps) {
+  const templates = useJobPostTemplates();
   return (
     <div className="grid gap-3">
       <EmployerPageHeader
@@ -95,9 +100,12 @@ export function EmployerJobsListView({
         }
       />
       {loading ? <LoadingState label="Loading roles" /> : null}
-      {!loading && error ? <ErrorState message={error} onRetry={onReload} /> : null}
+      {!loading && error && !jobs.length ? <ErrorState message={error} onRetry={onReload} /> : null}
+      {!loading && error && jobs.length ? (
+        <RefreshFailedAlert message={error} onRetry={onReload} />
+      ) : null}
       {!loading && listActionError ? <InlineAlert>{listActionError}</InlineAlert> : null}
-      {!loading && !error ? (
+      {!loading && (!error || jobs.length) ? (
         <>
           {/* The status chips above the list carry the counts; no second KPI strip repeats them. */}
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">
@@ -331,23 +339,28 @@ export function EmployerJobsListView({
             </EmployerPanel>
             <EmployerPanel
               title="Start from a template"
-              description="A strong first draft; every word stays editable"
+              description="Pick a role, fill the blanks, edit every word"
+              action={
+                <Button size="xs" onClick={() => onStartFromTemplate('')}>
+                  See all {templates.templates.length}
+                </Button>
+              }
             >
               <div className="grid gap-1 p-1.5 sm:grid-cols-2 xl:grid-cols-1">
-                {EMPLOYER_JOB_TEMPLATES.map((template) => (
+                {quickJobPosts(templates, LIST_TEMPLATES).map((template) => (
                   <button
                     tabIndex={0}
                     key={template.id}
                     type="button"
                     onClick={() => onStartFromTemplate(template.id)}
-                    className="jobs-row rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="jobs-row rounded-lg px-2 py-1.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
                       <FilePlus2Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                      {template.name}
+                      {template.title}
                     </span>
                     <span className="mt-0.5 line-clamp-2 block text-[length:var(--fs-xs)] leading-snug text-ink3">
-                      {template.summary}
+                      {template.when ?? 'One of your templates'}
                     </span>
                   </button>
                 ))}

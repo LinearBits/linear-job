@@ -433,7 +433,7 @@ export function RolesDialog({
                 <input
                   type="number"
                   min={0}
-                  step={5}
+                  step="any"
                   className={INPUT}
                   placeholder="e.g. 75 (leave blank for salaried-only roles)"
                   value={minHourlyRate}

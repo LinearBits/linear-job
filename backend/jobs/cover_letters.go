@@ -44,12 +44,6 @@ func normalizeTone(s string) string {
 	return "professional"
 }
 
-// coverLetterJobChecker is satisfied by *Repository: a letter may only link a
-// job row that exists, or the insert fails on the foreign key as a 500.
-type coverLetterJobChecker interface {
-	CoverLetterJobExists(ctx context.Context, jobID string) (bool, error)
-}
-
 func (h *Handler) resolveCoverLetterAI(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile) (*resumeopenai.Client, bool) {
 	ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureWriting, ModeUser)
 	if err != nil {
@@ -151,21 +145,19 @@ func (h *Handler) handleCreateCoverLetter(w http.ResponseWriter, r *http.Request
 	body.JobTitle = clampLen(strings.TrimSpace(body.JobTitle), maxTitleLen)
 	body.JobCompany = clampLen(strings.TrimSpace(body.JobCompany), maxTitleLen)
 	var jobID *string
-	if strings.TrimSpace(body.JobID) != "" {
+	if body.JobID = strings.TrimSpace(body.JobID); body.JobID != "" {
 		if _, err := database.ParseUUID(body.JobID); err != nil {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
 			return
 		}
-		if checker, ok := h.repo.(coverLetterJobChecker); ok {
-			exists, err := checker.CoverLetterJobExists(ctx, body.JobID)
-			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-				return
-			}
-			if !exists {
-				httputil.WriteErr(w, http.StatusNotFound, "job not found")
-				return
-			}
+		visible, err := h.jobVisibleTo(ctx, body.JobID, p.ID)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if !visible {
+			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			return
 		}
 		jobID = &body.JobID
 	}
@@ -320,21 +312,21 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	}
 
 	resp := coverLetterPreview(job, tone, text)
-	if body.Save {
-		if hasUnresolvedTemplateFields(text) {
-			httputil.WriteErr(w, http.StatusUnprocessableEntity, "generated letter needs editing before saving")
-			return
-		}
+	if body.Save && hasUnresolvedTemplateFields(text) {
+		// The draft is already paid for, so it comes back unsaved instead of an error.
+		resp["unsavedReason"] = unfinishedTemplateMessage(text)
+	} else if body.Save {
 		var jobID *string
 		if !pasted {
 			jobID = &body.JobID
 		}
 		letter, err := h.repo.CreateCoverLetter(ctx, p.ID, jobID, job.CompanyName+" — "+job.Title, job.Title, job.CompanyName, text, tone, "ai", ai.Provider()+"/"+ai.Model())
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
-			return
+			slog.Error("jobs: generated cover letter not saved", "profile", p.ID, "error", err)
+			resp["unsavedReason"] = "The letter is written, but it could not be saved. Save it again."
+		} else {
+			resp["coverLetter"] = letter
 		}
-		resp["coverLetter"] = letter
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }
@@ -372,14 +364,24 @@ func (h *Handler) handleRefineCoverLetter(w http.ResponseWriter, r *http.Request
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	text := clampLen(strings.TrimSpace(body.Text), maxCoverLetterLen)
-	instruction := clampLen(strings.TrimSpace(body.Instruction), maxRefineInstructionLen)
+	text := strings.TrimSpace(body.Text)
+	instruction := strings.TrimSpace(body.Instruction)
 	if text == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "text required")
 		return
 	}
 	if instruction == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "instruction required")
+		return
+	}
+	// Cutting either would hand back a letter without its ending, or follow
+	// half an instruction.
+	if tooLong(text, maxCoverLetterLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the letter to 20,000 characters or fewer.")
+		return
+	}
+	if tooLong(instruction, maxRefineInstructionLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the instruction to 400 characters or fewer.")
 		return
 	}
 

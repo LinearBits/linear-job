@@ -74,6 +74,8 @@
 
 .jobs-app .jobs-nav-label {
   min-width: 0;
+  /* The box clips: at a line height of 1 it would cut "g" and "p". */
+  line-height: 1.4;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -86,7 +88,7 @@
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--text-2);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 650;
   line-height: 1;
   text-align: center;
@@ -650,6 +652,12 @@
   color: var(--text);
 }
 
+@media (max-width: 639px) {
+  .jobs-app .jobs-topbar-credits .jobs-credits-btn__unit {
+    display: none;
+  }
+}
+
 /* Compact the tools before sacrificing the navigation labels. */
 @container jobs-topbar (max-width: 70rem) {
   .jobs-app .jobs-topbar-credits .jobs-credits-btn__unit {
@@ -694,7 +702,6 @@
     inset-inline-end: -0.1875rem;
     padding-block: 1px;
     border: 1px solid var(--surface);
-    font-size: 9px;
   }
 }
 @container jobs-nav (max-width: 45rem) {

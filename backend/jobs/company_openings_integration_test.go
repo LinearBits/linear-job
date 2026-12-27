@@ -73,6 +73,27 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 		t.Fatalf("all stats miss the board: %v", err)
 	}
 
+	// A read that could not make out every role closes none of them, until one
+	// has gone unseen for a month.
+	partial := first
+	partial.Partial, partial.Openings = true, first.Openings[:1]
+	if err := repo.SaveCompanyBoard(ctx, board, partial); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := repo.ListCompanyOpenings(ctx, board); err != nil || len(kept) != 2 {
+		t.Fatalf("after a partial read = %+v, %v", kept, err)
+	}
+	exec(`update jobs.company_openings set last_seen_at = now() - interval '31 days' where company_slug = $1`, board)
+	if err := repo.SaveCompanyBoard(ctx, board, partial); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := repo.ListCompanyOpenings(ctx, board); err != nil || len(kept) != 1 || kept[0].URL != "https://a.test/1" {
+		t.Fatalf("a month after a partial read = %+v, %v", kept, err)
+	}
+	if err := repo.SaveCompanyBoard(ctx, board, first); err != nil {
+		t.Fatal(err)
+	}
+
 	// The next read drops the role that closed and keeps the one still open.
 	second := first
 	second.Openings = append(slices.Clone(first.Openings[:1]), careersite.Opening{Title: "Data Engineer", URL: "https://a.test/3"})

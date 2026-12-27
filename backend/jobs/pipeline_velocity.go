@@ -159,18 +159,17 @@ func computePipelineVelocityReport(apps []velocityAppRow, transitions []velocity
 			dwellDaysByStage[app.Status] = append(dwellDaysByStage[app.Status], now.Sub(app.StageEnteredAt).Hours()/24.0)
 		}
 
-		isSubmitted := app.AppliedAt != nil || (app.Status != "saved" && app.Status != "tentative")
+		isSubmitted := app.AppliedAt != nil || (app.Status != "saved" && app.Status != "tentative" && app.Status != "in_progress")
 		hasInterview := app.Status == "interviewing" || app.Status == "offer" || app.Status == "accepted"
 		hasOffer := app.Status == "offer" || app.Status == "accepted"
 		hasReply := hasInterview || app.Status == "rejected"
 
-		if !hasInterview {
-			for _, tr := range eventsByApp[app.ID] {
-				if tr.ToStatus == "interviewing" || tr.ToStatus == "offer" || tr.ToStatus == "accepted" {
-					hasInterview = true
-					hasReply = true
-					break
-				}
+		for _, tr := range eventsByApp[app.ID] {
+			switch tr.ToStatus {
+			case "offer", "accepted":
+				hasOffer, hasInterview, hasReply = true, true, true
+			case "interviewing":
+				hasInterview, hasReply = true, true
 			}
 		}
 
@@ -311,6 +310,7 @@ func computePipelineVelocityReport(apps []velocityAppRow, transitions []velocity
 		empKey := normalizeEmployerKey(app.Company)
 		var prevAt *time.Time
 		var appliedAt *time.Time
+		replied := false
 		if app.AppliedAt != nil {
 			appliedAt = app.AppliedAt
 		}
@@ -335,7 +335,8 @@ func computePipelineVelocityReport(apps []velocityAppRow, transitions []velocity
 				t := ev.CreatedAt
 				appliedAt = &t
 			}
-			if (to == "interviewing" || to == "offer" || to == "rejected") && appliedAt != nil && !ev.CreatedAt.Before(*appliedAt) {
+			if !replied && (to == "interviewing" || to == "offer" || to == "accepted" || to == "rejected") && appliedAt != nil && !ev.CreatedAt.Before(*appliedAt) {
+				replied = true
 				replyD := ev.CreatedAt.Sub(*appliedAt).Hours() / 24.0
 				if ea, ok := empMap[empKey]; ok {
 					ea.days = append(ea.days, replyD)
@@ -371,7 +372,10 @@ func computePipelineVelocityReport(apps []velocityAppRow, transitions []velocity
 		if report.Transitions[i].Count != report.Transitions[j].Count {
 			return report.Transitions[i].Count > report.Transitions[j].Count
 		}
-		return report.Transitions[i].FromStatus < report.Transitions[j].FromStatus
+		if report.Transitions[i].FromStatus != report.Transitions[j].FromStatus {
+			return report.Transitions[i].FromStatus < report.Transitions[j].FromStatus
+		}
+		return report.Transitions[i].ToStatus < report.Transitions[j].ToStatus
 	})
 
 	channelLabels := map[string]string{
@@ -421,7 +425,10 @@ func computePipelineVelocityReport(apps []velocityAppRow, transitions []velocity
 		if di != dj {
 			return di < dj
 		}
-		return report.FastestEmployers[i].Applications > report.FastestEmployers[j].Applications
+		if report.FastestEmployers[i].Applications != report.FastestEmployers[j].Applications {
+			return report.FastestEmployers[i].Applications > report.FastestEmployers[j].Applications
+		}
+		return report.FastestEmployers[i].Company < report.FastestEmployers[j].Company
 	})
 	if len(report.FastestEmployers) > 8 {
 		report.FastestEmployers = report.FastestEmployers[:8]

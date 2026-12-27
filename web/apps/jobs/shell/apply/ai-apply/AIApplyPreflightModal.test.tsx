@@ -1,11 +1,17 @@
 /** @vitest-environment happy-dom */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AIApplyPreflightModal } from './AIApplyPreflightModal';
 import { getAIApplyPreflight } from './aiApplyApi';
+import { autofixAIApplyPreflight, checkReapplyConflicts } from '@jobs/shell/jobs/data/featuresApi';
 
-const state = vi.hoisted(() => ({ connected: true, aiApplyEnabled: false }));
+const state = vi.hoisted(() => ({
+  installed: true,
+  connected: true,
+  aiApplyEnabled: false,
+  needsReconnect: false,
+}));
 vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
   useCompanionBridge: () => ({ state }),
 }));
@@ -48,6 +54,20 @@ describe('preflight live browser readiness', () => {
   beforeEach(() => {
     state.connected = true;
     state.aiApplyEnabled = false;
+    state.needsReconnect = false;
+  });
+
+  it('blocks on a Companion whose key stopped working', async () => {
+    state.aiApplyEnabled = true;
+    state.needsReconnect = true;
+    render(
+      <MemoryRouter>
+        <AIApplyPreflightModal isOpen onClose={() => {}} />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Fix 1 blocker before AI Apply sends anything')).toBeTruthy();
+    expect(screen.getAllByText(/Job Companion needs to reconnect/).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Connected and enabled in this browser')).toBeNull();
   });
 
   it('blocks an offline runner and updates when the runner becomes enabled', async () => {
@@ -109,5 +129,50 @@ describe('preflight live browser readiness', () => {
     expect(screen.queryByText(/Linear Jobs Companion extension/)).toBeNull();
     expect(screen.queryByText('Companion extension')).toBeNull();
     expect(screen.getByText('0 of 1 checks passed')).toBeTruthy();
+  });
+
+  it('checks and fixes more than 50 applications in requests the server takes', async () => {
+    const ids = Array.from({ length: 60 }, (_, index) => `app-${index}`);
+    vi.mocked(getAIApplyPreflight).mockResolvedValue({
+      ready: false,
+      score: 50,
+      targetJobs: 60,
+      warnings: [],
+      blockers: [],
+      checks: [
+        {
+          id: 'resume-coverage',
+          label: 'Résumé',
+          category: 'Documents',
+          passed: false,
+          detail: '60 applications need a résumé',
+          severity: 'blocker',
+        },
+      ],
+      estimatedMinutes: 0,
+      atsCompatibility: {},
+    } as never);
+    vi.mocked(checkReapplyConflicts).mockResolvedValue({
+      ok: true,
+      data: { conflicts: [] },
+    } as never);
+    vi.mocked(autofixAIApplyPreflight).mockImplementation(
+      async ({ applicationIds = [] }) =>
+        ({ ok: true, data: { assignedCount: applicationIds.length, stillMissing: [] } }) as never,
+    );
+    render(
+      <MemoryRouter>
+        <AIApplyPreflightModal isOpen onClose={() => {}} applicationIds={ids} />
+      </MemoryRouter>,
+    );
+    await waitFor(() =>
+      expect(
+        vi.mocked(checkReapplyConflicts).mock.calls.map(([body]) => body.applicationIds?.length),
+      ).toEqual([50, 10]),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /résumé/i }));
+    expect(
+      await screen.findByText('Assigned best matching résumé to 60 applications.'),
+    ).toBeTruthy();
   });
 });

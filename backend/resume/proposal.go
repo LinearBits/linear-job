@@ -162,7 +162,7 @@ func (h *Handler) handleAcceptParseProposal(w http.ResponseWriter, r *http.Reque
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 	if body.ExpectedVersion == nil {
@@ -284,7 +284,7 @@ func (h *Handler) handleDismissParseProposal(w http.ResponseWriter, r *http.Requ
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 	updated, found, err := store.DismissResumeParseProposal(ctx, r.PathValue("id"), p.ID, body.ProposalCreatedAt)

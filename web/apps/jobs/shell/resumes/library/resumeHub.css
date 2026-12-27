@@ -239,7 +239,7 @@
   text-align: left;
   color: var(--text);
 }
-.jobs-app .resume-add-dialog__starter img {
+.jobs-app .resume-add-dialog__starter :is(img, .resume-starter-mark) {
   width: 3.75rem;
   border-radius: 0.25rem;
 }

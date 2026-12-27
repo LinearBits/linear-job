@@ -38,10 +38,7 @@ func (h *Handler) holdInbound(ctx context.Context, profile *applymail.InboxProfi
 func (h *Handler) storeHeld(ctx context.Context, profileID string, received *sharedmail.ReceivedEmail, providerID string) (applymail.EmailMessage, error) {
 	fromAddr := normalizeAddress(received.From)
 	subject := applymail.OneLineHeader(received.Subject)
-	bodyText := received.Text
-	if bodyText == "" {
-		bodyText = stripTags(mailTextBlockBreakRe.ReplaceAllString(received.HTML, "\n"))
-	}
+	bodyText := inboundBodyText(received)
 	thread, err := h.repo.FindEmailThreadByMessageIDs(ctx, profileID, referencedMessageIDs(received.RawJSON))
 	if err != nil {
 		return applymail.EmailMessage{}, err

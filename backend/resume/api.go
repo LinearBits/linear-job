@@ -420,7 +420,7 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 	if body.Title != nil {

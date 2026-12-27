@@ -222,6 +222,7 @@
 .jobs-app .jobs-card__link {
   display: inline-flex;
   align-items: center;
+  min-height: 24px;
   gap: 0.25rem;
   border-radius: 0.375rem;
   color: var(--accent-text);
@@ -305,7 +306,7 @@
   border-radius: 0.375rem;
   background: var(--jobs-muted-fill);
   color: var(--text-2);
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -323,17 +324,20 @@
  * Tailwind utility on the tag still wins over it.
  */
 :where(.jobs-app) button:where(.jobs-tag) {
-  height: 1.25rem;
+  height: max(24px, 1.5rem);
   padding: 0 0.375rem;
   border-radius: 0.375rem;
   background: var(--jobs-muted-fill);
   color: var(--text-2);
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-weight: 500;
   line-height: 1;
   transition:
     background-color 0.12s ease,
     color 0.12s ease;
+}
+:where(.jobs-app) a:where(.jobs-tag) {
+  min-height: 24px;
 }
 :where(.jobs-app) button:where(.jobs-tag:hover:not(:disabled)) {
   background: color-mix(in oklab, var(--jobs-aqua) 20%, var(--surface));
@@ -412,7 +416,7 @@
 }
 
 :where(.jobs-app .jobs-empty[data-inline]) {
-  flex-direction: row;
+  flex-flow: row wrap;
   align-items: center;
   gap: 0.75rem;
   padding: 0.625rem 0.75rem;
@@ -430,7 +434,7 @@
 }
 :where(.jobs-app .jobs-empty__text) {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 12rem;
 }
 :where(.jobs-app .jobs-empty[data-inline] .jobs-empty__hint) {
   max-width: none;

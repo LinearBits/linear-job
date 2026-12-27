@@ -15,7 +15,7 @@ import {
   type FirstPartyMessageThread,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { useApplyInboxHealth } from './useApplyInboxHealth';
-import { useInboxUpdatesFeed } from './useInboxUpdatesFeed';
+import { type InboxFeed, useInboxUpdatesFeed } from './useInboxUpdatesFeed';
 import {
   EMPTY_MAIL_COUNTS,
   getMailCounts,
@@ -33,6 +33,7 @@ import {
   type InboxListItem,
   type InboxSource,
 } from './mailThreadsHelpers';
+import { MAIL_SIGNATURE_QUERY_KEY } from './mailSignature';
 
 interface UseInboxFeedsParams {
   signedIn: boolean;
@@ -88,6 +89,18 @@ export function useInboxFeeds({
   const [appFilter, setAppFilter] = useState(initialApplicationId);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
+  // Three feeds share one banner: a good answer from one must not hide another's failure.
+  const feedErrorsRef = useRef<Record<InboxFeed, string | null>>({
+    mail: null,
+    employers: null,
+    updates: null,
+  });
+  const reportFeed = useCallback((feed: InboxFeed, message: string | null) => {
+    const errors = feedErrorsRef.current;
+    if (message === null && errors[feed] === null && feed !== 'mail') return;
+    errors[feed] = message;
+    setError(errors.mail ?? errors.employers ?? errors.updates);
+  }, []);
 
   const mailLoadedRef = useRef(false);
   const countsAbortRef = useRef<AbortController | null>(null);
@@ -113,6 +126,7 @@ export function useInboxFeeds({
     searchText: parsed.text,
     retryKey,
     setError,
+    reportFeed,
   });
   const effectiveFolder: InboxFolderParam = parsed.folder ?? folder;
   const effectiveLabel = parsed.label || label;
@@ -167,7 +181,7 @@ export function useInboxFeeds({
 
   const signatureQuery = useQuery(
     {
-      queryKey: ['jobs', 'mail-signature'],
+      queryKey: MAIL_SIGNATURE_QUERY_KEY,
       queryFn: ({ signal }) => getMailSignature(signal),
       enabled: signedIn,
       ...LIVE_READ,
@@ -240,7 +254,7 @@ export function useInboxFeeds({
       setThreads(res.threads);
       setTotal(res.total);
       setUnread(res.unread);
-      setError(null);
+      reportFeed('mail', null);
       const openId = openRef.current;
       if (
         openId &&
@@ -253,7 +267,7 @@ export function useInboxFeeds({
       setLoading(false);
     } else if (mailQuery.isError) {
       const err = mailQuery.error;
-      setError(err instanceof Error ? err.message : 'Could not load mail');
+      reportFeed('mail', err instanceof Error ? err.message : 'Could not load mail');
       mailLoadedRef.current = true;
       setLoading(false);
     }
@@ -269,6 +283,7 @@ export function useInboxFeeds({
     openRef,
     openSourceRef,
     refreshOpenMailRef,
+    reportFeed,
   ]);
 
   const firstPartyQuery = useQuery(
@@ -301,6 +316,7 @@ export function useInboxFeeds({
     if (!firstPartyLoadedRef.current && firstPartyQuery.isFetching) setFirstPartyLoading(true);
     if (firstPartyQuery.isSuccess) {
       const response = firstPartyQuery.data;
+      reportFeed('employers', null);
       setFirstPartyThreads((previous) =>
         keepOlderPages ? mergeFreshFirstPage(response.threads, previous) : response.threads,
       );
@@ -319,7 +335,10 @@ export function useInboxFeeds({
       setFirstPartyLoading(false);
     } else if (firstPartyQuery.isError) {
       const err = firstPartyQuery.error;
-      setError(err instanceof Error ? err.message : 'Could not load employer conversations');
+      reportFeed(
+        'employers',
+        err instanceof Error ? err.message : 'Could not load employer conversations',
+      );
       firstPartyLoadedRef.current = true;
       setFirstPartyLoading(false);
     }
@@ -335,6 +354,7 @@ export function useInboxFeeds({
     openRef,
     openSourceRef,
     refreshOpenFirstPartyRef,
+    reportFeed,
   ]);
 
   const loadMoreFirstParty = async () => {

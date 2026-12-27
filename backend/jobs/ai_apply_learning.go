@@ -57,7 +57,7 @@ var titleUpperTokens = map[string]bool{
 
 func titleTokens(s string) []string {
 	out := make([]string, 0, 6)
-	for _, tok := range strings.Fields(normalizeQuestion(s)) {
+	for _, tok := range strings.Fields(nonWordRe.ReplaceAllString(strings.ToLower(s), " ")) {
 		if titleNoiseTokens[tok] || strings.Trim(tok, "0123456789") == "" {
 			continue
 		}
@@ -271,8 +271,13 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 	}
 	var missing, preferred []string
 	if declineTeaches(reason) {
-		if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
-			preferred = h.allTargetTitles(ctx, p.ID, prefs)
+		prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
+		if err == nil {
+			preferred, err = h.allTargetTitles(ctx, p.ID, prefs)
+		}
+		if err != nil {
+			slog.Warn("jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
+			return
 		}
 		if mapping := h.resumeMappingFor(ctx, p.ID, resumeID); len(mapping) > 0 {
 			missing = evaluateJobMatch(mapping, job).MissingSkills
@@ -311,94 +316,6 @@ func (h *Handler) resumeMappingFor(ctx context.Context, profileID, resumeID stri
 		return nil
 	}
 	return mapping
-}
-
-// recordRunnerAnswers keeps what a run proposed and queues the questions it
-// could not answer for the answer library. Errors are logged; it reports
-// whether the run's answers were saved, which review before submit needs.
-func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run *AIApplyRun, questions []aiQuestion, answers []aiAnswer) bool {
-	ls, ok := h.learningStore()
-	if !ok || run == nil {
-		return false
-	}
-	rows := make([]RunAnswer, 0, len(answers))
-	unanswered := make([]aiQuestion, 0)
-	seen := map[string]bool{}
-	for i, a := range answers {
-		if i >= len(questions) {
-			break
-		}
-		q := questions[i]
-		key := clampLen(normalizeQuestion(q.Label), 500)
-		if key == "" || seen[key] || a.Source == aiAnswerSourceApproved {
-			continue
-		}
-		seen[key] = true
-		source := a.Source
-		switch source {
-		case "library", "profile", "ai", "template":
-		default:
-			source = "none"
-		}
-		rows = append(rows, RunAnswer{
-			Key: key, Label: q.Label, FieldType: clampLen(q.Type, 40), Options: q.Options,
-			Required: q.Required, Answer: clampLen(a.Answer, answerLimit(q.Label)), Source: source,
-		})
-		if source == "none" && !jobSpecificQuestion(q.Label) && !signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) {
-			unanswered = append(unanswered, q)
-		}
-	}
-	saved := true
-	if err := ls.RecordRunAnswers(ctx, profileID, run.ID, rows); err != nil {
-		saved = false
-		slog.Warn("jobs: AI Apply answer record failed", "profile", profileID, "run", run.ID, "error", err)
-	}
-	if err := ls.RecordAnswerRequests(ctx, profileID, run.ID, run.JobTitle, run.JobCompany, unanswered); err != nil {
-		slog.Warn("jobs: AI Apply unanswered-question record failed", "profile", profileID, "run", run.ID, "error", err)
-	}
-	return saved
-}
-
-// guessAnswerCategory files a question into the answer library's categories.
-func guessAnswerCategory(label string) string {
-	l := strings.ToLower(label)
-	switch {
-	case eeoRe.MatchString(label):
-		return "eeo"
-	case sponsorshipQuestionRe.MatchString(normalizeQuestion(label)) || workAuthorizationQuestionRe.MatchString(normalizeQuestion(label)) ||
-		strings.Contains(l, "sponsor") || strings.Contains(l, "authoriz") || strings.Contains(l, "visa"):
-		return "work_auth"
-	case strings.Contains(l, "salary") || strings.Contains(l, "compensation") || strings.Contains(l, "bonus") || strings.Contains(l, "equity"):
-		return "compensation"
-	case strings.Contains(l, "relocat"):
-		return "relocation"
-	}
-	return "general"
-}
-
-// saveLibraryAnswer writes answer for question into the library, updating the
-// entry with the same normalized question when one exists.
-func (h *Handler) saveLibraryAnswer(ctx context.Context, profileID, question, answer string, library []Answer) error {
-	key := normalizeQuestion(question)
-	for _, existing := range library {
-		if normalizeQuestion(existing.Question) == key {
-			if existing.Answer == answer {
-				return nil
-			}
-			_, err := h.repo.UpdateAnswer(ctx, existing.ID, profileID, nil, nil, &answer, nil)
-			return err
-		}
-	}
-	_, err := h.repo.CreateAnswer(ctx, profileID, guessAnswerCategory(question), clampLen(question, maxLongFieldLen), answer, false)
-	return err
-}
-
-// libraryWorthy is whether a confirmed run answer should be reused on later
-// forms: not job-specific, not a signature or consent, and short enough.
-func libraryWorthy(a RunAnswer) bool {
-	return a.Answer != "" && (a.Source == "ai" || a.Source == "template") &&
-		!jobSpecificQuestion(a.Label) && !signatureRe.MatchString(a.Label) &&
-		!certificationRe.MatchString(a.Label) && !hasUnresolvedTemplateFields(a.Answer)
 }
 
 // --- per-application tailoring ---

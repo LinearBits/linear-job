@@ -26,8 +26,8 @@ export function StarterPicker({
 }: {
   libraryHref?: string;
   label: string;
-  items: StarterPickerItem[];
-  categories: { id: string; label: string }[];
+  items: readonly StarterPickerItem[];
+  categories: readonly { id: string; label: string }[];
   onUse: (id: string) => void;
 }) {
   return (
@@ -63,8 +63,8 @@ function StarterPanel({
 }: {
   libraryHref?: string;
   label: string;
-  items: StarterPickerItem[];
-  categories: { id: string; label: string }[];
+  items: readonly StarterPickerItem[];
+  categories: readonly { id: string; label: string }[];
   onUse: (id: string) => void;
 }) {
   const [category, setCategory] = useState('all');
@@ -86,7 +86,7 @@ function StarterPanel({
   return (
     <div className="flex min-h-0 flex-col gap-2 p-2.5">
       <p className="text-[12px] text-ink3">
-        Samples are starting points. Finish every template field with your own facts before saving.
+        Pick a starting point, then fill in your own facts. Text with gaps cannot be saved yet.
         {libraryHref ? (
           <>
             {' '}
@@ -99,13 +99,13 @@ function StarterPanel({
       </p>
       <div className="relative">
         <SearchIcon
-          className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+          className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
           aria-hidden
         />
         <input
           type="search"
           aria-label={`Search ${label.toLowerCase()}`}
-          className={cn(APPLY_INPUT, 'h-8 pl-8')}
+          className={cn(APPLY_INPUT, 'h-8 ps-8')}
           placeholder="Search samples"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -140,7 +140,7 @@ function StarterPanel({
                   type="button"
                   aria-current={picked.id === item.id ? 'true' : undefined}
                   className={cn(
-                    'w-full px-2.5 py-2 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]',
+                    'w-full px-2.5 py-2 text-start transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]',
                     picked.id === item.id
                       ? 'bg-[var(--jobs-muted-fill)]'
                       : 'hover:bg-[var(--jobs-muted-fill)]',

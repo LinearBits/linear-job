@@ -96,6 +96,8 @@ export interface CompanionBridgeState {
   accountMismatch: boolean;
   /** A pairing waits for the member to confirm it in the Companion's own window. */
   pairingPending: boolean;
+  /** This Companion says itself whether a pairing waits; an older one never does. */
+  pairingReported?: boolean;
 }
 
 export const INITIAL_STATE: CompanionBridgeState = {
@@ -192,6 +194,9 @@ export function parseStatePatch(
       appBase,
       aiApplyError: 'Companion is paired with another workspace. Connect it here first.',
       capabilities: parseCapabilities(data.capabilities, []),
+      ...(typeof data.pairingPending === 'boolean'
+        ? { pairingPending: data.pairingPending, pairingReported: true }
+        : {}),
     };
   }
   if (!belongsToWorkspace(prev.appBase)) prev = INITIAL_STATE;
@@ -275,6 +280,13 @@ export function parseStatePatch(
       : nestedAi && 'error' in nestedAi
         ? null
         : prev.aiApplyError;
+  const pairing =
+    typeof data.pairingPending === 'boolean'
+      ? { pairingPending: data.pairingPending, pairingReported: true }
+      : {
+          pairingPending: prev.pairingPending ?? false,
+          ...(prev.pairingReported ? { pairingReported: true } : {}),
+        };
   return {
     bridgeId: bridgeId ?? (typeof data.appBase === 'string' ? undefined : prev.bridgeId),
     installed: true,
@@ -302,17 +314,17 @@ export function parseStatePatch(
     needsReconnect:
       typeof data.needsReconnect === 'boolean'
         ? data.needsReconnect
-        : (prev.needsReconnect ?? false),
+        : nestedAi?.needsReconnect === true || (prev.needsReconnect ?? false),
     accountFingerprint: parseFingerprint(data.accountFingerprint, prev.accountFingerprint ?? null),
     accountMismatch: prev.accountMismatch ?? false,
-    pairingPending: prev.pairingPending ?? false,
+    ...pairing,
   };
 }
 
 /**
  * Marks a Companion paired with another account than `webFingerprint` (the
- * signed-in profile's), and ends a pairing that waited for confirmation once
- * the Companion reports this account. Unknown on either side is no mismatch.
+ * signed-in profile's), and ends a pairing that waited for confirmation once an
+ * older Companion reports this account. Unknown on either side is no mismatch.
  */
 export function withAccountCheck(
   state: CompanionBridgeState,
@@ -326,6 +338,7 @@ export function withAccountCheck(
   );
   const confirmed = Boolean(
     state.pairingPending &&
+    !state.pairingReported &&
     state.connected &&
     webFingerprint &&
     state.accountFingerprint === webFingerprint,

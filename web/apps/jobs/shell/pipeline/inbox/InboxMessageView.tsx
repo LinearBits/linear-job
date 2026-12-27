@@ -106,7 +106,7 @@ export function MailMessageCard({
         ) : null}
         <div className="mx-msg__body">{main ? <Linkified text={main} /> : '(empty)'}</div>
         {message.deliveryError ? (
-          <p role="note" className="mt-1.5 text-[length:var(--fs-2xs)] font-medium text-bad">
+          <p role="note" className="mt-1.5 text-[12px] font-medium text-bad">
             {message.status ? `${message.status}: ` : ''}
             {message.deliveryError}
           </p>

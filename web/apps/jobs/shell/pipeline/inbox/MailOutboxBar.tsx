@@ -65,8 +65,8 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
         <span
           className={
             failed
-              ? 'block text-[11.5px] leading-snug text-ink2'
-              : 'block truncate text-[11.5px] text-ink3'
+              ? 'block text-[12px] leading-snug text-ink2'
+              : 'block truncate text-[12px] text-ink3'
           }
         >
           {item.status === 'failed'

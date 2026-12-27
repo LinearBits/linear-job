@@ -13,6 +13,11 @@ const api = vi.hoisted(() => ({
   saveMailSignature: vi.fn(),
 }));
 
+const profile = vi.hoisted(() => ({ current: {} as Record<string, string> }));
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => ({ ...EMPTY_PROFILE, ...profile.current }) };
+});
 vi.mock('./mailActionsApi', async (load) => ({
   ...(await load<typeof import('./mailActionsApi')>()),
   ...api,
@@ -101,5 +106,21 @@ describe('Mail settings', () => {
       'Jordan Lee, Austin',
     );
     vi.unstubAllGlobals();
+  });
+
+  it('writes the signature from the profile, under anything already typed', async () => {
+    profile.current = { name: 'Priya Shah', linkedin: 'https://www.linkedin.com/in/priya/' };
+    api.getMailSignature.mockResolvedValue('');
+    render(<MailSettingsMenu />);
+    fireEvent.click(screen.getByRole('button', { name: 'Inbox settings' }));
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Signature' });
+    fireEvent.click(screen.getByRole('button', { name: 'Write it from my profile' }));
+    expect(input.value).toBe('Priya Shah\nlinkedin.com/in/priya');
+    expect(screen.queryByRole('button', { name: /my profile/ })).toBeNull();
+
+    fireEvent.change(input, { target: { value: 'Talk soon,' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add my profile details' }));
+    expect(input.value).toBe('Talk soon,\nPriya Shah\nlinkedin.com/in/priya');
+    profile.current = {};
   });
 });

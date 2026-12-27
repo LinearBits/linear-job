@@ -173,7 +173,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
               role="columnheader"
               aria-label={WEEKDAY_NAMES[i]}
               title={WEEKDAY_NAMES[i]}
-              className="pb-0.5 text-center text-[11px] font-semibold uppercase tracking-wider text-ink3"
+              className="pb-0.5 text-center text-[12px] font-semibold uppercase tracking-wider text-ink3"
             >
               <span aria-hidden>{d}</span>
             </span>
@@ -286,7 +286,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
                 );
               })}
             </ul>
-            <p className="text-[length:var(--fs-2xs)] text-ink3">Times in {TIME_ZONE}.</p>
+            <p className="text-[12px] text-ink3">Times in {TIME_ZONE}.</p>
           </>
         )
       ) : (

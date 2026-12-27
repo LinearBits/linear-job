@@ -553,6 +553,7 @@ export function CandidateDetailDrawer({
                       notes={notes}
                       notesError={notesError}
                       noteBody={noteBody}
+                      templateContext={{ candidate: detail.candidateName, role: detail.jobTitle }}
                       busy={busy}
                       onRetryNotes={() => void load(true)}
                       onNoteBodyChange={setNoteBody}

@@ -75,10 +75,20 @@ func (l *lane) wait(ctx context.Context) error {
 	return nil
 }
 
+// retryAfter reads a Retry-After value, which is seconds or an HTTP date.
+func retryAfter(value string, now time.Time) time.Duration {
+	if seconds, err := strconv.Atoi(value); err == nil {
+		return time.Duration(min(seconds, 86_400)) * time.Second
+	}
+	if until, err := http.ParseTime(value); err == nil {
+		return until.Sub(now)
+	}
+	return 0
+}
+
 // pause stops requests to the platform for as long as it asks, within reason.
 func (l *lane) pause(header http.Header) {
-	seconds, _ := strconv.Atoi(header.Get("Retry-After"))
-	length := min(max(time.Duration(min(seconds, 86_400))*time.Second, minPause), maxPause)
+	length := min(max(retryAfter(header.Get("Retry-After"), time.Now()), minPause), maxPause)
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.pausedUntil = time.Now().Add(length)

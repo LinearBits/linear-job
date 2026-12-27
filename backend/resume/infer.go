@@ -3,7 +3,6 @@ package resume
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -31,8 +30,8 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 		Provider   string `json:"provider"`
 		Model      string `json:"model"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 16*1024)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err, "invalid request body")
 		return
 	}
 

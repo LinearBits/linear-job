@@ -291,7 +291,27 @@ func HeuristicRedesignRecommendation(m Mapping, targetRole, focus, styleGoal str
 		Rationale:      "Upgraded to Modern Editorial with structured skill chips and high-contrast typographic hierarchy for fast recruiter scanning.",
 	}
 
+	// Goals the redesign menu names outright; words in the résumé never pick these.
+	goal := strings.ToLower(styleGoal)
 	switch {
+	case strings.Contains(goal, "graduate"):
+		rec.TemplateID = "graduate"
+		rec.AccentColor = "#0E7490"
+		rec.SkillLayout = "inline"
+		rec.SectionOrder = []string{"summary", "education", "projects", "experience", "skills", "certifications", "awards", "publications", "languages"}
+		rec.Rationale = "Chose the New Graduate layout: education and projects come first and the page stays full with little work history."
+	case strings.Contains(goal, "federal"):
+		rec.TemplateID = "federal"
+		rec.AccentColor = "#111111"
+		rec.HeadingStyle = "rule"
+		rec.SkillLayout = "inline"
+		rec.SectionOrder = []string{"summary", "experience", "education", "certifications", "skills", "awards", "projects", "publications", "languages"}
+		rec.Rationale = "Chose the Government layout: plain type at reading size, with your name and a page number on every page."
+	case strings.Contains(goal, "pivot"):
+		rec.TemplateID = "pivot"
+		rec.AccentColor = "#6D28D9"
+		rec.SkillLayout = "grouped"
+		rec.Rationale = "Chose the Career Change layout: grouped skills lead and dates stay quiet in the line."
 	case strings.Contains(combined, "academic") || strings.Contains(combined, "research") || strings.Contains(combined, "phd") || len(m.Publications) > 0:
 		rec.TemplateID = "academic"
 		rec.AccentColor = "#1F2937"
@@ -336,15 +356,8 @@ func HeuristicRedesignRecommendation(m Mapping, targetRole, focus, styleGoal str
 
 func sanitizeDesignRecommendation(rec ResumeDesignRecommendation, m Mapping) ResumeDesignRecommendation {
 	fallback := HeuristicRedesignRecommendation(m, "", "", rec.TemplateID)
-	validTemplates := map[string]bool{
-		"classic": true, classicSerifTemplateID: true, "ivy": true, "compact": true,
-		"executive": true, "modern": true, "minimal": true, "faang": true,
-		"academic": true, "product": true, "editorial": true, "swiss": true,
-		"slate": true, "mono": true, "atlas": true, "horizon": true,
-		"timeline": true, "bold": true, "elegant": true, "cascade": true,
-	}
 	tpl := strings.ToLower(strings.TrimSpace(rec.TemplateID))
-	if !validTemplates[tpl] {
+	if _, known := templateCatalog[tpl]; !known {
 		rec.TemplateID = fallback.TemplateID
 	} else {
 		rec.TemplateID = tpl

@@ -307,6 +307,22 @@ export function InlineAlert({
   );
 }
 
+/** What is on screen stays; this says it may be out of date. */
+export function RefreshFailedAlert({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <InlineAlert
+      tone="warn"
+      action={
+        <Button size="xs" variant="quiet" onClick={onRetry}>
+          Retry
+        </Button>
+      }
+    >
+      Could not refresh, so this may be out of date: {message}
+    </InlineAlert>
+  );
+}
+
 /*
  * Status colours carry meaning, so they use the semantic tokens rather than the
  * brand section hues (which are all greens and blues and made "Rejected" and

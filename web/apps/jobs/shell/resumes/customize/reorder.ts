@@ -77,4 +77,12 @@ export const FOCUS_PRESETS = [
   { focus: 'aws', label: 'Cloud / AWS', role: 'Cloud Engineer' },
   { focus: 'go', label: 'Go Developer', role: 'Go Backend Engineer' },
   { focus: 'kubernetes', label: 'DevOps / K8s', role: 'Platform Engineer' },
+  { focus: 'typescript', label: 'TypeScript', role: 'Full-Stack Engineer' },
+  { focus: 'c#', label: '.NET / C#', role: '.NET Engineer' },
+  { focus: 'sql', label: 'Data / SQL', role: 'Data Engineer' },
+  { focus: 'machine learning', label: 'Machine learning', role: 'Machine Learning Engineer' },
+  { focus: 'security', label: 'Security', role: 'Security Engineer' },
+  { focus: 'swift', label: 'iOS / Swift', role: 'iOS Engineer' },
+  { focus: 'kotlin', label: 'Android / Kotlin', role: 'Android Engineer' },
+  { focus: 'playwright', label: 'Test automation', role: 'Test Automation Engineer' },
 ] as const;

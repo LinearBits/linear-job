@@ -1,4 +1,4 @@
-import { hasTemplateFields, templateFields } from '../starterTemplates';
+import { hasTemplateFields, templateFields } from '../templateFields';
 
 const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 const HTML_BLOCK = /<(?:style|script)\b[\s\S]*?<\/(?:style|script)\s*>/gi;

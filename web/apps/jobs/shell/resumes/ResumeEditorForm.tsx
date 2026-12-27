@@ -22,6 +22,12 @@ import {
   RESUME_EDITOR_INPUT_CLS as inputCls,
   skillTagsDisplayValue,
 } from './resumeEditorHelpers';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
+import {
+  SUMMARY_CATEGORIES,
+  SUMMARY_MAX_LENGTH,
+  SUMMARY_TEMPLATES,
+} from './customize/resumeSnippets';
 import type { ResumeEditorState } from './useResumeEditorState';
 
 export function ResumeEditorForm({
@@ -77,6 +83,19 @@ export function ResumeEditorForm({
           placeholder="Two or three lines on what you do and what you’re known for"
           className={cn('resize-y', inputCls, chromeText.base)}
         />
+        {!readOnly ? (
+          <TextTemplateTools
+            className="mt-1.5"
+            surface="resume-summaries"
+            templates={SUMMARY_TEMPLATES}
+            categories={SUMMARY_CATEGORIES}
+            noun="summary"
+            value={mapping.summary}
+            onChange={(summary) => setMapping({ ...mapping, summary })}
+            maxLength={SUMMARY_MAX_LENGTH}
+            label="Summary templates"
+          />
+        ) : null}
       </section>
 
       <section

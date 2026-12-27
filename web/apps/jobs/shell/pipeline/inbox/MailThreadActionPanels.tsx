@@ -76,7 +76,7 @@ export function SnoozePanel({
         </button>
       ))}
       <div className="mt-1 grid gap-1 border-t border-[var(--jobs-hairline)] px-1 pt-2">
-        <label htmlFor={inputId} className="text-[11.5px] font-medium text-ink3">
+        <label htmlFor={inputId} className="text-[12px] font-medium text-ink3">
           Pick a date and time
         </label>
         <div className="flex gap-1">
@@ -128,7 +128,7 @@ export function TagPicker({
   const userTagged = thread.labelSource === 'user';
   return (
     <div className="grid gap-2 p-1">
-      <p className="text-[11.5px] font-semibold text-ink2">
+      <p className="text-[12px] font-semibold text-ink2">
         {userTagged ? 'Tagged by you' : current ? 'Tagged automatically' : 'Tag this conversation'}
       </p>
       <div role="group" aria-label="Mail category" className="flex flex-wrap gap-1">
@@ -155,7 +155,7 @@ export function TagPicker({
           );
         })}
       </div>
-      <p className="text-[11px] leading-snug text-ink3">
+      <p className="text-[12px] leading-snug text-ink3">
         Your tag files the whole conversation and wins over the automatic one.
         {userTagged ? (
           <>
@@ -197,7 +197,7 @@ export function ForwardForm({ message, onDone }: { message: EmailMessage; onDone
           .finally(() => setSending(false));
       }}
     >
-      <p className="text-[11.5px] font-semibold text-ink2">
+      <p className="text-[12px] font-semibold text-ink2">
         Forward the latest message to{' '}
         {accountEmail ? <span className="font-mono">{accountEmail}</span> : 'your account email'}
       </p>
@@ -211,9 +211,9 @@ export function ForwardForm({ message, onDone }: { message: EmailMessage; onDone
         placeholder="Add a note (optional)"
         onChange={(e) => setNote(e.target.value)}
       />
-      <p className="text-[11px] text-ink3">Mail forwards only to your own account email.</p>
+      <p className="text-[12px] text-ink3">Mail forwards only to your own account email.</p>
       {error ? (
-        <p role="alert" className="text-[11.5px] text-bad">
+        <p role="alert" className="text-[12px] text-bad">
           {error}
         </p>
       ) : null}
@@ -270,11 +270,11 @@ export function LinkForm({
           .finally(() => setSaving(false));
       }}
     >
-      <label htmlFor={selectId} className="text-[11.5px] font-semibold text-ink2">
+      <label htmlFor={selectId} className="text-[12px] font-semibold text-ink2">
         Which application is this mail about?
       </label>
       {apps === null ? (
-        <p className="flex items-center gap-1.5 text-[11.5px] text-ink3">
+        <p className="flex items-center gap-1.5 text-[12px] text-ink3">
           <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
           Loading your roles…
         </p>
@@ -295,7 +295,7 @@ export function LinkForm({
         </select>
       )}
       {error ? (
-        <p role="alert" className="text-[11.5px] text-bad">
+        <p role="alert" className="text-[12px] text-bad">
           {error}
         </p>
       ) : null}

@@ -57,7 +57,10 @@ export function EncyclopediaSkillDetail({
   const techHref = `${pagePath('tech')}/${encodeURIComponent(skill.id)}`;
   const practiceHref = `${techHref}?tab=theory`;
   const copyTerm = (term: string) => {
-    if (!navigator.clipboard?.writeText) return;
+    if (!navigator.clipboard?.writeText) {
+      toast('Could not copy to clipboard.', 'bad');
+      return;
+    }
     void navigator.clipboard
       .writeText(term)
       .then(() => toast(`Copied “${term}”.`, 'good'))

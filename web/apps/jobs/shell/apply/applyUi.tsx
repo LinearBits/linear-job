@@ -26,7 +26,7 @@ export const APPLY_BTN_SECONDARY =
 
 /** A small bordered action for in-card helpers (STAR helper, guided sections). */
 export const APPLY_BTN_SOFT =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border-control bg-control px-2.5 text-[length:var(--fs-2xs)] font-medium text-foreground-light transition-colors duration-150 hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border-control bg-control px-2.5 text-[12px] font-medium text-foreground-light transition-colors duration-150 hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
 
 export const APPLY_ICON_BTN =
   'grid size-7 shrink-0 place-items-center max-sm:size-10 rounded-md text-ink3 transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
@@ -38,7 +38,7 @@ export const APPLY_CHIP =
 /** A sentence-case eyebrow over a group (12px, muted). */
 export const APPLY_EYEBROW = 'text-[12px] font-medium text-ink3';
 
-export const APPLY_LABEL = 'text-[length:var(--fs-2xs)] font-medium text-ink2';
+export const APPLY_LABEL = 'text-[12px] font-medium text-ink2';
 
 /** A labelled field: the label wraps the control so it names it. */
 export function ApplyField({
@@ -82,7 +82,7 @@ export function ApplyFormSection({
           <h3 className="truncate text-[length:var(--fs-xs)] font-semibold tracking-[-0.01em] text-ink">
             {title}
           </h3>
-          {hint ? <p className="text-[length:var(--fs-2xs)] leading-4 text-ink3">{hint}</p> : null}
+          {hint ? <p className="text-[12px] leading-4 text-ink3">{hint}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
       </div>

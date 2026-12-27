@@ -130,6 +130,8 @@ func (r *Repository) UpdateJobOffer(ctx context.Context, id, profileID string, i
 		Location:        optText(in.Location),
 		Status:          optText(in.Status),
 		Notes:           optText(in.Notes),
+		SetExpiresAt:    in.SetExpiresAt,
+		ExpiresAt:       optTimestamptz(in.ExpiresAt),
 		ID:              oid,
 		ProfileID:       pid,
 	})
@@ -263,7 +265,7 @@ func (r *Repository) CreateInterviewPrepNote(ctx context.Context, profileID, app
 	}, nil
 }
 
-func (r *Repository) UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error) {
+func (r *Repository) UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, setScheduledAt bool, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error) {
 	nid, err := database.ParseUUID(id)
 	if err != nil {
 		return nil, err
@@ -279,6 +281,7 @@ func (r *Repository) UpdateInterviewPrepNote(ctx context.Context, id, profileID 
 	row, err := r.db.Q.UpdateInterviewPrepNote(ctx, postgres.UpdateInterviewPrepNoteParams{
 		RoundName:      optText(roundName),
 		RoundType:      optText(roundType),
+		SetScheduledAt: setScheduledAt,
 		ScheduledAt:    pgSched,
 		Interviewers:   optText(interviewers),
 		QuestionsAsked: optText(questionsAsked),

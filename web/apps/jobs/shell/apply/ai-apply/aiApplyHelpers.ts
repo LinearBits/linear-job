@@ -7,6 +7,7 @@ import {
   needsUserReason,
   type AIApplyHoldReason,
   type AIApplyRun,
+  type AIApplyRunAnswer,
   type AIApplyRunStatus,
   type SiteAccount,
 } from './aiApplyApi';
@@ -178,6 +179,11 @@ export function siteAccountStatusLabel(account: Pick<SiteAccount, 'status' | 'cr
   return SITE_ACCOUNT_STATUS[account.status] ?? 'Saved';
 }
 
+/** Queued emails go out when their hold ends, not in queue order, so they cannot be moved. */
+export function canPrioritizeRun(run: AIApplyRun): boolean {
+  return run.status === 'queued' && run.channel !== 'email';
+}
+
 export function needsReviewBeforeRetry(run: AIApplyRun): boolean {
   return (
     run.reason === 'uncertain-submit' ||
@@ -185,10 +191,41 @@ export function needsReviewBeforeRetry(run: AIApplyRun): boolean {
   );
 }
 
-export function extractUnknownFieldQuestion(reason?: string): string | null {
+function unknownField(reason?: string): string | null {
   if (!reason || !reason.startsWith('unknown-field:')) return null;
-  const question = reason.slice('unknown-field:'.length).trim();
-  return question || null;
+  return reason.slice('unknown-field:'.length).trim() || null;
+}
+
+/** The required file a run stopped on: no typed answer can fill it. */
+export function missingFile(run: Pick<AIApplyRun, 'reason' | 'steps'>) {
+  const label = unknownField(run.reason);
+  if (!label) return null;
+  const last = currentAttemptSteps(run).at(-1);
+  if (last?.step !== 'upload') return null;
+  return { label, downloadFailed: /^could not download/i.test(last.detail ?? '') };
+}
+
+/** The question a run stopped on, when a typed answer can get it past there. */
+export function unansweredQuestion(run: Pick<AIApplyRun, 'reason' | 'steps'>): string | null {
+  return missingFile(run) ? null : unknownField(run.reason);
+}
+
+/** Older Companions report the first 80 characters of a question; a shorter one is whole. */
+const CUT_QUESTION_MIN = 70;
+
+/**
+ * The run's own row for the question it stopped on. The reason may hold only the
+ * start of a long question; the row keeps all of it, and an answer is matched to that.
+ */
+export function openQuestionRow(
+  question: string,
+  answers: readonly AIApplyRunAnswer[],
+): AIApplyRunAnswer | undefined {
+  const open = answers.filter((row) => row.source === 'none');
+  const whole = open.find((row) => row.label.trim() === question);
+  if (whole || question.length < CUT_QUESTION_MIN) return whole;
+  const begun = open.filter((row) => row.label.trim().startsWith(question));
+  return begun.length === 1 ? begun[0] : undefined;
 }
 
 export function isAccountBlocker(reason?: string): boolean {
@@ -200,10 +237,28 @@ export interface BlockerGuidance {
   actionHint: string;
 }
 
+const ROOT_CAUSES: Record<string, { label: string; fix: string }> = {
+  consent: { label: 'Terms or privacy agreement', fix: '~1 min' },
+  signature: { label: 'Your signature', fix: '~1 min' },
+  attestation: { label: 'Your personal confirmation', fix: '~1 min' },
+  'job-board': { label: 'Job-board page', fix: '~3 min' },
+  'posting-closed': { label: 'The job is closed', fix: 'Nothing to' },
+  blocked: { label: 'Employer site blocks automation', fix: '~5 min' },
+  'rate-limited': { label: 'Employer site limited requests', fix: '~5 min' },
+  'email-pending': { label: 'Email still being delivered', fix: 'Nothing to' },
+  'email-review': { label: 'Email waiting for a check', fix: '~1 min' },
+  'invalid-url': { label: 'Apply link is not a web page', fix: '~2 min' },
+  'no-form': { label: 'No application form found', fix: '~2 min' },
+  timeout: { label: 'Employer site timed out', fix: '~2 min' },
+  'changed-page': { label: 'Application page changed', fix: '~2 min' },
+  'no-submit-button': { label: 'Submit button not found', fix: '~2 min' },
+  stuck: { label: 'Page stopped moving forward', fix: '~2 min' },
+};
+
 /** What stopped a run, in a few words, with a rough fix time. */
 export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
-  const question = extractUnknownFieldQuestion(run.reason);
-  if (question) return { label: 'Custom screening question', fix: '~30 sec' };
+  if (missingFile(run)) return { label: 'A file the form needs', fix: '~2 min' };
+  if (unansweredQuestion(run)) return { label: 'Custom screening question', fix: '~30 sec' };
   if (run.reason === 'review-before-submit') {
     return { label: 'Answers waiting for your approval', fix: '~1 min' };
   }
@@ -214,16 +269,40 @@ export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
   if (run.reason === 'verification') return { label: 'Email verification code', fix: '~30 sec' };
   if (run.reason === 'captcha') return { label: 'Human verification / CAPTCHA', fix: '~1 min' };
   if (needsReviewBeforeRetry(run)) return { label: 'Submission state review', fix: '~2 min' };
-  return { label: 'Portal timeout / selector drift', fix: '~2 min' };
+  return (
+    ROOT_CAUSES[run.reason ?? ''] ?? { label: 'The application did not finish', fix: '~2 min' }
+  );
 }
 
-export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
+/** `answer` says what the page offers for an open question: a retry with it, only saving it, or nothing. */
+export function blockerGuidance(
+  run: AIApplyRun,
+  answer: 'retry' | 'save' | 'none' = 'retry',
+): BlockerGuidance {
   const reason = run.reason ?? '';
-  if (extractUnknownFieldQuestion(reason)) {
+  // Only a run that waits for the person offers "I finished it".
+  const finish =
+    run.status === 'failed' ? 'mark the job as applied in your tracker' : 'choose “I finished it”';
+  const file = missingFile(run);
+  if (file?.downloadFailed) {
+    return {
+      title: 'Your résumé could not be attached',
+      actionHint: `Retry, or attach it in the employer tab and submit there, then ${finish}.`,
+    };
+  }
+  if (file) {
+    return {
+      title: `The form needs a file for “${file.label}”`,
+      actionHint: `Attach it in the employer tab and submit there, then ${finish}. Retrying stops at the same place.`,
+    };
+  }
+  if (unansweredQuestion(run)) {
     return {
       title: 'Employer form asked an unanswered question',
       actionHint:
-        'Save an answer below so AI Apply can reuse it automatically, then retry or finish in the employer tab.',
+        answer === 'retry'
+          ? 'Answer it below and retry, or finish in the employer tab.'
+          : `Answer it in the employer tab and submit there, then ${finish}.${answer === 'save' ? ' You can also save your answer below for later forms.' : ''}`,
     };
   }
   if (reason.startsWith('expired after waiting ')) {
@@ -234,6 +313,18 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
     };
   }
   switch (reason) {
+    case 'posting-closed':
+      return {
+        title: 'This job is closed',
+        actionHint:
+          'The employer page says it no longer takes applications. Check the posting before you retry.',
+      };
+    case 'blocked':
+    case 'rate-limited':
+      return {
+        title: needsUserReason(reason),
+        actionHint: `Open the employer site and apply there, then ${finish}.${run.status === 'failed' ? ' Or try again later.' : ''}`,
+      };
     case 'review-before-submit':
       return {
         title: 'Approve the answers AI Apply wrote',
@@ -243,8 +334,7 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
     case 'captcha':
       return {
         title: 'Human verification (CAPTCHA) required',
-        actionHint:
-          'Open the handed-off employer tab, solve the challenge and submit, then choose “I finished it”.',
+        actionHint: `Open the handed-off employer tab, solve the challenge and submit, then ${finish}.`,
       };
     case 'consent':
     case 'signature':
@@ -273,6 +363,16 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
         actionHint:
           'Contact was lost right around Submit. Check your Jobs inbox or the employer portal before retrying so you do not double-apply.',
       };
+    case 'email-pending':
+      return {
+        title: needsUserReason(reason),
+        actionHint: 'There is nothing to do. Cancel the run to stop the email from being sent.',
+      };
+    case 'email-review':
+      return {
+        title: needsUserReason(reason),
+        actionHint: 'Open Email reviews in the queue and confirm whether the email was sent.',
+      };
     case 'job-board':
       return {
         title: 'This is a job-board page (LinkedIn, Indeed, …)',
@@ -293,6 +393,13 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
         actionHint: 'Continue in the handed-off employer tab or retry when ready.',
       };
   }
+}
+
+/** The one line in a list that says why a run waits or failed. */
+export function stopReason(run: Pick<AIApplyRun, 'reason' | 'steps'>): string {
+  const file = missingFile(run);
+  if (file?.downloadFailed) return 'Your résumé could not be attached.';
+  return file ? `It needs a file for “${file.label}”.` : needsUserReason(run.reason);
 }
 
 export function sameRunView(before: AIApplyRun, after: AIApplyRun): boolean {
@@ -338,47 +445,6 @@ export function sameRunView(before: AIApplyRun, after: AIApplyRun): boolean {
   );
 }
 
-const OPEN_PRIORITY: Partial<Record<AIApplyRunStatus, number>> = {
-  needs_user: 0,
-  running: 1,
-  queued: 2,
-};
-
-/** The server's open-queue order: needs-you, applying, queued; newest queued first. */
-function compareOpenRuns(left: AIApplyRun, right: AIApplyRun): number {
-  return (
-    (OPEN_PRIORITY[left.status] ?? 3) - (OPEN_PRIORITY[right.status] ?? 3) ||
-    Date.parse(right.queuedAt) - Date.parse(left.queuedAt) ||
-    (right.id > left.id ? 1 : right.id < left.id ? -1 : 0)
-  );
-}
-
-export function mergeActiveChanges(
-  previous: AIApplyRun[],
-  changes: AIApplyRun[],
-  limit: number,
-): AIApplyRun[] {
-  const byId = new Map(previous.map((run) => [run.id, run]));
-  for (const run of changes) {
-    if (OPEN_PRIORITY[run.status] === undefined) byId.delete(run.id);
-    else byId.set(run.id, run);
-  }
-  return [...byId.values()].sort(compareOpenRuns).slice(0, limit);
-}
-
-export function activeWindowIsExact(
-  previous: AIApplyRun[],
-  merged: AIApplyRun[],
-  limit: number,
-  activeTotal: number,
-): boolean {
-  if (merged.length !== Math.min(activeTotal, limit)) return false;
-  if (previous.length < limit || activeTotal <= limit) return true;
-  const boundary = previous.at(-1);
-  const last = merged.at(-1);
-  return !boundary || !last || compareOpenRuns(last, boundary) <= 0;
-}
-
 const ORIGIN_COPY: Record<AIApplyRun['origin'], string> = {
   manual: 'Picked by me',
   auto: 'Picked for me',
@@ -418,7 +484,7 @@ export function activityCsv(runs: AIApplyRun[]): string {
       run.channel === 'email' ? 'Email' : 'Browser',
       run.steps.at(-1)?.detail || run.steps.at(-1)?.step || '',
       run.status === 'needs_user' || run.status === 'failed'
-        ? needsUserReason(run.reason)
+        ? stopReason(run)
         : run.status === 'submitted'
           ? run.confirmation || 'Submitted'
           : run.status === 'canceled'
@@ -434,6 +500,25 @@ export function activityCsv(runs: AIApplyRun[]): string {
     ]),
   ];
   return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+/** The server refuses a request that names more runs, jobs or applications than this. */
+const MAX_IDS_PER_REQUEST = 50;
+
+export function idGroups(ids: readonly string[]): string[][] {
+  const groups: string[][] = [];
+  for (let i = 0; i < ids.length; i += MAX_IDS_PER_REQUEST) {
+    groups.push(ids.slice(i, i + MAX_IDS_PER_REQUEST));
+  }
+  return groups;
+}
+
+/** What to say when a cancel could not end the run, because it may already have been sent. */
+export function heldCancelText(run: AIApplyRun): string {
+  const title = run.jobTitle || 'This application';
+  return run.channel === 'email'
+    ? `Stopped sending ${title}. Confirm in Email reviews whether the email was sent.`
+    : `${title} may already have been submitted. Check the employer site, then mark it finished or retry.`;
 }
 
 export function errorText(err: unknown, fallback: string): string {

@@ -15,6 +15,8 @@ import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
+import { SuggestionChips } from '../templates/Suggestions';
+import { ACTIVITY_SUGGESTIONS } from './activitySuggestions';
 import {
   ACTIVITY_CATEGORIES,
   type ManualActivityCategory,
@@ -130,6 +132,7 @@ export function LogActivityModal({
     discardBody: 'This activity has not been saved.',
   });
   const close = () => void panel.close();
+  const suggested = ACTIVITY_SUGGESTIONS[category];
   useFocusTrap(true, modalRef, { onEscape: close, initialFocusSelector: '[data-autofocus]' });
 
   const fieldId = (field: string) => `${baseId}-${field}`;
@@ -318,7 +321,7 @@ export function LogActivityModal({
                 required
                 maxLength={MAX_TEXT}
                 autoComplete="organization"
-                placeholder="Acme Health, a career fair, your state job center"
+                placeholder={suggested.organization}
                 value={organization}
                 onChange={(e) => setOrganization(e.target.value)}
                 className={inputClass}
@@ -346,7 +349,7 @@ export function LogActivityModal({
                 type="text"
                 required
                 maxLength={MAX_TEXT}
-                placeholder="Senior Frontend Engineer, résumé workshop"
+                placeholder={suggested.roleOrTopic}
                 value={roleOrTopic}
                 onChange={(e) => setRoleOrTopic(e.target.value)}
                 className={inputClass}
@@ -371,7 +374,7 @@ export function LogActivityModal({
                   id={fieldId('contact')}
                   type="text"
                   maxLength={MAX_TEXT}
-                  placeholder="Jane Doe, recruiter"
+                  placeholder={suggested.contact}
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
                   className={inputClass}
@@ -385,7 +388,7 @@ export function LogActivityModal({
                   id={fieldId('result')}
                   type="text"
                   maxLength={MAX_TEXT}
-                  placeholder="Applied, interviewed, attended"
+                  placeholder={suggested.results[1]}
                   value={result}
                   onChange={(e) => {
                     setResult(e.target.value);
@@ -394,6 +397,16 @@ export function LogActivityModal({
                   className={inputClass}
                 />
               </div>
+              <SuggestionChips
+                label="Common results"
+                className="sm:col-span-2"
+                options={suggested.results}
+                value={result}
+                onPick={(picked) => {
+                  setResult(picked);
+                  setResultEdited(picked !== ACTIVITY_CATEGORIES[category].defaultResult);
+                }}
+              />
             </div>
 
             <div>
@@ -405,7 +418,7 @@ export function LogActivityModal({
                 id={fieldId('notes')}
                 rows={2}
                 maxLength={MAX_NOTES}
-                placeholder="Applied on the company site; confirmation #12345"
+                placeholder={suggested.notes}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 className={cn(inputClass, 'h-auto min-h-16 resize-y py-2')}

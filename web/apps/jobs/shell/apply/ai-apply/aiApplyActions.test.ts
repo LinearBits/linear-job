@@ -19,7 +19,12 @@ vi.mock('@jobs/shell/hub/shared/quickPairCompanion', () => ({
   allowAiApplyOnThisChrome: (...args: unknown[]) => allowAiApplyOnThisChrome(...args),
 }));
 
-import { companionWakeAction, dispatchAIApply, formatDispatchToast } from './aiApplyActions';
+import {
+  companionWakeAction,
+  dispatchAIApply,
+  formatDispatchToast,
+  runnerStartHint,
+} from './aiApplyActions';
 
 const run = (id: string): AIApplyRun =>
   ({ id, channel: 'browser', status: 'queued' }) as AIApplyRun;
@@ -145,6 +150,35 @@ describe('dispatchAIApply', () => {
     expect(formatDispatchToast(res).text).toBe(
       'Queued for AI Apply (role) — allow AI Apply on this Chrome to start applying.',
     );
+  });
+
+  it.each([
+    ['its key stopped working', { needsReconnect: true }],
+    ['it is paired with another account', { accountMismatch: true }],
+  ])('asks to reconnect a Companion when %s, and starts nothing', async (_why, state) => {
+    queueAIApply.mockResolvedValueOnce({ queued: [run('run-1')], newlyQueued: 1, skipped: [] });
+    const bridge = bridgeWith(state);
+    const res = await dispatchAIApply({ applicationIds: ['app-1'], bridge });
+    expect(res.wakeOutcome).toBe('needs_reconnect');
+    expect(bridge.runAiApplyNow).not.toHaveBeenCalled();
+    expect(formatDispatchToast(res)).toEqual({
+      text: 'Queued for AI Apply (role). Reconnect Job Companion to start applying.',
+      tone: 'info',
+    });
+  });
+
+  it('never calls the runner started when its answer carries an error', async () => {
+    queueAIApply.mockResolvedValue({ queued: [run('run-1')], newlyQueued: 1, skipped: [] });
+    const bridge = bridgeWith({});
+    bridge.runAiApplyNow.mockResolvedValueOnce({
+      aiApply: { error: 'Reconnect Job Companion to Linear Jobs to keep using AI Apply.' },
+    });
+    const dead = await dispatchAIApply({ applicationIds: ['app-1'], bridge });
+    expect(dead.wakeOutcome).toBe('needs_reconnect');
+
+    bridge.runAiApplyNow.mockResolvedValueOnce({ aiApply: { error: 'Server unavailable' } });
+    const failed = await dispatchAIApply({ applicationIds: ['app-1'], bridge });
+    expect(failed).toMatchObject({ wakeOutcome: 'wake_failed', wakeError: 'Server unavailable' });
   });
 
   it('shows a job-board skip in words', async () => {
@@ -275,7 +309,55 @@ describe('companionWakeAction', () => {
     );
   });
 
+  it('reconnects a Companion with a dead key from the notice', async () => {
+    quickPairCompanion.mockReset().mockResolvedValue({ ok: true, reply: {} });
+    const bridge = {
+      openSidePanel: vi.fn(),
+      pairBrowser: vi.fn(),
+      setAiApplyRunner: vi.fn(),
+      runAiApplyNow: vi.fn().mockResolvedValue({}),
+    };
+    const report = vi.fn();
+    const action = companionWakeAction('needs_reconnect', bridge, report);
+    expect(action?.label).toBe('Reconnect');
+    action?.run();
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenCalledWith('Reconnected Job Companion and started AI Apply.', true),
+    );
+  });
+
   it('offers nothing once Chrome is already running', () => {
     expect(companionWakeAction('woken', bridge(), vi.fn())).toBeNull();
+  });
+});
+
+describe('runnerStartHint', () => {
+  const ready = {
+    installed: true,
+    connected: true,
+    pairingPending: false,
+    accountMismatch: false,
+    needsReconnect: false,
+    aiApplyPermission: true,
+    aiApplyPauseReason: '',
+  } as Parameters<typeof runnerStartHint>[0];
+
+  it('names the one step this Chrome still needs', () => {
+    expect(runnerStartHint(ready, 2)).toBe('');
+    expect(runnerStartHint({ ...ready, installed: false }, 0)).toBe('');
+    expect(runnerStartHint({ ...ready, installed: false }, 2)).toMatch(
+      /^Add Job Companion .* them$/,
+    );
+    expect(runnerStartHint({ ...ready, connected: false }, 1)).toMatch(
+      /^Connect Job Companion .* it$/,
+    );
+    expect(runnerStartHint({ ...ready, connected: false, pairingPending: true }, 1)).toMatch(
+      /^Confirm/,
+    );
+    expect(runnerStartHint({ ...ready, needsReconnect: true }, 1)).toMatch(/^Reconnect/);
+    expect(runnerStartHint({ ...ready, aiApplyPauseReason: 'scope' }, 1)).toMatch(
+      /^Allow AI Apply/,
+    );
+    expect(runnerStartHint({ ...ready, aiApplyPermission: false }, 1)).toMatch(/employer sites/);
   });
 });

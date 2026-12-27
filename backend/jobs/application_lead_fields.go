@@ -312,7 +312,10 @@ update jobs.jobtrace_applications
        tags              = case when $14::bool then $15::text[] else tags end,
        next_follow_up_at = case when $16::bool then $17::timestamptz else next_follow_up_at end,
        next_action       = coalesce($18::text, next_action),
-       snoozed_until     = case when $19::bool then $20::timestamptz else snoozed_until end,
+       snoozed_until     = case when $19::bool then $20::timestamptz
+                                when $16::bool and date_trunc('milliseconds', next_follow_up_at)
+                                     is distinct from date_trunc('milliseconds', $17::timestamptz) then null
+                                else snoozed_until end,
        updated_at        = now()
  where id = $1::uuid and profile_id = $2::uuid`,
 		uid, pid,

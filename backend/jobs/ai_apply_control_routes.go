@@ -14,6 +14,7 @@ import (
 func (h *Handler) registerAIApplyControlRoutes(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/ai-apply/runs/{id}", h.handleGetAIApplyRun)
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/approve", h.handleApproveAIApplyRun)
+	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/answer", h.handleAnswerAIApplyRun)
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/batch", h.handleBatchAIApplyRuns)
 	mux.HandleFunc("GET /api/jobs/ai-apply/analytics", h.handleAIApplyAnalytics)
 	mux.HandleFunc("GET /api/jobs/ai-apply/readiness", h.handleAIApplyReadiness)

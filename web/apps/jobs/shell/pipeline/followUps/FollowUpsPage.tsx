@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BellRingIcon,
@@ -21,6 +30,8 @@ import {
   type JobsSegment,
 } from '@jobs/design/components/JobsCommandRow';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
+import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { actOnFollowUp, type FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
 import {
@@ -31,6 +42,7 @@ import { createApplication, listAllApplicationsStrict } from '@jobs/shell/jobs/d
 import { upsertApplicationByUrl } from '../applications/applicationsByUrlApi';
 import { CsvImportDialog } from '../applications/CsvImportDialog';
 import { FollowUpRow, itemKey } from '../applications/FollowUpRow';
+import { usePolishedDrafts } from './usePolishedDrafts';
 import { downloadTrackerXlsx } from '../applications/trackerXlsx';
 import { FollowUpHistoryRow } from './FollowUpHistoryRow';
 
@@ -56,6 +68,8 @@ const HISTORY_CHANNELS = [
   { id: 'call', label: 'Call' },
   { id: 'touch', label: 'CRM touch' },
 ] as const;
+
+const CHANGE_BATCH_MS = 400;
 
 function EmptyRow({
   filtered,
@@ -104,25 +118,62 @@ export function FollowUpsPage() {
     initial: { applicationId?: string; to?: string; subject: string; body: string };
   } | null>(null);
 
-  const load = useCallback(async (background = false) => {
-    if (background) setRefreshing(true);
-    else setLoading(true);
+  const requests = useRef(0);
+  const { withPolished, keepPolished } = usePolishedDrafts();
+
+  const load = useCallback(
+    async (background = false) => {
+      requests.current += 1;
+      if (background) setRefreshing(true);
+      else setLoading(true);
+      setError(null);
+      try {
+        setData(withPolished(await getFollowUpHistory(150)));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not load follow-ups.');
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [withPolished],
+  );
+
+  /** A background check never replaces the list on screen with a spinner or an error. */
+  const refreshQuietly = useCallback(async () => {
+    const request = ++requests.current;
+    const next = await getFollowUpHistory(150).catch(() => null);
+    if (!next || request !== requests.current) return;
+    setData(withPolished(next));
     setError(null);
-    try {
-      const next = await getFollowUpHistory(150);
-      setData(next);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load follow-ups.');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  }, [withPolished]);
 
   useEffect(() => {
     if (!signedIn) return;
     void load(false);
   }, [signedIn, load]);
+
+  // Saves from the Companion or another page arrive in bursts, and nothing says so to a hidden tab.
+  useEffect(() => {
+    if (!signedIn) return;
+    let timer = 0;
+    const refreshSoon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => void refreshQuietly(), CHANGE_BATCH_MS);
+    };
+    const refreshWhenShown = () => {
+      if (document.visibilityState !== 'hidden') refreshSoon();
+    };
+    const stopLocal = onApplicationsChanged(refreshSoon);
+    const stopCompanion = onCompanionApplicationsChanged(refreshSoon);
+    document.addEventListener('visibilitychange', refreshWhenShown);
+    return () => {
+      window.clearTimeout(timer);
+      stopLocal();
+      stopCompanion();
+      document.removeEventListener('visibilitychange', refreshWhenShown);
+    };
+  }, [signedIn, refreshQuietly]);
 
   const setView = (next: FollowUpView) => {
     setSearchParams(
@@ -188,15 +239,22 @@ export function FollowUpsPage() {
 
   async function handleExportXlsx() {
     if (exporting) return;
+    if (!data) {
+      push('Your follow-ups have not loaded, so there is nothing to export yet.', 'bad');
+      return;
+    }
     setExporting(true);
     try {
       const appResult = await listAllApplicationsStrict();
-      const applications = appResult.ok ? appResult.applications : [];
+      if (!appResult.ok) {
+        push('Could not load your applications, so nothing was exported. Try again.', 'bad');
+        return;
+      }
       await downloadTrackerXlsx({
-        applications,
-        due: data?.due ?? [],
-        upcoming: data?.upcoming ?? [],
-        history: data?.history ?? [],
+        applications: appResult.applications,
+        due: data.due,
+        upcoming: data.upcoming,
+        history: data.history,
       });
       push('Downloaded Excel tracker (.xlsx) with queue & history.', 'good');
     } catch {
@@ -207,7 +265,7 @@ export function FollowUpsPage() {
   }
 
   async function recordSentEmail(item: FollowUpQueueItem) {
-    await actOnFollowUp({
+    const recorded = await actOnFollowUp({
       action: 'log_outreach',
       targetType: item.targetType === 'contact' ? 'contact' : 'application',
       ...(item.applicationId ? { applicationId: item.applicationId } : {}),
@@ -215,12 +273,16 @@ export function FollowUpsPage() {
       channel: 'email',
       followUpDays: 5,
       note: 'Sent follow-up email from Pipeline Follow-ups',
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!recorded?.ok) {
+      push('Email sent. Could not update the reminder. Mark it done without sending again.', 'bad');
+    }
     setCompose(null);
     void load(true);
   }
 
   function updateQueueItem(listKey: 'due' | 'upcoming', updated: FollowUpQueueItem) {
+    keepPolished(updated, data?.[listKey]);
     setData((prev) =>
       prev
         ? {

@@ -1,6 +1,6 @@
 import {
   createApplication,
-  listApplications,
+  listApplicationsStrict,
   updateApplication,
   type Application,
   type ApplicationPatch,
@@ -164,7 +164,7 @@ async function migrateApplications(
   const pageSize = 100;
   const maxPages = 50;
   for (let page = 0; page < maxPages; page++) {
-    const batch = await listApplications({ limit: pageSize, offset: page * pageSize });
+    const batch = await listApplicationsStrict({ limit: pageSize, offset: page * pageSize });
     for (const app of batch.applications) existing.set(app.jobId, app);
     if (batch.applications.length < pageSize) break;
   }

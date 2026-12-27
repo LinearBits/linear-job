@@ -32,7 +32,7 @@ func TestFollowUpActionRejectsAmbiguousTarget(t *testing.T) {
 	h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
 	rec := httptest.NewRecorder()
 	body := `{"action":"log_outreach","targetType":"either","applicationId":"` + uuid.NewString() + `","contactId":"` + uuid.NewString() + `"}`
-	h.executeFollowUpAction(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), proProfile().ID)
+	h.executeFollowUpAction(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), proProfile().ID, ApplicationChangeSourceWeb)
 	if rec.Code != http.StatusBadRequest || len(store.contactTouches) != 0 {
 		t.Fatalf("response %d, touches %d", rec.Code, len(store.contactTouches))
 	}
@@ -175,5 +175,50 @@ func TestFollowUpQueueHonorsFutureCommitmentsAndNewRounds(t *testing.T) {
 	row.LastCompletedAt = &earlier
 	if got := buildFollowUpQueue([]followUpCandidateRow{row}, "", now); len(got) != 1 || got[0].CadenceKind != "post_interview_thank_you" {
 		t.Fatal("missed new interview")
+	}
+}
+
+type followUpEventStore struct {
+	*commercialTestStore
+	app Application
+}
+
+func (s *followUpEventStore) GetApplication(context.Context, string, string) (*Application, error) {
+	app := s.app
+	return &app, nil
+}
+
+func (s *followUpEventStore) UpdateApplication(context.Context, string, string, ApplicationUpdate) (*Application, error) {
+	app := s.app
+	return &app, nil
+}
+
+func (s *followUpEventStore) FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool) error {
+	return nil
+}
+
+func TestFollowUpActionsTellOpenTabs(t *testing.T) {
+	appID := uuid.NewString()
+	store := &followUpEventStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}, app: Application{ID: appID, Status: "applied"}}
+	h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
+	bus := NewApplicationEventBus()
+	h.SetApplicationEventBus(bus)
+	events, _, stop, _ := bus.Subscribe(proProfile().ID, 0)
+	defer stop()
+	for _, action := range []string{"done", "snooze", "log_outreach"} {
+		rec := httptest.NewRecorder()
+		h.executeFollowUpAction(rec, httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"action":"`+action+`","applicationId":"`+appID+`"}`)),
+			proProfile().ID, ApplicationChangeSourceExtension)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d: %s", action, rec.Code, rec.Body.String())
+		}
+		select {
+		case ev := <-events:
+			if ev.Change.ApplicationID != appID || ev.Change.Source != ApplicationChangeSourceExtension {
+				t.Fatalf("%s: event = %+v", action, ev.Change)
+			}
+		default:
+			t.Fatalf("%s: no application change was published", action)
+		}
 	}
 }

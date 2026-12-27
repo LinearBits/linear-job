@@ -9,6 +9,7 @@ import { PasteProfileImport } from '../PasteProfileImport';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { ResumeIntake } from './ResumeIntake';
 import { ROLE_BLUEPRINTS, type RoleBlueprint } from './roleBlueprints';
+import { StarterMark } from './StarterArt';
 import type { ResumeAddMode } from '../workspace/resumeWorkspaceTypes';
 
 /**
@@ -114,7 +115,7 @@ export function ResumeAddDialog({
                         onClick={() => onStartBlank(bp)}
                         className="resume-add-dialog__starter"
                       >
-                        <img src={bp.art} alt="" />
+                        <StarterMark role={bp} />
                         <strong>{bp.label}</strong>
                       </button>
                     ))}

@@ -191,4 +191,24 @@ describe('MockInterviewsList', () => {
     renderList();
     expect(await screen.findByDisplayValue('Platform Engineer · Globex')).toBeTruthy();
   });
+
+  it('says when the pipeline could not be read, and retries', async () => {
+    sources.fetchApplicationsPage.mockRejectedValueOnce(new Error('offline'));
+    renderList();
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Could not load your pipeline.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(
+      (screen.getByRole('radio', { name: 'A role in my pipeline' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  });
+
+  it('does not call a failed history empty', async () => {
+    api.listMockInterviews.mockRejectedValue(new Error('Server error'));
+    renderList();
+    expect(await screen.findByText('Server error')).toBeTruthy();
+    expect(screen.queryByText('No mock interviews yet')).toBeNull();
+  });
 });

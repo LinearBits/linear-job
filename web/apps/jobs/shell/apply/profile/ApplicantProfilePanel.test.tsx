@@ -398,6 +398,20 @@ describe('ApplicantProfilePanel', () => {
       expect(screen.queryByRole('button', { name: 'Fill blanks from résumé' })).toBeNull();
     });
 
+    it('says when the résumé list did not load, and loads it on another try', async () => {
+      vi.mocked(listResumesResult).mockResolvedValue({
+        ok: false,
+        error: 'offline',
+      } as Awaited<ReturnType<typeof listResumesResult>>);
+      render(<ApplicantProfilePanel />);
+      expect(await screen.findByText('Could not load your résumés to import from.')).toBeTruthy();
+
+      vi.mocked(listResumesResult).mockResolvedValue({ ok: true, data: RESUMES });
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+      expect(await screen.findByRole('combobox', { name: 'Import from résumé' })).toBeTruthy();
+      expect(screen.queryByText('Could not load your résumés to import from.')).toBeNull();
+    });
+
     it('imports from the picked résumé, refreshes the form and says what it filled', async () => {
       importProfile.mockResolvedValue({
         ...PROFILE,

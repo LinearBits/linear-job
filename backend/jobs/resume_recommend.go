@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -164,7 +165,7 @@ func (h *Handler) loadResumeRecommendSnapshot(ctx context.Context, profileID str
 		}
 		var roles []SearchRole
 		if rStore, rok := h.roles(); rok {
-			roles, _ = rStore.ListSearchRoles(ctx, profileID)
+			roles = searchRolesOrNone(ctx, rStore, profileID)
 		}
 		return resumeRecommendSnapshot{
 			entries:  entries,
@@ -223,13 +224,24 @@ func (h *Handler) loadResumeRecommendSnapshot(ctx context.Context, profileID str
 	}
 	var roles []SearchRole
 	if rStore, rok := h.roles(); rok {
-		roles, _ = rStore.ListSearchRoles(ctx, profileID)
+		roles = searchRolesOrNone(ctx, rStore, profileID)
 	}
 	return resumeRecommendSnapshot{
 		entries:  entries,
 		activeID: h.preferredActiveResumeIDFromOwned(ctx, profileID, entries, owned),
 		roles:    roles,
 	}
+}
+
+// searchRolesOrNone lets a recommendation go ahead on the résumés alone when the
+// role searches cannot be read.
+func searchRolesOrNone(ctx context.Context, store roleStore, profileID string) []SearchRole {
+	roles, err := store.ListSearchRoles(ctx, profileID)
+	if err != nil {
+		slog.Warn("jobs: role searches not read for the résumé recommendation", "profile", profileID, "error", err)
+		return nil
+	}
+	return roles
 }
 
 func (s resumeRecommendSnapshot) recommend(job JobMatchData) ResumeRecommendResult {

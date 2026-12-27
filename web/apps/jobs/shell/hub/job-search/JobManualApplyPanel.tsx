@@ -8,6 +8,7 @@ import {
   MailIcon,
   SparklesIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import {
@@ -66,16 +67,17 @@ export function JobManualApplyPanel({
   onClose,
 }: JobManualApplyPanelProps) {
   const companion = useCompanionBridge();
+  const { push: toast } = useToast();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [openedExternal, setOpenedExternal] = useState(false);
 
   const copyText = async (key: string, value: string) => {
     try {
-      await navigator.clipboard?.writeText(value);
+      await navigator.clipboard.writeText(value);
       setCopiedKey(key);
       window.setTimeout(() => setCopiedKey((curr) => (curr === key ? null : curr)), 1800);
     } catch {
-      // Clipboard blocked in non-HTTPS or restricted contexts.
+      toast('Copy did not work. Your browser blocked the clipboard.', 'bad');
     }
   };
 

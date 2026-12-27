@@ -292,10 +292,8 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 		var ans, src string
 		var conf float64
 
-		if !jobSpecificQuestion(q.Label) {
-			if exact, ok := exactAnswerFromIndex(q, exactIndex); ok {
-				ans, src, conf = exact, "saved", 0.96
-			}
+		if exact, ok := exactAnswerFromIndex(q, exactIndex); ok {
+			ans, src, conf = exact, "saved", 0.96
 		}
 		if src == "" {
 			if text, ok := answerFromProfile(q, vault, coverLetter); ok {
@@ -313,14 +311,13 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 				ans, src, conf = tmpl, "template", 0.74
 			}
 		}
-		if src == "" {
+		if src != "" {
+			ans = fieldAnswer(q, ans)
+		}
+		if ans == "" {
 			src = "none"
 			ans = "(Left for candidate input)"
 			conf = 0.0
-		} else if len(q.Options) > 0 {
-			if picked := pickOption(ans, q.Options); picked != "" {
-				ans = picked
-			}
 		}
 
 		totalConf += conf

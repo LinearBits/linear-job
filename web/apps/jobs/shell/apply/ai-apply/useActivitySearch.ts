@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   searchAIApplyRuns,
@@ -10,6 +10,9 @@ import {
 } from './aiApplyApi';
 
 const SEARCH_REFRESH_MS = 45_000;
+/** A longer list is a snapshot: re-reading it would drop the pages loaded after the first. */
+const MAX_LIVE_RESULTS = 199;
+const SEARCH_KEY = ['jobs', 'ai-apply', 'activity-search'] as const;
 
 type ActivitySearchPage = {
   runs: AIApplyRun[];
@@ -24,6 +27,16 @@ type ActivitySearchState = {
   loadingMore: boolean;
   error: string;
 };
+
+/** Re-reads what the overview does not cover after a run changed: searches and an opened old run. */
+export function refreshSearchedRuns(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({
+    queryKey: SEARCH_KEY,
+    predicate: (query) =>
+      ((query.state.data as ActivitySearchPage | undefined)?.runs.length ?? 0) <= MAX_LIVE_RESULTS,
+  });
+  void queryClient.invalidateQueries({ queryKey: ['jobs', 'ai-apply', 'linked-run'] });
+}
 
 function appendActivityPage(previous: AIApplyRun[], page: AIApplyRun[]): AIApplyRun[] {
   const byId = new Map(previous.map((run) => [run.id, run]));
@@ -93,16 +106,7 @@ export function useActivitySearch(
     [effectiveNeedle, status, origin, newestFirst],
   );
   const queryKey = useMemo(
-    () =>
-      [
-        'jobs',
-        'ai-apply',
-        'activity-search',
-        effectiveNeedle,
-        status,
-        origin,
-        newestFirst,
-      ] as const,
+    () => [...SEARCH_KEY, effectiveNeedle, status, origin, newestFirst] as const,
     [effectiveNeedle, status, origin, newestFirst],
   );
 
@@ -113,7 +117,7 @@ export function useActivitySearch(
       staleTime: 0,
       refetchInterval: (q) => {
         const count = q.state.data?.runs.length ?? 0;
-        if (count > 199 || loadingMore) return false;
+        if (count > MAX_LIVE_RESULTS || loadingMore) return false;
         return SEARCH_REFRESH_MS;
       },
       refetchIntervalInBackground: false,
@@ -121,7 +125,9 @@ export function useActivitySearch(
         const cached = queryClient.getQueryData<ActivitySearchPage>(queryKey);
         const loadedCount = cached?.runs.length ?? 0;
         const refreshFilter =
-          loadedCount > 50 && loadedCount <= 199 ? { ...filter, limit: loadedCount } : filter;
+          loadedCount > 50 && loadedCount <= MAX_LIVE_RESULTS
+            ? { ...filter, limit: loadedCount }
+            : filter;
         return searchAIApplyRuns(refreshFilter, signal);
       },
     },
@@ -132,7 +138,7 @@ export function useActivitySearch(
   const runsCount = searchQuery.data?.runs.length ?? 0;
 
   useEffect(() => {
-    if (!active || !ready || debouncing || runsCount > 199 || loadingMore) return;
+    if (!active || !ready || debouncing || runsCount > MAX_LIVE_RESULTS || loadingMore) return;
     const onVisible = () => {
       if (document.visibilityState === 'visible') void refetchSearch();
     };

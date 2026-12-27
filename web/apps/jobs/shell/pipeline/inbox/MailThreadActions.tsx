@@ -237,7 +237,7 @@ export function MailThreadActions({
   if (thread.deleted) {
     return (
       <div className="flex flex-wrap items-center gap-1.5">
-        <div role="group" aria-label="Thread actions" className="flex items-center gap-1">
+        <div role="group" aria-label="Thread actions" className="flex flex-wrap items-center gap-1">
           <button
             tabIndex={0}
             type="button"
@@ -249,7 +249,7 @@ export function MailThreadActions({
             Restore
           </button>
           {confirmPurge ? (
-            <span role="alert" className="flex items-center gap-1 text-[12px] text-ink2">
+            <span role="alert" className="flex flex-wrap items-center gap-1 text-[12px] text-ink2">
               Delete forever? This can’t be undone.
               <button
                 tabIndex={0}

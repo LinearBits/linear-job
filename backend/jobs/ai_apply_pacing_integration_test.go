@@ -2,11 +2,12 @@ package jobs
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )

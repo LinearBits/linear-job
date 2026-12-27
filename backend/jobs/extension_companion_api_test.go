@@ -805,3 +805,18 @@ func TestExtensionSuggestAnswerMatchesOptionsForSelectFields(t *testing.T) {
 		t.Fatalf("unexpected suggest answer body: %s", rec.Body.String())
 	}
 }
+
+func TestExtensionExternalJobIDDropsSharedPathWords(t *testing.T) {
+	for _, c := range []struct{ ats, id, want string }{
+		{"successfactors", "career", ""},
+		{"successfactors", "acme:111", "acme:111"},
+		{"ziprecruiter", "jobs-search", ""},
+		{"ziprecruiter", "a1b2", "a1b2"},
+		{"ashby", "no-digits", "no-digits"},
+		{"generic", "123", ""},
+	} {
+		if got := extensionExternalJobID(c.ats, c.id); got != c.want {
+			t.Fatalf("%s %q = %q, want %q", c.ats, c.id, got, c.want)
+		}
+	}
+}

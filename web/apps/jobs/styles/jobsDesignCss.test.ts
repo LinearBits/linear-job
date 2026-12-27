@@ -59,6 +59,56 @@ describe('Jobs design tokens', () => {
   });
 });
 
+describe('chips', () => {
+  const fit = read('../shell/pipeline/applications/applicationFit.css');
+
+  it('keep readable text at 12px while the desktop root font is 90%', () => {
+    for (const [css, selector] of [
+      [design, ':where(.jobs-app .jobs-tag)'],
+      [design, ':where(.jobs-app) button:where(.jobs-tag)'],
+      [command, '.jobs-app .jobs-live'],
+      [fit, '.jobs-app .ad-fit-badge'],
+    ] as const) {
+      expect(blocksFor(css, selector).join(''), selector).toMatch(/font-size:\s*max\(12px,/);
+    }
+  });
+
+  it('give a chip that is a button or a link a 24px target', () => {
+    expect(blocksFor(design, ':where(.jobs-app) button:where(.jobs-tag)').join('')).toMatch(
+      /height:\s*max\(24px,/,
+    );
+    expect(blocksFor(design, ':where(.jobs-app) a:where(.jobs-tag)').join('')).toMatch(
+      /min-height:\s*24px/,
+    );
+  });
+});
+
+describe('inline empty state', () => {
+  it('drops its action under the text when the row is too narrow for both', () => {
+    expect(blocksFor(design, ':where(.jobs-app .jobs-empty[data-inline])').join('')).toMatch(
+      /flex-flow:\s*row wrap/,
+    );
+    expect(blocksFor(design, ':where(.jobs-app .jobs-empty__text)').join('')).toMatch(
+      /flex:\s*1 1 12rem/,
+    );
+  });
+});
+
+describe('Home on a narrow page', () => {
+  it('moves a recent job’s fit and stage under its title', () => {
+    const home = read('../shell/dashboard/home.css');
+    const narrow = [...home.matchAll(/@container jobs-home \(max-width: 32rem\) \{([\s\S]*?)\n\}/g)]
+      .map((block) => block[1])
+      .join('');
+    expect(blocksFor(narrow, '.jobs-app .jobs-recent-job__link').join('')).toMatch(
+      /flex-wrap:\s*wrap/,
+    );
+    expect(blocksFor(narrow, '.jobs-app .jobs-recent-job__text').join('')).toMatch(
+      /flex-basis:\s*calc\(100% - 2\.125rem\)/,
+    );
+  });
+});
+
 describe('buttons', () => {
   it('draw a solid focus ring in the theme focus colour, not a faint hue glow', () => {
     for (const selector of [

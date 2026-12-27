@@ -19,6 +19,7 @@ import {
 import { Tabs } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useActiveApplicationsCount, useInboxUnread } from '@jobs/shell/pipeline';
 import { useJobsStudio } from './JobsStudioContext';
@@ -119,13 +120,18 @@ function RightRailBody({
 
   const rightPins = prefs.pins;
 
+  const companionIssue = companionConnectionIssue(companion.state);
   const companionStatus = !companion.state.installed
     ? 'Not installed'
-    : !companion.state.connected
-      ? 'Needs pairing'
-      : companion.state.aiApplyBusy
-        ? 'Applying now'
-        : 'Connected';
+    : companionIssue
+      ? companionIssue.kind === 'pending'
+        ? 'Needs your OK'
+        : 'Needs reconnecting'
+      : !companion.state.connected
+        ? 'Needs pairing'
+        : companion.state.aiApplyBusy
+          ? 'Applying now'
+          : 'Connected';
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -302,11 +308,13 @@ function RightRailBody({
               onToggle={togglePulseWidget}
             >
               <p className="text-[11px] leading-relaxed text-ink2">
-                {companion.state.installed
-                  ? companion.state.connected
-                    ? 'Connected. Save jobs from any job site in one click, and AI Apply can fill applications in this browser.'
-                    : 'Installed in Chrome, not connected yet. Connect it to save jobs and let AI Apply fill applications.'
-                  : 'Install the Chrome Companion to save jobs from any job site in one click and let AI Apply fill applications.'}
+                {companionIssue
+                  ? `${companionIssue.title}. ${companionIssue.detail}`
+                  : companion.state.installed
+                    ? companion.state.connected
+                      ? 'Connected. Save jobs from any job site in one click, and AI Apply can fill applications in this browser.'
+                      : 'Installed in Chrome, not connected yet. Connect it to save jobs and let AI Apply fill applications.'
+                    : 'Install the Chrome Companion to save jobs from any job site in one click and let AI Apply fill applications.'}
               </p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 <Link
@@ -315,7 +323,11 @@ function RightRailBody({
                   className="jobs-btn-hue !h-7 !px-2.5 !text-[11px]"
                 >
                   <SparklesIcon className="h-3 w-3" aria-hidden />
-                  {companion.state.connected ? 'Companion settings' : 'Set up the Companion'}
+                  {companionIssue
+                    ? companionIssue.action
+                    : companion.state.connected
+                      ? 'Companion settings'
+                      : 'Set up the Companion'}
                 </Link>
                 <Link
                   to={JOBS_PATHS.applyAI}

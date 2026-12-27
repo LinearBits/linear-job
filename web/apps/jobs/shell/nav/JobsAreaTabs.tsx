@@ -15,10 +15,12 @@ export function JobsAreaTabs() {
   const workspaces = useJobsWorkspaces();
   const badgeFor = useNavBadges();
   const navRef = useRef<HTMLElement>(null);
-  useScrollRow(navRef, { selector: '[aria-current="page"]', key: pathname });
-
   const route = resolveJobsRoute(pathname);
   const workspace = workspaces.find((entry) => entry.id === route.workspace?.id);
+  // Counts load after the page and widen the tabs before the open one.
+  const counts = workspace?.pages.map((page) => badgeFor(page)?.count ?? 0).join() ?? '';
+  useScrollRow(navRef, { selector: '[aria-current="page"]', key: `${pathname} ${counts}` });
+
   if (!workspace || workspace.pages.length < 2) return null;
   const AreaIcon = workspace.icon;
 

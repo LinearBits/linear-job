@@ -20,9 +20,9 @@ func decodeOptionalAIBody(w http.ResponseWriter, r *http.Request, out any) bool 
 	if r.Body == nil {
 		return true
 	}
-	err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(out)
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(out)
 	if err != nil && !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+		writeJSONBodyErr(w, err, "invalid request body")
 		return false
 	}
 	return true
@@ -250,8 +250,8 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		TopK           int    `json:"topK"`
 		Fresh          bool   `json:"fresh"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 64*1024)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err, "invalid request body")
 		return
 	}
 	instruction := strings.TrimSpace(body.Instruction)

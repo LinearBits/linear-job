@@ -1,5 +1,5 @@
 import { apiUrl } from '@linearbits/shared/api/request';
-import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
+import { ApiRequestError, apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import type { HostedDraftAllowance } from '@jobs/shell/resumes/data/resumesApi';
@@ -316,14 +316,17 @@ export async function createCoverLetter(input: {
   body: string;
   tone?: string;
 }): Promise<CoverLetter> {
-  const body = {
-    ...input,
-    ...(input.jobId && isLocalId(input.jobId) ? { jobId: undefined } : {}),
-  };
-  if (body.jobId === undefined) delete (body as { jobId?: string }).jobId;
-  const res = await request<{ coverLetter: CoverLetter }>('/api/jobs/cover-letters', {
-    method: 'POST',
-    body: JSON.stringify(body),
+  const { jobId, ...letter } = input;
+  const link: { jobId?: string } = jobId && !isLocalId(jobId) ? { jobId } : {};
+  const create = (to: { jobId?: string }) =>
+    request<{ coverLetter: CoverLetter }>('/api/jobs/cover-letters', {
+      method: 'POST',
+      body: JSON.stringify({ ...letter, ...to }),
+    });
+  const res = await create(link).catch((err: unknown) => {
+    // The posting is gone or hidden: keep the letter without the link to it.
+    if (!link.jobId || !(err instanceof ApiRequestError) || err.status !== 404) throw err;
+    return create({});
   });
   if (!res) throw new Error('Create failed');
   return res.coverLetter;

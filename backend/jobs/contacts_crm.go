@@ -110,6 +110,15 @@ func sharedResumeConnection(c Contact, meta *ResumeEnrichmentMetadata) string {
 	return ""
 }
 
+// withArticle puts "a" or "an" before a job title.
+func withArticle(title string) string {
+	first, _ := utf8.DecodeRuneInString(title)
+	if strings.ContainsRune("aeioAEIO", first) {
+		return "an " + title
+	}
+	return "a " + title
+}
+
 func resumeIntroClause(meta *ResumeEnrichmentMetadata) string {
 	if meta == nil {
 		return ""
@@ -121,11 +130,11 @@ func resumeIntroClause(meta *ResumeEnrichmentMetadata) string {
 	}
 	switch {
 	case role != "" && len(skills) > 0:
-		return " I'm currently working as a " + role + " (" + strings.Join(skills, ", ") + ")."
+		return " I'm currently working as " + withArticle(role) + " (" + strings.Join(skills, ", ") + ")."
 	case role != "" && meta.CurrentCompany != "":
-		return " I'm currently a " + role + " at " + meta.CurrentCompany + "."
+		return " I'm currently " + withArticle(role) + " at " + meta.CurrentCompany + "."
 	case role != "":
-		return " I'm currently working as a " + role + "."
+		return " I'm currently working as " + withArticle(role) + "."
 	default:
 		return ""
 	}
@@ -310,11 +319,14 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 	touches := map[string]contactTouchAgg{}
 	openApps := []NetworkApplicationMatch{}
 	if crmStore, ok := h.repo.(networkCrmStore); ok {
-		if t, err := crmStore.ListContactTouchSummary(ctx, profileID); err == nil {
-			touches = t
+		// Without these every contact would read as never written to.
+		if touches, err = crmStore.ListContactTouchSummary(ctx, profileID); err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact history query failed")
+			return
 		}
-		if a, err := crmStore.ListOpenApplicationsForNetwork(ctx, profileID); err == nil {
-			openApps = a
+		if openApps, err = crmStore.ListOpenApplicationsForNetwork(ctx, profileID); err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "applications query failed")
+			return
 		}
 	}
 	var meta *ResumeEnrichmentMetadata

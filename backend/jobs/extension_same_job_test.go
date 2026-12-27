@@ -66,6 +66,18 @@ func TestMatchSameJob(t *testing.T) {
 		t.Fatalf("applied copy should win over a saved one, got %v", same)
 	}
 
+	const zip = "https://www.ziprecruiter.com/c/Acme/Job/Senior-Software-Engineer/-in-Austin,TX"
+	bare := sameJobCandidateFor("bare", zip, "Senior Software Engineer", "Acme", "Austin, TX", "saved")
+	numbered := onSite
+	numbered.CanonicalURL = zip + "?jid=aaa111"
+	if same, possible = matchSameJob([]sameJobCandidate{bare}, numbered, now); same == nil || possible != nil {
+		t.Fatalf("saved before the posting number was kept: same=%v possible=%+v", same, possible)
+	}
+	bare.sightedURL = append(bare.sightedURL, zip+"?jid=bbb222")
+	if same, possible = matchSameJob([]sameJobCandidate{bare}, numbered, now); same != nil || possible == nil || possible.Reason != duplicateAnotherPosting {
+		t.Fatalf("a second ad with its own number: same=%v possible=%+v", same, possible)
+	}
+
 	unnamed := onSite
 	unnamed.Company = "careers.acme.com"
 	if same, possible = matchSameJob([]sameJobCandidate{indeed}, unnamed, now); same != nil || possible != nil {

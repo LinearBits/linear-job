@@ -137,29 +137,6 @@ func knownSectionOrder(order []string) []string {
 	return out
 }
 
-var allowedParsedTemplates = map[string]bool{
-	"classic":       true,
-	"classic-serif": true,
-	"ivy":           true,
-	"compact":       true,
-	"executive":     true,
-	"modern":        true,
-	"minimal":       true,
-	"faang":         true,
-	"academic":      true,
-	"product":       true,
-	"editorial":     true,
-	"swiss":         true,
-	"slate":         true,
-	"mono":          true,
-	"atlas":         true,
-	"horizon":       true,
-	"timeline":      true,
-	"bold":          true,
-	"elegant":       true,
-	"cascade":       true,
-}
-
 // adoptSuggestedTemplateOver validates the LLM-suggested templateId against the
 // clean catalog templates and keeps any explicit template already on current.
 func adoptSuggestedTemplateOver(current, raw json.RawMessage) json.RawMessage {
@@ -183,7 +160,7 @@ func adoptSuggestedTemplateOver(current, raw json.RawMessage) json.RawMessage {
 		var suggested string
 		_ = json.Unmarshal(mapping["templateId"], &suggested)
 		suggested = strings.TrimSpace(strings.ToLower(suggested))
-		if !allowedParsedTemplates[suggested] {
+		if _, known := templateCatalog[suggested]; !known {
 			suggested = "classic"
 		}
 		if encoded, err := json.Marshal(suggested); err == nil {

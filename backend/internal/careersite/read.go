@@ -22,7 +22,10 @@ const (
 	userAgent      = "Mozilla/5.0 (compatible; JobBoardReader/1.0)"
 )
 
-var errNoListing = errors.New("board answer has no job list")
+var (
+	errNoListing  = errors.New("board answer has no job list")
+	errUnreadable = errors.New("none of the board's roles could be read")
+)
 
 type boardReader func(ctx context.Context, f fetcher, token string) (Board, error)
 
@@ -117,55 +120,75 @@ func (f fetcher) fetch(ctx context.Context, method, endpoint string, body io.Rea
 // readList reads a board that answers with every role at once.
 func readList[T any](ctx context.Context, f fetcher, endpoint, field string, convert func(T) (listing, bool)) (Board, error) {
 	var found []listing
-	err := f.fetch(ctx, http.MethodGet, endpoint, nil, func(body io.Reader) error {
-		return eachItem(body, field, func(item T) {
+	skipped := 0
+	err := f.fetch(ctx, http.MethodGet, endpoint, nil, func(body io.Reader) (err error) {
+		skipped, err = eachItem(body, field, func(item T) {
 			if l, ok := convert(item); ok {
 				found = append(found, l)
 			}
 		})
+		return err
 	})
 	if err != nil {
 		return Board{}, err
 	}
-	return summarize(found, f.now), nil
+	return readBoard(found, skipped, f.now)
+}
+
+// readBoard refuses a board whose roles were all unreadable: it would look like
+// an employer with nothing open.
+func readBoard(found []listing, skipped int, now time.Time) (Board, error) {
+	board := summarize(found, now)
+	board.Partial = board.Partial || skipped > 0
+	if board.Partial && len(board.Openings) == 0 {
+		return Board{}, errUnreadable
+	}
+	return board, nil
 }
 
 // eachItem decodes the array called field (or, for "", the document itself) one
-// element at a time, so the descriptions some boards attach are never held.
-func eachItem[T any](body io.Reader, field string, visit func(T)) error {
+// element at a time, so the descriptions some boards attach are never held. It
+// returns how many elements had an unexpected shape.
+func eachItem[T any](body io.Reader, field string, visit func(T)) (skipped int, err error) {
 	dec := json.NewDecoder(body)
 	if field != "" {
 		if err := expectDelim(dec, '{'); err != nil {
-			return err
+			return 0, err
 		}
 		for {
 			if !dec.More() {
-				return errNoListing
+				return 0, errNoListing
 			}
 			key, err := dec.Token()
 			if err != nil {
-				return err
+				return 0, err
 			}
 			if key == field {
 				break
 			}
-			var skipped json.RawMessage
-			if err := dec.Decode(&skipped); err != nil {
-				return err
+			var other json.RawMessage
+			if err := dec.Decode(&other); err != nil {
+				return 0, err
 			}
 		}
 	}
 	if err := expectDelim(dec, '['); err != nil {
-		return err
+		return 0, err
 	}
 	for dec.More() {
 		var item T
 		if err := dec.Decode(&item); err != nil {
-			return err
+			// One role with an unexpected field type must not hide the rest;
+			// the decoder has already read past it.
+			if errors.As(err, new(*json.UnmarshalTypeError)) {
+				skipped++
+				continue
+			}
+			return skipped, err
 		}
 		visit(item)
 	}
-	return expectDelim(dec, ']')
+	return skipped, expectDelim(dec, ']')
 }
 
 func expectDelim(dec *json.Decoder, want json.Delim) error {

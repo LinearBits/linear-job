@@ -9,6 +9,7 @@ import {
   RefreshCwIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -17,6 +18,10 @@ import {
   AllowAiApplyButtonOwnBridge,
   aiApplyNeedsScope,
 } from '@jobs/shell/hub/shared/AllowAiApplyButton';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { APPLY_BTN_SOFT, APPLY_ICON_BTN } from '../applyUi';
 import type { AIApplyOverview } from './aiApplyApi';
 import { copyToClipboard, timeAgo } from './aiApplyHelpers';
@@ -40,9 +45,10 @@ function CompanionRow({
 }) {
   const { runner } = overview;
   const [allowNote, setAllowNote] = useState<string | null>(null);
-  const ready = bridgeState.installed && bridgeState.connected;
+  const ready = bridgeState.installed && companionReady(bridgeState);
+  const issue = ready ? null : companionConnectionIssue(bridgeState);
   const needsScope = ready && aiApplyNeedsScope(bridgeState);
-  const ok = (ready && !needsScope) || runner.connected;
+  const ok = (ready && !needsScope) || (runner.connected && !issue);
   const text = needsScope
     ? 'Companion connected in this Chrome. AI Apply needs your OK once before it can run here.'
     : ready
@@ -53,13 +59,15 @@ function CompanionRow({
               : 'on'
             : 'off'
         }`
-      : bridgeState.aiApplyError
-        ? bridgeState.aiApplyError
-        : runner.connected
-          ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
-          : bridgeState.installed
-            ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
-            : 'Browser applications run in the Linear Jobs Companion extension.';
+      : issue
+        ? `${issue.title}. ${issue.detail}`
+        : bridgeState.aiApplyError
+          ? bridgeState.aiApplyError
+          : runner.connected
+            ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
+            : bridgeState.installed
+              ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
+              : 'Browser applications run in the Linear Jobs Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
       <PuzzleIcon
@@ -89,9 +97,9 @@ function CompanionRow({
         >
           {bridgeState.aiApplyEnabled ? 'Pause Chrome' : 'Enable in Chrome'}
         </button>
-      ) : !runner.connected ? (
+      ) : issue || !runner.connected ? (
         <Link to={APPLY_CARDS.extension.to} className={APPLY_BTN_SOFT}>
-          {bridgeState.installed ? 'Check Companion' : 'Connect'}
+          {issue ? issue.action : bridgeState.installed ? 'Check Companion' : 'Connect'}
         </Link>
       ) : null}
     </div>
@@ -122,6 +130,7 @@ export function AIApplyEngineMenu({
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenSettings: () => void;
 }) {
+  const { push: toast } = useToast();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const { settings, identity, counts } = overview;
   const engineLabel = settings.enabled ? 'Engine on' : 'Engine paused';
@@ -155,7 +164,10 @@ export function AIApplyEngineMenu({
                 type="button"
                 onClick={() => {
                   void copyToClipboard(identity.email).then((ok) => {
-                    if (!ok) return;
+                    if (!ok) {
+                      toast(`Copy did not work. Your apply email: ${identity.email}`, 'bad');
+                      return;
+                    }
                     setCopiedEmail(true);
                     window.setTimeout(() => setCopiedEmail(false), 1500);
                   });

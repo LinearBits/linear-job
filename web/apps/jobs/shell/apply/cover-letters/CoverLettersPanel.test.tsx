@@ -22,6 +22,10 @@ const api = vi.hoisted(() => ({
 const integrations = vi.hoisted(() => ({ getProfileIntegrations: vi.fn() }));
 const jobsApi = vi.hoisted(() => ({ listApplicationsStrict: vi.fn() }));
 const pilot = vi.hoisted(() => ({ route: null as ResumeAiRoute | null }));
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@jobs/shell/resumes/studio/useStudioServices', () => ({
   useResumeAiRoute: () => ({ route: pilot.route }),
 }));
@@ -625,6 +629,38 @@ describe('CoverLettersPanel', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Add one in Résumé Studio' }));
     expect(confirm).toHaveBeenCalledTimes(1);
     window.confirm = original;
+  });
+
+  it('says so when a letter could not be downloaded', async () => {
+    api.pageCoverLetters.mockResolvedValue({
+      coverLetters: [{ id: 'letter-1', title: 'Saved letter', body: 'Saved body', tone: 'formal' }],
+      hasMore: false,
+    });
+    const blocked = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    render(
+      <MemoryRouter>
+        <CoverLettersPanel resumes={[]} jobs={[]} />
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Cover letter draft' }), {
+      target: { value: 'A short, finished letter.' },
+    });
+    for (const name of [/^Download \.txt/, /^Download \.md/]) {
+      toast.push.mockClear();
+      fireEvent.click(screen.getByRole('button', { name: 'More draft actions' }));
+      fireEvent.click(await screen.findByRole('button', { name }));
+      expect(toast.push).toHaveBeenCalledWith('Could not download the letter. Try again.', 'bad');
+    }
+
+    toast.push.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: /^Saved letter/ }));
+    const sheet = screen.getByRole('dialog', { name: 'Saved letter' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'More letter actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Download \.txt/ }));
+    expect(toast.push).toHaveBeenCalledWith('Could not download the letter. Try again.', 'bad');
+    blocked.mockRestore();
   });
 
   it('names downloads after the title in any script', () => {

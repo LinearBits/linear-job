@@ -17,7 +17,7 @@ read [Configuration](CONFIGURATION.md).
   - Private data: [private workspace](#private-workspace), [private tracker and follow-ups](#private-tracker-and-follow-ups)
   - Résumé Studio: [the editor](#résumé-studio), [library and starters](#résumé-library-and-starters), [original files](#original-résumé-files), [upload budgets](#upload-budgets), [deleting and restoring](#deleting-and-restoring-a-résumé), [saving and importing](#saving-and-importing-a-résumé), [reprocessing](#reprocessing-a-saved-résumé), [source layout](#source-layout), [templates](#résumé-templates)
   - Pipeline: [table and board](#pipeline-table-and-board), [live updates](#live-updates), [lifecycle rules](#pipeline-lifecycle-rules), [forwarded recruiter mail](#forwarded-recruiter-mail), [changing and deleting applications](#changing-and-deleting-applications), [work-search record](#work-search-record), [one application per job](#one-application-per-job), [lead details, follow-ups and fast-track](#lead-details-follow-ups-and-fast-track)
-  - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
+  - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [ready text in forms](#ready-text-in-forms), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
   - Finding jobs: [Companies & Jobs and Salaries & offers](#companies--jobs-and-salaries--offers), [Job Companion captures](#job-companion-captures)
   - AI Apply: [how it submits](#ai-apply), [pacing](#ai-apply-pacing), [plan and review](#ai-apply-plan-and-review), [learning from the candidate](#ai-apply-learning), [queue and activity](#ai-apply-queue-and-activity), [AI providers](#ai-providers), [answers and runner safety](#answers-and-runner-safety), [apply identity](#apply-identity)
   - Mail, documents and preparation: [mock interviews](#mock-interviews), [apply inbox](#apply-inbox), [apply preferences and applicant profile](#apply-preferences-and-applicant-profile), [application kits](#application-kits), [sharing and translating a résumé](#sharing-and-translating-a-résumé), [role searches](#role-searches), [daily limits](#daily-limits)
@@ -67,15 +67,15 @@ flowchart LR
 
 ### Components
 
-| Component | Location | Role |
-| --- | --- | --- |
-| Go runtime | `backend/` | Module `github.com/LinearBits/linear-job`. `backend/register.go` registers it with `jobcontract.RegisterProvider` when the host is built with `-tags jobs_embedded` |
-| Jobs app | `web/apps/jobs/` | React app under `/jobs`, imported by the host as `@jobs/*` |
-| Operator console | `web/jobsPlatform/` | Jobs tab of the host's admin console, imported as `@jobs-platform/*` |
-| Module manifests | `web/modules/career/` | `module.ts` files the host discovers at build time |
-| Host contract | `../linear-bits/backend/shared/jobcontract/` | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker` |
-| Database migrations | `../linear-bits/backend/db/migrations/` | The host creates and changes the `jobs` schema. This repository only queries it |
-| Job Companion | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome |
+| Component           | Location                                                | Role                                                                                                                                                                |
+| ------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go runtime          | `backend/`                                              | Module `github.com/LinearBits/linear-job`. `backend/register.go` registers it with `jobcontract.RegisterProvider` when the host is built with `-tags jobs_embedded` |
+| Jobs app            | `web/apps/jobs/`                                        | React app under `/jobs`, imported by the host as `@jobs/*`                                                                                                          |
+| Operator console    | `web/jobsPlatform/`                                     | Jobs tab of the host's admin console, imported as `@jobs-platform/*`                                                                                                |
+| Module manifests    | `web/modules/career/`                                   | `module.ts` files the host discovers at build time                                                                                                                  |
+| Host contract       | `../linear-bits/backend/shared/jobcontract/`            | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker`                                                                                     |
+| Database migrations | `../linear-bits/backend/db/migrations/`                 | The host creates and changes the `jobs` schema. This repository only queries it                                                                                     |
+| Job Companion       | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
 
 ### Request path
 
@@ -95,18 +95,18 @@ one designated account instead. The rules live in `backend/guard.go` and `Hub.Re
 
 ### Backend packages
 
-| Package | Contents |
-| --- | --- |
-| `backend/` (package `jobhub`) | Composition root: hub, provider registration, guards, workers, account export, search and ownership checks |
-| `backend/jobs/` | Applications, follow-ups, AI Apply, extension API, credits, kits, letters, mock interviews, Telegram, MCP tools and operator endpoints |
-| `backend/jobs/policyrules/` | Sponsorship, clearance, citizenship and scam wording shared with Job Companion |
-| `backend/resume/` | Résumé storage, parsing, tailoring, templates, exports, sharing and trash |
-| `backend/employer/` | Hiring workspace, postings, applicants and the ERP link |
-| `backend/mailinbound/` | Inbound mail webhook, classification and forwarding |
-| `backend/notify/` | In-app notifications and the notification email outbox |
-| `backend/privacy/` | Account export and erasure plans for the `jobs` schema |
-| `backend/access/`, `backend/eligibility/` | Plan checks and posting-age rules |
-| `backend/internal/` | Helpers that only this module may import: database access, AI prompts, posting parsing, the private workspace and architecture tests |
+| Package                                   | Contents                                                                                                                               |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `backend/` (package `jobhub`)             | Composition root: hub, provider registration, guards, workers, account export, search and ownership checks                             |
+| `backend/jobs/`                           | Applications, follow-ups, AI Apply, extension API, credits, kits, letters, mock interviews, Telegram, MCP tools and operator endpoints |
+| `backend/jobs/policyrules/`               | Sponsorship, clearance, citizenship and scam wording shared with Job Companion                                                         |
+| `backend/resume/`                         | Résumé storage, parsing, tailoring, templates, exports, sharing and trash                                                              |
+| `backend/employer/`                       | Hiring workspace, postings, applicants and the ERP link                                                                                |
+| `backend/mailinbound/`                    | Inbound mail webhook, classification and forwarding                                                                                    |
+| `backend/notify/`                         | In-app notifications and the notification email outbox                                                                                 |
+| `backend/privacy/`                        | Account export and erasure plans for the `jobs` schema                                                                                 |
+| `backend/access/`, `backend/eligibility/` | Plan checks and posting-age rules                                                                                                      |
+| `backend/internal/`                       | Helpers that only this module may import: database access, AI prompts, posting parsing, the private workspace and architecture tests   |
 
 The tests in `backend/internal/archtest` (`make backend-arch`) fail when a package imports one it
 should not, when a production file grows past 600 lines without an existing exception, or when a
@@ -116,20 +116,20 @@ query reaches a table outside its owner.
 
 `Hub.Workers` lists the loops the host runs. Each one skips its pass while its flag is off.
 
-| Worker | What it does | Flag |
-| --- | --- | --- |
-| `jobs-pipeline-lifecycle` | Closes silent applications hourly and prunes expired usage rows and tokens | `jobs` |
-| `jobs-email-apply` | Sends applications that go out by email and retries failures | `jobs_ai_apply` |
-| `jobs-ai-apply-sweep` | Releases expired runner leases and fails runs that waited too long for the candidate, so neither holds a credit | `jobs_ai_apply` |
-| `jobs-apply-identity` | Gives members an apply address and username | `jobs_ai_apply` |
-| `jobs-interview-reminders` | Reminds candidates about upcoming interviews | `jobs_interviews` |
-| `jobs-in-progress-reminders` | Reminds candidates about applications left in progress for a day or more, at most three times each | `jobs` |
-| `jobs-mail-forward` | Copies apply mail to the member's account address | `jobs_inbox` |
-| `jobs-telegram` | Sends the daily Telegram summary | `jobs_connectors` |
-| `jobs-resume-recovery` | Recovers interrupted résumé processing every minute and purges expired trash every hour | none |
-| `jobs-erp-sync` | Reconciles linked hiring teams with the ERP | `jobs_hiring` |
-| `jobs-notification-email` | Delivers queued notification email. Runs only when mail is configured | `jobs` |
-| `jobs-admin-tasks` | Lets running background tasks finish at shutdown | none |
+| Worker                       | What it does                                                                                                    | Flag              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `jobs-pipeline-lifecycle`    | Closes silent applications hourly and prunes expired usage rows and tokens                                      | `jobs`            |
+| `jobs-email-apply`           | Sends applications that go out by email and retries failures                                                    | `jobs_ai_apply`   |
+| `jobs-ai-apply-sweep`        | Releases expired runner leases and fails runs that waited too long for the candidate, so neither holds a credit | `jobs_ai_apply`   |
+| `jobs-apply-identity`        | Gives members an apply address and username                                                                     | `jobs_ai_apply`   |
+| `jobs-interview-reminders`   | Reminds candidates about upcoming interviews                                                                    | `jobs_interviews` |
+| `jobs-in-progress-reminders` | Reminds candidates about applications left in progress for a day or more, at most three times each              | `jobs`            |
+| `jobs-mail-forward`          | Copies apply mail to the member's account address                                                               | `jobs_inbox`      |
+| `jobs-telegram`              | Sends the daily Telegram summary                                                                                | `jobs_connectors` |
+| `jobs-resume-recovery`       | Recovers interrupted résumé processing every minute and purges expired trash every hour                         | none              |
+| `jobs-erp-sync`              | Reconciles linked hiring teams with the ERP                                                                     | `jobs_hiring`     |
+| `jobs-notification-email`    | Delivers queued notification email. Runs only when mail is configured                                           | `jobs`            |
+| `jobs-admin-tasks`           | Lets running background tasks finish at shutdown                                                                | none              |
 
 ## Product and runtime behavior
 
@@ -159,15 +159,15 @@ form filled in by hand, a forwarded recruiter email or an employer posting made 
 Application eligibility is separate from source availability. `backend/eligibility/eligibility.go`
 decides it, and `web/apps/jobs/shell/jobs/data/jobEligibility.ts` mirrors the rules in the browser.
 
-| Category | When | New applications |
-| --- | --- | --- |
-| `current` | Active and under 30 days old | Allowed |
-| `evergreen` | Active, 30 to 89 days old, confirmed within the past 48 hours and at least 7 days after discovery | Allowed |
-| `old` | Active, 30 to 59 days old, not evergreen | Blocked |
-| `very_old` | Active, 60 days or older, not evergreen | Blocked |
-| `unknown` | Active, with no publication date or one in the future, and first seen under 30 days ago | Allowed, with a note to check with the employer |
-| `unverified` | The source can no longer be checked | Blocked |
-| `closed` | Any other status | Blocked |
+| Category     | When                                                                                              | New applications                                |
+| ------------ | ------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `current`    | Active and under 30 days old                                                                      | Allowed                                         |
+| `evergreen`  | Active, 30 to 89 days old, confirmed within the past 48 hours and at least 7 days after discovery | Allowed                                         |
+| `old`        | Active, 30 to 59 days old, not evergreen                                                          | Blocked                                         |
+| `very_old`   | Active, 60 days or older, not evergreen                                                           | Blocked                                         |
+| `unknown`    | Active, with no publication date or one in the future, and first seen under 30 days ago           | Allowed, with a note to check with the employer |
+| `unverified` | The source can no longer be checked                                                               | Blocked                                         |
+| `closed`     | Any other status                                                                                  | Blocked                                         |
 
 A confirmation dated in the future is invalid. At 90 elapsed days all new applications are blocked.
 These rules cover assisted, first-party, email, and AI Apply. Queue execution and email delivery
@@ -185,32 +185,32 @@ see its navigation, or call its API (others get a 404 page and a 403 from the AP
 has its own flag in the Jobs group, on by default; see [FEATURE-FLAGS.md § Jobs module
 flags](https://github.com/LinearBits/linear-bits/blob/main/docs/FEATURE-FLAGS.md#jobs-module-flags).
 
-| Flag | Part |
-| --- | --- |
-| `jobs_resumes` | Résumé Studio |
-| `jobs_ai_apply` | AI Apply and match preferences |
-| `jobs_inbox` | Apply inbox |
-| `jobs_interviews` | Interviews and the scheduler |
-| `jobs_market` | Salaries & offers |
+| Flag               | Part                                                   |
+| ------------------ | ------------------------------------------------------ |
+| `jobs_resumes`     | Résumé Studio                                          |
+| `jobs_ai_apply`    | AI Apply and match preferences                         |
+| `jobs_inbox`       | Apply inbox                                            |
+| `jobs_interviews`  | Interviews and the scheduler                           |
+| `jobs_market`      | Salaries & offers                                      |
 | `jobs_writing_kit` | Profile and answers, cover letters, templates and kits |
-| `jobs_hiring` | Hiring workspace |
-| `jobs_extension` | Job Companion |
-| `jobs_connectors` | Connected assistants and Telegram |
+| `jobs_hiring`      | Hiring workspace                                       |
+| `jobs_extension`   | Job Companion                                          |
+| `jobs_connectors`  | Connected assistants and Telegram                      |
 
 AI résumé tools follow the `ai_resume` entitlement (`GET /api/jobs/access`, whose `unknown` state
 means the plan could not be read and the client asks again).
 
 ### Workspaces and routes
 
-| Workspace | Routes | What is there |
-| --- | --- | --- |
-| Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: next steps, customizable cards for interviews, résumé, watchlist and inbox, then the Job Companion switch (Ask me or Automatic; neither until the member picks one). The signed-out host opens the public overview with links to search and the pipeline |
-| Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
-| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then Salaries & offers (the offer calculator and official pay bands). `/jobs/companies` redirects to `/jobs/search` |
-| Apply Kit | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai` | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply |
-| Hiring | `/jobs/employer/*` | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)) |
-| Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace` | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace |
-| Public pages | `/jobs/r/{slug}`, `/jobs/legal/browser-extension-privacy`, `/jobs/support/browser-extension` | A shared résumé and the Job Companion privacy and support pages. They load without the Jobs bundle |
+| Workspace     | Routes                                                                                                                                                                                                          | What is there                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home          | `/jobs`                                                                                                                                                                                                         | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: next steps, customizable cards for interviews, résumé, watchlist and inbox, then the Job Companion switch (Ask me or Automatic; neither until the member picks one). The signed-out host opens the public overview with links to search and the pipeline |
+| Pipeline      | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records                                                                                                                                                                                                                                                                                     |
+| Find jobs     | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries`                                                                                                                                      | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then Salaries & offers (the offer calculator and official pay bands). `/jobs/companies` redirects to `/jobs/search`                                                                                                                                                                                                    |
+| Apply Kit     | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai`                                                                              | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply                                                                                                                                                                                                                                                                                                                                                                        |
+| Hiring        | `/jobs/employer/*`                                                                                                                                                                                              | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp))                                                                                                                                                                                                                                                                |
+| Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace`                                                                                                           | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace                                                                                                                                                                                                                                                                                                                                                        |
+| Public pages  | `/jobs/r/{slug}`, `/jobs/legal/browser-extension-privacy`, `/jobs/support/browser-extension`                                                                                                                    | A shared résumé and the Job Companion privacy and support pages. They load without the Jobs bundle                                                                                                                                                                                                                                                                                                                                                                                |
 
 The Hiring workspace shows a KPI strip, stage balance bars and role status pills. Candidates can be
 triaged from the keyboard (`j`, `k`, `Enter`), compared, and opened directly with `?applicant=<id>`.
@@ -412,11 +412,13 @@ find and replace, snapshots, and Markdown and JSON Resume export.
 
 Résumé Studio opens on the library at `/jobs/resumes`
 (`web/apps/jobs/shell/resumes/library/ResumeHub.tsx`). An empty library offers file upload, pasted
-text, a blank draft and four illustrated role starters. Preview shows the real template and sample
-data without using a slot. After the first save, the starters become compact preview links and New
-résumé groups creation actions. Filter, sort and compare appear with a second résumé. Card and list
-views share the filter, order and default résumé across editor visits. At capacity, creation actions
-disappear. The cover art stays out of the document and its exports.
+text, a blank draft and 19 role starters: four drawn ones, then 15 that show the page they create
+(`library/roleBlueprints.ts`, `library/moreRoleBlueprints.ts`). The library shows eight and a button
+for the rest. Preview shows the real template and sample data without using a slot. After the first
+save, the starters become compact preview links and New résumé groups creation actions. Filter, sort
+and compare appear with a second résumé. Card and list views share the filter, order and default
+résumé across editor visits. At capacity, creation actions disappear. The cover art stays out of the
+document and its exports.
 
 On phones, editable drafts open to the form with a section picker and a Preview button. Explicit
 tool links and uploaded file previews take priority. Export remains available on small screens, and
@@ -424,8 +426,15 @@ Save appears while edits are pending. Text and JSON exports, reading statistics 
 follow the draft on screen. PDF and Word exports of a tailored draft require applying it or saving a
 variant.
 
-The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Guest drafts stay on
-the device until sign-in.
+The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Every starter keeps
+employers, dates, degrees and results in brackets, as examples to replace. `listResumePlaceholders`
+(`ai/resumeAiDiff.ts`) lists every bracket left in the headline, dates, bullets, education,
+certificates and papers, and Export warns about them. Guest drafts stay on the device until sign-in.
+
+In the editor form, Add from a template puts one of 15 bullet formulas under a role or project, and
+Summary templates fills the summary. A person can save their own bullet or summary and use it in any
+résumé (`customize/resumeSnippets.ts`; surfaces `resume-bullets` and `resume-summaries`). A whole
+section is not saved as a template.
 
 ### Original résumé files
 
@@ -572,7 +581,10 @@ Changing or unlinking an application's base résumé clears its previous tailore
 request explicitly supplies a matching pair. Selecting a variant alone also selects its base résumé.
 Repository updates reject mismatched pairs, other owners' documents, and deleted bases; both the web
 tracker and Job Companion report invalid selections without changing the attachment. Guest tracker
-updates also clear an old variant when changing or unlinking the base résumé.
+updates also clear an old variant when changing or unlinking the base résumé. A capture from the
+extension (`PUT /api/extension/v1/applications/by-url`, `POST …/ai-apply/import-and-queue`) replaces
+a linked résumé or variant only with `resumeChosen: true`; without it the ids fill an application
+that has none, since older extension versions send the default résumé with every capture.
 
 ### Source layout
 
@@ -593,16 +605,25 @@ with every line tinted by its role, and restores the original look in one click.
 
 ### Résumé templates
 
-Twenty templates (`web/apps/jobs/shell/resumes/templates/`) are data in `catalog.json` (layout,
+Twenty-six templates (`web/apps/jobs/shell/resumes/templates/`) are data in `catalog.json` (layout,
 header, heading treatment, dates, entry order, faces, sizes, color roles, panel, margins, spacing,
 contact order); `backend/resume/template_catalog.json` is a byte-identical embedded copy, and tests
 on both sides fail when they drift. `resolveTemplateDesign` applies a résumé's Design choices to a
 template (a knob moved off the template's own bucket wins) and is mirrored by the Go exports and the
 browser PDF, so the page, the PDF and the DOCX draw the same design. The page renders every template
 through one neutral markup driven by `--rs-*`/`--rt-*` variables and `data-rt-*` attributes
-(`web/apps/jobs/shell/resumes/templates/resume-templates.css`). Twelve single-column, ATS-first
+(`web/apps/jobs/shell/resumes/templates/resume-templates.css`). Eighteen single-column, ATS-first
 templates are public; the multi-column and niche ones carry `public: false` and show only to staff
 (`ResumeAiRoute.staff`) or to a résumé already using them, until released by flipping the flag.
+
+Six of the public designs are made for one purpose: Executive Brief, New Graduate, Research CV,
+Government, Career Change and Principal Engineer. `templates/templateGuide.ts` says who each design
+suits and which sections it is meant to open with. The Design panel's gallery
+(`workspace/ResumeTemplatePicker.tsx`) searches those words, filters by purpose, and keeps starred
+and recent designs (surface `resume-designs`). Picking a design never moves a section; a button
+offers the order the design is made for. The Go side reads its list of templates from the catalog,
+so a new design needs a catalog entry in both copies, the id in `templateCatalog.ts`, a guide entry,
+and the hint in the AI redesign prompt (`backend/internal/jobai/resume_patch.go`).
 
 ### Pipeline table and board
 
@@ -773,8 +794,9 @@ Contacts (`jobtrace_contacts`) track `staffing_agency` and `founder` relationshi
 
 Follow-ups (`GET /api/jobs/follow-ups`, `POST /api/jobs/follow-ups/act`) combine explicit dates, a
 default cadence (three days for contract, part-time and first-priority leads), and contacts that are
-due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices, and a
-draft can be polished with AI.
+due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices (each one
+on an application publishes `application.changed` to its open tabs), and a draft can be polished with
+AI.
 
 Fast-track planning (`GET /api/jobs/fast-track/daily-plan`, `POST /api/jobs/fast-track/playbook`)
 returns a daily plan, a per-role speed score, LinkedIn people-search links that nothing is fetched
@@ -818,6 +840,12 @@ record says so and links back.
 
 Readable text is at least 12px. The desktop root font is 90%, where `text-xs` and `--fs-xs` come to
 10.8px, so use `text-[12px]` when the size must hold.
+
+Page columns follow the width of the page, not the window: the platform rail and the right dock (open
+by default from 1536px) can take a third of it. Home (`jobs-home`), the tracker table (`tracker`) and
+the Hiring bar (`hiring`) are named containers. Below `md` for the board and `lg` for the table and
+the Network company list, the page is the only vertical scroller. A row that scrolls sideways uses
+`useScrollRow`, which fades the edge that hides more.
 
 ### Navigation
 
@@ -888,6 +916,57 @@ the panel stays open. A form that keeps its own state inside a panel, or on a pa
 `TextConfirmDialog` (type the words to go on) is only for a large loss that nothing can restore:
 clearing this device's data and resetting the private tracker.
 
+### Ready text in forms
+
+Forms offer ready text through the shared template engine (`@linearbits/shared/templates`), and a
+person's own templates, stars and recent use are kept by `useTemplateLibrary('jobs', surface)`
+(`@/lib/templates`). Two shapes cover every form outside the Writing Kit:
+
+- **A text box** gets `TextTemplateTools` (`web/apps/jobs/shell/hub/templates/`): Templates opens the
+  gallery with a preview, and Save as template keeps what is in the box. Written text is never
+  replaced without a choice between adding below and replacing. Text over the box's limit is refused.
+  A blank nobody filled stays on the page as `[[Label]]`.
+- **A short field** gets `SuggestionChips`, `ListSuggestions` or a `SuggestionList`. A chip fills a
+  field; it never saves or sends. Amounts, results and start dates have examples, never defaults.
+
+In a message, a choice or date that states a fact, such as the day of an interview, has no default
+either, so its blank shows until someone answers. `lastingAnswers` keeps only the values a variable marks
+`remember` for next time, never what one text said.
+
+| Where | What it offers | Source |
+| --- | --- | --- |
+| Hiring: a role | 28 full job posts in 12 groups, with a list of the fields each one replaces | `employer/jobPosts/` |
+| Hiring: a message | 19 replies from received to the first week. Send waits while a blank is left | `employer/replyTemplates.ts` |
+| Hiring: an interview and a candidate note | 9 rounds with a length and a plan, 5 scorecards, 4 notes | `employer/interviewTemplates.ts` |
+| Interviews: prep notes | Pitches, questions to ask and debriefs | `pipeline/interviews/interviewNoteTemplates.ts` |
+| An application | Notes, prep, next actions, reminders and acceptance notes | `pipeline/applications/applicationNoteTemplates.ts` |
+| Résumé AI | Instructions for a rewrite or a tailored copy | `resumes/ai/instructionTemplates.ts` |
+
+An employer's saved job post keeps its fields and blanks, not its status or the applicants. No
+rejection reply promises feedback.
+
+### The writing library
+
+`/jobs/apply/templates`, Draft a message on an application, the inbox reply box, New message and the
+Reach out dialog share one library (`web/apps/jobs/shell/apply/templates/`): 99 written templates,
+the 32 letters and 214 answers above, and the person's own
+(`useTemplateLibrary('jobs', 'writing')`).
+
+- `useWritingLibrary` lists, stars, saves, duplicates and deletes. `useWritingDraft` joins a template,
+  its form and the text. After a hand edit the form only fills gaps still in the text; anything more
+  waits behind **Write it again**, which can be undone. An answer stays with its template; only the
+  role, company and two names follow the person to the next one.
+- `fitsChannel` picks what suits a reply, an email or outreach, and `templatesForStage` what suits an
+  application. `WritingInsertPanel` is loaded on first use, so reading mail does not load the texts.
+- The role, company and people come from the screen, and the writer's own facts from the applicant
+  profile. A saved salary is only offered as an answer. Times to talk are offered with real dates.
+- No template says it has a file attached: the composers cannot send one, so a document goes as a
+  link.
+- Quick replies and the nudge are templates too (`quickReplies.ts`). One that needs an answer, such as
+  when the person is free, asks before it writes. Send waits once while `[[detail]]`, `{{field}}` or
+  `[Placeholder]` is left in a message or its subject.
+- Unfinished text is kept as a template, never as a saved letter or answer: the server refuses those.
+
 ### Page frame and header
 
 On `/jobs`, `JobsLayout` portals `JobsHeaderTools` into `AppHeaderActions`: credits, the
@@ -928,6 +1007,8 @@ for optional fields. On a populated Applications page the top row is the title,
 Table or Board, **More** and **Add application**. More holds imports, exports, insights, **Refresh
 applications** and **Pipeline rules** (a dialog that asks before closing with unsaved edits).
 Follow-ups shows the counts on the Due, Upcoming and History controls, with channel filters beside the history list.
+The page reloads quietly when an application changes in Jobs or through Job Companion, and when its tab
+is shown again.
 Everything that narrows the applications list is on the filter row under it: search, **Stage** (one pill that
 lists every stage with its count and shows the picked one), Filters, signals and the reply rate.
 
@@ -990,20 +1071,22 @@ for another member's capture.
 - **Add a job** is a form where company and title are required and a pasted description is scored
   against the main résumé.
 
-| Request | Answers |
-| --- | --- |
-| `GET /api/jobs/companies/openings` | The counts already known for every employer |
-| `POST /api/jobs/companies/openings/refresh` | New counts for 1 to 12 employers. Signed-in members only |
-| `GET /api/jobs/companies/{slug}/openings` | One employer's counts and titles |
-| `GET /api/jobs/companies/excluded` | The slugs of the employers the member excluded |
-| `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time, without the excluded ones |
+| Request                                     | Answers                                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `GET /api/jobs/companies/openings`          | The counts already known for every employer                                                                    |
+| `POST /api/jobs/companies/openings/refresh` | New counts for 1 to 12 employers. Signed-in members only                                                       |
+| `GET /api/jobs/companies/{slug}/openings`   | One employer's counts and titles                                                                               |
+| `GET /api/jobs/companies/excluded`          | The slugs of the employers the member excluded                                                                 |
+| `GET /api/jobs/openings`                    | Titles across employers, by words, place, remote and kind of employer, 60 at a time, without the excluded ones |
 
 The handlers are in `backend/jobs/company_openings.go`, and the tables are `jobs.company_openings`
 and `jobs.company_opening_stats`.
 
 **Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
-offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`. The pay bands
+offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`.
+`PATCH /api/jobs/offers/{id}` clears `expiresAt`, and `PATCH /api/jobs/prep/{id}` clears
+`scheduledAt`, when it is null or `""`; leaving the field out keeps the date. The pay bands
 it shows beside an offer are fixed reference figures in
 `web/apps/jobs/lib/radar/staticCompBenchmarks.ts`. They are not computed from live postings.
 
@@ -1103,15 +1186,16 @@ profile against the same API.
 Browser runs need an active apply inbox. A failed inbox health check keeps work queued without
 claiming a lease or using up a runner attempt; it can resume after delivery is restored.
 
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /api/jobs/ai-apply/preflight` | Check the selected applications before queuing them |
-| `POST /api/jobs/ai-apply/simulate` | Dry run that spends no credit |
-| `GET /api/jobs/ai-apply/analytics?window=7d\|30d\|all` | Conversion and applicant-system timing |
-| `POST /api/jobs/ai-apply/runs/batch` | Cancel, retry or prioritize several runs |
-| `GET /api/jobs/ai-apply/readiness` | Whether AI Apply can run now, also in `overview.readiness` |
-| `GET /api/jobs/ai-apply/runs/{id}/proof` | Submission receipt |
-| `GET /api/jobs/events` | Server-sent events for application and run changes |
+| Endpoint                                               | Purpose                                                                           |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| `POST /api/jobs/ai-apply/preflight`                    | Check the selected applications before queuing them                               |
+| `POST /api/jobs/ai-apply/simulate`                     | Dry run that spends no credit                                                     |
+| `GET /api/jobs/ai-apply/analytics?window=7d\|30d\|all` | Conversion and applicant-system timing                                            |
+| `POST /api/jobs/ai-apply/runs/batch`                   | Cancel, retry or prioritize several runs                                          |
+| `GET /api/jobs/ai-apply/readiness`                     | Whether AI Apply can run now, also in `overview.readiness`                        |
+| `GET /api/jobs/ai-apply/runs/{id}/proof`               | Submission receipt                                                                |
+| `POST /api/jobs/ai-apply/runs/{id}/answer`             | Store the answer typed for the question a run stopped on, and queue the run again |
+| `GET /api/jobs/events`                                 | Server-sent events for application and run changes                                |
 
 The receipt is a SHA-256 digest of the run's record. It shows the record has not changed since
 capture. It is not a signature, so anyone with the record could compute the same digest.
@@ -1132,7 +1216,9 @@ finishes by hand is free. A run that submits after the balance reached zero (a s
 an email apply spent the credit it held) writes a zero-delta `credit_debt` row, and the next monthly
 grant takes what is owed (`credit_debt_settled`). Preflight, the AI Apply overview and the MCP
 `get_credits` tool all show the credits endpoint's spendable balance (balance less what open runs
-hold). A requested résumé is applied to an application only once its run is queued.
+hold). Preflight asks for a credit only for selected applications without an open run, and when open
+runs hold every credit left, preflight and readiness say so instead of calling it out of credits. A
+requested résumé is applied to an application only once its run is queued.
 
 ### AI Apply pacing
 
@@ -1160,9 +1246,20 @@ employer address (`email:<address>`) with no open-run caps
 checking the application is still saved; the direct Apply-by-email button answers 429 with the hold.
 A deferred run whose delivery is retrying or needs review waits as **Needs you**
 (`email-pending`/`email-review`) and is closed when the delivery completes or is resolved as not
-sent. Admins edit the limits and lift rests under **Admin → Jobs → AI Providers**
+sent. Turning AI Apply on, or raising or removing the personal daily limit, clears the holds those
+two settings put on queued email runs; the next claim checks every limit again. Admins edit the
+limits and lift rests under **Admin → Jobs → AI Providers**
 (`GET|PUT /api/jobs/admin/ai-apply/pacing`, `POST …/pacing/clear-cooldown`); the Automation card
 shows today's usage and the personal limit.
+
+**Canceling a run that may have gone out.** A cancel never claims more than is known. A browser run
+that already pressed Submit becomes `needs_user`/`uncertain-submit`. An email run whose delivery is
+waiting to retry stops: the delivery moves to `needs_review` and the run to
+`needs_user`/`email-review`, because a failed attempt does not prove the email stayed here. While
+the email is being sent, or after the provider took it, the cancel answers `409`
+(`CancelEmailAIApplyRun`). A run canceled before its email was prepared never starts the delivery:
+`PrepareEmailApply` needs the run still `running`. The batch endpoint lists every run it could not
+cancel under `failed` with the reason, and puts the changed ones in `runs` as well.
 
 ### AI Apply plan and review
 
@@ -1179,14 +1276,24 @@ Submit and email runs stop before sending, as **Needs you** (`review-before-subm
 drafted answers and the AI-written cover letter to edit and approve; the approved text is what goes
 out. Until then the claim packet leaves `coverLetter` empty and sets `policy.coverLetterHeld`. A
 letter the member wrote or edited is theirs and is not held. The member's own **Apply by email**
-button sends the letter they see in the kit.
+button sends the letter they see in the kit. The hold reads recorded answers, so a draft that gets no
+row of its own (a label with no letters or digits, or two long labels that share a key) goes back as
+`none`; a question asked twice on one form gets the recorded draft.
 
 ### AI Apply learning
 
 AI Apply learns from the candidate (`backend/jobs/ai_apply_learning*.go`). Every answer the runner
 is given (`/answers`) is recorded per run (`jobtrace_ai_apply_run_answers`); the Run inspector's
 "What AI Apply sent" shows them with the attached résumé and cover letter, and Mark all correct or a
-correction saves reusable answers to the answer library. Questions it could not answer are counted
+correction saves reusable answers to the answer library. Each row's `reusable` says whether a saved
+answer would fill the question on later forms: not a signature or declaration, not free-text
+motivation, and not work authorization for a job outside the candidate's listed countries. An answer
+typed for the question a run stopped on (`POST …/runs/{id}/answer`, `ai_apply_run_answer.go`) is
+stored on that run as approved, whether or not it is reusable, and leaves the run's drafts
+unreviewed; `saveToLibrary` also saves a reusable one. The inspector's **Save answer & Retry** uses
+it with the question's full label and says where the answer was kept. A run that stopped on a missing file has the
+same `unknown-field:` reason, so the response names it in `missingFile` and the endpoint answers
+`409` with code `file_required`. Questions it could not answer are counted
 in `jobtrace_answer_requests` and shown above the answer library until answered or dismissed. Exact
 saved answers are excluded before the pending-question limit. Long prompts use stable, distinct
 keys. The favorites filter applies before pagination, and coverage and default counts describe the
@@ -1212,9 +1319,16 @@ connection is allowed; a letter is attached only if the application has none.
 ### AI Apply queue and activity
 
 An empty queue shows the company and saved-job actions and a link to the readiness check.
-The controls panel opens on demand. Queue counts omit zeroes and show pending reviews first.
+The controls panel opens on demand. Apply shows one, two or three columns by the width the page
+itself has beside the side rails (720 px and 1,000 px), not by the window; in one column, a picked
+run or email scrolls into view. Queue counts omit zeroes and show pending reviews first.
 The queue shows search and status filters when multiple applications are active or a filter
 is in use. The stage selector opens Companies and Saved jobs. The Jobs header shows credits.
+
+Queued runs are listed in the order they start, oldest first, and the other groups newest first.
+**Move to top** makes a browser run the next to start. Email runs start when their hold ends, so the
+batch `prioritize` action refuses them. Bulk actions and pre-flight fixes send a longer selection in
+groups of 50, the server's limit per request.
 
 The queue response includes `newlyQueuedIds` so the client can distinguish new runs from
 existing ones in the same batch. Only new browser runs wake the extension. A deferred email
@@ -1252,6 +1366,13 @@ stale telemetry after a failed read. The visible browser checks Companion every 
 clears its local runner state when the extension stops responding; a later successful ping restores
 the live controls.
 
+A page counts the Companion as ready only when it is connected, paired with this account and its key
+still works. Otherwise AI Apply, the pre-flight check, the right dock and Settings ask to reconnect
+it, and queuing a job never reports the runner as started. A pairing that waits for the member's OK
+ends as soon as the Companion answers `pairingPending: false`. Older versions never send that field,
+so **Start again** stays available while a pairing waits and always begins a new one. A page opened
+before the extension was installed cannot see it, so each Install button has a reload link beside it.
+
 With the `jobs_ai_apply` module off and `jobs_extension` on, `JobsModuleGate` sends any
 `/jobs/apply/ai…#extension` pairing link (the popup's included) to `/jobs/settings#extension`, which
 redirects into `/jobs/settings/connections?…#extension` where `ExtensionPanel` remains mounted
@@ -1270,7 +1391,7 @@ oldest/newest order are server-side filters; text search starts at three charact
 blocks of 50 with a stable update-time and run-ID cursor, and filtered cards keep that chronological
 order instead of status grouping. The search path uses profile, application, text, and provider
 indexes without adding work to the frequent live Activity poll. The visible first search page
-refreshes every 45 seconds and on tab return; after loading older pages, the list stays stable until
+refreshes every 45 seconds, on tab return and after an action or a live run change; after loading older pages, the list stays stable until
 the candidate explicitly refreshes it.
 
 When active work exceeds the live 100-run window, the Queue can expand in 50-run steps through
@@ -1364,16 +1485,16 @@ gets no platform client. `GET /api/resumes/ai-route` reports which AI the résum
 
 **What is sent.** A request goes to the provider in use, and each feature sends its own content:
 
-| Feature | Content sent | Code |
-| --- | --- | --- |
-| Reading an uploaded résumé | The text extracted from the file | `backend/resume/processing.go`, `backend/resume/api_upload.go` |
-| Polishing, editing and translating a résumé | The saved résumé and the instruction or language | `backend/internal/jobai/resume.go`, `backend/resume/share.go` |
-| Tailoring and cover letters | Résumé content and the job description | `backend/resume/api_customize.go`, `backend/internal/jobai/letters.go` |
-| Embeddings | Résumé sections, with contact details left out | `backend/resume/semantic.go` |
-| Screening answers | The question, the job and a résumé summary | `backend/internal/jobai/letters.go` |
-| Follow-up drafts | The candidate's name, the role, notes, the application's status and dates, and short extracts of its linked mail | `backend/jobs/kits.go` |
-| Mock interviews | The résumé, the role and the answer being scored | `backend/jobs/mock_interviews.go` |
-| Apply inbox labels | Sender, subject and the first 4,000 bytes of the message | `backend/internal/jobai/inbound.go` |
+| Feature                                     | Content sent                                                                                                     | Code                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Reading an uploaded résumé                  | The text extracted from the file                                                                                 | `backend/resume/processing.go`, `backend/resume/api_upload.go`         |
+| Polishing, editing and translating a résumé | The saved résumé and the instruction or language                                                                 | `backend/internal/jobai/resume.go`, `backend/resume/share.go`          |
+| Tailoring and cover letters                 | Résumé content and the job description                                                                           | `backend/resume/api_customize.go`, `backend/internal/jobai/letters.go` |
+| Embeddings                                  | Résumé sections, with contact details left out                                                                   | `backend/resume/semantic.go`                                           |
+| Screening answers                           | The question, the job and a résumé summary                                                                       | `backend/internal/jobai/letters.go`                                    |
+| Follow-up drafts                            | The candidate's name, the role, notes, the application's status and dates, and short extracts of its linked mail | `backend/jobs/kits.go`                                                 |
+| Mock interviews                             | The résumé, the role and the answer being scored                                                                 | `backend/jobs/mock_interviews.go`                                      |
+| Apply inbox labels                          | Sender, subject and the first 4,000 bytes of the message                                                         | `backend/internal/jobai/inbound.go`                                    |
 
 Inbound mail is labeled in the background as it arrives, whenever the member has AI available.
 Without it, no mail is sent to a provider.
@@ -1393,8 +1514,10 @@ addressed to an AI tool are excluded from AI and template drafting, including of
 suggestions. AI drafts only unanswered free-text fields; template fallback answers report `template`
 instead of `ai` as their source.
 
-The automatic runner reuses only exact saved questions and does not reuse motivation answers across
-jobs because Answer Library entries have no employer scope. Manual web and extension suggestions use
+The automatic runner reuses only exact saved questions and does not reuse free-text motivation
+answers across jobs because Answer Library entries have no employer scope; a saved choice between a
+form's own options is reused. Questions match on their letters and digits in every script, and `C`,
+`C++` and `C#` stay different. Manual web and extension suggestions use
 saved answers and verified profile facts first. Unknown legal, demographic, compensation,
 credential, and experience-count facts return `none` instead of reaching AI; unsupported narratives
 receive no generic template. Safe motivation prompts may use a neutral template when AI is
@@ -1407,11 +1530,30 @@ are rejected on answer and cover-letter saves and ignored in older saved content
 fills employer forms. Companion cover-letter generation uses personal AI or, for staff, platform AI;
 its offline fallback only names skills or roles present in saved candidate data.
 
+"Have you previously worked for this company?" is answered `Yes`, with source `profile`, only when the
+question is that and nothing more and the résumé going out with the run lists this employer. The
+runner never answers it `No`: a résumé can leave a job out, so a missing match leaves the question to
+the candidate, as it does for affiliates, contractors and named other companies.
+
+A work-authorization or sponsorship question that names no country is about the job's country. When
+that country is known and is not one the candidate listed, the runner leaves the question to them
+instead of giving the general answer; an unknown country, a worldwide remote job, or an empty list
+keeps it.
+
+**Answers fit the field.** An answer to a choice question is one of its options: the one written
+like it, else the only one with the same words. A "select all that apply" question gets every option
+the answer names, one per line, or `none` when a part names no option. A `date` field gets
+`yyyy-mm-dd` and a `number` field plain digits; an answer that is not one certain date or number
+(`03/04/2027`, a pay range) comes back `none`. AI drafts neither.
+
 **What the runner may read.** Runner screening drafts use the tailored résumé variant linked to the
 application when present, otherwise its linked résumé; only an application with no résumé selection
 uses the latest résumé. Run-scoped résumé downloads and verification-email reads require the current
 runner ID and an unexpired running lease, so another extension connection cannot read a claimed
-run's documents or code. Screening answers and site-account reports use the same live lease; event
+run's documents or code. A verification email counts only from an authenticated sender that belongs
+to the site the run was queued for or to a known applicant system its current attempt reached from
+there; codes are returned exactly as written.
+Screening answers and site-account reports use the same live lease; event
 writes cannot renew an expired one. A runner submission updates its run and application in one
 transaction.
 
@@ -1437,9 +1579,10 @@ pause for candidate review.
 
 **Starters.** Setup links to the application kit, which includes 32 cover-letter starters and 214
 answer starters in categories (`web/apps/jobs/shell/apply/starterTemplates.ts`). These are local
-examples; bracketed personal details must be replaced before a sample can be saved. The compact
-field guide advances through each distinct prompt, replacing repeated prompts together; answers must
-contain text before they can be saved or edited. Saved answers search question and answer text on
+examples; bracketed personal details must be replaced before a sample can be saved. The field guide
+(`apply/TemplateFieldGuide.tsx`) shows every gap of the text as one form and fills the text while the
+person types; words they change by hand are kept, and only the gaps still in the text are asked for.
+Answers must contain text before they can be saved or edited. Saved answers search question and answer text on
 the server while loading 10 per category with category totals and on-demand continuation. Saved
 cover letters search title, role, company, and body on the server and load 12 full letters per page.
 Long libraries stay easy to scan without downloading or rendering every entry at once; unpaged
@@ -1635,7 +1778,10 @@ a day. `POST /api/jobs/applications/{id}/follow-up-draft` drafts a follow-up for
 from its status, applied date and latest linked mail (`DraftFollowUpEmail`, or a template), keeps it
 as the latest draft, and the inbox offers it as "Draft follow-up" on threads linked to an
 application. `POST /api/jobs/cover-letters/generate` also takes a pasted `jobDescription` in place
-of `jobId`. Kits are listed at `/jobs/apply/kits`, and the Pipeline page has a "New kit" action.
+of `jobId`. With `save: true`, a draft that still has a placeholder comes back unsaved with
+`unsavedReason`, so the paid draft is not lost. Saving a letter with a `jobId` the member may not see
+(`jobdb.JobVisibleTo`: hidden, or another member's private clip) answers 404, like an unknown job; a
+tailored résumé saves without the link. Kits are listed at `/jobs/apply/kits`, and the Pipeline page has a "New kit" action.
 
 ### Sharing and translating a résumé
 
@@ -1691,15 +1837,15 @@ uploaded after sign-up; what does not fit that day stays on the device for the n
 Metered actions (`backend/jobs/usage_limits.go`) are counted per profile over the last 24 hours in
 `jobtrace_usage_events`.
 
-| Action | Limit |
-| --- | --- |
-| Application kits | 30 |
-| AI cover letters | 30 |
-| Mock interviews | 20 |
-| Scored mock answers | 200 |
-| AI answers | 200 |
-| Follow-up drafts | 60 |
-| Emails from the apply address | 60 |
+| Action                        | Limit |
+| ----------------------------- | ----- |
+| Application kits              | 30    |
+| AI cover letters              | 30    |
+| Mock interviews               | 20    |
+| Scored mock answers           | 200   |
+| AI answers                    | 200   |
+| Follow-up drafts              | 60    |
+| Emails from the apply address | 60    |
 
 A transaction-scoped advisory lock per profile and kind keeps parallel requests from passing the
 limit together, and the limit answers 429. Usage rows older than a week, OAuth codes and tokens a
@@ -1716,10 +1862,10 @@ connected apps. Jobs contributes its tools, resources and prompts through
 `jobcontract.MCPHostContributor` (`backend/jobs/mcp_server.go`), and a tool is offered only while
 its module flag is on.
 
-| Scope | Tools |
-| --- | --- |
-| `jobs:read` | `get_job`, `list_matches`, `list_applications`, `get_pipeline_summary`, `get_application`, `get_preferences`, `get_credits`, `get_setup_status`, `list_unread_mail`, `list_resumes`, `get_resume`, `list_cover_letters`, `list_answers` |
-| `jobs:write` | `save_job`, `decide_match`, `update_application_note` |
+| Scope        | Tools                                                                                                                                                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `jobs:read`  | `get_job`, `list_matches`, `list_applications`, `get_pipeline_summary`, `get_application`, `get_preferences`, `get_credits`, `get_setup_status`, `list_unread_mail`, `list_resumes`, `get_resume`, `list_cover_letters`, `list_answers` |
+| `jobs:write` | `save_job`, `decide_match`, `update_application_note`                                                                                                                                                                                   |
 
 `search_jobs` and `set_autopilot` remain registered for older clients and are marked deprecated.
 `search_jobs` always returns an empty list. Consent can narrow the requested grant, and an omitted
@@ -1759,19 +1905,19 @@ during the selected delivery hour.
 a grouped navigation rail, search, and a hub
 (`web/apps/jobs/shell/settings/pages/SettingsHubPage.tsx`) that shows current values.
 
-| Page | Contents |
-| --- | --- |
-| `/jobs/settings/all` | Every setting, from the catalog in `web/apps/jobs/shell/settings/settingsIndex.ts`. Supports `?q=`, `?area=` and `?find=<label>`, which jumps to and focuses one setting |
-| `/jobs/settings/features/:featureId` | The settings and setup records for one workspace |
-| `/jobs/settings/getting-started` | Guided setup |
-| `/jobs/settings/search` | Search defaults, weekly target, role searches, and starred, watched and hidden lists |
-| `/jobs/settings/matching` | Match preferences for each role (`ApplyPreferencesPanel`) |
-| `/jobs/settings/pipeline` | Auto-close rules, apply inbox address and health, portal identity, email signature, undo-send window and forwarding |
-| `/jobs/settings/ai-apply` | The same controls as `/jobs/apply/ai?view=setup` |
-| `/jobs/settings/notifications` | Email alerts and Telegram |
-| `/jobs/settings/connections` | AI providers, Job Companion and assistants |
-| `/jobs/settings/preferences` | Density, default pipeline view, Home cards and the studio dock |
-| `/jobs/settings/data` | Clear this browser's data, exports, plan and credits, and the private workspace |
+| Page                                 | Contents                                                                                                                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `/jobs/settings/all`                 | Every setting, from the catalog in `web/apps/jobs/shell/settings/settingsIndex.ts`. Supports `?q=`, `?area=` and `?find=<label>`, which jumps to and focuses one setting |
+| `/jobs/settings/features/:featureId` | The settings and setup records for one workspace                                                                                                                         |
+| `/jobs/settings/getting-started`     | Guided setup                                                                                                                                                             |
+| `/jobs/settings/search`              | Search defaults, weekly target, role searches, and starred, watched and hidden lists                                                                                     |
+| `/jobs/settings/matching`            | Match preferences for each role (`ApplyPreferencesPanel`)                                                                                                                |
+| `/jobs/settings/pipeline`            | Auto-close rules, apply inbox address and health, portal identity, email signature, undo-send window and forwarding                                                      |
+| `/jobs/settings/ai-apply`            | The same controls as `/jobs/apply/ai?view=setup`                                                                                                                         |
+| `/jobs/settings/notifications`       | Email alerts and Telegram                                                                                                                                                |
+| `/jobs/settings/connections`         | AI providers, Job Companion and assistants                                                                                                                               |
+| `/jobs/settings/preferences`         | Density, default pipeline view, Home cards and the studio dock                                                                                                           |
+| `/jobs/settings/data`                | Clear this browser's data, exports, plan and credits, and the private workspace                                                                                          |
 
 Multi-field forms share one unsaved-draft guard
 (`web/apps/jobs/shell/settings/settingsContext.tsx`). Signed-out visitors can manage settings stored
@@ -1828,14 +1974,14 @@ Operators work in the Jobs module of the host's admin console
 (`../linear-bits/web/src/surfaces/platform/admin/modules/jobs/JobsWorkbench.tsx`, which mounts
 `web/jobsPlatform/JobsPlatformConsole.tsx`). Its API is in `backend/jobs/admin_ops.go`.
 
-| Tab | Contents |
-| --- | --- |
-| Overview | Members, employers, AI Apply, credits and mail queues, with what needs an operator first |
-| Mail | Undelivered notifications and forwards, and email applications to resolve |
-| Employers | Employer verification |
-| Extension | Job Companion access tokens |
-| Settings | The `jobs` block of the site config described above |
-| AI Providers | Which AI providers members may connect, and AI Apply pacing |
+| Tab          | Contents                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------- |
+| Overview     | Members, employers, AI Apply, credits and mail queues, with what needs an operator first |
+| Mail         | Undelivered notifications and forwards, and email applications to resolve                |
+| Employers    | Employer verification                                                                    |
+| Extension    | Job Companion access tokens                                                              |
+| Settings     | The `jobs` block of the site config described above                                      |
+| AI Providers | Which AI providers members may connect, and AI Apply pacing                              |
 
 ### Policy rules
 

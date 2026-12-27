@@ -18,6 +18,7 @@ import {
   LoadingState,
   UpdatingNote,
   isVerified,
+  RefreshFailedAlert,
 } from './employerUi';
 import {
   loadCandidateViews,
@@ -343,6 +344,12 @@ export function EmployerCandidates({
           {data.loading ? <LoadingState label="Loading candidates" /> : null}
           {!data.loading && data.error ? (
             <ErrorState message={data.error} onRetry={() => void data.loadApplicants()} />
+          ) : null}
+          {data.refreshError ? (
+            <RefreshFailedAlert
+              message={data.refreshError}
+              onRetry={() => void data.loadApplicants()}
+            />
           ) : null}
           {!data.loading && !data.error && !data.applicants.length ? (
             <EmployerPanel>

@@ -60,6 +60,8 @@ func telegramFromEnv() *telegramBot {
 	}
 }
 
+const telegramRetryLater = "Something went wrong. Try again in a moment."
+
 type tgButton struct {
 	Text         string `json:"text"`
 	CallbackData string `json:"callback_data"`
@@ -329,7 +331,7 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 		profileID, linked, err := store.LinkTelegramChat(ctx, hashSecret(code), chatID)
 		if err != nil {
 			slog.Warn("jobs: telegram link failed", "error", err)
-			reply("Something went wrong. Try again in a moment.")
+			reply(telegramRetryLater)
 			return
 		}
 		if !linked {
@@ -337,6 +339,10 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 			return
 		}
 		link, _ := store.GetTelegramLink(ctx, profileID)
+		if link != nil && !link.DailySummary {
+			reply("Linked to LinearBits Jobs. Your daily summary is off. Send /summary any time, or /stop to unlink.")
+			return
+		}
 		hour := 8
 		if link != nil {
 			hour = link.SummaryHour
@@ -344,7 +350,12 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 		reply(fmt.Sprintf("Linked to LinearBits Jobs. You'll get a summary every day at %02d:00 UTC. Send /summary any time, or /stop to unlink.", hour))
 	case "/summary":
 		profileID, found, err := store.ProfileForTelegramChat(ctx, chatID)
-		if err != nil || !found {
+		if err != nil {
+			slog.Warn("jobs: telegram chat lookup failed", "error", err)
+			reply(telegramRetryLater)
+			return
+		}
+		if !found {
 			reply("This chat isn't linked. Get a link code in LinearBits Jobs › Settings › Telegram.")
 			return
 		}
@@ -354,10 +365,13 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 		}
 		if err := h.sendTelegramSummary(ctx, bot, profileID, chatID); err != nil {
 			slog.Warn("jobs: telegram summary failed", "error", err)
+			reply(telegramRetryLater)
 		}
 	case "/stop":
 		if err := store.UnlinkTelegramChat(ctx, chatID); err != nil {
 			slog.Warn("jobs: telegram unlink failed", "error", err)
+			reply("This chat could not be unlinked. Send /stop again in a moment, or disconnect it in LinearBits Jobs › Settings › Telegram.")
+			return
 		}
 		reply("Unlinked. You won't hear from LinearBits Jobs here again unless you link it once more.")
 	default:
@@ -376,7 +390,11 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 		return "Unknown match."
 	}
 	profileID, found, err := store.ProfileForTelegramChat(ctx, chatID)
-	if err != nil || !found {
+	if err != nil {
+		slog.Warn("jobs: telegram chat lookup failed", "error", err)
+		return telegramRetryLater
+	}
+	if !found {
 		return "This chat isn't linked any more."
 	}
 	p, err := h.profileByID(ctx, profileID)
@@ -384,7 +402,11 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 		return "Your account is unavailable."
 	}
 	app, err := h.repo.GetApplication(ctx, appID, profileID)
-	if err != nil || app == nil {
+	if err != nil {
+		slog.Warn("jobs: telegram match lookup failed", "error", err)
+		return telegramRetryLater
+	}
+	if app == nil {
 		return "That match isn't waiting any more."
 	}
 	decision := "approve"

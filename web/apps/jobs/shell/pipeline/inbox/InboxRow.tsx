@@ -117,7 +117,7 @@ export function InboxRow({
               <span className="sr-only">{row.count} messages</span>
             </span>
           ) : null}
-          {row.draft ? <span className="text-[11px] font-semibold text-bad">Draft</span> : null}
+          {row.draft ? <span className="text-[12px] font-semibold text-bad">Draft</span> : null}
           <time className="mx-row__time" dateTime={row.at} title={messageTime(row.at)}>
             {rowTime(row.at)}
           </time>

@@ -510,6 +510,13 @@ describe('JobsHome', () => {
     }
   });
 
+  it('lays the cards out by Home’s own width, not the window’s', () => {
+    renderHome();
+    const grid = screen.getByRole('region', { name: 'Upcoming interviews' }).parentElement!;
+    expect(grid.className).toMatch(/@min-\[\d+rem\]\/jobs-home:grid-cols-4/);
+    expect(grid.className).not.toMatch(/(?:^|\s)(?:lg|xl|2xl):grid-cols/);
+  });
+
   it('shows where a recent job came from and why it matches, and links to its card', async () => {
     vi.mocked(fetchApplicationsPage).mockResolvedValue({
       applications: [

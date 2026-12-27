@@ -14,6 +14,7 @@ import {
   TrendingUpIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
   getPipelineVelocity,
@@ -72,9 +73,10 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
             <Skeleton className="h-32 w-full" />
           </div>
         ) : !report ? (
-          <p className="py-6 text-center text-ink3">
-            No velocity data yet. Track a few applications first.
-          </p>
+          <JobsInlineError
+            message="Could not load pipeline velocity."
+            onRetry={() => void velocityQuery.refetch()}
+          />
         ) : (
           <div className="grid gap-4">
             <section className="grid gap-2">

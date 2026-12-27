@@ -19,8 +19,15 @@ const api = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
-vi.mock('@/platform/session/authContext', () => ({ useAuth: () => ({ loading: false }) }));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => ({ loading: false }),
+  useAuthOptional: () => ({ loading: false }),
+}));
 vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: api.push }) }));
 vi.mock('@jobs/shell/jobs/data/featuresApi', () => ({
   getNetworkOverview: api.overview,
@@ -234,6 +241,15 @@ describe('NetworkCrmPage', () => {
         followUpDays: 7,
       }),
     );
+  });
+
+  it('puts a contact’s actions under its details on phones', async () => {
+    serve([contact()]);
+    renderPage();
+    const row = (await screen.findByText('Sam Lee')).closest('li')!;
+    const actions = within(row).getByRole('button', { name: 'Edit Sam Lee' }).parentElement!;
+    expect(row.className).toContain('max-sm:flex-wrap');
+    expect(actions.className).toContain('max-sm:basis-full');
   });
 
   it('edits a contact, sending only what changed', async () => {

@@ -118,6 +118,9 @@ func CleanJobTitle(title string) string {
 
 // InferRemote reports whether a free-text location explicitly marks a remote role.
 func InferRemote(location string) bool {
+	if locNotRemoteRe.MatchString(location) {
+		return false
+	}
 	loc := strings.ToLower(location)
 	return strings.Contains(loc, "remote") || strings.Contains(loc, "anywhere")
 }

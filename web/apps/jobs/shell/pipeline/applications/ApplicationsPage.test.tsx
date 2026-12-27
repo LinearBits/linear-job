@@ -1181,8 +1181,12 @@ describe('ApplicationsPage', () => {
     fireEvent.click(within(detail).getByRole('button', { name: 'Draft a message' }));
     const composer = await screen.findByRole('dialog', { name: 'Draft a message' });
     const list = within(composer).getByRole('list', { name: 'Templates' });
-    expect(within(list).getByRole('button', { name: /Negotiating the base salary/ })).toBeTruthy();
-    expect((within(composer).getByLabelText('Company') as HTMLInputElement).value).toBe('Acme');
+    expect(within(list).getByRole('button', { name: /^Asking for more base pay/ })).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: /^Thanking them and asking/ }));
+    const field = (label: string) =>
+      (within(composer).getByLabelText(label) as HTMLInputElement).value;
+    expect(field('Subject')).toBe('Re: Role a offer');
+    expect(field('Draft')).toContain('Acme');
   });
 
   it('filters to applied roles quiet for a week, skipping ones with an interview booked', async () => {

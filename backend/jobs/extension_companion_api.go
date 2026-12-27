@@ -404,10 +404,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		ats := normalizeExtensionATS(item.ATS)
-		extID := clampLen(strings.TrimSpace(item.ExternalJobID), maxShortFieldLen)
-		if ats == "generic" {
-			extID = ""
-		}
+		extID := extensionExternalJobID(ats, clampLen(strings.TrimSpace(item.ExternalJobID), maxShortFieldLen))
 		lookup := ExtensionCaptureLookup{
 			SourceURL:     canonicalURL,
 			CanonicalURL:  canonicalURL,

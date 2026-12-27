@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { ApplicationDetailFeatures } from './ApplicationWorkspaceFeatures';
@@ -114,6 +114,29 @@ describe('ApplicationDetailFeatures', () => {
     expect(name().value).toBe('');
   });
 
+  it('fills a round and a reminder from ready values, and invents no rating', async () => {
+    api.listInterviewPrepNotes.mockResolvedValue([]);
+    render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    await screen.findByText(/Plan each round/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
+    const rounds = within(screen.getByRole('group', { name: 'Common rounds' }));
+    const [round] = rounds.getAllByRole('button');
+    fireEvent.click(round!);
+    expect((screen.getByLabelText('Round name') as HTMLInputElement).value).toBe(
+      round!.textContent,
+    );
+    expect((screen.getByLabelText('Confidence rating') as HTMLSelectElement).value).toBe('');
+
+    const reminders = within(screen.getByRole('group', { name: 'Common reminders' }));
+    const [first, second] = reminders.getAllByRole('button');
+    const due = document.querySelector<HTMLInputElement>('input[type="date"]')!;
+    fireEvent.click(first!);
+    expect(due.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    fireEvent.change(due, { target: { value: '2027-05-04' } });
+    fireEvent.click(second!);
+    expect(due.value).toBe('2027-05-04');
+  });
+
   it('asks before deleting a debrief and says when the delete fails', async () => {
     const original = window.confirm;
     window.confirm = vi.fn(() => true);
@@ -186,5 +209,32 @@ describe('ApplicationDetailFeatures', () => {
     );
     await screen.findByText(/Loop \(System design\)/);
     expect(screen.queryByRole('button', { name: 'Edit Loop' })).toBeNull();
+  });
+
+  it('says when the lists fail to load instead of opening an empty round form, and retries', async () => {
+    api.listInterviewPrepNotes.mockRejectedValueOnce(new Error('offline'));
+    render(
+      <ApplicationDetailFeatures applicationId="a1" status="interviewing" signedIn canWrite />,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not load every');
+    expect(screen.queryByLabelText('Round name')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Loop \(/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops a slow answer for the role that was open before', async () => {
+    let finish: (rows: unknown[]) => void = () => {};
+    api.listApplicationReminders.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const { rerender } = render(
+      <ApplicationDetailFeatures applicationId="old" status="applied" signedIn canWrite />,
+    );
+    rerender(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    await screen.findByText('Ping the recruiter');
+    finish([{ id: 'r9', applicationId: 'old', kind: 'reminder', note: 'Old role note' }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText('Old role note')).toBeNull();
   });
 });

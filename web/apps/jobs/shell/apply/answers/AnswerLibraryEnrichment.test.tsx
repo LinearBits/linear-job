@@ -10,6 +10,10 @@ import { AnswerLibraryPanel } from './AnswerLibraryPanel';
 const mockPageAnswers = vi.fn();
 const mockEnrichAnswersFromResume = vi.fn();
 
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@jobs/hooks/useSignedIn', () => ({
   useSignedIn: () => true,
 }));

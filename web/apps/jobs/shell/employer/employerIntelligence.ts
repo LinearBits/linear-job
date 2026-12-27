@@ -1,4 +1,5 @@
 import { quotedCsvCell } from '@linearbits/shared/csv';
+import { gapList, templateGaps } from '@jobs/shell/hub/templates/textTemplates';
 import { STAGE_LABELS } from './employerCandidatesHelpers';
 import type {
   ApplicantStage,
@@ -7,13 +8,6 @@ import type {
   EmployerJob,
   EmployerJobInput,
 } from '@jobs/platform/api/employerApi';
-
-export interface JobTemplate {
-  id: string;
-  name: string;
-  summary: string;
-  job: EmployerJobInput;
-}
 
 interface JobQualityCheck {
   id: string;
@@ -38,116 +32,6 @@ export interface AttentionItem {
   priority: 'high' | 'medium' | 'low';
 }
 
-const BASE_TEMPLATE: EmployerJobInput = {
-  title: '',
-  department: '',
-  location: '',
-  workMode: 'remote',
-  employmentType: 'full_time',
-  seniority: '',
-  industry: '',
-  companySize: '',
-  salaryMin: null,
-  salaryMax: null,
-  salaryCurrency: 'USD',
-  sponsorship: false,
-  skills: [],
-  benefits: [],
-  description: '',
-  screeningQuestions: [],
-  applicationRoute: 'internal',
-  applicationEmail: '',
-  applicationUrl: '',
-};
-
-export const EMPLOYER_JOB_TEMPLATES: JobTemplate[] = [
-  {
-    id: 'backend',
-    name: 'Backend engineer',
-    summary: 'APIs, data models and services in production',
-    job: {
-      ...BASE_TEMPLATE,
-      title: 'Senior Backend Engineer',
-      department: 'Backend',
-      seniority: 'Senior',
-      industry: 'Software',
-      skills: ['Go', 'PostgreSQL', 'Distributed systems', 'API design'],
-      benefits: ['Flexible work', 'Learning budget', 'Health coverage'],
-      description:
-        'You will design and run the services behind our product: APIs, data models and the background jobs that keep them fast and correct. You will own features from design review through on-call, improve observability, and make pragmatic trade-offs with product and frontend engineers.',
-      screeningQuestions: [
-        {
-          question: 'Describe a service you designed and how it held up in production.',
-          required: true,
-        },
-      ],
-    },
-  },
-  {
-    id: 'frontend',
-    name: 'Frontend engineer',
-    summary: 'Accessible, fast product UI',
-    job: {
-      ...BASE_TEMPLATE,
-      title: 'Senior Frontend Engineer',
-      department: 'Frontend',
-      seniority: 'Senior',
-      industry: 'Software',
-      skills: ['TypeScript', 'React', 'Accessibility', 'Web performance'],
-      benefits: ['Flexible work', 'Learning budget', 'Health coverage'],
-      description:
-        'You will build the interface our customers use every day, from component architecture to the last pixel. You will partner with design and backend engineers, raise the bar on accessibility and performance, and ship small, well-tested changes often.',
-      screeningQuestions: [
-        {
-          question: 'Which UI performance or accessibility problem have you fixed, and how?',
-          required: true,
-        },
-      ],
-    },
-  },
-  {
-    id: 'data-ai',
-    name: 'Data / ML engineer',
-    summary: 'Pipelines, models and the data behind them',
-    job: {
-      ...BASE_TEMPLATE,
-      title: 'Machine Learning Engineer',
-      department: 'AI / machine learning',
-      seniority: 'Mid-level',
-      industry: 'Software',
-      skills: ['Python', 'SQL', 'Model evaluation', 'Data pipelines'],
-      benefits: ['Flexible work', 'Conference budget', 'Health coverage'],
-      description:
-        'You will take models from notebook to production: data pipelines, training and evaluation, and the services that serve predictions. You will define the metrics that matter, monitor drift, and work with product engineers to ship features users trust.',
-      screeningQuestions: [
-        { question: 'Tell us about a model you shipped and how you measured it.', required: true },
-      ],
-    },
-  },
-  {
-    id: 'sre',
-    name: 'SRE / platform',
-    summary: 'Reliability, infrastructure and developer tooling',
-    job: {
-      ...BASE_TEMPLATE,
-      title: 'Site Reliability Engineer',
-      department: 'DevOps, SRE & cloud',
-      seniority: 'Senior',
-      industry: 'Software',
-      skills: ['Kubernetes', 'Terraform', 'Observability', 'Incident response'],
-      benefits: ['Flexible work', 'On-call compensation', 'Health coverage'],
-      description:
-        'You will keep our platform reliable and our engineers fast: infrastructure as code, CI/CD, observability and a calm incident process. You will set SLOs with service owners, remove toil, and make the paved road the easiest road.',
-      screeningQuestions: [
-        {
-          question: 'Walk us through an incident you led and what changed afterwards.',
-          required: true,
-        },
-      ],
-    },
-  },
-];
-
 function routeIsComplete(job: EmployerJobInput): boolean {
   if (job.applicationRoute === 'email') {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.applicationEmail?.trim() ?? '');
@@ -165,7 +49,26 @@ function routeIsComplete(job: EmployerJobInput): boolean {
 
 export function assessJobQuality(job: EmployerJobInput): JobQuality {
   const description = job.description.trim();
+  const gaps = templateGaps(
+    [
+      job.title,
+      job.location ?? '',
+      description,
+      ...job.screeningQuestions.map((q) => q.question),
+    ].join('\n'),
+  );
   const checks: JobQualityCheck[] = [
+    ...(gaps.length > 0
+      ? [
+          {
+            id: 'blanks',
+            label: 'Fill the blanks',
+            detail: `Add ${gapList(gaps)}. Look for the double brackets.`,
+            complete: false,
+            weight: 0,
+          },
+        ]
+      : []),
     {
       id: 'title',
       label: 'Specific role title',
@@ -242,7 +145,7 @@ export function assessJobQuality(job: EmployerJobInput): JobQuality {
     },
   ];
   const score = checks.reduce((total, check) => total + (check.complete ? check.weight : 0), 0);
-  const mandatoryChecks = new Set(['title', 'location', 'description', 'application']);
+  const mandatoryChecks = new Set(['blanks', 'title', 'location', 'description', 'application']);
   return {
     score,
     ready:
@@ -250,17 +153,6 @@ export function assessJobQuality(job: EmployerJobInput): JobQuality {
       checks.filter((check) => mandatoryChecks.has(check.id)).every((check) => check.complete),
     checks,
     missing: checks.filter((check) => !check.complete),
-  };
-}
-
-export function applyJobTemplate(templateId: string): EmployerJobInput | null {
-  const template = EMPLOYER_JOB_TEMPLATES.find((item) => item.id === templateId);
-  if (!template) return null;
-  return {
-    ...template.job,
-    skills: [...template.job.skills],
-    benefits: [...template.job.benefits],
-    screeningQuestions: template.job.screeningQuestions.map((question) => ({ ...question })),
   };
 }
 

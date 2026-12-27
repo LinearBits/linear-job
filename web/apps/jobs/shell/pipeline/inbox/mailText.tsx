@@ -1,3 +1,4 @@
+import { copyToClipboard } from '@jobs/shell/apply/ai-apply/aiApplyHelpers';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -104,6 +105,7 @@ export function extractOtpCode(text: string | undefined): string | null {
 
 export function OtpCopyChip({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
@@ -112,16 +114,21 @@ export function OtpCopyChip({ code }: { code: string }) {
       type="button"
       onClick={(event) => {
         event.stopPropagation();
-        void navigator.clipboard
-          ?.writeText(code)
-          .then(() => {
-            setCopied(true);
-            window.clearTimeout(timer.current);
-            timer.current = window.setTimeout(() => setCopied(false), 1800);
-          })
-          .catch(() => {});
+        void copyToClipboard(code).then((ok) => {
+          setBlocked(!ok);
+          if (!ok) return;
+          setCopied(true);
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => setCopied(false), 1800);
+        });
       }}
-      aria-label={copied ? `Copied verification code ${code}` : `Copy verification code ${code}`}
+      aria-label={
+        copied
+          ? `Copied verification code ${code}`
+          : blocked
+            ? `Copy blocked. The verification code is ${code}`
+            : `Copy verification code ${code}`
+      }
       className={cn('mx-chip font-mono tabular-nums', copied && 'text-good')}
       data-hue="emerald"
     >
@@ -130,7 +137,7 @@ export function OtpCopyChip({ code }: { code: string }) {
       ) : (
         <CopyIcon className="h-3 w-3" aria-hidden />
       )}
-      {copied ? `Copied ${code}` : `Copy ${code}`}
+      {copied ? `Copied ${code}` : blocked ? `Copy blocked: ${code}` : `Copy ${code}`}
     </button>
   );
 }

@@ -17,6 +17,8 @@ import type {
   EmployerInterviewStatus,
   EmployerOrganization,
 } from '@jobs/platform/api/employerApi';
+import type { TemplateValues } from '@linearbits/shared/templates';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { formatInterviewTime } from './employerCandidatesHelpers';
 import {
   InlineAlert,
@@ -27,6 +29,7 @@ import {
   textareaClass,
 } from './employerUi';
 import { InterviewRoomScheduler } from './InterviewRoomScheduler';
+import { CANDIDATE_NOTE_CATEGORIES, CANDIDATE_NOTE_TEMPLATES } from './interviewTemplates';
 import {
   INTERVIEW_ROOM_PREP_PATH,
   isInterviewRoomLink,
@@ -49,9 +52,7 @@ export function SheetSection({
     <section className="grid min-w-0 gap-1.5">
       <div>
         <h3 className="text-xs font-semibold text-ink">{title}</h3>
-        {description ? (
-          <p className="text-[length:var(--fs-2xs)] leading-snug text-ink3">{description}</p>
-        ) : null}
+        {description ? <p className="text-[12px] leading-snug text-ink3">{description}</p> : null}
       </div>
       {children}
     </section>
@@ -191,6 +192,7 @@ export function CandidateNotesSection({
   notes,
   notesError,
   noteBody,
+  templateContext,
   busy,
   onRetryNotes,
   onNoteBodyChange,
@@ -199,6 +201,8 @@ export function CandidateNotesSection({
   notes: ApplicantNote[];
   notesError: string;
   noteBody: string;
+  /** What a note template can fill by itself: the candidate and the role. */
+  templateContext: TemplateValues;
   busy: string;
   onRetryNotes: () => void;
   onNoteBodyChange: (next: string) => void;
@@ -238,8 +242,20 @@ export function CandidateNotesSection({
           }}
           placeholder="A factual, job-relevant note… (⌘↵ to add)"
         />
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[length:var(--fs-xs)] tabular-nums text-ink3">
+        <div className="flex flex-wrap items-center gap-2">
+          <TextTemplateTools
+            surface="employer-candidate-notes"
+            templates={CANDIDATE_NOTE_TEMPLATES}
+            categories={CANDIDATE_NOTE_CATEGORIES}
+            context={templateContext}
+            noun="note"
+            value={noteBody}
+            onChange={onNoteBodyChange}
+            maxLength={NOTE_MAX_LENGTH}
+            disabled={busy === 'note'}
+            label="Scorecards and notes"
+          />
+          <span className="ms-auto text-[length:var(--fs-xs)] tabular-nums text-ink3">
             {noteBody.length > NOTE_MAX_LENGTH * 0.8
               ? `${noteBody.length.toLocaleString()} / ${NOTE_MAX_LENGTH.toLocaleString()}`
               : null}

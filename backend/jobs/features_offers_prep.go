@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -60,6 +61,7 @@ type JobOfferInput struct {
 	Location        *string
 	Status          *string
 	Notes           *string
+	SetExpiresAt    bool // a patch leaves ExpiresAt as it is unless set
 	ExpiresAt       *time.Time
 }
 
@@ -104,7 +106,7 @@ type featureOffersPrepStore interface {
 	DeleteJobOffer(ctx context.Context, id, profileID string) (bool, error)
 	ListInterviewPrepNotes(ctx context.Context, profileID, applicationID string) ([]InterviewPrepNoteDTO, error)
 	CreateInterviewPrepNote(ctx context.Context, profileID, applicationID, roundName, roundType, interviewers, questionsAsked, notes, outcome string, scheduledAt *time.Time, rating *int) (InterviewPrepNoteDTO, error)
-	UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error)
+	UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, setScheduledAt bool, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error)
 	DeleteInterviewPrepNote(ctx context.Context, id, profileID string) (bool, error)
 }
 
@@ -190,6 +192,21 @@ func validateOfferNumbers(bonusPct *float64, signOn, equity, vestYears, benefits
 	return ""
 }
 
+// validateOfferText checks an offer's written fields; nil means "not sent".
+func validateOfferText(company, role, location, notes *string) string {
+	blank := func(v *string) bool { return v != nil && strings.TrimSpace(*v) == "" }
+	long := func(v *string, limit int) bool { return v != nil && tooLong(strings.TrimSpace(*v), limit) }
+	switch {
+	case blank(company) || blank(role):
+		return "Add the company and the role."
+	case long(company, maxShortFieldLen) || long(role, maxShortFieldLen) || long(location, maxShortFieldLen):
+		return fmt.Sprintf("Keep the company, role and location to %d characters each.", maxShortFieldLen)
+	case long(notes, maxPrepTextLen):
+		return fmt.Sprintf("Keep the offer notes to %d characters.", maxPrepTextLen)
+	}
+	return ""
+}
+
 func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
@@ -223,8 +240,8 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	company := strings.TrimSpace(body.CompanyName)
 	role := strings.TrimSpace(body.RoleTitle)
-	if company == "" || role == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "companyName and roleTitle are required")
+	if msg := validateOfferText(&company, &role, &body.Location, &body.Notes); msg != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, msg)
 		return
 	}
 	if body.BaseSalary < 0 || body.BaseSalary > 10_000_000 {
@@ -342,6 +359,8 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		Location        *string  `json:"location"`
 		Status          *string  `json:"status"`
 		Notes           *string  `json:"notes"`
+
+		ExpiresAt json.RawMessage `json:"expiresAt"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -354,6 +373,18 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		}
 		body.Status = &s
 	}
+	if msg := validateOfferText(body.CompanyName, body.RoleTitle, body.Location, body.Notes); msg != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		return
+	}
+	if body.Currency != nil {
+		cur := strings.ToUpper(strings.TrimSpace(*body.Currency))
+		if cur == "" || len(cur) > 6 {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid currency")
+			return
+		}
+		body.Currency = &cur
+	}
 	if body.BaseSalary != nil && (*body.BaseSalary < 0 || *body.BaseSalary > 10_000_000) {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid baseSalary")
 		return
@@ -361,6 +392,11 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 	if msg := validateOfferNumbers(body.AnnualBonusPct, body.SignOnBonus, body.EquityTotal,
 		body.EquityVestYears, body.BenefitsAnnual, body.PTODays); msg != "" {
 		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		return
+	}
+	setExpires, expiresAt, err := parseClearableTime(body.ExpiresAt)
+	if err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid expiresAt timestamp")
 		return
 	}
 	updated, err := store.UpdateJobOffer(r.Context(), id, p.ID, JobOfferInput{
@@ -378,6 +414,8 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		Location:        body.Location,
 		Status:          body.Status,
 		Notes:           body.Notes,
+		SetExpiresAt:    setExpires,
+		ExpiresAt:       expiresAt,
 	})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
@@ -428,6 +466,26 @@ func parseFlexibleTime(raw string) (time.Time, error) {
 		return d.UTC(), nil
 	}
 	return time.Time{}, fmt.Errorf("invalid timestamp")
+}
+
+// parseClearableTime is parseFlexibleTime for a patch field: left out keeps the
+// stored time (set is false), null or "" clears it.
+func parseClearableTime(raw json.RawMessage) (set bool, at *time.Time, err error) {
+	if raw == nil {
+		return false, nil, nil
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return false, nil, err
+	}
+	if strings.TrimSpace(s) == "" {
+		return true, nil, nil
+	}
+	t, err := parseFlexibleTime(s)
+	if err != nil {
+		return false, nil, err
+	}
+	return true, &t, nil
 }
 
 func floatToNumeric(f float64) pgtype.Numeric {

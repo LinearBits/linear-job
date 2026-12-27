@@ -348,7 +348,7 @@ function JobsAlertsContent({
                             ? new Date(g.latest.createdAt).toLocaleString()
                             : undefined
                         }
-                        className="shrink-0 text-[length:var(--fs-2xs)] tabular-nums text-ink3"
+                        className="shrink-0 text-[12px] tabular-nums text-ink3"
                       >
                         {ago(g.latest.createdAt, now)}
                       </time>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import {
   ActivityIcon,
   BarChart3Icon,
@@ -34,18 +35,23 @@ import { preloadPipelineRules } from './PipelineRulesMenu';
 import { downloadTrackerCsv } from './trackerCsv';
 import { pipelineSummary } from './useApplicationsPageNavigation';
 
-async function exportWorkbook(applications: readonly Application[]): Promise<void> {
+/** False when the follow-up sheets had to be left empty. */
+async function exportWorkbook(
+  applications: readonly Application[],
+  signedIn: boolean,
+): Promise<boolean> {
   const [{ getFollowUpHistory }, { downloadTrackerXlsx }] = await Promise.all([
     import('@jobs/shell/jobs/data/followUpsHistoryApi'),
     import('./trackerXlsx'),
   ]);
-  const hist = await getFollowUpHistory(200).catch(() => null);
+  const hist = signedIn ? await getFollowUpHistory(200).catch(() => null) : null;
   await downloadTrackerXlsx({
     applications,
     due: hist?.due ?? [],
     upcoming: hist?.upcoming ?? [],
     history: hist?.history ?? [],
   });
+  return !signedIn || hist !== null;
 }
 
 const VIEW_OPTIONS: readonly JobsSegment<'table' | 'board'>[] = [
@@ -110,6 +116,16 @@ export function ApplicationsCommandBar({
   onOpenWeeklyReport: () => void;
   onOpenWorkSearchExport: () => void;
 }) {
+  const { push } = useToast();
+  const downloadWorkbook = () =>
+    exportWorkbook(ordered, signedIn).then(
+      (complete) => {
+        if (!complete) {
+          push('Downloaded without follow-ups: they could not be loaded. Try again.', 'warn');
+        }
+      },
+      () => push('Could not build the workbook. Try again.', 'bad'),
+    );
   // The export takes one status; Closed spans two, so it exports everything.
   const exportStatuses = PIPELINE_STAGES.find((stage) => stage.id === activeStage)?.statuses;
   const exportStatus = exportStatuses?.length === 1 ? exportStatuses[0] : undefined;
@@ -216,7 +232,7 @@ export function ApplicationsCommandBar({
                         label="Excel workbook (.xlsx)"
                         hint="Applications, follow-up queue, and outreach history"
                         close={close}
-                        onClick={() => void exportWorkbook(ordered)}
+                        onClick={() => void downloadWorkbook()}
                       />
                       <MenuItem
                         icon={DownloadIcon}

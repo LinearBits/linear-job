@@ -209,10 +209,14 @@ func (h *Handler) noteFeatureUsage(ctx context.Context, profileID, feature strin
 	if err != nil {
 		status, msg = "error", err.Error()
 	}
-	_ = recorder.RecordAIUsageEvent(ctx, profile.AIUsageEvent{
+	// A call that ran out of time has a finished context, and still counts.
+	recordErr := recorder.RecordAIUsageEvent(context.WithoutCancel(ctx), profile.AIUsageEvent{
 		ProfileID: profileID, Feature: feature, Provider: ai.Provider(), Model: ai.Model(),
 		Status: status, LatencyMs: int(time.Since(start).Milliseconds()), ErrorMessage: msg,
 	})
+	if recordErr != nil {
+		slog.Warn("jobs: AI usage event was not recorded", "profile", profileID, "feature", feature, "error", recordErr)
+	}
 }
 
 // templateFollowUp is the follow-up used without AI.
@@ -542,13 +546,18 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 	} else {
 		history = append(history, "Not marked as applied yet.")
 	}
-	if subject, preview, direction, at, found, merr := store.LatestApplicationMail(ctx, p.ID, id); merr == nil && found {
+	subject, preview, direction, at, found, merr := store.LatestApplicationMail(ctx, p.ID, id)
+	switch {
+	case merr != nil:
+		// Say nothing about mail: "no email yet" could contradict a reply.
+		slog.Warn("jobs: follow-up draft could not read the mail history", "profile", p.ID, "application", id, "error", merr)
+	case found:
 		who := "The employer wrote"
 		if direction == "outbound" {
 			who = "The candidate last wrote"
 		}
 		history = append(history, fmt.Sprintf("%s on %s, subject %q: %s", who, at.Format("January 2"), subject, clampLen(preview, 400)))
-	} else {
+	default:
 		history = append(history, "No email from the employer yet.")
 	}
 	ai, err := h.resolveAllowedAI(ctx, p)

@@ -98,12 +98,12 @@ export function MailExtractedActionsBanner({
                   : 'Detected deadline or scheduling cue'}
           </span>
           {extracted.compHints.length > 0 ? (
-            <span className="rounded-full bg-panel px-2 py-0.5 text-[11px] font-medium text-ink2">
+            <span className="rounded-full bg-panel px-2 py-0.5 text-[12px] font-medium text-ink2">
               {extracted.compHints[0]}
             </span>
           ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink2">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink2">
           {extracted.dateHints.length > 0 ? (
             <span>Date cues: {extracted.dateHints.slice(0, 2).join(', ')}</span>
           ) : null}

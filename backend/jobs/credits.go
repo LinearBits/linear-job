@@ -21,6 +21,16 @@ type creditSnapshot struct {
 	ledgerErr error
 }
 
+// available is what the member can still spend: the balance less what open runs
+// hold.
+func (s creditSnapshot) available() int { return max(0, s.balance-s.reserved) }
+
+// allHeld reports whether open AI Apply runs hold every credit left, which is
+// not the same as having none.
+func (s creditSnapshot) allHeld() bool { return s.balance > 0 && s.available() == 0 }
+
+const creditsHeldMessage = "Your remaining application credits are held by open AI Apply runs"
+
 type creditSnapshotReader interface {
 	readCreditSnapshot(context.Context, string, pgtype.UUID, int) (creditSnapshot, error)
 }
@@ -47,7 +57,7 @@ func (h *Handler) handleGetCredits(w http.ResponseWriter, r *http.Request) {
 	}
 	out := creditsResponse(snapshot.balance, allowance, memberLedger(snapshot.ledger))
 	out.Reserved = snapshot.reserved
-	out.AvailableBalance = max(0, out.Balance-out.Reserved)
+	out.AvailableBalance = snapshot.available()
 	if snapshot.ledgerErr != nil {
 		slog.WarnContext(ctx, "jobs: credit activity unavailable", "error", snapshot.ledgerErr)
 		out.LedgerUnavailable = true
@@ -59,11 +69,12 @@ func (h *Handler) handleGetCredits(w http.ResponseWriter, r *http.Request) {
 // less what queued runs hold, from the snapshot GET /api/jobs/credits shows,
 // so preflight, the AI Apply overview and the MCP tool all agree with it.
 func (h *Handler) availableCredits(ctx context.Context, p *profile.Profile) (int, error) {
-	snapshot, err := h.loadCreditSnapshot(ctx, p, pgtype.UUID{}, h.monthlyApplyCredits(ctx, p))
-	if err != nil {
-		return 0, err
-	}
-	return max(0, snapshot.balance-snapshot.reserved), nil
+	snapshot, err := h.profileCredits(ctx, p)
+	return snapshot.available(), err
+}
+
+func (h *Handler) profileCredits(ctx context.Context, p *profile.Profile) (creditSnapshot, error) {
+	return h.loadCreditSnapshot(ctx, p, pgtype.UUID{}, h.monthlyApplyCredits(ctx, p))
 }
 
 func (h *Handler) loadCreditSnapshot(ctx context.Context, p *profile.Profile, appID pgtype.UUID, allowance int) (creditSnapshot, error) {

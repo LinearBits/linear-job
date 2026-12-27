@@ -108,7 +108,6 @@ export function jobCompanionHandoff(
   opts?: {
     tab?: CompanionJobHandoff['tab'];
     resumeId?: string | null | undefined;
-    fallbackResumeId?: string | null | undefined;
   },
 ): CompanionJobHandoff {
   return {
@@ -121,7 +120,6 @@ export function jobCompanionHandoff(
     resumeId:
       opts?.resumeId ||
       encodeCompanionResumeId(application?.resumeId, application?.resumeVariantId) ||
-      opts?.fallbackResumeId ||
       undefined,
     tab: opts?.tab,
   };

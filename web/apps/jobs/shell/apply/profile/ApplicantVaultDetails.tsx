@@ -12,6 +12,8 @@ import {
   ApplyField as Field,
 } from '../applyUi';
 
+const NOTICE_PERIODS = ['1 week', '2 weeks', '1 month', '2 months', '3 months'];
+
 /** The vault fields this section edits (the server keeps them in the profile's extra). */
 export const VAULT_DETAIL_KEYS = [
   'firstName',
@@ -64,26 +66,39 @@ export function ApplicantVaultDetails({
       certifications.map((item, i) => (i === index ? { ...item, ...patch } : item)),
     );
 
-  const text = (key: TextDetailKey, label: string, placeholder?: string) => (
+  const text = (
+    key: TextDetailKey,
+    label: string,
+    placeholder: string,
+    suggestions?: readonly string[],
+  ) => (
     <Field label={label}>
       <input
         id={idFor(key)}
+        list={suggestions ? `${idFor(key)}-options` : undefined}
         className={INPUT_CLASS}
         value={profile[key] ?? ''}
         placeholder={placeholder}
         maxLength={key === 'noticePeriod' ? 120 : 200}
         onChange={(e) => onChange(key, e.target.value)}
       />
+      {suggestions ? (
+        <datalist id={`${idFor(key)}-options`}>
+          {suggestions.map((option) => (
+            <option key={option} value={option} />
+          ))}
+        </datalist>
+      ) : null}
     </Field>
   );
 
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {text('firstName', 'First name')}
-        {text('lastName', 'Last name')}
-        {text('preferredName', 'Preferred name (optional)')}
-        {text('noticePeriod', 'Notice period', 'e.g. 2 weeks')}
+        {text('firstName', 'First name', 'Priya')}
+        {text('lastName', 'Last name', 'Shah')}
+        {text('preferredName', 'Preferred name (optional)', 'Pri')}
+        {text('noticePeriod', 'Notice period', '2 weeks', NOTICE_PERIODS)}
       </div>
 
       <fieldset className="flex flex-col gap-2" id={idFor('languages')}>
@@ -95,7 +110,7 @@ export function ApplicantVaultDetails({
               className={cn(INPUT_CLASS, 'min-w-0 flex-1')}
               value={item.language}
               maxLength={120}
-              placeholder="e.g. Spanish"
+              placeholder="Spanish"
               onChange={(e) => setLanguage(index, { language: e.target.value })}
             />
             <select
@@ -158,7 +173,7 @@ export function ApplicantVaultDetails({
                   className={cn(INPUT_CLASS, 'min-w-0 flex-1')}
                   value={item.name}
                   maxLength={120}
-                  placeholder="e.g. AWS Solutions Architect"
+                  placeholder="AWS Solutions Architect"
                   onChange={(e) => setCertification(index, { name: e.target.value })}
                 />
                 <input

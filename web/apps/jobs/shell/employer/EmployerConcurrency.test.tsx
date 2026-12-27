@@ -274,6 +274,29 @@ describe('employer detail concurrency', () => {
     });
   });
 
+  it('keeps the candidates when a refresh fails, but not under a filter they do not answer', async () => {
+    apiMocks.listApplicants.mockResolvedValueOnce({
+      items: [applicant('candidate-a', 'Alice')],
+      total: 1,
+      limit: 100,
+      offset: 0,
+    });
+    const view = render(<EmployerCandidates organization={organization} refreshVersion={0} />);
+    expect(await screen.findByRole('button', { name: /Alice/ })).toBeTruthy();
+
+    apiMocks.listApplicants.mockRejectedValue(new Error('offline'));
+    view.rerender(<EmployerCandidates organization={organization} refreshVersion={1} />);
+    expect(await screen.findByText(/Could not refresh, so this may be out of date/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Alice/ })).toBeTruthy();
+
+    const search = screen.getByPlaceholderText('Search candidates');
+    fireEvent.change(search, { target: { value: 'bob' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Alice/ })).toBeNull());
+    expect(await screen.findByRole('button', { name: /try again|retry/i })).toBeTruthy();
+    expect(screen.queryByText(/Could not refresh, so/)).toBeNull();
+  });
+
   it('keeps team assignment controls when only job references fail', async () => {
     apiMocks.listApplicants.mockResolvedValue({
       items: [],

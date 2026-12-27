@@ -40,7 +40,7 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 	if len(body.Presentation) > 0 && string(body.Presentation) != "null" && !isJSONObject(body.Presentation) {
@@ -122,7 +122,7 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 	templateID := strings.TrimSpace(body.TemplateID)

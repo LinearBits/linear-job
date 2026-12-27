@@ -3,7 +3,6 @@ package jobs
 import (
 	"crypto/rand"
 	"errors"
-	"html"
 	"math/big"
 	"net/url"
 	"regexp"
@@ -223,63 +222,6 @@ func safeApplyURL(raw string) string {
 	return parsed.String()
 }
 
-var (
-	verifyContextRe   = regexp.MustCompile(`(?i)verif|confirm|activat|one[- ]?time|passcode|security code|sign[- ]?in code|login code|access code|\bcode\b|\botp\b|\bpin\b`)
-	codeNearKeywordRe = regexp.MustCompile(`(?i)(?:code|passcode|pin|otp|one[- ]?time password)\D{0,60}?\b(\d{4,8})\b`)
-	codeBeforeWordRe  = regexp.MustCompile(`(?i)\b(\d{4,8})\b[^\n]{0,40}?(?:is your|verification|security|one[- ]?time|code)`)
-	alnumCodeRe       = regexp.MustCompile(`(?i)(?:code|passcode)\W{0,20}\b([A-Z0-9]{6,8})\b`)
-	urlRe             = regexp.MustCompile(`https?://[^\s"'<>()\[\]]+`)
-	verifyLinkRe      = regexp.MustCompile(`(?i)verif|confirm|activat|validat|registration|register|token=|magic|login`)
-	tagRe             = regexp.MustCompile(`(?s)<[^>]*>`)
-	hrefRe            = regexp.MustCompile(`(?i)href\s*=\s*["']([^"']+)["']`)
-)
-
-// extractVerification pulls a one-time code and/or a verification link from a
-// message received on the apply inbox. Both are empty when the mail does not
-// look like a verification message.
-func extractVerification(m inboundApplyMail) (code, link string) {
-	return extractVerificationFiltered(m, nil)
-}
-
-func extractVerificationFiltered(m inboundApplyMail, linkAllowed func(string) bool) (code, link string) {
-	body := m.BodyText
-	if strings.TrimSpace(body) == "" {
-		body = html.UnescapeString(tagRe.ReplaceAllString(m.BodyHTML, " "))
-	}
-	text := m.Subject + "\n" + body
-	if !verifyContextRe.MatchString(text) {
-		return "", ""
-	}
-	if match := codeNearKeywordRe.FindStringSubmatch(text); match != nil {
-		code = match[1]
-	} else if match := codeBeforeWordRe.FindStringSubmatch(text); match != nil {
-		code = match[1]
-	} else if match := alnumCodeRe.FindStringSubmatch(text); match != nil && strings.ContainsAny(match[1], "0123456789") {
-		code = strings.ToUpper(match[1])
-	}
-	candidates := []string{}
-	for _, href := range hrefRe.FindAllStringSubmatch(m.BodyHTML, -1) {
-		candidates = append(candidates, html.UnescapeString(href[1]))
-	}
-	candidates = append(candidates, urlRe.FindAllString(body, -1)...)
-	for _, candidate := range candidates {
-		candidate = strings.TrimRight(candidate, ".,;")
-		if safeApplyURL(candidate) == "" || !verifyLinkRe.MatchString(candidate) {
-			continue
-		}
-		lower := strings.ToLower(candidate)
-		if strings.Contains(lower, "unsubscribe") || strings.Contains(lower, "privacy") {
-			continue
-		}
-		if linkAllowed != nil && !linkAllowed(candidate) {
-			continue
-		}
-		link = candidate
-		break
-	}
-	return code, link
-}
-
 // aiQuestion is one still-empty form field the runner asks the server about.
 type aiQuestion struct {
 	Key      string   `json:"key"`
@@ -287,6 +229,12 @@ type aiQuestion struct {
 	Type     string   `json:"type"`
 	Options  []string `json:"options"`
 	Required bool     `json:"required"`
+	// Multiple: any number of the options may be chosen.
+	Multiple bool `json:"multiple"`
+
+	// thisJobOnly: the true answer depends on the country of the run's job, so
+	// neither the library nor the profile's general answer settles it.
+	thisJobOnly bool
 }
 
 // aiAnswer is the server's answer; Source "none" means the candidate must answer.
@@ -297,15 +245,33 @@ type aiAnswer struct {
 	Provider string `json:"provider,omitempty"`
 }
 
-var nonWordRe = regexp.MustCompile(`[^a-z0-9]+`)
+var (
+	nonWordRe          = regexp.MustCompile(`[^a-z0-9]+`)
+	nonWordAnyScriptRe = regexp.MustCompile(`[^\p{L}\p{N}]+`)
+	sharpNameRe        = regexp.MustCompile(`\b([a-z])#`)
+	plusPlusNameRe     = regexp.MustCompile(`\b([a-z])\+\+`)
+)
 
+// normalizeQuestion is the key a question is matched and stored under. A label
+// in Latin script keeps the a-z key already stored for it; other scripts keep
+// their letters, or a Japanese question would have no key at all. "C", "C#"
+// and "C++" stay three different words.
 func normalizeQuestion(s string) string {
-	return strings.TrimSpace(nonWordRe.ReplaceAllString(strings.ToLower(s), " "))
+	s = strings.ToLower(s)
+	if strings.ContainsAny(s, "#+") {
+		s = sharpNameRe.ReplaceAllString(s, "${1}sharp")
+		s = plusPlusNameRe.ReplaceAllString(s, "${1}plusplus")
+	}
+	separator := nonWordRe
+	if strings.ContainsFunc(s, func(r rune) bool { return unicode.IsLetter(r) && !unicode.Is(unicode.Latin, r) }) {
+		separator = nonWordAnyScriptRe
+	}
+	return strings.TrimSpace(separator.ReplaceAllString(s, " "))
 }
 
 // attestationRe marks questions only the candidate can truthfully answer; the
 // server never drafts them. Exact saved factual answers may still apply.
-var attestationRe = regexp.MustCompile(`(?i)18 years|age of 18|over 18|criminal|convict|felony|background check|drug (test|screen)|non[- ]?compete|previously (been )?employed|former employee|worked (for|at) .{0,40} before|relative|related to anyone|security clearance|export control|citizen(ship)?|certify|attest|signature|sign your name|acknowledge|pronoun|race|ethnic|hispanic|sexual orientation|transgender`)
+var attestationRe = regexp.MustCompile(`(?i)18 years|age of 18|over 18|criminal|convict|felony|background check|drug (test|screen)|non[- ]?compete|previously (been )?employed|former employee|worked (for|at) .{0,40} before|\brelatives?\b|related to anyone|security clearance|export control|citizen(ship)?|certify|attest|signature|sign your name|acknowledge|pronoun|\brac(?:e|ial)\b|ethnic|hispanic|sexual orientation|transgender`)
 var ageRequirementRe = regexp.MustCompile(`(?i)\b(?:at least|over|older than)\s+\d{1,2}\b|\b\d{1,2}\s*(?:years?\s*(?:old|of age)|or\s+(?:older|above))\b|\b(?:how old|your age|years? old|date of birth|birth date|dob|minor)\b`)
 var signatureRe = regexp.MustCompile(`(?i)\bsignature\b|\bsign (your|my|full|legal) name\b|\btype (your|my) (full |legal )?name to (sign|certify)\b`)
 var certificationRe = regexp.MustCompile(`(?i)\b(certify|attest|acknowledge|affirm|declare)\b|\bi\s+(agree|consent|accept)\b|\bconsent to\b|\bagreement\b`)
@@ -319,7 +285,14 @@ func isAttestation(label string) bool {
 
 // eeoRe marks personal demographic and health questions: only the candidate's
 // own saved answers fill them.
-var eeoRe = regexp.MustCompile(`(?i)gender|sex\b|veteran|disab|race|ethnic|hispanic|latino|pronoun|sexual orientation|transgender|lgbt|religion\b|religious (?:affiliation|belief|background|practice|identity)|national origin|nationality|country of (?:birth|origin)|place of birth|birthplace|where (?:were|are) you born|marital status|\bmarried\b|domestic partner(?:ship)?|pregnancy (?:status|history)|your pregnancy|\bpregnant\b|accommodation (?:needs?|requests?)|reasonable accommodation|workplace accommodation|genetic (?:information|history|tests?)|family medical history|medical (?:condition|history)|military (?:service|status)|how many children|number of children|parental status|family status`)
+var eeoRe = regexp.MustCompile(`(?i)gender|\bsex\b|veteran|disab|\brac(?:e|ial)\b|ethnic|hispanic|latino|pronoun|sexual orientation|transgender|lgbt|religion\b|religious (?:affiliation|belief|background|practice|identity)|national origin|nationality|country of (?:birth|origin)|place of birth|birthplace|where (?:were|are) you born|marital status|\bmarried\b|domestic partner(?:ship)?|pregnancy (?:status|history)|your pregnancy|\bpregnant\b|accommodation (?:needs?|requests?)|reasonable accommodation|workplace accommodation|genetic (?:information|history|tests?)|family medical history|medical (?:condition|history)|military (?:service|status)|how many children|number of children|parental status|family status`)
+
+// demographicQuestion also covers the forms' own headings for these questions.
+func demographicQuestion(label string) bool {
+	return eeoRe.MatchString(label) || demographicHeadingRe.MatchString(label)
+}
+
+var demographicHeadingRe = regexp.MustCompile(`(?i)\beeo\b|equal employment|self[- ]?identif|demographic|military|armed forces`)
 
 var personalFactRe = regexp.MustCompile(`(?i)sponsor(ship)?|\bvisa\b|immigration|work permit|work authori[sz]|authorized to work|authorised to work|eligible to work|right to work|legally permitted to work|relocat|\bsalary\b|\bcompensation\b|\bpay\b|notice period|availability|available to (work|start)|start date|earliest start|when can you (start|begin)|how soon can you (start|begin)|preferred (first )?name|how did you (hear|find|learn|discover)|where did you (hear|find|see)|referr|\bsource\b|years? of experience|how many years|number of years|\bdegree\b|\beducation\b|\bcertifications?\b|\blicen[cs]e\b|\bgpa\b|grade point average|\b(?:which|what) languages? (?:do|can) you (?:speak|write|know)\b|\b(?:your|native|first) language\b|why did you leave|reason for leaving`)
 var candidateIdentityRe = regexp.MustCompile(`(?i)\b(?:your|full|legal|first|last|middle|preferred) (?:full |legal )?name\b|\b(?:your|home|personal|mailing|current) (?:home )?(?:address|city|state|province|country|location|phone|email)\b|\b(?:phone number|email address|city of residence|where do you (?:live|reside)|linkedin (?:profile|url)|github (?:profile|url)|portfolio (?:url|link))\b|^(?:name|email|phone|address|city|location)$`)
@@ -337,6 +310,14 @@ func personalYesNoQuestion(label string) bool {
 	normalized := normalizeQuestion(label)
 	return embeddedYesNoQuestionRe.MatchString(normalized) ||
 		(personalYesNoQuestionRe.MatchString(normalized) && !openExperiencePromptRe.MatchString(normalized))
+}
+
+var confirmFieldRe = regexp.MustCompile(`^(?:please )?(?:confirm|verify|re ?enter|re ?type|repeat) | (?:again|confirm|confirmation)$`)
+
+// emailFieldLabel is the email field or its "Confirm your email" twin, which
+// takes the same address.
+func emailFieldLabel(label string) bool {
+	return profileFieldLabel(confirmFieldRe.ReplaceAllString(label, ""), "email", "email address", "contact email", "best email")
 }
 
 func profileFieldLabel(label string, fields ...string) bool {
@@ -436,6 +417,14 @@ func yesNo(b *bool) (string, bool) {
 	return "No", true
 }
 
+func sponsorshipLabel(label string) bool {
+	return profileFieldLabel(label, "sponsorship", "needs sponsorship", "visa sponsorship") || asksAboutSponsorship(label)
+}
+
+func workAuthorizationLabel(label string) bool {
+	return profileFieldLabel(label, "work authorization", "work eligibility") || workAuthorizationQuestionRe.MatchString(label)
+}
+
 // answerFromProfile answers identity and work-eligibility questions from the
 // applicant vault; email is always the apply-inbox address.
 func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string) (string, bool) {
@@ -493,7 +482,7 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 		return nonEmpty(last)
 	case profileFieldLabel(label, "full name", "legal name", "name"):
 		return nonEmpty(vault.FullName)
-	case profileFieldLabel(label, "email", "email address", "contact email", "best email"):
+	case emailFieldLabel(label):
 		return nonEmpty(vault.ApplyInboxAddress)
 	case profileFieldLabel(label, "phone", "mobile", "phone number", "telephone number", "contact phone", "contact number", "best phone"):
 		return nonEmpty(vault.Phone)
@@ -505,7 +494,7 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 		return nonEmpty(vault.PortfolioURL)
 	case profileFieldLabel(label, "website", "personal website", "website url", "personal site", "personal url"):
 		return nonEmpty(firstNonBlank(vault.PortfolioURL, vault.GitHubURL))
-	case profileFieldLabel(label, "sponsorship", "needs sponsorship", "visa sponsorship") || asksAboutSponsorship(label):
+	case sponsorshipLabel(label):
 		if reversedFactRe.MatchString(q.Label) {
 			return "", false
 		}
@@ -516,7 +505,7 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 			}
 		}
 		return yesNo(vault.NeedsSponsorship)
-	case profileFieldLabel(label, "work authorization", "work eligibility") || workAuthorizationQuestionRe.MatchString(label):
+	case workAuthorizationLabel(label):
 		if reversedFactRe.MatchString(q.Label) {
 			return "", false
 		}
@@ -571,27 +560,6 @@ func firstNonBlank(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-// pickOption maps a free answer onto one of a select/radio's options; "" when
-// nothing matches with confidence.
-func pickOption(answer string, options []string) string {
-	if len(options) == 0 {
-		return answer
-	}
-	a := normalizeQuestion(answer)
-	if a == "" {
-		return ""
-	}
-	for _, o := range options {
-		if normalizeQuestion(o) == a {
-			return o
-		}
-	}
-	if picked := pickPlaceOption(answer, options); picked != "" {
-		return picked
-	}
-	return pickOptionMatch(a, options)
 }
 
 var errSecretsUnavailable = errors.New("secure credential storage is not configured on this server")

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_SOFT, APPLY_INPUT } from '../applyUi';
 import type { AIApplyRun, EmailApplyReview } from './aiApplyApi';
 import type { AIApplyBatchAction } from './aiApplyCockpitApi';
-import { canRetryRun, needsReviewBeforeRetry } from './aiApplyHelpers';
+import { canPrioritizeRun, canRetryRun, needsReviewBeforeRetry } from './aiApplyHelpers';
 import { awaitingAnswerApproval } from './aiApplyReviewApi';
 import { AIApplyQueueRow } from './AIApplyQueueRow';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
@@ -109,7 +109,7 @@ export function AIApplyQueueRail({
     () => filtered.filter((r) => checkedIds.has(r.id)),
     [filtered, checkedIds],
   );
-  const canBatchPrioritize = selectedRuns.some((r) => r.status === 'queued');
+  const canBatchPrioritize = selectedRuns.some(canPrioritizeRun);
   const canBatchRetry = selectedRuns.some(
     (r) =>
       r.channel === 'browser' &&
@@ -342,7 +342,7 @@ export function AIApplyQueueRail({
           ))
         )}
 
-        {activeTotal > runs.length || activeLimit > 100 || activeError ? (
+        {activeTotal > allActiveCount || activeLimit > 100 || activeError ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2.5 py-2 text-[12px] text-ink3">
             {activeError ? (
               <>
@@ -362,9 +362,9 @@ export function AIApplyQueueRail({
             ) : (
               <>
                 <span className="tabular-nums">
-                  Showing {runs.length} of {activeTotal} active applications
+                  Showing {allActiveCount} of {activeTotal} active applications
                 </span>
-                {activeTotal > runs.length && activeLimit < maxVisibleActive ? (
+                {activeTotal > allActiveCount && activeLimit < maxVisibleActive ? (
                   <button
                     tabIndex={activeBusy ? -1 : 0}
                     type="button"

@@ -1,26 +1,14 @@
-import { useId, useLayoutEffect, useRef } from 'react';
-import {
-  ArrowRightIcon,
-  BracesIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CpuIcon,
-  EyeIcon,
-  NetworkIcon,
-  ServerIcon,
-} from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { RESUME_TEMPLATES, ResumeTemplate } from '../ResumeTemplate';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { ROLE_BLUEPRINTS, type RoleBlueprint } from './roleBlueprints';
+import { STARTER_ICONS, StarterCover, StarterMark } from './StarterArt';
 import './roleStarters.css';
 
-const icons = {
-  backend: ServerIcon,
-  staff: NetworkIcon,
-  llm: CpuIcon,
-  'product-fullstack': BracesIcon,
-};
+/** Two rows of cards on a wide page. The rest wait behind a button. */
+const FIRST_SHOWN = 8;
 
 export function RoleStarters({
   onPreview,
@@ -35,70 +23,89 @@ export function RoleStarters({
   compact: boolean;
   shortcuts: boolean;
 }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? ROLE_BLUEPRINTS : ROLE_BLUEPRINTS.slice(0, FIRST_SHOWN);
+  const more = (
+    <button
+      tabIndex={0}
+      type="button"
+      className="jobs-btn-soft justify-self-start"
+      aria-expanded={all}
+      onClick={() => setAll((open) => !open)}
+    >
+      {all ? 'Show fewer' : `Show all ${ROLE_BLUEPRINTS.length} starters`}
+    </button>
+  );
   if (shortcuts) {
     return (
-      <div className="resume-starters resume-starters--shortcuts">
-        {ROLE_BLUEPRINTS.map((role, index) => (
-          <button
-            tabIndex={0}
-            key={role.id}
-            type="button"
-            className="resume-starter-link"
-            onClick={() => onPreview(index)}
-            aria-haspopup="dialog"
-            aria-label={`Preview ${role.label}`}
-          >
-            <img src={role.art} alt="" width="64" height="44" loading="lazy" />
-            <span>{role.label}</span>
-            <EyeIcon size={15} aria-hidden />
-          </button>
-        ))}
+      <div className="grid gap-3">
+        <div className="resume-starters resume-starters--shortcuts">
+          {shown.map((role, index) => (
+            <button
+              tabIndex={0}
+              key={role.id}
+              type="button"
+              className="resume-starter-link"
+              onClick={() => onPreview(index)}
+              aria-haspopup="dialog"
+              aria-label={`Preview ${role.label}`}
+            >
+              <StarterMark role={role} />
+              <span>{role.label}</span>
+              <EyeIcon size={15} aria-hidden />
+            </button>
+          ))}
+        </div>
+        {more}
       </div>
     );
   }
   return (
-    <div className="resume-starters" data-compact={compact || undefined}>
-      {ROLE_BLUEPRINTS.map((role, index) => {
-        const Icon = icons[role.id];
-        return (
-          <div key={role.id} className="resume-starter" data-role={role.id}>
-            <button
-              tabIndex={0}
-              type="button"
-              className="resume-starter__preview"
-              onClick={() => onPreview(index)}
-              aria-label={`Preview ${role.label}`}
-              aria-haspopup="dialog"
-            >
-              <span className="resume-starter__art">
-                <img src={role.art} alt="" width="800" height="450" draggable={false} />
-              </span>
-              <span className="resume-starter__details">
-                <span className="resume-starter__name">
-                  <Icon size={17} aria-hidden />
-                  {role.label}
+    <div className="grid gap-3">
+      <div className="resume-starters" data-compact={compact || undefined}>
+        {shown.map((role, index) => {
+          const Icon = STARTER_ICONS[role.id];
+          return (
+            <div key={role.id} className="resume-starter" data-role={role.id}>
+              <button
+                tabIndex={0}
+                type="button"
+                className="resume-starter__preview"
+                onClick={() => onPreview(index)}
+                aria-label={`Preview ${role.label}`}
+                aria-haspopup="dialog"
+              >
+                <span className="resume-starter__art">
+                  <StarterCover role={role} />
                 </span>
-                <span className="resume-starter__blurb">{role.blurb}</span>
-              </span>
-              <span className="resume-starter__peek">
-                <EyeIcon size={15} aria-hidden />
-                Preview
-              </span>
-            </button>
-            <button
-              tabIndex={disabled ? -1 : 0}
-              type="button"
-              className="resume-starter__use"
-              disabled={disabled}
-              onClick={() => onStart(role)}
-              aria-label={`Use starter for ${role.label}`}
-            >
-              <span>Use starter</span>
-              <ArrowRightIcon size={15} aria-hidden />
-            </button>
-          </div>
-        );
-      })}
+                <span className="resume-starter__details">
+                  <span className="resume-starter__name">
+                    <Icon size={17} aria-hidden />
+                    {role.label}
+                  </span>
+                  <span className="resume-starter__blurb">{role.blurb}</span>
+                </span>
+                <span className="resume-starter__peek">
+                  <EyeIcon size={15} aria-hidden />
+                  Preview
+                </span>
+              </button>
+              <button
+                tabIndex={disabled ? -1 : 0}
+                type="button"
+                className="resume-starter__use"
+                disabled={disabled}
+                onClick={() => onStart(role)}
+                aria-label={`Use starter for ${role.label}`}
+              >
+                <span>Use starter</span>
+                <ArrowRightIcon size={15} aria-hidden />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {more}
     </div>
   );
 }
@@ -148,7 +155,7 @@ export function RolePreview({
           titleId={titleId}
           title={<span aria-live="polite">{role.label}</span>}
           description={template?.label}
-          leading={<img className="resume-sample__art" src={role.art} alt="" />}
+          leading={<StarterMark role={role} className="resume-sample__art" />}
           onClose={onClose}
           actions={
             <>
@@ -186,8 +193,8 @@ export function RolePreview({
           </div>
         </div>
         <div className="jobs-dialog__foot">
-          <p className="mr-auto text-xs text-ink2">
-            Replace the sample details with your own before applying.
+          <p className="me-auto text-xs text-ink2">
+            Replace the parts in brackets with your own. Export lists any that are left.
           </p>
           <button
             tabIndex={disabled ? -1 : 0}

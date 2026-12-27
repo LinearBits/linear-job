@@ -91,6 +91,16 @@ describe('buildWorkSearchCsv', () => {
     expect(csv).toContain('Figma');
     expect(csv).toContain('Ramp');
   });
+
+  it('keeps an employer name from running as a spreadsheet formula', async () => {
+    const { buildWorkSearchCsv } = await import('./workSearchExport');
+    const { spec, weeks } = weeksFor('IL', [
+      app('f', '2026-07-21T15:00:00.000Z', { jobCompany: '=HYPERLINK("https://evil.example")' }),
+    ]);
+    const csv = buildWorkSearchCsv(spec, weeks);
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).not.toMatch(/(^|,)"?=HYPERLINK/m);
+  });
 });
 
 describe('buildWorkSearchPdf — real applications through real adapters', () => {

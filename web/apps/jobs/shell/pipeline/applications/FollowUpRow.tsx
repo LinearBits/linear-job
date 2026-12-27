@@ -228,7 +228,7 @@ export function FollowUpRow({
           <span className={preview ? 'min-w-0 flex-1 font-medium' : 'flex-1 truncate'}>
             {item.suggestedSubject || 'Message draft'}
           </span>
-          <span className="text-[11px]">{preview ? 'Hide draft' : 'Preview'}</span>
+          <span className="text-[12px]">{preview ? 'Hide draft' : 'Preview'}</span>
           <ChevronDownIcon
             aria-hidden
             className={preview ? 'h-3.5 w-3.5 rotate-180' : 'h-3.5 w-3.5'}

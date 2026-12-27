@@ -141,7 +141,7 @@ describe('returning to a Jobs screen', () => {
       total: unread,
       offset: 0,
     });
-    const params = { signedIn: true, searchText: '', retryKey: 0, setError: vi.fn() };
+    const params = { signedIn: true, searchText: '', retryKey: 0, reportFeed: vi.fn() };
     autoApply.listInbox.mockResolvedValueOnce(page(1));
     const first = renderHook(() => useInboxUpdatesFeed(params), { wrapper });
     await waitFor(() => expect(first.result.current.updatesUnread).toBe(1));

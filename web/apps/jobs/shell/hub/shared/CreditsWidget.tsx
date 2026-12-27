@@ -14,6 +14,7 @@ import {
   type JobsCredits,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { useCreditsVersion } from './creditsSignal';
+import { MenuItem } from './JobsCondense';
 import { CREDIT_PLANS_HREF, creditRefillLabel } from './creditsRefill';
 
 const LEDGER_LIMIT = 5;
@@ -47,24 +48,14 @@ function reasonLabel(entry: CreditLedgerEntry): string {
 
 type State = { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; credits: JobsCredits };
 
-/**
- * Application-credit badge for the Jobs navigation. Reads only
- * `GET /api/jobs/credits` — the ledger that managed and email applies spend from —
- * and explains what a credit is. Credits are not sold separately.
- */
-export function CreditsWidget() {
+const nothing = () => undefined;
+
+/** The balance for the signed-in person, read again after a credit is spent. */
+function useCredits(onSessionChange: () => void) {
   const signedIn = useSignedIn();
   const userId = useAuthOptional()?.userId ?? null;
   const version = useCreditsVersion();
   const [state, setState] = useState<State>({ phase: 'loading' });
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const { anchorRef, panelRef, pos, panelStyle } = useAnchoredPopover({
-    open,
-    onClose: close,
-    align: 'right',
-    panelWidth: 300,
-  });
   const requestRef = useRef(0);
   const sessionKey = signedIn ? (userId ?? 'signed-in') : 'signed-out';
   const prevSessionKeyRef = useRef(sessionKey);
@@ -86,16 +77,58 @@ export function CreditsWidget() {
     prevSessionKeyRef.current = sessionKey;
     if (!signedIn) {
       ++requestRef.current;
-      setOpen(false);
+      onSessionChange();
       setState({ phase: 'loading' });
       return;
     }
     if (sessionChanged) {
-      setOpen(false);
+      onSessionChange();
       setState({ phase: 'loading' });
     }
     load();
-  }, [load, sessionKey, signedIn, version]);
+  }, [load, onSessionChange, sessionKey, signedIn, version]);
+
+  return { signedIn, state, load };
+}
+
+/** The credit balance as a row of the ⚙ menu, for widths where the badge does not fit. */
+export function CreditsMenuItem({ close }: { close: () => void }) {
+  const { signedIn, state } = useCredits(nothing);
+  if (!signedIn) return null;
+  const hint =
+    state.phase === 'ready'
+      ? state.credits.unlimited
+        ? 'Unlimited'
+        : `${(state.credits.availableBalance ?? state.credits.balance).toLocaleString()} left · one per application sent`
+      : state.phase === 'error'
+        ? 'Could not load your balance'
+        : 'Loading your balance';
+  return (
+    <MenuItem
+      icon={SparklesIcon}
+      label="Application credits"
+      hint={hint}
+      href={CREDIT_PLANS_HREF}
+      close={close}
+    />
+  );
+}
+
+/**
+ * Application-credit badge for the Jobs navigation. Reads only
+ * `GET /api/jobs/credits` — the ledger that managed and email applies spend from —
+ * and explains what a credit is. Credits are not sold separately.
+ */
+export function CreditsWidget() {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const { signedIn, state, load } = useCredits(close);
+  const { anchorRef, panelRef, pos, panelStyle } = useAnchoredPopover({
+    open,
+    onClose: close,
+    align: 'right',
+    panelWidth: 300,
+  });
 
   if (!signedIn) return null;
 

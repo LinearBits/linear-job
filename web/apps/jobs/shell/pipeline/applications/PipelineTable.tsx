@@ -119,6 +119,11 @@ function eventTitle(verb: string, at: string): string | undefined {
 }
 
 const CELL = 'px-3 py-2.5';
+const HEAD = 'px-3 py-2 font-medium';
+/** Columns come back as the list itself widens: a rail or the right dock can take half the window. */
+const MEDIUM_UP = '@max-[34rem]/tracker:hidden';
+const WIDE_ONLY = '@max-[46rem]/tracker:hidden';
+const ROOMY_ONLY = '@max-[60rem]/tracker:hidden';
 
 /** A sortable column head: the arrow shows the active direction, or a hint on hover. */
 function SortButton({
@@ -142,7 +147,7 @@ function SortButton({
       type="button"
       onClick={() => onSort(sortKey)}
       className={cn(
-        'group/sort inline-flex items-center gap-1 rounded-sm transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+        'group/sort inline-flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
         active && 'text-ink2',
         className,
       )}
@@ -246,15 +251,18 @@ export function PipelineTable({
   };
 
   return (
-    <div ref={rootRef} className="jobs-card overflow-hidden border-border-default bg-surface-100">
+    <div
+      ref={rootRef}
+      className="jobs-card @container/tracker overflow-hidden border-border-default bg-surface-100"
+    >
       <div
-        className="max-h-[65dvh] overflow-auto overscroll-contain"
+        className="overflow-x-auto lg:max-h-[65dvh] lg:overflow-y-auto"
         tabIndex={0}
         role="region"
         aria-label="Scrollable applications table"
       >
-        {/* Phones keep role, stage and actions; the role cell carries the company. */}
-        <table className="w-full border-collapse text-left text-[13px] sm:min-w-[44rem]">
+        {/* Narrow lists keep role, stage and actions; the role cell carries the company. */}
+        <table className="w-full border-collapse text-left text-[13px] @min-[46rem]/tracker:min-w-[44rem]">
           <caption className="sr-only">
             Tracked applications. Open a role for its full record.
           </caption>
@@ -275,26 +283,23 @@ export function PipelineTable({
                   </label>
                 </th>
               ) : null}
-              <th className="px-3 py-2 font-medium" aria-sort={ariaSort('title')}>
+              <th className={HEAD} aria-sort={ariaSort('title')}>
                 <SortButton label="Role" sortKey="title" sort={sort} onSort={toggleSort} />
               </th>
-              <th className="px-3 py-2 font-medium max-sm:hidden" aria-sort={ariaSort('company')}>
+              <th className={cn(HEAD, WIDE_ONLY)} aria-sort={ariaSort('company')}>
                 <SortButton label="Company" sortKey="company" sort={sort} onSort={toggleSort} />
               </th>
-              <th className="px-3 py-2 font-medium max-sm:hidden" aria-sort={ariaSort('match')}>
+              <th className={cn(HEAD, MEDIUM_UP)} aria-sort={ariaSort('match')}>
                 <SortButton label="Match" sortKey="match" sort={sort} onSort={toggleSort} />
               </th>
-              <th className="px-3 py-2 font-medium" aria-sort={ariaSort('stage')}>
+              <th className={HEAD} aria-sort={ariaSort('stage')}>
                 <SortButton label="Stage" sortKey="stage" sort={sort} onSort={toggleSort} />
               </th>
-              <th className="px-3 py-2 font-medium max-xl:hidden" aria-sort={ariaSort('applied')}>
+              <th className={cn(HEAD, ROOMY_ONLY)} aria-sort={ariaSort('applied')}>
                 <SortButton label="Applied" sortKey="applied" sort={sort} onSort={toggleSort} />
               </th>
-              <th className="px-3 py-2 font-medium max-sm:hidden">Signals</th>
-              <th
-                className="px-3 py-2 text-right font-medium max-sm:hidden"
-                aria-sort={ariaSort('updated')}
-              >
+              <th className={cn(HEAD, MEDIUM_UP)}>Signals</th>
+              <th className={cn(HEAD, 'text-right', WIDE_ONLY)} aria-sort={ariaSort('updated')}>
                 <SortButton
                   label="Updated"
                   sortKey="updated"
@@ -354,7 +359,7 @@ export function PipelineTable({
                   <td
                     className={cn(
                       CELL,
-                      'max-w-[16rem] max-sm:w-full max-sm:max-w-0 xl:max-w-[20rem]',
+                      'max-w-[16rem] xl:max-w-[20rem] @max-[34rem]/tracker:w-full @max-[34rem]/tracker:max-w-0',
                     )}
                   >
                     <button
@@ -364,7 +369,7 @@ export function PipelineTable({
                       onClick={() => onOpen(app.id)}
                       onKeyDown={(e) => handleRowKey(app, e)}
                       title={place ? `${title} · ${place}` : title}
-                      className="flex min-h-6 w-full min-w-0 flex-col items-start justify-center gap-0.5 text-left outline-none focus-visible:underline max-sm:min-h-10"
+                      className="flex min-h-6 w-full min-w-0 @min-[34rem]/tracker:min-w-[10rem] flex-col items-start justify-center gap-0.5 text-left outline-none focus-visible:underline max-sm:min-h-10"
                     >
                       <span className="sr-only">
                         {closed
@@ -380,22 +385,25 @@ export function PipelineTable({
                       {place || pay || source ? (
                         <span
                           aria-hidden
-                          className="hidden max-w-full truncate text-ink3 sm:inline"
+                          className="hidden max-w-full truncate text-ink3 @min-[46rem]/tracker:inline"
                         >
                           {[place, pay, source && `from ${source}`].filter(Boolean).join(' · ')}
                         </span>
                       ) : null}
-                      <span aria-hidden className="max-w-full truncate text-ink3 sm:hidden">
+                      <span
+                        aria-hidden
+                        className="max-w-full truncate text-ink3 @min-[46rem]/tracker:hidden"
+                      >
                         {company}
                       </span>
                     </button>
                     {posting ? (
-                      <span className="text-[11px] text-ink3" title={posting.title}>
+                      <span className="text-[12px] text-ink3" title={posting.title}>
                         {posting.label}
                       </span>
                     ) : null}
                   </td>
-                  <td className={cn(CELL, 'max-w-[13rem] max-sm:hidden')}>
+                  <td className={cn(CELL, 'max-w-[13rem]', WIDE_ONLY)}>
                     <div className="flex min-w-0 items-center gap-2">
                       <CompanyAvatar
                         name={company}
@@ -409,7 +417,7 @@ export function PipelineTable({
                       </span>
                     </div>
                   </td>
-                  <td className={cn(CELL, 'max-sm:hidden')}>
+                  <td className={cn(CELL, MEDIUM_UP)}>
                     {app.fit ? <FitBadge fit={app.fit} /> : <span className="text-ink3">—</span>}
                   </td>
                   <td className={CELL}>
@@ -444,7 +452,7 @@ export function PipelineTable({
                       )}
                     </div>
                   </td>
-                  <td className={cn(CELL, 'whitespace-nowrap text-ink3 max-xl:hidden')}>
+                  <td className={cn(CELL, 'whitespace-nowrap text-ink3', ROOMY_ONLY)}>
                     {app.appliedAt && Number.isFinite(Date.parse(app.appliedAt)) ? (
                       <time dateTime={app.appliedAt} title={eventTitle('Applied', app.appliedAt)}>
                         {new Date(app.appliedAt).toLocaleDateString(undefined, {
@@ -457,7 +465,7 @@ export function PipelineTable({
                       '—'
                     )}
                   </td>
-                  <td className={cn(CELL, 'max-sm:hidden')}>
+                  <td className={cn(CELL, MEDIUM_UP)}>
                     {/* One line per row: chips never stack and make a row three lines tall. */}
                     <div className="flex items-center gap-1 whitespace-nowrap">
                       <ApplicationMailBadge
@@ -517,7 +525,8 @@ export function PipelineTable({
                   <td
                     className={cn(
                       CELL,
-                      'whitespace-nowrap text-right tabular-nums text-ink3 max-sm:hidden',
+                      'whitespace-nowrap text-right tabular-nums text-ink3',
+                      WIDE_ONLY,
                     )}
                   >
                     {/* The Stage column names the stage; this one only says when (the verb is in the tooltip). */}

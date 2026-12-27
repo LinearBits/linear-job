@@ -5,6 +5,7 @@ import { useAuthOptional } from '@/platform/session/authContext';
 import { Loader2Icon } from 'lucide-react';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useEntitlements } from '@/shell/jobsHostSeam';
+import { startCompanionRunner } from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import {
@@ -36,6 +37,7 @@ import { AIApplyGatedWorkspace, useEmailApplyReviews } from './AIApplySubpanels'
 import { simulatorCandidatesFrom } from './simulatorCandidates';
 import { tabFromUrl, useAIApplyData, type AIApplyTab } from './useAIApplyData';
 import { useAIApplyActions } from './useAIApplyActions';
+import { useAIApplyColumns } from './useAIApplyColumns';
 
 export function AIApplyPage() {
   const { can } = useEntitlements();
@@ -119,16 +121,8 @@ function AIApplyWorkspace() {
   }, []);
 
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
-  const [isDesktop, setIsDesktop] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1024px)').matches
-      : true,
-  );
-  const [isWideDesktop, setIsWideDesktop] = useState(() =>
-    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-      ? window.matchMedia('(min-width: 1280px)').matches
-      : true,
-  );
+  const { columns, pageRef } = useAIApplyColumns();
+  const sideBySide = columns > 1;
   const [controlsOpen, setControlsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [preflightOpen, setPreflightOpen] = useState(false);
@@ -153,25 +147,12 @@ function AIApplyWorkspace() {
   const readySearchRef = useRef<HTMLInputElement>(null);
   const queueBuilderRef = useRef<HTMLDivElement>(null);
   const discoveryRef = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const bridge = useCompanionBridge();
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mqDesk = window.matchMedia('(min-width: 1024px)');
-    const mqWide = window.matchMedia('(min-width: 1280px)');
-    const sync = () => {
-      setIsDesktop(mqDesk.matches);
-      setIsWideDesktop(mqWide.matches);
-      if (mqDesk.matches) setMobileInspectorOpen(false);
-    };
-    sync();
-    mqDesk.addEventListener('change', sync);
-    mqWide.addEventListener('change', sync);
-    return () => {
-      mqDesk.removeEventListener('change', sync);
-      mqWide.removeEventListener('change', sync);
-    };
-  }, []);
+    if (sideBySide) setMobileInspectorOpen(false);
+  }, [sideBySide]);
 
   const {
     overview,
@@ -201,7 +182,10 @@ function AIApplyWorkspace() {
     queueCapacity,
     completedTotal,
     completedLoaded,
-  } = useAIApplyData(tab, selectedRunId === runParam && tab !== 'setup' ? runParam : null);
+  } = useAIApplyData(
+    tab,
+    tab === 'activity' || (tab === 'apply' && selectedRunId === runParam) ? selectedRunId : null,
+  );
 
   const {
     busy,
@@ -295,14 +279,25 @@ function AIApplyWorkspace() {
     [shownRunId, stage, tab],
   );
 
+  /** In one column the inspector sits under the queue, so a pick there scrolls to it. */
+  const revealStage = useCallback(() => {
+    if (sideBySide) return;
+    window.requestAnimationFrame(() =>
+      stageRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }),
+    );
+  }, [sideBySide]);
+
   const handleSelectRun = useCallback(
     (run: AIApplyRun) =>
       openView(tab, {
         stage: tab === 'apply' ? 'inspector' : stage,
         runId: run.id,
-        then: () => setMobileInspectorOpen(tab === 'activity' && !isDesktop),
+        then: () => {
+          setMobileInspectorOpen(tab === 'activity' && !sideBySide);
+          if (tab === 'apply') revealStage();
+        },
       }),
-    [isDesktop, openView, stage, tab],
+    [openView, revealStage, sideBySide, stage, tab],
   );
 
   const setApplyStage = (next: CockpitStage, then?: () => void) =>
@@ -369,7 +364,7 @@ function AIApplyWorkspace() {
   const queuedCount = overview.counts.queued ?? 0;
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
+    <div ref={pageRef} className="flex min-w-0 flex-col gap-2.5">
       <AIApplyCommandHeader
         overview={overview}
         cockpitRun={cockpitRun}
@@ -388,7 +383,11 @@ function AIApplyWorkspace() {
         onToggleControls={() => setControlsOpen((v) => !v)}
         onChooseTab={(next, then) => openView(next, { then })}
         onFocusNeedsUser={() =>
-          openView('apply', { stage: 'inspector', runId: firstBlockerRun?.id })
+          openView('apply', {
+            stage: 'inspector',
+            runId: firstBlockerRun?.id,
+            then: revealStage,
+          })
         }
         onSetRunStatusFilter={setRunStatusFilter}
         onOpenPreflight={() => setPreflightOpen(true)}
@@ -447,7 +446,8 @@ function AIApplyWorkspace() {
           now={now}
           stage={stage}
           controlsOpen={controlsOpen}
-          isWideDesktop={isWideDesktop}
+          columns={columns}
+          stageRef={stageRef}
           discoveryRef={discoveryRef}
           queueBuilderRef={queueBuilderRef}
           readySearchRef={readySearchRef}
@@ -466,12 +466,13 @@ function AIApplyWorkspace() {
           emailReviewLoading={emailReviewLoading}
           emailReviewLoadingMore={emailReviewLoadingMore}
           onSetStage={setApplyStage}
+          onRevealStage={revealStage}
           onCloseControlsDrawer={() => setControlsOpen(false)}
           onUpdateSettings={updateSettings}
           onToggleBrowserRunner={handleToggleBrowserRunner}
           onRunNow={() =>
             void act('run-now', async () => {
-              await bridge.runAiApplyNow();
+              await startCompanionRunner(bridge);
               return 'Asked the extension to start the next application now.';
             })
           }
@@ -531,10 +532,10 @@ function AIApplyWorkspace() {
             loadingMore={historyBusy}
             historyError={historyError}
             onLoadMore={() => void loadHistory()}
-            selectedRunId={selectedActivityRun?.id ?? null}
+            selectedRunId={selectedRunId}
             onSelectRun={handleSelectRun}
             onViewProof={viewProof}
-            renderInspector={dockInspector ? undefined : renderRunInspector}
+            renderInspector={sideBySide && !dockInspector ? renderRunInspector : undefined}
           />
         </div>
       ) : null}
@@ -570,7 +571,7 @@ function AIApplyWorkspace() {
         now={now}
         mobileSheetRun={dockRun}
         mobileInspectorOpen={mobileInspectorOpen}
-        isDesktop={isDesktop}
+        isDesktop={sideBySide}
         preflightOpen={preflightOpen}
         simulatorTarget={simulatorTarget}
         simulatorCandidates={simulatorCandidates}

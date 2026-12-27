@@ -1,6 +1,13 @@
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { FileTextIcon, ListChecksIcon, Loader2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
+import {
+  BookmarkPlusIcon,
+  FileTextIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  PlusIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
@@ -9,6 +16,8 @@ import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { StarterPicker } from '../StarterPicker';
 import { TemplateFieldGuide } from '../TemplateFieldGuide';
 import { answerStarterCategories, answerStarters } from '../starterTemplates';
+import { OWN_CATEGORY, useOwnTexts } from '../templates/useOwnTexts';
+import { useTemplateProfileName } from '../templates/useTemplateProfileName';
 import { hasLetterPlaceholders } from '../cover-letters/letterPlaceholders';
 import { PlaceholderWarning } from '../cover-letters/LetterFeedback';
 import {
@@ -95,6 +104,9 @@ export function AnswerComposer({
   const [showStar, setShowStar] = useState(false);
   const [starValue, setStarValue] = useState<KitValue>({});
   const connectAi = useJobsConnectAIOptional();
+  const myName = useTemplateProfileName();
+  const known = useMemo(() => ({ myName }), [myName]);
+  const own = useOwnTexts('answer', known);
 
   const answerChoices = answerStarters.find((starter) => starter.question === question)?.choices;
   const starQuality = answer.trim().length >= 16 ? evaluateAnswerStarQuality(answer) : null;
@@ -141,9 +153,25 @@ export function AnswerComposer({
           <StarterPicker
             label="Sample profile answers"
             libraryHref={templatesPath({ family: 'answer' })}
-            items={ANSWER_STARTER_ITEMS}
-            categories={answerStarterCategories}
+            items={[...own.items, ...ANSWER_STARTER_ITEMS]}
+            categories={
+              own.items.length > 0
+                ? [OWN_CATEGORY, ...answerStarterCategories]
+                : answerStarterCategories
+            }
             onUse={(id) => {
+              const mine = own.use(id);
+              if (mine) {
+                onReplaceForm(
+                  {
+                    category: mine.template.answerCategory ?? category,
+                    question: mine.template.title,
+                    answer: mine.text,
+                  },
+                  `Answer replaced with “${mine.template.title}”.`,
+                );
+                return;
+              }
               const starter = answerStarters.find((item) => item.id === id);
               if (!starter) return;
               onReplaceForm(
@@ -177,7 +205,7 @@ export function AnswerComposer({
               ref={questionRef}
               aria-label="Screening question"
               className={INPUT_CLASS}
-              placeholder="Question (e.g. Why do you want to work here?)"
+              placeholder="Why do you want to work here?"
               value={question}
               onChange={(e) => onQuestionChange(e.target.value)}
             />
@@ -254,7 +282,7 @@ export function AnswerComposer({
             )}
             aria-invalid={answerTooLong ? true : undefined}
             className={cn(APPLY_TEXTAREA, 'min-h-24')}
-            placeholder="Your answer…"
+            placeholder="I led the move to weekly releases. Bugs in production fell by a third in two months."
             value={answer}
             onChange={(e) => onAnswerChange(e.target.value)}
           />
@@ -267,7 +295,7 @@ export function AnswerComposer({
           {starQuality !== null ? (
             <div
               data-testid="answer-star-meter"
-              className="flex flex-wrap items-center gap-2 text-[11px] text-ink3"
+              className="flex flex-wrap items-center gap-2 text-xs text-ink3"
             >
               <span className="font-semibold text-ink2">STAR signal ({starQuality.score}/3):</span>
               <span className={starQuality.hasContext ? 'text-good' : 'text-ink3'}>
@@ -286,7 +314,12 @@ export function AnswerComposer({
               {answerTooLong}
             </p>
           ) : null}
-          <TemplateFieldGuide key={answerSourceVersion} value={answer} onChange={onAnswerChange} />
+          <TemplateFieldGuide
+            key={answerSourceVersion}
+            value={answer}
+            onChange={onAnswerChange}
+            known={known}
+          />
           <PlaceholderWarning
             id={answerWarningId}
             text={answer}
@@ -308,6 +341,17 @@ export function AnswerComposer({
               )}
               Suggest with AI
             </button>
+            {answer.trim() ? (
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => own.keep(answer, question.trim())}
+                className={APPLY_BTN_SECONDARY}
+              >
+                <BookmarkPlusIcon className="h-3.5 w-3.5" aria-hidden />
+                Save as template
+              </button>
+            ) : null}
             <button
               tabIndex={0}
               type="button"
@@ -319,7 +363,7 @@ export function AnswerComposer({
                 Boolean(answerTooLong) ||
                 hasLetterPlaceholders(answer)
               }
-              className={cn(APPLY_BTN_PRIMARY, 'ml-auto')}
+              className={cn(APPLY_BTN_PRIMARY, 'ms-auto')}
             >
               {saving ? (
                 <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
@@ -371,6 +415,7 @@ export function AnswerComposer({
           )}
         </>
       ) : null}
+      {own.dialog}
     </div>
   );
 }

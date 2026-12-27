@@ -296,7 +296,7 @@ func validPreference(pref NotificationPreference) bool {
 		pref.Cadence != "weekly" && pref.Cadence != "off" {
 		return false
 	}
-	if _, err := time.LoadLocation(pref.Timezone); err != nil {
+	if !validTimezone(pref.Timezone) {
 		return false
 	}
 	if (pref.QuietHoursStart == nil) != (pref.QuietHoursEnd == nil) {

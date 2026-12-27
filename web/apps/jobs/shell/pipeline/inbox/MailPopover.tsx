@@ -41,17 +41,21 @@ export function MailPopover({
   }, [open]);
 
   // Anchored to its trigger, a 20rem panel ran off a phone's edge (Settings
-  // opened 80px past the left). Nudge it back inside the viewport.
+  // opened 80px past the left), and an inbox column cuts off what leaves it.
+  // Nudge it back inside whichever is narrower.
   useLayoutEffect(() => {
     const panel = panelRef.current;
     if (!open || !panel) return;
     panel.style.transform = '';
     const rect = panel.getBoundingClientRect();
     const margin = 8;
+    const column = panel.closest('.mx-col')?.getBoundingClientRect();
     const viewport = document.documentElement.clientWidth || window.innerWidth;
+    const right = Math.min(viewport, column?.right ?? viewport) - margin;
+    const left = Math.max(0, column?.left ?? 0) + margin;
     let dx = 0;
-    if (rect.right > viewport - margin) dx = viewport - margin - rect.right;
-    if (rect.left + dx < margin) dx = margin - rect.left;
+    if (rect.right > right) dx = right - rect.right;
+    if (rect.left + dx < left) dx = left - rect.left;
     if (dx !== 0) panel.style.transform = `translateX(${Math.round(dx)}px)`;
   }, [open]);
 

@@ -139,7 +139,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		opts := aiApplyQueueOptions{ForceReapply: body.ForceReapply, ConfirmNotSubmitted: body.ConfirmNotSubmitted}
 		if body.ResumeID != "" || body.ResumeVariantID != "" {
 			opts.SelectResume = func(app *Application) {
-				h.applyResumeSelection(ctx, p.ID, appID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
+				h.applyResumeSelection(ctx, p.ID, appID, app.ResumeID, body.ResumeID, body.ResumeVariantID, false, JobMatchData{
 					ID: app.JobID, Title: app.JobTitle, CompanyName: app.JobCompany,
 				})
 			}
@@ -453,8 +453,11 @@ func (h *Handler) handleCancelAIApplyRun(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	updated, err := store.FinishAIApplyRun(r.Context(), p.ID, run.ID, aiRunCanceled, "canceled by you", "", false,
-		[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
+	updated, err := h.cancelAIApplyRun(r.Context(), store, p.ID, run)
+	if errors.Is(err, errEmailApplyDelivering) {
+		httputil.WriteErr(w, http.StatusConflict, emailApplyDeliveringMessage)
+		return
+	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cancel failed")
 		return

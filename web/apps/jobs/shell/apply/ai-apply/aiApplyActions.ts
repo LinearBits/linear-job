@@ -7,15 +7,20 @@ import {
   quickPairCompanion,
 } from '@jobs/shell/hub/shared/quickPairCompanion';
 import {
+  companionConnectionIssue,
+  startCompanionRunner,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
+import {
   queueAIApply,
   saveAIApplySettings,
   type AIApplyQueueResult,
   type AIApplyRun,
   type AIApplySkip,
 } from './aiApplyApi';
-import type {
-  CompanionBridgeState,
-  CompanionPairInput,
+import {
+  COMPANION_OTHER_ACCOUNT,
+  type CompanionBridgeState,
+  type CompanionPairInput,
 } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 
@@ -31,6 +36,7 @@ type CompanionWakeOutcome =
   | 'woken'
   | 'needs_permission'
   | 'needs_pair'
+  | 'needs_reconnect'
   | 'needs_scope'
   | 'not_installed'
   | 'skipped'
@@ -64,6 +70,10 @@ function isPausedConflict(err: unknown): boolean {
 function isPermissionError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err ?? '');
   return /https sites|host permission|allow access/i.test(msg);
+}
+
+function isReconnectError(text: string): boolean {
+  return text === COMPANION_OTHER_ACCOUNT || /^reconnect /i.test(text);
 }
 
 /** Asks whether an earlier AI Apply run might have sent these already. */
@@ -137,6 +147,8 @@ export async function dispatchAIApply(input: {
     (skip) => skip.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT,
   );
   if (unsure.length > 0 && (await confirmNotSubmitted(unsure))) {
+    // Runs already queued show up even if queueing the confirmed ones fails.
+    if (response.queued?.length) notifyAIApplyChanged();
     // The server names these skips by application id, even for a jobIds request.
     const again = await queueAIApply({
       applicationIds: unsure.map((skip) => skip.id),
@@ -178,7 +190,7 @@ export async function dispatchAIApply(input: {
     wakeOutcome = 'email_only';
   } else if (browserQueuedCount > 0) {
     let state = bridge?.state;
-    if (bridge?.refresh && state?.installed && !state.connected) {
+    if (bridge?.refresh && state?.installed && (!state.connected || state.needsReconnect)) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       const ping = await Promise.race([
         bridge.refresh().catch(() => null),
@@ -197,11 +209,15 @@ export async function dispatchAIApply(input: {
             typeof ping.aiApplyPermission === 'boolean'
               ? ping.aiApplyPermission
               : state.aiApplyPermission,
+          needsReconnect:
+            typeof ping.needsReconnect === 'boolean' ? ping.needsReconnect : state.needsReconnect,
         };
       }
     }
     if (!state?.installed) {
       wakeOutcome = 'not_installed';
+    } else if (state.needsReconnect || state.accountMismatch) {
+      wakeOutcome = 'needs_reconnect';
     } else if (!state.connected) {
       wakeOutcome = 'needs_pair';
     } else if (state.aiApplyPermission === false) {
@@ -213,14 +229,14 @@ export async function dispatchAIApply(input: {
         if (state.aiApplyEnabled === false && bridge.setAiApplyRunner) {
           await bridge.setAiApplyRunner(true);
         }
-        await bridge.runAiApplyNow();
+        await startCompanionRunner(bridge);
         wakeOutcome = 'woken';
       } catch (err) {
         if (isPermissionError(err)) {
           wakeOutcome = 'needs_permission';
         } else {
-          wakeOutcome = 'wake_failed';
           wakeError = err instanceof Error ? err.message : 'Could not wake Chrome runner';
+          wakeOutcome = isReconnectError(wakeError) ? 'needs_reconnect' : 'wake_failed';
         }
       }
     }
@@ -280,6 +296,11 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
         text: `${prefix} (${unit}) — click Pair Chrome in the top bar to start applying.`,
         tone: 'info',
       };
+    case 'needs_reconnect':
+      return {
+        text: `${prefix} (${unit}). Reconnect Job Companion to start applying.`,
+        tone: 'info',
+      };
     case 'needs_scope':
       return {
         text: `${prefix} (${unit}) — allow AI Apply on this Chrome to start applying.`,
@@ -300,6 +321,33 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
     default:
       return { text: `${prefix} (${unit}).`, tone: 'good' };
   }
+}
+
+/** What this Chrome still needs before jobs just queued for it can start; empty when nothing. */
+export function runnerStartHint(
+  state: Pick<
+    CompanionBridgeState,
+    | 'installed'
+    | 'connected'
+    | 'pairingPending'
+    | 'accountMismatch'
+    | 'needsReconnect'
+    | 'aiApplyPermission'
+    | 'aiApplyPauseReason'
+  >,
+  count: number,
+): string {
+  if (!count) return '';
+  const them = count === 1 ? 'it' : 'them';
+  if (!state.installed) return `Add Job Companion to this Chrome to start ${them}`;
+  const issue = companionConnectionIssue(state);
+  if (issue?.kind === 'pending') return `Confirm in the Job Companion window to start ${them}`;
+  if (issue) return `Reconnect Job Companion to start ${them}`;
+  if (!state.connected) return `Connect Job Companion to start ${them}`;
+  if (state.aiApplyPauseReason === 'scope') return `Allow AI Apply in this Chrome to start ${them}`;
+  if (state.aiApplyPermission === false)
+    return `Allow Job Companion to open employer sites to start ${them}`;
+  return '';
 }
 
 type WakeBridge = {
@@ -329,11 +377,12 @@ export function companionWakeAction(
       run: () => void bridge.openSidePanel().catch(() => undefined),
     };
   }
-  if (outcome === 'needs_pair') {
+  if (outcome === 'needs_pair' || outcome === 'needs_reconnect') {
+    const done = outcome === 'needs_pair' ? 'Paired Chrome' : 'Reconnected Job Companion';
     // After pairing, a refused start leaves the next click only the start.
     let paired = false;
     const action: WakeAction = {
-      label: 'Pair Chrome',
+      label: outcome === 'needs_pair' ? 'Pair Chrome' : 'Reconnect',
       run: () =>
         void (async () => {
           if (!paired) {
@@ -347,11 +396,11 @@ export function companionWakeAction(
             paired = true;
           }
           try {
-            await bridge.runAiApplyNow();
-            report('Paired Chrome and started AI Apply.', true);
+            await startCompanionRunner(bridge);
+            report(`${done} and started AI Apply.`, true);
           } catch (err) {
             report(
-              `Paired Chrome. ${err instanceof Error ? err.message : 'Start AI Apply from the Companion.'}`,
+              `${done}. ${err instanceof Error ? err.message : 'Start AI Apply from the Companion.'}`,
               false,
               action,
             );
@@ -367,7 +416,7 @@ export function companionWakeAction(
         void (async () => {
           try {
             await bridge.setAiApplyRunner(true);
-            await bridge.runAiApplyNow();
+            await startCompanionRunner(bridge);
             report('Started AI Apply in this Chrome.', true);
           } catch (err) {
             report(err instanceof Error ? err.message : 'Could not start AI Apply.', false, action);

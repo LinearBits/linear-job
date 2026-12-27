@@ -11,6 +11,7 @@ import {
   SlidersHorizontalIcon,
   XCircleIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { CREDIT_PLANS_HREF } from '@jobs/shell/hub/shared/creditsRefill';
@@ -19,6 +20,10 @@ import {
   AllowAiApplyButtonOwnBridge,
   aiApplyNeedsScope,
 } from '@jobs/shell/hub/shared/AllowAiApplyButton';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { APPLY_BTN_SOFT, APPLY_INPUT } from '../applyUi';
 import type { AIApplyOverview, AIApplySettingsPatch } from './aiApplyApi';
 import { YOU_PICK_THE_JOBS } from './AIApplyEngineBar';
@@ -78,6 +83,7 @@ export function AIApplyControlRail({
   onOpenSetup,
   className,
 }: AIApplyControlRailProps) {
+  const { push: toast } = useToast();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const [allowNote, setAllowNote] = useState<string | null>(null);
@@ -93,7 +99,9 @@ export function AIApplyControlRail({
   const balance = credits.balance;
   const unlimited = balance != null && balance >= UNLIMITED_CREDITS;
 
-  const readyBridge = bridgeState.installed && bridgeState.connected;
+  const readyBridge = bridgeState.installed && companionReady(bridgeState);
+  const issue = readyBridge ? null : companionConnectionIssue(bridgeState);
+  const issueTitle = issue?.title;
   const needsScope = readyBridge && aiApplyNeedsScope(bridgeState);
   const browserRunnerOn = readyBridge && !needsScope && bridgeState.aiApplyEnabled === true;
 
@@ -106,6 +114,7 @@ export function AIApplyControlRail({
       if (needsScope) {
         return { ...item, status: 'warn', detail: 'Needs your OK in this Chrome' };
       }
+      if (issueTitle) return { ...item, status: 'warn', detail: issueTitle };
       if (readyBridge && browserRunnerOn) {
         return { ...item, status: 'ok', detail: 'Connected & runner on' };
       }
@@ -114,7 +123,7 @@ export function AIApplyControlRail({
       }
       return item;
     });
-  }, [overview.readiness?.items, needsScope, readyBridge, browserRunnerOn]);
+  }, [overview.readiness?.items, issueTitle, needsScope, readyBridge, browserRunnerOn]);
 
   const blockersCount = readinessItems.filter((i) => i.status === 'blocker').length;
   const okCount = readinessItems.filter((i) => i.status === 'ok').length;
@@ -175,7 +184,7 @@ export function AIApplyControlRail({
                 'size-3.5 shrink-0',
                 browserRunnerOn
                   ? 'text-good'
-                  : readyBridge || runner.connected
+                  : readyBridge || (runner.connected && !issue)
                     ? 'text-ink3'
                     : 'text-warn',
               )}
@@ -186,9 +195,13 @@ export function AIApplyControlRail({
                 ? 'Chrome needs OK'
                 : readyBridge
                   ? `Chrome v${bridgeState.version ?? '·'}`
-                  : runner.connected
-                    ? 'Linked in another browser'
-                    : 'No extension'}
+                  : issue
+                    ? issue.kind === 'pending'
+                      ? 'Confirm in Companion'
+                      : 'Needs reconnecting'
+                    : runner.connected
+                      ? 'Linked in another browser'
+                      : 'No extension'}
             </span>
           </span>
           {needsScope ? (
@@ -211,7 +224,7 @@ export function AIApplyControlRail({
               to={APPLY_CARDS.extension.to}
               className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[12px]')}
             >
-              {runner.connected ? 'Set up here' : 'Connect'}
+              {issue ? issue.action : runner.connected ? 'Set up here' : 'Connect'}
             </Link>
           )}
         </div>
@@ -361,7 +374,10 @@ export function AIApplyControlRail({
             type="button"
             onClick={() => {
               void copyToClipboard(identity.email).then((ok) => {
-                if (!ok) return;
+                if (!ok) {
+                  toast(`Copy did not work. Your apply email: ${identity.email}`, 'bad');
+                  return;
+                }
                 setCopiedEmail(true);
                 if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
                 copyTimerRef.current = window.setTimeout(() => {

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -113,5 +114,12 @@ func TestClampChars(t *testing.T) {
 	}
 	if got := clampChars("x", 0); got != "" {
 		t.Fatalf("clampChars zero = %q, want empty", got)
+	}
+}
+
+func TestATSScoreSaysWhenTheBodyIsTooLarge(t *testing.T) {
+	rec := serveATSScore(t, `{"mapping":{},"jobDescription":"`+strings.Repeat("x", maxATSScoreBody)+`"}`)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
 }

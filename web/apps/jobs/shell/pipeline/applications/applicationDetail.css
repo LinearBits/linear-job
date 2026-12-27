@@ -88,7 +88,7 @@
   border-radius: 0.25rem;
   background: var(--jobs-muted-fill);
   color: var(--text-2);
-  font-size: 0.625rem;
+  font-size: max(12px, 0.75rem);
   font-variant-numeric: tabular-nums;
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2Icon, MailWarningIcon, RefreshCwIcon } from 'lucide-react';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
@@ -16,6 +16,7 @@ export const AI_APPLY_EMAIL_REVIEW_LIVE_LIMIT = 200;
 
 export function AIApplyEmailReviews({
   reviews,
+  selectedId = null,
   hasMore,
   error,
   moreError,
@@ -27,6 +28,8 @@ export function AIApplyEmailReviews({
   onResolve,
 }: {
   reviews: EmailApplyReview[];
+  /** The email picked in the queue beside this list; it opens and scrolls into view. */
+  selectedId?: string | null;
   hasMore: boolean;
   error: string;
   moreError: string;
@@ -46,6 +49,24 @@ export function AIApplyEmailReviews({
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState('');
   useUnsavedGuard(note.trim() !== '');
+  useEffect(() => {
+    if (!selectedId) return;
+    const index = reviews.findIndex((review) => review.id === selectedId);
+    if (index < 0) return;
+    setVisibleCount((count) => Math.max(count, index + 1));
+    setReviewingId(selectedId);
+    setChecked(false);
+    setNote('');
+    const frame = window.requestAnimationFrame(() =>
+      document
+        .getElementById(`email-review-${selectedId}`)
+        ?.closest('li')
+        ?.scrollIntoView?.({ block: 'nearest' }),
+    );
+    return () => window.cancelAnimationFrame(frame);
+    // Only a new pick opens an email; a refreshed list keeps the one being reviewed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
   if (reviews.length === 0 && !error && !hasMore) return null;
 
   const showReview = (id: string) => {

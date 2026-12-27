@@ -956,9 +956,11 @@ tentative applications as active.
 adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
 (`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
 or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
-`?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting
-it opens a drawer that cannot load the details, because the catalog endpoint behind it was
-[removed](#retired-catalog-ingest).
+`?job=<id>` opens the pipeline record when Job Companion captured that posting. For an employer's
+published role it opens the job dialog, which is also the page behind **Copy link** in Hiring. The
+dialog reads `GET /api/jobs/postings/{id}`. That route answers signed-out visitors too. It serves
+shared postings and the caller's own captures, and answers 404 for a hidden or closed posting and
+for another member's capture.
 
 - **The directory** is a static list of employers, bundled with the app as
   `web/apps/jobs/lib/radar/companies-radar.json` and with the server as
@@ -1864,10 +1866,10 @@ pass. What remains matters when you change this code:
   `web/apps/jobs/shell/market/pulse/`, and parts of the old company directory are in
   `web/apps/jobs/shell/companies/`, but no route leads to them. The same folders also hold files
   in use, such as the Find jobs page and the offer comparison.
-- **Calls to removed endpoints.** Some mounted screens still request catalog routes the API no
-  longer has, such as `/api/jobs/jobs/{id}`, `/api/jobs/match` and `/api/jobs/launchpad`. They get a
-  404 and fall back to an empty or error state. The résumé batch tailor queue is one of them, because it loads each
-  posting by its catalog ID.
+- **Calls to removed endpoints.** The unreachable screens still contain calls to catalog routes the
+  API no longer has, such as `/api/jobs/match`, `/api/jobs/bookmarks` and `/api/jobs/review`. No
+  mounted screen makes them. To read one posting, use `GET /api/jobs/postings/{id}`; the job dialog,
+  the résumé Tailor panel and the batch tailor queue do.
 
 Do not add a new caller to these routes, tables or components. Score a posting with
 `POST /api/jobs/ats-score` or read the saved description on the application instead.

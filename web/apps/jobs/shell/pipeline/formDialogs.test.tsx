@@ -9,7 +9,6 @@ import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { NewKitDialog } from '@jobs/shell/apply/kits/NewKitDialog';
 import { TemplateComposerDialog } from '@jobs/shell/apply/templates/TemplateComposerDialog';
 import { AddJobDialog } from '@jobs/shell/find-jobs/AddJobDialog';
-import { ReportPostingDialog } from '@jobs/shell/hub/job-search/detail/ReportPostingDialog';
 import { LogActivityModal } from '@jobs/shell/hub/workSearch/LogActivityModal';
 import { RolesDialog } from '@jobs/shell/roles/RolesDialog';
 import { AcceptOfferDialog } from './applications/AcceptOfferDialog';
@@ -79,12 +78,6 @@ const FORMS: [string, (onClose: () => void) => ReactElement, Field[], string][] 
     ),
     ['Job link'],
     'This application has not been added.',
-  ],
-  [
-    'Report posting',
-    (onClose) => <ReportPostingDialog jobId="j1" company="Acme" onClose={onClose} />,
-    ['Details (optional)'],
-    'Your report has not been sent.',
   ],
   [
     'Role searches',

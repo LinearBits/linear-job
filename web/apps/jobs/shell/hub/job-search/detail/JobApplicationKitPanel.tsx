@@ -1,4 +1,5 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
+import { Link } from 'react-router-dom';
 import {
   BookmarkPlusIcon,
   BotIcon,
@@ -9,6 +10,7 @@ import {
   PackageCheckIcon,
   XCircleIcon,
 } from 'lucide-react';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { Application, JobDetail } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeRecommendation } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { recommendResumes } from '@jobs/shell/apply/ai-apply/aiApplyApi';
@@ -146,6 +148,27 @@ export function JobApplicationKitPanel({
   const emailAvailable = Boolean(
     job.applyEmail || job.applyUrl?.toLowerCase().startsWith('mailto:'),
   );
+  if (firstPartyJob && application.status !== 'saved') {
+    return (
+      <div className="jobs-card mb-4 flex items-start gap-2.5 p-4">
+        <CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">
+            {application.status === 'applied'
+              ? 'Application submitted'
+              : 'You already applied for this role'}
+          </p>
+          <p className="text-[length:var(--fs-xs)] leading-5 text-ink3">
+            Messages from {job.companyName} arrive in your{' '}
+            <Link to={JOBS_PATHS.inbox} className="font-medium text-accent hover:underline">
+              Jobs inbox
+            </Link>
+            .
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="jobs-card mb-4 p-4">
       <div className="mb-3 flex items-start gap-2.5">
@@ -153,9 +176,7 @@ export function JobApplicationKitPanel({
         <div className="min-w-0">
           <p className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">
             {firstPartyJob
-              ? application.status === 'applied'
-                ? 'Application submitted'
-                : 'Review and submit your application'
+              ? 'Review and submit your application'
               : kitReadiness && kitReadiness.ready < kitReadiness.total
                 ? `Application kit · ${kitReadiness.ready} of ${kitReadiness.total} ready`
                 : application.kitReady
@@ -285,7 +306,6 @@ export function JobApplicationKitPanel({
             disabled={
               !canApply ||
               applying ||
-              application.status !== 'saved' ||
               !hasFirstPartyResume ||
               !requiredScreeningComplete ||
               !firstPartyConsent
@@ -307,7 +327,7 @@ export function JobApplicationKitPanel({
                 aria-hidden
               />
             )}
-            {application.status === 'applied' ? 'Applied' : 'Submit application'}
+            Submit application
           </button>
         ) : (
           <>

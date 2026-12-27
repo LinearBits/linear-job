@@ -43,7 +43,12 @@ vi.mock('./detail/emailApply', async (importOriginal) => ({
 }));
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
-const noteAccount = vi.hoisted(() => ({ userId: 'note-owner', plan: 'pro' }));
+const noteAccount = vi.hoisted(() => ({ userId: 'note-owner', plan: 'pro', signedOut: false }));
+const mockOpenAuthDialog = vi.hoisted(() => vi.fn());
+vi.mock('@/platform/session/authDialogStore', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/session/authDialogStore')>()),
+  openAuthDialog: mockOpenAuthDialog,
+}));
 const mockCanFeature = vi.hoisted(() =>
   vi.fn((feature: string) => feature !== 'auto_apply' || noteAccount.plan === 'pro'),
 );
@@ -52,9 +57,11 @@ vi.mock('@/platform/session/authContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/platform/session/authContext')>()),
   useAuth: () => ({ impersonating: false, userId: noteAccount.userId }),
   useAuthOptional: () => ({
+    configured: true,
+    loading: false,
     impersonating: false,
     userId: noteAccount.userId,
-    isAnonymous: false,
+    isAnonymous: noteAccount.signedOut,
     profile: { id: noteAccount.userId, plan: noteAccount.plan },
   }),
 }));
@@ -76,24 +83,6 @@ vi.mock('@jobs/shell/resumes/data/resumesApi', async (importOriginal) => {
     customizeResume: (...args: unknown[]) => mockCustomizeResume(...args),
   };
 });
-
-vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@jobs/shell/jobs/data/featuresApi')>()),
-  listJobSourceSightings: vi.fn().mockResolvedValue([]),
-  getJobSignals: vi.fn().mockResolvedValue(null),
-  getJobSponsorship: vi.fn().mockResolvedValue(null),
-  listSimilarJobs: vi.fn().mockResolvedValue([]),
-  getCompBenchmark: vi.fn().mockResolvedValue(null),
-  runJobSkillGap: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-  listJobMutes: vi.fn().mockResolvedValue([]),
-  upsertJobMute: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-  listCompanyWatches: vi.fn().mockResolvedValue([]),
-  upsertCompanyWatch: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-  deleteCompanyWatch: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-  listJobBookmarksPage: vi.fn().mockResolvedValue([]),
-  upsertJobBookmark: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-  deleteJobBookmark: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
-}));
 
 import { JobDetailDrawer } from './JobDetailDrawer';
 import { notifyCreditsChanged } from '../shared/creditsSignal';
@@ -779,6 +768,81 @@ describe('JobDetailDrawer kit builder picker', () => {
       }),
     );
     expect(await screen.findByText(/Application submitted directly to Acme/)).toBeTruthy();
+  });
+
+  it('asks a signed-out visitor to sign in to apply to a shared role', async () => {
+    noteAccount.signedOut = true;
+    try {
+      const internalJob: JobSummary = {
+        ...job('j1', 'Backend Engineer'),
+        applyUrl: '',
+        applicationChannel: 'internal',
+      };
+      mockFetchJob.mockResolvedValueOnce({
+        ok: true,
+        job: { ...internalJob, description: 'Build.', contentHash: 'hash', events: [] },
+      });
+      render(
+        <JobDetailDrawer
+          jobId="j1"
+          summary={internalJob}
+          match={null}
+          application={null}
+          activeResumeId={null}
+          canWrite={false}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onMove={vi.fn()}
+          onLinkVariant={vi.fn()}
+          onPrepareInterview={vi.fn()}
+          onOpenResumes={vi.fn()}
+        />,
+      );
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign in to apply' }));
+      expect(mockOpenAuthDialog).toHaveBeenCalledWith({ source: 'jobs-role-link' });
+      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Tailor' })).toBeNull();
+    } finally {
+      noteAccount.signedOut = false;
+    }
+  });
+
+  it('starts an application to a shared role, and shows it as sent once applied', async () => {
+    const internalJob: JobSummary = {
+      ...job('j1', 'Backend Engineer'),
+      applyUrl: '',
+      applicationChannel: 'internal',
+    };
+    mockFetchJob.mockResolvedValue({
+      ok: true,
+      job: { ...internalJob, description: 'Build.', contentHash: 'hash', events: [] },
+    });
+    const onSave = vi.fn().mockResolvedValue(null);
+    const drawer = (app: Application | null) => (
+      <MemoryRouter>
+        <JobDetailDrawer
+          jobId="j1"
+          summary={internalJob}
+          match={null}
+          application={app}
+          activeResumeId="resume-1"
+          canWrite={true}
+          onClose={vi.fn()}
+          onSave={onSave}
+          onMove={vi.fn()}
+          onLinkVariant={vi.fn()}
+          onPrepareInterview={vi.fn()}
+          onOpenResumes={vi.fn()}
+        />
+      </MemoryRouter>
+    );
+    const { rerender } = render(drawer(null));
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith('j1'));
+    rerender(drawer(application({ status: 'interviewing' })));
+    expect(await screen.findByText('You already applied for this role')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Submit application' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
   });
 
   it('keeps direct submission blocked until a résumé is selected', async () => {

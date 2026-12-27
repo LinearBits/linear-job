@@ -280,19 +280,20 @@ export function blockerGuidance(
   answer: 'retry' | 'save' | 'none' = 'retry',
 ): BlockerGuidance {
   const reason = run.reason ?? '';
+  // Only a run that waits for the person offers "I finished it".
+  const finish =
+    run.status === 'failed' ? 'mark the job as applied in your tracker' : 'choose “I finished it”';
   const file = missingFile(run);
   if (file?.downloadFailed) {
     return {
       title: 'Your résumé could not be attached',
-      actionHint:
-        'Retry, or attach it in the employer tab and submit there, then choose “I finished it”.',
+      actionHint: `Retry, or attach it in the employer tab and submit there, then ${finish}.`,
     };
   }
   if (file) {
     return {
       title: `The form needs a file for “${file.label}”`,
-      actionHint:
-        'Attach it in the employer tab and submit there, then choose “I finished it”. Retrying stops at the same place.',
+      actionHint: `Attach it in the employer tab and submit there, then ${finish}. Retrying stops at the same place.`,
     };
   }
   if (unansweredQuestion(run)) {
@@ -301,7 +302,7 @@ export function blockerGuidance(
       actionHint:
         answer === 'retry'
           ? 'Answer it below and retry, or finish in the employer tab.'
-          : `Answer it in the employer tab and submit there, then choose “I finished it”.${answer === 'save' ? ' You can also save your answer below for later forms.' : ''}`,
+          : `Answer it in the employer tab and submit there, then ${finish}.${answer === 'save' ? ' You can also save your answer below for later forms.' : ''}`,
     };
   }
   if (reason.startsWith('expired after waiting ')) {
@@ -322,7 +323,7 @@ export function blockerGuidance(
     case 'rate-limited':
       return {
         title: needsUserReason(reason),
-        actionHint: 'Open the employer site and apply there, then choose “I finished it”.',
+        actionHint: `Open the employer site and apply there, then ${finish}.${run.status === 'failed' ? ' Or try again later.' : ''}`,
       };
     case 'review-before-submit':
       return {
@@ -333,8 +334,7 @@ export function blockerGuidance(
     case 'captcha':
       return {
         title: 'Human verification (CAPTCHA) required',
-        actionHint:
-          'Open the handed-off employer tab, solve the challenge and submit, then choose “I finished it”.',
+        actionHint: `Open the handed-off employer tab, solve the challenge and submit, then ${finish}.`,
       };
     case 'consent':
     case 'signature':

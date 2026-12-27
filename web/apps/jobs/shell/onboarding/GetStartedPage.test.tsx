@@ -171,6 +171,23 @@ describe('Get started', () => {
     expect(mocks.saveApplyPreferences).not.toHaveBeenCalled();
   });
 
+  it('saves a new place for someone with more titles than the form takes', async () => {
+    const titles = Array.from({ length: 12 }, (_, i) => `Role ${i}`);
+    mocks.getSetupStatus.mockResolvedValue(BASE);
+    mocks.getApplyPreferences.mockResolvedValue({ ...PREFS, titles });
+    renderPage();
+    await screen.findByDisplayValue(titles.join(', '));
+    fireEvent.change(screen.getByLabelText('Where (optional)'), {
+      target: { value: 'Austin, TX' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
+    await waitFor(() =>
+      expect(mocks.saveApplyPreferences).toHaveBeenCalledWith(
+        expect.objectContaining({ titles, locations: ['Austin, TX'] }),
+      ),
+    );
+  });
+
   it('keeps new titles and all location details when saved preferences arrive late', async () => {
     const locationPrefs = [
       { name: 'Chicago', modes: ['hybrid'], lat: 41.878, lng: -87.63 },

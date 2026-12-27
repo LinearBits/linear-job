@@ -509,8 +509,13 @@ describe('displayRunCompany and expired-run inspector guidance', () => {
     expect(runRootCause(makeRun({ status: 'failed', reason: 'posting-closed' })).label).toBe(
       'The job is closed',
     );
-    expect(blockerGuidance(makeRun({ status: 'failed', reason: 'blocked' })).actionHint).toMatch(
-      /apply there/,
-    );
+    for (const reason of ['blocked', 'rate-limited']) {
+      expect(blockerGuidance(makeRun({ status: 'failed', reason })).actionHint).toBe(
+        'Open the employer site and apply there, then mark the job as applied in your tracker. Or try again later.',
+      );
+      expect(blockerGuidance(makeRun({ status: 'needs_user', reason })).actionHint).toBe(
+        'Open the employer site and apply there, then choose “I finished it”.',
+      );
+    }
   });
 });

@@ -212,6 +212,8 @@ describe('trackerXlsx & trackerLeadImport', () => {
       [
         ['Engineer', 'https://acme.com/jobs/1', '2026-12-20', '$180-200k'],
         ['Engineer', 'https://acme.com/jobs/2', '', '$120,000 + 401k match'],
+        ['Engineer', 'https://acme.com/jobs/3', '', '$50/hr + 401(k)'],
+        ['Engineer', 'https://acme.com/jobs/4', '', '401 (K) match, $60-70/hr (W2)'],
       ],
     );
     const lead = (index: number) => {
@@ -222,5 +224,8 @@ describe('trackerXlsx & trackerLeadImport', () => {
     expect(lead(0)).toMatchObject({ compMin: 180_000, compMax: 200_000, compUnit: 'year' });
     expect(lead(1)).toMatchObject({ compMin: 120_000 });
     expect(lead(1)!.compMax).toBeUndefined();
+    expect(lead(2)).toMatchObject({ compMin: 50, compUnit: 'hour' });
+    expect(lead(2)!.compMax).toBeUndefined();
+    expect(lead(3)).toMatchObject({ compMin: 60, compMax: 70, compUnit: 'hour' });
   });
 });

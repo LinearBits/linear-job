@@ -147,7 +147,7 @@ export function parseImportCompensation(raw: string): {
   const text = raw.trim();
   if (!text) return {};
   // A "401k match" is a benefit, not the top of the range.
-  const primary = (text.split('(')[0] ?? text).replace(/\b401\s*k\b/gi, '');
+  const primary = text.replace(/\b401\s*(?:\(\s*k\s*\)|k\b)/gi, '').split('(')[0] ?? text;
   const amounts = [...primary.matchAll(/\$?\s*([\d,]+(?:\.\d+)?)\s*(k)?/gi)];
   // "$180-200k" writes the k once for both ends.
   const sharedK = !amounts[0]?.[2] && Boolean(amounts[1]?.[2]);

@@ -40,8 +40,10 @@ type Count struct {
 }
 
 // Board is what one read of a board found. New and Remote are nil when the
-// board does not say.
+// board does not say. Partial means some listed roles could not be read, so a
+// role missing from Openings may still be open.
 type Board struct {
+	Partial  bool
 	Total    int
 	New      *int
 	Remote   *int
@@ -79,7 +81,11 @@ func summarize(found []listing, now time.Time) Board {
 	fresh, remote, dated := 0, 0, 0
 	for _, item := range found {
 		opening, ok := cleanOpening(item.Opening)
-		if !ok || seen[opening.URL] {
+		if !ok {
+			board.Partial = true
+			continue
+		}
+		if seen[opening.URL] {
 			continue
 		}
 		seen[opening.URL] = true

@@ -97,7 +97,7 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
       setError('Add at least one job title.');
       return;
     }
-    if (list.length > MAX_TITLES) {
+    if (edited.current.titles && list.length > MAX_TITLES) {
       setError(`Add up to ${MAX_TITLES} job titles. You have ${list.length}.`);
       return;
     }
@@ -130,7 +130,7 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
       }
       await saveApplyPreferences({
         ...prefs,
-        titles: list,
+        titles: edited.current.titles ? list : prefs.titles,
         locations: locationPrefs.map((entry) => entry.name),
         locationPrefs,
         remotePref,

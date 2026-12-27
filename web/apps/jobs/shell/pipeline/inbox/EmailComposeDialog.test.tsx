@@ -348,6 +348,20 @@ describe('EmailComposeDialog', () => {
     expect(message.value).toMatch(/Ahmed Amer\n\+1 555 010 0199$/);
   }, 40_000);
 
+  it('does not take a double-click or a held key as a yes to the warning', () => {
+    renderDialog();
+    fill('dana@umbrella.test', 'Hello', 'Hi [[first name]].');
+    const send = screen.getByRole('button', { name: /Send message/ });
+    fireEvent.click(send, { detail: 1 });
+    fireEvent.click(send, { detail: 2 });
+    const held = { key: 'Enter', repeat: true };
+    fireEvent.keyDown(screen.getByLabelText('Message'), { ...held, metaKey: true });
+    // The browser submits the form unless this is prevented.
+    expect(fireEvent.keyDown(screen.getByLabelText('Subject'), held)).toBe(false);
+    expect(outboxSnapshot(runtime)).toEqual([]);
+    expect(screen.getByRole('alert').textContent).toContain('[[first name]]');
+  });
+
   it('holds the first send for a gap in the subject too', () => {
     renderDialog();
     fill('dana@umbrella.test', 'About [[role]]', 'Hi Dana.');

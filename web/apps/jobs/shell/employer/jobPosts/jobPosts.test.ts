@@ -132,6 +132,14 @@ describe('putting a template in a post', () => {
     });
   });
 
+  it('fills the rest with the work style picked in the form', () => {
+    const filled = fill(byId('data-engineer'), { work_mode: 'hybrid' });
+    expect(mergeJobPost(written, filled, 'empty', ['workMode'])).toMatchObject({
+      title: 'Payments Engineer',
+      workMode: 'hybrid',
+    });
+  });
+
   it('keeps only the chosen fields of a saved post', () => {
     expect(jobPostPayload(written, ['title', 'workMode', 'salaryMin'])).toEqual({
       title: 'Payments Engineer',

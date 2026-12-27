@@ -120,17 +120,24 @@ Best,
     kind: 'message',
     group: 'Quick replies',
     title: 'Send a document they asked for',
-    description: 'Name what is attached so it is easy to find later.',
+    description: 'Name it and share the link, because a message cannot carry a file.',
     stages: ['applied', 'interviewing', 'offer', 'accepted'],
     variables: [
       detail('document', 'What you are sending', 'my résumé', {
         options: picks('my résumé', 'my portfolio', 'my references', 'the signed form'),
       }),
+      detail('document_link', 'Link to it', 'https://example.com/sam-lee-resume.pdf', {
+        type: 'url',
+      }),
       include('ask_more', 'Ask if they need anything else'),
     ],
     body: `Hi {{contact | default: "there"}},
 
-You asked for {{document}}. It is attached.{{#if ask_more}} Is there anything else you need from me?{{/if}}
+You asked for {{document}}. Here it is: {{document_link}}
+
+{{#if ask_more}}
+Is there anything else you need from me?
+{{/if}}
 
 Best,
 {{myName}}`,

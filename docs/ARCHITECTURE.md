@@ -919,6 +919,10 @@ person's own templates, stars and recent use are kept by `useTemplateLibrary('jo
 - **A short field** gets `SuggestionChips`, `ListSuggestions` or a `SuggestionList`. A chip fills a
   field; it never saves or sends. Amounts, results and start dates have examples, never defaults.
 
+In a message, a choice or date that states a fact, such as the day of an interview, has no default
+either, so its blank shows until someone answers. `lastingAnswers` keeps only the values a variable marks
+`remember` for next time, never what one text said.
+
 | Where | What it offers | Source |
 | --- | --- | --- |
 | Hiring: a role | 28 full job posts in 12 groups, with a list of the fields each one replaces | `employer/jobPosts/` |
@@ -940,11 +944,14 @@ the 32 letters and 214 answers above, and the person's own
 
 - `useWritingLibrary` lists, stars, saves, duplicates and deletes. `useWritingDraft` joins a template,
   its form and the text. After a hand edit the form only fills gaps still in the text; anything more
-  waits behind **Write it again**, which can be undone.
+  waits behind **Write it again**, which can be undone. An answer stays with its template; only the
+  role, company and two names follow the person to the next one.
 - `fitsChannel` picks what suits a reply, an email or outreach, and `templatesForStage` what suits an
   application. `WritingInsertPanel` is loaded on first use, so reading mail does not load the texts.
 - The role, company and people come from the screen, and the writer's own facts from the applicant
   profile. A saved salary is only offered as an answer. Times to talk are offered with real dates.
+- No template says it has a file attached: the composers cannot send one, so a document goes as a
+  link.
 - Quick replies and the nudge are templates too (`quickReplies.ts`). One that needs an answer, such as
   when the person is free, asks before it writes. Send waits once while `[[detail]]`, `{{field}}` or
   `[Placeholder]` is left in a message or its subject.

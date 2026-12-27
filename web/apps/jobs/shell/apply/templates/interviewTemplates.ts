@@ -10,6 +10,7 @@ import {
   onDay,
   pastDay,
   picks,
+  untilPicked,
 } from './templateVariables';
 
 const INTERVIEW_TIME = detail('time', 'Time and time zone', '3:00 PM (GMT+2)');
@@ -90,12 +91,7 @@ Best,
     stages: ['interviewing'],
     subject: 'Re: New time for the {{role}} interview',
     variables: [
-      choice(
-        'answer',
-        'Does the new time work?',
-        { yes: 'Yes', no: 'No, offer another time' },
-        { defaultValue: 'yes' },
-      ),
+      choice('answer', 'Does the new time work?', { yes: 'Yes', no: 'No, offer another time' }),
       day('new_day', 'New date'),
       INTERVIEW_TIME,
       AVAILABILITY,
@@ -104,9 +100,11 @@ Best,
 
 Thank you for letting me know.
 
+${untilPicked('answer')}
 {{#if answer is "yes"}}
 The new time works for me. I have us down for ${onDay('new_day')} at {{time}}. Please send an updated invitation when you can.
-{{else}}
+{{/if}}
+{{#if answer is "no"}}
 I am not free then, I am sorry. I can do {{availability}}. Would one of those suit the team?
 {{/if}}
 
@@ -205,7 +203,7 @@ Best,
     stages: ['interviewing'],
     subject: 'Thank you for your time {{interview_day | date: "weekday"}}',
     variables: [
-      pastDay('interview_day', 'Interview date', { defaultValue: '@today' }),
+      pastDay('interview_day', 'Interview date'),
       detail('people', 'Who you met', 'Sara, Omar and Lin'),
       detail('first_person', 'First person', 'Sara'),
       detail('first_topic', 'What you talked about with them', 'how you test new features'),

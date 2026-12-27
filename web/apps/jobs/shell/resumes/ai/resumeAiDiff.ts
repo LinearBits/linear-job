@@ -3,6 +3,8 @@ import type { ResumeDiffChange } from '../data/resumesApi';
 
 const MARKDOWN_LINK_REGEX = /\[[^\]]+\]\([^\)]+\)/g;
 const PLACEHOLDER_REGEX = /\[[^\]]+\]/g;
+/** How papers number or mark a reference: "[1]", "[2-3]", "[4, 7]", "[J1]", "[Online]". */
+const CITATION_REGEX = /\[(?:[A-Z]{0,2}\d{1,3}(?:\s*[-–,]\s*[A-Z]{0,2}\d{1,3})*|online)\]/gi;
 
 /**
  * Extracts all bracketed placeholder strings (e.g. "[cut X% latency]") found in
@@ -49,9 +51,15 @@ export function listResumePlaceholders(mapping: ResumeMapping): string[] {
   for (const cert of mapping.certifications ?? []) {
     const name = typeof cert === 'string' ? cert : cert.name;
     scan(name);
-    if (typeof cert !== 'string') scan(cert.date);
+    if (typeof cert !== 'string') {
+      scan(cert.issuer);
+      scan(cert.date);
+    }
   }
-  for (const publication of mapping.publications ?? []) scan(publication);
+  // Only here: in a bullet, "[240]" is a number the person still has to replace.
+  for (const publication of mapping.publications ?? []) {
+    scan(publication.replace(CITATION_REGEX, ''));
+  }
 
   return matches;
 }

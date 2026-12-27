@@ -87,7 +87,16 @@ export function MenuItem({
   }
   if (href !== undefined) {
     return (
-      <a data-option href={href} download={download} onClick={() => close?.()} className={ITEM}>
+      <a
+        data-option
+        href={href}
+        download={download}
+        onClick={() => {
+          onClick?.();
+          close?.();
+        }}
+        className={ITEM}
+      >
         {body}
       </a>
     );

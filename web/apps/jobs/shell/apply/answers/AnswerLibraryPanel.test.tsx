@@ -33,6 +33,7 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', async (importOriginal) => ({
   updateAnswer,
 }));
 
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import { AnswerLibraryPanel, sortFavoritesFirst } from './AnswerLibraryPanel';
 
 /** Runs one of an answer's secondary actions from its "⋯" menu. */
@@ -45,6 +46,7 @@ import { ANSWER_CHAR_LIMIT_KEY } from './AnswerLengthMeter';
 beforeEach(() => {
   localStorage.removeItem(ANSWER_CHAR_LIMIT_KEY);
   localStorage.removeItem('linearbits:jobs:ui-prefs:v1');
+  resetTemplateLibrariesForTests();
   pageAnswers.mockReset();
   pageAnswers.mockResolvedValue({ answers: [], totals: {} });
   suggestAnswer.mockReset();
@@ -513,6 +515,27 @@ describe('AnswerLibraryPanel', () => {
     await act(async () => finish());
     expect(pageAnswers).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'Platform' }));
     expect(screen.getByText('Platform work')).toBeTruthy();
+  });
+
+  it('keeps a written answer as a template', async () => {
+    render(
+      <MemoryRouter>
+        <AnswerLibraryPanel />
+      </MemoryRouter>,
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Screening question' }), {
+      target: { value: 'Why us?' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Answer' }), {
+      target: { value: 'I like how you test.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as template' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Save/ }));
+    expect(templateLibrary('jobs', 'writing').getState().items).toMatchObject([
+      { title: 'Why us?', category: 'answer', payload: { body: 'I like how you test.' } },
+    ]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('confirms a newly added answer', async () => {

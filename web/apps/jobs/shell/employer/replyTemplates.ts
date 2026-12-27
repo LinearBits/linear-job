@@ -30,12 +30,8 @@ const TIMES: TemplateVariable = {
   placeholder: '- Tuesday 10:00 to 12:00\n- Wednesday after 14:00',
   help: 'Write one per line and name the time zone.',
 };
-const DAY: TemplateVariable = {
-  key: 'day',
-  label: 'Day',
-  type: 'date',
-  defaultValue: '@today+3b',
-};
+/** No default: a wrong interview day looks right, and the candidate acts on it. */
+const DAY: TemplateVariable = { key: 'day', label: 'Day', type: 'date' };
 const TIME: TemplateVariable = { key: 'time', label: 'Start time', type: 'time' };
 const ZONE: TemplateVariable = {
   key: 'timezone',
@@ -216,7 +212,7 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
     'Move an interview',
     'Either side needs another time',
     message(
-      '{{#if who is "us"}}I am sorry, but we need to move your {{role}} interview from {{day | date: "long"}}. This is on us and has nothing to do with your application.{{else}}No problem, we can move your {{role}} interview from {{day | date: "long"}}. Thank you for telling us.{{/if}}',
+      '{{#unless who}}{{who}}{{/unless}}{{#if who is "us"}}I am sorry, but we need to move your {{role}} interview from {{day | date: "long"}}. This is on us and has nothing to do with your application.{{/if}}{{#if who is "candidate"}}No problem, we can move your {{role}} interview from {{day | date: "long"}}. Thank you for telling us.{{/if}}',
       'These times work for us:\n{{times}}',
       'Pick one, or send me two or three that suit you better. The plan for the interview stays the same.',
     ),
@@ -225,13 +221,12 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
         key: 'who',
         label: 'Who asked to move it',
         type: 'choice',
-        defaultValue: 'us',
         options: [
           { value: 'us', label: 'We did' },
           { value: 'candidate', label: 'The candidate' },
         ],
       },
-      { ...DAY, label: 'The day it was planned', defaultValue: '@tomorrow' },
+      { ...DAY, label: 'The day it was planned' },
       TIMES,
     ],
   ),
@@ -245,7 +240,14 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
       'If you would still like to talk, reply by {{answer_by | date: "long"}} with two or three times that suit you. If you have decided to stop here, that is fine too. A one-line reply helps us close the loop.',
     ),
     [
-      { ...DAY, label: 'Interview day', defaultValue: '@today' },
+      {
+        ...DAY,
+        label: 'Interview day',
+        options: [
+          { value: '@today', label: 'Today' },
+          { value: '@today-1d', label: 'Yesterday' },
+        ],
+      },
       { key: 'answer_by', label: 'Reply by', type: 'date', defaultValue: '@today+3b' },
     ],
   ),
@@ -302,7 +304,6 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
         key: 'when',
         label: 'When you met',
         type: 'choice',
-        defaultValue: 'today',
         options: [{ value: 'today' }, { value: 'yesterday' }, { value: 'this week' }],
       },
       {
@@ -394,7 +395,7 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
     'The role is paused or closed',
     'The job went away, not the candidate',
     message(
-      '{{#if state is "paused"}}We have paused hiring for the {{role}} role. We do not have a date for starting again, and I do not want to keep you waiting on a maybe.{{else}}We have closed the {{role}} role without hiring.{{/if}} This is about our plans, not about your application.',
+      '{{#unless state}}{{state}}{{/unless}}{{#if state is "paused"}}We have paused hiring for the {{role}} role. We do not have a date for starting again, and I do not want to keep you waiting on a maybe.{{/if}}{{#if state is "closed"}}We have closed the {{role}} role without hiring.{{/if}} This is about our plans, not about your application.',
       'Please do not hold other plans for us. Thank you for your time, and I am sorry it ends this way.',
     ),
     [
@@ -402,7 +403,6 @@ export const REPLY_TEMPLATES: readonly TextTemplate[] = [
         key: 'state',
         label: 'What happened',
         type: 'choice',
-        defaultValue: 'closed',
         options: [
           { value: 'closed', label: 'Closed' },
           { value: 'paused', label: 'Paused' },

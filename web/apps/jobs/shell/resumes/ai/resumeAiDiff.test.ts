@@ -57,6 +57,32 @@ describe('resumeAiDiff', () => {
     expect(listResumePlaceholders(withPlaceholders)).toEqual(['[X]', '[cut X% latency]']);
   });
 
+  it('finds an issuer left blank and does not mistake a citation for one', () => {
+    const mapping: ResumeMapping = {
+      ...baseMapping,
+      certifications: [{ name: 'CKA', issuer: '[Issuer]', date: '2026' }],
+      publications: [
+        '[1] A. Hassan, "Fast joins," VLDB, 2025. [Online]. See also [2-4], [6, 9] and [J1].',
+        '[Your Name]. "[Paper title]." [Journal], [Year].',
+      ],
+    };
+    expect(listResumePlaceholders(mapping)).toEqual([
+      '[Issuer]',
+      '[Your Name]',
+      '[Paper title]',
+      '[Journal]',
+      '[Year]',
+    ]);
+    // In a bullet the same brackets hold a number the person has to replace.
+    const bullets = [{ text: 'Cut costs for [2] teams.', tags: [] }];
+    expect(
+      listResumePlaceholders({
+        ...baseMapping,
+        experience: [{ ...baseMapping.experience[0]!, bullets }],
+      }),
+    ).toEqual(['[2]']);
+  });
+
   it('applies all changes when all ids are accepted', () => {
     const updated: ResumeMapping = {
       ...baseMapping,

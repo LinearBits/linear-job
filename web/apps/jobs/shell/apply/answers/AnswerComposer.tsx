@@ -415,6 +415,7 @@ export function AnswerComposer({
           )}
         </>
       ) : null}
+      {own.dialog}
     </div>
   );
 }

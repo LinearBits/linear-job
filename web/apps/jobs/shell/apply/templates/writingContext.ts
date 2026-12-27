@@ -36,7 +36,8 @@ export const EMPTY_PROFILE: WriterProfile = {
   salary: '',
 };
 
-const filled = (values: Record<string, string | undefined>): Record<string, string> =>
+/** Only the values that say something. */
+export const filledValues = (values: TemplateValues): Record<string, string> =>
   Object.fromEntries(
     Object.entries(values)
       .map(([key, value]) => [key, value?.trim() ?? ''] as const)
@@ -44,11 +45,11 @@ const filled = (values: Record<string, string | undefined>): Record<string, stri
   );
 
 export function contextValues({ role, company, contact, myName }: TemplateContext): TemplateValues {
-  return filled({ role, company, contact, myName });
+  return filledValues({ role, company, contact, myName });
 }
 
 export function profileValues(profile: WriterProfile): TemplateValues {
-  return filled({
+  return filledValues({
     myName: profile.name,
     my_email: profile.email,
     my_phone: profile.phone,

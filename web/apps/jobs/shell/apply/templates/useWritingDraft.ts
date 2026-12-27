@@ -1,17 +1,20 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
   parseTemplate,
+  plainTemplateValues,
+  renderTemplateSegments,
+  resolveTemplateValues,
+  templateVariables,
   type ResolvedTemplateValue,
   type TemplateNode,
   type TemplateSegment,
   type TemplateValues,
   type TemplateVariable,
 } from '@linearbits/shared/templates';
-import { useTemplateDraft } from '@linearbits/shared/templates/ui';
 import { letterPlaceholderFields } from '../cover-letters/letterPlaceholders';
 import type { JobTemplate, WritingPayload } from './jobTemplates';
 import { withReadyAnswers } from './readyAnswers';
-import { withOriginNotes } from './writingContext';
+import { filledValues, withOriginNotes } from './writingContext';
 
 /** Text the person changed by hand, with the values the form held at that moment. */
 interface HandEdit {
@@ -90,6 +93,39 @@ const join = (segments: readonly TemplateSegment[]) =>
 const changed = (a: TemplateValues, b: TemplateValues, key: string) =>
   (a[key] ?? '') !== (b[key] ?? '');
 
+/** The same in every template, because they name one job, one person and one writer. */
+const SHARED_KEYS: ReadonlySet<string> = new Set(['role', 'company', 'contact', 'myName']);
+const SHARED = 'shared';
+
+/**
+ * What was typed. An answer stays with its template: two templates may both ask
+ * for a `reason`, and the reason for one message is a false claim in another.
+ */
+function useTypedValues(id: string) {
+  const [typedIn, setTypedIn] = useState<Readonly<Record<string, TemplateValues>>>({});
+  const setValue = useCallback(
+    (key: string, value: string) => {
+      const place = SHARED_KEYS.has(key) ? SHARED : id;
+      setTypedIn((prev) => ({ ...prev, [place]: { ...prev[place], [key]: value } }));
+    },
+    [id],
+  );
+  const resetValue = useCallback(
+    (key: string) => {
+      const place = SHARED_KEYS.has(key) ? SHARED : id;
+      setTypedIn((prev) => ({
+        ...prev,
+        [place]: Object.fromEntries(
+          Object.entries(prev[place] ?? {}).filter(([item]) => item !== key),
+        ),
+      }));
+    },
+    [id],
+  );
+  const typed = useMemo(() => ({ ...typedIn[id], ...typedIn[SHARED] }), [id, typedIn]);
+  return { typed, setValue, resetValue };
+}
+
 export interface WritingDraftOptions {
   /** From the screen: the role, company and person this is about. */
   readonly context: TemplateValues;
@@ -123,19 +159,25 @@ export function useWritingDraft(
         : payload,
     [handEdit, payload, tags],
   );
-  const variables = useMemo(() => withReadyAnswers(described, { salary }), [described, salary]);
-  const known = useMemo(() => ({ ...profile, ...context }), [context, profile]);
-  const filling = useMemo(
-    () => ({ id, payload: handEdit ? { fresh: payload, source } : payload, variables }),
-    [handEdit, id, payload, source, variables],
+  const { typed, setValue, resetValue } = useTypedValues(id);
+  const variables = useMemo(
+    () =>
+      templateVariables({
+        payload: handEdit ? { fresh: payload, source } : payload,
+        variables: withReadyAnswers(described, { salary }),
+      }),
+    [described, handEdit, payload, salary, source],
   );
-  const draft = useTemplateDraft<unknown>(filling, { context: known, remembered });
+  // A blank from the screen must not hide what the profile knows.
+  const known = useMemo(() => ({ ...profile, ...filledValues(context) }), [context, profile]);
+  const { resolved, values } = useMemo(() => {
+    const found = resolveTemplateValues({ variables, typed, context: known, remembered });
+    return { resolved: found, values: plainTemplateValues(found) };
+  }, [known, remembered, typed, variables]);
 
   const view = useMemo(() => {
-    const segments = {
-      subject: draft.segments(source.subject),
-      body: draft.segments(source.body),
-    };
+    const segmentsOf = (part: string) => renderTemplateSegments(part, values, { variables });
+    const segments = { subject: segmentsOf(source.subject), body: segmentsOf(source.body) };
     const sourceKeys = new Set(
       handEdit
         ? PARTS.flatMap((part) => parseTemplate(source[part]).nodes).flatMap((node) =>
@@ -144,7 +186,7 @@ export function useWritingDraft(
         : [],
     );
     const moved = handEdit
-      ? draft.variables.filter((item) => changed(handEdit.values, draft.values, item.key))
+      ? variables.filter((item) => changed(handEdit.values, values, item.key))
       : [];
     // Exactly what was typed until a value changes, so the cursor never jumps.
     const text: WritingPayload =
@@ -156,10 +198,10 @@ export function useWritingDraft(
       [
         ...segments.subject,
         ...segments.body,
-        ...(handEdit ? [...draft.segments(payload.subject), ...draft.segments(payload.body)] : []),
+        ...(handEdit ? [...segmentsOf(payload.subject), ...segmentsOf(payload.body)] : []),
       ].flatMap((segment) => (segment.key ? [segment.key] : [])),
     );
-    const shown = draft.variables.filter(
+    const shown = variables.filter(
       (item) =>
         item.optional || item.type === 'choice' || item.type === 'toggle' || used.has(item.key),
     );
@@ -178,13 +220,12 @@ export function useWritingDraft(
     return {
       segments,
       text,
-      variables: withOriginNotes(shown, draft.resolved, profile),
+      variables: withOriginNotes(shown, resolved, profile),
       gaps,
       behind: moved.some((item) => !sourceKeys.has(item.key)),
     };
-  }, [draft, handEdit, payload, profile, source]);
+  }, [handEdit, payload, profile, resolved, source, values, variables]);
 
-  const { setValue, resetValue, values } = draft;
   const { text } = view;
   const edit = useCallback(
     (patch: Partial<WritingPayload>) =>
@@ -201,12 +242,12 @@ export function useWritingDraft(
   return {
     ...view,
     source,
-    resolved: draft.resolved,
+    resolved,
     values,
     editedByHand: handEdit !== undefined,
     touched:
       handEdit !== undefined ||
-      view.variables.some((item) => draft.resolved[item.key]?.origin === 'typed'),
+      view.variables.some((item) => resolved[item.key]?.origin === 'typed'),
     setValue,
     resetValue,
     edit,

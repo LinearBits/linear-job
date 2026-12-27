@@ -1,4 +1,8 @@
-import type { TemplateDefinition } from '@linearbits/shared/templates';
+import {
+  templateVariables,
+  type TemplateDefinition,
+  type TemplateValues,
+} from '@linearbits/shared/templates';
 
 /** A template for one text box: a reply, a note, a debrief. */
 export interface TextTemplateBody {
@@ -27,4 +31,19 @@ export function gapList(gaps: readonly string[]): string {
 export function addBelow(written: string, addition: string): string {
   const above = written.trimEnd();
   return above ? `${above}\n\n${addition}` : addition;
+}
+
+/**
+ * The answers to keep for next time: only the writer's own lasting facts, such
+ * as a name or a time zone. Who a text was for, and what it said, is not kept.
+ */
+export function lastingAnswers(
+  template: Pick<TemplateDefinition, 'payload' | 'variables'>,
+  answers: TemplateValues,
+): TemplateValues {
+  return Object.fromEntries(
+    templateVariables(template)
+      .filter((variable) => variable.remember)
+      .map((variable) => [variable.key, answers[variable.key]]),
+  );
 }

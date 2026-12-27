@@ -12,6 +12,7 @@ import {
 import type { TemplateValues } from '@linearbits/shared/templates';
 import { useTemplateGalleryActions, type TemplateLibraryView } from '@/lib/templates';
 import type { EmployerJobInput } from '@jobs/platform/api/employerApi';
+import { lastingAnswers } from '@jobs/shell/hub/templates/textTemplates';
 import { WORK_MODE_LABELS } from '../employerJobsHelpers';
 import {
   editedJobPost,
@@ -103,8 +104,9 @@ function Fill({
   const filled = fillJobPost(template.payload, draft.values, draft.variables);
   const written = writtenFields(editor).length > 0;
   const replaces = replacedFields(editor, filled);
+  const picked = draft.resolved['work_mode']?.origin === 'typed' ? (['workMode'] as const) : [];
   const use = (mode: 'empty' | 'replace') =>
-    onFill(mergeJobPost(editor, filled, mode), draft.values);
+    onFill(mergeJobPost(editor, filled, mode, picked), draft.values);
   const facts = [
     filled.location,
     filled.workMode ? WORK_MODE_LABELS[filled.workMode] : '',
@@ -263,7 +265,7 @@ export function JobPostTemplateDialog({
           answers={view.answers}
           onBack={toGallery}
           onFill={(next, values) => {
-            view.library.markUsed(screen.template.id, values);
+            view.library.markUsed(screen.template.id, lastingAnswers(screen.template, values));
             onFill(next, screen.template);
             onClose();
           }}

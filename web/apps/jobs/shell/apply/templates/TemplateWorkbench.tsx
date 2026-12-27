@@ -32,7 +32,7 @@ import {
   type TemplateSource,
 } from './TemplateWorkbenchParts';
 import { useTemplateProfile } from './useTemplateProfile';
-import { useWritingDraft, type WritingDraft } from './useWritingDraft';
+import { useWritingDraft, type WritingDraft, type WritingGap } from './useWritingDraft';
 import { useWritingLibrary } from './useWritingLibrary';
 import { contextValues, profileValues, type TemplateContext } from './writingContext';
 import { WritingEditor, type WritingView } from './WritingEditor';
@@ -57,6 +57,13 @@ function typedWords({ variables, values }: WritingDraft): TemplateValues {
   return Object.fromEntries(
     variables.filter((item) => isWord(item.type)).map((item) => [item.key, values[item.key]]),
   );
+}
+
+/** "Job title, Reason and 3 more". */
+function gapSummary(gaps: readonly WritingGap[]): string {
+  const names = gaps.map((gap) => gap.label);
+  if (names.length < 3) return names.join(' and ');
+  return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
 }
 
 const SAVED_IN = {
@@ -143,6 +150,13 @@ export function TemplateWorkbench({
     library.used(template, draft.values);
   };
 
+  const warnOfGaps = (done: string) => {
+    const left = draft.gaps.length;
+    if (left > 0) {
+      toast(`${done}, with ${left} ${left === 1 ? 'detail' : 'details'} still to fill in`, 'warn');
+    }
+  };
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(fullText);
@@ -154,10 +168,7 @@ export function TemplateWorkbench({
     setCopied(true);
     window.clearTimeout(copiedTimer.current);
     copiedTimer.current = window.setTimeout(() => setCopied(false), 1600);
-    const left = draft.gaps.length;
-    if (left > 0) {
-      toast(`Copied, with ${left} ${left === 1 ? 'detail' : 'details'} still to fill in`, 'warn');
-    }
+    warnOfGaps('Copied');
   };
 
   const download = () => {
@@ -310,13 +321,18 @@ export function TemplateWorkbench({
                     icon={MailIcon}
                     label="Open in email"
                     hint={
-                      mail.truncated
-                        ? 'Too long for an email link, so it opens a shorter copy'
-                        : 'Subject and text in your mail app'
+                      draft.gaps.length > 0
+                        ? `Still to fill in: ${gapSummary(draft.gaps)}`
+                        : mail.truncated
+                          ? 'Too long for an email link, so it opens a shorter copy'
+                          : 'Subject and text in your mail app'
                     }
                     href={mail.href}
                     close={close}
-                    onClick={settle}
+                    onClick={() => {
+                      settle();
+                      warnOfGaps('Opened in email');
+                    }}
                   />
                 ) : null}
                 <MenuItem

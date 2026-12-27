@@ -17,7 +17,12 @@ import {
   type TemplateGalleryCategory,
 } from '@linearbits/shared/templates/ui';
 import { useTemplateGalleryActions, useTemplateLibrary } from '@/lib/templates';
-import { addBelow, type TextTemplate, type TextTemplateBody } from './textTemplates';
+import {
+  addBelow,
+  lastingAnswers,
+  type TextTemplate,
+  type TextTemplateBody,
+} from './textTemplates';
 
 export interface TextTemplateSource {
   /** Where the person's own templates are kept, such as `employer-replies`. */
@@ -165,7 +170,7 @@ export function TextTemplateDialog({
     text: string,
     answers: Readonly<Record<string, string>>,
   ) => {
-    view.library.markUsed(template.id, answers);
+    view.library.markUsed(template.id, lastingAnswers(template, answers));
     onChange(text);
     onClose();
   };

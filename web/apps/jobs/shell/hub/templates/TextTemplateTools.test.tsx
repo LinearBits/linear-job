@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { resetTemplateLibrariesForTests } from '@/lib/templates';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import { TextTemplateTools } from './TextTemplateTools';
 import { addBelow, gapList, templateGaps, type TextTemplate } from './textTemplates';
 
@@ -15,6 +15,16 @@ const TEMPLATES: readonly TextTemplate[] = [
     variables: [
       { key: 'name', label: 'Name' },
       { key: 'topic', label: 'Topic', placeholder: 'the call' },
+    ],
+  },
+  {
+    id: 'times',
+    title: 'Times',
+    payload: { body: '{{topic}} at {{hour}} ({{zone}})' },
+    variables: [
+      { key: 'topic', label: 'Topic' },
+      { key: 'hour', label: 'Hour' },
+      { key: 'zone', label: 'Time zone', remember: true },
     ],
   },
   { id: 'plain', title: 'Plain note', payload: { body: 'Call again on Monday.' } },
@@ -72,6 +82,21 @@ describe('TextTemplateTools', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Plain note' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Replace my note' }));
     expect(box().value).toBe('Call again on Monday.');
+  });
+
+  it('keeps only lasting facts for next time, never what one text said', async () => {
+    render(<Box />);
+    fireEvent.click(within(await open()).getByRole('button', { name: 'Times' }));
+    const dialog = await screen.findByRole('dialog');
+    const type = (name: string, value: string) =>
+      fireEvent.change(within(dialog).getByRole('textbox', { name }), { target: { value } });
+    type('Topic', 'Her salary');
+    type('Hour', '10:00');
+    type('Time zone', 'EET');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use template' }));
+    expect(box().value).toBe('Her salary at 10:00 (EET)');
+    const { answers } = templateLibrary('jobs', 'test-notes').getState();
+    expect(Object.keys(answers)).toEqual(['zone']);
   });
 
   it('refuses text the box cannot hold', async () => {

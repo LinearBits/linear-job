@@ -197,6 +197,19 @@ describe('MailComposer templates', () => {
     },
   );
 
+  it('does not take a double-click or a held shortcut as a yes to the warning', () => {
+    const onSend = writingComposer();
+    fireEvent.change(box(), { target: { value: 'Hi [[first name]],' } });
+    const send = screen.getByRole('button', { name: /Send reply/ });
+    fireEvent.click(send, { detail: 1 });
+    fireEvent.click(send, { detail: 2 });
+    fireEvent.keyDown(box(), { key: 'Enter', metaKey: true, repeat: true });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('[[first name]]');
+    fireEvent.keyDown(box(), { key: 'Enter', metaKey: true });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
   it('signs a templated reply once', async () => {
     const onSend = writingComposer({ signature: 'Dev Rao\n+1 555 010 0199' });
     fireEvent.click(screen.getByRole('button', { name: 'Decline politely' }));

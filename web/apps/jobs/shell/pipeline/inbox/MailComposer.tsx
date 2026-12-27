@@ -251,7 +251,7 @@ export function MailComposer({
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault();
-            send();
+            if (!event.repeat) send();
           }
         }}
         rows={3}
@@ -267,7 +267,10 @@ export function MailComposer({
           className={cn('jobs-btn-hue', (!reply.trim() || blocked) && 'opacity-50')}
           disabled={!reply.trim() || Boolean(blocked)}
           title={`Send (${MOD_KEY_LABEL}+Enter)`}
-          onClick={send}
+          // The second click of a double-click is not an answer to the warning it raised.
+          onClick={(event) => {
+            if (event.detail < 2) send();
+          }}
         >
           <SendIcon className="h-3.5 w-3.5" aria-hidden />
           Send reply

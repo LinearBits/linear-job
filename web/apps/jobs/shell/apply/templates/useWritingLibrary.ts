@@ -3,6 +3,7 @@ import type { TemplateDefinition } from '@linearbits/shared/templates';
 import type { TemplateTextPart, TemplateEditorResult } from '@linearbits/shared/templates/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useTemplateLibrary } from '@/lib/templates';
+import { lastingAnswers } from '@jobs/shell/hub/templates/textTemplates';
 import {
   JOB_TEMPLATES,
   TEMPLATE_FAMILIES,
@@ -151,16 +152,8 @@ export function useWritingLibrary(): WritingLibrary {
         const undo = view.library.remove(template.id);
         push(`Deleted “${template.title}”`, 'info', { label: 'Undo', onClick: undo });
       },
-      // Only the writer's own lasting facts are kept, never who the text was for.
       used: (template, values = {}) =>
-        view.library.markUsed(
-          template.id,
-          Object.fromEntries(
-            (template.variables ?? [])
-              .filter((variable) => variable.remember)
-              .map((variable) => [variable.key, values[variable.key]]),
-          ),
-        ),
+        view.library.markUsed(template.id, lastingAnswers(template, values)),
     };
   }, [push, view]);
 }

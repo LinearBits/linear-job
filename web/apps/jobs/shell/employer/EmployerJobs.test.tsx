@@ -29,7 +29,7 @@ import {
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
-import { resetTemplateLibrariesForTests } from '@/lib/templates';
+import { resetTemplateLibrariesForTests, templateLibrary } from '@/lib/templates';
 import { ToastContext } from '@linearbits/shared/ui/toast';
 import { EmployerJobs } from './EmployerJobs';
 import { HIRING_ROLE_CATEGORIES } from './roleCategories';
@@ -608,8 +608,15 @@ describe('EmployerJobs', () => {
     };
     let dialog = await pick();
     expect(within(dialog).getByText(/You already wrote the job title/)).toBeTruthy();
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /^Team/ }), {
+      target: { value: 'the Billing team' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Hybrid' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Fill the rest' }));
     expect(title.value).toBe('Payments Engineer');
+    expect((screen.getByLabelText(/^Work mode/) as HTMLSelectElement).value).toBe('hybrid');
+    // What one post said is not kept for the next one.
+    expect(templateLibrary('jobs', 'employer-job-posts').getState().answers).toEqual({});
     expect((screen.getByLabelText(/^Skills/) as HTMLInputElement).value).toContain('Airflow');
 
     dialog = await pick();

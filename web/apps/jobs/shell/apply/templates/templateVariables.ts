@@ -31,7 +31,10 @@ export function choice(
   };
 }
 
-/** Something to ask or leave out. On unless the template says otherwise. */
+/**
+ * Something to ask or leave out. On unless the template says otherwise. When it
+ * states something about the person ("I have applied"), it starts off.
+ */
 export function include(key: string, label: string, on = true): TemplateVariable {
   return { key, label, type: 'toggle', optional: true, defaultValue: on ? 'true' : 'false' };
 }
@@ -57,6 +60,8 @@ export const onDay = (key: string) => `{{${key} | date: "full"}}`;
 
 /** Prints a choice's gap until it is picked, so an open choice still blocks sending. */
 export const untilPicked = (key: string) => `{{#unless ${key}}}\n{{${key}}}\n{{/unless}}`;
+/** The same inside a sentence. */
+export const untilPickedInline = (key: string) => `{{#unless ${key}}}{{${key}}}{{/unless}}`;
 
 export const STYLE = 'Style';
 export const NAMES = 'Role and names';
@@ -142,6 +147,16 @@ export const PORTFOLIO: TemplateVariable = {
   placeholder: 'https://example.com/portfolio',
   sources: ['my_linkedin'],
   remember: true,
+};
+
+/** A message sent from the app cannot carry a file, so a document goes as a link. */
+export const RESUME_LINK: TemplateVariable = {
+  key: 'resume_link',
+  label: 'Link to your résumé',
+  type: 'url',
+  placeholder: 'https://example.com/sam-lee-resume.pdf',
+  help: 'A message cannot carry a file from here.',
+  optional: true,
 };
 
 /** The names any template may use without describing them. */

@@ -281,7 +281,7 @@ I plan to stay for the long run, so I would like a larger share: {{equity}} in t
 The work we discussed matches what I know as {{new_title}}. Could the offer carry that title?
 {{/if}}
 {{#if ask is "days"}}
-Could the offer include {{days_off}} days off a year? It would match what I have today.
+Could the offer include {{days_off}} days off a year?
 {{/if}}
 
 With this settled, I am ready to sign.
@@ -431,13 +431,12 @@ Thank you,
     subject: 'Re: {{project | capitalize}}',
     variables: [
       detail('project', 'The project', 'the website redesign'),
-      choice(
-        'pricing',
-        'How you charge',
-        { hour: 'By the hour', day: 'By the day', project: 'Fixed price' },
-        { defaultValue: 'day' },
-      ),
-      detail('rate', 'Your rate', '$520', { remember: true }),
+      choice('pricing', 'How you charge', {
+        hour: 'By the hour',
+        day: 'By the day',
+        project: 'Fixed price',
+      }),
+      detail('rate', 'Your rate', '$520'),
       detail('included', 'What it covers', 'design, two rounds of changes and handover files'),
       detail('not_included', 'What it does not cover', 'photos and translation', {
         optional: true,
@@ -449,8 +448,9 @@ Thank you,
 
 Thank you for telling me about {{project}}. I would like to do it.
 
+${untilPicked('pricing')}
 {{#if pricing is "hour"}}
-My rate is {{rate}} an hour. I send a list of hours every Friday, so the cost never surprises you.
+My rate is {{rate}} an hour. I will list my hours on each invoice.
 {{/if}}
 {{#if pricing is "day"}}
 My rate is {{rate}} a day. I will confirm the number of days with you before I start.

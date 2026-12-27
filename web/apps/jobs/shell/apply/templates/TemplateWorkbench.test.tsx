@@ -235,6 +235,56 @@ describe('the writer', () => {
     expect(draft().value).toBe('I am leaving. Nurse was close.');
   });
 
+  it('starts each template with its own answers and keeps the ones already given', () => {
+    renderWorkbench({ filter: 'offer', templateId: 'offer/decline' });
+    type(/^Job title/, 'Nurse');
+    type(/^Reason/, 'I have accepted another role');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all templates' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Asking for a later deadline/ }));
+    expect(field(/^Job title/).value).toBe('Nurse');
+    expect(field(/^Reason/).value).toBe('');
+    expect(draft().value).toContain('because [[Reason]]');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all templates' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Declining an offer/ }));
+    expect(draft().value).toContain('because I have accepted another role');
+  });
+
+  it('previews who it goes to and the subject, and leaves a gap for a cleared value', () => {
+    renderWorkbench({
+      context: { role: 'SRE', contact: 'Pat', contactEmail: 'pat@example.com' },
+      templateId: 'follow-up/withdraw',
+    });
+    const text = within(screen.getByRole('region', { name: 'Your text' }));
+    expect(text.getByText('Pat <pat@example.com>')).toBeTruthy();
+    expect(text.getByText('Subject', { selector: 'dt' }).nextElementSibling?.textContent).toBe(
+      'Withdrawing from the SRE process',
+    );
+    type(/^Job title/, '');
+    expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toBe(
+      'Withdrawing from the [[Job title]] process',
+    );
+  });
+
+  it('names what is missing before it opens a text in the mail app', () => {
+    renderWorkbench({ context: { role: 'Nurse' }, templateId: 'follow-up/withdraw' });
+    const openMenu = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'More draft actions' }));
+    openMenu();
+    const link = screen.getByRole('link', { name: /Open in email/ });
+    expect(link.textContent).toMatch(/Still to fill in: .*Reason/);
+    fireEvent.click(link);
+    expect(toast.push).toHaveBeenCalledWith(
+      expect.stringMatching(/^Opened in email, with 2 details still to fill in$/),
+      'warn',
+    );
+    fireEvent.change(draft(), { target: { value: 'I have to withdraw. Sam' } });
+    openMenu();
+    expect(screen.getByRole('link', { name: /Open in email/ }).textContent).not.toContain(
+      'Still to fill in',
+    );
+  });
+
   it('offers an email link with the subject and body', () => {
     renderWorkbench({
       context: { contactEmail: 'pat@example.com', role: 'Nurse' },

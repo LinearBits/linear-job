@@ -89,6 +89,69 @@ describe('job template library', () => {
     expect(guessed).toEqual([]);
   });
 
+  it('claims nothing about the person before they say so', () => {
+    const claims: Readonly<Record<string, RegExp>> = {
+      'current-job/internal-transfer': /My manager knows|have not told my manager/,
+      'networking/hiring-manager': /I have applied|current job/,
+      'networking/linkedin-note': /I am applying|I work in the same field|good to meet you/,
+      'networking/reference-request': /would call you|would write to you|short form/,
+      'networking/reconnect': /looking for|starting to look/,
+      'networking/alumni': /only person/,
+      'offer/freelance-rate': /My rate is|every Friday/,
+      'follow-up/new-update': /any day this week/,
+    };
+    for (const [id, claim] of Object.entries(claims)) {
+      expect(quickFill(builtInTemplate(id)!, {}).payload.body, id).not.toMatch(claim);
+    }
+    expect(
+      quickFill(builtInTemplate('offer/negotiate-terms')!, { ask: 'days' }).payload.body,
+    ).toMatch(/days off a year\?\n/);
+    const saidForThem = WRITTEN.flatMap((template) =>
+      (template.variables ?? [])
+        .filter((item) => item.type === 'toggle' && item.defaultValue === 'true')
+        .filter((item) => /^(?:I|My|We|Our)\b/.test(item.label))
+        .map((item) => `${template.id}: ${item.label}`),
+    );
+    expect(saidForThem).toEqual([]);
+  });
+
+  it('asks for a choice that says something about the person, and waits for it', () => {
+    for (const [id, gap] of [
+      ['current-job/internal-transfer', '[[Does your manager know?]]'],
+      ['networking/linkedin-note', '[[Why you are writing]]'],
+      ['networking/reference-request', '[[How they will get in touch]]'],
+      ['offer/freelance-rate', '[[How you charge]]'],
+      ['interview/thanks-panel', '[[Interview date]]'],
+      ['interview/accept-new-time', '[[Does the new time work?]]'],
+      ['hiring/interview-invite', '[[How you will meet]]'],
+    ] as const) {
+      const { subject, body } = quickFill(builtInTemplate(id)!, {}).payload;
+      expect(letterPlaceholderFields(`${subject}\n${body}`), id).toContain(gap);
+    }
+  });
+
+  it('never says a file is attached, because a message cannot carry one', () => {
+    const claims = WRITTEN.filter((template) => {
+      const { subject, body } = filledWithExamples(template);
+      return /\b(?:is|are) attached\b|\battachment|attached (?:here|to)/i.test(
+        `${subject}\n${body}`,
+      );
+    });
+    expect(claims.map((template) => template.id)).toEqual([]);
+    const sent = quickFill(builtInTemplate('reply/send-documents')!, { document: 'my résumé' });
+    expect(sent.payload.body).toContain('[[Link to it]]');
+    expect(sent.complete).toBe(false);
+  });
+
+  it('never remembers a price or a date for the next person', () => {
+    const kept = WRITTEN.flatMap((template) =>
+      (template.variables ?? [])
+        .filter((item) => item.remember && /rate|pay|salary|amount|price|day|date/.test(item.key))
+        .map((item) => `${template.id}: ${item.key}`),
+    );
+    expect(kept).toEqual([]);
+  });
+
   it('reads as finished text, within its limit, once every field is answered', () => {
     for (const template of WRITTEN) {
       const { subject, body } = filledWithExamples(template);

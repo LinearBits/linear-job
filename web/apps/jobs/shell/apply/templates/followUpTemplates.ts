@@ -3,6 +3,7 @@ import { IN_PROGRESS_TEMPLATES } from './inProgressTemplates';
 import {
   AVAILABILITY,
   PORTFOLIO,
+  RESUME_LINK,
   TONE,
   choice,
   day,
@@ -133,7 +134,7 @@ I have an offer from another company and need to answer by ${onDay('answer_by')}
 {{new_availability}}. Everything else in my application is the same.
 {{/if}}
 
-I am still interested in joining {{company}}, and I can talk any day this week if it helps.
+I am still interested in joining {{company}}, and I would be glad to talk if it helps.
 
 Thank you,
 {{myName}}`,
@@ -302,6 +303,7 @@ Best,
       detail('talked_about', 'What you talked about', 'your new office and the graduate program'),
       detail('strength', 'Why you fit, in one line', 'I built two apps that my campus uses'),
       include('applied', 'I have already applied', false),
+      RESUME_LINK,
     ],
     body: `Hi {{contact}},
 
@@ -309,10 +311,14 @@ It was good to meet you at {{event}}. We talked about {{talked_about}}.
 
 I am interested in the {{role}} role at {{company}}. {{strength}}.
 
+{{#if resume_link}}
+My résumé is here: {{resume_link}}
+{{/if}}
+
 {{#if applied}}
-I have sent my application through your careers page. My résumé is attached here too.
+I have sent my application through your careers page.
 {{else}}
-My résumé is attached. Should I also apply through your careers page, or is there a better way?
+Should I apply through your careers page, or is there a better way?
 {{/if}}
 
 Thank you for your time that day,
@@ -428,14 +434,18 @@ Thank you,
         ),
       }),
       detail('correct', 'What is right', 'the correct date is June 2026'),
-      include('attached', 'A new file is attached'),
+      detail('corrected_link', 'Link to the corrected file', 'https://example.com/new-resume.pdf', {
+        type: 'url',
+        help: 'A message cannot carry a file from here.',
+        optional: true,
+      }),
     ],
     body: `Hi {{contact | default: "there"}},
 
 I applied for the {{role}} role and found a mistake in what I sent: {{mistake}}. {{correct | capitalize}}.
 
-{{#if attached}}
-The corrected file is attached. Please use it instead of the first one.
+{{#if corrected_link}}
+Please use this file instead of the first one: {{corrected_link}}
 {{/if}}
 
 I am sorry for the extra step, and thank you for updating it.

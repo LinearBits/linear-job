@@ -2,12 +2,14 @@ import type { WrittenTemplate } from './jobTemplateTypes';
 import {
   AVAILABILITY,
   POSTING_LINK,
+  RESUME_LINK,
   TONE,
   choice,
   detail,
   include,
   picks,
   untilPicked,
+  untilPickedInline,
 } from './templateVariables';
 
 const CALL_LENGTH = detail('call_length', 'How long', '20 minutes', {
@@ -30,7 +32,7 @@ export const NETWORKING_TEMPLATES: readonly WrittenTemplate[] = [
       detail('about_me', 'Two lines they can paste', 'Sam has run support teams for six years', {
         type: 'longText',
       }),
-      include('attached', 'My résumé is attached'),
+      RESUME_LINK,
       TONE,
     ],
     body: `Hi {{contact}},
@@ -47,8 +49,8 @@ Would you be happy to refer me? Here are a few lines you can paste:
 
 “{{about_me}}”
 
-{{#if attached}}
-My résumé is attached.
+{{#if resume_link}}
+My résumé is here: {{resume_link}}
 {{/if}}
 
 If it does not feel right, just tell me. Thank you either way!
@@ -165,13 +167,13 @@ Best,
       detail('did', 'What you did', 'added three currencies to our checkout'),
       detail('result', 'What changed', 'failed payments fell by half'),
       CALL_LENGTH,
-      include('applied', 'I have already applied'),
+      include('applied', 'I have already applied', false),
     ],
     body: `Hi {{contact}},
 
 I noticed that {{noticed}}. I have worked on the same thing.
 
-In my current job, I {{did}}, and {{result}}. I think it would be useful to your team, so I would like to join you as {{role}}.
+I {{did}}, and {{result}}. I think it would be useful to your team, so I would like to join you as {{role}}.
 
 {{#if applied}}
 I have applied through your careers page and wanted to introduce myself too.
@@ -248,17 +250,16 @@ If I can ever help you with something, please ask.
     limit: 300,
     stages: ['saved', 'applied'],
     variables: [
-      choice(
-        'reason',
-        'Why you are writing',
-        { applying: 'I am applying', work: 'I follow their work', met: 'We have met' },
-        { defaultValue: 'applying' },
-      ),
+      choice('reason', 'Why you are writing', {
+        applying: 'I am applying',
+        work: 'I follow their work',
+        met: 'We have met',
+      }),
       detail('detail', 'One specific detail', 'your talk on testing', {
         help: 'Keep it short. LinkedIn stops at 300 characters.',
       }),
     ],
-    body: `Hi {{contact}}, {{#if reason is "applying"}}I am applying for the {{role}} role at {{company}} and liked {{detail}}. I would be glad to connect and learn more about the team.{{/if}}{{#if reason is "work"}}I liked {{detail}} and learned from it. I work in the same field and would be glad to connect.{{/if}}{{#if reason is "met"}}it was good to meet you. I enjoyed {{detail}} and would be glad to stay in touch.{{/if}} {{myName}}`,
+    body: `Hi {{contact}}, ${untilPickedInline('reason')}{{#if reason is "applying"}}I am applying for the {{role}} role at {{company}} and liked {{detail}}. I would be glad to connect and learn more about the team.{{/if}}{{#if reason is "work"}}I liked {{detail}} and learned from it. I work in the same field and would be glad to connect.{{/if}}{{#if reason is "met"}}it was good to meet you. I enjoyed {{detail}} and would be glad to stay in touch.{{/if}} {{myName}}`,
   },
   {
     id: 'networking/alumni',
@@ -276,7 +277,7 @@ If I can ever help you with something, please ask.
     ],
     body: `Hi {{contact}},
 
-I found you through {{school}}, where I studied {{studied}}. I am interested in the {{role}} role at {{company}}, and you are the only person I know of who has made that step.
+I found you through {{school}}, where I studied {{studied}}. I am interested in the {{role}} role at {{company}}, and you have already made that step.
 
 Could I ask you {{question}}? I would be glad to have {{call_length}} by phone, or a short reply here.
 
@@ -369,12 +370,11 @@ Thank you for putting your name behind me.{{#if helped}} It made a difference: {
         optional: true,
       }),
       detail('they_want', 'What the new team wants to know', 'how I handle a deadline that slips'),
-      choice(
-        'contact_by',
-        'How they will get in touch',
-        { phone: 'By phone', email: 'By email', form: 'With a form' },
-        { defaultValue: 'phone' },
-      ),
+      choice('contact_by', 'How they will get in touch', {
+        phone: 'By phone',
+        email: 'By email',
+        form: 'With a form',
+      }),
       detail('when', 'When to expect it', 'next week', {
         options: picks('this week', 'next week', 'in the next two weeks'),
       }),
@@ -391,7 +391,7 @@ You saw my work on {{worked_on}}. Some reminders, in case they help:
 • {{reminder_three | capitalize}}
 {{/if}}
 
-They mainly want to know {{they_want}}. {{#if contact_by is "phone"}}Someone would call you{{/if}}{{#if contact_by is "email"}}Someone would write to you by email{{/if}}{{#if contact_by is "form"}}They would send you a short form{{/if}} {{when}}.
+They mainly want to know {{they_want}}. ${untilPickedInline('contact_by')}{{#if contact_by is "phone"}}Someone would call you{{/if}}{{#if contact_by is "email"}}Someone would write to you by email{{/if}}{{#if contact_by is "form"}}They would send you a short form{{/if}} {{when}}.
 
 If you would rather not, please say so. I will understand. If yes, which phone number and email should I give them?
 
@@ -409,13 +409,13 @@ Thank you,
       detail('memory', 'Something you did together', 'the week we rebuilt the booking page'),
       detail('their_news', 'Their latest news', 'your new role at Contoso', { optional: true }),
       detail('my_news', 'What you have been doing', 'I have been leading a small design team'),
-      include('mention_search', 'Say that you are looking'),
+      include('mention_search', 'Say that you are looking', false),
     ],
     body: `Hi {{contact}},
 
 I was thinking about {{memory}} the other day, and it made me smile.{{#if their_news}} Congratulations on {{their_news}}!{{/if}} How are you?
 
-{{my_news}}. {{#if mention_search}}I am now starting to look for my next role, most likely as {{role}}, and I would like to hear how you see the market.{{/if}}
+{{my_news}}.{{#if mention_search}} I am now starting to look for my next role, most likely as {{role}}, and I would like to hear how you see the market.{{/if}}
 
 Shall we catch up over coffee or a call in the next few weeks?
 

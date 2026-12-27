@@ -286,7 +286,17 @@ function ComposeForm({
           </span>
         </p>
       ) : null}
-      <form onSubmit={handleSend} noValidate className="flex min-h-0 flex-col">
+      <form
+        onSubmit={handleSend}
+        onKeyDown={(event) => {
+          // Enter held down in a field would send again before the warning is read.
+          if (event.repeat && event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+            event.preventDefault();
+          }
+        }}
+        noValidate
+        className="flex min-h-0 flex-col"
+      >
         {error ? (
           <p
             role="alert"
@@ -370,7 +380,7 @@ function ComposeForm({
           onKeyDown={(event) => {
             if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
               event.preventDefault();
-              handleSend();
+              if (!event.repeat) handleSend();
             }
           }}
           placeholder="Write your message, or start from a template."
@@ -409,6 +419,9 @@ function ComposeForm({
             <button
               tabIndex={sendingOff ? -1 : 0}
               type="submit"
+              onClick={(event) => {
+                if (event.detail > 1) event.preventDefault();
+              }}
               className={cn('jobs-btn-hue', sendingOff && 'opacity-50')}
               disabled={sendingOff}
             >

@@ -110,12 +110,14 @@ export function fillJobPost(
 
 /**
  * Puts a filled template into a post. `empty` keeps every word already there;
- * `replace` is for when the person said so.
+ * `replace` is for when the person said so. `picked` names the fields that were
+ * set by hand in the template's form: a preset field cannot show it by itself.
  */
 export function mergeJobPost(
   current: EmployerJobInput,
   filled: Partial<JobPostFields>,
   mode: 'empty' | 'replace',
+  picked: readonly (typeof PRESET_FIELDS)[number][] = [],
 ): EmployerJobInput {
   if (mode === 'replace' || writtenFields(current).length === 0) return { ...current, ...filled };
   const next: EmployerJobInput = { ...current };
@@ -123,6 +125,9 @@ export function mergeJobPost(
     if (isEmpty(current[field]) && filled[field] !== undefined) {
       Object.assign(next, { [field]: filled[field] });
     }
+  }
+  for (const field of picked) {
+    if (filled[field] !== undefined) Object.assign(next, { [field]: filled[field] });
   }
   return next;
 }

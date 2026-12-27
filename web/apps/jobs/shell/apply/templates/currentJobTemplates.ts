@@ -117,7 +117,7 @@ I have liked working with you, and I want us to end this well whichever way it g
       detail('years_here', 'How long you have been here', 'two years'),
       detail('overlap', 'Where your work already meets theirs', 'I report most of the login bugs'),
       detail('want', 'What you want to do there', 'fix them instead of reporting them'),
-      include('manager_knows', 'My manager knows'),
+      choice('manager_knows', 'Does your manager know?', { yes: 'Yes, and agrees', no: 'Not yet' }),
     ],
     body: `Hi {{contact}},
 
@@ -125,9 +125,11 @@ I am a {{current_title}} on the {{current_team}} team and have been here for {{y
 
 Our work already meets: {{overlap}}. I want to {{want}}.
 
-{{#if manager_knows}}
+${untilPicked('manager_knows')}
+{{#if manager_knows is "yes"}}
 My manager knows I am writing to you and supports it.
-{{else}}
+{{/if}}
+{{#if manager_knows is "no"}}
 I have not told my manager yet. Please keep this between us until we have talked.
 {{/if}}
 

@@ -6,7 +6,16 @@ import { NETWORKING_TEMPLATES } from './networkingTemplates';
 import { OFFER_TEMPLATES } from './offerTemplates';
 import { QUICK_REPLIES } from './quickReplies';
 import { RESUME_TEMPLATES } from './resumeTemplates';
-import { CANDIDATE, choice, day, detail, include, onDay, picks } from './templateVariables';
+import {
+  CANDIDATE,
+  choice,
+  day,
+  detail,
+  include,
+  onDay,
+  picks,
+  untilPicked,
+} from './templateVariables';
 
 const HIRING_TEMPLATES: readonly WrittenTemplate[] = [
   {
@@ -71,12 +80,11 @@ If you match most of this but not all of it, please apply.`,
       detail('duration', 'How long', '45 minutes', {
         options: picks('30 minutes', '45 minutes', '60 minutes'),
       }),
-      choice(
-        'format',
-        'How you will meet',
-        { video: 'Video call', phone: 'Phone call', onsite: 'In our office' },
-        { defaultValue: 'video' },
-      ),
+      choice('format', 'How you will meet', {
+        video: 'Video call',
+        phone: 'Phone call',
+        onsite: 'In our office',
+      }),
       detail('interviewers', 'Who they will meet', 'Nadia (design lead) and Omar (engineer)'),
       detail('topics', 'What you will talk about', 'your past projects and how you test ideas'),
       detail('booking_link', 'Link to pick a time', 'https://example.com/book', { type: 'url' }),
@@ -87,6 +95,7 @@ If you match most of this but not all of it, please apply.`,
 
 Thank you for applying for the {{role}} role. We liked your application and would like to meet you.
 
+${untilPicked('format')}
 {{#if format is "video"}}
 We will talk by video for {{duration}}. The link is in the calendar invitation.
 {{/if}}
@@ -176,6 +185,10 @@ Best,
       detail('benefits', 'Main benefits', '25 days off and health cover from day one'),
       day('answer_by', 'Answer by', { defaultValue: '@today+5b' }),
       detail('call', 'Who can answer questions', 'me at +1 555 010 0199'),
+      detail('offer_link', 'Link to the full offer letter', 'https://example.com/offer', {
+        type: 'url',
+        optional: true,
+      }),
     ],
     body: `Hi {{contact}},
 
@@ -188,7 +201,11 @@ We would like you to join {{company}} as {{role}}. These are the main terms:
 • Start date: ${onDay('start_date')}
 • Benefits: {{benefits}}
 
-The full offer letter is attached. Please let us know by ${onDay('answer_by')}. If you have questions, call {{call}}.
+{{#if offer_link}}
+The full offer letter is here: {{offer_link}}
+{{/if}}
+
+Please let us know by ${onDay('answer_by')}. If you have questions, call {{call}}.
 
 I hope you say yes,
 {{myName}}`,

@@ -117,6 +117,22 @@ values ($1::uuid, $2::uuid, 'saved', 'Senior Data Engineer', 'Learning Co') retu
 		t.Fatalf("dismissed request still listed: %+v", requests)
 	}
 
+	// Saved answers hide their question in every script, and only theirs.
+	if err := repo.RecordAnswerRequests(ctx, profileID, runs[1].ID, "Senior Data Engineer", "Learning Co", []aiQuestion{
+		{Label: "志望動機", Type: "textarea"}, {Label: "自己紹介", Type: "textarea"}, {Label: "Years of C++?", Type: "text"}, {Label: "Years of C#?", Type: "text"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	answered := answeredRequestLabels([]Answer{{Question: "志望動機", Answer: "x"}, {Question: "Years of C++?", Answer: "3"}})
+	requests, err = repo.ListAnswerRequests(ctx, profileID, 10, answered...)
+	left := map[string]bool{}
+	for _, request := range requests {
+		left[request.Label] = true
+	}
+	if err != nil || len(left) != 2 || !left["自己紹介"] || !left["Years of C#?"] {
+		t.Fatalf("unanswered questions = %+v, err = %v", requests, err)
+	}
+
 	// Rejection patterns: hits drive learned patterns; manual ones stand alone.
 	if err := repo.ReplaceRejectionHits(ctx, profileID, jobA, []rejectionHit{
 		{Kind: "title", Norm: "data engineer", Label: "Data Engineer"},

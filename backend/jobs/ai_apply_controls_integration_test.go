@@ -106,6 +106,26 @@ func TestAIApplyReviewHoldAndApprovalInSQL(t *testing.T) {
 	}
 }
 
+func TestTypedAnswerIsStoredOnlyOnARunWaitingForOneInSQL(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	f.credits(3)
+	run := f.run(f.application(`{}`), aiRunRunning, "open", "fill")
+	typed := []ReviewedAnswer{{Question: "志望動機", Answer: "My words."}}
+	if ok, err := f.repo.AnswerAIApplyRun(f.ctx, f.owner, run, typed); err != nil || ok {
+		t.Fatalf("answered a running run: %v %v", ok, err)
+	}
+	if held, err := f.repo.FinishAIApplyRun(f.ctx, f.owner, run, aiRunNeedsUser, "unknown-field:志望動機", "", false, []string{aiRunRunning}, "runner-1"); err != nil || held == nil {
+		t.Fatalf("hand off: %+v %v", held, err)
+	}
+	if ok, err := f.repo.AnswerAIApplyRun(f.ctx, f.owner, run, typed); err != nil || !ok {
+		t.Fatalf("answer: %v %v", ok, err)
+	}
+	requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false)
+	if err != nil || requeued == nil || !requeued.Approved || len(requeued.ApprovedAnswers) != 1 || requeued.ApprovedAnswers[0] != typed[0] {
+		t.Fatalf("requeued run = %+v %v", requeued, err)
+	}
+}
+
 // An email run goes back to the email worker from an approved review and from
 // nothing else.
 func TestApprovedEmailRunIsRequeuedInSQL(t *testing.T) {

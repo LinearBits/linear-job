@@ -1115,6 +1115,7 @@ claiming a lease or using up a runner attempt; it can resume after delivery is r
 | `POST /api/jobs/ai-apply/runs/batch` | Cancel, retry or prioritize several runs |
 | `GET /api/jobs/ai-apply/readiness` | Whether AI Apply can run now, also in `overview.readiness` |
 | `GET /api/jobs/ai-apply/runs/{id}/proof` | Submission receipt |
+| `POST /api/jobs/ai-apply/runs/{id}/answer` | Store the answer typed for the question a run stopped on, and queue the run again |
 | `GET /api/jobs/events` | Server-sent events for application and run changes |
 
 The receipt is a SHA-256 digest of the run's record. It shows the record has not changed since
@@ -1196,14 +1197,23 @@ Submit and email runs stop before sending, as **Needs you** (`review-before-subm
 drafted answers and the AI-written cover letter to edit and approve; the approved text is what goes
 out. Until then the claim packet leaves `coverLetter` empty and sets `policy.coverLetterHeld`. A
 letter the member wrote or edited is theirs and is not held. The member's own **Apply by email**
-button sends the letter they see in the kit.
+button sends the letter they see in the kit. The hold reads recorded answers, so a draft that gets no
+row of its own (a label with no letters or digits, or two long labels that share a key) goes back as
+`none`; a question asked twice on one form gets the recorded draft.
 
 ### AI Apply learning
 
 AI Apply learns from the candidate (`backend/jobs/ai_apply_learning*.go`). Every answer the runner
 is given (`/answers`) is recorded per run (`jobtrace_ai_apply_run_answers`); the Run inspector's
 "What AI Apply sent" shows them with the attached résumé and cover letter, and Mark all correct or a
-correction saves reusable answers to the answer library. Questions it could not answer are counted
+correction saves reusable answers to the answer library. Each row's `reusable` says whether a saved
+answer would fill the question on later forms: not a signature or declaration, not free-text
+motivation, and not work authorization for a job outside the candidate's listed countries. An answer
+typed for the question a run stopped on (`POST …/runs/{id}/answer`, `ai_apply_run_answer.go`) is
+stored on that run as approved, whether or not it is reusable, and leaves the run's drafts
+unreviewed; `saveToLibrary` also saves a reusable one. A run that stopped on a missing file has the
+same `unknown-field:` reason, so the response names it in `missingFile` and the endpoint answers
+`409` with code `file_required`. Questions it could not answer are counted
 in `jobtrace_answer_requests` and shown above the answer library until answered or dismissed. Exact
 saved answers are excluded before the pending-question limit. Long prompts use stable, distinct
 keys. The favorites filter applies before pagination, and coverage and default counts describe the
@@ -1414,8 +1424,10 @@ addressed to an AI tool are excluded from AI and template drafting, including of
 suggestions. AI drafts only unanswered free-text fields; template fallback answers report `template`
 instead of `ai` as their source.
 
-The automatic runner reuses only exact saved questions and does not reuse motivation answers across
-jobs because Answer Library entries have no employer scope. Manual web and extension suggestions use
+The automatic runner reuses only exact saved questions and does not reuse free-text motivation
+answers across jobs because Answer Library entries have no employer scope; a saved choice between a
+form's own options is reused. Questions match on their letters and digits in every script, and `C`,
+`C++` and `C#` stay different. Manual web and extension suggestions use
 saved answers and verified profile facts first. Unknown legal, demographic, compensation,
 credential, and experience-count facts return `none` instead of reaching AI; unsupported narratives
 receive no generic template. Safe motivation prompts may use a neutral template when AI is
@@ -1433,11 +1445,25 @@ question is that and nothing more and the résumé going out with the run lists 
 runner never answers it `No`: a résumé can leave a job out, so a missing match leaves the question to
 the candidate, as it does for affiliates, contractors and named other companies.
 
+A work-authorization or sponsorship question that names no country is about the job's country. When
+that country is known and is not one the candidate listed, the runner leaves the question to them
+instead of giving the general answer; an unknown country, a worldwide remote job, or an empty list
+keeps it.
+
+**Answers fit the field.** An answer to a choice question is one of its options: the one written
+like it, else the only one with the same words. A "select all that apply" question gets every option
+the answer names, one per line, or `none` when a part names no option. A `date` field gets
+`yyyy-mm-dd` and a `number` field plain digits; an answer that is not one certain date or number
+(`03/04/2027`, a pay range) comes back `none`. AI drafts neither.
+
 **What the runner may read.** Runner screening drafts use the tailored résumé variant linked to the
 application when present, otherwise its linked résumé; only an application with no résumé selection
 uses the latest résumé. Run-scoped résumé downloads and verification-email reads require the current
 runner ID and an unexpired running lease, so another extension connection cannot read a claimed
-run's documents or code. Screening answers and site-account reports use the same live lease; event
+run's documents or code. A verification email counts only from an authenticated sender that belongs
+to the site the run was queued for or to a known applicant system its current attempt reached from
+there; codes are returned exactly as written.
+Screening answers and site-account reports use the same live lease; event
 writes cannot renew an expired one. A runner submission updates its run and application in one
 transaction.
 

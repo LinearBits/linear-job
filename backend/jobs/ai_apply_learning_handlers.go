@@ -15,7 +15,8 @@ import (
 // --- handlers ---
 
 // handleAIApplyRunAnswers returns what a run proposed on the employer's form,
-// plus the résumé and cover letter attached to its application.
+// plus the résumé and cover letter attached to its application. missingFile
+// names the file field a waiting run stopped on; no typed answer fills it.
 func (h *Handler) handleAIApplyRunAnswers(w http.ResponseWriter, r *http.Request) {
 	p, _, run, ok := h.aiApplyRunFromPath(w, r)
 	if !ok {
@@ -32,7 +33,11 @@ func (h *Handler) handleAIApplyRunAnswers(w http.ResponseWriter, r *http.Request
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
+	h.markReusableAnswers(ctx, p.ID, run, answers)
 	resp := map[string]any{"answers": answers}
+	if file, missing := missingFile(run.Steps, run.Reason); missing && run.Status == aiRunNeedsUser {
+		resp["missingFile"] = file
+	}
 	if app, err := h.repo.GetApplication(ctx, run.ApplicationID, p.ID); err == nil && app != nil {
 		docs := h.runResumeDocuments(ctx, p.ID, app)
 		if app.CoverLetterID != nil && *app.CoverLetterID != "" {
@@ -179,6 +184,7 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
+	h.markReusableAnswers(ctx, p.ID, run, updated)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": updated, "savedToLibrary": saved})
 }
 
@@ -208,13 +214,17 @@ func (h *Handler) handleListAnswerRequests(w http.ResponseWriter, r *http.Reques
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"requests": requests, "total": len(requests)})
 }
 
+// answeredRequestLabels names the saved questions as ListAnswerRequests finds
+// them: by queue key, and by text for rows stored under an older key.
 func answeredRequestLabels(library []Answer) []string {
-	labels := make([]string, 0, len(library))
+	labels := make([]string, 0, 2*len(library))
 	for _, a := range library {
 		if label, ok := validExactAnswerKey(a); ok {
 			labels = append(labels, label)
-			if exact := normalizeQuestion(a.Question); exact != label {
-				labels = append(labels, exact)
+			for _, exact := range []string{answerRequestKey(a.Question), strings.TrimSpace(a.Question)} {
+				if exact != label {
+					labels = append(labels, exact)
+				}
 			}
 		}
 	}

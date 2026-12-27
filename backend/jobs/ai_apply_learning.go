@@ -57,7 +57,7 @@ var titleUpperTokens = map[string]bool{
 
 func titleTokens(s string) []string {
 	out := make([]string, 0, 6)
-	for _, tok := range strings.Fields(normalizeQuestion(s)) {
+	for _, tok := range strings.Fields(nonWordRe.ReplaceAllString(strings.ToLower(s), " ")) {
 		if titleNoiseTokens[tok] || strings.Trim(tok, "0123456789") == "" {
 			continue
 		}
@@ -315,7 +315,10 @@ func (h *Handler) resumeMappingFor(ctx context.Context, profileID, resumeID stri
 
 // recordRunnerAnswers keeps what a run proposed and queues the questions it
 // could not answer for the answer library. Errors are logged; it reports
-// whether the run's answers were saved, which review before submit needs.
+// whether the run's answers were saved, which review before submit needs. A
+// draft with no row of its own is changed in answers: the same question asked
+// twice gets the recorded text, and one that cannot be told apart is blanked,
+// since the review at Submit would never show it.
 func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run *AIApplyRun, questions []aiQuestion, answers []aiAnswer) bool {
 	ls, ok := h.learningStore()
 	if !ok || run == nil {
@@ -323,17 +326,28 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 	}
 	rows := make([]RunAnswer, 0, len(answers))
 	unanswered := make([]aiQuestion, 0)
-	seen := map[string]bool{}
+	seen := map[string]int{}
 	for i, a := range answers {
 		if i >= len(questions) {
 			break
 		}
 		q := questions[i]
 		key := clampLen(normalizeQuestion(q.Label), 500)
-		if key == "" || seen[key] || a.Source == aiAnswerSourceApproved {
+		if a.Source == aiAnswerSourceApproved {
 			continue
 		}
-		seen[key] = true
+		first, repeated := seen[key]
+		if key == "" || repeated {
+			if a.Source == "ai" || a.Source == "template" {
+				answers[i] = aiAnswer{Key: a.Key, Source: "none"}
+				if repeated && sameQuestionText(questions[first].Label, q.Label) {
+					answers[i] = answers[first]
+					answers[i].Key = a.Key
+				}
+			}
+			continue
+		}
+		seen[key] = i
 		source := a.Source
 		switch source {
 		case "library", "profile", "ai", "template":
@@ -344,7 +358,7 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 			Key: key, Label: q.Label, FieldType: clampLen(q.Type, 40), Options: q.Options,
 			Required: q.Required, Answer: clampLen(a.Answer, answerLimit(q.Label)), Source: source,
 		})
-		if source == "none" && !jobSpecificQuestion(q.Label) && !signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) {
+		if source == "none" && libraryReusable(q) {
 			unanswered = append(unanswered, q)
 		}
 	}
@@ -357,6 +371,15 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 		slog.Warn("jobs: AI Apply unanswered-question record failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 	return saved
+}
+
+// sameQuestionText compares two labels by their letters and digits alone,
+// uncut and in every script.
+func sameQuestionText(a, b string) bool {
+	text := func(s string) string {
+		return strings.TrimSpace(nonWordAnyScriptRe.ReplaceAllString(strings.ToLower(s), " "))
+	}
+	return text(a) == text(b)
 }
 
 // guessAnswerCategory files a question into the answer library's categories.
@@ -397,8 +420,7 @@ func (h *Handler) saveLibraryAnswer(ctx context.Context, profileID, question, an
 // forms: not job-specific, not a signature or consent, and short enough.
 func libraryWorthy(a RunAnswer) bool {
 	return a.Answer != "" && (a.Source == "ai" || a.Source == "template") &&
-		!jobSpecificQuestion(a.Label) && !signatureRe.MatchString(a.Label) &&
-		!certificationRe.MatchString(a.Label) && !hasUnresolvedTemplateFields(a.Answer)
+		libraryReusable(aiQuestion{Label: a.Label, Options: a.Options}) && !hasUnresolvedTemplateFields(a.Answer)
 }
 
 // --- per-application tailoring ---

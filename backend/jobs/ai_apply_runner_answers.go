@@ -13,6 +13,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-job/internal/jobai"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // handleRunnerAnswers answers still-empty form fields: saved answers first,
@@ -67,6 +68,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	resumeMapping := sync.OnceValue(func() json.RawMessage { return h.runnerResumeMapping(ctx, profileID, app) })
+	jobAbroad := sync.OnceValue(func() bool { return h.jobOutsideListedCountries(ctx, vault, run, app) })
 	aiBudget := aiApplyMaxAIAnswers
 	approved := approvedAnswerIndex(run)
 	questions := make([]aiQuestion, 0, len(body.Questions))
@@ -78,14 +80,17 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		if len(q.Options) > aiApplyMaxOptions {
 			q.Options = q.Options[:aiApplyMaxOptions]
 		}
+		q.thisJobOnly = asksAboutJobCountry(q.Label) && jobAbroad()
 		answer := aiAnswer{Key: q.Key, Source: "none"}
-		libraryAnswer, libraryMatched := "", false
-		if !jobSpecificQuestion(q.Label) {
-			libraryAnswer, libraryMatched = exactAnswerFromIndex(q, answerIndex)
-		}
+		libraryAnswer, libraryMatched := exactAnswerFromIndex(q, answerIndex)
 		if text, ok := approved[normalizeQuestion(q.Label)]; ok {
 			answer.Answer, answer.Source = text, aiAnswerSourceApproved
-		} else if profileFieldLabel(normalizeQuestion(q.Label), "email", "email address", "contact email", "best email") {
+			if demographicQuestion(q.Label) {
+				// The runner fills these from saved values only, and only the
+				// candidate can have written this one.
+				answer.Source = "library"
+			}
+		} else if emailFieldLabel(normalizeQuestion(q.Label)) {
 			if text, ok := answerFromProfile(q, vault, coverLetter); ok {
 				answer.Answer, answer.Source = text, "profile"
 			}
@@ -93,7 +98,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 			answer.Answer, answer.Source = libraryAnswer, "library"
 		} else if strings.TrimSpace(draftLetter) != "" && coverLetterTextField(q) {
 			answer.Answer, answer.Source = draftLetter, "ai"
-		} else if text, ok := answerFromProfile(q, vault, coverLetter); ok {
+		} else if text, ok := answerFromProfile(q, vault, coverLetter); ok && !(q.thisJobOnly && claimsRightToWork(q.Label, text)) {
 			answer.Answer, answer.Source = text, "profile"
 		} else if text, ok := pastEmployerAnswer(q, run.JobCompany, resumeMapping()); ok {
 			answer.Answer, answer.Source = text, "profile"
@@ -114,24 +119,87 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for i := range out {
-		if hasUnresolvedTemplateFields(out[i].Answer) {
-			out[i].Answer, out[i].Source = "", "none"
-			out[i].Provider = ""
+		text := ""
+		if out[i].Source != "none" && !hasUnresolvedTemplateFields(out[i].Answer) {
+			text = fieldAnswer(questions[i], out[i].Answer)
 		}
-		if out[i].Source != "none" && len(questions[i].Options) > 0 {
-			picked := pickOption(out[i].Answer, questions[i].Options)
-			if picked == "" {
-				out[i].Answer, out[i].Source = "", "none"
-				out[i].Provider = ""
-			} else {
-				out[i].Answer = picked
-			}
+		if out[i].Answer = text; text == "" {
+			out[i].Source, out[i].Provider = "none", ""
 		}
 	}
 	if !h.recordRunnerAnswers(ctx, profileID, run, questions, out) {
 		withholdUnrecordedDrafts(ctx, store, profileID, questions, out)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": out})
+}
+
+// asksAboutJobCountry: a work-authorization or sponsorship question that names
+// no country asks about the one the job is in.
+func asksAboutJobCountry(label string) bool {
+	label = normalizeQuestion(label)
+	if !sponsorshipLabel(label) && !workAuthorizationLabel(label) {
+		return false
+	}
+	_, _, named := workAuthorizationForCountries(label, nil)
+	return !named
+}
+
+// claimsRightToWork: the answer says the candidate may work there as they are.
+func claimsRightToWork(label, answer string) bool {
+	if sponsorshipLabel(normalizeQuestion(label)) {
+		return answer == "No"
+	}
+	return answer == "Yes"
+}
+
+// jobOutsideListedCountries reports whether the run's job is in a country the
+// candidate left out of the ones they can work in without sponsorship. No list
+// or no known country settles nothing. A job that cannot be read counts as
+// outside, which leaves the question to the candidate.
+func (h *Handler) jobOutsideListedCountries(ctx context.Context, vault *ApplicantProfile, run *AIApplyRun, app *Application) bool {
+	if vault == nil || len(vault.AuthorizedCountries) == 0 {
+		return false
+	}
+	country := ""
+	if run.JobID != "" {
+		job, err := h.repo.GetJob(ctx, run.JobID)
+		if err != nil {
+			slog.Warn("jobs: AI Apply job country unavailable", "run", run.ID, "error", err)
+			return true
+		}
+		if job != nil {
+			if jobWorkMode(job.JobSummary) == "remote" && remoteAnywhereRe.MatchString(job.Location) {
+				return false
+			}
+			country = countryKey(job.Country)
+		}
+	}
+	if country == "" && app != nil {
+		country = countryKey(jobparse.ResolveCountry(app.CapturedLocation))
+	}
+	return country != "" && !authorizedCountryKeys(vault.AuthorizedCountries)[country]
+}
+
+// markReusableAnswers says which of a run's questions a saved answer would
+// fill on later forms.
+func (h *Handler) markReusableAnswers(ctx context.Context, profileID string, run *AIApplyRun, answers []RunAnswer) {
+	jobAbroad := sync.OnceValue(func() bool {
+		vault, err := h.repo.GetApplicantProfile(ctx, profileID)
+		if err != nil {
+			slog.Warn("jobs: AI Apply profile unavailable", "profile", profileID, "error", err)
+			return true
+		}
+		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
+		if err != nil {
+			slog.Warn("jobs: AI Apply application unavailable", "profile", profileID, "run", run.ID, "error", err)
+		}
+		return h.jobOutsideListedCountries(ctx, vault, run, app)
+	})
+	for i, a := range answers {
+		answers[i].Reusable = libraryReusable(aiQuestion{
+			Label: a.Label, Options: a.Options, thisJobOnly: asksAboutJobCountry(a.Label) && jobAbroad(),
+		})
+	}
 }
 
 // draftAnswers drafts the indexed questions in parallel and returns what

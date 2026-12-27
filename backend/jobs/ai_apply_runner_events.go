@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -320,6 +321,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	case aiRunSubmitted:
 		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet, late)
 	case aiRunNeedsUser:
+		reason = h.fullFieldReason(ctx, profileID, run, reason)
 		if held, herr := h.holdMissingCoverLetter(ctx, store, profileID, run, body.RunnerID, reason); herr != nil {
 			httputil.LogAndWriteErr(w, herr, http.StatusInternalServerError, "review hold failed")
 			return
@@ -330,7 +332,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 		updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, reason, "", false, []string{aiRunRunning}, body.RunnerID)
 		if err == nil && updated != nil {
 			h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,
-				"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy(reason)+").")
+				"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserStepCopy(run.Steps, reason)+").")
 		}
 	case aiRunFailed:
 		// Anything that ends after Submit (a timeout, an error, a closed tab, an
@@ -404,6 +406,41 @@ func aiApplyStepsHavePossibleSubmit(steps []AIApplyStep) bool {
 	return lastSubmit > lastRetry
 }
 
+const unknownFieldPrefix = "unknown-field:"
+
+// missingFile is the file field a run stopped on. It shares its reason with a
+// question the runner could not answer; the runner's last step tells them apart.
+func missingFile(steps []AIApplyStep, reason string) (string, bool) {
+	field, ok := strings.CutPrefix(reason, unknownFieldPrefix)
+	return field, ok && len(steps) > 0 && steps[len(steps)-1].Step == "upload"
+}
+
+func needsUserStepCopy(steps []AIApplyStep, reason string) string {
+	if field, missing := missingFile(steps, reason); missing {
+		return "the form needs a file for “" + strings.TrimSpace(field) + "”; attach it there"
+	}
+	return needsUserCopy(reason)
+}
+
+// fullFieldReason restores a question that older extensions cut to 80
+// characters, so an answer to it is saved under the label the form asks.
+func (h *Handler) fullFieldReason(ctx context.Context, profileID string, run *AIApplyRun, reason string) string {
+	label, ok := strings.CutPrefix(reason, unknownFieldPrefix)
+	learning, stored := h.learningStore()
+	if !ok || !stored || utf8.RuneCountInString(label) < cutLabelMin {
+		return reason
+	}
+	rows, err := learning.ListRunAnswers(ctx, profileID, run.ID)
+	if err != nil {
+		slog.Warn("jobs: AI Apply question label unavailable", "run", run.ID, "error", err)
+		return reason
+	}
+	if row := askedQuestion(rows, label); row != nil {
+		return clampLen(unknownFieldPrefix+row.Label, 300)
+	}
+	return reason
+}
+
 func needsUserCopy(reason string) string {
 	switch {
 	case reason == "captcha":
@@ -440,8 +477,10 @@ func needsUserCopy(reason string) string {
 		return "answers it wrote need your approval before it submits"
 	case reason == aiApplySkipJobBoard:
 		return "the apply page is on a job board, where AI Apply does not apply for you"
-	case strings.HasPrefix(reason, "unknown-field:"):
-		return "it needs your answer to “" + strings.TrimSpace(strings.TrimPrefix(reason, "unknown-field:")) + "”"
+	case reason == "external-apply":
+		return "the employer's Apply button opens another site; continue there yourself"
+	case strings.HasPrefix(reason, unknownFieldPrefix):
+		return "it needs your answer to “" + strings.TrimSpace(strings.TrimPrefix(reason, unknownFieldPrefix)) + "”"
 	case reason == "":
 		return "the page needs you"
 	}

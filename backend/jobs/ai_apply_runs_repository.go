@@ -85,9 +85,20 @@ returning id::text`
 
 func clearRunAlerts(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, applicationID, runID string) error {
 	_, err := tx.Exec(ctx, `
-delete from jobs.jobtrace_notifications
-where profile_id = $1 and application_id = $2::uuid and kind = 'ai_apply'
-  and split_part(body, chr(10), 1) = $3`, pid, applicationID, "ai-apply-run:"+runID)
+delete from jobs.jobtrace_notifications n
+where n.profile_id = $1 and n.application_id = $2::uuid and n.kind = 'ai_apply'
+  and (split_part(n.body, chr(10), 1) = $3
+    or (n.body not like 'ai-apply-run:%'
+      and (n.title like 'AI Apply needs you: %' or n.title like 'AI Apply stopped waiting: %')
+      and exists (
+        select 1 from jobs.jobtrace_ai_apply_runs r
+        where r.profile_id = n.profile_id and r.application_id = n.application_id and r.id = $4::uuid
+          and n.created_at >= r.created_at
+          and not exists (
+            select 1 from jobs.jobtrace_ai_apply_runs other
+            where other.profile_id = r.profile_id and other.application_id = r.application_id and other.id <> r.id
+          )
+      )))`, pid, applicationID, "ai-apply-run:"+runID, runID)
 	return err
 }
 

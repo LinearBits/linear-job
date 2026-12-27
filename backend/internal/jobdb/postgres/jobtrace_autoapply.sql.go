@@ -864,19 +864,38 @@ func (q *Queries) ListJobtraceDeclinedJobs(ctx context.Context, arg ListJobtrace
 }
 
 const listJobtraceNotifications = `-- name: ListJobtraceNotifications :many
-with alerts as (
-  select n.id, n.profile_id, n.kind, n.job_id, n.application_id, n.read_at, n.created_at,
-    (case when r.id is null then n.title
-      else 'Applied: ' || substr(n.title, length('AI Apply needs you: ') + 1) end)::text as title,
-    (case when r.id is null then n.body
-      else split_part(n.body, chr(10), 1) || chr(10) || 'You marked this application as applied.' end)::text as body
+with linked as (
+  select n.id, n.profile_id, n.kind, n.title, n.body, n.job_id, n.application_id, n.read_at, n.created_at, r.id as run_id, r.status as run_status, r.reason as run_reason
   from jobs.jobtrace_notifications n
   left join jobs.jobtrace_ai_apply_runs r
-    on n.kind = 'ai_apply' and n.title like 'AI Apply needs you: %'
+    on n.kind = 'ai_apply' and (n.title like 'AI Apply needs you: %' or n.title like 'AI Apply stopped waiting: %')
     and r.profile_id = n.profile_id and r.application_id = n.application_id
-    and r.status = 'submitted' and r.reason = 'finished by you'
-    and split_part(n.body, chr(10), 1) = 'ai-apply-run:' || r.id::text
+    and (split_part(n.body, chr(10), 1) = 'ai-apply-run:' || r.id::text
+      or (n.body not like 'ai-apply-run:%'
+        and n.created_at >= r.created_at
+        and (r.finished_at is null or n.created_at <= r.finished_at or n.title like 'AI Apply stopped waiting: %')
+        and not exists (
+          select 1 from jobs.jobtrace_ai_apply_runs other
+          where other.profile_id = r.profile_id and other.application_id = r.application_id and other.id <> r.id
+        )))
   where n.profile_id = $5::uuid
+), alerts as (
+  select n.id, n.profile_id, n.kind, n.job_id, n.application_id, n.read_at, n.created_at,
+    (case
+      when n.title like 'AI Apply needs you: %' and n.run_status = 'submitted' and n.run_reason = 'finished by you'
+        then 'Applied: ' || substr(n.title, length('AI Apply needs you: ') + 1)
+      when n.title like 'AI Apply needs you: %' and n.run_status = 'failed' and n.run_reason like 'expired after waiting % days for you'
+        then 'AI Apply stopped waiting: ' || substr(n.title, length('AI Apply needs you: ') + 1)
+      else n.title end)::text as title,
+    (case
+      when n.title like 'AI Apply needs you: %' and n.run_status = 'submitted' and n.run_reason = 'finished by you'
+        then 'ai-apply-run:' || n.run_id::text || chr(10) || 'You marked this application as applied.'
+      when n.title like 'AI Apply needs you: %' and n.run_status = 'failed' and n.run_reason like 'expired after waiting % days for you'
+        then 'ai-apply-run:' || n.run_id::text || chr(10) || 'This handoff expired. Open the run to review it or retry.'
+      when n.run_id is not null and n.body not like 'ai-apply-run:%'
+        then 'ai-apply-run:' || n.run_id::text || chr(10) || n.body
+      else n.body end)::text as body
+  from linked n
 )
 select id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at
 from alerts
@@ -916,8 +935,8 @@ type ListJobtraceNotificationsRow struct {
 	CreatedAt     pgtype.Timestamptz `json:"created_at"`
 }
 
-// Older manual completions kept their original handoff alert. Resolve just
-// those alerts before search and pagination, preserving their read receipts.
+// Older handoffs and expiry alerts omitted the run ID. Infer it only when the
+// application has one run and the notification's timestamp fits that run.
 func (q *Queries) ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error) {
 	rows, err := q.db.Query(ctx, listJobtraceNotifications,
 		arg.UpdatesOnly,

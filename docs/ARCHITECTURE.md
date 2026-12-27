@@ -1554,7 +1554,9 @@ The open bell refreshes on live AI Apply updates.
 
 **I finished it** replaces the run's handoff with an unread **Applied** update in the same
 transaction as the application and run. Its link opens that run in Activity. Older manual
-completions show the corrected message with their original read state. A successful retry
+completions show the corrected message with their original read state. Older handoff and expiry
+alerts without a run reference link to the application's only run when the dates match.
+Expired handoffs show **AI Apply stopped waiting**. A successful retry
 clears the previous alert for that run. The next issue gets its own notification.
 
 The CSV export streams every message that is not deleted and keeps the stored body. It exports the

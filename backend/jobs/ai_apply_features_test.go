@@ -445,6 +445,36 @@ func TestAIApplySimulate(t *testing.T) {
 	}
 }
 
+func TestAIApplySimulateOnlyShowsAnswersTheFieldTakes(t *testing.T) {
+	simulate := func(options string) SimulatedAnswer {
+		t.Helper()
+		store := &featureTestStore{}
+		job, _ := store.GetJob(context.Background(), "job-1")
+		job.ScreeningQuestions = json.RawMessage(`[{"label":"Years of Go experience?","type":"select","options":` + options + `}]`)
+		store.job = job
+		rec := httptest.NewRecorder()
+		newFeatureTestHandler(store, featureProProfile(), nil).handleAIApplySimulate(rec,
+			httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/simulate", strings.NewReader(`{"jobId":"job-1"}`)))
+		var res SimulateResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatalf("simulate: %v %s", err, rec.Body.String())
+		}
+		for _, a := range res.SimulatedAnswers {
+			if a.Question == "Years of Go experience?" {
+				return a
+			}
+		}
+		t.Fatalf("question missing: %s", rec.Body.String())
+		return SimulatedAnswer{}
+	}
+	if got := simulate(`["2 years","7 years"]`); got.Answer != "7 years" || got.Source != "saved" {
+		t.Fatalf("matching option = %+v", got)
+	}
+	if got := simulate(`["Red","Blue"]`); got.AutoFill || got.Source != "none" {
+		t.Fatalf("no matching option = %+v, want it left to the candidate", got)
+	}
+}
+
 func TestAIApplySimulateNotFound(t *testing.T) {
 	store := &featureTestStore{}
 	handler := newFeatureTestHandler(store, featureProProfile(), nil)

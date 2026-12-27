@@ -107,7 +107,7 @@ func needsYouDigestText(runs []needsYouRun) (string, string) {
 		if run.JobCompany != "" {
 			role = role + " at " + run.JobCompany
 		}
-		fmt.Fprintf(&b, "- %s: %s\n", clampLen(role, 160), needsUserCopy(run.Reason))
+		fmt.Fprintf(&b, "- %s: %s\n", clampLen(role, 160), needsUserStepCopy([]AIApplyStep{{Step: run.LastStep}}, run.Reason))
 	}
 	b.WriteString("\nOpen AI Apply in Linear Jobs to finish them.")
 	return subject, b.String()

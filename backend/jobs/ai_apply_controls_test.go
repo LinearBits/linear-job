@@ -162,7 +162,7 @@ func TestNeedsYouDigestIsOnePerAccountByEmailAndTelegram(t *testing.T) {
 	store := &needsYouStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}},
 		due: []needsYouRun{
 			{ProfileID: "p1", RunID: "r1", JobTitle: "Engineer", JobCompany: "Acme", Reason: aiApplyReviewReason},
-			{ProfileID: "p1", RunID: "r2", JobTitle: "Designer", Reason: "captcha"},
+			{ProfileID: "p1", RunID: "r2", JobTitle: "Designer", Reason: unknownFieldPrefix + "Portfolio", LastStep: "upload"},
 			{ProfileID: "p2", RunID: "r3", JobTitle: "Analyst", JobCompany: "Initech", Reason: "uncertain-submit"},
 		},
 		links: map[string]*TelegramLink{"p1": {Linked: true, chatID: 42}},
@@ -174,7 +174,7 @@ func TestNeedsYouDigestIsOnePerAccountByEmailAndTelegram(t *testing.T) {
 	}
 	first := store.emails[0]
 	if first.Event != needsYouEvent || first.Workspace != notify.WorkspaceCandidate || first.Subject != "AI Apply needs you on 2 applications" ||
-		!strings.Contains(first.Body, "Engineer at Acme: answers it wrote need your approval") || !strings.Contains(first.Body, "Designer: ") {
+		!strings.Contains(first.Body, "Engineer at Acme: answers it wrote need your approval") || !strings.Contains(first.Body, "Designer: the form needs a file for “Portfolio”") {
 		t.Fatalf("digest = %+v", first)
 	}
 	if store.emails[1].Subject != "AI Apply needs you: Analyst" {

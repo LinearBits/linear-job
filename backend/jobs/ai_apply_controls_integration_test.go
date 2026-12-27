@@ -184,7 +184,7 @@ func TestClaimNeedsYouDigestsOncePerWindow(t *testing.T) {
 	f.run(f.application(`{}`), aiRunQueued)
 
 	runs, err := f.repo.ClaimNeedsYouDigests(f.ctx, 1000)
-	if err != nil || len(mine(runs)) != 1 || mine(runs)[0].RunID != captcha || mine(runs)[0].JobTitle != "Backend Engineer" || mine(runs)[0].Reason != "captcha" {
+	if err != nil || len(mine(runs)) != 1 || mine(runs)[0].RunID != captcha || mine(runs)[0].JobTitle != "Backend Engineer" || mine(runs)[0].Reason != "captcha" || mine(runs)[0].LastStep != "fill" {
 		t.Fatalf("first claim = %+v %v", mine(runs), err)
 	}
 	review := f.run(f.application(`{}`), aiRunNeedsUser, "fill")

@@ -5,7 +5,6 @@ import type {
   EmployerJobInput,
 } from '@jobs/platform/api/employerApi';
 import {
-  applyJobTemplate,
   assessJobQuality,
   buildAttentionItems,
   buildCandidatesCsv,
@@ -58,12 +57,16 @@ describe('employer intelligence', () => {
     expect(assessJobQuality({ ...COMPLETE_JOB, title: 'x' }).ready).toBe(false);
   });
 
-  it('clones templates without sharing nested arrays', () => {
-    const first = applyJobTemplate('backend');
-    const second = applyJobTemplate('backend');
-    expect(first?.department).toBe('Backend');
-    first?.skills.push('Mutation');
-    expect(second?.skills).not.toContain('Mutation');
+  it('keeps a post with unfilled template blanks from publishing', () => {
+    const unfinished = assessJobQuality({
+      ...COMPLETE_JOB,
+      description: `You will join [[Team]] at Northwind. ${COMPLETE_JOB.description}`,
+    });
+    expect(unfinished.ready).toBe(false);
+    expect(unfinished.missing.map((item) => item.detail)).toEqual([
+      'Add team. Look for the double brackets.',
+    ]);
+    expect(unfinished.score).toBe(100);
   });
 
   it('derives attention and stage shares from truthful current-state data', () => {

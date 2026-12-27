@@ -24,6 +24,11 @@ export const APPLY_METHOD_LABEL: Partial<Record<NonNullable<Application['applyMe
     ai: 'AI Apply',
   };
 
+/* The detail sheet's section frame (applicationDetail.css), for sections with their own header. */
+export const DETAIL_SECTION = 'ad-section grid gap-2.5 border-t border-[var(--jobs-hairline)] pt-5';
+export const DETAIL_LIST = 'divide-y divide-[var(--jobs-hairline)] text-[length:var(--fs-xs)]';
+export const DETAIL_ROW = 'py-1.5 first:pt-0 last:pb-0';
+
 /** Facts a note can carry that the application has no field for, in reading order. */
 export const NOTE_ONLY_FACTS: readonly { key: NoteFactKey; icon: LucideIcon }[] = [
   { key: 'contact', icon: UserRoundIcon },

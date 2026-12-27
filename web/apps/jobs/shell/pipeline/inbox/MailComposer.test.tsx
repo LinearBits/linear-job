@@ -1,12 +1,19 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ draftFollowUp: vi.fn() }));
 vi.mock('@jobs/shell/apply/kits/kitsApi', () => api);
 
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
+
+import { templateLibrary } from '@/lib/templates';
 import { MailComposer } from './MailComposer';
 import { readDraft } from './mailDrafts';
 
@@ -95,13 +102,121 @@ describe('MailComposer when sending is blocked', () => {
     fireEvent.keyDown(box, { key: 'Enter', metaKey: true });
     expect(onSend).not.toHaveBeenCalled();
   });
+});
 
-  it('inserts 1-click smart recruiter reply chips personalized with recipient and sender names', () => {
-    render(composer('mail:t10'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm interview' }));
-    const box = screen.getByLabelText('Reply body') as HTMLTextAreaElement;
-    expect(box.value).toContain('Hi Sam,');
-    expect(box.value).toContain('I’d love to connect for the interview');
-    expect(box.value).toContain('Dev');
+// The library loads on first use, which can be slow on a busy machine.
+const LIBRARY = { timeout: 30_000 };
+
+function writingComposer(props: Partial<Parameters<typeof MailComposer>[0]> = {}) {
+  const onSend = vi.fn();
+  render(
+    <MailComposer
+      draftKey="mail:t20"
+      placeholder="Reply"
+      recipientName="Sam"
+      senderName="Dev Rao"
+      role="Data Engineer"
+      company="Initech"
+      signature=""
+      onSend={onSend}
+      {...props}
+    />,
+  );
+  return onSend;
+}
+
+const box = () => screen.getByLabelText('Reply body') as HTMLTextAreaElement;
+
+describe('MailComposer templates', () => {
+  afterEach(() => {
+    cleanup();
+    window.localStorage.clear();
   });
+
+  it('writes a complete quick reply with the names and the role filled in', async () => {
+    writingComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask about pay' }));
+    await waitFor(() => expect(box().value).toContain('the Data Engineer role'), LIBRARY);
+    expect(box().value).toMatch(/^Hi Sam,/);
+    expect(box().value).toMatch(/Dev Rao$/);
+  }, 40_000);
+
+  it('asks when you are free before it confirms a time, then adds the answer', async () => {
+    writingComposer();
+    fireEvent.change(box(), { target: { value: 'Good news.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm interview' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Offer times to talk' }, LIBRARY);
+    expect(box().value).toBe('Good news.');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: /Times that work/ }), {
+      target: { value: 'on Monday after 2 PM' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add to message' }));
+    expect(box().value).toMatch(/^Good news\.\n\nHi Sam,/);
+    expect(box().value).toContain('I am free on Monday after 2 PM.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 40_000);
+
+  it('nudges with how long the person has waited', async () => {
+    writingComposer({ awaitingDays: 14 });
+    fireEvent.click(screen.getByRole('button', { name: 'Write a nudge' }));
+    await waitFor(() => expect(box().value).toContain('my message from 2 weeks ago'), LIBRARY);
+  }, 40_000);
+
+  it('lists own templates in the menu and saves the reply as a new one', async () => {
+    templateLibrary('jobs', 'writing').save({
+      title: 'My short thanks',
+      category: 'follow_up',
+      payload: { subject: '', body: 'Thanks, {{contact}}! {{company}} sounds great.' },
+      variables: [],
+    });
+    writingComposer();
+    fireEvent.click(screen.getByRole('button', { name: 'Insert template' }));
+    const menu = await screen.findByRole('menu', { name: 'Templates' }, LIBRARY);
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /My short thanks/ }));
+    expect(box().value).toBe('Thanks, Sam! Initech sounds great.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Insert template' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Save this message/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Save as template' });
+    const text = within(dialog).getByRole('textbox', { name: /^Text/ }) as HTMLTextAreaElement;
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Turn Sam into/ }));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Turn Initech into/ }));
+    expect(text.value).toBe('Thanks, {{contact}}! {{company}} sounds great.');
+  }, 40_000);
+
+  it.each(['Hi [Name],', 'Hi [[first name]],', 'Hi {{contact}},'])(
+    'holds the first send of %s',
+    (text) => {
+      const onSend = writingComposer();
+      fireEvent.change(box(), { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: /Send reply/ }));
+      expect(onSend).not.toHaveBeenCalled();
+      expect(screen.getByRole('alert').textContent).toContain('Send again to send it as is');
+      fireEvent.click(screen.getByRole('button', { name: /Send reply/ }));
+      expect(onSend).toHaveBeenCalledWith(text);
+    },
+  );
+
+  it('does not take a double-click or a held shortcut as a yes to the warning', () => {
+    const onSend = writingComposer();
+    fireEvent.change(box(), { target: { value: 'Hi [[first name]],' } });
+    const send = screen.getByRole('button', { name: /Send reply/ });
+    fireEvent.click(send, { detail: 1 });
+    fireEvent.click(send, { detail: 2 });
+    fireEvent.keyDown(box(), { key: 'Enter', metaKey: true, repeat: true });
+    expect(onSend).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert').textContent).toContain('[[first name]]');
+    fireEvent.keyDown(box(), { key: 'Enter', metaKey: true });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs a templated reply once', async () => {
+    const onSend = writingComposer({ signature: 'Dev Rao\n+1 555 010 0199' });
+    fireEvent.click(screen.getByRole('button', { name: 'Decline politely' }));
+    await waitFor(() => expect(box().value).toMatch(/Dev Rao$/), LIBRARY);
+    fireEvent.click(screen.getByRole('button', { name: /Send reply/ }));
+    const sent = onSend.mock.calls[0]![0] as string;
+    expect(sent.match(/Dev Rao/g)).toHaveLength(1);
+    expect(sent).toMatch(/Dev Rao\n\+1 555 010 0199$/);
+  }, 40_000);
 });

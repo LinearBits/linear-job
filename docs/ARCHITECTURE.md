@@ -17,7 +17,7 @@ read [Configuration](CONFIGURATION.md).
   - Private data: [private workspace](#private-workspace), [private tracker and follow-ups](#private-tracker-and-follow-ups)
   - Résumé Studio: [the editor](#résumé-studio), [library and starters](#résumé-library-and-starters), [original files](#original-résumé-files), [upload budgets](#upload-budgets), [deleting and restoring](#deleting-and-restoring-a-résumé), [saving and importing](#saving-and-importing-a-résumé), [reprocessing](#reprocessing-a-saved-résumé), [source layout](#source-layout), [templates](#résumé-templates)
   - Pipeline: [table and board](#pipeline-table-and-board), [live updates](#live-updates), [lifecycle rules](#pipeline-lifecycle-rules), [forwarded recruiter mail](#forwarded-recruiter-mail), [changing and deleting applications](#changing-and-deleting-applications), [work-search record](#work-search-record), [one application per job](#one-application-per-job), [lead details, follow-ups and fast-track](#lead-details-follow-ups-and-fast-track)
-  - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
+  - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [ready text in forms](#ready-text-in-forms), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
   - Finding jobs: [Companies & Jobs and Salaries & offers](#companies--jobs-and-salaries--offers), [Job Companion captures](#job-companion-captures)
   - AI Apply: [how it submits](#ai-apply), [pacing](#ai-apply-pacing), [plan and review](#ai-apply-plan-and-review), [learning from the candidate](#ai-apply-learning), [queue and activity](#ai-apply-queue-and-activity), [AI providers](#ai-providers), [answers and runner safety](#answers-and-runner-safety), [apply identity](#apply-identity)
   - Mail, documents and preparation: [mock interviews](#mock-interviews), [apply inbox](#apply-inbox), [apply preferences and applicant profile](#apply-preferences-and-applicant-profile), [application kits](#application-kits), [sharing and translating a résumé](#sharing-and-translating-a-résumé), [role searches](#role-searches), [daily limits](#daily-limits)
@@ -412,11 +412,13 @@ find and replace, snapshots, and Markdown and JSON Resume export.
 
 Résumé Studio opens on the library at `/jobs/resumes`
 (`web/apps/jobs/shell/resumes/library/ResumeHub.tsx`). An empty library offers file upload, pasted
-text, a blank draft and four illustrated role starters. Preview shows the real template and sample
-data without using a slot. After the first save, the starters become compact preview links and New
-résumé groups creation actions. Filter, sort and compare appear with a second résumé. Card and list
-views share the filter, order and default résumé across editor visits. At capacity, creation actions
-disappear. The cover art stays out of the document and its exports.
+text, a blank draft and 19 role starters: four drawn ones, then 15 that show the page they create
+(`library/roleBlueprints.ts`, `library/moreRoleBlueprints.ts`). The library shows eight and a button
+for the rest. Preview shows the real template and sample data without using a slot. After the first
+save, the starters become compact preview links and New résumé groups creation actions. Filter, sort
+and compare appear with a second résumé. Card and list views share the filter, order and default
+résumé across editor visits. At capacity, creation actions disappear. The cover art stays out of the
+document and its exports.
 
 On phones, editable drafts open to the form with a section picker and a Preview button. Explicit
 tool links and uploaded file previews take priority. Export remains available on small screens, and
@@ -424,8 +426,15 @@ Save appears while edits are pending. Text and JSON exports, reading statistics 
 follow the draft on screen. PDF and Word exports of a tailored draft require applying it or saving a
 variant.
 
-The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Guest drafts stay on
-the device until sign-in.
+The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Every starter keeps
+employers, dates, degrees and results in brackets, as examples to replace. `listResumePlaceholders`
+(`ai/resumeAiDiff.ts`) lists every bracket left in the headline, dates, bullets, education,
+certificates and papers, and Export warns about them. Guest drafts stay on the device until sign-in.
+
+In the editor form, Add from a template puts one of 15 bullet formulas under a role or project, and
+Summary templates fills the summary. A person can save their own bullet or summary and use it in any
+résumé (`customize/resumeSnippets.ts`; surfaces `resume-bullets` and `resume-summaries`). A whole
+section is not saved as a template.
 
 ### Original résumé files
 
@@ -596,16 +605,25 @@ with every line tinted by its role, and restores the original look in one click.
 
 ### Résumé templates
 
-Twenty templates (`web/apps/jobs/shell/resumes/templates/`) are data in `catalog.json` (layout,
+Twenty-six templates (`web/apps/jobs/shell/resumes/templates/`) are data in `catalog.json` (layout,
 header, heading treatment, dates, entry order, faces, sizes, color roles, panel, margins, spacing,
 contact order); `backend/resume/template_catalog.json` is a byte-identical embedded copy, and tests
 on both sides fail when they drift. `resolveTemplateDesign` applies a résumé's Design choices to a
 template (a knob moved off the template's own bucket wins) and is mirrored by the Go exports and the
 browser PDF, so the page, the PDF and the DOCX draw the same design. The page renders every template
 through one neutral markup driven by `--rs-*`/`--rt-*` variables and `data-rt-*` attributes
-(`web/apps/jobs/shell/resumes/templates/resume-templates.css`). Twelve single-column, ATS-first
+(`web/apps/jobs/shell/resumes/templates/resume-templates.css`). Eighteen single-column, ATS-first
 templates are public; the multi-column and niche ones carry `public: false` and show only to staff
 (`ResumeAiRoute.staff`) or to a résumé already using them, until released by flipping the flag.
+
+Six of the public designs are made for one purpose: Executive Brief, New Graduate, Research CV,
+Government, Career Change and Principal Engineer. `templates/templateGuide.ts` says who each design
+suits and which sections it is meant to open with. The Design panel's gallery
+(`workspace/ResumeTemplatePicker.tsx`) searches those words, filters by purpose, and keeps starred
+and recent designs (surface `resume-designs`). Picking a design never moves a section; a button
+offers the order the design is made for. The Go side reads its list of templates from the catalog,
+so a new design needs a catalog entry in both copies, the id in `templateCatalog.ts`, a guide entry,
+and the hint in the AI redesign prompt (`backend/internal/jobai/resume_patch.go`).
 
 ### Pipeline table and board
 
@@ -897,6 +915,57 @@ the panel stays open. A form that keeps its own state inside a panel, or on a pa
 `useUnsavedGuard(dirty)` (`web/apps/jobs/hooks/useUnsavedGuard.ts`) and the panel around it asks.
 `TextConfirmDialog` (type the words to go on) is only for a large loss that nothing can restore:
 clearing this device's data and resetting the private tracker.
+
+### Ready text in forms
+
+Forms offer ready text through the shared template engine (`@linearbits/shared/templates`), and a
+person's own templates, stars and recent use are kept by `useTemplateLibrary('jobs', surface)`
+(`@/lib/templates`). Two shapes cover every form outside the Writing Kit:
+
+- **A text box** gets `TextTemplateTools` (`web/apps/jobs/shell/hub/templates/`): Templates opens the
+  gallery with a preview, and Save as template keeps what is in the box. Written text is never
+  replaced without a choice between adding below and replacing. Text over the box's limit is refused.
+  A blank nobody filled stays on the page as `[[Label]]`.
+- **A short field** gets `SuggestionChips`, `ListSuggestions` or a `SuggestionList`. A chip fills a
+  field; it never saves or sends. Amounts, results and start dates have examples, never defaults.
+
+In a message, a choice or date that states a fact, such as the day of an interview, has no default
+either, so its blank shows until someone answers. `lastingAnswers` keeps only the values a variable marks
+`remember` for next time, never what one text said.
+
+| Where | What it offers | Source |
+| --- | --- | --- |
+| Hiring: a role | 28 full job posts in 12 groups, with a list of the fields each one replaces | `employer/jobPosts/` |
+| Hiring: a message | 19 replies from received to the first week. Send waits while a blank is left | `employer/replyTemplates.ts` |
+| Hiring: an interview and a candidate note | 9 rounds with a length and a plan, 5 scorecards, 4 notes | `employer/interviewTemplates.ts` |
+| Interviews: prep notes | Pitches, questions to ask and debriefs | `pipeline/interviews/interviewNoteTemplates.ts` |
+| An application | Notes, prep, next actions, reminders and acceptance notes | `pipeline/applications/applicationNoteTemplates.ts` |
+| Résumé AI | Instructions for a rewrite or a tailored copy | `resumes/ai/instructionTemplates.ts` |
+
+An employer's saved job post keeps its fields and blanks, not its status or the applicants. No
+rejection reply promises feedback.
+
+### The writing library
+
+`/jobs/apply/templates`, Draft a message on an application, the inbox reply box, New message and the
+Reach out dialog share one library (`web/apps/jobs/shell/apply/templates/`): 99 written templates,
+the 32 letters and 214 answers above, and the person's own
+(`useTemplateLibrary('jobs', 'writing')`).
+
+- `useWritingLibrary` lists, stars, saves, duplicates and deletes. `useWritingDraft` joins a template,
+  its form and the text. After a hand edit the form only fills gaps still in the text; anything more
+  waits behind **Write it again**, which can be undone. An answer stays with its template; only the
+  role, company and two names follow the person to the next one.
+- `fitsChannel` picks what suits a reply, an email or outreach, and `templatesForStage` what suits an
+  application. `WritingInsertPanel` is loaded on first use, so reading mail does not load the texts.
+- The role, company and people come from the screen, and the writer's own facts from the applicant
+  profile. A saved salary is only offered as an answer. Times to talk are offered with real dates.
+- No template says it has a file attached: the composers cannot send one, so a document goes as a
+  link.
+- Quick replies and the nudge are templates too (`quickReplies.ts`). One that needs an answer, such as
+  when the person is free, asks before it writes. Send waits once while `[[detail]]`, `{{field}}` or
+  `[Placeholder]` is left in a message or its subject.
+- Unfinished text is kept as a template, never as a saved letter or answer: the server refuses those.
 
 ### Page frame and header
 
@@ -1510,9 +1579,10 @@ pause for candidate review.
 
 **Starters.** Setup links to the application kit, which includes 32 cover-letter starters and 214
 answer starters in categories (`web/apps/jobs/shell/apply/starterTemplates.ts`). These are local
-examples; bracketed personal details must be replaced before a sample can be saved. The compact
-field guide advances through each distinct prompt, replacing repeated prompts together; answers must
-contain text before they can be saved or edited. Saved answers search question and answer text on
+examples; bracketed personal details must be replaced before a sample can be saved. The field guide
+(`apply/TemplateFieldGuide.tsx`) shows every gap of the text as one form and fills the text while the
+person types; words they change by hand are kept, and only the gaps still in the text are asked for.
+Answers must contain text before they can be saved or edited. Saved answers search question and answer text on
 the server while loading 10 per category with category totals and on-demand continuation. Saved
 cover letters search title, role, company, and body on the server and load 12 full letters per page.
 Long libraries stay easy to scan without downloading or rendering every entry at once; unpaged

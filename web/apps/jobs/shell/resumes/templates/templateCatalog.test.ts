@@ -14,11 +14,11 @@ import { catalogTemplateLook } from './templateLook';
 const here = dirname(fileURLToPath(import.meta.url));
 
 describe('the template catalog', () => {
-  it('holds twenty distinct templates, twelve of them public', () => {
+  it('holds twenty-six distinct templates, eighteen of them public', () => {
     const ids = TEMPLATE_CATALOG.map((spec) => spec.id);
-    expect(ids).toHaveLength(20);
-    expect(new Set(ids).size).toBe(20);
-    expect(TEMPLATE_CATALOG.filter((spec) => spec.public)).toHaveLength(12);
+    expect(ids).toHaveLength(26);
+    expect(new Set(ids).size).toBe(26);
+    expect(TEMPLATE_CATALOG.filter((spec) => spec.public)).toHaveLength(18);
     // Public means single-column and ATS-first: no side panels, no margin columns.
     for (const spec of TEMPLATE_CATALOG.filter((entry) => entry.public)) {
       expect(spec.layout).toBe('single');
@@ -38,7 +38,7 @@ describe('the template catalog', () => {
         spec.colors.accent,
       ]),
     );
-    expect(new Set(fingerprints).size).toBe(20);
+    expect(new Set(fingerprints).size).toBe(26);
   });
 
   it('is byte-identical to the copy the server embeds', () => {

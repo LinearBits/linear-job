@@ -29,6 +29,8 @@ import {
   getUndoSeconds,
   setUndoSeconds,
 } from '@jobs/shell/pipeline/inbox/mailOutbox';
+import { MAIL_SIGNATURE_QUERY_KEY } from '@jobs/shell/pipeline/inbox/mailSignature';
+import { SignatureFromProfile } from '@jobs/shell/pipeline/inbox/SignatureFromProfile';
 import { ApplyInboxSection } from '../ApplyInboxSection';
 import { PortalIdentitySettingsSection } from '../PortalIdentitySettingsSection';
 import {
@@ -93,7 +95,7 @@ function InboxSignatureAndSendSection({
 
   const signatureQuery = useQuery(
     {
-      queryKey: ['jobs', 'mailSignature'],
+      queryKey: MAIL_SIGNATURE_QUERY_KEY,
       ...LIVE_READ,
       queryFn: ({ signal }) => getMailSignature(signal),
     },
@@ -123,6 +125,7 @@ function InboxSignatureAndSendSection({
       const next = await saveMailSignature(signature);
       setSavedSignature(next);
       setSignature(next);
+      queryClient.setQueryData(MAIL_SIGNATURE_QUERY_KEY, next);
       toast('Email signature saved.', 'good');
     } catch {
       setSaveError(true);
@@ -203,6 +206,17 @@ function InboxSignatureAndSendSection({
                 }}
                 className="w-full resize-y rounded-[var(--radius)] border border-edge bg-panel px-3 py-2 text-sm leading-snug text-ink outline-none focus:border-edge2 disabled:opacity-60"
               />
+              {!readOnly ? (
+                <SignatureFromProfile
+                  value={signature}
+                  maxLength={MAX_SIGNATURE_LENGTH}
+                  disabled={saving}
+                  onChange={(next) => {
+                    setSignature(next);
+                    setSaveError(false);
+                  }}
+                />
+              ) : null}
               {saveError ? (
                 <JobsInlineError message="Could not save your signature. Try saving again." />
               ) : null}

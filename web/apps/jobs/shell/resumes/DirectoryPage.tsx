@@ -367,9 +367,9 @@ export function DirectoryPage({
         ) : entries.length === 0 ? (
           <div className="resume-directory-empty">
             <div aria-hidden className="resume-directory-empty__art">
-              {ROLE_BLUEPRINTS.map((role) => (
-                <img key={role.id} src={role.art} alt="" />
-              ))}
+              {ROLE_BLUEPRINTS.flatMap((role) =>
+                role.art ? [<img key={role.id} src={role.art} alt="" />] : [],
+              )}
             </div>
             <h3>No public résumés yet</h3>
             <p>

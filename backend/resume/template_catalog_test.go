@@ -26,9 +26,9 @@ func TestTemplateCatalogCopyMatchesTheStudio(t *testing.T) {
 	}
 }
 
-func TestTemplateCatalogHasTwentyDistinctTemplates(t *testing.T) {
-	if len(templateCatalog) != 20 {
-		t.Fatalf("catalog has %d templates, want 20", len(templateCatalog))
+func TestTemplateCatalogHasTwentySixDistinctTemplates(t *testing.T) {
+	if len(templateCatalog) != 26 {
+		t.Fatalf("catalog has %d templates, want 26", len(templateCatalog))
 	}
 	public := 0
 	for id, spec := range templateCatalog {
@@ -39,8 +39,8 @@ func TestTemplateCatalogHasTwentyDistinctTemplates(t *testing.T) {
 			public++
 		}
 	}
-	if public == 0 {
-		t.Fatal("no public templates")
+	if public != 18 {
+		t.Fatalf("%d public templates, want 18", public)
 	}
 	if catalogTemplate("no-such-template").ID != "classic" || catalogTemplate("").ID != "classic" {
 		t.Fatal("unknown templates must fall back to Classic")
@@ -324,5 +324,57 @@ func TestDesignAccentRecoloursHeadingsAndPanel(t *testing.T) {
 	}
 	if !strings.Contains(document, accent+" 0.00 0.00 ") {
 		t.Error("panel did not follow the accent")
+	}
+}
+
+func TestRedesignPromptOffersEveryTemplate(t *testing.T) {
+	prompt, err := os.ReadFile(filepath.Join("..", "internal", "jobai", "resume_patch.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := range templateCatalog {
+		if !bytes.Contains(prompt, []byte(fmt.Sprintf("%q", id))) {
+			t.Errorf("the redesign prompt does not name %q", id)
+		}
+		if got := sanitizeDesignRecommendation(ResumeDesignRecommendation{TemplateID: id}, Mapping{}); got.TemplateID != id {
+			t.Errorf("a suggested %q became %q", id, got.TemplateID)
+		}
+	}
+}
+
+func TestRedesignGoalsPickTheirTemplate(t *testing.T) {
+	for goal, want := range map[string]string{"graduate": "graduate", "federal": "federal", "pivot": "pivot", "academic": "academic"} {
+		got := HeuristicRedesignRecommendation(Mapping{}, "", "", "Preferred template aesthetic: "+goal)
+		if got.TemplateID != want {
+			t.Errorf("goal %q picked %q, want %q", goal, got.TemplateID, want)
+		}
+	}
+	// A summary that mentions a federal client is not a request for that layout.
+	if got := HeuristicRedesignRecommendation(Mapping{Summary: "Built payroll for a federal agency."}, "", "", ""); got.TemplateID == "federal" {
+		t.Error("the summary picked the government layout")
+	}
+}
+
+func TestNewSingleColumnTemplates(t *testing.T) {
+	// Executive Brief leads with the firm and stacks contact details flush right.
+	briefing := buildPDFString(t, catalogFixture("briefing"))
+	firm, role := strings.Index(briefing, "(Arity \\(Allstate\\)) Tj"), strings.Index(briefing, "(Senior Software Engineer) Tj")
+	if firm < 0 || role < 0 || firm > role {
+		t.Errorf("briefing: firm at %d, role at %d, want the firm first", firm, role)
+	}
+	margin := 0.55 * 72
+	if _, right := pdfTextExtent(t, briefing, "jordan@example.com"); math.Abs(right-(pdfPageW-margin)) > 0.05 {
+		t.Errorf("briefing contact ends at %.2f, want flush right", right)
+	}
+	// Government and the Research CV number their pages; the others do not.
+	for id, want := range map[string]bool{"federal": true, "scholar": true, "graduate": false, "pivot": false, "principal": false} {
+		spec := catalogTemplate(id)
+		if spec.PageNumbers != want || spec.RunningHeader != want {
+			t.Errorf("%s: page numbers %v, running header %v, want both %v", id, spec.PageNumbers, spec.RunningHeader, want)
+		}
+	}
+	// Career Change draws each heading on a tint of its accent.
+	if pivot := buildPDFString(t, catalogFixture("pivot")); !strings.Contains(pivot, "0.9294 0.8980 0.9804 rg") {
+		t.Error("pivot heading tint missing")
 	}
 }

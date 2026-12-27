@@ -16,7 +16,7 @@ import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { writeSessionDraft } from '@jobs/lib/persistence/sessionDraft';
 import { compactError, isVerified } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
-import { applyJobTemplate, assessJobQuality } from './employerIntelligence';
+import { assessJobQuality } from './employerIntelligence';
 import {
   EMPTY_JOB,
   JOBS_PAGE_SIZE,
@@ -84,6 +84,7 @@ export function EmployerJobs({
   const [listActionError, setListActionError] = useState('');
   const [page, setPage] = useState(0);
   const [roleError, setRoleError] = useState('');
+  const [templateOpen, setTemplateOpen] = useState<string | null>(null);
   // Leaving, pausing or closing with unsaved edits asks first: save, discard or stay.
   const [unsavedChoice, setUnsavedChoice] = useState<null | 'leave' | 'pause' | 'close'>(null);
   const unsavedPromptRef = useRef<HTMLButtonElement>(null);
@@ -188,17 +189,23 @@ export function EmployerJobs({
     setPage(0);
   }, [query, statusFilter, sortBy]);
 
+  /** The comma and line lists are typed as text, so they follow every whole-post change. */
+  function showInEditor(job: EmployerJobInput) {
+    editRevision.current += 1;
+    setEditor(job);
+    setSkillsText(job.skills.join(', '));
+    setBenefitsText(job.benefits.join(', '));
+    setQuestionsText(job.screeningQuestions.map((item) => item.question).join('\n'));
+  }
+
   function startDraft() {
     editorSession.current += 1;
-    editRevision.current += 1;
     draftIdempotencyKey.current =
       typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `job-draft-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-    setEditor({ ...EMPTY_JOB, skills: [], benefits: [], screeningQuestions: [] });
-    setSkillsText('');
-    setBenefitsText('');
-    setQuestionsText('');
+    showInEditor({ ...EMPTY_JOB, skills: [], benefits: [], screeningQuestions: [] });
+    setTemplateOpen(null);
     setEditingId(null);
     setEditingVersion(null);
     setDirty(false);
@@ -210,24 +217,31 @@ export function EmployerJobs({
   }
 
   function startFromTemplate(templateId: string) {
-    const template = applyJobTemplate(templateId);
-    if (!template) return;
     startDraft();
-    setEditor(template);
-    setSkillsText(template.skills.join(', '));
-    setBenefitsText(template.benefits.join(', '));
-    setQuestionsText(template.screeningQuestions.map((item) => item.question).join('\n'));
-    setDirty(true);
+    setTemplateOpen(templateId);
+  }
+
+  /** Returns an undo that does nothing once another role is open. */
+  function fillFromTemplate(next: EmployerJobInput): () => void {
+    const session = editorSession.current;
+    const before = editor;
+    const show = (job: EmployerJobInput) => {
+      showInEditor(job);
+      setRoleError('');
+      setDirty(true);
+      setSaveState((current) => (conflict || current === 'saving' ? current : 'idle'));
+    };
+    show(next);
+    return () => {
+      if (before && session === editorSession.current) show(before);
+    };
   }
 
   function startEditing(job: EmployerJob) {
     editorSession.current += 1;
-    editRevision.current += 1;
     draftIdempotencyKey.current = '';
-    setEditor(editableJob(job));
-    setSkillsText((job.skills ?? []).join(', '));
-    setBenefitsText((job.benefits ?? []).join(', '));
-    setQuestionsText((job.screeningQuestions ?? []).map((item) => item.question).join('\n'));
+    showInEditor(editableJob(job));
+    setTemplateOpen(null);
     setEditingId(job.id);
     setEditingVersion(job.version);
     setDirty(false);
@@ -524,7 +538,9 @@ export function EmployerJobs({
         onRunAction={(action) => void runAction(action)}
         onCopyPublicLink={(job) => void copyPublicLink(job)}
         onDuplicate={(job) => void duplicate(job)}
-        onApplyTemplate={startFromTemplate}
+        templateOpen={templateOpen}
+        onTemplateOpenChange={setTemplateOpen}
+        onFillFromTemplate={fillFromTemplate}
       />
     );
   }

@@ -1,8 +1,7 @@
-import { useDeferredValue, useId, useState } from 'react';
+import { useId } from 'react';
 import {
   AlignCenterIcon,
   AlignLeftIcon,
-  CheckIcon,
   FileScanIcon,
   Loader2Icon,
   RotateCcwIcon,
@@ -20,15 +19,11 @@ import {
   clampResumeFontScale,
 } from '../customize/resumeCanvasConfig';
 import type { ResumeMapping, ResumePresentation } from '../data/resumesApi';
-import {
-  availableResumeTemplates,
-  resolveTemplate,
-  type ResumeTemplateCategory,
-  type ResumeTemplateId,
-} from '../ResumeTemplate';
+import { resolveTemplate } from '../ResumeTemplate';
 import { hasSourceStyle } from '../source/originalTemplate';
 import { describeSourceStyle } from '../source/sourceReport';
-import { StudioCard, TemplateThumb } from './StudioCard';
+import { ResumeTemplatePicker } from './ResumeTemplatePicker';
+import { StudioCard } from './StudioCard';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export { StudioCard } from './StudioCard';
@@ -36,29 +31,6 @@ export { StudioCard } from './StudioCard';
 const FIELD_CLS =
   'h-8 w-full rounded-lg border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink transition focus:border-[color-mix(in_oklab,var(--text)_30%,var(--border))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
 const LABEL_CLS = 'mb-1 block text-[length:var(--fs-xs)] font-medium text-ink3';
-
-const TEMPLATE_CATEGORIES: readonly { id: ResumeTemplateCategory; label: string }[] = [
-  { id: 'all', label: 'All' },
-  { id: 'classic', label: 'Classic' },
-  { id: 'modern', label: 'Modern' },
-  { id: 'executive', label: 'Executive' },
-  { id: 'technical', label: 'Technical' },
-  { id: 'creative', label: 'Creative' },
-];
-
-/** What a template's structure means on the page, for the gallery tile. */
-const LAYOUT_NOTES: Partial<Record<ResumeTemplateId, string>> = {
-  product: 'Side panel',
-  atlas: 'Side panel',
-  cascade: 'Side panel',
-  editorial: 'Margin titles',
-  swiss: 'Margin titles',
-  academic: 'Dates column',
-  timeline: 'Timeline',
-  horizon: 'Header band',
-  faang: 'Split header',
-  ivy: 'Harvard entries',
-};
 
 /** Dock panel: page length, live-thumbnail templates, colour and typography for the live page. */
 export function ResumeDesignPanel({
@@ -98,17 +70,11 @@ export function ResumeDesignPanel({
   const spacingId = useId();
   const sectionSpacingId = useId();
   const scaleId = useId();
-  const [category, setCategory] = useState<ResumeTemplateCategory>('all');
-  const thumbMapping = useDeferredValue(mapping);
   const presentation = mapping.presentation ?? {};
   const activeTemplate = resolveTemplate(mapping.templateId);
   const fontScale = clampResumeFontScale(presentation.fontScale);
 
-  const templates = availableResumeTemplates(mapping, { staff });
-  const visibleTemplates =
-    category === 'all' ? templates : templates.filter((t) => t.category === category);
   const measured = hasSourceStyle(presentation) ? presentation.sourceStyle! : null;
-  const activeLabel = templates.find((t) => t.id === activeTemplate)?.label ?? 'Template';
   const activePreset = RESUME_COLOR_PRESETS.find(
     (preset) =>
       presentation.accentColor === preset.accentColor &&
@@ -206,58 +172,12 @@ export function ResumeDesignPanel({
         </div>
       </StudioCard>
 
-      <StudioCard
-        title="Template"
-        collapsible
-        summary={activeLabel}
-        aside={<span className="resume-studio-card__count">{visibleTemplates.length}</span>}
-      >
-        <div className="flex flex-wrap gap-1" role="group" aria-label="Template categories">
-          {TEMPLATE_CATEGORIES.map((cat) => (
-            <button
-              tabIndex={0}
-              key={cat.id}
-              type="button"
-              aria-pressed={category === cat.id}
-              onClick={() => setCategory(cat.id)}
-              className="resume-focus-chip"
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
-        {/* Three small live thumbnails a row; what each layout does is its tooltip. */}
-        <div className="grid grid-cols-3 gap-1.5">
-          {visibleTemplates.map((tpl) => {
-            const active = activeTemplate === tpl.id;
-            const note = LAYOUT_NOTES[tpl.id];
-            return (
-              <button
-                tabIndex={0}
-                key={tpl.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onTemplateChange(tpl.id)}
-                className="resume-template-tile"
-                data-compact=""
-                aria-label={`${tpl.label} template${tpl.public ? '' : ' (staff preview)'}`}
-                title={[tpl.blurb, note, tpl.public ? '' : 'Staff preview']
-                  .filter(Boolean)
-                  .join(' · ')}
-              >
-                <TemplateThumb mapping={thumbMapping} templateId={tpl.id} />
-                <span className="flex w-full min-w-0 items-center gap-1 font-medium text-ink">
-                  <span className="truncate">{tpl.label}</span>
-                  {active ? <CheckIcon className="h-3 w-3 shrink-0 text-ink2" aria-hidden /> : null}
-                  {!tpl.public ? (
-                    <span className="resume-template-tile__staff-dot" aria-hidden />
-                  ) : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </StudioCard>
+      <ResumeTemplatePicker
+        mapping={mapping}
+        staff={staff}
+        onTemplateChange={onTemplateChange}
+        onPresentationChange={onPresentationChange}
+      />
 
       <StudioCard
         title="Colour & alignment"

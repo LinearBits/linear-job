@@ -128,7 +128,7 @@ describe('Résumé Studio Redesign components', () => {
     expect(onJump).toHaveBeenCalledWith('experience.0.bullets.1.text');
   });
 
-  it('ResumeDesignPanel shows the twelve public templates, and all twenty to staff', () => {
+  it('ResumeDesignPanel shows the eighteen public templates, not the staff preview', () => {
     const onTemplateChange = vi.fn();
     const { container } = render(
       <ResumeDesignPanel
@@ -141,7 +141,7 @@ describe('Résumé Studio Redesign components', () => {
       />,
     );
 
-    expect(container.querySelectorAll('.resume-template-tile__thumb')).toHaveLength(12);
+    expect(container.querySelectorAll('.resume-template-tile__thumb')).toHaveLength(18);
     expect(screen.queryByRole('button', { name: /Swiss Grid/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Ivy League/ }));
     expect(onTemplateChange).toHaveBeenCalledWith('ivy');
@@ -160,9 +160,9 @@ describe('Résumé Studio Redesign components', () => {
         staff
       />,
     );
-    expect(container.querySelectorAll('.resume-template-tile__thumb')).toHaveLength(20);
+    expect(container.querySelectorAll('.resume-template-tile__thumb')).toHaveLength(26);
     expect(container.querySelectorAll('.resume-template-tile__staff-dot')).toHaveLength(8);
-    fireEvent.click(screen.getByRole('button', { name: /Swiss Grid/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Swiss Grid/ }));
     expect(onTemplateChange).toHaveBeenCalledWith('swiss');
   });
 

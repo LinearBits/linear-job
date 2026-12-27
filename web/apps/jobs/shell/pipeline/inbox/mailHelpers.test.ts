@@ -23,7 +23,7 @@ import { mailSendErrorText, messageTime, splitQuoted } from './mailText';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { clearDraft, draftKey, draftKeys, readDraft, writeDraft } from './mailDrafts';
 import { snoozeChoices } from './MailThreadActions';
-import { appendSignature, nudgeBody } from './MailComposer';
+import { waitingFor } from './MailComposer';
 import { waitingLabel } from './mailUi';
 import { daysSince } from '@jobs/lib/format';
 
@@ -347,18 +347,12 @@ describe('snooze choices', () => {
 });
 
 describe('composer helpers', () => {
-  it('appends a signature once', () => {
-    expect(appendSignature('Hi.', 'Ahmed')).toBe('Hi.\n\nAhmed');
-    expect(appendSignature('Hi.\n\nAhmed', 'Ahmed')).toBe('Hi.\n\nAhmed');
-    expect(appendSignature('Hi.', '  ')).toBe('Hi.');
-  });
-
-  it('writes a nudge that names how long it has been', () => {
-    expect(nudgeBody('Priya', 'Ahmed', 6)).toContain('6 days ago');
-    expect(nudgeBody('', 'Ahmed', 14)).toMatch(/^Hi,\n/);
-    expect(nudgeBody('', 'Ahmed', 14)).toContain('2 weeks ago');
-    expect(nudgeBody('', 'Ahmed', 11)).toContain('2 weeks ago');
-    expect(nudgeBody('', 'Ahmed', 9)).toContain('1 week ago');
+  it('says how long it has been the way a person would', () => {
+    expect(waitingFor(1)).toBe('yesterday');
+    expect(waitingFor(6)).toBe('6 days ago');
+    expect(waitingFor(9)).toBe('1 week ago');
+    expect(waitingFor(11)).toBe('2 weeks ago');
+    expect(waitingFor(14)).toBe('2 weeks ago');
   });
 
   it('counts whole waiting days', () => {

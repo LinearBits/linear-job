@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -21,6 +21,7 @@ import { coverStarters, fillCoverStarter } from '../starterTemplates';
 import { PanelLoading } from '../PanelLoading';
 import { LETTER_MAX_CHARS, overLimitMessage } from '../applyLimits';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
+import { useTemplateProfileName } from '../templates/useTemplateProfileName';
 import { hasLetterPlaceholders } from './letterPlaceholders';
 import {
   COVER_AI_ACCESS_ERROR,
@@ -128,6 +129,13 @@ export function CoverLettersPanel({
     selectedJob && !visibleJobs.some((job) => job.id === selectedJob.id)
       ? [selectedJob, ...visibleJobs]
       : visibleJobs;
+
+  const pickedJob = jobOptions.find((job) => job.id === jobId);
+  const myName = useTemplateProfileName();
+  const known = useMemo(
+    () => ({ role: pickedJob?.title, company: pickedJob?.companyName, myName }),
+    [myName, pickedJob?.companyName, pickedJob?.title],
+  );
 
   useUnsavedGuard(Boolean(draft.trim()));
 
@@ -369,6 +377,7 @@ export function CoverLettersPanel({
         draftSourceVersion={draftSourceVersion}
         draftTooLong={draftTooLong}
         draftFileTitle={draftFileTitle}
+        known={known}
         refineInstruction={refineInstruction}
         onDraftChange={changeDraft}
         onReplaceDraft={replaceDraft}

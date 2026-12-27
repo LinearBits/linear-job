@@ -1,5 +1,5 @@
 /**
- * The résumé template catalog: twenty designs described as data
+ * The résumé template catalog: every design described as data
  * (`catalog.json`), and the one resolution every renderer draws from — the
  * live page, the browser PDF, and (through the byte-identical copy in
  * `backend/resume/template_catalog.json`) the server's PDF and
@@ -37,7 +37,13 @@ export type CatalogTemplateId =
   | 'timeline'
   | 'bold'
   | 'elegant'
-  | 'cascade';
+  | 'cascade'
+  | 'briefing'
+  | 'graduate'
+  | 'scholar'
+  | 'federal'
+  | 'pivot'
+  | 'principal';
 
 export type TemplateCategory = 'classic' | 'modern' | 'executive' | 'technical' | 'creative';
 /** Page structure: one column, a side panel, or section titles in a margin column. */

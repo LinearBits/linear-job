@@ -1,3 +1,4 @@
+import type { TemplateDefinition, TemplateVariable } from '@linearbits/shared/templates';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
@@ -8,34 +9,54 @@ export type TemplateFamily =
   | 'interview'
   | 'offer'
   | 'networking'
+  | 'current_job'
   | 'resume'
   | 'hiring';
 
 export type TemplateKind = 'email' | 'message' | 'document' | 'answer' | 'snippet';
 
-export interface JobTemplate {
-  id: string;
-  family: TemplateFamily;
-  kind: TemplateKind;
-  title: string;
-  description: string;
+/** What a template writes. A text without a subject line keeps it empty. */
+export type WritingPayload = { readonly subject: string; readonly body: string };
+
+interface TemplateFacts {
+  readonly family: TemplateFamily;
+  readonly kind: TemplateKind;
+  readonly title: string;
+  readonly description: string;
   /** When to send or use it, in one short phrase. */
-  when?: string;
-  subject?: string;
-  body: string;
+  readonly when?: string | undefined;
   /** Tracker stages where this template is the natural next message. */
-  stages?: readonly ApplicationStatus[];
+  readonly stages?: readonly ApplicationStatus[] | undefined;
   /** A hard length limit the destination enforces (LinkedIn notes, form fields). */
-  limit?: number;
+  readonly limit?: number | undefined;
   /** The library sub-group shown as a small label. */
-  group?: string;
+  readonly group?: string | undefined;
   /** Saved into the answer library under this category. */
-  answerCategory?: AnswerCategory;
-  tone?: string;
+  readonly answerCategory?: AnswerCategory | undefined;
+  readonly tone?: string | undefined;
+}
+
+/** How a template is written in the data files. */
+export interface WrittenTemplate extends TemplateFacts {
+  readonly id: string;
+  readonly subject?: string | undefined;
+  readonly body: string;
+  readonly variables?: readonly TemplateVariable[] | undefined;
+}
+
+/** A template as the library, the gallery and the writer use it. */
+export interface JobTemplate extends TemplateDefinition<WritingPayload>, TemplateFacts {
+  readonly title: string;
+  readonly description: string;
+  readonly when?: string | undefined;
+  /** Set on the person's own templates. */
+  readonly own?: boolean | undefined;
+  /** The built-in template an own one started from. */
+  readonly basedOn?: string | undefined;
 }
 
 export interface TemplateFamilyMeta {
-  id: TemplateFamily;
-  label: string;
-  blurb: string;
+  readonly id: TemplateFamily;
+  readonly label: string;
+  readonly blurb: string;
 }

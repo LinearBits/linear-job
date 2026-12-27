@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { ApplicationDetailFeatures } from './ApplicationWorkspaceFeatures';
@@ -112,6 +112,29 @@ describe('ApplicationDetailFeatures', () => {
     expect(hasUnsavedEdits()).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
     expect(name().value).toBe('');
+  });
+
+  it('fills a round and a reminder from ready values, and invents no rating', async () => {
+    api.listInterviewPrepNotes.mockResolvedValue([]);
+    render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    await screen.findByText(/Plan each round/);
+    fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
+    const rounds = within(screen.getByRole('group', { name: 'Common rounds' }));
+    const [round] = rounds.getAllByRole('button');
+    fireEvent.click(round!);
+    expect((screen.getByLabelText('Round name') as HTMLInputElement).value).toBe(
+      round!.textContent,
+    );
+    expect((screen.getByLabelText('Confidence rating') as HTMLSelectElement).value).toBe('');
+
+    const reminders = within(screen.getByRole('group', { name: 'Common reminders' }));
+    const [first, second] = reminders.getAllByRole('button');
+    const due = document.querySelector<HTMLInputElement>('input[type="date"]')!;
+    fireEvent.click(first!);
+    expect(due.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    fireEvent.change(due, { target: { value: '2027-05-04' } });
+    fireEvent.click(second!);
+    expect(due.value).toBe('2027-05-04');
   });
 
   it('asks before deleting a debrief and says when the delete fails', async () => {

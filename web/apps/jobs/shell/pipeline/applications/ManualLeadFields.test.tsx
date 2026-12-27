@@ -1,7 +1,7 @@
 /** @vitest-environment happy-dom */
 import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import {
   EMPTY_MANUAL_LEAD,
   ManualLeadFields,
@@ -68,5 +68,23 @@ describe('ManualLeadFields', () => {
     expect((screen.getByLabelText('Contract subtype') as HTMLSelectElement).value).toBe('');
     expect((screen.getByLabelText('Lead source') as HTMLSelectElement).value).toBe('company_site');
     expect((screen.getByLabelText('Unit') as HTMLSelectElement).value).toBe('year');
+  });
+
+  it('sets a follow-up day with a ready next action, and keeps a day already chosen', () => {
+    render(<Harness />);
+    fireEvent.click(screen.getByText('Job details, pay and follow-up'));
+    const next = screen.getByRole('group', { name: 'Common next actions' });
+    const chips = within(next).getAllByRole('button');
+    const followUp = screen.getByLabelText('Follow-up date') as HTMLInputElement;
+
+    fireEvent.click(chips[0]!);
+    expect((screen.getByLabelText('Next action (optional)') as HTMLInputElement).value).toBe(
+      chips[0]!.textContent,
+    );
+    expect(followUp.value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    fireEvent.change(followUp, { target: { value: '2027-03-01' } });
+    fireEvent.click(chips[1]!);
+    expect(followUp.value).toBe('2027-03-01');
   });
 });

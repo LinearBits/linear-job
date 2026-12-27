@@ -21,6 +21,13 @@ import {
 } from '../data/resumesApi';
 import { isOpenAIKeyError } from '../formatResumeAiError';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
+import { SuggestionChips } from '@jobs/shell/hub/templates/Suggestions';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
+import {
+  INSTRUCTION_CATEGORIES,
+  INSTRUCTION_TEMPLATES,
+  QUICK_INSTRUCTIONS,
+} from './instructionTemplates';
 
 const POLISH_FOCUS_OPTIONS = [
   { id: '', label: 'General polish' },
@@ -35,14 +42,20 @@ const REDESIGN_GOALS = [
   { id: 'executive', label: 'Staff / Principal / Executive authority' },
   { id: 'modern', label: 'Modern product & startup velocity' },
   { id: 'academic', label: 'Research, ML & systems rigor' },
+  { id: 'graduate', label: 'First job: education and projects lead' },
+  { id: 'pivot', label: 'Career change: skills lead' },
+  { id: 'federal', label: 'Government: plain and complete' },
 ];
 
-const QUICK_INSTRUCTIONS = [
-  'Make it more senior',
-  'Quantify impact',
-  'Add leadership focus',
-  'Tighten summary',
-];
+/** A quick request joins what is already typed; it only replaces another quick request. */
+function withQuickInstruction(text: string, picked: string): string {
+  const written = text.trim();
+  if (!written || QUICK_INSTRUCTIONS.includes(written)) return picked;
+  return `${/[.!?]$/.test(written) ? written : `${written}.`} ${picked}`;
+}
+
+/** The server's limit for one instruction. */
+const INSTRUCTION_MAX_LENGTH = 3_000;
 
 export type ResumeAiDiffResult = PolishResumeResponse | EditResumeResponse | RedesignResumeResponse;
 
@@ -161,7 +174,7 @@ export function ResumeAiStudioBar({
   const handleRedesign = () =>
     run(() => redesignResume(resumeId, { goal: redesignGoal, scope, ...options() }), 'AI Redesign');
 
-  const onInstructionKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onInstructionKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     // Enter that commits an IME composition must not send a half-typed instruction.
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
@@ -254,12 +267,13 @@ export function ResumeAiStudioBar({
             ) : mode === 'edit' ? (
               <div className="space-y-2.5">
                 <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
+                  <textarea
+                    rows={2}
+                    maxLength={INSTRUCTION_MAX_LENGTH}
                     value={instruction}
                     onChange={(e) => setInstruction(e.target.value)}
                     onKeyDown={onInstructionKeyDown}
-                    placeholder="e.g. Cut to one page, stress Kafka work"
+                    placeholder="Cut it to one page and lead with the Kafka work"
                     aria-label="Instruction"
                     className={FIELD}
                     autoFocus
@@ -275,19 +289,23 @@ export function ResumeAiStudioBar({
                     <SendIcon className="size-3.5" aria-hidden />
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1">
-                  {QUICK_INSTRUCTIONS.map((q) => (
-                    <button
-                      tabIndex={0}
-                      key={q}
-                      type="button"
-                      onClick={() => setInstruction(q)}
-                      className="rstudio-ai__chip"
-                    >
-                      {q}
-                    </button>
-                  ))}
-                </div>
+                <SuggestionChips
+                  label="Quick instructions"
+                  options={QUICK_INSTRUCTIONS}
+                  value={instruction}
+                  onPick={(picked) => setInstruction((text) => withQuickInstruction(text, picked))}
+                />
+                <TextTemplateTools
+                  surface="resume-ai-instructions"
+                  templates={INSTRUCTION_TEMPLATES}
+                  categories={INSTRUCTION_CATEGORIES}
+                  context={targetRole.trim() ? { role: targetRole.trim() } : undefined}
+                  noun="instruction"
+                  value={instruction}
+                  onChange={setInstruction}
+                  maxLength={INSTRUCTION_MAX_LENGTH}
+                  label="Instruction templates"
+                />
               </div>
             ) : (
               <div className="space-y-2.5">

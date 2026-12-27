@@ -12,7 +12,7 @@ import { CoverLettersPage } from './CoverLettersPage';
 import { KitsPage } from './kits/KitsPage';
 import { ProfileAnswersPage } from './ProfileAnswersPage';
 import { TemplatesPage } from './templates/TemplatesPage';
-import { allJobTemplates } from './templates/jobTemplates';
+import { JOB_TEMPLATES } from './templates/jobTemplates';
 import { WritingKitToolbarProvider } from './writing-kit/WritingKitToolbar';
 // Filter pills and their popovers (the pill's on-state and panel styles).
 import '@jobs/shell/hub/shared/jobSearch.css';
@@ -39,7 +39,7 @@ const TABS: readonly (JobsSegment<KitTabId> & { to: string; subtitle: string })[
     label: 'Templates',
     to: JOBS_PATHS.applyTemplates,
     icon: LayoutTemplateIcon,
-    badge: allJobTemplates().length,
+    badge: JOB_TEMPLATES.length,
     subtitle: 'Emails, answers and snippets ready to fill in',
   },
   {

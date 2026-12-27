@@ -3,10 +3,12 @@ import type { ResumeDiffChange } from '../data/resumesApi';
 
 const MARKDOWN_LINK_REGEX = /\[[^\]]+\]\([^\)]+\)/g;
 const PLACEHOLDER_REGEX = /\[[^\]]+\]/g;
+/** How papers number or mark a reference: "[1]", "[2-3]", "[4, 7]", "[J1]", "[Online]". */
+const CITATION_REGEX = /\[(?:[A-Z]{0,2}\d{1,3}(?:\s*[-–,]\s*[A-Z]{0,2}\d{1,3})*|online)\]/gi;
 
 /**
  * Extracts all bracketed placeholder strings (e.g. "[cut X% latency]") found in
- * résumé summary, experience bullets, project bullets, skills, education, and certifications.
+ * résumé: its headline, summary, dates, bullets, skills, education, certificates and papers.
  * Markdown links such as "[Portfolio](https://...)" are stripped first to avoid false alarms.
  */
 export function listResumePlaceholders(mapping: ResumeMapping): string[] {
@@ -20,10 +22,13 @@ export function listResumePlaceholders(mapping: ResumeMapping): string[] {
     }
   };
 
+  scan(mapping.contact?.headline);
   scan(mapping.summary);
   for (const exp of mapping.experience ?? []) {
     scan(exp.role);
     scan(exp.company);
+    scan(exp.start);
+    scan(exp.end);
     for (const b of exp.bullets ?? []) {
       scan(typeof b === 'string' ? b : b.text);
     }
@@ -40,11 +45,20 @@ export function listResumePlaceholders(mapping: ResumeMapping): string[] {
   for (const edu of mapping.education ?? []) {
     scan(edu.school);
     scan(edu.degree);
+    scan(edu.end);
     scan(edu.details);
   }
   for (const cert of mapping.certifications ?? []) {
     const name = typeof cert === 'string' ? cert : cert.name;
     scan(name);
+    if (typeof cert !== 'string') {
+      scan(cert.issuer);
+      scan(cert.date);
+    }
+  }
+  // Only here: in a bullet, "[240]" is a number the person still has to replace.
+  for (const publication of mapping.publications ?? []) {
+    scan(publication.replace(CITATION_REGEX, ''));
   }
 
   return matches;

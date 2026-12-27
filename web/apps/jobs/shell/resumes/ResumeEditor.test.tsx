@@ -299,7 +299,40 @@ describe('ResumeEditor live preview', () => {
     expect(screen.getByDisplayValue('Acme')).toBeTruthy();
     expect(screen.getByDisplayValue('Side project')).toBeTruthy();
     fireEvent.click(screen.getAllByRole('button', { name: 'Add bullet' })[0]!);
-    expect(screen.getByPlaceholderText('Bullet')).toBeTruthy();
+    expect(screen.getByPlaceholderText(/^Cut report time/)).toBeTruthy();
+  });
+
+  it('adds a bullet from a template, and keeps a written one for next time', async () => {
+    const experience = [
+      {
+        company: 'Acme',
+        role: 'Engineer',
+        start: '2022',
+        end: '2024',
+        bullets: [{ text: 'Ran the billing service.', tags: [] }],
+      },
+    ];
+    render(
+      <ResumeEditor
+        resume={{ ...resume, mapping: { ...resume.mapping, experience } }}
+        onSaved={vi.fn()}
+      />,
+    );
+    const section = within(
+      document.querySelector<HTMLElement>('[data-resume-section="experience"]')!,
+    );
+    const bullets = () => section.getAllByRole('textbox', { name: /^Experience bullet/ });
+
+    fireEvent.click(section.getAllByRole('button', { name: 'Add from a template' })[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Built it from nothing' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use template' }));
+    const after = bullets().map((box) => (box as HTMLTextAreaElement).value);
+    expect(after).toHaveLength(2);
+    expect(after[0]).toBe('Ran the billing service.');
+    expect(after[1]).toMatch(/^Built \[\[What you built\]\]/);
+
+    fireEvent.click(section.getAllByRole('button', { name: 'Save as template' })[0]!);
+    expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 
   it('labels skill columns and hides trivial lowercase-name tag clones', async () => {

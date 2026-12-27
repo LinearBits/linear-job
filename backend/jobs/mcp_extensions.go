@@ -32,7 +32,7 @@ func (h *Handler) MCPContribution(ctx context.Context, p *jobcontract.Profile) j
 		Tools:             h.jobsMCPTools(ctx, p),
 		Resources:         h.mcpResources(ctx, p),
 		ResourceTemplates: h.mcpResourceTemplates(ctx, p),
-		Prompts:           h.mcpPrompts(),
+		Prompts:           h.mcpPrompts(p),
 	}
 }
 
@@ -185,63 +185,10 @@ func (h *Handler) mcpResourceTemplates(_ context.Context, p *jobcontract.Profile
 				return &mcp.ResourceContents{URI: uri, MIMEType: "application/json", Text: string(raw)}, nil
 			},
 			Complete: func(rCtx context.Context, argName, val string) ([]string, error) {
-				if p == nil || argName != "id" || h.repo == nil {
+				if argName != "id" {
 					return []string{}, nil
 				}
-				page, err := h.repo.ListApplications(rCtx, p.ID, 10, 0, "", val)
-				if err != nil {
-					return []string{}, nil
-				}
-				ids := make([]string, 0, len(page.Applications))
-				for _, a := range page.Applications {
-					ids = append(ids, a.ID)
-				}
-				return ids, nil
-			},
-		},
-	}
-}
-
-func (h *Handler) mcpPrompts() []mcp.Prompt {
-	return []mcp.Prompt{
-		{
-			Name: "plan_job_search", Title: "Plan today's job search",
-			Description: "Review the pipeline and prioritize follow-ups.",
-			Requires:    []string{"get_pipeline_summary", "get_application"},
-			Text:        "Review my pipeline counts and follow-up suggestions. Check the top applications and give me three prioritized next steps with dates and reasons. Draft only. Do not send messages or change anything.",
-		},
-		{
-			Name: "prepare_for_role", Title: "Prepare for a role",
-			Description: "Turn a job's requirements into a study plan using LinearBits Learn.",
-			Requires:    []string{"get_job", "search_learning", "get_learning_progress"},
-			Arguments: []mcp.PromptArgument{
-				{Name: "role", Description: "Optional target role or job ID to prepare for.", Required: false},
-			},
-			Render: func(_ context.Context, args map[string]string) (string, error) {
-				if role := strings.TrimSpace(args["role"]); role != "" {
-					return "Use get_job for \"" + role + "\". Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records.", nil
-				}
-				return "Ask which job I want to prepare for if unclear. Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records.", nil
-			},
-		},
-		{
-			Name: "draft_follow_up", Title: "Draft an application follow-up",
-			Description: "Inspect an application and draft a concise, tailored follow-up message.",
-			Requires:    []string{"get_application"},
-			Arguments: []mcp.PromptArgument{
-				{Name: "applicationId", Description: "Application ID to follow up on.", Required: true},
-				{Name: "tone", Description: "Optional tone (concise, warm, direct).", Required: false},
-			},
-			Render: func(_ context.Context, args map[string]string) (string, error) {
-				appID := strings.TrimSpace(args["applicationId"])
-				if appID == "" {
-					return "", mcp.UserError("Provide an application ID.")
-				}
-				tone := strings.TrimSpace(args["tone"])
-				if tone == "" {
-					tone = "concise and professional"
-				}
-				return "Inspect application " + appID + " with get_application (and get_job if jobId is present). Draft a " + tone + " follow-up message referencing my status and timeline. Draft only — do not send messages or modify records.", nil
+				return h.completeApplications(p, func(a Application) string { return a.ID })(rCtx, val)
 			},
 		},
 	}

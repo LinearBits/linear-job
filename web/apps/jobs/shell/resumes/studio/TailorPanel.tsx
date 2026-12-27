@@ -161,7 +161,7 @@ export function TailorPanel({
                   id={roleId}
                   value={target.target.role}
                   onChange={(e) => target.update({ role: e.target.value })}
-                  placeholder="e.g. Senior Backend Engineer"
+                  placeholder="Senior Backend Engineer"
                   className={FIELD}
                 />
               </div>
@@ -173,7 +173,7 @@ export function TailorPanel({
                   id={companyId}
                   value={target.target.company}
                   onChange={(e) => target.update({ company: e.target.value })}
-                  placeholder="e.g. Stripe"
+                  placeholder="Northwind"
                   className={FIELD}
                 />
               </div>
@@ -186,7 +186,7 @@ export function TailorPanel({
                 id={jdId}
                 value={target.target.description}
                 onChange={(e) => target.update({ description: e.target.value })}
-                placeholder="Paste the posting — requirements and responsibilities are what matter."
+                placeholder="Paste the job post here. What you will do and what they look for matter most."
                 rows={description ? 6 : 4}
                 maxLength={MAX_JOB_DESCRIPTION}
                 className="rstudio-jd"

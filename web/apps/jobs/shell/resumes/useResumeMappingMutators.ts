@@ -53,12 +53,12 @@ export function createResumeMappingMutators(setMapping: Dispatch<SetStateAction<
           bullets.map((b, j) => (j === bi ? { text, tags } : b)),
         ),
       })),
-    addExpBullet: (ei: number) =>
+    addExpBullet: (ei: number, text = '') =>
       setMapping((m) => ({
         ...m,
         experience: updateItemBullets(m.experience, ei, (bullets) => [
           ...bullets,
-          { text: '', tags: [] },
+          { text, tags: [] },
         ]),
       })),
     removeExpBullet: (ei: number, bi: number) =>
@@ -82,13 +82,10 @@ export function createResumeMappingMutators(setMapping: Dispatch<SetStateAction<
           bullets.map((b, j) => (j === bi ? { text, tags } : b)),
         ),
       })),
-    addProjectBullet: (pi: number) =>
+    addProjectBullet: (pi: number, text = '') =>
       setMapping((m) => ({
         ...m,
-        projects: updateItemBullets(m.projects, pi, (bullets) => [
-          ...bullets,
-          { text: '', tags: [] },
-        ]),
+        projects: updateItemBullets(m.projects, pi, (bullets) => [...bullets, { text, tags: [] }]),
       })),
     removeProjectBullet: (pi: number, bi: number) =>
       setMapping((m) => ({

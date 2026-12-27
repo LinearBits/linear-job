@@ -316,20 +316,17 @@ export async function createCoverLetter(input: {
   body: string;
   tone?: string;
 }): Promise<CoverLetter> {
-  const body = {
-    ...input,
-    ...(input.jobId && isLocalId(input.jobId) ? { jobId: undefined } : {}),
-  };
-  if (body.jobId === undefined) delete (body as { jobId?: string }).jobId;
-  const create = (letter: Partial<typeof input>) =>
+  const { jobId, ...letter } = input;
+  const link: { jobId?: string } = jobId && !isLocalId(jobId) ? { jobId } : {};
+  const create = (to: { jobId?: string }) =>
     request<{ coverLetter: CoverLetter }>('/api/jobs/cover-letters', {
       method: 'POST',
-      body: JSON.stringify(letter),
+      body: JSON.stringify({ ...letter, ...to }),
     });
-  const res = await create(body).catch((err: unknown) => {
+  const res = await create(link).catch((err: unknown) => {
     // The posting is gone or hidden: keep the letter without the link to it.
-    if (!body.jobId || !(err instanceof ApiRequestError) || err.status !== 404) throw err;
-    return create({ ...body, jobId: undefined });
+    if (!link.jobId || !(err instanceof ApiRequestError) || err.status !== 404) throw err;
+    return create({});
   });
   if (!res) throw new Error('Create failed');
   return res.coverLetter;

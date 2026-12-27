@@ -1410,8 +1410,15 @@ describe('AIApplyPage', () => {
     const live = Array.from({ length: 100 }, (_, index) =>
       run({ id: `run-live-${index}`, jobTitle: `Role ${index}` }),
     );
-    const older = run({ id: 'run-older-active', jobTitle: 'Older queued role' });
-    api.getAIApplyOverview.mockResolvedValueOnce(overview({ runs: live, counts: { queued: 101 } }));
+    // Last in the queue, so the inspector keeps showing the first role.
+    const older = run({
+      id: 'run-older-active',
+      jobTitle: 'Older queued role',
+      queuedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const counts = { queued: 101 };
+    api.getAIApplyOverview.mockResolvedValue(overview({ runs: live, counts }));
+    api.getAIApplyActivity.mockResolvedValue({ runs: live, counts });
     api.getAIApplyActive
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValue({ runs: [...live, older] });

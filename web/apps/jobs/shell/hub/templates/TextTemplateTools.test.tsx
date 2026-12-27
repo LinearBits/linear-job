@@ -99,6 +99,24 @@ describe('TextTemplateTools', () => {
     expect(Object.keys(answers)).toEqual(['zone']);
   });
 
+  it('keeps answers on the way back, and asks before closing drops them', async () => {
+    render(<Box />);
+    fireEvent.click(within(await open()).getByRole('button', { name: 'Thanks' }));
+    const topic = () => screen.getByRole<HTMLInputElement>('textbox', { name: 'Topic' });
+    fireEvent.change(topic(), { target: { value: 'the tour' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Thanks' }));
+    expect(topic().value).toBe('the tour');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Close/ }).at(-1)!);
+    expect(screen.getByRole('alert').textContent).toContain('Your answers will be lost');
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    expect(topic().value).toBe('the tour');
+    fireEvent.click(screen.getAllByRole('button', { name: /^Close/ }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard answers' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(box().value).toBe('');
+  });
+
   it('refuses text the box cannot hold', async () => {
     render(<Box initial="Mine is already here" maxLength={30} />);
     const dialog = await open();

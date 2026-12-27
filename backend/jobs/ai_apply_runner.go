@@ -24,6 +24,7 @@ const (
 	aiApplyLease            = 10 * time.Minute
 	aiApplyMaxPages         = 12
 	aiApplyMaxQuestions     = 60
+	aiApplyMaxOptions       = 300 // a full country list
 	aiApplyMaxAIAnswers     = 8
 	aiApplyDescriptionLimit = 20000
 	aiApplyClaimSkips       = 5

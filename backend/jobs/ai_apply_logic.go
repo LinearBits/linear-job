@@ -517,7 +517,7 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 			return "", false
 		}
 		// A question naming a place answers from the candidate's countries.
-		if answer, ok, handled := workAuthorizationForCountries(label, vault.AuthorizedCountries); handled {
+		if answer, ok, handled := workAuthorizationForCountries(label, workCountries(vault)); handled {
 			return answer, ok
 		}
 		return yesNo(vault.WorkAuthorized)

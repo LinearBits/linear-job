@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // Only "do you hold a licence": "clean" or "full" asks more than the vault knows.
@@ -229,6 +231,19 @@ func workAuthorizationForCountries(label string, countries []string) (answer str
 		return "Yes", true, true
 	}
 	return "", false, true
+}
+
+// workCountries are the countries a candidate can say they are authorized to
+// work in: the ones they listed or, when they said they are authorized and
+// listed none, the one they live in.
+func workCountries(vault *ApplicantProfile) []string {
+	if len(vault.AuthorizedCountries) > 0 || vault.WorkAuthorized == nil || !*vault.WorkAuthorized {
+		return vault.AuthorizedCountries
+	}
+	if home := firstNonBlank(vault.Country, jobparse.ResolveCountry(vault.Location)); home != "" {
+		return []string{home}
+	}
+	return nil
 }
 
 func countryListed(list []string, country string) bool {

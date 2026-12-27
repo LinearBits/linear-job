@@ -248,6 +248,32 @@ func TestWorkAuthorizationForCountries(t *testing.T) {
 	}
 }
 
+func TestWorkAuthorizationAtHome(t *testing.T) {
+	const us = "Are you legally authorized to work in the United States?"
+	cases := []struct {
+		name  string
+		vault ApplicantProfile
+		label string
+		want  string
+	}{
+		{"home country", ApplicantProfile{WorkAuthorized: boolValue(true), Country: "United States"}, us, "Yes"},
+		{"home country code", ApplicantProfile{WorkAuthorized: boolValue(true), Country: "US"}, us, "Yes"},
+		{"home from the location", ApplicantProfile{WorkAuthorized: boolValue(true), Location: "Austin, TX"}, us, "Yes"},
+		{"country wins over the location", ApplicantProfile{WorkAuthorized: boolValue(true), Country: "Canada", Location: "Austin, TX"}, us, ""},
+		{"another country", ApplicantProfile{WorkAuthorized: boolValue(true), Country: "United States"}, "Are you authorized to work in Canada?", ""},
+		{"home unknown", ApplicantProfile{WorkAuthorized: boolValue(true), Location: "Remote"}, us, ""},
+		{"listed countries win over home", ApplicantProfile{WorkAuthorized: boolValue(true), Country: "United States", AuthorizedCountries: []string{"Canada"}}, us, ""},
+		{"not authorized", ApplicantProfile{WorkAuthorized: boolValue(false), Country: "United States"}, us, ""},
+		{"not stated", ApplicantProfile{Country: "United States"}, us, ""},
+	}
+	for _, c := range cases {
+		got, ok := answerFromProfile(aiQuestion{Label: c.label, Type: "radio"}, &c.vault, "")
+		if got != c.want || ok != (c.want != "") {
+			t.Errorf("%s: got %q, %v; want %q", c.name, got, ok, c.want)
+		}
+	}
+}
+
 func TestClearanceAndStartDateAnswers(t *testing.T) {
 	for saved, want := range map[string]string{"Secret": "Yes", "TS/SCI": "Yes", "None": "No", "N/A": "No", "Public Trust": "", "Eligible": "", "Expired": ""} {
 		got, _ := answerFromProfile(aiQuestion{Label: "Do you have an active security clearance?"}, &ApplicantProfile{SecurityClearance: saved}, "")

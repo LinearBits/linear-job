@@ -69,8 +69,8 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 	for _, q := range body.Questions {
 		q.Label = clampLen(strings.TrimSpace(q.Label), maxLongFieldLen)
 		q.Key = clampLen(q.Key, 200)
-		if len(q.Options) > 100 {
-			q.Options = q.Options[:100]
+		if len(q.Options) > aiApplyMaxOptions {
+			q.Options = q.Options[:aiApplyMaxOptions]
 		}
 		answer := aiAnswer{Key: q.Key, Source: "none"}
 		libraryAnswer, libraryMatched := "", false

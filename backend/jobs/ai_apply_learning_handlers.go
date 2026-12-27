@@ -213,6 +213,9 @@ func answeredRequestLabels(library []Answer) []string {
 	for _, a := range library {
 		if label, ok := validExactAnswerKey(a); ok {
 			labels = append(labels, label)
+			if exact := normalizeQuestion(a.Question); exact != label {
+				labels = append(labels, exact)
+			}
 		}
 	}
 	return labels

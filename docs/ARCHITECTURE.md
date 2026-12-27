@@ -1600,7 +1600,10 @@ blank them. `answerFromProfile` answers these from exact field labels only, ahea
 guard but never for a signature or certification; a work-authorization question naming a country
 answers from the authorized-countries list and is left for the candidate when that country is not on
 it. A candidate who said they are authorized and listed no countries is authorized where they live
-(the vault's country, else the country of their location). Work-mode labels are excluded from residence-city autofill. Profile links retain their full
+(the vault's country, else the country of their location). A sponsorship question that names
+a country outside that list is left for the candidate too. `backend/jobs/common_questions.go` holds the
+wordings employers use for sponsorship, residence and "How did you hear about …?", which is one saved
+answer whatever company it names; where the candidate lives is never written by the AI. Work-mode labels are excluded from residence-city autofill. Profile links retain their full
 validated length, and numerical pay fields round to the nearest whole currency unit. Résumé import
 fills missing fields and keeps any unsaved edits entered while it was running. One photo (JPEG, PNG
 or WebP, 2 MB) lives in `jobtrace_applicant_photos`

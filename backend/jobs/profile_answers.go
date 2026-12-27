@@ -192,7 +192,7 @@ func countriesNamedIn(label string) []string {
 var placeAskedRe = regexp.MustCompile(`\b(?:work|working|employment|employed|live|reside)\s+(?:in|within|inside)\s+(?:the\s+)?([a-z][a-z ]{1,40}?)(?:\s+(?:and|or|without|with|for|as|if|on)\b|$)`)
 
 // genericPlaceRe is a "place" that is no place: "this country", "the role".
-var genericPlaceRe = regexp.MustCompile(`^(?:this|that|our|your|the|a|an|any|which|where|country|countries|location|role|position|job|office|company|team|person|area|region|job location)\b`)
+var genericPlaceRe = regexp.MustCompile(`^(?:this|that|stated|specified|listed|posted|our|your|the|a|an|any|which|where|country|countries|location|role|position|job|office|company|team|person|area|region|job location)\b`)
 
 // placeOnlyAliases are spellings that mean a country only right after
 // "work in": elsewhere "us" is a pronoun and "america" a continent.
@@ -260,4 +260,15 @@ func countryListed(list []string, country string) bool {
 		}
 	}
 	return false
+}
+
+func splitName(full string) (first, last string) {
+	parts := strings.Fields(full)
+	if len(parts) == 0 {
+		return "", ""
+	}
+	if len(parts) == 1 {
+		return parts[0], ""
+	}
+	return parts[0], strings.Join(parts[1:], " ")
 }

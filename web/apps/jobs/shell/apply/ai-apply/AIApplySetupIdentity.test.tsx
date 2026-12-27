@@ -15,7 +15,6 @@ vi.mock('./aiApplyApi', async (importOriginal) => ({
   revealAIApplyDefaultPassword: () => revealAIApplyDefaultPassword(),
 }));
 vi.mock('./RejectionPatternsCard', () => ({ RejectionPatternsCard: () => null }));
-vi.mock('./AIApplyBlockedMutesCard', () => ({ BlockedMutesCard: () => null }));
 vi.mock('./AIApplyProvidersCard', () => ({ AIApplyProvidersCard: () => null }));
 
 import { ApiRequestError } from '@jobs/platform/api/platformClient';

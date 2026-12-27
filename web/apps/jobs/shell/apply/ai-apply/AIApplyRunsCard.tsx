@@ -16,8 +16,7 @@ const GROUPS: { id: string; title: string; statuses: AIApplyRunStatus[] }[] = [
 const VIRTUAL_RUN_THRESHOLD = 150;
 
 type VirtualRunItem =
-  | { kind: 'heading'; id: string; title: string; count: number }
-  | { kind: 'run'; run: AIApplyRun };
+  { kind: 'heading'; id: string; title: string; count: number } | { kind: 'run'; run: AIApplyRun };
 
 type RunRowUI = { open: boolean; reviewing: boolean; confirmNotSubmitted: boolean };
 type StoredRunRowUI = {

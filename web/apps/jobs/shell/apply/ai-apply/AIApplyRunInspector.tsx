@@ -459,7 +459,9 @@ export function AIApplyRunInspector({
               className="font-medium text-ink2 underline-offset-2 hover:text-ink hover:underline"
               onClick={() => {
                 const summary = formatRunDiagnosticBundle(run, cause.label);
-                void copyToClipboard(summary).then((ok) => setCopiedDiagnostic(ok ? 'yes' : 'failed'));
+                void copyToClipboard(summary).then((ok) =>
+                  setCopiedDiagnostic(ok ? 'yes' : 'failed'),
+                );
               }}
             >
               {copiedDiagnostic === 'yes'

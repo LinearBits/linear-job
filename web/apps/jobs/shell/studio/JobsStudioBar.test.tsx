@@ -116,7 +116,7 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
     expect(headings[0]!.textContent).toContain('Résumé studio');
     expect(headings[0]!.textContent).toContain('This page');
     expect(within(sheet).getByText('Export PDF')).toBeTruthy();
-    expect(within(sheet).getByText('Approve the top match')).toBeTruthy();
+    expect(within(sheet).getByText('Next / previous run in the queue')).toBeTruthy();
     // Screen readers hear the keys, not just the visible caps.
     expect(within(sheet).getAllByText('⇧+→').length).toBeGreaterThan(0);
     await waitFor(() =>
@@ -173,7 +173,6 @@ describe('orderShortcutGroups', () => {
     expect(orderShortcutGroups('/jobs/apply/ai').map(({ group }) => group.id)).toEqual([
       'ai-apply',
       'global',
-      'search',
       'job',
       'pipeline',
       'resume',
@@ -182,6 +181,6 @@ describe('orderShortcutGroups', () => {
     const home = orderShortcutGroups('/jobs');
     expect(home[0]!.group.id).toBe('global');
     expect(home.every(({ current }) => !current)).toBe(true);
-    expect(orderShortcutGroups('/jobs/search').filter(({ current }) => current)).toHaveLength(2);
+    expect(orderShortcutGroups('/jobs/search').filter(({ current }) => current)).toHaveLength(1);
   });
 });

@@ -77,14 +77,7 @@ export function inboxThreadPath(threadId: string): string {
 
 /** Inbox folders reachable by link (`?folder=`). */
 export type InboxFolderParam =
-  | 'inbox'
-  | 'unread'
-  | 'starred'
-  | 'snoozed'
-  | 'awaiting'
-  | 'sent'
-  | 'archived'
-  | 'trash';
+  'inbox' | 'unread' | 'starred' | 'snoozed' | 'awaiting' | 'sent' | 'archived' | 'trash';
 
 /**
  * The inbox opened on a folder, filtered to one application (`app`), or with
@@ -118,11 +111,6 @@ export function templatesPath(options: { family?: string; template?: string } = 
   if (options.template) params.set('t', options.template);
   const query = params.toString();
   return query ? `${JOBS_PATHS.applyTemplates}?${query}` : JOBS_PATHS.applyTemplates;
-}
-
-/** The résumé editor's Matches side panel for the active résumé. */
-export function resumeMatchesPath(): string {
-  return `${JOBS_PATHS.resumes}?panel=matches`;
 }
 
 /**

@@ -42,9 +42,6 @@ vi.mock('@/surfaces/account/settings/useJobSearchPrefsSync', () => ({
   useJobSearchPrefsSync: () => {},
 }));
 vi.mock('@/hooks/useEntitlements', () => ({ useEntitlements: () => ({ can: () => false }) }));
-vi.mock('@jobs/shell/hub/shared/useSavedSearchRoute', () => ({
-  useSavedSearchRoute: () => ({ savedFilter: {}, routeNotice: null, clearRouteNotice: () => {} }),
-}));
 vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({ CreditsWidget: () => null }));
 vi.mock('@jobs/shell/dashboard/JobsHome', async () => ({
   JobsHome: probe('home', (await import('react-router-dom')).useLocation),

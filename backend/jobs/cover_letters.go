@@ -322,10 +322,11 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 		}
 		letter, err := h.repo.CreateCoverLetter(ctx, p.ID, jobID, job.CompanyName+" — "+job.Title, job.Title, job.CompanyName, text, tone, "ai", ai.Provider()+"/"+ai.Model())
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
-			return
+			slog.Error("jobs: generated cover letter not saved", "profile", p.ID, "error", err)
+			resp["unsavedReason"] = "The letter is written, but it could not be saved. Save it again."
+		} else {
+			resp["coverLetter"] = letter
 		}
-		resp["coverLetter"] = letter
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }

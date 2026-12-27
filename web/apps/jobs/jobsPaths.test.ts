@@ -5,7 +5,6 @@ import {
   jobsForSkillLink,
   jobsLink,
 } from '@/lib/navigation/jobsRoute';
-import { resolveInitialJobsFilter } from '@jobs/shell/hub/job-search/jobSearchRouteState';
 import { JOBS_PATHS, jobsHref } from './jobsPaths';
 
 describe('Learn → Jobs links', () => {
@@ -19,10 +18,10 @@ describe('Learn → Jobs links', () => {
   it('opens the board filtered by company or skill', () => {
     const company = new URL(jobsAtCompanyLink(' Stripe '), 'https://x.test');
     expect(company.pathname).toBe(jobsHref(JOBS_PATHS.search));
-    expect(resolveInitialJobsFilter(company.search).company).toBe('Stripe');
+    expect(company.searchParams.get('company')).toBe('Stripe');
 
     const skill = new URL(jobsForSkillLink('Kubernetes'), 'https://x.test');
-    expect(resolveInitialJobsFilter(skill.search).query).toBe('Kubernetes');
+    expect(skill.searchParams.get('q')).toBe('Kubernetes');
   });
 
   it('drops empty query values', () => {

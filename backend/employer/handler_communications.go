@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
@@ -87,6 +88,10 @@ func (h *Handler) handleReply(w http.ResponseWriter, r *http.Request) {
 	if body.Body == "" || utf8.RuneCountInString(body.Body) > 20000 ||
 		body.IdempotencyKey == "" || len(body.IdempotencyKey) > 200 {
 		httputil.WriteErr(w, http.StatusBadRequest, "valid message and idempotency key required")
+		return
+	}
+	if applymail.HasUnresolvedTemplateFields(body.Body) {
+		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(body.Body))
 		return
 	}
 	target, created, err := h.repo.CreateReply(
@@ -199,6 +204,10 @@ func (h *Handler) handleCandidateReply(w http.ResponseWriter, r *http.Request) {
 	if input.Body == "" || utf8.RuneCountInString(input.Body) > 20000 ||
 		input.IdempotencyKey == "" || len(input.IdempotencyKey) > 200 {
 		httputil.WriteErr(w, http.StatusBadRequest, "valid message and idempotency key required")
+		return
+	}
+	if applymail.HasUnresolvedTemplateFields(input.Body) {
+		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(input.Body))
 		return
 	}
 	result, err := h.repo.CreateCandidateReply(

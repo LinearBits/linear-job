@@ -180,8 +180,8 @@ func (r *Repository) PageAnswers(ctx context.Context, profileID, category, searc
 		ProfileID:      pid,
 		CategoryFilter: category,
 		SearchQuery:    search,
-		PageLimit:      int32(limit),
-		PageOffset:     int32(offset),
+		PageLimit:      database.Int32Clamp(limit),
+		PageOffset:     database.Int32Clamp(offset),
 		FavoritesOnly:  favoriteIDs != nil,
 		FavoriteIds:    ids,
 	})
@@ -318,8 +318,8 @@ func (r *Repository) PageCoverLetters(ctx context.Context, profileID, search str
 	rows, err := r.db.Q.PageJobtraceCoverLetters(ctx, postgres.PageJobtraceCoverLettersParams{
 		ProfileID:   pid,
 		SearchQuery: search,
-		PageLimit:   int32(limit),
-		PageOffset:  int32(offset),
+		PageLimit:   database.Int32Clamp(limit),
+		PageOffset:  database.Int32Clamp(offset),
 	})
 	if err != nil {
 		return nil, err

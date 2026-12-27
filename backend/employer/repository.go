@@ -3,12 +3,13 @@ package employer
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
+
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
-	"strings"
-	"time"
 )
 
 var (
@@ -182,7 +183,7 @@ func (r *Repository) CreateOrganization(ctx context.Context, profileID, name, sl
 	if err != nil {
 		return Organization{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if limit > 0 {
 		count, err := countCreatedOrganizationsTx(ctx, tx, profileID)
 		if err != nil {
@@ -239,7 +240,7 @@ func (r *Repository) UpdateOrganization(ctx context.Context, organizationID, act
 	if err != nil {
 		return Organization{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var o Organization
 	err = tx.QueryRow(ctx, `
 		update jobs.employer_organizations
@@ -285,7 +286,7 @@ func (r *Repository) CreateClaim(ctx context.Context, organizationID, profileID,
 	if err != nil {
 		return "", err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if _, err := tx.Exec(ctx, `
 		update jobs.employer_company_claims
 		set status='expired', updated_at=now()
@@ -362,7 +363,7 @@ func (r *Repository) VerifyClaim(ctx context.Context, organizationID, profileID 
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var claimID string
 	err = tx.QueryRow(ctx, `
 		update jobs.employer_company_claims
@@ -400,7 +401,7 @@ func (r *Repository) RequestManualVerification(ctx context.Context, organization
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if _, err := tx.Exec(ctx, `
 		update jobs.employer_company_claims
 		set status='expired', updated_at=now()
@@ -448,7 +449,7 @@ func (r *Repository) ApproveManualVerification(ctx context.Context, organization
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	claimStatus, orgStatus, action := "manual_verified", "manual_verified", "company_claim.manual_approved"
 	if !approved {
 		claimStatus, orgStatus, action = "rejected", "rejected", "company_claim.manual_rejected"

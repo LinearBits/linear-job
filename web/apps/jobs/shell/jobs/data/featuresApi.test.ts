@@ -7,37 +7,19 @@ import {
   addApplicationTimelineEvent,
   applicationsExportPath,
   completeApplicationReminder,
-  createCompanySuggestion,
   createInterviewPrepNote,
   createJobOffer,
-  deleteCompanyWatch,
   deleteInterviewPrepNote,
-  deleteJobBookmark,
-  deleteJobMute,
   deleteJobOffer,
   getAnalyticsFunnel,
-  getCompBenchmark,
-  getGlobalMarketTrends,
-  getJobSignals,
-  getJobSponsorship,
   getPipelineNudges,
   listApplicationReminders,
   listApplicationTimeline,
-  listCompanySuggestions,
-  listCompanyWatches,
   listCountryFacets,
   listInterviewPrepNotes,
-  listJobMutes,
   listJobOffers,
-  listJobSourceSightings,
-  listSimilarJobs,
-  runJobSkillGap,
   updateInterviewPrepNote,
   updateJobOffer,
-  updateSavedSearchFeed,
-  upsertCompanyWatch,
-  upsertJobBookmark,
-  upsertJobMute,
 } from './featuresApi';
 import { sourceLabel } from './jobLabels';
 
@@ -71,58 +53,19 @@ describe('featuresApi & expanded source labels', () => {
     expect(sourceLabel('fourdayweek')).toBe('4 Day Week');
   });
 
-  it('queries discovery, market, and intelligence endpoints cleanly', async () => {
+  it('queries live discovery and funnel endpoints cleanly', async () => {
     mockPlatformFetch.mockResolvedValue({});
     await listCountryFacets('active');
     expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/facets/countries?status=active');
 
-    await listSimilarJobs('j1', 6);
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/jobs/j1/similar?limit=6');
-
-    await listJobMutes();
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/mutes');
-
-    await listJobSourceSightings('j1');
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/jobs/j1/sources');
-
-    await getJobSignals('j1');
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/jobs/j1/signals');
-
-    await getCompBenchmark({ roleCategory: 'backend', country: 'Canada', currency: 'CAD' });
-    expect(mockPlatformFetch).toHaveBeenCalledWith(
-      '/api/jobs/comp/benchmark?roleCategory=backend&country=Canada&currency=CAD',
-    );
-
-    await getJobSponsorship('j1');
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/jobs/j1/sponsorship');
-
-    await listCompanyWatches();
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/company-watches');
-
     await getAnalyticsFunnel(30);
     expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/analytics/funnel?days=30');
-
-    await listCompanySuggestions();
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/companies/suggest');
-
-    await getGlobalMarketTrends(14, 'Germany');
-    expect(mockPlatformFetch).toHaveBeenCalledWith(
-      '/api/jobs/market/trends?days=14&country=Germany',
-    );
   });
 
-  it('calls pipeline, offers, prep, feed, mute, watch, and admin test mutations', async () => {
+  it('calls pipeline, offers, and prep endpoints', async () => {
     mockPlatformFetchResult.mockResolvedValue({ ok: true, data: {} });
     mockPlatformFetch.mockResolvedValue({});
 
-    await upsertJobBookmark({ jobId: 'j1', collection: 'saved', priority: 3 });
-    await deleteJobBookmark('j1');
-    await updateSavedSearchFeed('s1', {
-      enableFeed: true,
-      webhookUrl: 'https://hooks.example.com/jobs',
-    });
-    await upsertJobMute({ kind: 'company', targetValue: 'SpamCorp' });
-    await deleteJobMute('m1');
     await listApplicationTimeline('a1');
     await addApplicationTimelineEvent('a1', { kind: 'note', note: 'Tech screen' });
     await listApplicationReminders('a1');
@@ -137,14 +80,6 @@ describe('featuresApi & expanded source labels', () => {
     await createInterviewPrepNote('a1', { roundName: 'System design' });
     await updateInterviewPrepNote('p1', { outcome: 'passed' });
     await deleteInterviewPrepNote('p1');
-    await runJobSkillGap('j1', 'resume-1');
-    await upsertCompanyWatch({ companyId: 'c1' });
-    await deleteCompanyWatch('c1');
-    await createCompanySuggestion({
-      companyName: 'Stripe',
-      careersUrl: 'https://stripe.com/jobs',
-      verifyLive: true,
-    });
 
     expect(applicationsExportPath('csv')).toBe('/api/jobs/applications/export?format=csv');
     expect(applicationsExportPath('json')).toBe('/api/jobs/applications/export?format=json');

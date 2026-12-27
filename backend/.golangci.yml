@@ -42,6 +42,9 @@ linters:
           - bodyclose
           - gosec
           - noctx
+      - path: resume/section_headings\.go
+        linters:
+          - misspell
 
 formatters:
   enable:

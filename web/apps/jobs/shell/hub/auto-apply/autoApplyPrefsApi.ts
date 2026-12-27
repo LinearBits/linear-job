@@ -1,15 +1,12 @@
 import { invalidateAccountQueries } from '@/platform/api/query/accountQuery';
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
-import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { activeRoleId, setActiveRole, withRoleQuery } from '@jobs/shell/roles/activeRole';
 import type {
   Application,
   ApplyPreferences,
   LocationPref,
   RemotePref,
-  ReviewCard,
-  ReviewDecisionKind,
   WorkMode,
 } from '@jobs/lib/types/jobTypes';
 
@@ -151,65 +148,6 @@ export async function saveApplyPreferences(
     void invalidateAccountQueries(['jobs', 'openings']);
     return normalizeApplyPreferences(res.preferences);
   });
-}
-
-// --- Review deck ---
-
-export async function fetchReviewDeck(resumeId: string, limit = 10): Promise<ReviewCard[]> {
-  if (isLocalId(resumeId)) return [];
-  return withActiveRole(async (path) => {
-    const res = await request<{ cards: ReviewCard[] }>(
-      path(`/api/jobs/review?resumeId=${encodeURIComponent(resumeId)}&limit=${limit}`),
-    );
-    return res?.cards ?? [];
-  });
-}
-
-/**
- * An approval's outcome: `queued` only when AI Apply took a run. With
- * `skipReason` the role was saved but not queued (not-authorized-country,
- * no-sponsorship, clearance-required, citizenship-required,
- * eligibility-unchecked).
- */
-export interface ReviewDecisionResult {
-  application: Application | null;
-  queued: boolean;
-  skipReason?: string;
-}
-
-export async function submitReviewDecision(
-  jobId: string,
-  decision: ReviewDecisionKind,
-  reason?: string,
-  queueAiApply?: boolean,
-  /** The résumé the deck scored against; a decline learns its gaps from it. */
-  resumeId?: string,
-): Promise<ReviewDecisionResult | null> {
-  if (isLocalId(jobId)) return null;
-  const res = await request<{
-    decision: string;
-    application?: Application;
-    run?: unknown;
-    skipReason?: string;
-  }>('/api/jobs/review/decision', {
-    method: 'POST',
-    body: JSON.stringify({
-      jobId,
-      decision,
-      reason,
-      queueAiApply,
-      ...(resumeId && !isLocalId(resumeId) ? { resumeId } : {}),
-      ...(activeRoleId() ? { roleId: activeRoleId() } : {}),
-    }),
-  });
-  if (res?.application) notifyApplicationsChanged();
-  return {
-    application: res?.application ?? null,
-    queued: Boolean(res?.run),
-    ...(typeof res?.skipReason === 'string' && res.skipReason
-      ? { skipReason: res.skipReason }
-      : {}),
-  };
 }
 
 // --- Application kit + assisted apply ---

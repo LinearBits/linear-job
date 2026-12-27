@@ -29,7 +29,7 @@ func buildVariantParams(
 	}
 	var baseVerParam pgtype.Int4
 	if baseVersion != nil {
-		baseVerParam = pgtype.Int4{Int32: int32(*baseVersion), Valid: true}
+		baseVerParam = pgtype.Int4{Int32: database.Int32Clamp(*baseVersion), Valid: true}
 	}
 	var presParam []byte
 	if len(meta.Presentation) > 0 && string(meta.Presentation) != "null" {

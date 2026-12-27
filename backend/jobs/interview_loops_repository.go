@@ -175,7 +175,7 @@ func (r *Repository) CreateInterviewPrepNoteWithExtras(
 	if err != nil {
 		return InterviewPrepNoteDTO{}, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	row, err := r.db.Q.WithTx(tx).CreateInterviewPrepNote(ctx, postgres.CreateInterviewPrepNoteParams{
 		ProfileID:      pid,
 		ApplicationID:  aid,

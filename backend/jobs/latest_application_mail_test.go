@@ -2,10 +2,11 @@ package jobs
 
 import (
 	"context"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // The follow-up writer reads the newest message on an application's threads:

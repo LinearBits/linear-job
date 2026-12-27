@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -126,7 +127,7 @@ func (r *Repository) CreatePosting(ctx context.Context, organizationID, actorID 
 	if err != nil {
 		return Posting{}, false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	p, err := scanPosting(tx.QueryRow(ctx, `
 		insert into jobs.employer_job_postings(
 		  organization_id, created_by_profile_id, idempotency_key, title, department,
@@ -240,7 +241,7 @@ func (r *Repository) UpdatePosting(
 	if err != nil {
 		return Posting{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var currentStatus string
 	var currentVersion int
 	if err := tx.QueryRow(ctx, `
@@ -308,7 +309,7 @@ func (r *Repository) TransitionPosting(ctx context.Context, organizationID, post
 	if err != nil {
 		return Posting{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	p, err := scanPosting(tx.QueryRow(ctx, `
 		select `+postingColumns+`
 		from jobs.employer_job_postings

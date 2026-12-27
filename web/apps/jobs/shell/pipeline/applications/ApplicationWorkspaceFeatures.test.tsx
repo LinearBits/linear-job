@@ -192,6 +192,40 @@ describe('ApplicationDetailFeatures', () => {
     expect(api.listInterviewPrepNotes).toHaveBeenCalled();
   });
 
+  it('clears a scheduled interview time by sending scheduledAt: null', async () => {
+    api.listInterviewPrepNotes.mockResolvedValueOnce([
+      {
+        id: 'p1',
+        applicationId: 'a1',
+        roundName: 'Loop',
+        roundType: 'system_design',
+        scheduledAt: '2027-02-01T15:30:00Z',
+        interviewers: '',
+        questionsAsked: '',
+        notes: 'Bring the cache design',
+        outcome: 'upcoming',
+      },
+    ]);
+    api.updateInterviewPrepNote.mockResolvedValueOnce({ ok: true });
+    render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Loop' }));
+    const dateInput = screen.getByLabelText('Edit scheduled time') as HTMLInputElement;
+    expect(dateInput.value).not.toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear date' }));
+    expect(dateInput.value).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(api.updateInterviewPrepNote).toHaveBeenCalledWith('p1', {
+        roundName: 'Loop',
+        roundType: 'system_design',
+        outcome: 'upcoming',
+        questionsAsked: '',
+        notes: 'Bring the cache design',
+        scheduledAt: null,
+      }),
+    );
+  });
+
   it('keeps the debrief editor open when the update fails, and hides edit when read-only', async () => {
     api.updateInterviewPrepNote.mockResolvedValue({ ok: false, error: 'invalid outcome' });
     const view = render(

@@ -68,7 +68,7 @@ func TestDeleteApplicationPreservesUnfinishedDelivery(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer tx.Rollback(ctx)
+		defer database.RollbackTx(ctx, tx)
 		if _, err := tx.Exec(ctx, `select id from jobs.jobtrace_ai_apply_runs where application_id=$1 for update`, id); err != nil {
 			t.Fatal(err)
 		}

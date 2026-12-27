@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -16,7 +17,7 @@ func (r *Repository) ListCandidateMessageThreads(
 	limit, offset int,
 ) (CandidateMessagePage, error) {
 	// ilike reads % and _ as wildcards: "50%" must find "50%", not every "50".
-	query = escapeLike(strings.TrimSpace(query))
+	query = database.EscapeLike(strings.TrimSpace(query))
 	page := CandidateMessagePage{
 		Threads: make([]CandidateMessageThread, 0),
 		Limit:   limit,
@@ -291,7 +292,7 @@ func (r *Repository) CreateCandidateReply(
 	if err != nil {
 		return CandidateReplyResult{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 
 	var organizationID, submissionID, postingID, threadID, jobTitle, verificationStatus string
 	err = tx.QueryRow(ctx, `

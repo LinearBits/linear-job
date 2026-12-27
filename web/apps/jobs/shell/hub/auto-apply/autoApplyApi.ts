@@ -1,7 +1,6 @@
 import { apiUrl } from '@linearbits/shared/api/request';
 import { ApiRequestError, apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
-import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import type { HostedDraftAllowance } from '@jobs/shell/resumes/data/resumesApi';
 import type {
   Answer,
@@ -17,8 +16,6 @@ import type {
   LocationPref,
   MailFolder,
   RemotePref,
-  ReviewCard,
-  ReviewDecisionKind,
   WorkMode,
 } from '@jobs/lib/types/jobTypes';
 
@@ -36,21 +33,16 @@ export type {
   LocationPref,
   MailFolder,
   RemotePref,
-  ReviewCard,
-  ReviewDecisionKind,
   WorkMode,
 };
 
 export {
   buildApplicationKit,
-  fetchReviewDeck,
   getApplyPreferences,
   normalizeApplyPreferences,
   saveApplyPreferences,
   submitApplication,
-  submitReviewDecision,
   type KitReadiness,
-  type ReviewDecisionResult,
 } from './autoApplyPrefsApi';
 
 export {
@@ -404,73 +396,6 @@ export async function updateCoverLetter(
 export async function deleteCoverLetter(id: string): Promise<void> {
   if (isLocalId(id)) return;
   await request(`/api/jobs/cover-letters/${encodeURIComponent(id)}`, { method: 'DELETE' });
-}
-
-// --- Match deck: declined jobs ---
-
-export interface DeclinedJob {
-  id: number;
-  jobId: string;
-  decision: string;
-  reason?: string;
-  createdAt: string;
-  title: string;
-  location: string;
-  remote: boolean;
-  department: string;
-  applyUrl: string;
-  jobStatus: string;
-  companyName: string;
-  companySlug: string;
-  companyLogoUrl: string;
-}
-
-export async function listDeclinedJobs(
-  limit: number,
-  offset: number,
-): Promise<{ declined: DeclinedJob[]; total: number }> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const body = await request<{ declined?: unknown; total?: unknown }>(
-    `/api/jobs/review/declined?${qs}`,
-  );
-  const declined = Array.isArray(body?.declined) ? (body.declined as DeclinedJob[]) : [];
-  const total =
-    typeof body?.total === 'number' && Number.isFinite(body.total) ? Math.max(0, body.total) : 0;
-  return { declined, total };
-}
-
-/** Undo a match-deck decision; the job returns to the deck. */
-export async function undoReviewDecision(jobId: string): Promise<void> {
-  await request(`/api/jobs/review/decision/${encodeURIComponent(jobId)}`, { method: 'DELETE' });
-  notifyApplicationsChanged();
-}
-
-// --- Autopilot ---
-
-/** Mirrors the backend's AutopilotRun. */
-interface AutopilotRun {
-  state: 'idle' | 'running' | 'paused' | 'failed';
-  lastRunAt: string | null;
-  startedAt: string | null;
-  candidates: number;
-  queued: number;
-  runs: number;
-  error?: string;
-  intervalSec: number;
-}
-
-export interface AutopilotStatus {
-  enabled: boolean;
-  run: AutopilotRun;
-}
-
-export async function getAutopilotStatus(signal?: AbortSignal): Promise<AutopilotStatus | null> {
-  return request<AutopilotStatus>('/api/jobs/autopilot', signal ? { signal } : {});
-}
-
-/** Pause or (re-)enable autopilot; returns the new status. */
-export async function setAutopilot(action: 'pause' | 'resume'): Promise<AutopilotStatus | null> {
-  return request<AutopilotStatus>(`/api/jobs/autopilot/${action}`, { method: 'POST' });
 }
 
 export {

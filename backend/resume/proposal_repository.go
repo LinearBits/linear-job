@@ -35,7 +35,7 @@ func (r *Repository) ProposeResumeParse(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	tag, err := tx.Exec(ctx, `
 update jobs.resumes
    set raw_text = $1,
@@ -92,7 +92,7 @@ func (r *Repository) AcceptResumeParseProposal(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	var previousTitle string
 	var previousMapping []byte
 	err = tx.QueryRow(ctx, `
@@ -105,7 +105,7 @@ select title, mapping
    and parse_proposal is not null
    and parse_status <> 'processing'
    and ($4 = '' or parse_proposal->>'createdAt' = $4)
-   for update`, resumeID, ownerUUID, int32(expectedVersion), proposalCreatedAt).Scan(&previousTitle, &previousMapping)
+   for update`, resumeID, ownerUUID, database.Int32Clamp(expectedVersion), proposalCreatedAt).Scan(&previousTitle, &previousMapping)
 	if database.IsNoRows(err) {
 		return nil, false, nil
 	}

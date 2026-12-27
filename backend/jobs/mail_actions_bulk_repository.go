@@ -3,11 +3,12 @@ package jobs
 import (
 	"context"
 	"errors"
+	"strings"
+	"time"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"strings"
-	"time"
 )
 
 // MailFolderCounts are the thread counts per folder, by MailFolders' rules.

@@ -279,7 +279,7 @@ func TestClaimRefusesTheVerifiedDomainWithoutDeadlocking(t *testing.T) {
 				errs <- err
 				return
 			}
-			defer tx.Rollback(ctx)
+			defer database.RollbackTx(ctx, tx)
 			if _, err := tx.Exec(ctx, `
 				select id from jobs.employer_job_postings
 				where organization_id=$1::uuid for update`, org.ID); err != nil {

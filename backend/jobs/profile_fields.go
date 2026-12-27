@@ -374,32 +374,6 @@ func keepExtensionExtra(body, stored *ApplicantProfile) {
 	}
 }
 
-func industryMatches(wanted []string, industry string) bool {
-	industry = strings.ToLower(strings.TrimSpace(industry))
-	for _, w := range wanted {
-		w = strings.ToLower(strings.TrimSpace(w))
-		if w != "" && (strings.Contains(industry, w) || strings.Contains(w, industry)) {
-			return true
-		}
-	}
-	return false
-}
-
-func matchesHourlyAndContractPrefs(job JobSummary, prefs ApplyPreferences) bool {
-	if len(prefs.ContractTypes) > 0 && job.ContractType != "" && !containsFold(prefs.ContractTypes, job.ContractType) {
-		return false
-	}
-	if prefs.MinHourlyRate != nil && *prefs.MinHourlyRate > 0 && strings.EqualFold(job.SalaryCurrency, prefs.SalaryCurrency) {
-		if job.CompUnit == "hour" && job.CompMax != nil && *job.CompMax < *prefs.MinHourlyRate {
-			return false
-		}
-		if job.CompUnit != "hour" && job.SalaryMax != nil && *job.SalaryMax < (*prefs.MinHourlyRate*annualWorkHours) {
-			return false
-		}
-	}
-	return true
-}
-
 type createRoleRequest struct {
 	Name          string   `json:"name"`
 	Titles        []string `json:"titles"`

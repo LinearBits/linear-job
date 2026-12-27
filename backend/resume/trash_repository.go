@@ -24,7 +24,7 @@ func (r *Repository) RestoreResume(
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	// The same quota lock as an upload, so a restore and an upload racing
 	// for the last slot cannot both win.

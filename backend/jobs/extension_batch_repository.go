@@ -5,17 +5,18 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"log/slog"
+	"regexp"
+	"strings"
+	"time"
+	"unicode"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
-	"log/slog"
-	"regexp"
-	"strings"
-	"time"
-	"unicode"
 )
 
 type extensionBatchStatusMatch struct {
@@ -323,7 +324,7 @@ select id from preferred where (select count(*) from preferred) = 1`, pid, canon
 	if err != nil {
 		return
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	compSlug := extensionCompanySlug(companyName)
 	var compID pgtype.UUID

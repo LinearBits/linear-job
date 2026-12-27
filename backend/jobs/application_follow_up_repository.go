@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 var errFollowUpApplicationMissing = errors.New("application not found")
@@ -15,7 +17,7 @@ func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, a
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	tag, err := tx.Exec(ctx, `
 update jobs.jobtrace_applications
    set next_follow_up_at = case when next_follow_up_at > now() + interval '24 hours' then next_follow_up_at else $3 end,

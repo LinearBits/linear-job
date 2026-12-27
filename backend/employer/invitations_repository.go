@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -116,7 +117,7 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 	if err != nil {
 		return Membership{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var organizationID string
 	if err := tx.QueryRow(ctx, `
 		select m.organization_id::text

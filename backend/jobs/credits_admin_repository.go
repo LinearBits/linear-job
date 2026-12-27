@@ -30,8 +30,8 @@ func (r *Repository) AdjustCreditsWithAudit(
 	if err != nil {
 		return 0, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-	if err := r.db.Q.WithTx(tx).EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: int32(initialGrant)}); err != nil {
+	defer database.RollbackTx(ctx, tx)
+	if err := r.db.Q.WithTx(tx).EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: database.Int32Clamp(initialGrant)}); err != nil {
 		return 0, false, fmt.Errorf("seed credit balance: %w", err)
 	}
 	var current int

@@ -14,7 +14,6 @@ import type {
   NetworkOverviewQuery,
   ReapplyConflict,
   SiteCooldownHealth,
-  WebhookTestResult,
   WeeklyCareerReport,
 } from './featuresTypes';
 
@@ -174,20 +173,6 @@ export function autofixAIApplyPreflight(body: { applicationIds: string[] }) {
 export async function auditSavedAnswers(): Promise<AnswerAuditReport | null> {
   const res = await platformFetch<{ audit: AnswerAuditReport }>('/api/jobs/answers/audit');
   return res?.audit ?? null;
-}
-
-export function testSavedSearchWebhook(
-  searchId: string,
-  body: { webhookUrl?: string; format?: 'slack' | 'discord' | 'json'; dryRun?: boolean },
-) {
-  return platformFetchResult<WebhookTestResult>(
-    `/api/jobs/saved-searches/${encodeURIComponent(searchId)}/test-webhook`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
 }
 
 export async function getWeeklyCareerReport(days = 7): Promise<WeeklyCareerReport | null> {

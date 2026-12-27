@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -115,7 +116,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 	if err != nil {
 		return Membership{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if err := lockOrganizationTx(ctx, tx, organizationID); err != nil {
 		return Membership{}, err
 	}
@@ -279,7 +280,7 @@ func (r *Repository) UpdateMemberRole(ctx context.Context, organizationID, membe
 	if err != nil {
 		return Membership{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if err := lockOrganizationTx(ctx, tx, organizationID); err != nil {
 		return Membership{}, err
 	}
@@ -340,7 +341,7 @@ func (r *Repository) RemoveMember(ctx context.Context, organizationID, memberID,
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if err := lockOrganizationTx(ctx, tx, organizationID); err != nil {
 		return err
 	}

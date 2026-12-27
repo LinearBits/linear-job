@@ -11,7 +11,6 @@ const mocks = vi.hoisted(() => ({
   getEnrichmentSummary: vi.fn(),
   saveApplyPreferences: vi.fn(),
   saveAIApplySettings: vi.fn(),
-  setAutopilot: vi.fn(),
   getApplicantProfile: vi.fn(),
   saveApplicantProfile: vi.fn(),
   openAuthDialog: vi.fn(),
@@ -28,7 +27,6 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getApplyPreferences: mocks.getApplyPreferences,
   getEnrichmentSummary: mocks.getEnrichmentSummary,
   saveApplyPreferences: mocks.saveApplyPreferences,
-  setAutopilot: mocks.setAutopilot,
   getApplicantProfile: mocks.getApplicantProfile,
   saveApplicantProfile: mocks.saveApplicantProfile,
 }));
@@ -297,12 +295,10 @@ describe('Get started', () => {
       .mockResolvedValueOnce({ ...BASE, preferences: true })
       .mockResolvedValue({ ...BASE, preferences: true, matching: true });
     mocks.saveAIApplySettings.mockResolvedValue({});
-    mocks.setAutopilot.mockResolvedValue({ enabled: true });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Enable AI Apply' }));
     expect(await screen.findByText('4 of 5 done')).toBeTruthy();
     expect(mocks.saveAIApplySettings).toHaveBeenCalledWith({ enabled: true, mode: 'manual' });
-    expect(mocks.setAutopilot).not.toHaveBeenCalled();
   });
 
   it('skips a step for now and brings it back after the rest are done', async () => {

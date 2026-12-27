@@ -2,10 +2,11 @@ package jobs
 
 import (
 	"context"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"slices"
 	"testing"
 	"time"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Every extension call rewrote last_used_at, so parallel calls from one token

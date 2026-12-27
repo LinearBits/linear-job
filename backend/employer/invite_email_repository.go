@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -21,7 +22,7 @@ func (r *Repository) reserveInviteEmail(
 	if err != nil {
 		return inviteEmailTarget{}, 0, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	if record {
 		if err := lockOrganizationTx(ctx, tx, organizationID); err != nil {
 			return inviteEmailTarget{}, 0, err

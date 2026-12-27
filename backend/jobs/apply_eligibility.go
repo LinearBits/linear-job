@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -20,8 +19,6 @@ const (
 	// a country the vault says the candidate is neither a citizen nor a
 	// permanent resident of.
 	applySkipCitizenship = "citizenship-required"
-	// applySkipUnchecked: the rules could not be read, so nothing was queued.
-	applySkipUnchecked = "eligibility-unchecked"
 )
 
 // remoteAnywhereRe is a remote location that names no single country.
@@ -181,11 +178,6 @@ func storedNeeds(job JobSummary) postingNeeds {
 	return needs
 }
 
-// jobRestrictionStore reads ingest's stored requirements by job id.
-type jobRestrictionStore interface {
-	JobWorkRestrictions(ctx context.Context, ids []string) (map[string]storedRestrictions, error)
-}
-
 // notCitizenOf reports whether the vault says the candidate is neither a
 // citizen nor a permanent resident of country: it is missing from the
 // countries they can work in without sponsorship, or they need sponsorship
@@ -233,65 +225,4 @@ func applySkipReason(job JobSummary, vault *ApplicantProfile, needs postingNeeds
 		return applySkipSponsorship
 	}
 	return ""
-}
-
-// applySkipReasons maps each of jobs that AI Apply must skip to why. It
-// reads the postings that may need a clearance or citizenship.
-func (h *Handler) applySkipReasons(ctx context.Context, profileID string, jobs []JobSummary) (map[string]string, error) {
-	vault, err := h.repo.GetApplicantProfile(ctx, profileID)
-	if err != nil || vault == nil {
-		return nil, err
-	}
-	var check []string
-	for _, job := range jobs {
-		if clearanceCandidate(job, vault) || citizenshipCandidate(job, vault) {
-			check = append(check, job.ID)
-		}
-	}
-	needs := make(map[string]postingNeeds, len(check))
-	if len(check) > 0 {
-		postings, err := h.listJobsForMatch(ctx, check, profileID)
-		if err != nil {
-			return nil, err
-		}
-		stored := map[string]storedRestrictions{}
-		if store, ok := h.repo.(jobRestrictionStore); ok {
-			if stored, err = store.JobWorkRestrictions(ctx, check); err != nil {
-				return nil, err
-			}
-		}
-		byID := make(map[string]JobSummary, len(jobs))
-		for _, job := range jobs {
-			byID[job.ID] = job
-		}
-		for _, posting := range postings {
-			needs[posting.ID] = postingRequirements(byID[posting.ID], posting.Title, posting.Description, stored[posting.ID])
-		}
-		for _, id := range check {
-			if _, read := needs[id]; !read {
-				needs[id] = unreadPostingNeeds(byID[id], stored[id])
-			}
-		}
-	}
-	out := map[string]string{}
-	for _, job := range jobs {
-		if reason := applySkipReason(job, vault, needs[job.ID]); reason != "" {
-			out[job.ID] = reason
-		}
-	}
-	return out, nil
-}
-
-// applySkipReasonForJob is applySkipReasons for one catalog job.
-func (h *Handler) applySkipReasonForJob(ctx context.Context, profileID, jobID string) (string, error) {
-	job, err := h.repo.GetJob(ctx, jobID)
-	if err != nil || job == nil {
-		return "", err
-	}
-	vault, err := h.repo.GetApplicantProfile(ctx, profileID)
-	if err != nil || vault == nil {
-		return "", err
-	}
-	stored := storedRestrictions{linkOut: job.LinkOut, codes: job.WorkRestrictions}
-	return applySkipReason(job.JobSummary, vault, postingRequirements(job.JobSummary, job.Title, job.Description, stored)), nil
 }

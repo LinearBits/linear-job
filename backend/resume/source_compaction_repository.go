@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -25,7 +26,7 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	locked, err := r.userFiles.GetUserFileByIDAndOwnerTx(ctx, tx, file.ID, ownerID)
 	if err != nil || locked == nil {

@@ -56,7 +56,9 @@ func verifiedWorkspaceProfile(source *jobcontract.Profile) *jobcontract.Profile 
 
 func configureWorkspace() *workspaceStore {
 	key := make([]byte, 32)
-	rand.Read(key)
+	if _, err := rand.Read(key); err != nil {
+		panic(err)
+	}
 	s := &workspaceStore{objects: map[string][]byte{}}
 	s.cfg = jobcontract.PrivateWorkspace{
 		Email: " example@EXAMPLE.org ",
@@ -199,7 +201,9 @@ func (s *workspaceStore) seal(t *testing.T, key string, data []byte) []byte {
 		t.Fatal(err)
 	}
 	nonce := make([]byte, 12)
-	rand.Read(nonce)
+	if _, err := rand.Read(nonce); err != nil {
+		t.Fatal(err)
+	}
 	return gcm.Seal(nonce, nonce, data, []byte(key))
 }
 

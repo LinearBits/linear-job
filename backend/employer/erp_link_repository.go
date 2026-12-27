@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -49,7 +50,7 @@ func (r *Repository) PutERPLink(ctx context.Context, organizationID, tenantID, c
 	if err != nil {
 		return ERPLink{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var link ERPLink
 	err = tx.QueryRow(ctx, `
 		insert into jobs.employer_erp_links(
@@ -85,7 +86,7 @@ func (r *Repository) DeleteERPLink(ctx context.Context, organizationID, actorID 
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	tag, err := tx.Exec(ctx, `delete from jobs.employer_erp_links where employer_org_id=$1::uuid`, organizationID)
 	if err != nil {
 		return false, err

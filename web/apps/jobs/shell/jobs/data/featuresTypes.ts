@@ -3,37 +3,6 @@ export interface CountryFacetItem {
   count: number;
 }
 
-export interface JobBookmarkItem {
-  id: string;
-  jobId: string;
-  collection: string;
-  note: string;
-  priority: number;
-  title?: string;
-  companyName?: string;
-  companySlug?: string;
-  companyLogoUrl?: string;
-  location?: string;
-  remote?: boolean;
-  jobStatus?: string;
-  applyUrl?: string;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  roleCategory?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface JobMuteItem {
-  id: string;
-  kind: 'job' | 'company' | 'keyword';
-  targetId?: string;
-  targetValue?: string;
-  reason?: string;
-  createdAt: string;
-}
-
 export interface JobSourceSighting {
   id: number;
   canonicalJobId: string;
@@ -45,37 +14,6 @@ export interface JobSourceSighting {
   jobStatus: string;
   firstSeenAt: string;
   lastSeenAt: string;
-}
-
-export interface SimilarJobItem {
-  id: string;
-  companyId: string;
-  companyName: string;
-  companySlug: string;
-  companyAtsProvider: string;
-  companyLogoUrl?: string;
-  title: string;
-  location: string;
-  remote: boolean;
-  department: string;
-  roleCategory: string;
-  seniority: string;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  applyUrl: string;
-  ghostScore: number;
-  skills: string[];
-  postedAt?: string;
-  firstSeenAt: string;
-}
-
-export interface SavedSearchFeedConfig {
-  id: string;
-  feedToken?: string;
-  webhookUrl?: string;
-  jsonFeedUrl?: string;
-  rssFeedUrl?: string;
 }
 
 interface JobSignalFactor {
@@ -195,7 +133,7 @@ export interface JobOfferRecord {
   location: string;
   status: 'pending' | 'negotiating' | 'accepted' | 'declined' | 'expired';
   notes: string;
-  expiresAt?: string;
+  expiresAt?: string | null;
   createdAt: string;
   updatedAt: string;
   annualBonusAmount: number;
@@ -218,7 +156,7 @@ export interface InterviewPrepNoteRecord {
   jobTitle?: string;
   roundName: string;
   roundType: string;
-  scheduledAt?: string;
+  scheduledAt?: string | null;
   interviewers: string;
   questionsAsked: string;
   notes: string;
@@ -229,35 +167,6 @@ export interface InterviewPrepNoteRecord {
   recommendedProblemIds?: string[];
   createdAt: string;
   updatedAt: string;
-}
-
-export interface SkillGapReport {
-  jobId: string;
-  resumeId: string;
-  readinessPct: number;
-  verdict: string;
-  confidence: string;
-  matchedSkills: string[];
-  missingSkills: string[];
-  resumeOnlySkills: string[];
-  recommendations: string[];
-}
-
-export interface CompanyWatchRecord {
-  id: string;
-  companyId: string;
-  companyName?: string;
-  companySlug?: string;
-  companyLogoUrl?: string;
-  roleCategories: string[];
-  remoteOnly: boolean;
-  keyword: string;
-  active: boolean;
-  activeJobs: number;
-  lastNotifiedAt?: string;
-  createdAt: string;
-  /** The directory card (employer) the watched board belongs to; set when listed. */
-  employerId?: string;
 }
 
 interface WeeklyFunnelPoint {
@@ -281,33 +190,6 @@ export interface SearchFunnelAnalytics {
   interviewRate: number;
   offerRate: number;
   weeklyActivity: WeeklyFunnelPoint[];
-}
-
-export interface CompanySuggestionRecord {
-  id: string;
-  companyName: string;
-  careersUrl: string;
-  detectedProvider: string;
-  detectedToken: string;
-  status: string;
-  notes: string;
-  promotedCompanyId?: string;
-  discoverySummary?: string;
-  liveJobCount?: number;
-  createdAt: string;
-  reviewedAt?: string;
-}
-
-export interface GlobalMarketTrends {
-  windowDays: number;
-  country?: string;
-  totalRecentJobs: number;
-  totalPriorJobs: number;
-  velocityDeltaPct: number;
-  remoteSharePct: number;
-  salaryDisclosurePct: number;
-  risingSkills: { skill: string; recentCount: number; priorCount: number; growthPct: number }[];
-  topHubs: { country: string; activeJobs: number; remoteJobs: number; remoteShare: number }[];
 }
 
 export interface ReapplyConflict {
@@ -451,16 +333,6 @@ export interface AnswerAuditReport {
   issueCount: number;
   healthScore: number;
   issues: AnswerAuditIssue[];
-}
-
-export interface WebhookTestResult {
-  delivered: boolean;
-  previewOnly?: boolean;
-  statusCode?: number;
-  format: string;
-  matchCount: number;
-  error?: string;
-  payload: unknown;
 }
 
 export interface WeeklyCareerReport {

@@ -5,6 +5,7 @@ import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { AIApplyStartLinks } from './AIApplyStartLinks';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
@@ -459,25 +460,8 @@ export function AIApplyApplyTab({
                       Check setup
                     </button>
                   </div>
-                  <nav
-                    aria-label="Get started with AI Apply"
-                    className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2"
-                  >
-                    <Link to={APPLY_CARDS.extension.to} className="hover:text-ink hover:underline">
-                      Set up extension
-                    </Link>
-                    <Link to={JOBS_PATHS.search} className="hover:text-ink hover:underline">
-                      Find jobs
-                    </Link>
-                    <Link to={APPLY_CARDS.answers.to} className="hover:text-ink hover:underline">
-                      Sample answers
-                    </Link>
-                    <Link
-                      to={JOBS_PATHS.applyCoverLetters}
-                      className="hover:text-ink hover:underline"
-                    >
-                      Sample letters
-                    </Link>
+                  <nav aria-label="Get started with AI Apply" className="mt-1">
+                    <AIApplyStartLinks />
                   </nav>
                 </div>
               )

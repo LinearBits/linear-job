@@ -39,7 +39,7 @@ func (r *Repository) AttachResumeOriginalFile(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	var previous pgtype.UUID
 	var sourceOnly bool

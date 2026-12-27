@@ -139,7 +139,4 @@ func TestZeroCrawlWorkersNeverRunIngestOrSnapshots(t *testing.T) {
 	if got := names(Config{}); !slices.Equal(got, transactional) {
 		t.Fatalf("workers = %v, want %v", got, transactional)
 	}
-	if got := names(Config{IngestEnabled: true, PriorityAlertSources: []string{"greenhouse"}}); !slices.Equal(got, transactional) {
-		t.Fatalf("workers with legacy ingest flags set = %v, want zero ingest loops (%v)", got, transactional)
-	}
 }

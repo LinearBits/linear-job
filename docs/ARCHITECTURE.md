@@ -1867,8 +1867,7 @@ its module flag is on.
 | `jobs:read`  | `get_job`, `list_matches`, `list_applications`, `get_pipeline_summary`, `get_application`, `get_preferences`, `get_credits`, `get_setup_status`, `list_unread_mail`, `list_resumes`, `get_resume`, `list_cover_letters`, `list_answers` |
 | `jobs:write` | `save_job`, `decide_match`, `update_application_note`                                                                                                                                                                                   |
 
-`search_jobs` and `set_autopilot` remain registered for older clients and are marked deprecated.
-`search_jobs` always returns an empty list. Consent can narrow the requested grant, and an omitted
+Consent can narrow the requested grant, and an omitted
 scope defaults to `jobs:read`. `list_applications` accepts the previous page's `nextOffset` as
 `offset`. The tracker supplies the same snooze and cooldown rules for `get_pipeline_summary` as it
 uses in Jobs. Approving a match queues AI Apply and spends a credit.
@@ -1947,7 +1946,7 @@ Jobs reuses Learn instead of duplicating it:
 Jobs settings live under the revisioned `jobs` key of the merged `/api/profiles/me/settings` blob.
 The old search board's view, sort, work mode and posting signals are a Learn preference
 (`../linear-bits/web/src/store/user-prefs/jobSearchPrefs.ts`). No settings page edits them, because
-no route opens that board (`web/apps/jobs/shell/hub/job-search/JobSearchPage.tsx`).
+no route opens that board (the old board UI was removed).
 `../linear-bits/web/src/surfaces/account/settings/useJobSearchPrefsSync.ts` carries it under
 `jobs.discovery` in that blob for signed-in accounts. The live copy records its owning account; at
 sign-out that account's copy is set aside under `<key>@<accountId>` and the signed-out reader starts
@@ -2003,19 +2002,12 @@ pass. What remains matters when you change this code:
   `jobtrace_ingest_settings`, `jobtrace_saved_searches`, `jobtrace_company_watches`,
   `jobtrace_mutes` and `jobtrace_job_reports`. Some are still read for account export and erasure.
   `jobtrace_jobs` is in active use for captured postings and employer postings.
-- **Settings.** The host still parses `JOBS_INGEST_ENABLED`, `JOBS_IT_ONLY`,
-  `JOBS_PRIORITY_ALERTS_ENABLED` and `JOBS_PRIORITY_ALERT_SOURCES` and passes them through
-  `jobcontract`. They change nothing here. See
-  [Configuration](CONFIGURATION.md#settings-that-no-longer-have-an-effect).
-- **Unreachable screens.** The former board, salary explorer and market trends screens are still in
-  `web/apps/jobs/shell/hub/job-search/`, `web/apps/jobs/shell/salaries/` and
-  `web/apps/jobs/shell/market/pulse/`, and parts of the old company directory are in
-  `web/apps/jobs/shell/companies/`, but no route leads to them. The same folders also hold files
-  in use, such as the Find jobs page and the offer comparison.
-- **Calls to removed endpoints.** The unreachable screens still contain calls to catalog routes the
-  API no longer has, such as `/api/jobs/match`, `/api/jobs/bookmarks` and `/api/jobs/review`. No
-  mounted screen makes them. To read one posting, use `GET /api/jobs/postings/{id}`; the job dialog,
-  the résumé Tailor panel and the batch tailor queue do.
+- **Retired UI and client wrappers.** The former board, salary explorer, market trends, saved-search
+  UI, company directory, match deck (`shell/apply/overview/`), and dead catalog API wrappers have
+  been removed. Live posting reads use `GET /api/jobs/postings/{id}` (`LinkedJobDrawer`, résumé
+  Tailor panel, batch tailor queue).
+- **Policy checks.** `backend/jobs/apply_eligibility.go` keeps the pure `applySkipReason` policy
+  evaluator covered by unit tests; catalog-wide handler checks were removed with the board.
 
 Do not add a new caller to these routes, tables or components. Score a posting with
 `POST /api/jobs/ats-score` or read the saved description on the application instead.

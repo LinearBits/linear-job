@@ -49,9 +49,9 @@ func (h *Handler) handleListMailThreads(w http.ResponseWriter, r *http.Request) 
 			ApplicationID: applicationID,
 			From:          strings.TrimSpace(query.Get("from")),
 		}
-		threads, total, err = store.ListEmailThreads(r.Context(), p.ID, filter, int32(limit), int32(offset))
+		threads, total, err = store.ListEmailThreads(r.Context(), p.ID, filter, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	} else {
-		threads, total, err = h.repo.SearchEmailThreads(r.Context(), p.ID, q, int32(limit), int32(offset))
+		threads, total, err = h.repo.SearchEmailThreads(r.Context(), p.ID, q, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
@@ -89,9 +89,9 @@ func (h *Handler) handleSearchMailMessages(w http.ResponseWriter, r *http.Reques
 		case "inbox":
 			folder = "inbox"
 		}
-		messages, err = store.SearchEmailMessagesInFolder(r.Context(), p.ID, q, label, folder, int32(limit), int32(offset))
+		messages, err = store.SearchEmailMessagesInFolder(r.Context(), p.ID, q, label, folder, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	} else {
-		messages, err = h.repo.SearchEmailMessages(r.Context(), p.ID, q, label, int32(limit), int32(offset))
+		messages, err = h.repo.SearchEmailMessages(r.Context(), p.ID, q, label, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
@@ -157,6 +157,10 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "body required")
+		return
+	}
+	if applymail.HasUnresolvedTemplateFields(text) {
+		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(text))
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
@@ -344,9 +348,17 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "subject required")
 		return
 	}
+	if applymail.HasUnresolvedTemplateFields(subject) {
+		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(subject))
+		return
+	}
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "body required")
+		return
+	}
+	if applymail.HasUnresolvedTemplateFields(text) {
+		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(text))
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {

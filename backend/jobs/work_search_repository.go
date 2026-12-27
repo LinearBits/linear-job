@@ -109,7 +109,7 @@ func (r *Repository) ListWorkSearchActivities(ctx context.Context, profileID str
 		return nil, err
 	}
 	rows, err := r.db.Q.ListJobtraceWorkSearchActivities(ctx, postgres.ListJobtraceWorkSearchActivitiesParams{
-		ProfileID: pid, MaxRows: int32(limit),
+		ProfileID: pid, MaxRows: database.Int32Clamp(limit),
 	})
 	if err != nil {
 		return nil, err

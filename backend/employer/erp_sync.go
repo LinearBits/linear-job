@@ -141,13 +141,6 @@ type applicantMirrorResult struct {
 	skippedClosed bool
 }
 
-// mirrorApplicant upserts the applicant's application and reports whether
-// the ERP has hired them, moving them to hired in Jobs when it has.
-func (s *ERPSync) mirrorApplicant(ctx context.Context, link ERPLink, sub erpSyncSubmission) (bool, error) {
-	res, err := s.mirrorApplicantReport(ctx, link, sub)
-	return res.hired, err
-}
-
 func (s *ERPSync) mirrorApplicantReport(ctx context.Context, link ERPLink, sub erpSyncSubmission) (applicantMirrorResult, error) {
 	// A delayed replay can commit after a newer stage change. Check the source
 	// after the ERP write so the last writer repairs any stale stage it published.
@@ -320,13 +313,6 @@ func minTime(a, b time.Time) time.Time {
 		return b
 	}
 	return a
-}
-
-// reconcileHires moves the organization's open applicants the ERP has hired
-// to hired: the path that catches a hire event Pad's bus dropped.
-func (s *ERPSync) reconcileHires(ctx context.Context, link ERPLink) (int, error) {
-	moved, _, err := s.reconcileHiresOutcome(ctx, link)
-	return moved, err
 }
 
 func (s *ERPSync) reconcileHiresOutcome(ctx context.Context, link ERPLink) (int, int, error) {

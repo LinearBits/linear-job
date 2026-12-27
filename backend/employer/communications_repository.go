@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -275,7 +276,7 @@ func (r *Repository) CreateReply(
 	if err != nil {
 		return ReplyTarget{}, false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var target ReplyTarget
 	err = tx.QueryRow(ctx, `
 		select t.candidate_email, t.subject, s.candidate_profile_id::text, p.title,

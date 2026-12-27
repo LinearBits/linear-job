@@ -157,7 +157,7 @@ func (r *Repository) UpdateSearchRole(ctx context.Context, profileID, roleID str
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	if name != nil {
 		// The same per-profile lock as create, so a rename and a create (or two
 		// renames) cannot both take one name.

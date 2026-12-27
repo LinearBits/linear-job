@@ -91,10 +91,6 @@ vi.mock('./useHomeDiscover', () => ({
       retry: () => {},
     },
 }));
-vi.mock('@jobs/shell/hub/job-search/nearbyLocation', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@jobs/shell/hub/job-search/nearbyLocation')>()),
-  searchLocations: vi.fn().mockResolvedValue([]),
-}));
 
 import { fetchApplicationsPage, updateWeeklyGoal } from '@jobs/shell/jobs/data/jobsApi';
 import { getOpenFollowUps } from '@jobs/shell/jobs/data/followUpsHistoryApi';

@@ -291,9 +291,9 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 			UnreadOnly:    query.Get("unread") == "1" || query.Get("unread") == "true",
 			ApplicationID: applicationID,
 		}
-		threads, total, err = store.ListEmailThreads(ctx, profileID, filter, int32(limit), int32(offset))
+		threads, total, err = store.ListEmailThreads(ctx, profileID, filter, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	} else {
-		threads, total, err = h.repo.SearchEmailThreads(ctx, profileID, q, int32(limit), int32(offset))
+		threads, total, err = h.repo.SearchEmailThreads(ctx, profileID, q, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")

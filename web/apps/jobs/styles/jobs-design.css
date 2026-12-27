@@ -240,6 +240,18 @@
   outline-offset: 2px;
 }
 
+/* Inline text links gain a comfortable touch height on phones and touchscreens. */
+.jobs-app .jobs-touch-link {
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 639px), (pointer: coarse) {
+  .jobs-app .jobs-card__link,
+  .jobs-app .jobs-touch-link {
+    min-height: 36px;
+  }
+}
+
 /* Monochrome pill with optional `.jobs-dot` focal accent. */
 :where(.jobs-app .jobs-pill) {
   display: inline-flex;

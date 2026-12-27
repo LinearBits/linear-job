@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -169,7 +171,7 @@ func TestWorkSearchActivitiesRepository(t *testing.T) {
 	}
 
 	// The cap refuses a new activity but not an edit or an id already held.
-	if _, _, err := repo.PutWorkSearchActivity(ctx, alice, input("wsa_more", "2026-11-01", "One too many"), 3); err != errWorkSearchFull {
+	if _, _, err := repo.PutWorkSearchActivity(ctx, alice, input("wsa_more", "2026-11-01", "One too many"), 3); !errors.Is(err, errWorkSearchFull) {
 		t.Fatalf("over the cap err = %v", err)
 	}
 	if _, created, err := repo.PutWorkSearchActivity(ctx, alice, input("wsa_old1", "2026-10-20", "Workshop A2"), 3); err != nil || created {

@@ -346,7 +346,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
-	if !h.admitUploadProcessing(w, r, p.ID, int(max(1, resume.FileSizeBytes))) {
+	if !h.admitUploadProcessing(w, r, p.ID, max(1, resume.FileSizeBytes)) {
 		return
 	}
 	rawText := resume.RawText

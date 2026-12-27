@@ -86,7 +86,7 @@ func (r *Repository) createResumeVariant(
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	baseMapping := meta.BaseMapping
 	baseContentHash := meta.BaseContentHash

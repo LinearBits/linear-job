@@ -2,12 +2,13 @@ package jobs
 
 import (
 	"context"
-	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 type policyTestStore struct {

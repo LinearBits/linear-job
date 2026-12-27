@@ -5,11 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/LinearBits/linear-bits/shared/httputil"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 const matchJobIDsCap = 100

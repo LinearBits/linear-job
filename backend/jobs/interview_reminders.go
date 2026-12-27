@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-job/notify"
@@ -22,10 +21,6 @@ const (
 )
 
 var defaultInterviewReminderLeads = []int{1440, 60}
-
-type interviewProfileLookup interface {
-	ProfileByID(ctx context.Context, id string) (*profile.Profile, error)
-}
 
 type interviewReminderDeliveryStore interface {
 	AcquireInterviewReminder(ctx context.Context, eventID, reminderKey string) (leaseToken string, claimed bool, err error)

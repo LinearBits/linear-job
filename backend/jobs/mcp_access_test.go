@@ -43,7 +43,7 @@ func TestMCPFeatureFlagsGateCallsAndDiscovery(t *testing.T) {
 	flags := jobcontract.StaticGate{jobcontract.FlagJobsInbox: false, jobcontract.FlagJobsAiApply: false}
 	h.SetMCPFlags(flags)
 	s := mcp.Server{Tools: h.mcpTools(context.Background(), p), Scopes: []string{scopeRead, scopeWrite}}
-	for _, name := range []string{"list_unread_mail", "get_setup_status", "get_preferences", "list_matches", "decide_match", "set_autopilot"} {
+	for _, name := range []string{"list_unread_mail", "get_setup_status", "get_preferences", "list_matches", "decide_match"} {
 		if slices.ContainsFunc(s.Tools, func(tool mcp.Tool) bool { return tool.Name == name }) {
 			t.Errorf("listed disabled %s", name)
 		}
@@ -62,7 +62,7 @@ func TestMCPFeatureFlagsGateCallsAndDiscovery(t *testing.T) {
 		}
 		names[tool.Name] = true
 	}
-	if !names["list_unread_mail"] || !names["set_autopilot"] {
+	if !names["list_unread_mail"] || !names["decide_match"] {
 		t.Fatal("flags did not reopen tools")
 	}
 }

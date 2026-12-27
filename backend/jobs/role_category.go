@@ -19,23 +19,3 @@ func servedRoleCategory(stored, title, department string) string {
 	}
 	return string(category)
 }
-
-// parseRoleCategories reads a comma-separated role filter. Every name must be
-// an IT category; ok=false names the first one that is not.
-func parseRoleCategories(raw string) (categories []string, bad string, ok bool) {
-	seen := map[roles.Category]bool{}
-	for _, value := range strings.Split(raw, ",") {
-		if strings.TrimSpace(value) == "" {
-			continue
-		}
-		category, valid := roles.Parse(value)
-		if !valid {
-			return nil, strings.TrimSpace(value), false
-		}
-		if !seen[category] {
-			seen[category] = true
-			categories = append(categories, string(category))
-		}
-	}
-	return categories, "", true
-}

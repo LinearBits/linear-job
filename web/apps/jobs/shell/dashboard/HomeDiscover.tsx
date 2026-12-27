@@ -59,7 +59,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
                     />
                   ) : null}
                   <h3 className="truncate text-sm font-semibold text-ink" title={company.n}>
-                    <Link to={companyPath(company.s)} className="hover:text-accent">
+                    <Link to={companyPath(company.s)} className="jobs-touch-link hover:text-accent">
                       {company.n}
                     </Link>
                   </h3>

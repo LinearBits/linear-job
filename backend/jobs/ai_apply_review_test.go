@@ -22,7 +22,6 @@ type reviewStore struct {
 	approveMiss  bool
 	appended     []string
 	requeues     int
-	requeueRun   *AIApplyRun
 	recordedRuns [][]RunAnswer
 	recordErr    error
 }

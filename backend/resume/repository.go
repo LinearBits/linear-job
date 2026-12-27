@@ -207,7 +207,7 @@ func (r *Repository) CreateResumeUpload(
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 
 	if _, err := tx.Exec(
 		ctx,
@@ -243,7 +243,7 @@ func (r *Repository) CreateResumeUpload(
 		RawText:          rawText,
 		Mapping:          []byte(mapping),
 		IsPublic:         isPublic,
-		FileSizeBytes:    int32(len(fileBytes)),
+		FileSizeBytes:    database.Int32Clamp(len(fileBytes)),
 		FileSha256:       fmt.Sprintf("%x", fileHash),
 		ParseStatus:      parseStatus,
 		ParseMode:        parseMode,
@@ -412,7 +412,7 @@ func (r *Repository) UpdateResume(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 	if expectedVersion != nil {
 		var current int
@@ -511,7 +511,7 @@ func (r *Repository) UpdateResumePresentation(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 	var existingMapping []byte
 	err = tx.QueryRow(ctx, `

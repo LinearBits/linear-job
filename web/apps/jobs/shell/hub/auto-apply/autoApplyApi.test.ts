@@ -11,7 +11,6 @@ vi.mock('@linearbits/shared/api/config', async (importOriginal) => ({
 import { getActiveRole, setActiveRole } from '@jobs/shell/roles/activeRole';
 import {
   createCoverLetter,
-  fetchReviewDeck,
   getApplyPreferences,
   getCandidateInboxActivity,
   getCandidateInboxUnread,
@@ -349,11 +348,15 @@ describe('normalizeApplyPreferences', () => {
   });
 });
 
-it('scopes preferences and the deck to the active role, and drops a role that is gone', async () => {
+it('scopes preferences to the active role, and drops a role that is gone', async () => {
   setActiveRole({ id: 'role-1', name: 'Data engineer' });
   const fetchMock = vi
     .fn()
-    .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ cards: [] }) })
+    .mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ preferences: { titles: ['Data'] } }),
+    })
     .mockResolvedValueOnce({
       ok: false,
       status: 404,
@@ -366,10 +369,9 @@ it('scopes preferences and the deck to the active role, and drops a role that is
     });
   vi.stubGlobal('fetch', fetchMock);
 
-  await fetchReviewDeck('11111111-1111-4111-8111-111111111111', 5);
-  expect(fetchMock.mock.calls[0]![0]).toBe(
-    '/api/jobs/review?resumeId=11111111-1111-4111-8111-111111111111&limit=5&roleId=role-1',
-  );
+  const scoped = await getApplyPreferences();
+  expect(scoped.titles).toEqual(['Data']);
+  expect(fetchMock.mock.calls[0]![0]).toBe('/api/jobs/apply-preferences?roleId=role-1');
   const prefs = await getApplyPreferences();
   expect(fetchMock.mock.calls[1]![0]).toBe('/api/jobs/apply-preferences?roleId=role-1');
   expect(fetchMock.mock.calls[2]![0]).toBe('/api/jobs/apply-preferences');

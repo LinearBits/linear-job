@@ -1,13 +1,8 @@
-import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArchiveXIcon, CheckIcon, FileTextIcon } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import { AIApplyProofModal } from './AIApplyProofModal';
 import { AIApplyUpsell } from './AIApplyUpsell';
-import { cn } from '@/lib/utils/cn';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
-import { MenuItem, MenuLabel } from '@jobs/shell/hub/shared/JobsCondense';
-import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { APPLY_BTN_SOFT, ApplyErrorNotice } from '../applyUi';
 import {
   cancelAIApplyRun,
@@ -26,13 +21,9 @@ import { STATUS_COPY, errorText, stopReason } from './aiApplyHelpers';
 import { AI_APPLY_EMAIL_REVIEW_LIVE_LIMIT, AIApplyEmailReviews } from './AIApplyEmailReviews';
 import { AccountsCard } from './AIApplySetupPanel';
 import { SettingsSection } from './AIApplySettingsUI';
-import { APPLY_CARDS, JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
+import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { ExtensionPanel } from '@jobs/shell/hub/shared/ExtensionPanel';
 import { useScrollToHashCard } from '../ApplyCard';
-import { AutopilotPill } from '../overview/AutopilotPill';
-import { DeclinedPanel } from '../overview/DeclinedPanel';
-import { ReviewDeck } from '../overview/ReviewDeck';
-import { useDeckResume } from '../overview/useDeckResume';
 
 export const IDLE_POLL_MS = 45000;
 
@@ -419,142 +410,5 @@ export function AIApplyGatedWorkspace({
         />
       ) : null}
     </div>
-  );
-}
-
-/**
- * The match deck view: big game cards scored against the chosen résumé. Swipe
- * right approves (and queues AI Apply while the engine is on), left declines.
- * Declined jobs and the review autopilot sit in the deck's own toolbar.
- */
-export function MatchDeckPanel({
-  engineOn,
-  onApplied,
-  onOpenSetup,
-  onOpenEngineSwitch,
-}: {
-  engineOn: boolean;
-  onApplied: () => void;
-  onOpenSetup: () => void;
-  onOpenEngineSwitch: () => void;
-}) {
-  const navigate = useNavigate();
-  const [declinedOpen, setDeclinedOpen] = useState(false);
-  // An undo in the Declined sheet returns the job to the server's deck; deal a
-  // fresh hand when the sheet closes so it shows up.
-  const [deckEpoch, setDeckEpoch] = useState(0);
-  const undoneInSheet = useRef(false);
-  const {
-    resumes,
-    resumeId,
-    setResumeId,
-    loading: resumesLoading,
-    error: resumesError,
-    retry: retryResumes,
-  } = useDeckResume();
-  const openJob = useCallback((jobId: string) => void navigate(searchJobPath(jobId)), [navigate]);
-
-  return (
-    <section aria-label="Match deck" className="min-w-0">
-      <ReviewDeck
-        key={`${resumeId ?? 'no-resume'}:${deckEpoch}`}
-        resumeId={resumeId}
-        queueAiApply
-        onOpenJob={openJob}
-        onApplied={() => {
-          notifyCreditsChanged();
-          onApplied();
-        }}
-        onOpenPreferences={onOpenSetup}
-        onOpenResumeTab={() => void navigate(JOBS_PATHS.resumes)}
-        resumesLoading={resumesLoading}
-        resumesError={resumesError}
-        onRetryResumes={retryResumes}
-        toolbarEnd={
-          <>
-            {!engineOn ? (
-              <button
-                tabIndex={0}
-                type="button"
-                data-hue="amber"
-                className="jobs-stat jobs-stat--action"
-                onClick={onOpenEngineSwitch}
-                title="AI Apply is paused; swiping right turns it on and queues the role, or click to adjust automation."
-              >
-                <span aria-hidden className="jobs-stat__dot" />
-                <span className="jobs-stat__label">Engine paused · swipe queues &amp; resumes</span>
-              </button>
-            ) : null}
-            <AutopilotPill />
-          </>
-        }
-        toolbarMore={(close) => (
-          <>
-            <MenuItem
-              icon={ArchiveXIcon}
-              label="Declined jobs"
-              hint="Undo a decline to deal it back in"
-              close={close}
-              opensDialog
-              onClick={() => setDeclinedOpen(true)}
-            />
-            {resumes.length > 1 ? (
-              <>
-                <MenuLabel>Matching for</MenuLabel>
-                {resumes.map((resume) => {
-                  const selected = resume.id === resumeId;
-                  return (
-                    <button
-                      tabIndex={0}
-                      key={resume.id}
-                      type="button"
-                      data-option
-                      aria-pressed={selected}
-                      onClick={() => {
-                        setResumeId(resume.id);
-                        close();
-                      }}
-                      className={cn(
-                        'flex min-h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[length:var(--fs-xs)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]',
-                        selected
-                          ? 'bg-[var(--jobs-muted-fill)] font-medium text-ink'
-                          : 'text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-                      )}
-                    >
-                      <FileTextIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate">{resumeLabel(resume)}</span>
-                      {selected ? (
-                        <CheckIcon className="size-3.5 shrink-0 text-ink2" aria-hidden />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </>
-            ) : null}
-          </>
-        )}
-      />
-      {declinedOpen ? (
-        <SideSheet
-          title="Declined jobs"
-          subtitle="Undo a decline to put the job back in your deck"
-          icon={ArchiveXIcon}
-          onClose={() => {
-            setDeclinedOpen(false);
-            if (undoneInSheet.current) {
-              undoneInSheet.current = false;
-              setDeckEpoch((value) => value + 1);
-            }
-          }}
-        >
-          <DeclinedPanel
-            onOpenJob={openJob}
-            onUndone={() => {
-              undoneInSheet.current = true;
-            }}
-          />
-        </SideSheet>
-      ) : null}
-    </section>
   );
 }

@@ -247,21 +247,6 @@ func (h *Handler) learningStore() (aiApplyLearningStore, bool) {
 	return ls, ok
 }
 
-// loadRejectionProfile reads the candidate's patterns; a failure ranks
-// without them rather than failing the deck.
-func (h *Handler) loadRejectionProfile(ctx context.Context, profileID string) rejectionProfile {
-	ls, ok := h.learningStore()
-	if !ok {
-		return rejectionProfile{}
-	}
-	patterns, err := ls.ListRejectionPatterns(ctx, profileID)
-	if err != nil {
-		slog.Warn("jobs: rejection patterns unavailable", "profile", profileID, "error", err)
-		return rejectionProfile{}
-	}
-	return newRejectionProfile(patterns)
-}
-
 // learnFromDecline records what a declined job teaches. A later reason that
 // is not about the role (salary, location, company) clears it again.
 func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job JobMatchData, reason, resumeID string) {
@@ -285,17 +270,6 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 	}
 	if err := ls.ReplaceRejectionHits(ctx, p.ID, job.ID, rejectionHitsFor(job, missing, preferred, reason)); err != nil {
 		slog.Warn("jobs: decline learning failed", "profile", p.ID, "job", job.ID, "error", err)
-	}
-}
-
-// forgetDecline drops what a job taught once its decline is undone or replaced.
-func (h *Handler) forgetDecline(ctx context.Context, profileID, jobID string) {
-	ls, ok := h.learningStore()
-	if !ok {
-		return
-	}
-	if err := ls.ReplaceRejectionHits(ctx, profileID, jobID, nil); err != nil {
-		slog.Warn("jobs: clearing decline learning failed", "profile", profileID, "job", jobID, "error", err)
 	}
 }
 

@@ -213,7 +213,7 @@ func (r *Repository) UpsertInterviewEvent(ctx context.Context, in InterviewEvent
 		Title:           title,
 		Counterpart:     clampLen(strings.TrimSpace(in.Counterpart), 320),
 		Summary:         clampLen(strings.TrimSpace(in.Summary), 1000),
-		Confidence:      int32(in.Confidence),
+		Confidence:      database.Int32Clamp(in.Confidence),
 		StartsAt:        optionalInterviewTime(in.StartsAt),
 		EndsAt:          optionalInterviewTime(in.EndsAt),
 		Timezone:        clampLen(strings.TrimSpace(in.Timezone), 100),

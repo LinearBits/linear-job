@@ -1,9 +1,10 @@
 package jobs
 
 import (
-	"github.com/LinearBits/linear-bits/shared/httputil"
 	"net/http"
 	"strings"
+
+	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
 func (h *Handler) bearerGrant(w http.ResponseWriter, r *http.Request) (*tokenGrant, bool) {

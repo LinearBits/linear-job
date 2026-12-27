@@ -128,4 +128,30 @@ describe('ApplicationOfferCard', () => {
     );
     expect(getApplicationOffer).toHaveBeenCalledTimes(2);
   });
+
+  it('clears an offer expiry date by sending expiresAt: null', async () => {
+    const expiring = { ...OFFER, expiresAt: '2027-01-15T23:59:59Z' };
+    getApplicationOffer.mockResolvedValueOnce(expiring);
+    updateJobOffer.mockResolvedValueOnce({
+      ok: true,
+      data: { offer: { ...OFFER, expiresAt: null } },
+    });
+    render(
+      <ApplicationOfferCard applicationId="app-1" companyName="Acme" roleTitle="SWE" canWrite />,
+    );
+    expect(await screen.findByText('2027-01-15')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit offer numbers' }));
+    expect((screen.getByLabelText('Expires') as HTMLInputElement).value).toBe('2027-01-15');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear date' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() =>
+      expect(updateJobOffer).toHaveBeenCalledWith('offer-1', {
+        baseSalary: 150_000,
+        annualBonusPct: 10,
+        signOnBonus: 0,
+        equityTotal: 80_000,
+        expiresAt: null,
+      }),
+    );
+  });
 });

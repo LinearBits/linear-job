@@ -1886,9 +1886,11 @@ describe('AIApplyPage', () => {
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
     await waitFor(() => expect(api.queueAIApply).toHaveBeenCalledTimes(2));
-    expect(
-      within(ready).getByRole('button', { name: 'AI Apply (1)' }).hasAttribute('disabled'),
-    ).toBe(false);
+    await waitFor(() =>
+      expect(
+        within(ready).getByRole('button', { name: 'AI Apply (1)' }).hasAttribute('disabled'),
+      ).toBe(false),
+    );
   });
 
   it('refreshes saved jobs when a run is submitted while Queue stays open', async () => {

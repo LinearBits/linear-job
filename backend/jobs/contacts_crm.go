@@ -63,7 +63,7 @@ func (r *Repository) ListContactsPage(ctx context.Context, profileID, companyID,
 	}
 	rows, err := r.db.Q.ListContactsPage(ctx, postgres.ListContactsPageParams{
 		ProfileID: pid, CompanyID: company, ApplicationID: application,
-		PageLimit: int32(limit), PageOffset: int32(offset),
+		PageLimit: database.Int32Clamp(limit), PageOffset: database.Int32Clamp(offset),
 	})
 	if err != nil {
 		return nil, err

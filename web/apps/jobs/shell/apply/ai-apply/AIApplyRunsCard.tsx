@@ -1,9 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { AIApplyRunRow } from './AIApplyRunRow';
+import { AIApplyStartLinks } from './AIApplyStartLinks';
 import type { AIApplyRun, AIApplyRunStatus } from './aiApplyApi';
 import { sameRunView } from './aiApplyHelpers';
 
@@ -142,28 +141,7 @@ export function RunsCard({
       (showStartGuide ? (
         <nav aria-label="Get started with AI Apply" className="flex flex-col gap-1.5 px-3 py-4">
           <p className="text-[length:var(--fs-xs)] font-medium text-ink">No applications yet</p>
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2">
-            <li>
-              <Link to={APPLY_CARDS.extension.to} className="hover:text-ink hover:underline">
-                Set up extension
-              </Link>
-            </li>
-            <li>
-              <Link to={JOBS_PATHS.search} className="hover:text-ink hover:underline">
-                Find jobs
-              </Link>
-            </li>
-            <li>
-              <Link to={JOBS_PATHS.applyCoverLetters} className="hover:text-ink hover:underline">
-                Sample letters
-              </Link>
-            </li>
-            <li>
-              <Link to={APPLY_CARDS.answers.to} className="hover:text-ink hover:underline">
-                Sample answers
-              </Link>
-            </li>
-          </ul>
+          <AIApplyStartLinks />
         </nav>
       ) : (
         <div className="px-3 py-5 text-center">

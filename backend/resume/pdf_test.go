@@ -63,7 +63,9 @@ func pdfTextExtent(t *testing.T, document, text string) (x0, x1 float64) {
 	operation := pdfTextOperation(t, document, text)
 	var track float64
 	if at := strings.Index(operation, "BT "); at >= 0 && strings.Contains(operation, " Tc /") {
-		fmt.Sscanf(operation[at+3:], "%f", &track)
+		if _, err := fmt.Sscanf(operation[at+3:], "%f", &track); err != nil {
+			t.Fatalf("parse tracking from %q: %v", operation, err)
+		}
 	}
 	var resource string
 	var size, x float64

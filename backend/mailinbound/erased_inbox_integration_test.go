@@ -62,7 +62,7 @@ func eraseLikeTheHost(t *testing.T, pool *pgxpool.Pool, profileID string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	if _, err := tx.Exec(ctx, `
 update identity.users
 set email = null, username = null, display_name = 'Deleted user', is_anonymous = true,

@@ -227,7 +227,7 @@ export function NegotiationPlanContent({
 
 const OFFER_FIELDS = ['base', 'bonusPct', 'signOn', 'equity'] as const;
 
-type OfferForm = Record<(typeof OFFER_FIELDS)[number], string>;
+type OfferForm = Record<(typeof OFFER_FIELDS)[number], string> & { expiresAt: string };
 
 function fieldLabel(field: (typeof OFFER_FIELDS)[number], offer: JobOfferRecord | null): string {
   const currency = offer?.currency || 'USD';
@@ -237,10 +237,16 @@ function fieldLabel(field: (typeof OFFER_FIELDS)[number], offer: JobOfferRecord 
   return `${offer?.equityVestYears || 4}y equity (${currency})`;
 }
 
-const BLANK_OFFER_FORM: OfferForm = { base: '', bonusPct: '', signOn: '', equity: '' };
+const BLANK_OFFER_FORM: OfferForm = {
+  base: '',
+  bonusPct: '',
+  signOn: '',
+  equity: '',
+  expiresAt: '',
+};
 
 /** Example amounts. Every number stays blank until the offer says it. */
-const OFFER_EXAMPLES: OfferForm = {
+const OFFER_EXAMPLES: Record<(typeof OFFER_FIELDS)[number], string> = {
   base: '145000',
   bonusPct: '10',
   signOn: '15000',
@@ -272,6 +278,7 @@ function offerForm(offer: JobOfferRecord): OfferForm {
     bonusPct: text(offer.annualBonusPct),
     signOn: text(offer.signOnBonus),
     equity: text(offer.equityTotal),
+    expiresAt: offer.expiresAt ? offer.expiresAt.slice(0, 10) : '',
   };
 }
 
@@ -324,6 +331,13 @@ export function ApplicationOfferCard({
       annualBonusPct: Number(form.bonusPct) || 0,
       signOnBonus: Math.round(Number(form.signOn) || 0),
       equityTotal: Math.round(Number(form.equity) || 0),
+      ...(form.expiresAt !== savedForm.expiresAt
+        ? {
+            expiresAt: form.expiresAt
+              ? new Date(`${form.expiresAt}T23:59:59Z`).toISOString()
+              : null,
+          }
+        : {}),
     };
     setSaving(true);
     const res = offer
@@ -449,6 +463,27 @@ export function ApplicationOfferCard({
               </label>
             ))}
           </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="grid gap-1 text-ink3">
+              Expires
+              <input
+                type="date"
+                value={form.expiresAt}
+                onChange={(event) => setForm({ ...form, expiresAt: event.target.value })}
+                className="h-8 rounded-theme border border-edge bg-panel px-2 tabular-nums text-ink"
+              />
+            </label>
+            {form.expiresAt ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="quiet"
+                onClick={() => setForm({ ...form, expiresAt: '' })}
+              >
+                Clear date
+              </Button>
+            ) : null}
+          </div>
           <div className="grid gap-1">
             <span className="text-ink3">What the offer includes</span>
             <SuggestionChips
@@ -498,6 +533,14 @@ export function ApplicationOfferCard({
               })}
             </div>
           </div>
+          {offer.expiresAt ? (
+            <div className="col-span-3 text-ink3">
+              Expires{' '}
+              <span className="font-medium tabular-nums text-ink2">
+                {offer.expiresAt.slice(0, 10)}
+              </span>
+            </div>
+          ) : null}
         </div>
       ) : (
         <p className="text-ink3">Log the numbers to see a counter-offer plan.</p>

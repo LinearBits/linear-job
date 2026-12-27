@@ -12,8 +12,7 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import type { Answer, ApplicantProfile, ReviewCard } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
+import type { Answer, ApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
 const mockGetApplicantProfile = vi.fn();
 const mockGetApplyInboxHealth = vi.fn();
@@ -50,9 +49,6 @@ const mockCreateAnswer = vi.fn();
 const mockUpdateAnswer = vi.fn();
 const mockDeleteAnswer = vi.fn();
 const mockSuggestAnswer = vi.fn();
-const mockFetchReviewDeck = vi.fn();
-const mockSubmitReviewDecision = vi.fn();
-const mockUndoReviewDecision = vi.fn();
 const mockToastPush = vi.fn();
 
 vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
@@ -70,9 +66,6 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   deleteAnswer: (...args: unknown[]) => mockDeleteAnswer(...args),
   suggestAnswer: (...args: unknown[]) => mockSuggestAnswer(...args),
   listCoverLetters: vi.fn(async () => []),
-  fetchReviewDeck: (...args: unknown[]) => mockFetchReviewDeck(...args),
-  submitReviewDecision: (...args: unknown[]) => mockSubmitReviewDecision(...args),
-  undoReviewDecision: (...args: unknown[]) => mockUndoReviewDecision(...args),
 }));
 
 vi.mock('@linearbits/shared/ui/toast', () => ({
@@ -113,47 +106,10 @@ vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({
     healthScore: 100,
     issues: [],
   }),
-  listJobMutes: vi.fn().mockResolvedValue([]),
-  upsertJobMute: vi.fn().mockResolvedValue({ ok: true }),
-  deleteJobMute: vi.fn().mockResolvedValue(true),
 }));
 
 import { ApplicantProfilePanel } from './profile/ApplicantProfilePanel';
 import { AnswerLibraryPanel } from './answers/AnswerLibraryPanel';
-import { ReviewDeck } from './overview/ReviewDeck';
-
-function job(id: string, title: string): JobSummary {
-  return {
-    id,
-    companyId: `c-${id}`,
-    companyName: 'Acme',
-    companySlug: 'acme',
-    source: 'greenhouse',
-    title,
-    location: 'Berlin',
-    remote: true,
-    department: 'Engineering',
-    applyUrl: `https://example.com/${id}`,
-    status: 'active',
-    ghostScore: 12,
-    firstSeenAt: '2026-07-01T00:00:00Z',
-    lastSeenAt: '2026-07-08T00:00:00Z',
-    lastChangedAt: '2026-07-08T00:00:00Z',
-    companyLogoUrl: '',
-  };
-}
-
-function reviewCard(id: string, title: string, score: number): ReviewCard {
-  return {
-    job: job(id, title),
-    match: {
-      score,
-      matchedSkills: ['go'],
-      missingSkills: ['kafka'],
-      whyItFits: 'Strong backend overlap.',
-    },
-  };
-}
 
 /** Panels link into the Jobs router, so every render needs one. */
 function render(ui: ReactElement) {
@@ -479,69 +435,5 @@ describe('AnswerLibraryPanel', () => {
     expect(screen.getByRole('link', { name: 'Open Jobs AI settings' }).getAttribute('href')).toBe(
       '/jobs/settings#ai-keys',
     );
-  });
-});
-
-describe('ReviewDeck', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('prompts to pick a resume when none is active', async () => {
-    render(
-      <ReviewDeck
-        resumeId={null}
-        onOpenJob={vi.fn()}
-        onApplied={vi.fn()}
-        onOpenResumeTab={vi.fn()}
-      />,
-    );
-    expect(await screen.findByText('Add a résumé first')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open Résumé Studio' })).toBeTruthy();
-    expect(mockFetchReviewDeck).not.toHaveBeenCalled();
-  });
-
-  it('waits for the résumé list instead of asking for a résumé', () => {
-    render(<ReviewDeck resumeId={null} resumesLoading onOpenJob={vi.fn()} onApplied={vi.fn()} />);
-    expect(screen.getByRole('status', { name: 'Loading your résumés' })).toBeTruthy();
-    expect(screen.queryByText('Add a résumé first')).toBeNull();
-  });
-
-  it('offers a retry when the résumé list failed to load', () => {
-    const onRetry = vi.fn();
-    render(
-      <ReviewDeck
-        resumeId={null}
-        resumesError="Network down"
-        onRetryResumes={onRetry}
-        onOpenJob={vi.fn()}
-        onApplied={vi.fn()}
-      />,
-    );
-    expect(screen.getByText('Could not load your résumés')).toBeTruthy();
-    expect(screen.queryByText('Add a résumé first')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(onRetry).toHaveBeenCalled();
-  });
-
-  it('renders the top match and records an apply decision', async () => {
-    mockFetchReviewDeck.mockResolvedValue([
-      reviewCard('j1', 'Backend Engineer', 87),
-      reviewCard('j2', 'Platform Engineer', 60),
-    ]);
-    mockSubmitReviewDecision.mockResolvedValue(null);
-    const onApplied = vi.fn();
-
-    render(<ReviewDeck resumeId="r1" onOpenJob={vi.fn()} onApplied={onApplied} />);
-
-    expect(await screen.findByText('Backend Engineer')).toBeTruthy();
-    // The filter row carries the count; there is no separate "N matches to review" pill.
-    expect(screen.queryByText('matches to review')).toBeNull();
-    expect(screen.getByRole('complementary', { name: 'Up next' })).toBeTruthy();
-    expect(screen.getByText('Strong backend overlap.')).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Save to tracker/ }));
-    await waitFor(() => expect(mockSubmitReviewDecision).toHaveBeenCalledWith('j1', 'apply'));
-    await waitFor(() => expect(onApplied).toHaveBeenCalled());
   });
 });

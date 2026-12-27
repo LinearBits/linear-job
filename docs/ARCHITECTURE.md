@@ -1015,7 +1015,9 @@ and `jobs.company_opening_stats`.
 
 **Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
-offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`. The pay bands
+offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`.
+`PATCH /api/jobs/offers/{id}` clears `expiresAt`, and `PATCH /api/jobs/prep/{id}` clears
+`scheduledAt`, when it is null or `""`; leaving the field out keeps the date. The pay bands
 it shows beside an offer are fixed reference figures in
 `web/apps/jobs/lib/radar/staticCompBenchmarks.ts`. They are not computed from live postings.
 
@@ -1706,7 +1708,10 @@ a day. `POST /api/jobs/applications/{id}/follow-up-draft` drafts a follow-up for
 from its status, applied date and latest linked mail (`DraftFollowUpEmail`, or a template), keeps it
 as the latest draft, and the inbox offers it as "Draft follow-up" on threads linked to an
 application. `POST /api/jobs/cover-letters/generate` also takes a pasted `jobDescription` in place
-of `jobId`. Kits are listed at `/jobs/apply/kits`, and the Pipeline page has a "New kit" action.
+of `jobId`. With `save: true`, a draft that still has a placeholder comes back unsaved with
+`unsavedReason`, so the paid draft is not lost. Saving a letter with a `jobId` the member may not see
+(`jobdb.JobVisibleTo`: hidden, or another member's private clip) answers 404, like an unknown job; a
+tailored résumé saves without the link. Kits are listed at `/jobs/apply/kits`, and the Pipeline page has a "New kit" action.
 
 ### Sharing and translating a résumé
 

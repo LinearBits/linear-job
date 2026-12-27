@@ -271,8 +271,13 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 	}
 	var missing, preferred []string
 	if declineTeaches(reason) {
-		if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
-			preferred = h.allTargetTitles(ctx, p.ID, prefs)
+		prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
+		if err == nil {
+			preferred, err = h.allTargetTitles(ctx, p.ID, prefs)
+		}
+		if err != nil {
+			slog.Warn("jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
+			return
 		}
 		if mapping := h.resumeMappingFor(ctx, p.ID, resumeID); len(mapping) > 0 {
 			missing = evaluateJobMatch(mapping, job).MissingSkills

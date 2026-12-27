@@ -91,15 +91,50 @@ func TestCoverLetterRefineReportsPlaceholders(t *testing.T) {
 	}
 }
 
-// coverLetterJobStore answers the job-existence check; nothing else is called
+// Store is nil, so a save would panic: a generated letter with a placeholder
+// comes back unsaved, with the reason.
+func TestGenerateAndSaveReturnsAnUnfinishedDraft(t *testing.T) {
+	const draft = "Dear [Company Name] team, I am excited to apply."
+	calls := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls++
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]string{"content": draft}}},
+		})
+	}))
+	defer server.Close()
+	t.Setenv("OPENAI_BASE_URL", server.URL)
+	staff := proProfile()
+	staff.IsAdmin = true
+	h := newTestHandler(nil, fakeAuth{p: staff}, ownedResumeSource{id: testResumeID}, &companionPlanProfiles{profile: staff},
+		resumeopenai.NewClientWithKey("platform-test"), nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+	res := httptest.NewRecorder()
+	mux.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/jobs/cover-letters/generate", bytes.NewBufferString(
+		`{"resumeId":"`+testResumeID+`","jobTitle":"Engineer","company":"Acme","jobDescription":"Build and run Go services for our payments team in Toronto, from design to on-call.","save":true}`)))
+	var body map[string]any
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil || res.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", res.Code, res.Body.String())
+	}
+	if body["body"] != draft || body["hasPlaceholders"] != true || body["coverLetter"] != nil ||
+		body["unsavedReason"] != "Replace [Company Name] with your own words before saving." {
+		t.Fatalf("draft = %v", body)
+	}
+	if calls != 1 {
+		t.Fatalf("AI calls = %d, want 1", calls)
+	}
+}
+
+// coverLetterJobStore answers the job visibility check; nothing else is called
 // before the handler decides.
 type coverLetterJobStore struct {
 	Store
-	exists bool
+	visible bool
 }
 
-func (s coverLetterJobStore) CoverLetterJobExists(context.Context, string) (bool, error) {
-	return s.exists, nil
+func (s coverLetterJobStore) JobVisibleTo(context.Context, string, string) (bool, error) {
+	return s.visible, nil
 }
 
 func TestCreateCoverLetterForUnknownJobIs404(t *testing.T) {

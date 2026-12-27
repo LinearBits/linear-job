@@ -644,14 +644,14 @@ const updateInterviewPrepNote = `-- name: UpdateInterviewPrepNote :one
 update jobs.jobtrace_interview_prep_notes
 set round_name = coalesce($1, round_name),
     round_type = coalesce($2, round_type),
-    scheduled_at = coalesce($3::timestamptz, scheduled_at),
-    interviewers = coalesce($4, interviewers),
-    questions_asked = coalesce($5, questions_asked),
-    notes = coalesce($6, notes),
-    rating = coalesce($7::smallint, rating),
-    outcome = coalesce($8, outcome),
+    scheduled_at = case when $3::bool then $4::timestamptz else scheduled_at end,
+    interviewers = coalesce($5, interviewers),
+    questions_asked = coalesce($6, questions_asked),
+    notes = coalesce($7, notes),
+    rating = coalesce($8::smallint, rating),
+    outcome = coalesce($9, outcome),
     updated_at = now()
-where id = $9::uuid and profile_id = $10::uuid
+where id = $10::uuid and profile_id = $11::uuid
 returning id::text, profile_id::text, application_id::text, round_name, round_type, scheduled_at,
   interviewers, questions_asked, notes, rating, outcome, created_at, updated_at
 `
@@ -659,6 +659,7 @@ returning id::text, profile_id::text, application_id::text, round_name, round_ty
 type UpdateInterviewPrepNoteParams struct {
 	RoundName      pgtype.Text        `json:"round_name"`
 	RoundType      pgtype.Text        `json:"round_type"`
+	SetScheduledAt bool               `json:"set_scheduled_at"`
 	ScheduledAt    pgtype.Timestamptz `json:"scheduled_at"`
 	Interviewers   pgtype.Text        `json:"interviewers"`
 	QuestionsAsked pgtype.Text        `json:"questions_asked"`
@@ -689,6 +690,7 @@ func (q *Queries) UpdateInterviewPrepNote(ctx context.Context, arg UpdateIntervi
 	row := q.db.QueryRow(ctx, updateInterviewPrepNote,
 		arg.RoundName,
 		arg.RoundType,
+		arg.SetScheduledAt,
 		arg.ScheduledAt,
 		arg.Interviewers,
 		arg.QuestionsAsked,
@@ -733,30 +735,33 @@ set company_name = coalesce($1, company_name),
     location = coalesce($12, location),
     status = coalesce($13, status),
     notes = coalesce($14, notes),
+    expires_at = case when $15::bool then $16::timestamptz else expires_at end,
     updated_at = now()
-where id = $15::uuid and profile_id = $16::uuid
+where id = $17::uuid and profile_id = $18::uuid
 returning id::text, profile_id::text, coalesce(application_id::text, '')::text as application_id,
   company_name, role_title, currency, base_salary, annual_bonus_pct::float8, sign_on_bonus,
   equity_total, equity_vest_years, benefits_annual, pto_days, remote, location, status, notes, expires_at, created_at, updated_at
 `
 
 type UpdateJobOfferParams struct {
-	CompanyName     pgtype.Text    `json:"company_name"`
-	RoleTitle       pgtype.Text    `json:"role_title"`
-	Currency        pgtype.Text    `json:"currency"`
-	BaseSalary      pgtype.Int4    `json:"base_salary"`
-	AnnualBonusPct  pgtype.Numeric `json:"annual_bonus_pct"`
-	SignOnBonus     pgtype.Int4    `json:"sign_on_bonus"`
-	EquityTotal     pgtype.Int4    `json:"equity_total"`
-	EquityVestYears pgtype.Int2    `json:"equity_vest_years"`
-	BenefitsAnnual  pgtype.Int4    `json:"benefits_annual"`
-	PtoDays         pgtype.Int2    `json:"pto_days"`
-	Remote          pgtype.Bool    `json:"remote"`
-	Location        pgtype.Text    `json:"location"`
-	Status          pgtype.Text    `json:"status"`
-	Notes           pgtype.Text    `json:"notes"`
-	ID              pgtype.UUID    `json:"id"`
-	ProfileID       pgtype.UUID    `json:"profile_id"`
+	CompanyName     pgtype.Text        `json:"company_name"`
+	RoleTitle       pgtype.Text        `json:"role_title"`
+	Currency        pgtype.Text        `json:"currency"`
+	BaseSalary      pgtype.Int4        `json:"base_salary"`
+	AnnualBonusPct  pgtype.Numeric     `json:"annual_bonus_pct"`
+	SignOnBonus     pgtype.Int4        `json:"sign_on_bonus"`
+	EquityTotal     pgtype.Int4        `json:"equity_total"`
+	EquityVestYears pgtype.Int2        `json:"equity_vest_years"`
+	BenefitsAnnual  pgtype.Int4        `json:"benefits_annual"`
+	PtoDays         pgtype.Int2        `json:"pto_days"`
+	Remote          pgtype.Bool        `json:"remote"`
+	Location        pgtype.Text        `json:"location"`
+	Status          pgtype.Text        `json:"status"`
+	Notes           pgtype.Text        `json:"notes"`
+	SetExpiresAt    bool               `json:"set_expires_at"`
+	ExpiresAt       pgtype.Timestamptz `json:"expires_at"`
+	ID              pgtype.UUID        `json:"id"`
+	ProfileID       pgtype.UUID        `json:"profile_id"`
 }
 
 type UpdateJobOfferRow struct {
@@ -798,6 +803,8 @@ func (q *Queries) UpdateJobOffer(ctx context.Context, arg UpdateJobOfferParams) 
 		arg.Location,
 		arg.Status,
 		arg.Notes,
+		arg.SetExpiresAt,
+		arg.ExpiresAt,
 		arg.ID,
 		arg.ProfileID,
 	)

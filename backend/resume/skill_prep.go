@@ -153,7 +153,7 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return
 	}
 

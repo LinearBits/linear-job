@@ -210,7 +210,7 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		RoundName             *string              `json:"roundName"`
 		RoundType             *string              `json:"roundType"`
-		ScheduledAt           *string              `json:"scheduledAt"`
+		ScheduledAt           json.RawMessage      `json:"scheduledAt"`
 		Interviewers          *string              `json:"interviewers"`
 		QuestionsAsked        *string              `json:"questionsAsked"`
 		Notes                 *string              `json:"notes"`
@@ -262,14 +262,10 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErr(w, http.StatusBadRequest, "rating must be 1-5")
 		return
 	}
-	var schedPtr *time.Time
-	if body.ScheduledAt != nil && strings.TrimSpace(*body.ScheduledAt) != "" {
-		t, err := parseFlexibleTime(*body.ScheduledAt)
-		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid scheduledAt timestamp")
-			return
-		}
-		schedPtr = &t
+	setScheduled, schedPtr, err := parseClearableTime(body.ScheduledAt)
+	if err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid scheduledAt timestamp")
+		return
 	}
 	var thankYouPtr *time.Time
 	if body.ThankYouSentAt != nil && strings.TrimSpace(*body.ThankYouSentAt) != "" {
@@ -283,7 +279,7 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 	updated, err := store.UpdateInterviewPrepNote(
 		r.Context(), id, p.ID,
 		body.RoundName, body.RoundType, body.Interviewers, body.QuestionsAsked, body.Notes, body.Outcome,
-		schedPtr, body.Rating,
+		setScheduled, schedPtr, body.Rating,
 	)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")

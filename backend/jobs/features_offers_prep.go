@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -60,6 +61,7 @@ type JobOfferInput struct {
 	Location        *string
 	Status          *string
 	Notes           *string
+	SetExpiresAt    bool // a patch leaves ExpiresAt as it is unless set
 	ExpiresAt       *time.Time
 }
 
@@ -104,7 +106,7 @@ type featureOffersPrepStore interface {
 	DeleteJobOffer(ctx context.Context, id, profileID string) (bool, error)
 	ListInterviewPrepNotes(ctx context.Context, profileID, applicationID string) ([]InterviewPrepNoteDTO, error)
 	CreateInterviewPrepNote(ctx context.Context, profileID, applicationID, roundName, roundType, interviewers, questionsAsked, notes, outcome string, scheduledAt *time.Time, rating *int) (InterviewPrepNoteDTO, error)
-	UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error)
+	UpdateInterviewPrepNote(ctx context.Context, id, profileID string, roundName, roundType, interviewers, questionsAsked, notes, outcome *string, setScheduledAt bool, scheduledAt *time.Time, rating *int) (*InterviewPrepNoteDTO, error)
 	DeleteInterviewPrepNote(ctx context.Context, id, profileID string) (bool, error)
 }
 
@@ -357,6 +359,8 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		Location        *string  `json:"location"`
 		Status          *string  `json:"status"`
 		Notes           *string  `json:"notes"`
+
+		ExpiresAt json.RawMessage `json:"expiresAt"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -390,6 +394,11 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, msg)
 		return
 	}
+	setExpires, expiresAt, err := parseClearableTime(body.ExpiresAt)
+	if err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid expiresAt timestamp")
+		return
+	}
 	updated, err := store.UpdateJobOffer(r.Context(), id, p.ID, JobOfferInput{
 		CompanyName:     body.CompanyName,
 		RoleTitle:       body.RoleTitle,
@@ -405,6 +414,8 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		Location:        body.Location,
 		Status:          body.Status,
 		Notes:           body.Notes,
+		SetExpiresAt:    setExpires,
+		ExpiresAt:       expiresAt,
 	})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
@@ -455,6 +466,26 @@ func parseFlexibleTime(raw string) (time.Time, error) {
 		return d.UTC(), nil
 	}
 	return time.Time{}, fmt.Errorf("invalid timestamp")
+}
+
+// parseClearableTime is parseFlexibleTime for a patch field: left out keeps the
+// stored time (set is false), null or "" clears it.
+func parseClearableTime(raw json.RawMessage) (set bool, at *time.Time, err error) {
+	if raw == nil {
+		return false, nil, nil
+	}
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return false, nil, err
+	}
+	if strings.TrimSpace(s) == "" {
+		return true, nil, nil
+	}
+	t, err := parseFlexibleTime(s)
+	if err != nil {
+		return false, nil, err
+	}
+	return true, &t, nil
 }
 
 func floatToNumeric(f float64) pgtype.Numeric {

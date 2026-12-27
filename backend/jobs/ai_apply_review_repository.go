@@ -73,7 +73,8 @@ update jobs.jobtrace_ai_apply_runs r
    set approved = true, approved_answers = $3::jsonb,
        steps = (case when jsonb_array_length(r.steps) >= $5 then r.steps - 0 else r.steps end)
          || jsonb_build_array(jsonb_build_object('at', now(), 'step', 'approved',
-           'detail', 'Candidate approved ' || jsonb_array_length($3::jsonb) || ' answers')),
+           'detail', 'Candidate approved ' || jsonb_array_length($3::jsonb) ||
+             case when jsonb_array_length($3::jsonb) = 1 then ' answer' else ' answers' end)),
        updated_at = now()
  where r.profile_id = $1 and r.id = $2 and r.status = 'needs_user' and r.reason = $4`,
 		pid, rid, payload, aiApplyReviewReason, aiApplyMaxSteps)

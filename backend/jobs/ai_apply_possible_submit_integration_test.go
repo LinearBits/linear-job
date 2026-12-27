@@ -244,6 +244,9 @@ func TestRetryClearsOnlyTheResolvedRunAlert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", "AI Apply needs you: Backend Engineer", "Finish this application.", nil, &appID); err != nil {
+		t.Fatal(err)
+	}
 	run, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, runID, false)
 	if err != nil || run == nil || run.Status != aiRunQueued {
 		t.Fatalf("retry: %+v, %v", run, err)
@@ -277,6 +280,42 @@ func TestLegacyManualCompletionShowsAppliedInInbox(t *testing.T) {
 	if got.ID != n.ID || got.ReadAt == nil || got.Title != "Applied: Backend Engineer" ||
 		!strings.HasPrefix(got.Body, "ai-apply-run:"+runID+"\n") || strings.Contains(got.Body, "Finish") {
 		t.Fatalf("legacy alert: %+v", got)
+	}
+}
+
+func TestLegacyHandoffLinksOnlyAnUnambiguousRun(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	appID := f.application("{}")
+	runID := f.run(appID, aiRunFailed)
+	const handoff = "AI Apply needs you: Backend Engineer"
+	const expired = "AI Apply stopped waiting: Backend Engineer"
+	if _, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", handoff, "Finish this application.", nil, &appID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_ai_apply_runs set reason = $2, finished_at = now() where id = $1`, runID, aiApplyNeedsUserExpiredReason); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", expired, "Retry from AI Apply.", nil, &appID); err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{Search: "stopped waiting", UpdatesOnly: true})
+	if err != nil || len(page.Notifications) != 2 || page.UnreadUpdates != 2 {
+		t.Fatalf("expired alerts: %+v, %v", page, err)
+	}
+	for _, alert := range page.Notifications {
+		if alert.Title != expired || !strings.HasPrefix(alert.Body, "ai-apply-run:"+runID+"\n") || strings.Contains(alert.Body, "Finish") {
+			t.Fatalf("expired alert: %+v", alert)
+		}
+	}
+	f.run(appID, aiRunQueued)
+	page, err = f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{UpdatesOnly: true})
+	if err != nil || len(page.Notifications) != 2 {
+		t.Fatalf("multiple runs: %+v, %v", page, err)
+	}
+	for _, alert := range page.Notifications {
+		if strings.Contains(alert.Body, "ai-apply-run:") {
+			t.Fatalf("guessed a run: %+v", alert)
+		}
 	}
 }
 

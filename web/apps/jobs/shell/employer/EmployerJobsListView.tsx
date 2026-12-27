@@ -19,6 +19,7 @@ import {
   filterChipClass,
   formatEmployerDate,
   roleTitle,
+  RefreshFailedAlert,
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 
@@ -95,9 +96,12 @@ export function EmployerJobsListView({
         }
       />
       {loading ? <LoadingState label="Loading roles" /> : null}
-      {!loading && error ? <ErrorState message={error} onRetry={onReload} /> : null}
+      {!loading && error && !jobs.length ? <ErrorState message={error} onRetry={onReload} /> : null}
+      {!loading && error && jobs.length ? (
+        <RefreshFailedAlert message={error} onRetry={onReload} />
+      ) : null}
       {!loading && listActionError ? <InlineAlert>{listActionError}</InlineAlert> : null}
-      {!loading && !error ? (
+      {!loading && (!error || jobs.length) ? (
         <>
           {/* The status chips above the list carry the counts; no second KPI strip repeats them. */}
           <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_17rem]">

@@ -286,6 +286,22 @@ describe('EmployerJobs', () => {
     expect(screen.queryByText('Updating…')).toBeNull();
   });
 
+  it('keeps the roles on screen when a live refresh fails, and says so', async () => {
+    apiMocks.listJobs.mockResolvedValueOnce([job('job-a', 'Alpha')]);
+    const { rerender } = render(<EmployerJobs organization={organization} refreshVersion={0} />);
+    expect(await screen.findByText('Alpha')).toBeTruthy();
+
+    apiMocks.listJobs.mockRejectedValueOnce(new Error('offline'));
+    rerender(<EmployerJobs organization={organization} refreshVersion={1} />);
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not refresh/);
+    expect(screen.getByText('Alpha')).toBeTruthy();
+
+    apiMocks.listJobs.mockResolvedValueOnce([job('job-a', 'Alpha 2')]);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Alpha 2')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('does not let a stale autosave retarget a newly opened job', async () => {
     let resolveAlpha!: (value: ReturnType<typeof job>) => void;
     const alphaSave = new Promise<ReturnType<typeof job>>((resolve) => {

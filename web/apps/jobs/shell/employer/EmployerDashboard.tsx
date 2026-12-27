@@ -26,6 +26,7 @@ import {
   isVerified,
   roleTitle,
   statusColor,
+  RefreshFailedAlert,
 } from './employerUi';
 import { buildAttentionItems, stageDistribution } from './employerIntelligence';
 import { departmentLabel } from './roleCategories';
@@ -422,14 +423,15 @@ export function EmployerDashboard({
   const [jobsError, setJobsError] = useState('');
   const [latestError, setLatestError] = useState('');
   const requestRef = useRef(0);
-  const hasLoadedRef = useRef(false);
+  const [loaded, setLoaded] = useState(false);
+  const loadedRef = useRef(false);
   const verified = isVerified(organization);
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current;
     // EmployerWorkspace keys this component by organization.id (a remount on org
     // switch), so an in-place org-change reset here is unreachable — dropped.
-    if (!hasLoadedRef.current) setLoading(true);
+    if (!loadedRef.current) setLoading(true);
     setError('');
     setAnalyticsError('');
     setJobsError('');
@@ -440,6 +442,8 @@ export function EmployerDashboard({
         if (requestId !== requestRef.current) return;
         setJobs(nextJobs);
         setAnalytics(null);
+        loadedRef.current = true;
+        setLoaded(true);
         return;
       }
       const [analyticsResult, jobsResult, latestResult] = await Promise.allSettled([
@@ -448,6 +452,8 @@ export function EmployerDashboard({
         listEmployerApplicants(organization.id, { limit: LATEST_APPLICANTS, offset: 0 }),
       ]);
       if (requestId !== requestRef.current) return;
+      loadedRef.current = true;
+      setLoaded(true);
       if (analyticsResult.status === 'fulfilled') {
         setAnalytics(analyticsResult.value);
       } else {
@@ -467,7 +473,6 @@ export function EmployerDashboard({
       if (requestId === requestRef.current) setError(compactError(nextError));
     } finally {
       if (requestId === requestRef.current) {
-        hasLoadedRef.current = true;
         setLoading(false);
       }
     }
@@ -511,7 +516,12 @@ export function EmployerDashboard({
         }
       />
       {loading ? <LoadingState label="Loading the hiring overview" /> : null}
-      {!loading && error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+      {!loading && error && !loaded ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
+      {!loading && error && loaded ? (
+        <RefreshFailedAlert message={error} onRetry={() => void load()} />
+      ) : null}
       {!loading && !error && verified && analyticsError ? (
         <InlineAlert
           tone="warn"
@@ -536,7 +546,7 @@ export function EmployerDashboard({
           Roles could not be loaded, so the next steps may be incomplete: {jobsError}
         </InlineAlert>
       ) : null}
-      {!loading && !error && !verified ? (
+      {!loading && (!error || loaded) && !verified ? (
         <EmployerPanel>
           <EmptyState
             art="lock"

@@ -270,6 +270,20 @@ describe('FollowUpsPage', () => {
     notifyApplicationsChanged(['app-1']);
     expect(await screen.findByText(/A second message\./, {}, { timeout: 3_000 })).toBeTruthy();
     expect(screen.queryByText(/Polished words\./)).toBeNull();
+
+    mockActOnFollowUp.mockResolvedValue({
+      ok: true,
+      data: { ok: true, polished: true, subject: 'Quick check-in', body: 'Polished again.' },
+    });
+    fireEvent.click(screen.getAllByRole('button', { name: /Polish/ })[0]!);
+    expect(await screen.findByText(/Polished again\./)).toBeTruthy();
+    const loads = mockGetFollowUpHistory.mock.calls.length;
+    notifyApplicationsChanged(['app-1']);
+    await waitFor(() => expect(mockGetFollowUpHistory.mock.calls.length).toBeGreaterThan(loads), {
+      timeout: 3_000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(/Polished again\./)).toBeTruthy();
   });
 
   it('downloads nothing while the follow-ups themselves failed to load', async () => {

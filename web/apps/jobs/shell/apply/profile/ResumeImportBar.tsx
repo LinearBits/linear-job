@@ -10,6 +10,7 @@ import {
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_BTN_SECONDARY, APPLY_INPUT, ApplyErrorNotice } from '../applyUi';
 import { cn } from '@/lib/utils/cn';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 
 /** The vault fields the import endpoint may fill from a parsed résumé. */
 const IMPORTABLE = [
@@ -65,22 +66,32 @@ export function ResumeImportBar({
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: resumes } = useQuery(
+  const {
+    data: resumes,
+    isError,
+    refetch,
+  } = useQuery(
     {
       queryKey: ['jobs', 'apply', 'resume-import-list'],
       staleTime: 0,
       queryFn: async () => {
-        try {
-          const res = await listResumesResult();
-          return res.ok ? res.data : [];
-        } catch {
-          return [];
-        }
+        const res = await listResumesResult();
+        if (!res.ok) throw new Error(res.error);
+        return res.data;
       },
     },
     queryClient,
   );
 
+  if (!resumes && isError) {
+    return (
+      <JobsInlineError
+        message="Could not load your résumés to import from."
+        retryLabel="Try again"
+        onRetry={() => void refetch()}
+      />
+    );
+  }
   if (!resumes || resumes.length === 0) return null;
 
   const activeResumeId = resumeId || resumes[0]!.id;

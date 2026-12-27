@@ -10,6 +10,7 @@ vi.mock('@linearbits/shared/api/config', async (importOriginal) => ({
 
 import { getActiveRole, setActiveRole } from '@jobs/shell/roles/activeRole';
 import {
+  createCoverLetter,
   fetchReviewDeck,
   getApplyPreferences,
   getCandidateInboxActivity,
@@ -42,6 +43,33 @@ it('reports missing interview data as unavailable and accepts an empty schedule'
   );
   await expect(listInterviewEvents()).rejects.toThrow('Interview requests are unavailable');
   await expect(listInterviewEvents()).resolves.toEqual([]);
+});
+
+it('saves a letter without its job when the posting is gone', async () => {
+  const jobId = '11111111-1111-4111-8111-111111111111';
+  const gone = { ok: false, status: 404, json: async () => ({ error: 'job not found' }) };
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValueOnce(gone)
+    .mockResolvedValueOnce({
+      ok: true,
+      status: 201,
+      json: async () => ({ coverLetter: { id: 'letter-1' } }),
+    })
+    .mockResolvedValue(gone);
+  vi.stubGlobal('fetch', fetchMock);
+
+  await expect(createCoverLetter({ jobId, jobTitle: 'Engineer', body: 'Hello' })).resolves.toEqual({
+    id: 'letter-1',
+  });
+  const sent = fetchMock.mock.calls.map((call) => JSON.parse(String(call[1].body)));
+  expect(sent).toEqual([
+    { jobId, jobTitle: 'Engineer', body: 'Hello' },
+    { jobTitle: 'Engineer', body: 'Hello' },
+  ]);
+
+  await expect(createCoverLetter({ body: 'Hello' })).rejects.toThrow('job not found');
+  expect(fetchMock).toHaveBeenCalledTimes(3);
 });
 
 it('requests a bounded cover-letter page with server search', async () => {

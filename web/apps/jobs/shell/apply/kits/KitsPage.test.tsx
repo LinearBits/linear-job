@@ -6,6 +6,8 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ listKits: vi.fn(), getKit: vi.fn(), createKit: vi.fn() }));
+const toast = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => toast }));
 vi.mock('./kitsApi', () => api);
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
 
@@ -22,7 +24,10 @@ const ROW = {
 
 describe('KitsPage', () => {
   beforeEach(() => vi.clearAllMocks());
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('lists kits and opens one with its documents and posting', async () => {
     api.listKits.mockResolvedValue([ROW]);
@@ -128,6 +133,45 @@ describe('KitsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Data Analyst' })).toBeTruthy();
     expect(screen.getByTestId('search').textContent).toBe('?kit=a1');
     expect(screen.getByTestId('download-complete-kit-md')).toBeTruthy();
+  });
+
+  it('says so when the kit file could not be downloaded', async () => {
+    api.listKits.mockResolvedValue([ROW]);
+    api.getKit.mockResolvedValue({ ...ROW, jobDescription: 'The posting text' });
+    render(
+      <MemoryRouter initialEntries={['/jobs/apply/kits?kit=a1']}>
+        <KitsPage />
+      </MemoryRouter>,
+    );
+    const download = await screen.findByTestId('download-complete-kit-md');
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    fireEvent.click(download);
+    expect(toast.push).toHaveBeenCalledWith('Could not download the kit. Try again.', 'bad');
+  });
+
+  it('keeps the open kit and says so when its refresh fails', async () => {
+    api.listKits.mockResolvedValue([ROW]);
+    api.getKit.mockResolvedValueOnce({ ...ROW, jobDescription: 'The posting text' });
+    const page = (
+      <MemoryRouter initialEntries={['/jobs/apply/kits?kit=a1']}>
+        <KitsPage />
+      </MemoryRouter>
+    );
+    const view = render(page);
+    expect(await screen.findByText('The posting text')).toBeTruthy();
+    view.unmount();
+
+    api.getKit.mockRejectedValue(new Error('Could not reach the server.'));
+    render(page);
+    expect(await screen.findByText('Could not refresh this kit')).toBeTruthy();
+    expect(screen.getByText('The posting text')).toBeTruthy();
+
+    api.getKit.mockResolvedValue({ ...ROW, jobDescription: 'The newer posting' });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('The newer posting')).toBeTruthy();
+    expect(screen.queryByText('Could not refresh this kit')).toBeNull();
   });
 
   it('filters kits by role or company when multiple kits exist', async () => {

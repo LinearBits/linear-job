@@ -8,6 +8,7 @@ import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
 import { AIApplyPreflightModal } from './AIApplyPreflightModal';
 import { AIApplySimulatorModal } from './AIApplySimulatorModal';
 import { AIApplyProofModal } from './AIApplyProofModal';
+import { ToastContext } from '@linearbits/shared/ui/toast';
 import { runStatusWord } from './AIApplyRunRow';
 import * as aiApplyApi from './aiApplyApi';
 import type { AIApplyRun } from './aiApplyApi';
@@ -327,5 +328,21 @@ describe('AI Apply World-Class Pipeline Suite', () => {
     expect(screen.getByText('Greenhouse')).toBeTruthy();
     expect(screen.getByText('Download')).toBeTruthy();
     expect(screen.getByText('Copy proof')).toBeTruthy();
+  });
+
+  it('says so when the receipt could not be downloaded', async () => {
+    const push = vi.fn();
+    const blocked = vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    render(
+      <ToastContext.Provider value={{ push }}>
+        <AIApplyProofModal runId="run-1" isOpen={true} onClose={vi.fn()} />
+      </ToastContext.Provider>,
+    );
+    await screen.findByText('GH-CONF-98214');
+    fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(push).toHaveBeenCalledWith('Could not download the receipt. Try again.', 'bad');
+    blocked.mockRestore();
   });
 });

@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { formatShortDate } from '@jobs/lib/format';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
@@ -52,18 +53,14 @@ function downloadKitPacketMd(kit: Kit) {
     lines.push('## Job Description Snapshot', '', kit.jobDescription.trim(), '');
   }
   const md = lines.join('\n');
-  try {
-    const slug = kitHeading(kit)
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '');
-    triggerDownload(
-      new Blob([md], { type: 'text/markdown;charset=utf-8' }),
-      `${slug || 'application-kit'}.md`,
-    );
-  } catch {
-    // Ignore blob creation failures in restricted environments
-  }
+  const slug = kitHeading(kit)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  triggerDownload(
+    new Blob([md], { type: 'text/markdown;charset=utf-8' }),
+    `${slug || 'application-kit'}.md`,
+  );
 }
 
 const WIDE = '(min-width: 1024px)';
@@ -123,6 +120,7 @@ function KitAnatomy({ hasKits }: { hasKits: boolean }) {
 export function KitsPage() {
   const signedIn = useSignedIn();
   const { queryClient } = useAppRuntime();
+  const { push: toast } = useToast();
   const [params, setParams] = useSearchParams();
   const openId = params.get('kit');
   const setOpenId = useCallback(
@@ -191,6 +189,14 @@ export function KitsPage() {
       window.requestAnimationFrame(() =>
         detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
       );
+    }
+  };
+
+  const downloadKit = (kit: Kit) => {
+    try {
+      downloadKitPacketMd(kit);
+    } catch {
+      toast('Could not download the kit. Try again.', 'bad');
     }
   };
 
@@ -343,8 +349,15 @@ export function KitsPage() {
             ref={detailRef}
             aria-live="polite"
             aria-label="Open kit"
-            className="min-w-0 scroll-mt-16"
+            className="min-w-0 scroll-mt-16 space-y-3"
           >
+            {detailError && detail ? (
+              <ApplyErrorNotice
+                title="Could not refresh this kit"
+                description={detailError}
+                onRetry={() => void detailQuery.refetch()}
+              />
+            ) : null}
             {!openId ? (
               <KitAnatomy hasKits={kits.length > 0} />
             ) : detailError && !detail ? (
@@ -383,7 +396,7 @@ export function KitsPage() {
                       tabIndex={0}
                       type="button"
                       data-testid="download-complete-kit-md"
-                      onClick={() => downloadKitPacketMd(detail)}
+                      onClick={() => downloadKit(detail)}
                       className={APPLY_BTN_SOFT}
                       title="Letter, follow-up and the posting in one Markdown file"
                     >

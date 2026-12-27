@@ -12,6 +12,7 @@ import {
   Wand2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { ProLockBadge } from '@linearbits/design/components/ProLockBadge';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
@@ -148,6 +149,8 @@ export function CoverLetterComposer({
   const [showKit, setShowKit] = useState(false);
   const [kitValue, setKitValue] = useState<KitValue>({});
   const connectAi = useJobsConnectAIOptional();
+  const { push: toast } = useToast();
+  const downloadFailed = () => toast('Could not download the letter. Try again.', 'bad');
 
   const connectAction = connectAi ? (
     <button
@@ -447,14 +450,14 @@ export function CoverLetterComposer({
                         label="Download .txt"
                         hint="Plain text for any application form"
                         close={close}
-                        onClick={() => downloadLetterTxt(draftFileTitle, draft)}
+                        onClick={() => downloadLetterTxt(draftFileTitle, draft, downloadFailed)}
                       />
                       <MenuItem
                         icon={DownloadIcon}
                         label="Download .md"
                         hint="Markdown document with title heading"
                         close={close}
-                        onClick={() => downloadLetterMd(draftFileTitle, draft)}
+                        onClick={() => downloadLetterMd(draftFileTitle, draft, downloadFailed)}
                       />
                     </>
                   )}

@@ -23,8 +23,10 @@ export function usePolishedDrafts() {
   const keepPolished = useCallback(
     (updated: FollowUpQueueItem, shown: FollowUpQueueItem[] = []) => {
       const key = itemKey(updated);
-      const from =
-        drafts.current.get(key)?.from ?? shown.find((row) => itemKey(row) === key)?.suggestedBody;
+      const before = shown.find((row) => itemKey(row) === key)?.suggestedBody;
+      const kept = drafts.current.get(key);
+      // Polishing a polished draft again still answers the server's first one.
+      const from = kept && (before === undefined || kept.body === before) ? kept.from : before;
       if (from === undefined) return;
       drafts.current.set(key, {
         from,

@@ -18,6 +18,9 @@ import { activeWindowIsExact, mergeActiveChanges } from './aiApplyQueueOrder';
 const virtualWindow = vi.hoisted(() => ({ start: 0 }));
 const searchApi = vi.hoisted(() => ({ searchAIApplyRuns: vi.fn() }));
 
+const toast = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => toast }));
+
 vi.mock('./aiApplyApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./aiApplyApi')>()),
   ...searchApi,
@@ -241,6 +244,54 @@ describe('AI Apply activity filters in the address', () => {
     fireEvent.change(statusSelect(), { target: { value: 'all' } });
     fireEvent.change(searchbox(), { target: { value: '   ' } });
     expect(Object.fromEntries(address())).toEqual({ view: 'activity' });
+  });
+});
+
+describe('AI Apply activity failures', () => {
+  function renderWorkbench(entry: string) {
+    render(
+      createElement(
+        MemoryRouter,
+        { initialEntries: [entry] },
+        createElement(ActivityWorkbench, {
+          runs: [queuedRun('a', { status: 'submitted' })],
+          busy: null,
+          onRefresh: vi.fn(),
+          onAction: vi.fn(),
+          hasMore: false,
+          loadingMore: false,
+          historyError: '',
+          onLoadMore: vi.fn(),
+        }),
+      ),
+    );
+  }
+
+  it.each([/^Export CSV/, /^Export proof CSV/])('says so when %s fails', (item) => {
+    toast.push.mockClear();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    renderWorkbench('/apply/ai');
+    fireEvent.click(screen.getByRole('button', { name: 'Export activity' }));
+    fireEvent.click(screen.getByRole('button', { name: item }));
+    expect(toast.push).toHaveBeenCalledWith('Could not export your activity. Try again.', 'bad');
+  });
+
+  it('offers another try instead of "no matches" when a search fails', async () => {
+    searchApi.searchAIApplyRuns.mockRejectedValueOnce(new Error('offline'));
+    renderWorkbench('/apply/ai?status=submitted');
+    expect(await screen.findByText('Could not search your activity.')).toBeTruthy();
+    expect(screen.queryByText('No matching applications')).toBeNull();
+    expect(screen.queryByText(/matching applications/)).toBeNull();
+
+    searchApi.searchAIApplyRuns.mockResolvedValue({
+      runs: [queuedRun('found', { status: 'submitted' })],
+      hasMore: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Role found')).toBeTruthy();
+    expect(screen.queryByText('Could not search your activity.')).toBeNull();
   });
 });
 

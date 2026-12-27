@@ -62,15 +62,15 @@ export function letterFileName(title: string): string {
   return `${slug || 'cover-letter'}.txt`;
 }
 
-export function downloadLetterTxt(title: string, body: string) {
+export function downloadLetterTxt(title: string, body: string, onFail: () => void) {
   try {
     triggerDownload(new Blob([body], { type: 'text/plain;charset=utf-8' }), letterFileName(title));
   } catch {
-    // Ignore blob creation failures in restricted environments
+    onFail();
   }
 }
 
-export function downloadLetterMd(title: string, body: string) {
+export function downloadLetterMd(title: string, body: string, onFail: () => void) {
   try {
     const md = `# ${title.trim() || 'Cover Letter'}\n\n${body.trim()}\n`;
     triggerDownload(
@@ -78,7 +78,7 @@ export function downloadLetterMd(title: string, body: string) {
       letterFileName(title).replace(/\.txt$/, '.md'),
     );
   } catch {
-    // Ignore blob creation failures in restricted environments
+    onFail();
   }
 }
 

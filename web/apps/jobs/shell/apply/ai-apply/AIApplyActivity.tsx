@@ -2,7 +2,9 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DownloadIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { csvCell } from '@linearbits/shared/csv';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { localIsoDate } from '@jobs/lib/format/isoDate';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -24,14 +26,10 @@ import { RunsCard, type RunAction } from './AIApplyRunsCard';
 export { RunsCard, activityCsv, sameRunView };
 
 function downloadActivity(runs: AIApplyRun[]) {
-  try {
-    triggerDownload(
-      new Blob([`\uFEFF${activityCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
-      `ai-apply-activity-${localIsoDate()}.csv`,
-    );
-  } catch {
-    // Ignore blob creation failures in restricted environments
-  }
+  triggerDownload(
+    new Blob([`\uFEFF${activityCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
+    `ai-apply-activity-${localIsoDate()}.csv`,
+  );
 }
 
 export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
@@ -58,14 +56,10 @@ export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
 }
 
 function downloadSubmittedProofCsv(runs: AIApplyRun[]) {
-  try {
-    triggerDownload(
-      new Blob([`\uFEFF${submittedProofCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
-      `ai-apply-proof-audit-${localIsoDate()}.csv`,
-    );
-  } catch {
-    // Ignore blob creation failures in restricted environments
-  }
+  triggerDownload(
+    new Blob([`\uFEFF${submittedProofCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
+    `ai-apply-proof-audit-${localIsoDate()}.csv`,
+  );
 }
 
 /** A list beside its inspector: one bordered surface, the inspector column sticky. */
@@ -132,6 +126,7 @@ export function ActivityWorkbench({
   // job keeps them. Typing replaces the entry; a status, source or order
   // choice adds one, so Back steps to the previous choice, not every keystroke.
   const [searchParams, setSearchParams] = useSearchParams();
+  const { push: toast } = useToast();
   const { query, status, origin, newestFirst } = activityFiltersFromUrl(searchParams);
   const setFilter = useCallback(
     (key: ActivityFilterParam, value: string | null, { replace }: { replace: boolean }) =>
@@ -171,6 +166,14 @@ export function ActivityWorkbench({
     [filtered],
   );
   const showInspector = Boolean(renderInspector && filtered.length > 0);
+  const searchFailed = search.active && Boolean(search.state.error) && filtered.length === 0;
+  const exportRuns = (download: (runs: AIApplyRun[]) => void) => {
+    try {
+      download(filtered);
+    } catch {
+      toast('Could not export your activity. Try again.', 'bad');
+    }
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
@@ -254,7 +257,7 @@ export function ActivityWorkbench({
                   hint={`${filtered.length} shown`}
                   close={close}
                   disabled={filtered.length === 0}
-                  onClick={() => downloadActivity(filtered)}
+                  onClick={() => exportRuns(downloadActivity)}
                 />
                 <MenuItem
                   icon={DownloadIcon}
@@ -262,14 +265,14 @@ export function ActivityWorkbench({
                   hint="Submitted applications with their confirmation"
                   close={close}
                   disabled={submittedRunsCount === 0}
-                  onClick={() => downloadSubmittedProofCsv(filtered)}
+                  onClick={() => exportRuns(downloadSubmittedProofCsv)}
                 />
               </>
             )}
           </MoreMenu>
         </span>
       </div>
-      {search.active && search.ready && !search.state.loading ? (
+      {search.active && search.ready && !search.state.loading && !searchFailed ? (
         <p role="status" className="text-[12px] tabular-nums text-ink3">
           {filtered.length === 1
             ? '1 matching application'
@@ -308,6 +311,13 @@ export function ActivityWorkbench({
                 >
                   Searching all activity…
                 </p>
+              ) : searchFailed ? (
+                <JobsInlineError
+                  className="m-2"
+                  message="Could not search your activity."
+                  retryLabel="Try again"
+                  onRetry={search.refresh}
+                />
               ) : undefined
             }
           />
@@ -328,7 +338,7 @@ export function ActivityWorkbench({
           ) : null
         }
       />
-      {(search.active ? search.state.error : historyError) ? (
+      {!searchFailed && (search.active ? search.state.error : historyError) ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
           {search.active ? search.state.error : historyError}
         </p>

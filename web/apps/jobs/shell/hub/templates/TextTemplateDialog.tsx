@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Btn } from '@linearbits/design/ui/formControls';
 import { DialogFooter, DialogHeader, SectionedDialog } from '@linearbits/design/ui/SectionedDialog';
 import {
@@ -12,7 +12,10 @@ import {
   TemplateGallery,
   TemplateText,
   templateFieldId,
+  useLeaveTemplate,
+  useTemplateAnswers,
   useTemplateDraft,
+  type TemplateAnswers,
   type TemplateEditorResult,
   type TemplateGalleryCategory,
 } from '@linearbits/shared/templates/ui';
@@ -57,6 +60,8 @@ function Fill({
   template,
   context,
   remembered,
+  answers,
+  question,
   noun,
   value,
   maxLength,
@@ -65,11 +70,14 @@ function Fill({
 }: Pick<TextTemplateDialogProps, 'context' | 'noun' | 'value' | 'maxLength'> & {
   readonly template: TextTemplate;
   readonly remembered: TemplateValues;
+  readonly answers: TemplateAnswers;
+  /** Takes the place of the buttons while closing asks. */
+  readonly question: ReactNode;
   readonly onBack: () => void;
   readonly onInsert: (text: string, answers: Readonly<Record<string, string>>) => void;
 }) {
   const idPrefix = useId();
-  const draft = useTemplateDraft<TextTemplateBody>(template, { context, remembered });
+  const draft = useTemplateDraft<TextTemplateBody>(template, { context, remembered, answers });
   const text = draft.render().body.trim();
   const written = value.trim() !== '';
   const added = addBelow(value, text);
@@ -104,33 +112,41 @@ function Fill({
         </section>
       </div>
       <DialogFooter>
-        <p role="status" className="m-0 me-auto text-[12px] text-ink3">
-          {tooLong
-            ? `This is longer than the ${maxLength.toLocaleString()} characters this ${noun} can hold.`
-            : draft.unfinished.length > 0
-              ? `${draft.unfinished.length} left to fill in. You can also finish it in the ${noun}.`
-              : ''}
-        </p>
-        <Btn variant="quiet" onClick={onBack}>
-          Back
-        </Btn>
-        {written ? (
+        {question ?? (
           <>
-            <Btn disabled={tooLong} onClick={() => onInsert(text, draft.values)}>
-              Replace my {noun}
+            <p role="status" className="m-0 me-auto text-[12px] text-ink3">
+              {tooLong
+                ? `This is longer than the ${maxLength.toLocaleString()} characters this ${noun} can hold.`
+                : draft.unfinished.length > 0
+                  ? `${draft.unfinished.length} left to fill in. You can also finish it in the ${noun}.`
+                  : ''}
+            </p>
+            <Btn variant="quiet" onClick={onBack}>
+              Back
             </Btn>
-            <Btn
-              variant="primary"
-              disabled={addTooLong}
-              onClick={() => onInsert(added, draft.values)}
-            >
-              Add below my {noun}
-            </Btn>
+            {written ? (
+              <>
+                <Btn disabled={tooLong} onClick={() => onInsert(text, draft.values)}>
+                  Replace my {noun}
+                </Btn>
+                <Btn
+                  variant="primary"
+                  disabled={addTooLong}
+                  onClick={() => onInsert(added, draft.values)}
+                >
+                  Add below my {noun}
+                </Btn>
+              </>
+            ) : (
+              <Btn
+                variant="primary"
+                disabled={tooLong}
+                onClick={() => onInsert(text, draft.values)}
+              >
+                Use template
+              </Btn>
+            )}
           </>
-        ) : (
-          <Btn variant="primary" disabled={tooLong} onClick={() => onInsert(text, draft.values)}>
-            Use template
-          </Btn>
         )}
       </DialogFooter>
     </>
@@ -155,6 +171,8 @@ export function TextTemplateDialog({
   const view = useTemplateLibrary<TextTemplateBody>('jobs', surface, templates);
   const gallery = useTemplateGalleryActions(view);
   const [screen, setScreen] = useState<View>({ kind: start });
+  const given = useTemplateAnswers();
+  const { leave, question } = useLeaveTemplate(given.answered, onClose);
   /** Variables this screen can fill by itself, offered first while writing a template. */
   const filledHere = useMemo(() => {
     const byKey = new Map(
@@ -219,7 +237,7 @@ export function TextTemplateDialog({
   }
 
   return (
-    <SectionedDialog open onClose={onClose} size="xlarge" labelledBy={titleId}>
+    <SectionedDialog open onClose={leave} size="xlarge" labelledBy={titleId}>
       <DialogHeader
         id={titleId}
         title={screen.kind === 'fill' ? screen.template.title : `Templates for your ${noun}`}
@@ -228,7 +246,7 @@ export function TextTemplateDialog({
             ? (screen.template.when ?? screen.template.description)
             : 'Pick one to see it filled in before you use it.'
         }
-        onClose={onClose}
+        onClose={leave}
       />
       {screen.kind === 'fill' ? (
         <Fill
@@ -236,6 +254,8 @@ export function TextTemplateDialog({
           template={screen.template}
           context={context}
           remembered={view.answers}
+          answers={given}
+          question={question}
           noun={noun}
           value={value}
           maxLength={maxLength}
@@ -253,6 +273,7 @@ export function TextTemplateDialog({
           />
         </div>
       )}
+      {question && screen.kind === 'gallery' ? <DialogFooter>{question}</DialogFooter> : null}
     </SectionedDialog>
   );
 }

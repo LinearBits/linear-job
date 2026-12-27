@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { Btn } from '@linearbits/design/ui/formControls';
 import { DialogFooter, DialogHeader, SectionedDialog } from '@linearbits/design/ui/SectionedDialog';
 import {
@@ -7,7 +7,10 @@ import {
   TemplateGallery,
   TemplateText,
   templateFieldId,
+  useLeaveTemplate,
+  useTemplateAnswers,
   useTemplateDraft,
+  type TemplateAnswers,
 } from '@linearbits/shared/templates/ui';
 import type { TemplateValues } from '@linearbits/shared/templates';
 import { useTemplateGalleryActions, type TemplateLibraryView } from '@/lib/templates';
@@ -87,20 +90,25 @@ function Fill({
   template,
   editor,
   companyName,
+  remembered,
   answers,
+  question,
   onBack,
   onFill,
 }: {
   readonly template: JobPostTemplate;
   readonly editor: EmployerJobInput;
   readonly companyName: string;
-  readonly answers: TemplateValues;
+  readonly remembered: TemplateValues;
+  readonly answers: TemplateAnswers;
+  /** Takes the place of the buttons while closing asks. */
+  readonly question: ReactNode;
   readonly onBack: () => void;
   readonly onFill: (next: EmployerJobInput, values: Readonly<Record<string, string>>) => void;
 }) {
   const idPrefix = useId();
   const context = useMemo(() => postContext(companyName, editor), [companyName, editor]);
-  const draft = useTemplateDraft<JobPostPayload>(template, { context, remembered: answers });
+  const draft = useTemplateDraft<JobPostPayload>(template, { context, remembered, answers });
   const filled = fillJobPost(template.payload, draft.values, draft.variables);
   const written = writtenFields(editor).length > 0;
   const replaces = replacedFields(editor, filled);
@@ -165,27 +173,31 @@ function Fill({
         </section>
       </div>
       <DialogFooter>
-        <p role="status" className="m-0 me-auto min-w-0 flex-1 basis-60 text-xs text-ink3">
-          {written && replaces.length > 0
-            ? `You already wrote the ${replaces.join(', ')}. “Fill the rest” keeps your words.`
-            : draft.unfinished.length > 0
-              ? `${draft.unfinished.length} left to fill in. You can finish in the editor.`
-              : 'Pay is never filled in for you. Add it in the editor.'}
-        </p>
-        <Btn variant="quiet" onClick={onBack}>
-          Back
-        </Btn>
-        {written ? (
+        {question ?? (
           <>
-            <Btn onClick={() => use('replace')}>Replace what I wrote</Btn>
-            <Btn variant="primary" onClick={() => use('empty')}>
-              Fill the rest
+            <p role="status" className="m-0 me-auto min-w-0 flex-1 basis-60 text-xs text-ink3">
+              {written && replaces.length > 0
+                ? `You already wrote the ${replaces.join(', ')}. “Fill the rest” keeps your words.`
+                : draft.unfinished.length > 0
+                  ? `${draft.unfinished.length} left to fill in. You can finish in the editor.`
+                  : 'Pay is never filled in for you. Add it in the editor.'}
+            </p>
+            <Btn variant="quiet" onClick={onBack}>
+              Back
             </Btn>
+            {written ? (
+              <>
+                <Btn onClick={() => use('replace')}>Replace what I wrote</Btn>
+                <Btn variant="primary" onClick={() => use('empty')}>
+                  Fill the rest
+                </Btn>
+              </>
+            ) : (
+              <Btn variant="primary" onClick={() => use('empty')}>
+                Use this post
+              </Btn>
+            )}
           </>
-        ) : (
-          <Btn variant="primary" onClick={() => use('empty')}>
-            Use this post
-          </Btn>
         )}
       </DialogFooter>
     </>
@@ -221,6 +233,8 @@ export function JobPostTemplateDialog({
     return start ? { kind: 'fill', template: start } : { kind: 'gallery' };
   });
   const toGallery = () => setScreen({ kind: 'gallery' });
+  const answers = useTemplateAnswers();
+  const { leave, question } = useLeaveTemplate(answers.answered, onClose);
 
   if (screen.kind === 'edit') {
     const { template } = screen;
@@ -245,7 +259,7 @@ export function JobPostTemplateDialog({
   }
 
   return (
-    <SectionedDialog open onClose={onClose} size="xlarge" labelledBy={titleId}>
+    <SectionedDialog open onClose={leave} size="xlarge" labelledBy={titleId}>
       <DialogHeader
         id={titleId}
         title={screen.kind === 'fill' ? screen.template.title : 'Job post templates'}
@@ -254,7 +268,7 @@ export function JobPostTemplateDialog({
             ? (screen.template.when ?? 'One of your templates')
             : 'Pick a role to see the whole post before you use it.'
         }
-        onClose={onClose}
+        onClose={leave}
       />
       {screen.kind === 'fill' ? (
         <Fill
@@ -262,7 +276,9 @@ export function JobPostTemplateDialog({
           template={screen.template}
           editor={editor}
           companyName={companyName}
-          answers={view.answers}
+          remembered={view.answers}
+          answers={answers}
+          question={question}
           onBack={toGallery}
           onFill={(next, values) => {
             view.library.markUsed(screen.template.id, lastingAnswers(screen.template, values));
@@ -283,6 +299,7 @@ export function JobPostTemplateDialog({
           />
         </div>
       )}
+      {question && screen.kind === 'gallery' ? <DialogFooter>{question}</DialogFooter> : null}
     </SectionedDialog>
   );
 }

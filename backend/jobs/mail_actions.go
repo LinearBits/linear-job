@@ -244,8 +244,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		To   string `json:"to"`
 		Note string `json:"note"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if !decodeJSONBody(w, r, &body) {
 		return
 	}
 	// Forwarding sends to the account's own sign-in email only, so the apply
@@ -259,7 +258,11 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		httputil.WriteErr(w, http.StatusBadRequest, "Mail forwards only to your account email.")
 		return
 	}
-	note := clampLen(body.Note, maxForwardNoteLen)
+	note := strings.TrimSpace(body.Note)
+	if tooLong(note, maxForwardNoteLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the note to 4,000 characters or fewer.")
+		return
+	}
 	if h.mail == nil || !h.mail.Available() {
 		writeMailNotConfigured(w)
 		return
@@ -311,7 +314,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		providerID = result.ProviderID
 	}
 	raw, _ := json.Marshal(map[string]any{"providerId": providerID, "to": addr.Address, "forwardOf": messageID})
-	stored, err := h.repo.AppendEmailMessageToThread(ctx, original.ThreadID, p.ID, subject, "outbound", providerID,
+	stored, err := h.repo.AppendEmailMessageToThread(context.WithoutCancel(ctx), original.ThreadID, p.ID, subject, "outbound", providerID,
 		vault.ApplyInboxAddress, []string{addr.Address}, text, "", raw)
 	if err != nil {
 		// The mail is already out; failing the request would invite a resend.

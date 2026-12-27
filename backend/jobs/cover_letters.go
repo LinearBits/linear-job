@@ -151,7 +151,7 @@ func (h *Handler) handleCreateCoverLetter(w http.ResponseWriter, r *http.Request
 	body.JobTitle = clampLen(strings.TrimSpace(body.JobTitle), maxTitleLen)
 	body.JobCompany = clampLen(strings.TrimSpace(body.JobCompany), maxTitleLen)
 	var jobID *string
-	if strings.TrimSpace(body.JobID) != "" {
+	if body.JobID = strings.TrimSpace(body.JobID); body.JobID != "" {
 		if _, err := database.ParseUUID(body.JobID); err != nil {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
 			return
@@ -372,14 +372,24 @@ func (h *Handler) handleRefineCoverLetter(w http.ResponseWriter, r *http.Request
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	text := clampLen(strings.TrimSpace(body.Text), maxCoverLetterLen)
-	instruction := clampLen(strings.TrimSpace(body.Instruction), maxRefineInstructionLen)
+	text := strings.TrimSpace(body.Text)
+	instruction := strings.TrimSpace(body.Instruction)
 	if text == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "text required")
 		return
 	}
 	if instruction == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "instruction required")
+		return
+	}
+	// Cutting either would hand back a letter without its ending, or follow
+	// half an instruction.
+	if tooLong(text, maxCoverLetterLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the letter to 20,000 characters or fewer.")
+		return
+	}
+	if tooLong(instruction, maxRefineInstructionLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the instruction to 400 characters or fewer.")
 		return
 	}
 

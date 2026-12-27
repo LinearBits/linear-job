@@ -190,6 +190,21 @@ func validateOfferNumbers(bonusPct *float64, signOn, equity, vestYears, benefits
 	return ""
 }
 
+// validateOfferText checks an offer's written fields; nil means "not sent".
+func validateOfferText(company, role, location, notes *string) string {
+	blank := func(v *string) bool { return v != nil && strings.TrimSpace(*v) == "" }
+	long := func(v *string, limit int) bool { return v != nil && tooLong(strings.TrimSpace(*v), limit) }
+	switch {
+	case blank(company) || blank(role):
+		return "Add the company and the role."
+	case long(company, maxShortFieldLen) || long(role, maxShortFieldLen) || long(location, maxShortFieldLen):
+		return fmt.Sprintf("Keep the company, role and location to %d characters each.", maxShortFieldLen)
+	case long(notes, maxPrepTextLen):
+		return fmt.Sprintf("Keep the offer notes to %d characters.", maxPrepTextLen)
+	}
+	return ""
+}
+
 func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
@@ -223,8 +238,8 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	company := strings.TrimSpace(body.CompanyName)
 	role := strings.TrimSpace(body.RoleTitle)
-	if company == "" || role == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "companyName and roleTitle are required")
+	if msg := validateOfferText(&company, &role, &body.Location, &body.Notes); msg != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, msg)
 		return
 	}
 	if body.BaseSalary < 0 || body.BaseSalary > 10_000_000 {
@@ -353,6 +368,18 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		body.Status = &s
+	}
+	if msg := validateOfferText(body.CompanyName, body.RoleTitle, body.Location, body.Notes); msg != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		return
+	}
+	if body.Currency != nil {
+		cur := strings.ToUpper(strings.TrimSpace(*body.Currency))
+		if cur == "" || len(cur) > 6 {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid currency")
+			return
+		}
+		body.Currency = &cur
 	}
 	if body.BaseSalary != nil && (*body.BaseSalary < 0 || *body.BaseSalary > 10_000_000) {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid baseSalary")

@@ -404,6 +404,9 @@ func (g *openingShareGate) allow(profileID, slug string, openings []careersite.O
 				delete(g.rates, k)
 			}
 		}
+		if _, known := g.rates[profileID]; !known && len(g.rates) > maxOpeningShareProfiles {
+			return nil
+		}
 	}
 	rate := g.rates[profileID]
 	if rate.slugs == nil || now.Sub(rate.windowStart) >= openingShareWindowDuration {
@@ -429,10 +432,14 @@ func (g *openingShareGate) allow(profileID, slug string, openings []careersite.O
 			}
 		}
 	}
+	full := len(g.observed) > maxOpeningShareEntries
 	var approved []careersite.Opening
 	for _, o := range openings {
 		key := slug + "\x00" + o.URL
-		rec := g.observed[key]
+		rec, known := g.observed[key]
+		if full && !known {
+			continue
+		}
 		if rec.profiles == nil {
 			rec.profiles = map[string]time.Time{}
 		}

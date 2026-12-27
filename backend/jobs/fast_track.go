@@ -351,7 +351,8 @@ func pluralS(n int) string {
 // planTimezone is the client's IANA zone for "today", or UTC when absent or unknown.
 func planTimezone(r *http.Request) string {
 	tz := strings.TrimSpace(r.URL.Query().Get("tz"))
-	if tz == "" || len(tz) > 64 {
+	// Go loads "Local" as the server's zone; PostgreSQL has no such zone.
+	if tz == "" || len(tz) > 64 || strings.EqualFold(tz, "local") {
 		return "UTC"
 	}
 	if _, err := time.LoadLocation(tz); err != nil {

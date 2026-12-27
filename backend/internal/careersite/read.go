@@ -161,6 +161,11 @@ func eachItem[T any](body io.Reader, field string, visit func(T)) error {
 	for dec.More() {
 		var item T
 		if err := dec.Decode(&item); err != nil {
+			// One role with an unexpected field type must not hide the rest;
+			// the decoder has already read past it.
+			if errors.As(err, new(*json.UnmarshalTypeError)) {
+				continue
+			}
 			return err
 		}
 		visit(item)

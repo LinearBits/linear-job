@@ -52,7 +52,11 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	answerIndex := indexExactAnswers(library)
-	app, _ := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
+	app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+		return
+	}
 	coverLetter, draftLetter := "", ""
 	if letter, err := h.applicationCoverLetter(ctx, profileID, app); err == nil {
 		// A letter AI wrote is an AI answer until the candidate approves it.

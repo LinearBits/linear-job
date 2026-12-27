@@ -117,10 +117,15 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			httputil.WriteErr(w, http.StatusBadRequest, "body is required")
 			return
 		}
-		if _, ok := h.takeUsage(w, r, profileID, usageFollowUps); !ok {
+		slot, ok := h.takeUsage(w, r, profileID, usageFollowUps)
+		if !ok {
 			return
 		}
-		polishedSubj, polishedBody, usedAI := h.polishOutreachDraft(ctx, profileID, body.JobTitle, body.Company, subj, draft)
+		polishedSubj, polishedBody, usedAI := h.polishOutreachDraft(ctx, profileID,
+			clampLen(strings.TrimSpace(body.JobTitle), maxTitleLen), clampLen(strings.TrimSpace(body.Company), maxShortFieldLen), subj, draft)
+		if !usedAI {
+			h.releaseUsage(ctx, profileID, slot)
+		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{
 			"ok":       true,
 			"polished": usedAI,
@@ -230,6 +235,8 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+const maxFollowUpEmailLen = 6000
+
 // sendFollowUpEmail sends from the Apply Inbox with the same checks as compose.
 func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, profileID string, body followUpActionBody, appID, contactID string, touchApp, touchContact bool, now time.Time) {
 	ctx := r.Context()
@@ -248,9 +255,13 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		return
 	}
 	subject := applymail.OneLineHeader(clampLen(strings.TrimSpace(pgtext.Text(body.Subject)), 200))
-	text := clampLen(strings.TrimSpace(pgtext.Text(body.Body)), 6000)
+	text := strings.TrimSpace(pgtext.Text(body.Body))
 	if subject == "" || text == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "subject and body are required")
+		return
+	}
+	if tooLong(text, maxFollowUpEmailLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the email to 6,000 characters or fewer.")
 		return
 	}
 	if touchApp {
@@ -264,8 +275,23 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 			return
 		}
 	}
+	if touchContact {
+		found, err := h.followUpContactExists(ctx, profileID, contactID)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if !found {
+			httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+			return
+		}
+	}
 	vault, err := h.ensureApplyInbox(ctx, profileID)
-	if err != nil || !vault.ApplyInboxEnabled || strings.TrimSpace(vault.ApplyInboxAddress) == "" {
+	if err != nil {
+		writeApplyInboxErr(w, err, "apply inbox lookup failed")
+		return
+	}
+	if !vault.ApplyInboxEnabled || strings.TrimSpace(vault.ApplyInboxAddress) == "" {
 		httputil.WriteErr(w, http.StatusPreconditionFailed, "enable your Apply Inbox in Jobs Settings before sending follow-up emails")
 		return
 	}
@@ -275,6 +301,9 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	if !h.currentApplyInboxHealth(ctx, &vault, accountEmail).Active {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		return
+	}
+	if h.rejectSuppressedBounceRecipient(w, ctx, profileID, toAddr) {
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, profileID)
@@ -299,6 +328,8 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	if result != nil {
 		providerID = result.ProviderID
 	}
+	// The mail is out: record it even when the member closed the tab.
+	ctx = context.WithoutCancel(ctx)
 	raw, _ := json.Marshal(map[string]any{"providerId": providerID, "to": toAddr, "origin": "follow_up_queue"})
 	var appPtr *string
 	if touchApp {
@@ -331,14 +362,16 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	})
 }
 
-// followUpAfter is now+days when 1..90 days are asked for, else fallback days (0 = none).
+// followUpAfter is now+days, at most 90 days ahead, or fallback days (0 = none)
+// when none were asked for.
 func followUpAfter(now time.Time, days, fallback int) *time.Time {
 	if days <= 0 {
 		days = fallback
 	}
-	if days <= 0 || days > 90 {
+	if days <= 0 {
 		return nil
 	}
+	days = min(days, 90)
 	t := now.Add(time.Duration(days) * 24 * time.Hour)
 	return &t
 }
@@ -425,4 +458,15 @@ func (h *Handler) polishOutreachDraft(ctx context.Context, profileID, jobTitle, 
 		outSubj = subject
 	}
 	return clampLen(outSubj, 200), clampLen(strings.TrimSpace(parsed.Body), 3000), true
+}
+
+// followUpContactExists reports whether the person is in this member's
+// contacts, before mail goes out in their name.
+func (h *Handler) followUpContactExists(ctx context.Context, profileID, contactID string) (bool, error) {
+	store, ok := h.contactStore()
+	if !ok {
+		return false, errors.New("contacts are unavailable")
+	}
+	contact, err := store.GetContact(ctx, contactID, profileID)
+	return contact != nil, err
 }

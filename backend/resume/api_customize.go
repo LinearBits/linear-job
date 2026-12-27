@@ -551,24 +551,7 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 	}
 	start := time.Now()
 	rewritten, err := jobai.RewriteBullet(ctx, ai, text, body.Role, body.Company, body.Focus)
-	durationMs := int(time.Since(start).Milliseconds())
-	if recorder, ok := h.profiles.(aiUsageRecorder); ok {
-		status := "ok"
-		errMsg := ""
-		if err != nil {
-			status = "error"
-			errMsg = err.Error()
-		}
-		_ = recorder.RecordAIUsageEvent(ctx, profile.AIUsageEvent{
-			ProfileID:    p.ID,
-			Feature:      profile.FeatureResume,
-			Provider:     ai.Provider(),
-			Model:        ai.Model(),
-			Status:       status,
-			LatencyMs:    durationMs,
-			ErrorMessage: errMsg,
-		})
-	}
+	h.recordResumeAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "bullet rewrite failed")
 		httputil.LogAndWriteErr(w, err, status, msg)

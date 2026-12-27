@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"errors"
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"io"
 	"net/http"
 
@@ -14,13 +15,28 @@ import (
 // ATS scorer, interview questions) keep them.
 const maxJSONBodyBytes = 1 << 20 // 1 MiB
 
+// decodeStorableJSON decodes one JSON value into dst without the NUL and lone
+// surrogate escapes PostgreSQL refuses: a pasted "\u0000" would otherwise fail
+// the insert and answer 500.
+func decodeStorableJSON(body io.Reader, dst any) error {
+	var raw json.RawMessage
+	if err := json.NewDecoder(body).Decode(&raw); err != nil {
+		return err
+	}
+	storable, err := pgtext.JSONB(raw)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(storable, dst)
+}
+
 // decodeOptionalJSONBody is decodeJSONBody for a body the client may leave
 // out: no body at all leaves dst as it is.
 func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if r.Body == nil || r.ContentLength == 0 {
 		return true
 	}
-	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)).Decode(dst)
+	err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes), dst)
 	switch {
 	case err == nil, errors.Is(err, io.EOF):
 		return true
@@ -36,7 +52,7 @@ func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) boo
 // writes the error response itself (413 when the body exceeds the bound, 400
 // otherwise) and returns false, so callers can simply return.
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes)).Decode(dst); err != nil {
+	if err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes), dst); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")

@@ -287,9 +287,7 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 		httputil.WriteErr(w, http.StatusBadRequest, "externalJobId is too long")
 		return
 	}
-	if atsProvider == "generic" {
-		externalJobID = ""
-	}
+	externalJobID = extensionExternalJobID(atsProvider, externalJobID)
 	lookup := ExtensionCaptureLookup{
 		SourceURL:     canonicalURL,
 		CanonicalURL:  canonicalURL,
@@ -392,9 +390,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	body.ATS = normalizeExtensionATS(body.ATS)
-	if body.ATS == "generic" {
-		body.ExternalJobID = ""
-	}
+	body.ExternalJobID = extensionExternalJobID(body.ATS, body.ExternalJobID)
 	body.URL = canonicalURL
 	if body.Status == "" {
 		body.Status = "saved"
@@ -501,7 +497,9 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	}
 	chosenResumeID, wroteResume := "", false
 	if !body.RefreshOnly {
-		chosenResumeID, wroteResume = h.applyResumeSelection(r.Context(), profileID, application.ID, application.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
+		// The website sends a résumé only when the member picked one there.
+		resumeID, variantID := extensionResumeChoice(application, body.ResumeID, body.ResumeVariantID, body.ResumeChosen || writer.Source == ApplicationChangeSourceWeb)
+		chosenResumeID, wroteResume = h.applyResumeSelection(r.Context(), profileID, application.ID, application.ResumeID, resumeID, variantID, body.ResumeChosen, JobMatchData{
 			ID:          application.JobID,
 			Title:       firstNonBlank(body.Title, application.JobTitle),
 			CompanyName: firstNonBlank(body.Company, application.JobCompany),
@@ -567,6 +565,19 @@ func normalizeExtensionATS(value string) string {
 	default:
 		return "generic"
 	}
+}
+
+// extensionExternalJobID is the posting id a capture may be matched by. Older
+// extensions send a path word such as "career" for these two providers, which
+// every role of the employer would share.
+func extensionExternalJobID(ats, id string) string {
+	switch {
+	case ats == "generic":
+		return ""
+	case (ats == "successfactors" || ats == "ziprecruiter") && !strings.ContainsAny(id, "0123456789"):
+		return ""
+	}
+	return id
 }
 
 func canonicalizeExtensionURL(raw string) (string, error) {

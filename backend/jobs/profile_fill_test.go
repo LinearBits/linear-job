@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -244,5 +245,85 @@ func TestAcceptOfferPausesAutopilotWithATargetedWrite(t *testing.T) {
 	}
 	if len(store.rec.patched) != 1 || !slices.Equal(store.rec.patched[0], []string{"autopilotEnabled"}) {
 		t.Fatalf("patches = %v", store.rec.patched)
+	}
+}
+
+// Companion versions without the resumeChosen marker send the default résumé
+// with every capture.
+func TestExtensionCaptureKeepsTheLinkedResumeUnlessChosen(t *testing.T) {
+	t.Parallel()
+	const (
+		token    = "ljx_resume_choice"
+		resumeA  = "aaaaaaaa-0000-4000-8000-00000000000a"
+		resumeB  = "bbbbbbbb-0000-4000-8000-00000000000b"
+		variantB = "cccccccc-0000-4000-8000-00000000000c"
+	)
+	for _, tc := range []struct {
+		name, linked, variant, body string
+		wantResume, wantVariant     string
+	}{
+		{"default over a tailored version", resumeB, variantB, `"resumeId":"` + resumeA + `"`, resumeB, variantB},
+		{"default version over a base résumé", resumeA, "", `"resumeId":"` + resumeB + `","resumeVariantId":"` + variantB + `"`, resumeA, ""},
+		{"default on an empty one", "", "", `"resumeId":"` + resumeA + `"`, resumeA, ""},
+		{"chosen", resumeB, "", `"resumeId":"` + resumeA + `","resumeChosen":true`, resumeA, ""},
+		{"chosen base over its tailored version", resumeB, variantB, `"resumeId":"` + resumeB + `","resumeChosen":true`, resumeB, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			app := &Application{ID: "33333333-3333-3333-3333-333333333333", Status: "applied"}
+			if tc.linked != "" {
+				app.ResumeID = &tc.linked
+			}
+			if tc.variant != "" {
+				app.ResumeVariantID = &tc.variant
+			}
+			store := &resumeSelectionStore{extensionTestStore: extensionTestStore{authTokenHash: extensionTokenHash(token), application: app}}
+			h := newTestHandler(store, fakeAuth{p: proProfile()}, anyOwnedResumes{}, nil, nil, nil)
+			mux := http.NewServeMux()
+			h.Register(mux)
+			req := httptest.NewRequest(http.MethodPut, "/api/extension/v1/applications/by-url",
+				strings.NewReader(`{"url":"https://boards.example.com/acme/jobs/7",`+tc.body+`}`))
+			req.Header.Set("Authorization", "Bearer "+token)
+			if res := serve(mux, req); res.Code != http.StatusOK {
+				t.Fatalf("status = %d: %s", res.Code, res.Body.String())
+			}
+			if resume, variant := derefOr(store.application.ResumeID, ""), derefOr(store.application.ResumeVariantID, ""); resume != tc.wantResume || variant != tc.wantVariant {
+				t.Fatalf("résumé = %q version %q, want %q and %q", resume, variant, tc.wantResume, tc.wantVariant)
+			}
+		})
+	}
+}
+
+func TestImportAndQueueKeepsTheLinkedResumeUnlessChosen(t *testing.T) {
+	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	const (
+		token   = "ljx_resume_import"
+		appID   = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1"
+		jobURL  = "https://jobs.lever.co/acme/abc"
+		resumeA = "aaaaaaaa-0000-4000-8000-00000000000a"
+		resumeB = "bbbbbbbb-0000-4000-8000-00000000000b"
+	)
+	for _, tc := range []struct{ name, marker, want string }{
+		{"default", "", resumeB},
+		{"chosen", `,"resumeChosen":true`, resumeA},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := proProfile()
+			store := &importQueueStore{e2ePipelineStore: newE2EPipelineStore(p.ID, token)}
+			linked := resumeB
+			store.apps[appID] = &Application{ID: appID, Status: "saved", ResumeID: &linked, Job: &JobSummary{ApplyURL: jobURL}}
+			store.captures[jobURL] = &ExtensionCaptureRecord{ApplicationID: appID, CanonicalURL: jobURL, ATSProvider: "lever", MatchedBy: "url"}
+			h := newTestHandler(store, fakeAuth{p: p}, anyOwnedResumes{}, personalAIStore{p: p}, nil, nil)
+			mux := http.NewServeMux()
+			h.Register(mux)
+			req := httptest.NewRequest(http.MethodPost, "/api/extension/v1/ai-apply/import-and-queue",
+				strings.NewReader(`{"url":"`+jobURL+`","ats":"lever","title":"Engineer","company":"Acme","resumeId":"`+resumeA+`"`+tc.marker+`}`))
+			req.Header.Set("Authorization", "Bearer "+token)
+			if res := serve(mux, req); res.Code != http.StatusOK {
+				t.Fatalf("status = %d: %s", res.Code, res.Body.String())
+			}
+			if got := derefOr(store.apps[appID].ResumeID, ""); got != tc.want {
+				t.Fatalf("résumé = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

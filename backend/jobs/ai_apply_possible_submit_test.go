@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -251,5 +252,22 @@ func TestQueueHandlerThreadsConfirmNotSubmitted(t *testing.T) {
 	}
 	if got := aiApplySkipCopy(aiApplySkipPossibleSubmit); got == aiApplySkipPossibleSubmit || strings.Contains(got, "apply yourself") {
 		t.Fatalf("chat copy = %q", got)
+	}
+}
+
+func TestBatchCancelAfterSubmitIsNotReportedAsCanceled(t *testing.T) {
+	store := newPossibleSubmitFinishStore("ljx_unused", "fill", "submit")
+	rec := httptest.NewRecorder()
+	possibleSubmitMux(t, store).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/runs/batch",
+		strings.NewReader(`{"action":"cancel","runIds":["`+store.run.ID+`"]}`)))
+	var out AIApplyBatchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("batch cancel = %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(out.Succeeded) != 0 || len(out.Failed) != 1 || !strings.Contains(out.Failed[0].Error, "may already have been submitted") {
+		t.Fatalf("batch cancel = %+v, want the run listed as failed", out)
+	}
+	if len(out.Runs) != 1 || out.Runs[0].Status != aiRunNeedsUser || out.Runs[0].Reason != "uncertain-submit" {
+		t.Fatalf("runs = %+v, want the changed run", out.Runs)
 	}
 }

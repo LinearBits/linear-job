@@ -51,12 +51,13 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	runner := h.extensionRunner(ctx, p.ID)
-	balance, err := h.availableCredits(ctx, p)
 	var availableBalance *int
-	if err != nil {
+	var credits *creditSnapshot
+	if snapshot, err := h.profileCredits(ctx, p); err != nil {
 		slog.Warn("jobs: AI Apply credit balance failed", "profile", p.ID, "error", err)
 	} else {
-		availableBalance = &balance
+		balance := snapshot.available()
+		availableBalance, credits = &balance, &snapshot
 	}
 	entitled := h.hasEntitlement(ctx, p, entitlement.FlagAutoApply)
 	var pacing *AIApplyPacingView
@@ -69,7 +70,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	aiAvailable := h.aiApplyAIClient(ctx, p) != nil
-	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, availableBalance, aiAvailable)
+	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, credits, aiAvailable)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"pacing":       pacing,
 		"settings":     settings,

@@ -572,7 +572,10 @@ Changing or unlinking an application's base résumé clears its previous tailore
 request explicitly supplies a matching pair. Selecting a variant alone also selects its base résumé.
 Repository updates reject mismatched pairs, other owners' documents, and deleted bases; both the web
 tracker and Job Companion report invalid selections without changing the attachment. Guest tracker
-updates also clear an old variant when changing or unlinking the base résumé.
+updates also clear an old variant when changing or unlinking the base résumé. A capture from the
+extension (`PUT /api/extension/v1/applications/by-url`, `POST …/ai-apply/import-and-queue`) replaces
+a linked résumé or variant only with `resumeChosen: true`; without it the ids fill an application
+that has none, since older extension versions send the default résumé with every capture.
 
 ### Source layout
 
@@ -773,8 +776,9 @@ Contacts (`jobtrace_contacts`) track `staffing_agency` and `founder` relationshi
 
 Follow-ups (`GET /api/jobs/follow-ups`, `POST /api/jobs/follow-ups/act`) combine explicit dates, a
 default cadence (three days for contract, part-time and first-priority leads), and contacts that are
-due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices, and a
-draft can be polished with AI.
+due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices (each one
+on an application publishes `application.changed` to its open tabs), and a draft can be polished with
+AI.
 
 Fast-track planning (`GET /api/jobs/fast-track/daily-plan`, `POST /api/jobs/fast-track/playbook`)
 returns a daily plan, a per-role speed score, LinkedIn people-search links that nothing is fetched
@@ -1132,7 +1136,9 @@ finishes by hand is free. A run that submits after the balance reached zero (a s
 an email apply spent the credit it held) writes a zero-delta `credit_debt` row, and the next monthly
 grant takes what is owed (`credit_debt_settled`). Preflight, the AI Apply overview and the MCP
 `get_credits` tool all show the credits endpoint's spendable balance (balance less what open runs
-hold). A requested résumé is applied to an application only once its run is queued.
+hold). Preflight asks for a credit only for selected applications without an open run, and when open
+runs hold every credit left, preflight and readiness say so instead of calling it out of credits. A
+requested résumé is applied to an application only once its run is queued.
 
 ### AI Apply pacing
 
@@ -1160,9 +1166,20 @@ employer address (`email:<address>`) with no open-run caps
 checking the application is still saved; the direct Apply-by-email button answers 429 with the hold.
 A deferred run whose delivery is retrying or needs review waits as **Needs you**
 (`email-pending`/`email-review`) and is closed when the delivery completes or is resolved as not
-sent. Admins edit the limits and lift rests under **Admin → Jobs → AI Providers**
+sent. Turning AI Apply on, or raising or removing the personal daily limit, clears the holds those
+two settings put on queued email runs; the next claim checks every limit again. Admins edit the
+limits and lift rests under **Admin → Jobs → AI Providers**
 (`GET|PUT /api/jobs/admin/ai-apply/pacing`, `POST …/pacing/clear-cooldown`); the Automation card
 shows today's usage and the personal limit.
+
+**Canceling a run that may have gone out.** A cancel never claims more than is known. A browser run
+that already pressed Submit becomes `needs_user`/`uncertain-submit`. An email run whose delivery is
+waiting to retry stops: the delivery moves to `needs_review` and the run to
+`needs_user`/`email-review`, because a failed attempt does not prove the email stayed here. While
+the email is being sent, or after the provider took it, the cancel answers `409`
+(`CancelEmailAIApplyRun`). A run canceled before its email was prepared never starts the delivery:
+`PrepareEmailApply` needs the run still `running`. The batch endpoint lists every run it could not
+cancel under `failed` with the reason, and puts the changed ones in `runs` as well.
 
 ### AI Apply plan and review
 
@@ -1215,6 +1232,10 @@ An empty queue shows the company and saved-job actions and a link to the readine
 The controls panel opens on demand. Queue counts omit zeroes and show pending reviews first.
 The queue shows search and status filters when multiple applications are active or a filter
 is in use. The stage selector opens Companies and Saved jobs. The Jobs header shows credits.
+
+Queued runs are listed in the order they start, oldest first, and the other groups newest first.
+**Move to top** makes a browser run the next to start. Email runs start when their hold ends, so the
+batch `prioritize` action refuses them.
 
 The queue response includes `newlyQueuedIds` so the client can distinguish new runs from
 existing ones in the same batch. Only new browser runs wake the extension. A deferred email

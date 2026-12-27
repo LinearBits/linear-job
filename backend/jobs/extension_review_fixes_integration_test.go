@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"testing"
 	"time"
 
@@ -179,5 +180,87 @@ func TestRotatingAgainWithinGraceReissuesTheReplacementPostgres(t *testing.T) {
 	}
 	if status, _, code := rotate(oldToken); status != http.StatusUnauthorized || code != "connection_expired" {
 		t.Fatalf("rotate after the grace = %d %s", status, code)
+	}
+}
+
+func TestAppliedCaptureLeavesAClosedApplicationsDatePostgres(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	repo := NewRepository(db)
+	profileID := syncTestProfile(t, repo)
+	token, _ := mintTestConnection(t, repo, profileID, "Closed")
+	h := newTestHandler(repo, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
+	for i, status := range []string{"rejected", "withdrawn", "interviewing", "saved"} {
+		role := map[string]any{
+			"url": "https://careers.closed.test/jobs/" + strconv.Itoa(i+1), "title": "Engineer", "company": "Closed " + status, "status": "saved",
+		}
+		_, body := syncTestCall(t, h, http.MethodPut, "/api/extension/v1/applications/by-url", token, role)
+		app, _ := body["application"].(map[string]any)
+		id, _ := app["id"].(string)
+		if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_applications set status = $2 where id = $1::uuid`, id, status); err != nil {
+			t.Fatal(err)
+		}
+		// Once by its link, once handed over by application id.
+		for _, attach := range []string{"", id} {
+			role["status"], role["applicationId"] = "applied", attach
+			if code, body := syncTestCall(t, h, http.MethodPut, "/api/extension/v1/applications/by-url", token, role); code != http.StatusOK {
+				t.Fatalf("%s capture: %d %v", status, code, body)
+			}
+		}
+		got, err := repo.GetApplication(ctx, id, profileID)
+		if err != nil || got == nil {
+			t.Fatal(err)
+		}
+		if status == "saved" {
+			if got.Status != "applied" || got.AppliedAt == nil {
+				t.Fatalf("saved role = %s applied %v, want applied with a date", got.Status, got.AppliedAt)
+			}
+		} else if got.Status != status || got.AppliedAt != nil {
+			t.Fatalf("%s role = %s applied %v, want it untouched", status, got.Status, got.AppliedAt)
+		}
+	}
+}
+
+func TestAIApplyImportKeepsNewerNotesPostgres(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	repo := NewRepository(db)
+	profileID := syncTestProfile(t, repo)
+	token, _ := mintTestConnection(t, repo, profileID, "Import")
+	member := proProfile()
+	member.ID = profileID
+	h := newTestHandler(repo, fakeAuth{p: member}, nil, personalAIStore{p: member}, nil, nil)
+	const role = "https://careers.notes.test/jobs/7"
+	importRole := func(notes, observed string) *Application {
+		t.Helper()
+		code, body := syncTestCall(t, h, http.MethodPost, "/api/extension/v1/ai-apply/import-and-queue", token, map[string]any{
+			"url": role, "title": "Engineer", "company": "Notes", "notes": notes, "observedUpdatedAt": observed,
+		})
+		var id string
+		if err := db.Pool().QueryRow(ctx, `select id::text from jobs.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&id); err != nil {
+			t.Fatalf("import: %d %v: %v", code, body, err)
+		}
+		app, err := repo.GetApplication(ctx, id, profileID)
+		if err != nil || app == nil {
+			t.Fatal(err)
+		}
+		return app
+	}
+	first := importRole("Written in the panel", "")
+	if first.Notes != "Written in the panel" {
+		t.Fatalf("new role notes = %q", first.Notes)
+	}
+	seen := first.UpdatedAt.Format(time.RFC3339Nano)
+	if got := importRole("Edited in the panel", seen); got.Notes != "Edited in the panel" {
+		t.Fatalf("notes on the version the panel saw = %q", got.Notes)
+	}
+	newer := "Written on the web since"
+	if _, err := repo.UpdateApplication(ctx, first.ID, profileID, ApplicationUpdate{Notes: &newer}); err != nil {
+		t.Fatal(err)
+	}
+	if got := importRole("Old copy", seen); got.Notes != newer {
+		t.Fatalf("notes = %q, want the newer web notes kept", got.Notes)
 	}
 }

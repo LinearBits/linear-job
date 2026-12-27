@@ -187,6 +187,17 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 		}
 		return EmailApplyPrepareResult{Disposition: EmailApplyAlreadyApplied, Balance: balance}, nil
 	}
+	if in.RunID != "" {
+		var running bool
+		err := tx.QueryRow(ctx, `select status = 'running' from jobs.jobtrace_ai_apply_runs
+where id=$1::uuid and profile_id=$2 for update`, in.RunID, profileID).Scan(&running)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return EmailApplyPrepareResult{}, err
+		}
+		if !running {
+			return EmailApplyPrepareResult{}, errEmailApplyRunStopped
+		}
+	}
 	var browserRunOpen bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.jobtrace_ai_apply_runs
 where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'needs_user')
@@ -657,19 +668,4 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		Resolution: resolution, ProviderID: providerID, ApplicationState: applicationState,
 		Balance: balance,
 	}, nil
-}
-
-// settleEmailAIApplyRunTx closes a deferred AI Apply email run that was left
-// waiting on its delivery (running or needs_user) once the delivery settles,
-// so it stops holding a credit reservation.
-func settleEmailAIApplyRunTx(ctx context.Context, tx pgx.Tx, applicationID, profileID, status, reason, confirmation string) error {
-	_, err := tx.Exec(ctx, `
-    update jobs.jobtrace_ai_apply_runs
-    set status = $3, reason = $4,
-        confirmation = case when $5 <> '' then $5 else confirmation end,
-        credit_charged = credit_charged or $3 = 'submitted',
-        lease_expires_at = null, finished_at = now(), updated_at = now()
-    where application_id = $1::uuid and profile_id = $2::uuid and channel = 'email' and status in ('running', 'needs_user')`,
-		applicationID, profileID, status, reason, confirmation)
-	return err
 }

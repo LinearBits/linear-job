@@ -59,7 +59,7 @@ func (h *Handler) buildAIApplyReadiness(
 	vault *ApplicantProfile,
 	identity aiApplyIdentity,
 	runner aiApplyRunner,
-	availableBalance *int,
+	credits *creditSnapshot,
 	aiAvailable bool,
 ) AIApplyReadiness {
 	if vault == nil {
@@ -229,7 +229,17 @@ func (h *Handler) buildAIApplyReadiness(
 	}
 
 	// 7. Credits
-	if availableBalance != nil && *availableBalance <= 0 {
+	switch {
+	case credits == nil:
+	case credits.allHeld():
+		add(AIApplyReadinessItem{
+			ID:        "credits",
+			Label:     "Credits",
+			Status:    "warn",
+			Detail:    creditsHeldMessage,
+			ActionKey: "credits",
+		})
+	case credits.available() == 0:
 		add(AIApplyReadinessItem{
 			ID:        "credits",
 			Label:     "Credits",
@@ -237,9 +247,9 @@ func (h *Handler) buildAIApplyReadiness(
 			Detail:    "0 spendable credits left",
 			ActionKey: "credits",
 		})
-	} else if availableBalance != nil {
-		detail := fmt.Sprintf("%d available", *availableBalance)
-		if *availableBalance >= 100000 {
+	default:
+		detail := fmt.Sprintf("%d available", credits.available())
+		if credits.available() >= 100000 {
 			detail = "Unlimited"
 		}
 		add(AIApplyReadinessItem{
@@ -290,11 +300,11 @@ func (h *Handler) handleAIApplyReadiness(w http.ResponseWriter, r *http.Request)
 		InboxStatus: health.Status,
 	}
 	runner := h.extensionRunner(ctx, p.ID)
-	var availableBalance *int
-	if bal, berr := h.availableCredits(ctx, p); berr == nil {
-		availableBalance = &bal
+	var credits *creditSnapshot
+	if snapshot, err := h.profileCredits(ctx, p); err == nil {
+		credits = &snapshot
 	}
-	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, availableBalance, h.aiApplyAIClient(ctx, p) != nil)
+	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, credits, h.aiApplyAIClient(ctx, p) != nil)
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, readiness)
 }

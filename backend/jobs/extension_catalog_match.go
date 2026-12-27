@@ -281,7 +281,7 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if ats := normalizeCatalogMatchATS(body.ATS); ats != "" {
-		if extID := clampLen(strings.TrimSpace(body.ExternalJobID), maxShortFieldLen); extID != "" {
+		if extID := extensionExternalJobID(ats, clampLen(strings.TrimSpace(body.ExternalJobID), maxShortFieldLen)); extID != "" {
 			query.ATS = ats
 			query.ExternalJobID = extID
 			query.Tenant = extensionIdentityTenant(query.URL, query.ApplyURL, ats)

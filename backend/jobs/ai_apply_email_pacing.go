@@ -190,6 +190,8 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		release()
 	}
 	switch {
+	case errors.Is(sendErr, errEmailApplyRunStopped):
+		// Canceled while the email was being prepared; nothing was sent.
 	case errors.Is(sendErr, errCoverLetterNeedsReview):
 		if err := h.holdEmailRunForReview(ctx, store, d, run); err != nil {
 			retryLater("review", err)

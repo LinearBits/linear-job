@@ -8,6 +8,7 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -113,7 +114,15 @@ func (r *Repository) FinishAIApplyRun(ctx context.Context, profileID, id, status
 	if err != nil {
 		return nil, err
 	}
-	tag, err := r.db.Pool().Exec(ctx, `
+	finished, err := finishAIApplyRun(ctx, r.db.Pool(), pid, rid, status, reason, confirmation, creditCharged, from, runnerID)
+	if err != nil || !finished {
+		return nil, err
+	}
+	return r.GetAIApplyRun(ctx, profileID, id)
+}
+
+func finishAIApplyRun(ctx context.Context, db postgres.DBTX, pid, rid pgtype.UUID, status, reason, confirmation string, creditCharged bool, from []string, runnerID string) (bool, error) {
+	tag, err := db.Exec(ctx, `
 update jobs.jobtrace_ai_apply_runs r
 set status = case when `+aiApplyEndsAfterSubmitSQL+` then 'needs_user' else $3 end,
     reason = case when `+aiApplyEndsAfterSubmitSQL+` then 'uncertain-submit' else $4 end,
@@ -128,13 +137,7 @@ set status = case when `+aiApplyEndsAfterSubmitSQL+` then 'needs_user' else $3 e
 where r.profile_id = $1 and r.id = $2 and r.status = any($7::text[])
   and ($8::text = '' or (r.runner_id = $8 and r.status = 'running' and r.lease_expires_at > now()))`,
 		pid, rid, status, clampLen(reason, 500), clampLen(confirmation, 500), creditCharged, from, clampLen(runnerID, 100))
-	if err != nil {
-		return nil, err
-	}
-	if tag.RowsAffected() == 0 {
-		return nil, nil
-	}
-	return r.GetAIApplyRun(ctx, profileID, id)
+	return tag.RowsAffected() > 0, err
 }
 
 // SubmitRunnerAIApplyRun updates the application and its leased run together

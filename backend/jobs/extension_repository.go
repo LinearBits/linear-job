@@ -413,7 +413,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
                   and (field.key <> 'description' or position(coalesce(jobtrace_applications.capture_payload->>'description', '') in (field.value #>> '{}')) > 0)), '{}'::jsonb),
 			detection_payload = `+extensionDetectionMergeSQL("jobtrace_applications.detection_payload", "excluded.detection_payload")+`,
 			last_client_event_id = case when excluded.last_client_event_id <> '' then excluded.last_client_event_id else jobtrace_applications.last_client_event_id end,
-			applied_at = case when excluded.status = 'applied' then coalesce(jobtrace_applications.applied_at, excluded.applied_at, now()) else jobtrace_applications.applied_at end,
+			applied_at = case when excluded.status = 'applied' and jobtrace_applications.status in ('saved', 'in_progress', 'applied') then coalesce(jobtrace_applications.applied_at, excluded.applied_at, now()) else jobtrace_applications.applied_at end,
 			updated_at = now()
 		returning id::text, source_url, canonical_url, ats_provider, ats_tenant, external_job_id,
 			detection_payload, (xmax = 0) as created
@@ -509,7 +509,7 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 				when not $15 and ((status = 'saved' and $11 in ('in_progress', 'applied')) or (status = 'in_progress' and $11 = 'applied')) then 0
 				else in_progress_reminder_count
 			end,
-			applied_at = case when not $15 and $11 = 'applied' then coalesce(applied_at, $12, now()) else applied_at end,
+			applied_at = case when not $15 and $11 = 'applied' and status in ('saved', 'in_progress', 'applied') then coalesce(applied_at, $12, now()) else applied_at end,
 			capture_payload = capture_payload || coalesce((select jsonb_object_agg(field.key, field.value)
                 from jsonb_each($13::jsonb) as field
                 where field.value not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, '{}'::jsonb)

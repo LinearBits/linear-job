@@ -42,7 +42,7 @@ func (h *Handler) handleFollowUpAction(w http.ResponseWriter, r *http.Request) {
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	h.executeFollowUpAction(w, r, p.ID)
+	h.executeFollowUpAction(w, r, p.ID, ApplicationChangeSourceWeb)
 }
 
 func (h *Handler) handleExtensionListFollowUps(w http.ResponseWriter, r *http.Request) {
@@ -67,10 +67,10 @@ func (h *Handler) handleExtensionFollowUpAction(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	h.executeFollowUpAction(w, r, profileID)
+	h.executeFollowUpAction(w, r, profileID, ApplicationChangeSourceExtension)
 }
 
-func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, profileID string) {
+func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, profileID, source string) {
 	ctx := r.Context()
 	var body followUpActionBody
 	if !decodeJSONBody(w, r, &body) {
@@ -153,6 +153,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				httputil.WriteErr(w, http.StatusNotFound, "application not found")
 				return
 			}
+			h.publishApplication(profileID, updated, source)
 			h.attachApplicationFits(ctx, profileID, []*Application{updated})
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until, "application": updated})
 			return
@@ -183,6 +184,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				writeFollowUpApplicationErr(w, err)
 				return
 			}
+			h.PublishApplicationChange(ctx, profileID, appID, source)
 		}
 		if touchContact {
 			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: profileID, ContactID: contactID, FollowUpAt: nextAt}, now); err != nil {
@@ -213,6 +215,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				writeFollowUpApplicationErr(w, err)
 				return
 			}
+			h.PublishApplicationChange(ctx, profileID, appID, source)
 		}
 		if touchContact {
 			if err := h.updateContactFollowUp(ctx, ContactTouchInput{
@@ -227,7 +230,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		return
 
 	case "send_email":
-		h.sendFollowUpEmail(w, r, profileID, body, appID, contactID, touchApp, touchContact, now)
+		h.sendFollowUpEmail(w, r, profileID, source, body, appID, contactID, touchApp, touchContact, now)
 		return
 
 	default:
@@ -238,7 +241,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 const maxFollowUpEmailLen = 6000
 
 // sendFollowUpEmail sends from the Apply Inbox with the same checks as compose.
-func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, profileID string, body followUpActionBody, appID, contactID string, touchApp, touchContact bool, now time.Time) {
+func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, profileID, source string, body followUpActionBody, appID, contactID string, touchApp, touchContact bool, now time.Time) {
 	ctx := r.Context()
 	if h.mail == nil || !h.mail.Available() {
 		writeMailNotConfigured(w)
@@ -344,6 +347,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120), true); err != nil {
 			slog.Warn("jobs: follow-up email bookkeeping failed", "profile", profileID, "error", err)
 		}
+		h.PublishApplicationChange(ctx, profileID, appID, source)
 	}
 	if touchContact {
 		if err := h.updateContactFollowUp(ctx, ContactTouchInput{

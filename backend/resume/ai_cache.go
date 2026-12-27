@@ -218,7 +218,8 @@ func (h *Handler) recordResumeAIUsageTokens(
 	if err != nil {
 		status, errMsg = "error", err.Error()
 	}
-	_ = recorder.RecordAIUsageEvent(ctx, profile.AIUsageEvent{
+	// A call that ran out of time has a finished context, and still counts.
+	recordErr := recorder.RecordAIUsageEvent(context.WithoutCancel(ctx), profile.AIUsageEvent{
 		ProfileID:        profileID,
 		Feature:          profile.FeatureResume,
 		Provider:         ai.Provider(),
@@ -229,4 +230,7 @@ func (h *Handler) recordResumeAIUsageTokens(
 		LatencyMs:        int(time.Since(start).Milliseconds()),
 		ErrorMessage:     errMsg,
 	})
+	if recordErr != nil {
+		slog.Warn("resume: AI usage event was not recorded", "profile", profileID, "error", recordErr)
+	}
 }

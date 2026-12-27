@@ -2,17 +2,20 @@ import {
   CommandIcon,
   KeyboardIcon,
   LayersIcon,
+  MessageSquareTextIcon,
   PanelRightIcon,
   SettingsIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
+import { openFeedbackDialog } from '@linearbits/shared/feedback/feedbackBus';
 import { cn } from '@/lib/utils/cn';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { CreditsWidget } from '@jobs/shell/hub/shared/CreditsWidget';
+import { CreditsMenuItem, CreditsWidget } from '@jobs/shell/hub/shared/CreditsWidget';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useCompanionBrowser } from '@jobs/shell/hub/shared/extensionStoreLinks';
@@ -31,8 +34,9 @@ import { useJobsStudio, useStudioDockInline } from './JobsStudioContext';
 /**
  * The header's tools: credits, the bell, and one ⚙ menu for everything else
  * (Jump, settings, role searches, the browser Companion, the right dock,
- * density and keyboard shortcuts). A dot on ⚙ says something in it wants
- * attention (the Companion needs you, an inspector is waiting).
+ * density, keyboard shortcuts and feedback). A dot on ⚙ says something in it wants
+ * attention (the Companion needs you, an inspector is waiting). On a phone the
+ * credits move into the menu, so the header stays one row.
  */
 export function JobsHeaderTools({
   signedIn,
@@ -52,7 +56,9 @@ export function JobsHeaderTools({
   const { prefs: uiPrefs, toggleDensity } = useJobsUiPrefs();
   const bridge = useCompanionBridge();
   const extensionOn = useFeatureFlag('jobs_extension');
+  const feedbackOn = useFeatureFlag('feedback');
   const roomy = useStudioDockInline();
+  const phone = useMediaQuery('(max-width: 479px)');
   const activeRole = useActiveRole();
 
   const companion = companionStatus(bridge.state, useCompanionBrowser());
@@ -67,7 +73,7 @@ export function JobsHeaderTools({
 
   return (
     <>
-      {signedIn ? (
+      {signedIn && !phone ? (
         <span className="jobs-topbar-credits">
           <CreditsWidget />
         </span>
@@ -86,6 +92,7 @@ export function JobsHeaderTools({
           {(close) => (
             <>
               <MenuLabel>Jobs</MenuLabel>
+              {signedIn && phone ? <CreditsMenuItem close={close} /> : null}
               <MenuItem
                 icon={CommandIcon}
                 label="Jump to a page or action"
@@ -157,6 +164,16 @@ export function JobsHeaderTools({
                 opensDialog
                 onClick={requestOpenShortcuts}
               />
+              {feedbackOn ? (
+                <MenuItem
+                  icon={MessageSquareTextIcon}
+                  label="Send feedback"
+                  hint="Report a problem or suggest a change"
+                  close={close}
+                  opensDialog
+                  onClick={() => openFeedbackDialog()}
+                />
+              ) : null}
             </>
           )}
         </MoreMenu>

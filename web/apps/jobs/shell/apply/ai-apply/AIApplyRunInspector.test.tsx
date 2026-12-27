@@ -18,6 +18,11 @@ const answerApi = vi.hoisted(() => ({
   createAnswer: vi.fn(),
 }));
 
+const answerAIApplyRun = vi.hoisted(() => vi.fn());
+vi.mock('./aiApplyReviewApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./aiApplyReviewApi')>()),
+  answerAIApplyRun,
+}));
 vi.mock('./aiApplyApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./aiApplyApi')>()),
   ...api,
@@ -71,6 +76,109 @@ function makeAccount(over: Partial<SiteAccount> = {}): SiteAccount {
 describe('AIApplyRunInspector', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A server without the answer endpoint.
+    answerAIApplyRun.mockResolvedValue(null);
+  });
+
+  const LONG_QUESTION =
+    'Describe a time you led a migration of a critical production system, what you measured before and after it, and what you would change if you did it again today';
+  const openRow = (over: Partial<AIApplyRunAnswers['answers'][number]> = {}) => ({
+    key: 'q',
+    label: LONG_QUESTION,
+    fieldType: 'textarea',
+    options: [],
+    required: true,
+    answer: '',
+    source: 'none' as const,
+    review: '' as const,
+    updatedAt: '2026-11-10T12:00:00Z',
+    ...over,
+  });
+
+  function renderBlocked(over: Partial<AIApplyRun> = {}) {
+    const props = {
+      onAction: vi.fn(),
+      onAnswerSaved: vi.fn(),
+      onRunApproved: vi.fn(),
+    };
+    render(
+      <MemoryRouter>
+        <AIApplyRunInspector
+          run={makeRun({ reason: `unknown-field:${LONG_QUESTION.slice(0, 90)}`, ...over })}
+          accounts={[]}
+          busy={null}
+          now={Date.parse('2026-11-10T12:06:00Z')}
+          onFocusTab={vi.fn().mockResolvedValue(undefined)}
+          onOpenSetup={vi.fn()}
+          onAccountsChanged={vi.fn()}
+          {...props}
+        />
+      </MemoryRouter>,
+    );
+    return props;
+  }
+
+  it('keeps the answer with the run under the full question and puts it back in the queue', async () => {
+    api.getAIApplyRunAnswers.mockResolvedValue({ answers: [openRow({ reusable: true })] });
+    answerAIApplyRun.mockResolvedValue(makeRun({ status: 'queued' }));
+    const { onAction, onAnswerSaved, onRunApproved } = renderBlocked();
+    fireEvent.change(await screen.findByLabelText('Your reusable answer'), {
+      target: { value: 'I moved billing to a new database.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save answer & Retry' }));
+    await waitFor(() => expect(onRunApproved).toHaveBeenCalled());
+    expect(answerAIApplyRun).toHaveBeenCalledWith('run-1', {
+      question: LONG_QUESTION,
+      answer: 'I moved billing to a new database.',
+      saveToLibrary: true,
+    });
+    expect(onAnswerSaved).toHaveBeenCalledWith(
+      LONG_QUESTION,
+      'Answer saved for this job and in your Answer Library. Staff Backend Engineer is back in the queue.',
+    );
+    expect(answerApi.createAnswer).not.toHaveBeenCalled();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
+  it('files the answer under the category the candidate picks', async () => {
+    api.getAIApplyRunAnswers.mockResolvedValue({ answers: [openRow({ reusable: true })] });
+    answerAIApplyRun.mockResolvedValue(makeRun({ status: 'queued' }));
+    renderBlocked();
+    fireEvent.change(await screen.findByLabelText('Your reusable answer'), {
+      target: { value: 'Yes, within the EU.' },
+    });
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'relocation' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save answer & Retry' }));
+    await waitFor(() =>
+      expect(answerAIApplyRun.mock.calls[0]?.[1]).toMatchObject({ category: 'relocation' }),
+    );
+  });
+
+  it('keeps an answer about this employer out of the library', async () => {
+    api.getAIApplyRunAnswers.mockResolvedValue({ answers: [openRow({ reusable: false })] });
+    answerAIApplyRun.mockResolvedValue(makeRun({ status: 'queued' }));
+    const { onAnswerSaved } = renderBlocked();
+    fireEvent.change(await screen.findByLabelText('Your answer, for this job only'), {
+      target: { value: 'I use your product every day.' },
+    });
+    expect(screen.queryByRole('button', { name: 'Save to Answer Library' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save answer & Retry' }));
+    await waitFor(() =>
+      expect(onAnswerSaved).toHaveBeenCalledWith(
+        LONG_QUESTION,
+        'Answer saved for this job only. Staff Backend Engineer is back in the queue.',
+      ),
+    );
+    expect(answerAIApplyRun.mock.calls[0]?.[1]).toMatchObject({ saveToLibrary: false });
+  });
+
+  it('says a file is missing instead of asking for a typed answer', () => {
+    renderBlocked({
+      reason: 'unknown-field:Transcript',
+      steps: [{ at: '2026-11-10T12:03:00Z', step: 'upload', detail: 'No file for Transcript' }],
+    });
+    expect(screen.queryByLabelText('Your reusable answer')).toBeNull();
+    expect(screen.getAllByText(/file for “Transcript”/).length).toBeGreaterThan(0);
   });
 
   afterEach(() => {
@@ -363,7 +471,7 @@ describe('AIApplyRunInspector', () => {
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'run-1' }), 'retry', true);
   });
 
-  it('displays categorized root-cause triage and copies diagnostic summary', () => {
+  it('displays categorized root-cause triage and copies diagnostic summary', async () => {
     render(
       <MemoryRouter>
         <AIApplyRunInspector
@@ -382,8 +490,16 @@ describe('AIApplyRunInspector', () => {
     expect(triage.textContent).toContain('Custom screening question');
     expect(triage.textContent).toContain('~30 sec');
     const copyBtn = screen.getByTestId('copy-run-diagnostic');
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('denied'))
+      .mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     fireEvent.click(copyBtn);
-    expect(copyBtn.textContent).toBe('Copied diagnostic');
+    await waitFor(() => expect(copyBtn.textContent).toBe('Copy blocked. Try again'));
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(copyBtn.textContent).toBe('Copied diagnostic'));
+    vi.unstubAllGlobals();
   });
 
   it('offers one-click consent with a retry on a privacy-notice blocker', () => {

@@ -30,6 +30,7 @@ import { companionCan } from './companionCapabilities';
 import { CompanionWeekStrip } from './CompanionWeekStrip';
 import { CompanionBrowserFallback } from './CompanionBrowserFallback';
 import { companionConnectionIssue } from './companionConnectionIssue';
+import { CompanionReloadHint } from './CompanionReloadHint';
 import { ExtensionDeviceList } from './ExtensionDeviceList';
 import {
   storeLinkForThisBrowser,
@@ -182,7 +183,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setCopyError(null);
   };
 
-  const connectThisBrowser = async () => {
+  const connectThisBrowser = async (restart = false) => {
     if (!signedIn || impersonating || pairing) return;
     setPairing(true);
     setError(null);
@@ -193,6 +194,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       pairBrowser: bridge.pairBrowser,
       deviceName,
       aiApply,
+      restart,
       runtime,
     });
     const listed = out.device;
@@ -275,6 +277,11 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
         setCopied(false);
         setCopyError(null);
       }
+      if (device.id === thisBrowserId) {
+        // Only a call to the server tells the Companion its key is dead; the ping then says so here.
+        await bridge.getTelemetry(true);
+        await bridge.refresh();
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Could not disconnect this browser. Try again.',
@@ -348,6 +355,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                 <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
               </a>
             ))}
+            {!bridge.state.installed && browser === 'supported' ? <CompanionReloadHint /> : null}
           </div>
         </div>
         {!bridge.state.installed &&
@@ -375,22 +383,20 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               <p className="text-[length:var(--fs-xs)] font-semibold text-ink">{issue.title}</p>
               <p className="text-[length:var(--fs-2xs)] text-ink3">{issue.detail}</p>
             </div>
-            {issue.kind !== 'pending' && (
-              <button
-                tabIndex={0}
-                type="button"
-                onClick={() => void connectThisBrowser()}
-                disabled={impersonating || creating || pairing || revoking !== null}
-                className="flex h-8 shrink-0 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
-              >
-                {pairing ? (
-                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                ) : (
-                  <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
-                )}
-                {issue.action}
-              </button>
-            )}
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => void connectThisBrowser(issue.kind === 'pending')}
+              disabled={impersonating || creating || pairing || revoking !== null}
+              className="flex h-8 shrink-0 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              {pairing ? (
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
+              )}
+              {issue.action}
+            </button>
           </div>
         )}
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge/70 pt-3">

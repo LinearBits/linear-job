@@ -126,6 +126,7 @@ set company_name = coalesce(sqlc.narg(company_name), company_name),
     location = coalesce(sqlc.narg(location), location),
     status = coalesce(sqlc.narg(status), status),
     notes = coalesce(sqlc.narg(notes), notes),
+    expires_at = case when sqlc.arg(set_expires_at)::bool then sqlc.narg(expires_at)::timestamptz else expires_at end,
     updated_at = now()
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 returning id::text, profile_id::text, coalesce(application_id::text, '')::text as application_id,
@@ -162,7 +163,7 @@ limit 500;
 update jobs.jobtrace_interview_prep_notes
 set round_name = coalesce(sqlc.narg(round_name), round_name),
     round_type = coalesce(sqlc.narg(round_type), round_type),
-    scheduled_at = coalesce(sqlc.narg(scheduled_at)::timestamptz, scheduled_at),
+    scheduled_at = case when sqlc.arg(set_scheduled_at)::bool then sqlc.narg(scheduled_at)::timestamptz else scheduled_at end,
     interviewers = coalesce(sqlc.narg(interviewers), interviewers),
     questions_asked = coalesce(sqlc.narg(questions_asked), questions_asked),
     notes = coalesce(sqlc.narg(notes), notes),

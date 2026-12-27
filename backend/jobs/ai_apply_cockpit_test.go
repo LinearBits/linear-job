@@ -351,3 +351,86 @@ func TestAIApplyActivityFormattingHelpers(t *testing.T) {
 		t.Fatalf("mergeAIApplyBlockers = %+v", merged)
 	}
 }
+
+type emailCancelStore struct {
+	*cockpitTestStore
+	result *AIApplyRun
+	err    error
+}
+
+func (s *emailCancelStore) CancelEmailAIApplyRun(context.Context, string, string, string) (*AIApplyRun, error) {
+	return s.result, s.err
+}
+
+func TestCancelEmailRunReportsWhatHappenedToTheDelivery(t *testing.T) {
+	const runID = "77777777-7777-4777-8777-777777777777"
+	run := AIApplyRun{ID: runID, ApplicationID: testAppID, Channel: "email", Status: aiRunNeedsUser, Reason: "email-pending"}
+	held, canceled := run, run
+	held.Reason = "email-review"
+	canceled.Status, canceled.Reason = aiRunCanceled, "canceled by you"
+	for _, tc := range []struct {
+		name       string
+		result     *AIApplyRun
+		err        error
+		code       int
+		body       string
+		failed     string
+		wantEvents int
+	}{
+		{"delivery stopped", &held, nil, http.StatusOK, `"reason":"email-review"`, "Email reviews", 2},
+		{"already sending", nil, errEmailApplyDelivering, http.StatusConflict, "This email is already being delivered", "This email is already being delivered", 0},
+		{"not started", &canceled, nil, http.StatusOK, `"status":"canceled"`, "", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &emailCancelStore{cockpitTestStore: newCockpitTestStore(), result: tc.result, err: tc.err}
+			store.runs[runID] = run
+			store.apps[testAppID] = Application{ID: testAppID, Status: "applied"}
+			p := proProfile()
+			bus := NewApplicationEventBus()
+			events, _, stop, _ := bus.Subscribe(p.ID, 0)
+			defer stop()
+			h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
+			h.SetApplicationEventBus(bus)
+			mux := http.NewServeMux()
+			h.Register(mux)
+
+			single := httptest.NewRecorder()
+			mux.ServeHTTP(single, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/runs/"+runID+"/cancel", nil))
+			if single.Code != tc.code || !strings.Contains(single.Body.String(), tc.body) {
+				t.Fatalf("cancel = %d: %s, want %d with %s", single.Code, single.Body.String(), tc.code, tc.body)
+			}
+			batch := httptest.NewRecorder()
+			mux.ServeHTTP(batch, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/runs/batch", strings.NewReader(`{"action":"cancel","runIds":["`+runID+`"]}`)))
+			var out AIApplyBatchResponse
+			if err := json.Unmarshal(batch.Body.Bytes(), &out); err != nil {
+				t.Fatalf("batch cancel = %d: %s", batch.Code, batch.Body.String())
+			}
+			if tc.failed == "" {
+				if !slices.Equal(out.Succeeded, []string{runID}) || len(out.Failed) != 0 {
+					t.Fatalf("batch cancel = %+v, want it canceled", out)
+				}
+			} else if len(out.Succeeded) != 0 || len(out.Failed) != 1 || !strings.Contains(out.Failed[0].Error, tc.failed) {
+				t.Fatalf("batch cancel = %+v, want it listed as failed with %q", out, tc.failed)
+			}
+			if len(events) != tc.wantEvents {
+				t.Fatalf("application events = %d, want %d", len(events), tc.wantEvents)
+			}
+		})
+	}
+}
+
+func TestBatchPrioritizeRefusesEmailRuns(t *testing.T) {
+	const runID = "77777777-7777-4777-8777-777777777777"
+	store := newCockpitTestStore()
+	store.runs[runID] = AIApplyRun{ID: runID, ApplicationID: "app-1", Channel: "email", Status: aiRunQueued}
+	p := proProfile()
+	h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/runs/batch", strings.NewReader(`{"action":"prioritize","runIds":["`+runID+`"]}`)))
+	var out AIApplyBatchResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || len(out.Failed) != 1 || !strings.Contains(out.Failed[0].Error, "cannot be moved") || len(store.prioritized) != 0 {
+		t.Fatalf("prioritize = %d: %s", rec.Code, rec.Body.String())
+	}
+}

@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -28,6 +29,9 @@ type RunAnswer struct {
 	Review          string    `json:"review"`
 	CorrectedAnswer string    `json:"correctedAnswer,omitempty"`
 	UpdatedAt       time.Time `json:"updatedAt"`
+	// Reusable: an answer saved to the library fills this question on later
+	// forms. Set for the candidate's reads, not stored.
+	Reusable bool `json:"reusable"`
 }
 
 // AnswerRequest is a question AI Apply met on a real form and could not answer.
@@ -245,7 +249,8 @@ func (r *Repository) ListAnswerRequests(ctx context.Context, profileID string, l
 select question_norm, label, field_type, options, seen_count, last_job_title, last_company, last_seen_at
 from jobs.jobtrace_answer_requests
 where profile_id = $1 and dismissed_at is null
-  and trim(regexp_replace(lower(label), '[^a-z0-9]+', ' ', 'g')) <> all(coalesce($3::text[], '{}'::text[]))
+  and question_norm <> all(coalesce($3::text[], '{}'::text[]))
+  and label <> all(coalesce($3::text[], '{}'::text[]))
 order by seen_count desc, last_seen_at desc, question_norm
 limit $2`, pid, limit, answeredLabels)
 	if err != nil {
@@ -537,4 +542,30 @@ func (r *Repository) ListWaitingMatches(ctx context.Context, profileID string) (
 		matches = append(matches, match)
 	}
 	return matches, rows.Err()
+}
+
+// AnswerAIApplyRun stores the approved answers of a run that waits on a
+// question. False when it no longer does.
+func (r *Repository) AnswerAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (bool, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return false, err
+	}
+	rid, err := database.ParseUUID(runID)
+	if err != nil {
+		return false, err
+	}
+	payload, err := json.Marshal(answers)
+	if err != nil {
+		return false, err
+	}
+	tag, err := r.db.Pool().Exec(ctx, `
+update jobs.jobtrace_ai_apply_runs
+   set approved = true, approved_answers = $3::jsonb, updated_at = now()
+ where profile_id = $1 and id = $2 and status = 'needs_user' and reason like 'unknown-field:%'`,
+		pid, rid, payload)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
 }

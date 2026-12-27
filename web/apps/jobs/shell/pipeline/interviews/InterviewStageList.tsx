@@ -64,7 +64,7 @@ export function InterviewStageList() {
         </h3>
         {loading ? null : (
           <span
-            className="inline-grid h-6 min-w-6 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft)] px-2 text-[length:var(--fs-2xs)] font-bold tabular-nums text-[var(--jh-ink)]"
+            className="inline-grid h-6 min-w-6 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft)] px-2 text-[12px] font-bold tabular-nums text-[var(--jh-ink)]"
             aria-label={`${count} interviewing`}
           >
             {count}

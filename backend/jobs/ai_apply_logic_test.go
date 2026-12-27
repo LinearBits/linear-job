@@ -138,6 +138,9 @@ func TestFailedRunCopyWordsEveryRunnerCode(t *testing.T) {
 			t.Fatalf("failedRunCopy(%q) = %q; want plain words", code, got)
 		}
 	}
+	if got := needsUserCopy("external-apply"); got == "external-apply" || !strings.Contains(got, "another site") {
+		t.Fatalf("needsUserCopy(external-apply) = %q; want plain words", got)
+	}
 	if got := failedRunCopy("application removed"); got != "application removed" {
 		t.Fatalf("server-written reasons pass through, got %q", got)
 	}
@@ -343,6 +346,15 @@ func TestExtractVerification(t *testing.T) {
 		{"code before words", inboundApplyMail{Subject: "Sign in", BodyText: "482913 is your one-time code"}, "482913", ""},
 		{"html only", inboundApplyMail{Subject: "Confirm your account", BodyHTML: `<p>Click <a href="https://acme.icims.com/jobs/verify?token=abc&amp;x=1">verify</a></p><a href="https://acme.icims.com/unsubscribe">u</a>`}, "", "https://acme.icims.com/jobs/verify?token=abc&x=1"},
 		{"alnum code", inboundApplyMail{Subject: "Security code", BodyText: "Your passcode: K7Q2XZ"}, "K7Q2XZ", ""},
+		{"mixed-case code after an earlier code word", inboundApplyMail{Subject: "Security code for your application", BodyText: "Paste this into the security code field on your application: aB3dE5fG. After you enter the code, resubmit your application."}, "aB3dE5fG", ""},
+		{"letters-only code", inboundApplyMail{Subject: "Security code", BodyText: "Your security code is:\n\nqWeRtYuI\n\nFollow us on LinkedIn"}, "qWeRtYuI", ""},
+		{"code on its own line", inboundApplyMail{Subject: "Your code", BodyText: "Enter this code to finish\n\nK7q2Xz\n"}, "K7q2Xz", ""},
+		{"code in the sentence", inboundApplyMail{Subject: "Verify", BodyText: "Your code is K7Q2XZ"}, "K7Q2XZ", ""},
+		{"number before a labeled id", inboundApplyMail{Subject: "Verify your email", BodyText: "Your verification code is 482913. Request ID: 7F3A9C2B"}, "482913", ""},
+		{"number before a labeled word", inboundApplyMail{Subject: "Verify your email", BodyText: "Your code is 482913 Follow us: LinkedIn"}, "482913", ""},
+		{"letters before a labeled id", inboundApplyMail{Subject: "Verify", BodyText: "Your code is K7Q2XZ. Request ID: 7F3A9C2B"}, "K7Q2XZ", ""},
+		{"job number inside the label", inboundApplyMail{Subject: "Verify", BodyText: "Security code for job 12345: aB3dE5fG"}, "aB3dE5fG", ""},
+		{"mixed-case words are no code", inboundApplyMail{Subject: "Verify your email", BodyText: "Use the code we sent. LinkedIn GitHub"}, "", ""},
 		{"not verification", inboundApplyMail{Subject: "Thanks for applying to Acme", BodyText: "Reference 123456. We will be in touch."}, "", ""},
 	}
 	for _, c := range cases {
@@ -539,6 +551,21 @@ func TestPickOption(t *testing.T) {
 			t.Fatalf("pickOption(%q) = %q want %q", in, got, want)
 		}
 	}
+	languages := []string{"C", "C++", "C#", "Go"}
+	for _, in := range languages {
+		if got := pickOption(in, languages); got != in {
+			t.Errorf("pickOption(%q) = %q", in, got)
+		}
+	}
+	if got := pickOption("c#", []string{"C", "C++"}); got != "" {
+		t.Errorf("C# picked %q", got)
+	}
+	if got := pickOption("5", []string{"<5", "5+"}); got != "" {
+		t.Errorf("a tie picked %q", got)
+	}
+	if got := pickOption("日本", []string{"中国", "日本"}); got != "日本" {
+		t.Errorf("日本 picked %q", got)
+	}
 	if pickOption("free text", nil) != "free text" {
 		t.Fatal("no options returns the answer")
 	}
@@ -558,4 +585,17 @@ func exactAnswerFromLibrary(q aiQuestion, answers []Answer) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func TestOnlyWholeWordsMakeAQuestionDemographic(t *testing.T) {
+	for _, label := range []string{"How do you embrace change?", "Describe how you trace a slow request", "Describe a relatively hard problem you solved"} {
+		if !canDraftAIApplyQuestion(aiQuestion{Label: label, Type: "textarea"}) {
+			t.Errorf("%q is not drafted", label)
+		}
+	}
+	for _, label := range []string{"Race", "Racial or ethnic background", "Do you have a relative at Acme?", "Do any of your relatives work here?", "Sex"} {
+		if canDraftAIApplyQuestion(aiQuestion{Label: label, Type: "textarea"}) {
+			t.Errorf("%q would be written by the AI", label)
+		}
+	}
 }

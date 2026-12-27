@@ -58,13 +58,16 @@ import {
 } from './jobsHomeModel';
 import { useJobsHomeData } from './useJobsHomeData';
 
-/** Whole rows at every width: up to four across, and an odd last card fills a two-column row. */
+/**
+ * Whole rows at every width: up to four across, and an odd last card fills a two-column row.
+ * They follow Home's own width, since the right dock opens as the window gets wide enough for it.
+ */
 const CARD_COLUMNS = [
   '',
   '',
-  'lg:grid-cols-2',
-  'lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>*:last-child]:col-span-2',
-  'lg:grid-cols-2 2xl:grid-cols-4',
+  '@min-[40rem]/jobs-home:grid-cols-2',
+  '@min-[40rem]/jobs-home:grid-cols-2 @min-[62rem]/jobs-home:grid-cols-3 @min-[40rem]/jobs-home:@max-[62rem]/jobs-home:[&>*:last-child]:col-span-2',
+  '@min-[40rem]/jobs-home:grid-cols-2 @min-[80rem]/jobs-home:grid-cols-4',
 ] as const;
 
 const WeeklyCareerReportDialog = lazy(() =>
@@ -367,10 +370,12 @@ function JobsHomeContent() {
 
       <PrivateReminderLink />
       <div className="jobs-home-lead" {...tourAnchor(TOUR_ANCHORS.jobsCards)}>
-        <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
+        <div className="jobs-home-lead__next">
+          <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
+          <HomeBattlePlanCard signedIn={signedIn} version={version} />
+        </div>
         <HomePipeline tile={pipeline} activity={activity} now={now} onRetry={retry} />
       </div>
-      <HomeBattlePlanCard signedIn={signedIn} version={version} />
 
       {layout.visible.length > 0 ? (
         <div

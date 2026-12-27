@@ -1,8 +1,10 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +15,11 @@ import (
 )
 
 // --- #13 Interview Prep Notes & Debriefs ---
+
+const (
+	maxPrepTextLen         = 8000
+	maxPrepInterviewersLen = 1000
+)
 
 var prepRoundTypes = map[string]bool{
 	"recruiter": true, "technical": true, "system_design": true, "behavioral": true, "hiring_manager": true, "onsite": true, "final": true, "other": true,
@@ -118,8 +125,12 @@ func (h *Handler) handleCreateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErr(w, http.StatusBadRequest, "roundName must be 1-120 characters")
 		return
 	}
-	if utf8.RuneCountInString(body.Notes) > 8000 || utf8.RuneCountInString(body.QuestionsAsked) > 8000 {
+	if utf8.RuneCountInString(body.Notes) > maxPrepTextLen || utf8.RuneCountInString(body.QuestionsAsked) > maxPrepTextLen {
 		httputil.WriteErr(w, http.StatusBadRequest, "notes or questionsAsked too long")
+		return
+	}
+	if tooLong(strings.TrimSpace(body.Interviewers), maxPrepInterviewersLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("Keep the interviewers to %d characters.", maxPrepInterviewersLen))
 		return
 	}
 	roundType := strings.TrimSpace(strings.ToLower(body.RoundType))
@@ -150,6 +161,15 @@ func (h *Handler) handleCreateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		}
 		schedPtr = &t
 	}
+	var thankYouPtr *time.Time
+	if strings.TrimSpace(body.ThankYouSentAt) != "" {
+		t, err := parseFlexibleTime(body.ThankYouSentAt)
+		if err != nil {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid thankYouSentAt timestamp")
+			return
+		}
+		thankYouPtr = &t
+	}
 	note, err := store.CreateInterviewPrepNote(
 		r.Context(), p.ID, appID, roundName, roundType,
 		strings.TrimSpace(body.Interviewers),
@@ -161,13 +181,11 @@ func (h *Handler) handleCreateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
 		return
 	}
-	var thankYouPtr *time.Time
-	if strings.TrimSpace(body.ThankYouSentAt) != "" {
-		if t, terr := parseFlexibleTime(body.ThankYouSentAt); terr == nil {
-			thankYouPtr = &t
-		}
-	}
 	if err := h.applyInterviewPrepExtras(r.Context(), p.ID, &note, body.PrepChecklist, thankYouPtr, false, body.RecommendedProblemIDs); err != nil {
+		// Without the round, trying again does not leave a second copy.
+		if _, delErr := store.DeleteInterviewPrepNote(context.WithoutCancel(r.Context()), note.ID, p.ID); delErr != nil {
+			slog.Warn("jobs: could not remove an interview round saved without its checklist", "noteId", note.ID, "error", delErr)
+		}
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save interview checklist")
 		return
 	}
@@ -192,7 +210,7 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 	var body struct {
 		RoundName             *string              `json:"roundName"`
 		RoundType             *string              `json:"roundType"`
-		ScheduledAt           *string              `json:"scheduledAt"`
+		ScheduledAt           json.RawMessage      `json:"scheduledAt"`
 		Interviewers          *string              `json:"interviewers"`
 		QuestionsAsked        *string              `json:"questionsAsked"`
 		Notes                 *string              `json:"notes"`
@@ -215,9 +233,13 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		}
 		body.RoundName = &roundName
 	}
-	if (body.Notes != nil && utf8.RuneCountInString(*body.Notes) > 8000) ||
-		(body.QuestionsAsked != nil && utf8.RuneCountInString(*body.QuestionsAsked) > 8000) {
+	if (body.Notes != nil && utf8.RuneCountInString(*body.Notes) > maxPrepTextLen) ||
+		(body.QuestionsAsked != nil && utf8.RuneCountInString(*body.QuestionsAsked) > maxPrepTextLen) {
 		httputil.WriteErr(w, http.StatusBadRequest, "notes or questionsAsked too long")
+		return
+	}
+	if body.Interviewers != nil && tooLong(strings.TrimSpace(*body.Interviewers), maxPrepInterviewersLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("Keep the interviewers to %d characters.", maxPrepInterviewersLen))
 		return
 	}
 	if body.RoundType != nil {
@@ -240,26 +262,9 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErr(w, http.StatusBadRequest, "rating must be 1-5")
 		return
 	}
-	var schedPtr *time.Time
-	if body.ScheduledAt != nil && strings.TrimSpace(*body.ScheduledAt) != "" {
-		t, err := parseFlexibleTime(*body.ScheduledAt)
-		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid scheduledAt timestamp")
-			return
-		}
-		schedPtr = &t
-	}
-	updated, err := store.UpdateInterviewPrepNote(
-		r.Context(), id, p.ID,
-		body.RoundName, body.RoundType, body.Interviewers, body.QuestionsAsked, body.Notes, body.Outcome,
-		schedPtr, body.Rating,
-	)
+	setScheduled, schedPtr, err := parseClearableTime(body.ScheduledAt)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
-		return
-	}
-	if updated == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "prep note not found")
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid scheduledAt timestamp")
 		return
 	}
 	var thankYouPtr *time.Time
@@ -270,6 +275,19 @@ func (h *Handler) handleUpdateInterviewPrep(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		thankYouPtr = &t
+	}
+	updated, err := store.UpdateInterviewPrepNote(
+		r.Context(), id, p.ID,
+		body.RoundName, body.RoundType, body.Interviewers, body.QuestionsAsked, body.Notes, body.Outcome,
+		setScheduled, schedPtr, body.Rating,
+	)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		return
+	}
+	if updated == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "prep note not found")
+		return
 	}
 	if body.PrepChecklist != nil || thankYouPtr != nil || body.ClearThankYou || body.RecommendedProblemIDs != nil {
 		checklistVal := []PrepChecklistItem(nil)

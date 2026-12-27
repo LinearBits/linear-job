@@ -284,6 +284,15 @@ describe('quickPairCompanion while a pairing waits for the member', () => {
     expect(pairBrowser).not.toHaveBeenCalled();
     expect(createExtensionDevice).not.toHaveBeenCalled();
     expect(createPairingCode).not.toHaveBeenCalled();
+
+    // "Start again" replaces the one that waits.
+    createExtensionDevice.mockResolvedValue({
+      token: 'ljx_again',
+      device: { id: 'device-10', name: 'This Chrome' },
+    });
+    pairBrowser.mockResolvedValue({ paired: false, pendingConfirmation: true });
+    await quickPairCompanion({ pairBrowser, restart: true });
+    expect(pairBrowser).toHaveBeenCalledOnce();
     pending.mockRestore();
   });
 });

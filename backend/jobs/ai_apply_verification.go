@@ -195,8 +195,24 @@ func sameATSMailDomains(a, b string) bool {
 	return false
 }
 
-// extractVerificationForRun correlates a verification email against run's
-// ApplyURL / SiteKey / ATSProvider so unrelated or attacker-sent emails cannot
+// runVerificationSites is the site the run was queued for and every known ATS
+// its current attempt reached from there: a careers page often hands the form
+// to one. An unknown host a page led to is never trusted.
+func runVerificationSites(run *AIApplyRun) []verificationSite {
+	sites := []verificationSite{{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider}}
+	for _, step := range slices.Backward(run.Steps) {
+		if step.Step == "retry" {
+			break
+		}
+		if provider := detectApplyATS(step.URL, ""); provider != "generic" {
+			sites = append(sites, verificationSite{applyURL: step.URL, siteKey: aiApplySiteKey(step.URL, provider), atsProvider: provider})
+		}
+	}
+	return sites
+}
+
+// extractVerificationForRun correlates a verification email against
+// runVerificationSites so unrelated or attacker-sent emails cannot
 // hijack verification codes or links for an active AI Apply run. Only mail
 // whose sender the receiving server authenticated counts: a From on an
 // allowed domain is otherwise anyone's to write.
@@ -204,7 +220,7 @@ func extractVerificationForRun(m inboundApplyMail, run *AIApplyRun) (code, link 
 	if run == nil || !m.SenderVerified {
 		return "", ""
 	}
-	allowed := verificationDomains(verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})
+	allowed := verificationDomains(runVerificationSites(run)...)
 	if _, ok := verifiedVerificationSender(m.From, allowed); !ok {
 		return "", ""
 	}

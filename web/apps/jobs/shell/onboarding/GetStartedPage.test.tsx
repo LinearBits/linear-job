@@ -160,6 +160,34 @@ describe('Get started', () => {
     expect(screen.getByRole('button', { name: 'Enable AI Apply' })).toBeTruthy();
   });
 
+  it('says how many titles fit instead of dropping the extra ones', async () => {
+    mocks.getSetupStatus.mockResolvedValue(BASE);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Job titles, separated by commas'), {
+      target: { value: Array.from({ length: 11 }, (_, i) => `Role ${i}`).join(', ') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
+    expect(await screen.findByText('Add up to 10 job titles. You have 11.')).toBeTruthy();
+    expect(mocks.saveApplyPreferences).not.toHaveBeenCalled();
+  });
+
+  it('saves a new place for someone with more titles than the form takes', async () => {
+    const titles = Array.from({ length: 12 }, (_, i) => `Role ${i}`);
+    mocks.getSetupStatus.mockResolvedValue(BASE);
+    mocks.getApplyPreferences.mockResolvedValue({ ...PREFS, titles });
+    renderPage();
+    await screen.findByDisplayValue(titles.join(', '));
+    fireEvent.change(screen.getByLabelText('Where (optional)'), {
+      target: { value: 'Austin, TX' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
+    await waitFor(() =>
+      expect(mocks.saveApplyPreferences).toHaveBeenCalledWith(
+        expect.objectContaining({ titles, locations: ['Austin, TX'] }),
+      ),
+    );
+  });
+
   it('keeps new titles and all location details when saved preferences arrive late', async () => {
     const locationPrefs = [
       { name: 'Chicago', modes: ['hybrid'], lat: 41.878, lng: -87.63 },
@@ -473,7 +501,7 @@ describe('Get started', () => {
       'Reconnect Job Companion',
     ],
     [{ needsReconnect: true }, /needs to reconnect/, 'Reconnect Job Companion'],
-    [{ pairingPending: true }, /Confirm in the Job Companion window/, null],
+    [{ pairingPending: true }, /Confirm in the Job Companion window/, 'Start again'],
   ])(
     'does not count a Companion with a connection problem as connected (%o)',
     async (problem, text, action) => {
@@ -489,13 +517,9 @@ describe('Get started', () => {
       expect(await screen.findByText('5 of 6 done')).toBeTruthy();
       expect(screen.getByRole('status').textContent).toMatch(text);
       expect(screen.queryByText(/Connected in this browser/)).toBeNull();
-      if (action) {
-        expect(screen.getByRole('link', { name: action }).getAttribute('href')).toBe(
-          '/jobs/apply/ai?view=setup#extension',
-        );
-      } else {
-        expect(screen.queryByRole('link', { name: /Job Companion$/ })).toBeNull();
-      }
+      expect(screen.getByRole('link', { name: action }).getAttribute('href')).toBe(
+        '/jobs/apply/ai?view=setup#extension',
+      );
       expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
     },
   );

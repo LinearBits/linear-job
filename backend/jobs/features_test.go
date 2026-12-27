@@ -165,7 +165,7 @@ func (f *fakeFeatureStore) CreateInterviewPrepNote(_ context.Context, _, appID, 
 	f.prepNotes = append(f.prepNotes, n)
 	return n, nil
 }
-func (f *fakeFeatureStore) UpdateInterviewPrepNote(_ context.Context, id, _ string, roundName, _, _, _, _, outcome *string, _ *time.Time, rating *int) (*InterviewPrepNoteDTO, error) {
+func (f *fakeFeatureStore) UpdateInterviewPrepNote(_ context.Context, id, _ string, roundName, _, _, _, _, outcome *string, _ bool, _ *time.Time, rating *int) (*InterviewPrepNoteDTO, error) {
 	n := InterviewPrepNoteDTO{ID: id, RoundName: "Updated", Rating: rating}
 	if roundName != nil {
 		n.RoundName = *roundName
@@ -278,6 +278,9 @@ func TestFeaturesPipelineTimelineRemindersAndExport(t *testing.T) {
 		t.Fatalf("export csv: %d %s", csvRec.Code, csvRec.Body.String())
 	}
 	csvBody := csvRec.Body.String()
+	if !strings.HasPrefix(csvBody, csvUTF8Mark+"ID,") {
+		t.Fatalf("CSV export has no UTF-8 mark: %.20q", csvBody)
+	}
 	if !strings.Contains(csvBody, "'=CMD") || !strings.Contains(csvBody, "'+SUM") || !strings.Contains(csvBody, "'@evil") {
 		t.Fatalf("CSV formula injection prefixes missing: %s", csvBody)
 	}

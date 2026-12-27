@@ -1,9 +1,11 @@
 package employer
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"io"
 	"net"
 	"net/http"
@@ -240,38 +242,52 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
-		return false
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if err := decodeStrict(w, r, target); err != nil {
+		writeDecodeErr(w, err)
 		return false
 	}
 	return true
+}
+
+// decodeStrict reads one JSON object with no unknown fields. The NUL and lone
+// surrogate escapes PostgreSQL refuses are dropped, so pasted text cannot fail
+// the insert. An empty body is io.EOF.
+func decodeStrict(w http.ResponseWriter, r *http.Request, target any) error {
+	body := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxRequestBytes))
+	var raw json.RawMessage
+	if err := body.Decode(&raw); err != nil {
+		return err
+	}
+	var trailing any
+	if err := body.Decode(&trailing); !errors.Is(err, io.EOF) {
+		if err == nil {
+			err = errors.New("more than one JSON value")
+		}
+		return err
+	}
+	storable, err := pgtext.JSONB(raw)
+	if err != nil {
+		return err
+	}
+	decoder := json.NewDecoder(bytes.NewReader(storable))
+	decoder.DisallowUnknownFields()
+	return decoder.Decode(target)
+}
+
+func writeDecodeErr(w http.ResponseWriter, err error) {
+	if errors.As(err, new(*http.MaxBytesError)) {
+		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return
+	}
+	httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 }
 
 func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	if r.Body == nil || r.ContentLength == 0 {
 		return true
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		if errors.Is(err, io.EOF) {
-			return true
-		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
-		return false
-	}
-	var trailing any
-	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if err := decodeStrict(w, r, target); err != nil && !errors.Is(err, io.EOF) {
+		writeDecodeErr(w, err)
 		return false
 	}
 	return true

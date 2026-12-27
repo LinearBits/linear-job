@@ -59,18 +59,23 @@ type interviewPrepExtrasStore interface {
 	UpdateInterviewPrepExtras(ctx context.Context, noteID, profileID string, setChecklist bool, checklist []PrepChecklistItem, thankYouSentAt *time.Time, clearThankYou bool, setRecommended bool, recommended []string) (interviewPrepExtrasRow, error)
 }
 
+const (
+	maxPrepChecklistItems = 30
+	maxPrepProblemIDs     = 12
+)
+
 func sanitizeChecklist(items []PrepChecklistItem) []PrepChecklistItem {
-	out := make([]PrepChecklistItem, 0, min(len(items), 30))
+	out := make([]PrepChecklistItem, 0, min(len(items), maxPrepChecklistItems))
 	seen := map[string]bool{}
 	for i, item := range items {
-		label := strings.TrimSpace(item.Label)
+		if len(out) == maxPrepChecklistItems {
+			break
+		}
+		label := clampLen(strings.TrimSpace(item.Label), 200)
 		if label == "" {
 			continue
 		}
-		if utf8.RuneCountInString(label) > 200 {
-			label = string([]rune(label)[:200])
-		}
-		id := strings.TrimSpace(item.ID)
+		id := clampLen(strings.TrimSpace(item.ID), 120)
 		if id == "" {
 			id = fmt.Sprintf("item-%d", i+1)
 		}
@@ -78,19 +83,18 @@ func sanitizeChecklist(items []PrepChecklistItem) []PrepChecklistItem {
 			id = fmt.Sprintf("%s-%d", id, i+1)
 		}
 		seen[id] = true
-		out = append(out, PrepChecklistItem{
-			ID:    id,
-			Label: label,
-			Done:  item.Done,
-		})
+		out = append(out, PrepChecklistItem{ID: id, Label: label, Done: item.Done})
 	}
 	return out
 }
 
 func sanitizeProblemIDs(ids []string) []string {
-	out := make([]string, 0, min(len(ids), 12))
+	out := make([]string, 0, min(len(ids), maxPrepProblemIDs))
 	seen := map[string]bool{}
 	for _, id := range ids {
+		if len(out) == maxPrepProblemIDs {
+			break
+		}
 		clean := strings.TrimSpace(id)
 		if clean == "" || utf8.RuneCountInString(clean) > 120 || seen[clean] {
 			continue
@@ -267,7 +271,9 @@ func buildInterviewLoops(apps []Application, notes []InterviewPrepNoteDTO, event
 	}
 	eventsByApp := map[string][]InterviewEvent{}
 	for _, ev := range events {
-		if ev.ApplicationID != "" {
+		// A dismissed request is not an interview: alone it must not turn a
+		// saved or closed application into a loop.
+		if ev.ApplicationID != "" && ev.Status != "dismissed" {
 			eventsByApp[ev.ApplicationID] = append(eventsByApp[ev.ApplicationID], ev)
 		}
 	}
@@ -304,9 +310,6 @@ func buildInterviewLoops(apps []Application, notes []InterviewPrepNoteDTO, event
 			}
 		}
 		for _, ev := range appEvents {
-			if ev.Status == "dismissed" {
-				continue
-			}
 			if ev.StartsAt != nil && !ev.StartsAt.Before(now) {
 				if nextAt == nil || ev.StartsAt.Before(*nextAt) {
 					t := *ev.StartsAt
@@ -316,13 +319,13 @@ func buildInterviewLoops(apps []Application, notes []InterviewPrepNoteDTO, event
 		}
 		company := firstNonBlank(app.JobCompany, "Target Company")
 		role := firstNonBlank(app.JobTitle, "Engineering Role")
-		summary := fmt.Sprintf("%d round(s) logged", len(appNotes))
+		summary := fmt.Sprintf("%d round%s logged", len(appNotes), pluralSuffix(len(appNotes)))
 		if len(appNotes) == 0 {
 			summary = "No rounds logged yet — add your first round checklist"
 		} else if tyPending > 0 {
-			summary = fmt.Sprintf("%d round(s) · %d thank-you note(s) pending", len(appNotes), tyPending)
+			summary = fmt.Sprintf("%d round%s · %d thank-you note%s pending", len(appNotes), pluralSuffix(len(appNotes)), tyPending, pluralSuffix(tyPending))
 		} else if totalCount > 0 {
-			summary = fmt.Sprintf("%d/%d checklist items ready across %d round(s)", doneCount, totalCount, len(appNotes))
+			summary = fmt.Sprintf("%d/%d checklist items ready across %d round%s", doneCount, totalCount, len(appNotes), pluralSuffix(len(appNotes)))
 		}
 		out = append(out, InterviewLoopAppDTO{
 			ApplicationID:        app.ID,
@@ -582,7 +585,7 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 			return
 		}
 		if err := h.applyInterviewPrepExtras(ctx, p.ID, &note, checklist, nil, false, recIDs); err != nil {
-			if _, delErr := store.DeleteInterviewPrepNote(ctx, note.ID, p.ID); delErr != nil {
+			if _, delErr := store.DeleteInterviewPrepNote(context.WithoutCancel(ctx), note.ID, p.ID); delErr != nil {
 				slog.Warn("jobs: failed to roll back orphaned session debrief", "noteId", note.ID, "error", delErr)
 			}
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save interview checklist")

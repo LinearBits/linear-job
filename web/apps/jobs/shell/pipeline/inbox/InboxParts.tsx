@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArchiveIcon,
   ChevronDownIcon,
@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
+import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { MAIL_LABEL_TEXT, type MailCounts } from './mailActionsApi';
 import { MailPopover } from './MailPopover';
 import { ACTION_MAIL_LABELS, MAIL_LABEL_HUE, mailLabelText } from './mailUi';
@@ -145,7 +146,7 @@ export function InboxTagFilter({
     >
       <div role="group" aria-label="Tags" className="grid gap-px">
         {withMail.length === 0 ? (
-          <p className="px-2 py-1 text-[11.5px] leading-snug text-ink3">
+          <p className="px-2 py-1 text-[12px] leading-snug text-ink3">
             Mail is tagged as it arrives: interviews, offers, assessments, and more.
           </p>
         ) : (
@@ -195,10 +196,12 @@ export function InboxFolderNav({
   onFolder: (folder: InboxFolderParam) => void;
   onLabel: (label: string) => void;
 }) {
+  const stripRef = useRef<HTMLElement>(null);
+  useScrollRow(stripRef, { selector: '[aria-current]', key: `${folder}:${label}` });
   if (variant === 'strip') {
     return (
       <div className="mx-folder-bar">
-        <nav aria-label="Mail folders" className="mx-folder-strip">
+        <nav ref={stripRef} aria-label="Mail folders" className="mx-folder-strip">
           {INBOX_FOLDERS.map((def) => {
             const { n, hot } = folderCount(def.id, counts, totalUnread);
             const Icon = def.icon;

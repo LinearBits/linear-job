@@ -125,7 +125,7 @@ func (h *Handler) handleListCandidateMessageThreads(w http.ResponseWriter, r *ht
 		return
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	if len(query) > 200 {
+	if utf8.RuneCountInString(query) > 200 {
 		httputil.WriteErr(w, http.StatusBadRequest, "search query is too long")
 		return
 	}

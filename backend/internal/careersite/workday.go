@@ -51,6 +51,7 @@ func readWorkday(ctx context.Context, f fetcher, token string) (Board, error) {
 
 	var found []listing
 	var first workdayPage
+	skipped, cutShort := 0, false
 	oldest, ordered := time.Duration(0), true
 	for page := range workdayPages {
 		query, err := json.Marshal(map[string]any{
@@ -65,6 +66,7 @@ func readWorkday(ctx context.Context, f fetcher, token string) (Board, error) {
 		})
 		if err != nil {
 			if page > 0 {
+				cutShort = true
 				break
 			}
 			return Board{}, err
@@ -74,6 +76,7 @@ func readWorkday(ctx context.Context, f fetcher, token string) (Board, error) {
 		}
 		for _, p := range answer.Postings {
 			if p.Path == "" {
+				skipped++
 				continue
 			}
 			age, dated := workdayAge(p.PostedOn)
@@ -93,7 +96,11 @@ func readWorkday(ctx context.Context, f fetcher, token string) (Board, error) {
 		}
 	}
 
-	board := summarize(found, f.now)
+	board, err := readBoard(found, skipped, f.now)
+	if err != nil {
+		return Board{}, err
+	}
+	board.Partial = board.Partial || cutShort
 	complete := len(found) >= first.Total
 	board.Total = max(first.Total, board.Total)
 	// The board lists newest first. A partial read counts the week's new roles

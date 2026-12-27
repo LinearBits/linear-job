@@ -9,6 +9,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -82,6 +83,7 @@ export function CoverLetterSheet({
 }) {
   const editWarningId = useId();
   const editBodyRef = useRef<HTMLTextAreaElement>(null);
+  const { push: toast } = useToast();
 
   return (
     <SideSheet
@@ -162,7 +164,11 @@ export function CoverLetterSheet({
                     label="Download .txt"
                     hint="Plain text for any application form"
                     close={close}
-                    onClick={() => downloadLetterTxt(letterTitle(openLetter), openLetter.body)}
+                    onClick={() =>
+                      downloadLetterTxt(letterTitle(openLetter), openLetter.body, () =>
+                        toast('Could not download the letter. Try again.', 'bad'),
+                      )
+                    }
                   />
                   <MenuItem
                     icon={Trash2Icon}

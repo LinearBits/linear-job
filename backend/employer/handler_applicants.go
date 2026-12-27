@@ -247,7 +247,7 @@ func validInterviewFields(interview EmployerInterview) bool {
 	if interview.Status != "scheduled" && interview.Status != "cancelled" && interview.Status != "completed" {
 		return false
 	}
-	if _, err := time.LoadLocation(interview.Timezone); err != nil {
+	if !validTimezone(interview.Timezone) {
 		return false
 	}
 	if len(interview.MeetingURL) > 2048 ||
@@ -273,7 +273,7 @@ func interviewProblem(interview EmployerInterview, now time.Time) string {
 	case interview.Status != "scheduled":
 		return "A new interview starts as scheduled."
 	}
-	if _, err := time.LoadLocation(interview.Timezone); err != nil {
+	if !validTimezone(interview.Timezone) {
 		return "Choose a valid time zone."
 	}
 	if len(interview.MeetingURL) > 2048 ||
@@ -289,13 +289,43 @@ func interviewProblem(interview EmployerInterview, now time.Time) string {
 	return ""
 }
 
+// interviewError is ErrInvalidInterview with the reason the scheduler shows.
+type interviewError struct{ problem string }
+
+func (e interviewError) Error() string { return e.problem }
+func (e interviewError) Unwrap() error { return ErrInvalidInterview }
+
+func newInterviewError(interview EmployerInterview, now time.Time) error {
+	switch interview.Status {
+	case "scheduled":
+	case "cancelled", "completed":
+		interview.Status = "scheduled"
+	default:
+		return ErrInvalidInterview
+	}
+	if problem := interviewProblem(interview, now); problem != "" {
+		return interviewError{problem}
+	}
+	return ErrInvalidInterview
+}
+
+// validTimezone accepts an IANA name. Go also loads "" and "Local", which mean
+// the server's own zone and which a browser refuses to format with.
+func validTimezone(name string) bool {
+	if name == "" || name == "Local" {
+		return false
+	}
+	_, err := time.LoadLocation(name)
+	return err == nil
+}
+
 func validateInterviewUpdate(
 	current, updated EmployerInterview,
 	patch interviewBody,
 	now time.Time,
 ) error {
 	if !validInterviewFields(updated) {
-		return ErrInvalidInterview
+		return newInterviewError(updated, updated.StartsAt)
 	}
 	currentTerminal := current.Status == "cancelled" || current.Status == "completed"
 	if currentTerminal {
@@ -309,7 +339,7 @@ func validateInterviewUpdate(
 	if updated.Status == "scheduled" &&
 		(patch.StartsAt != nil || patch.EndsAt != nil) &&
 		updated.StartsAt.Before(now.Add(-5*time.Minute)) {
-		return ErrInvalidInterview
+		return newInterviewError(updated, now)
 	}
 	return nil
 }

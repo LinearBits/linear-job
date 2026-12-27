@@ -16,14 +16,13 @@ import {
   getAIApplyActivity,
   getAIApplyOverview,
   getEmailApplyReviews,
-  needsUserReason,
   resolveEmailApplyReview,
   type AIApplyActivity,
   type AIApplyOverview,
   type AIApplyRun,
   type EmailApplyReview,
 } from './aiApplyApi';
-import { STATUS_COPY } from './aiApplyHelpers';
+import { STATUS_COPY, errorText, stopReason } from './aiApplyHelpers';
 import { AI_APPLY_EMAIL_REVIEW_LIVE_LIMIT, AIApplyEmailReviews } from './AIApplyEmailReviews';
 import { AccountsCard } from './AIApplySetupPanel';
 import { SettingsSection } from './AIApplySettingsUI';
@@ -257,20 +256,24 @@ export function AIApplyGatedWorkspace({
         setFallbackActivity((value) =>
           value ? { ...value, runs: value.runs.map(replace) } : value,
         );
+        if (action === 'cancel' && settled?.reason === 'email-review') void loadEmailReviews(true);
         notifyCreditsChanged();
         setActionError('');
-      } catch {
+      } catch (err) {
         setActionError(
-          action === 'cancel'
-            ? 'Could not cancel that run. Try again.'
-            : 'Could not mark that run as applied. Try again.',
+          errorText(
+            err,
+            action === 'cancel'
+              ? 'Could not cancel that run. Try again.'
+              : 'Could not mark that run as applied. Try again.',
+          ),
         );
       } finally {
         actionPending.current = false;
         setBusy(null);
       }
     },
-    [],
+    [loadEmailReviews],
   );
 
   const savedRuns = fallbackActivity?.runs ?? savedOverview?.runs ?? [];
@@ -339,7 +342,7 @@ export function AIApplyGatedWorkspace({
                         <p className="text-[12px] text-ink3">
                           {STATUS_COPY[run.status]?.label ?? run.status}
                           {run.reason
-                            ? ` · ${run.status === 'canceled' ? canceledReason(run.reason) : needsUserReason(run.reason)}`
+                            ? ` · ${run.status === 'canceled' ? canceledReason(run.reason) : stopReason(run)}`
                             : ''}
                         </p>
                       </div>

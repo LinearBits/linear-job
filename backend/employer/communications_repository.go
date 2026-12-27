@@ -109,7 +109,7 @@ func (r *Repository) enrichMessageThreads(ctx context.Context, threads []Message
 
 func normalizeMessageThreadSearch(raw string) (string, error) {
 	query := strings.TrimSpace(raw)
-	if len(query) > 200 {
+	if utf8.RuneCountInString(query) > 200 {
 		return "", ErrInvalidMessage
 	}
 	return query, nil

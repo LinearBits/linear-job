@@ -235,7 +235,7 @@ export function OrganizationOnboarding({
                 <span
                   aria-hidden
                   className={cn(
-                    'relative grid size-6 shrink-0 place-items-center rounded-full border text-[length:var(--fs-2xs)] font-semibold tabular-nums',
+                    'relative grid size-6 shrink-0 place-items-center rounded-full border text-[12px] font-semibold tabular-nums',
                     current
                       ? 'border-transparent bg-accent text-accent-contrast'
                       : 'border-edge bg-panel text-ink3',

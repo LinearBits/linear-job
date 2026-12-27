@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2Icon, ExternalLinkIcon, PanelRightOpenIcon, PlugIcon } from 'lucide-react';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { companionCan } from '@jobs/shell/hub/shared/companionCapabilities';
+import { companionReady } from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOB_BOARDS } from './jobBoards';
 
@@ -10,7 +11,7 @@ import { JOB_BOARDS } from './jobBoards';
 export function BoardLinks({ role, place }: { role: string; place: string }) {
   const { state: companion, openSidePanel } = useCompanionBridge();
   const [problem, setProblem] = useState('');
-  const linked = companion.installed && companion.connected;
+  const linked = companion.installed && companionReady(companion);
   const openMySites = async () => {
     setProblem('');
     try {

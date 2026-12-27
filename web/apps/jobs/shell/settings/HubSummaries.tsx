@@ -9,7 +9,14 @@ import {
   type ApplyInboxHealth,
   type ApplyPreferences,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
+import {
+  useCompanionBridge,
+  type CompanionBridgeState,
+} from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   countedSetupSteps,
   getSetupStatus,
@@ -126,6 +133,13 @@ export function useHubLiveSnapshot(): HubLiveSnapshot {
   };
 }
 
+function companionSummary(state: CompanionBridgeState): string {
+  if (companionReady(state)) return 'Companion linked';
+  const issue = companionConnectionIssue(state);
+  if (!issue) return 'Companion off';
+  return issue.kind === 'pending' ? 'Companion needs your OK' : 'Companion needs reconnecting';
+}
+
 /** Four-tile overview strip at the top of `/jobs/settings`. */
 export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
   const { signedIn, flags } = useJobsSettingsEnvironment();
@@ -145,7 +159,7 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
     <div
       data-settings-kpis="true"
       aria-label="Settings summary"
-      className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
+      className="grid grid-cols-2 gap-2 sm:gap-2.5 lg:grid-cols-4"
     >
       {signedIn ? (
         snapshot.setupLoading ? (
@@ -192,16 +206,12 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
               ? 'Connect keys and assistants'
               : [
                   activeProvider ? `Active: ${activeProvider}` : 'Add your LLM key',
-                  flags.companion
-                    ? companion.connected
-                      ? 'Companion linked'
-                      : 'Companion off'
-                    : null,
+                  flags.companion ? companionSummary(companion) : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')
           }
-          tone={signedIn && (connectedKeys > 0 || companion.connected) ? 'good' : 'neutral'}
+          tone={signedIn && (connectedKeys > 0 || companionReady(companion)) ? 'good' : 'neutral'}
           to={S(P.connections)}
         />
       )}
@@ -353,7 +363,7 @@ export function ConnectionsCardSummary({ snapshot }: { readonly snapshot: HubLiv
   const keys = aiStatus?.ai?.providers?.filter((p) => p.configured).length ?? 0;
   const parts = [
     keys > 0 ? `${keys} AI ${keys === 1 ? 'key' : 'keys'}` : 'No LLM connected',
-    flags.companion ? (companion.connected ? 'Companion linked' : 'Companion off') : null,
+    flags.companion ? companionSummary(companion) : null,
     flags.connectors && snapshot.apps
       ? `${snapshot.apps.length} ${snapshot.apps.length === 1 ? 'assistant' : 'assistants'}`
       : null,

@@ -2,6 +2,8 @@ import { Link } from 'react-router-dom';
 import { RefreshCwIcon } from 'lucide-react';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
+import { CompanionReloadHint } from '@jobs/shell/hub/shared/CompanionReloadHint';
+import { useCompanionBrowser } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { CompanionStepMode } from './onboardingApi';
 
@@ -20,6 +22,7 @@ export function companionStepSummary(done: boolean, mode: CompanionStepMode): st
  */
 export function CompanionStep({ onRecheck }: { onRecheck: () => void }) {
   const { state } = useCompanionBridge();
+  const browser = useCompanionBrowser();
   // Paired with another account, waiting on the member, or with a dead key is not connected here.
   const issue = companionConnectionIssue(state);
   const live = state.installed && state.connected && !issue;
@@ -32,7 +35,7 @@ export function CompanionStep({ onRecheck }: { onRecheck: () => void }) {
         : 'Install the Job Companion extension, then connect it to your account.';
   const action =
     issue?.kind === 'pending'
-      ? null
+      ? issue.action
       : issue
         ? 'Reconnect Job Companion'
         : state.installed
@@ -44,7 +47,7 @@ export function CompanionStep({ onRecheck }: { onRecheck: () => void }) {
         {message}
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        {live || !action ? null : (
+        {live ? null : (
           <Link to={APPLY_CARDS.extension.to} className="jobs-btn-hue">
             {action}
           </Link>
@@ -53,6 +56,7 @@ export function CompanionStep({ onRecheck }: { onRecheck: () => void }) {
           <RefreshCwIcon className="size-3.5" aria-hidden />
           Check again
         </button>
+        {!state.installed && browser === 'supported' ? <CompanionReloadHint /> : null}
       </div>
     </div>
   );

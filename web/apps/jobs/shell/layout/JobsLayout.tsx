@@ -134,6 +134,7 @@ function JobsLayoutContent() {
               data-density={density}
               data-jobs-ui-density={prefs.density}
               data-hue={hue}
+              data-header-icon-action=""
               className="jobs-app flex min-w-0 items-center gap-1"
               {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
             >

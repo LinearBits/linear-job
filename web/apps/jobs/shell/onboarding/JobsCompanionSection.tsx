@@ -25,6 +25,7 @@ import type { LandingNavigate } from '@/shell/landing/landingNav';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { unsupportedBrowserName } from '@jobs/shell/hub/shared/browserSupport';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
+import { CompanionReloadHint } from '@jobs/shell/hub/shared/CompanionReloadHint';
 import {
   useCompanionBrowser,
   useExtensionStoreLinks,
@@ -357,7 +358,13 @@ export function JobsCompanionSection({
                   className="lb-btn lb-btn--primary"
                 >
                   <SparklesIcon className="size-4" aria-hidden="true" />
-                  <span>{issue ? 'Reconnect Job Companion' : 'Connect Job Companion'}</span>
+                  <span>
+                    {!issue
+                      ? 'Connect Job Companion'
+                      : issue.kind === 'pending'
+                        ? issue.action
+                        : 'Reconnect Job Companion'}
+                  </span>
                   <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </LandingLink>
               ) : (
@@ -408,6 +415,10 @@ export function JobsCompanionSection({
                   <ExternalLinkIcon className="size-3.5 opacity-75" aria-hidden="true" />
                 </a>
               ))}
+
+            {!connectedHere && !installedUnpaired && signedIn && primaryStore ? (
+              <CompanionReloadHint />
+            ) : null}
 
             {!connectedHere && (
               <LandingLink

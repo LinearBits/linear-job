@@ -50,7 +50,7 @@ func (h *Handler) recordApplicationStageEvent(ctx context.Context, appID, profil
 		return
 	}
 	if _, err := store.InsertApplicationEvent(ctx, appID, profileID, kind, fromStatus, toStatus, note, nil); err != nil {
-		slog.Debug("jobs: record application timeline event failed", "applicationId", appID, "error", err)
+		slog.Warn("jobs: record application timeline event failed", "applicationId", appID, "error", err)
 	}
 }
 
@@ -359,6 +359,7 @@ func (h *Handler) handleExportApplications(w http.ResponseWriter, r *http.Reques
 	}
 
 	var buf bytes.Buffer
+	buf.WriteString(csvUTF8Mark)
 	cw := csv.NewWriter(&buf)
 	_ = cw.Write([]string{
 		"ID", "Company", "Role Title", "Status", "Apply Method",

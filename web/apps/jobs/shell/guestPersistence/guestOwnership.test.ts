@@ -22,7 +22,7 @@ const api = {
 };
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
-  listApplications: (...args: unknown[]) => api.listApplications(...args),
+  listApplicationsStrict: (...args: unknown[]) => api.listApplications(...args),
   createApplication: (...args: unknown[]) => api.createApplication(...args),
   updateApplication: (...args: unknown[]) => api.updateApplication(...args),
   listSavedSearchSettings: (...args: unknown[]) => api.listSavedSearchSettings(...args),

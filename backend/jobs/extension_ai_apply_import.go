@@ -21,7 +21,7 @@ import (
 // when omitted on a new application, picks the best-matching résumé version
 // for the job automatically. wrote reports whether it changed the row (and so
 // its updatedAt); a selection the row already holds writes nothing.
-func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID string, currentResumeID *string, explicitResumeID, explicitVariantID string, job JobMatchData) (chosenResumeID string, wrote bool) {
+func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID string, currentResumeID *string, explicitResumeID, explicitVariantID string, chosen bool, job JobMatchData) (chosenResumeID string, wrote bool) {
 	if h.resumes == nil {
 		return "", false
 	}
@@ -34,6 +34,8 @@ func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID str
 			if _, ok, rerr := h.resumes.ResumeMappingForOwner(ctx, resID, profileID); rerr == nil && ok {
 				update.SetResume = true
 				update.ResumeID = &resID
+				// A base the person picked replaces a version linked to it.
+				update.SetResumeVariant = chosen && varID == ""
 				chosenResumeID = resID
 			}
 		}
@@ -80,6 +82,17 @@ func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID str
 		chosenResumeID = strings.TrimSpace(*currentResumeID)
 	}
 	return chosenResumeID, wrote
+}
+
+// extensionResumeChoice is the résumé a capture may apply. Job Companion
+// versions without the resumeChosen marker send the default résumé with every
+// capture, so unmarked ids only fill an application that has none.
+func extensionResumeChoice(app *Application, resumeID, variantID string, chosen bool) (string, string) {
+	linked := strings.TrimSpace(derefOr(app.ResumeID, "")+derefOr(app.ResumeVariantID, "")) != ""
+	if linked && !chosen {
+		return "", ""
+	}
+	return resumeID, variantID
 }
 
 // resumeSelectionChanges reports whether update sets a résumé or variant the
@@ -144,6 +157,10 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		Post            json.RawMessage `json:"post"`
 		ResumeID        string          `json:"resumeId"`
 		ResumeVariantID string          `json:"resumeVariantId"`
+		ResumeChosen    bool            `json:"resumeChosen"`
+		// ObservedUpdatedAt is the version the notes were written against; a
+		// newer row keeps its own.
+		ObservedUpdatedAt applicationVersion `json:"observedUpdatedAt"`
 		// ConfirmNotSubmitted overrides the possible-previous-submit refusal.
 		ConfirmNotSubmitted bool `json:"confirmNotSubmitted"`
 	}
@@ -188,9 +205,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	body.ClientEventID = clampLen(strings.TrimSpace(body.ClientEventID), 120)
 	body.ExternalJobID = clampLen(strings.TrimSpace(body.ExternalJobID), maxShortFieldLen)
 	body.ATS = normalizeExtensionATS(body.ATS)
-	if body.ATS == "generic" {
-		body.ExternalJobID = ""
-	}
+	body.ExternalJobID = extensionExternalJobID(body.ATS, body.ExternalJobID)
 	detection, ok := extensionDetection(body.Detection)
 	if !ok {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid detection payload")
@@ -229,7 +244,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	capturePayload, _ := json.Marshal(captureFields)
 
-	record, created, err := extStore.UpsertExtensionCapture(ctx, profileID, ExtensionCaptureInput{
+	capture := ExtensionCaptureInput{
 		SourceURL:        canonicalURL,
 		CanonicalURL:     canonicalURL,
 		ATSProvider:      body.ATS,
@@ -245,7 +260,15 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		DetectionPayload: body.Detection,
 		CatalogJobID:     catalogJobID,
 		Reserve:          h.reserveCapture(profileID),
+	}
+	_, edits, err := h.prepareExtensionCapture(ctx, extStore, profileID, capture.lookup(), "", extensionUpsertRequest{
+		Status: "saved", Notes: body.Notes, ClientEventID: body.ClientEventID, ObservedUpdatedAt: body.ObservedUpdatedAt,
 	})
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "import failed")
+		return
+	}
+	record, created, err := extStore.UpsertExtensionCapture(ctx, profileID, capture)
 	if writeDailyJobLimit(w, err) {
 		return
 	}
@@ -253,9 +276,8 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "import failed")
 		return
 	}
-	if body.Notes != nil {
-		trimmed := clampLen(strings.TrimSpace(*body.Notes), maxCoverLetterLen)
-		if _, err := h.repo.UpdateApplication(ctx, record.ApplicationID, profileID, ApplicationUpdate{Notes: &trimmed}); err != nil {
+	if edits.pending {
+		if _, err := h.repo.UpdateApplication(ctx, record.ApplicationID, profileID, edits.update); err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save notes")
 			return
 		}
@@ -268,7 +290,8 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	if created {
 		h.recordWriterStageEvent(ctx, extensionWriter(conn), app.ID, "", app.Status, trackedStageNote(app.Status))
 	}
-	chosenResumeID, _ := h.applyResumeSelection(ctx, profileID, app.ID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
+	resumeID, variantID := extensionResumeChoice(app, body.ResumeID, body.ResumeVariantID, body.ResumeChosen)
+	chosenResumeID, _ := h.applyResumeSelection(ctx, profileID, app.ID, app.ResumeID, resumeID, variantID, body.ResumeChosen, JobMatchData{
 		ID:          app.JobID,
 		Title:       firstNonBlank(body.Title, app.JobTitle),
 		CompanyName: firstNonBlank(body.Company, app.JobCompany),

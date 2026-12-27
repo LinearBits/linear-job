@@ -15,10 +15,11 @@ vi.mock('@jobs/shell/pipeline', () => ({
   useInboxUnread: () => 2,
 }));
 
+const companion = vi.hoisted(() => ({
+  state: { installed: true, connected: true, aiApplyBusy: false, needsReconnect: false },
+}));
 vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
-  useCompanionBridge: () => ({
-    state: { installed: true, connected: true, aiApplyBusy: false },
-  }),
+  useCompanionBridge: () => companion,
 }));
 
 // The ⚙ menu's Companion panel reads the account; JobsStudioBar.test covers it.
@@ -439,5 +440,24 @@ describe('Jobs Studio components', () => {
     expect(screen.getByText('Pipeline & inbox')).toBeTruthy();
     expect(screen.getByText('4')).toBeTruthy();
     expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('says in the dock that the Companion’s key stopped working', () => {
+    companion.state.needsReconnect = true;
+    try {
+      render(
+        <MemoryRouter initialEntries={['/jobs/apply/ai']}>
+          <JobsStudioProvider>
+            <JobsRightRail />
+          </JobsStudioProvider>
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole('tab', { name: /Pulse/i }));
+      expect(screen.getByText('Needs reconnecting')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Reconnect' })).toBeTruthy();
+      expect(screen.queryByText(/^Connected\. Save jobs/)).toBeNull();
+    } finally {
+      companion.state.needsReconnect = false;
+    }
   });
 });

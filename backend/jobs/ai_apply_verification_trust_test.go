@@ -67,6 +67,35 @@ func TestSubdomainTenantSpeaksOnlyForItsOwnHost(t *testing.T) {
 	}
 }
 
+// A careers page often hands the form to an ATS: the ATS's mail counts once the
+// run reached it, an unknown host's and an earlier attempt's do not.
+func TestRunVerificationTrustsTheATSTheRunReached(t *testing.T) {
+	run := &AIApplyRun{ApplyURL: "https://careers.acme.example/jobs/7", SiteKey: "generic:careers.acme.example"}
+	mail := inboundApplyMail{From: "no-reply@us.greenhouse-mail.io", Subject: "Security code for your application",
+		BodyText: "Your security code: 482913", SenderVerified: true}
+	if code, _ := extractVerificationForRun(mail, run); code != "" {
+		t.Fatalf("code %q before the run reached the ATS", code)
+	}
+	run.Steps = []AIApplyStep{{Step: "open", URL: "https://careers.acme.example/jobs/7"}, {Step: "fill", URL: "https://boards.greenhouse.io/acme/jobs/7"}}
+	if code, _ := extractVerificationForRun(mail, run); code != "482913" {
+		t.Fatalf("code = %q after the run reached the ATS", code)
+	}
+	unverified := mail
+	unverified.SenderVerified = false
+	if code, _ := extractVerificationForRun(unverified, run); code != "" {
+		t.Fatalf("an unauthenticated sender gave %q", code)
+	}
+	run.Steps = append(run.Steps, AIApplyStep{Step: "retry"})
+	if code, _ := extractVerificationForRun(mail, run); code != "" {
+		t.Fatalf("an earlier attempt's site gave %q", code)
+	}
+	run.Steps = append(run.Steps, AIApplyStep{Step: "fill", URL: "https://apply.evil.example/form"})
+	mail.From = "no-reply@evil.example"
+	if code, _ := extractVerificationForRun(mail, run); code != "" {
+		t.Fatalf("an unknown host the page led to gave %q", code)
+	}
+}
+
 func TestRunVerificationNeedsAnAuthenticatedSender(t *testing.T) {
 	run := &AIApplyRun{ApplyURL: "https://nvidia.wd5.myworkdayjobs.com/External/job/1", SiteKey: "workday:nvidia.wd5.myworkdayjobs.com", ATSProvider: "workday"}
 	mail := inboundApplyMail{From: "Workday <noreply@myworkday.com>", Subject: "Your verification code",

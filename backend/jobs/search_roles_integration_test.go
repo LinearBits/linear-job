@@ -95,8 +95,8 @@ func TestSearchRolesSplitPreferencesAndTagApplications(t *testing.T) {
 	}
 
 	// Every role's titles are exempt from decline learning.
-	if titles := h.allTargetTitles(ctx, profileID, shared); len(titles) != 3 {
-		t.Fatalf("target titles = %v", titles)
+	if titles, err := h.allTargetTitles(ctx, profileID, shared); err != nil || len(titles) != 3 {
+		t.Fatalf("target titles = %v (%v)", titles, err)
 	}
 
 	if rec = call(http.MethodPatch, "/api/jobs/roles/"+data.ID, `{"paused":true,"name":"Data platform"}`); rec.Code != http.StatusOK {

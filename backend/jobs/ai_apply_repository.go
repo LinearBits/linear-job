@@ -326,9 +326,21 @@ func (r *Repository) UpsertAIApplySettings(ctx context.Context, profileID string
 	} else if in.ReapplyCooldownDays > maxReapplyCooldownDays {
 		in.ReapplyCooldownDays = maxReapplyCooldownDays
 	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return AIApplySettings{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var wasEnabled bool
+	var oldLimit int
+	err = tx.QueryRow(ctx, `select enabled, coalesce(daily_limit, 0) from jobs.jobtrace_ai_apply_settings
+where profile_id = $1 for update`, pid).Scan(&wasEnabled, &oldLimit)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return AIApplySettings{}, err
+	}
 	var s AIApplySettings
 	var consent aiApplyConsentRow
-	err = r.db.Pool().QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 insert into jobs.jobtrace_ai_apply_settings
   (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
    review_before_submit)
@@ -346,8 +358,23 @@ returning enabled, mode, accept_required_consents, auto_threshold, review_queue_
 		in.ReviewBeforeSubmit).
 		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
 			&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
+	if err != nil {
+		return AIApplySettings{}, err
+	}
 	s.Consent = consent.record()
-	return s, err
+	limitRaised := oldLimit > 0 && (s.DailyLimit == 0 || s.DailyLimit > oldLimit)
+	if s.Enabled && (!wasEnabled || limitRaised) {
+		// Email runs keep their stored hold until it ends; the next claim checks
+		// the limits again and holds any run that still may not go.
+		if _, err := tx.Exec(ctx, `
+update jobs.jobtrace_ai_apply_runs
+set hold_reason = '', hold_until = null, updated_at = now()
+where profile_id = $1 and channel = 'email' and status = 'queued'
+  and hold_reason in ('`+aiHoldModePaused+`', '`+aiHoldPersonalDaily+`')`, pid); err != nil {
+			return AIApplySettings{}, err
+		}
+	}
+	return s, tx.Commit(ctx)
 }
 
 // clampInt returns v inside [lo, hi]; zero (unset) becomes def.

@@ -46,13 +46,13 @@ func (h *Handler) handlePipelinePolicy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := store.SavePipelinePolicy(r.Context(), owner.ID, p); err != nil {
-			httputil.WriteErr(w, 500, "Could not save pipeline settings")
+			httputil.LogAndWriteErr(w, err, 500, "Could not save pipeline settings")
 			return
 		}
 	}
 	p, err := store.PipelinePolicy(r.Context(), owner.ID)
 	if err != nil {
-		httputil.WriteErr(w, 500, "Could not load pipeline settings")
+		httputil.LogAndWriteErr(w, err, 500, "Could not load pipeline settings")
 		return
 	}
 	httputil.WriteJSON(w, 200, p)
@@ -130,7 +130,7 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 		Status    string     `json:"status"`
 		AppliedAt *time.Time `json:"appliedAt"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input); err != nil {
+	if err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, 8192), &input); err != nil {
 		httputil.WriteErr(w, 400, "Invalid review")
 		return
 	}
@@ -156,7 +156,7 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 		undoDailyJob()
 	}
 	if err != nil {
-		httputil.WriteErr(w, 500, "Could not confirm application")
+		httputil.LogAndWriteErr(w, err, 500, "Could not confirm application")
 		return
 	}
 	if app == nil {

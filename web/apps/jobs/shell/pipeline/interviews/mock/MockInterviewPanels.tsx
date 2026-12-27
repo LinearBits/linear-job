@@ -47,9 +47,7 @@ export function FeedbackPanel({ turn, stale }: { turn: MockInterviewTurn; stale:
         </p>
       </div>
       {stale ? (
-        <p className="text-[length:var(--fs-2xs)] text-ink3">
-          This feedback is for your previous answer.
-        </p>
+        <p className="text-[12px] text-ink3">This feedback is for your previous answer.</p>
       ) : null}
       <ul aria-label="STAR coverage" className="flex flex-wrap gap-1.5">
         {STAR_PARTS.map(([key, label]) => {
@@ -58,7 +56,7 @@ export function FeedbackPanel({ turn, stale }: { turn: MockInterviewTurn; stale:
             <li
               key={key}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[length:var(--fs-2xs)] font-medium',
+                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] font-medium',
                 present ? 'bg-good/10 text-good' : 'bg-panel2 text-ink3',
               )}
             >
@@ -75,7 +73,7 @@ export function FeedbackPanel({ turn, stale }: { turn: MockInterviewTurn; stale:
       </ul>
       {strengths.length > 0 ? (
         <div>
-          <p className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wider text-ink3">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink3">
             What worked
           </p>
           <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[length:var(--fs-xs)] text-ink2">
@@ -87,7 +85,7 @@ export function FeedbackPanel({ turn, stale }: { turn: MockInterviewTurn; stale:
       ) : null}
       {gaps.length > 0 ? (
         <div>
-          <p className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wider text-ink3">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-ink3">
             What to add
           </p>
           <ul className="mt-1 flex list-disc flex-col gap-1 pl-4 text-[length:var(--fs-xs)] text-ink2">
@@ -138,7 +136,8 @@ export function MockInterviewSummary({
             Interview summary
           </h3>
           <p className="text-[length:var(--fs-xs)] text-ink3">
-            Average of {turns.length} answers. Answer any question again to raise it.
+            Average of {turns.length} {turns.length === 1 ? 'answer' : 'answers'}. Answer any
+            question again to raise it.
           </p>
         </div>
         {typeof score === 'number' ? (
@@ -152,7 +151,7 @@ export function MockInterviewSummary({
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-edge p-3">
-          <p className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wider text-good">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-good">
             What went well
           </p>
           <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-[length:var(--fs-xs)] text-ink2">
@@ -164,7 +163,7 @@ export function MockInterviewSummary({
           </ul>
         </div>
         <div className="rounded-lg border border-edge p-3">
-          <p className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wider text-warn">
+          <p className="text-[12px] font-semibold uppercase tracking-wider text-warn">
             Improve next time
           </p>
           <ul className="mt-1.5 flex list-disc flex-col gap-1 pl-4 text-[length:var(--fs-xs)] text-ink2">
@@ -179,9 +178,7 @@ export function MockInterviewSummary({
       <ol className="flex flex-col divide-y divide-edge rounded-xl border border-edge">
         {turns.map((t) => (
           <li key={t.position} className="flex items-center gap-3 px-3 py-2">
-            <span className="w-5 shrink-0 text-[length:var(--fs-2xs)] tabular-nums text-ink3">
-              {t.position}
-            </span>
+            <span className="w-5 shrink-0 text-[12px] tabular-nums text-ink3">{t.position}</span>
             <p
               className="min-w-0 flex-1 truncate text-[length:var(--fs-xs)] text-ink"
               title={t.question}

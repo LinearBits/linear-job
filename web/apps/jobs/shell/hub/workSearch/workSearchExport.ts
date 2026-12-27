@@ -1,3 +1,4 @@
+import { csvCell } from '@linearbits/shared/csv';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
 import { loadFormAdapter } from './forms';
 import type { Claimant } from './formAdapter';
@@ -74,21 +75,13 @@ export function buildWorkSearchCsv(_spec: StateWorkSearchSpec, weeks: WeekGroup[
       ]);
     }
   }
-  return rows
-    .map((row) =>
-      row
-        .map((cell) => {
-          const text = String(cell ?? '');
-          return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-        })
-        .join(','),
-    )
-    .join('\r\n');
+  return rows.map((row) => row.map((cell) => csvCell(cell ?? '')).join(',')).join('\r\n');
 }
 
 function exportWorkSearchCsv(spec: StateWorkSearchSpec, weeks: WeekGroup[], today: IsoDate): void {
   const csv = buildWorkSearchCsv(spec, weeks);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  // The mark tells Excel the file is UTF-8, so accented names survive.
+  const blob = new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' });
   triggerDownload(blob, workSearchFilename(spec, 'csv', today));
 }
 

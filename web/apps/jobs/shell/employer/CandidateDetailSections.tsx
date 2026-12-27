@@ -49,9 +49,7 @@ export function SheetSection({
     <section className="grid min-w-0 gap-1.5">
       <div>
         <h3 className="text-xs font-semibold text-ink">{title}</h3>
-        {description ? (
-          <p className="text-[length:var(--fs-2xs)] leading-snug text-ink3">{description}</p>
-        ) : null}
+        {description ? <p className="text-[12px] leading-snug text-ink3">{description}</p> : null}
       </div>
       {children}
     </section>

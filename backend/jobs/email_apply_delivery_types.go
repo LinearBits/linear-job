@@ -38,6 +38,9 @@ type EmailApplyPrepare struct {
 	AttachmentContent     []byte
 	JobTitle              string
 	JobCompany            string
+	// RunID is the AI Apply run this email belongs to, when a queued one sends
+	// it; the delivery starts only while that run is still running.
+	RunID string
 }
 
 type EmailApplyOperation struct {

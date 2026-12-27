@@ -229,6 +229,10 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !validContactFields(w, body.CompanyID, body.Notes) {
+		return
+	}
+
 	setFollowUp, followUpAt, ferr := parseNullableTimestamp(body.NextFollowUpAt)
 	if ferr != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid nextFollowUpAt")
@@ -248,7 +252,7 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 		LinkedInURL:       linkedin,
 		Relationship:      normalizeRelationship(body.Relationship),
 		Source:            "manual",
-		Notes:             clampLen(strings.TrimSpace(body.Notes), maxCoverLetterLen),
+		Notes:             strings.TrimSpace(body.Notes),
 		LeadStatus:        normalizeLeadStatus(body.LeadStatus),
 		SetNextFollowUpAt: setFollowUp,
 		NextFollowUpAt:    followUpAt,
@@ -264,6 +268,22 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"contact": contact})
+}
+
+// validContactFields refuses a company id that is not one, and notes too long
+// to keep whole.
+func validContactFields(w http.ResponseWriter, companyID, notes string) bool {
+	if companyID = strings.TrimSpace(companyID); companyID != "" {
+		if _, err := database.ParseUUID(companyID); err != nil {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid companyId")
+			return false
+		}
+	}
+	if tooLong(strings.TrimSpace(notes), maxCoverLetterLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, "Keep the notes to 20,000 characters or fewer.")
+		return false
+	}
+	return true
 }
 
 func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
@@ -333,7 +353,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 		in.Relationship = normalizeRelationship(*body.Relationship)
 	}
 	if body.Notes != nil {
-		in.Notes = clampLen(strings.TrimSpace(*body.Notes), maxCoverLetterLen)
+		in.Notes = strings.TrimSpace(*body.Notes)
 	}
 	if body.LeadStatus != nil {
 		if !validLeadStatus(*body.LeadStatus) {
@@ -354,6 +374,9 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	if body.Tags != nil {
 		in.SetTags = true
 		in.Tags = normalizeLeadTags(*body.Tags)
+	}
+	if !validContactFields(w, in.CompanyID, in.Notes) {
+		return
 	}
 	updated, err := store.UpdateContact(r.Context(), in)
 	if database.IsForeignKeyViolation(err) {

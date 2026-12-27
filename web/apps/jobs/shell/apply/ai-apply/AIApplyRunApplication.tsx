@@ -46,6 +46,25 @@ function runResumeLabel(docs: RunDocuments): string {
   return docs.resumeFilename ? `${base} · ${docs.resumeFilename}` : base;
 }
 
+/** What a run proposed on the form, read again each time the run changes status. */
+export function useRunAnswers(runId: string | undefined, status: AIApplyRunStatus | undefined) {
+  const { queryClient } = useAppRuntime();
+  const queryKey = useMemo(
+    () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
+    [runId, status],
+  );
+  const query = useQuery(
+    {
+      queryKey,
+      enabled: Boolean(runId),
+      staleTime: 0,
+      queryFn: ({ signal }) => getAIApplyRunAnswers(runId!, signal),
+    },
+    queryClient,
+  );
+  return { query, queryKey };
+}
+
 export interface AIApplyRunApplicationProps {
   runId: string;
   status: AIApplyRunStatus;
@@ -68,18 +87,8 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
   /** Why the correction being edited was refused, shown on that answer. */
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  const queryKey = useMemo(
-    () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
-    [runId, status],
-  );
-  const { data: queryData, error: queryError } = useQuery(
-    {
-      queryKey,
-      staleTime: 0,
-      queryFn: ({ signal }) => getAIApplyRunAnswers(runId, signal),
-    },
-    queryClient,
-  );
+  const { query, queryKey } = useRunAnswers(runId, status);
+  const { data: queryData, error: queryError, refetch } = query;
   const data = queryData ?? null;
   const loadError = queryError
     ? queryError instanceof Error
@@ -165,9 +174,19 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
       </div>
 
       {loadError ? (
-        <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
-          {loadError}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+            {loadError}
+          </p>
+          <button
+            tabIndex={0}
+            type="button"
+            className={APPLY_BTN_SOFT}
+            onClick={() => void refetch()}
+          >
+            Try again
+          </button>
+        </div>
       ) : !data ? (
         <p className="flex items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
@@ -199,7 +218,9 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
           {answers.length === 0 ? (
             <p className="text-[12px] text-ink3">
               {channel === 'email'
-                ? 'Sent by email, so there was no form to fill.'
+                ? status === 'submitted'
+                  ? 'Sent by email, so there was no form to fill.'
+                  : 'This application goes by email, so there is no form to fill.'
                 : 'No form answers yet. They appear as the runner fills the application.'}
             </p>
           ) : (

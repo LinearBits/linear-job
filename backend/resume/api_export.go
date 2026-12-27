@@ -196,13 +196,13 @@ func storageExportOptions(w http.ResponseWriter, r *http.Request) (string, bool,
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(&body)
 	if err != nil && !errors.Is(err, io.EOF) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err, "invalid json")
 		return "", false, false
 	}
 	if err == nil {
 		var trailing any
 		if trailingErr := decoder.Decode(&trailing); !errors.Is(trailingErr, io.EOF) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+			writeJSONBodyErr(w, trailingErr, "invalid json")
 			return "", false, false
 		}
 	}

@@ -176,6 +176,9 @@ func (r *Repository) CreateAIApplyRun(ctx context.Context, in AIApplyRunInput) (
 	return *run, true, nil
 }
 
+// ListAIApplyRuns and ListAIApplyActiveRuns put queued runs in the order they
+// start, oldest first as ClaimPacedAIApplyRun takes them; every other status is
+// newest first.
 func (r *Repository) ListAIApplyRuns(ctx context.Context, profileID string, limit int) ([]AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -187,11 +190,10 @@ func (r *Repository) ListAIApplyRuns(ctx context.Context, profileID string, limi
 	rows, err := r.db.Pool().Query(ctx, `
 with active as materialized (
   select r.id, case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end as priority,
-    r.queued_at as sort_at
+    r.queued_at as sort_at, case when r.status = 'queued' then r.queued_at end as run_order
   from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.status in ('needs_user', 'running', 'queued')
-  order by case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end,
-    r.queued_at desc, r.id desc
+  order by priority, run_order, r.queued_at desc, r.id desc
   limit $2
 ), finished as materialized (
   select r.id, coalesce(r.finished_at, r.queued_at) as sort_at
@@ -200,9 +202,9 @@ with active as materialized (
   order by coalesce(r.finished_at, r.queued_at) desc, r.id desc
   limit greatest($2 - (select count(*) from active), 0)
 ), picked as (
-  select id, priority, sort_at from active
+  select id, priority, sort_at, run_order from active
   union all
-  select id, 3 as priority, sort_at from finished
+  select id, 3 as priority, sort_at, null from finished
 )
 select `+aiApplyRunColumns+`
 from picked p
@@ -210,7 +212,7 @@ cross join lateral (
   select * from jobs.jobtrace_ai_apply_runs where id = p.id limit 1
 ) r
 left join jobs.jobtrace_applications a on a.id = r.application_id
-order by p.priority, p.sort_at desc, p.id desc
+order by p.priority, p.run_order, p.sort_at desc, p.id desc
 limit $2`, pid, limit)
 	if err != nil {
 		return nil, err
@@ -229,11 +231,10 @@ func (r *Repository) ListAIApplyActiveRuns(ctx context.Context, profileID string
 	rows, err := r.db.Pool().Query(ctx, `
 with picked as materialized (
   select r.id, case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end as priority,
-    r.queued_at
+    r.queued_at, case when r.status = 'queued' then r.queued_at end as run_order
   from jobs.jobtrace_ai_apply_runs r
   where r.profile_id = $1 and r.status in ('needs_user', 'running', 'queued')
-  order by case r.status when 'needs_user' then 0 when 'running' then 1 else 2 end,
-    r.queued_at desc, r.id desc
+  order by priority, run_order, r.queued_at desc, r.id desc
   limit $2
 )
 select `+aiApplyRunColumns+`
@@ -242,7 +243,7 @@ cross join lateral (
   select * from jobs.jobtrace_ai_apply_runs where id = p.id limit 1
 ) r
 left join jobs.jobtrace_applications a on a.id = r.application_id
-order by p.priority, p.queued_at desc, p.id desc`, pid, limit)
+order by p.priority, p.run_order, p.queued_at desc, p.id desc`, pid, limit)
 	if err != nil {
 		return nil, err
 	}

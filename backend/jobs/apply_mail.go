@@ -151,8 +151,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		Body string `json:"body"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if !decodeJSONBody(w, r, &body) {
 		return
 	}
 	text := strings.TrimSpace(body.Body)
@@ -240,7 +239,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	raw, _ := json.Marshal(map[string]any{"providerId": providerID, "to": replyTo})
 	// Append to this exact thread: the counterpart heuristic could land the
 	// reply on a different thread sharing the same address.
-	msg, err := h.repo.AppendEmailMessageToThread(ctx, thread.ID, p.ID, subject, "outbound", providerID, vault.ApplyInboxAddress, []string{replyTo}, text, "", raw)
+	msg, err := h.repo.AppendEmailMessageToThread(context.WithoutCancel(ctx), thread.ID, p.ID, subject, "outbound", providerID, vault.ApplyInboxAddress, []string{replyTo}, text, "", raw)
 	if err != nil {
 		// The mail is already out; failing the request would invite a resend.
 		slog.Warn("jobs: store outbound reply failed", "thread", thread.ID, "error", err)
@@ -318,8 +317,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		JobID         *string `json:"jobId,omitempty"`
 		ApplicationID *string `json:"applicationId,omitempty"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if !decodeJSONBody(w, r, &body) {
 		return
 	}
 	// Blank ids mean "not linked": a " " that passed the checks used to fail
@@ -377,6 +375,17 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	if body.JobID != nil {
+		visible, err := h.jobVisibleTo(ctx, *body.JobID, p.ID)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if !visible {
+			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			return
+		}
+	}
 
 	vault, err := h.ensureApplyInbox(ctx, p.ID)
 	if err != nil {
@@ -422,7 +431,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	raw, _ := json.Marshal(map[string]any{"providerId": providerID, "to": toClean})
 
 	thread, msg, err := h.repo.AppendEmailMessage(
-		ctx,
+		context.WithoutCancel(ctx),
 		p.ID,
 		body.ApplicationID,
 		body.JobID,

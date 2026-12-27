@@ -125,18 +125,22 @@ func (h *Handler) rolePreferences(ctx context.Context, profileID, roleID string)
 
 // allTargetTitles is every title any of the candidate's roles targets, so a
 // decline in one role never teaches against another role's titles.
-func (h *Handler) allTargetTitles(ctx context.Context, profileID string, shared ApplyPreferences) []string {
+func (h *Handler) allTargetTitles(ctx context.Context, profileID string, shared ApplyPreferences) ([]string, error) {
 	titles := append([]string{}, shared.Titles...)
-	if store, ok := h.roles(); ok {
-		if roles, err := store.ListSearchRoles(ctx, profileID); err == nil {
-			for _, role := range roles {
-				if !role.IsDefault {
-					titles = append(titles, role.Targeting.Titles...)
-				}
-			}
+	store, ok := h.roles()
+	if !ok {
+		return titles, nil
+	}
+	roles, err := store.ListSearchRoles(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	for _, role := range roles {
+		if !role.IsDefault {
+			titles = append(titles, role.Targeting.Titles...)
 		}
 	}
-	return titles
+	return titles, nil
 }
 
 // normalizeRoleName collapses whitespace and returns the name, or the plain

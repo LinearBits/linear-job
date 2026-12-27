@@ -6,18 +6,20 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { createElement } from 'react';
 import {
-  activeWindowIsExact,
   ActivityWorkbench,
   activityCsv,
-  mergeActiveChanges,
   RunsCard,
   sameRunView,
   submittedProofCsv,
 } from './AIApplyActivity';
 import type { AIApplyRun, AIApplySearchFilter } from './aiApplyApi';
+import { activeWindowIsExact, mergeActiveChanges } from './aiApplyQueueOrder';
 
 const virtualWindow = vi.hoisted(() => ({ start: 0 }));
 const searchApi = vi.hoisted(() => ({ searchAIApplyRuns: vi.fn() }));
+
+const toast = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => toast }));
 
 vi.mock('./aiApplyApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./aiApplyApi')>()),
@@ -114,8 +116,12 @@ describe('AI Apply activity export', () => {
         status: 'submitted',
         confirmation: '=CMD("calc")',
         jobCompany: ' =SUM(A1:A2)',
+        finishedAt: '2026-01-02T03:04:05Z',
+        updatedAt: '2026-02-02T03:04:05Z',
       },
     ]);
+    expect(proof).toContain('2026-01-02T03:04:05Z');
+    expect(proof).not.toContain('2026-02-02T03:04:05Z');
     expect(proof).toContain('Run ID,Title,Company,ATS Provider,Channel,Confirmation Proof');
     expect(proof).toContain('"\'=CMD(""calc"")"');
     expect(proof).toContain("' =SUM(A1:A2)");
@@ -238,6 +244,54 @@ describe('AI Apply activity filters in the address', () => {
     fireEvent.change(statusSelect(), { target: { value: 'all' } });
     fireEvent.change(searchbox(), { target: { value: '   ' } });
     expect(Object.fromEntries(address())).toEqual({ view: 'activity' });
+  });
+});
+
+describe('AI Apply activity failures', () => {
+  function renderWorkbench(entry: string) {
+    render(
+      createElement(
+        MemoryRouter,
+        { initialEntries: [entry] },
+        createElement(ActivityWorkbench, {
+          runs: [queuedRun('a', { status: 'submitted' })],
+          busy: null,
+          onRefresh: vi.fn(),
+          onAction: vi.fn(),
+          hasMore: false,
+          loadingMore: false,
+          historyError: '',
+          onLoadMore: vi.fn(),
+        }),
+      ),
+    );
+  }
+
+  it.each([/^Export CSV/, /^Export proof CSV/])('says so when %s fails', (item) => {
+    toast.push.mockClear();
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    renderWorkbench('/apply/ai');
+    fireEvent.click(screen.getByRole('button', { name: 'Export activity' }));
+    fireEvent.click(screen.getByRole('button', { name: item }));
+    expect(toast.push).toHaveBeenCalledWith('Could not export your activity. Try again.', 'bad');
+  });
+
+  it('offers another try instead of "no matches" when a search fails', async () => {
+    searchApi.searchAIApplyRuns.mockRejectedValueOnce(new Error('offline'));
+    renderWorkbench('/apply/ai?status=submitted');
+    expect(await screen.findByText('Could not search your activity.')).toBeTruthy();
+    expect(screen.queryByText('No matching applications')).toBeNull();
+    expect(screen.queryByText(/matching applications/)).toBeNull();
+
+    searchApi.searchAIApplyRuns.mockResolvedValue({
+      runs: [queuedRun('found', { status: 'submitted' })],
+      hasMore: false,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Role found')).toBeTruthy();
+    expect(screen.queryByText('Could not search your activity.')).toBeNull();
   });
 });
 
@@ -1019,28 +1073,29 @@ describe('AI Apply run polling', () => {
   it('accepts a merged window only when no unloaded run could belong in it', () => {
     const shown = [
       queuedRun('running', { status: 'running', queuedAt: '2026-11-11T07:00:00Z' }),
-      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
       queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
+      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
     ];
-    // A new run joins at the top and one leaves: still the server's top three of five.
+    // A run moved to the top joins and one leaves: still the server's top three of five.
     const arrived = mergeActiveChanges(
       shown,
       [
-        queuedRun('q-new', { status: 'submitted' }),
-        queuedRun('q-latest', { queuedAt: '2026-11-11T13:00:00Z' }),
+        queuedRun('q-old', { status: 'submitted' }),
+        queuedRun('q-first', { queuedAt: '2026-11-11T09:00:00Z' }),
       ],
       3,
     );
+    expect(arrived.map((run) => run.id)).toEqual(['running', 'q-first', 'q-new']);
     expect(activeWindowIsExact(shown, arrived, 3, 5)).toBe(true);
 
-    // A run that moves back behind the window's last row (here: requeued with an
-    // old queue time) may sort behind runs it never loaded: the merge reloads.
+    // A run that moves back behind the window's last row (here: requeued with a
+    // later queue time) may sort behind runs it never loaded: the merge reloads.
     const requeued = mergeActiveChanges(
       shown,
-      [queuedRun('running', { queuedAt: '2026-11-11T07:00:00Z' })],
+      [queuedRun('running', { queuedAt: '2026-11-11T14:00:00Z' })],
       3,
     );
-    expect(requeued.map((run) => run.id)).toEqual(['q-new', 'q-old', 'running']);
+    expect(requeued.map((run) => run.id)).toEqual(['q-old', 'q-new', 'running']);
     expect(activeWindowIsExact(shown, requeued, 3, 5)).toBe(false);
 
     // With every open run already in the window, nothing unloaded can belong ahead.
@@ -1052,9 +1107,9 @@ describe('AI Apply run polling', () => {
 
   it('merges incremental open-queue changes in server order and drops finished runs', () => {
     const kept = [
-      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
-      queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
       queuedRun('q-oldest', { queuedAt: '2026-11-11T09:00:00Z' }),
+      queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
+      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
     ];
     const merged = mergeActiveChanges(
       kept,
@@ -1065,8 +1120,8 @@ describe('AI Apply run polling', () => {
       ],
       3,
     );
-    // Needs-you leads, then queued newest first; the window keeps three.
-    expect(merged.map((run) => run.id)).toEqual(['needs', 'q-latest', 'q-new']);
+    // Needs-you leads, then queued in the order they run; the window keeps three.
+    expect(merged.map((run) => run.id)).toEqual(['needs', 'q-oldest', 'q-new']);
   });
 });
 

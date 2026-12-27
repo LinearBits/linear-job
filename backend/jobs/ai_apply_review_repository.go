@@ -86,7 +86,7 @@ update jobs.jobtrace_ai_apply_runs r
 
 // needsYouRun is one run a needs-you digest names.
 type needsYouRun struct {
-	ProfileID, RunID, ApplicationID, Reason, JobTitle, JobCompany string
+	ProfileID, RunID, ApplicationID, Reason, LastStep, JobTitle, JobCompany string
 }
 
 // ClaimNeedsYouDigests claims, for up to limit accounts whose last digest is
@@ -118,9 +118,9 @@ marked as (
     from stamped
    where r.profile_id = stamped.profile_id and r.status = 'needs_user' and r.reason <> 'email-pending'
      and (r.needs_you_alerted_at is null or r.needs_you_alerted_at < r.queued_at)
-  returning r.profile_id, r.id, r.application_id, r.reason
+  returning r.profile_id, r.id, r.application_id, r.reason, coalesce(r.steps -> -1 ->> 'step', '') as last_step
 )
-select m.profile_id::text, m.id::text, m.application_id::text, m.reason,
+select m.profile_id::text, m.id::text, m.application_id::text, m.reason, m.last_step,
        coalesce(a.job_title, ''), coalesce(a.job_company, '')
   from marked m
   left join jobs.jobtrace_applications a on a.id = m.application_id
@@ -132,7 +132,7 @@ select m.profile_id::text, m.id::text, m.application_id::text, m.reason,
 	var out []needsYouRun
 	for rows.Next() {
 		var run needsYouRun
-		if err := rows.Scan(&run.ProfileID, &run.RunID, &run.ApplicationID, &run.Reason, &run.JobTitle, &run.JobCompany); err != nil {
+		if err := rows.Scan(&run.ProfileID, &run.RunID, &run.ApplicationID, &run.Reason, &run.LastStep, &run.JobTitle, &run.JobCompany); err != nil {
 			return nil, err
 		}
 		out = append(out, run)

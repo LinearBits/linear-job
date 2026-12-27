@@ -57,22 +57,41 @@ on conflict (profile_id) do update set
 	return err
 }
 
+// CancelOpenAIApplyRuns stops every open run and counts the ones that ended
+// canceled. A run that may already have reached the employer is not counted: it
+// is left delivering, or waits for the candidate, as when they cancel it.
 func (r *Repository) CancelOpenAIApplyRuns(ctx context.Context, profileID, reason string) (int, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return 0, err
 	}
-	tag, err := r.db.Pool().Exec(ctx, `
-update jobs.jobtrace_ai_apply_runs
-set status = 'canceled',
-    reason = $2,
-    lease_expires_at = null,
-    finished_at = now(),
-    updated_at = now()
-where profile_id = $1
-  and status in ('queued', 'running', 'needs_user')`, pid, clampLen(strings.TrimSpace(reason), 200))
+	rows, err := r.db.Pool().Query(ctx, `
+select id::text, channel from jobs.jobtrace_ai_apply_runs
+where profile_id = $1 and status in ('queued', 'running', 'needs_user')`, pid)
 	if err != nil {
 		return 0, err
 	}
-	return int(tag.RowsAffected()), nil
+	type openRun struct{ ID, Channel string }
+	open, err := pgx.CollectRows(rows, pgx.RowToStructByPos[openRun])
+	if err != nil {
+		return 0, err
+	}
+	canceled := 0
+	reason = clampLen(strings.TrimSpace(reason), 200)
+	var failures []error
+	for _, run := range open {
+		var ended *AIApplyRun
+		if run.Channel == "email" {
+			ended, err = r.CancelEmailAIApplyRun(ctx, profileID, run.ID, reason)
+		} else {
+			ended, err = r.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false,
+				[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
+		}
+		if err != nil && !errors.Is(err, errEmailApplyDelivering) {
+			failures = append(failures, err)
+		} else if ended != nil && ended.Status == aiRunCanceled {
+			canceled++
+		}
+	}
+	return canceled, errors.Join(failures...)
 }

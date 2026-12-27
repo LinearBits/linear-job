@@ -219,7 +219,12 @@ export function SettingsIndexPage() {
         )
       ) : (
         <div
-          className={cn('columns-1 gap-3', selected ? 'max-w-3xl' : 'md:columns-2 2xl:columns-3')}
+          className={cn(
+            'columns-1 gap-3',
+            selected
+              ? 'max-w-3xl'
+              : '@min-[44rem]/settings:columns-2 @min-[80rem]/settings:columns-3',
+          )}
         >
           {shown.map((group) => (
             <PagePanel key={group.page} group={group} showHints={showHints} />

@@ -42,9 +42,7 @@ function shown(field: ConflictField, value: unknown): string {
 function Version({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-w-0 content-start gap-1">
-      <span className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wide text-ink3">
-        {label}
-      </span>
+      <span className="text-[12px] font-semibold uppercase tracking-wide text-ink3">{label}</span>
       {children}
     </div>
   );

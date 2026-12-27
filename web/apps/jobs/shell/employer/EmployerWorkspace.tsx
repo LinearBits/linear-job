@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
+import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import {
   listEmployerOrganizations,
   type EmployerOrganization,
@@ -90,7 +91,6 @@ export function EmployerWorkspace({
   // The palette, header links and Back ask before unmounting these edits.
   useReportUnsavedEdits(jobsDirty || settingsDirty);
   const mainRef = useRef<HTMLDivElement>(null);
-  const navRef = useRef<HTMLElement>(null);
   const initialDocumentTitleRef = useRef(typeof document === 'undefined' ? '' : document.title);
   const workspaceReadyRef = useRef(false);
 
@@ -218,15 +218,6 @@ export function EmployerWorkspace({
     // its scroll on route change so a new view doesn't start mid-page.
     mainRef.current?.scrollTo({ top: 0, left: 0, behavior: 'auto' });
   }, [activeOrganizationId, activeRoute]);
-
-  // On a phone the five views overflow the bar; keep the current one in sight
-  // (Settings and Inbox otherwise sit off-screen with no hint they exist).
-  useEffect(() => {
-    const nav = navRef.current;
-    const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
-    nav.scrollLeft = Math.max(0, active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2);
-  }, [activeRoute, activeOrganizationId]);
 
   useEffect(() => {
     const initialTitle = initialDocumentTitleRef.current;
@@ -410,72 +401,48 @@ export function EmployerWorkspace({
 
   return (
     <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio text-foreground', className)}>
-      <HiringBar
-        nav={
-          <nav
-            ref={navRef}
-            aria-label="Hiring"
-            className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none] max-lg:[mask-image:linear-gradient(to_right,black_88%,transparent)]"
-          >
-            <ul className="flex h-full min-w-max items-stretch gap-0.5">
-              {NAVIGATION.map(({ route: itemRoute, label, icon: Icon }) => {
-                const active = activeRoute === itemRoute;
-                return (
-                  <li key={itemRoute} className="flex">
-                    <button
-                      tabIndex={0}
-                      type="button"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => navigate(itemRoute)}
-                      className={cn(
-                        'jobs-section-tab -mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60',
-                        active
-                          ? 'border-accent text-ink'
-                          : 'border-transparent text-ink3 hover:text-ink',
-                      )}
-                    >
-                      <Icon className="jobs-section-tab__icon size-3.5 max-sm:hidden" aria-hidden />
-                      {label}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
-        }
-        tools={
-          <>
-            <div className="hidden items-center gap-2 lg:flex">
-              {organizationSelect('w-44 xl:w-52')}
-              <StatusPill status={organization.verificationStatus} />
-            </div>
-            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-border-default lg:block" />
-            <button
-              tabIndex={0}
-              type="button"
-              aria-label="Open Hiring quick switcher"
-              onClick={() => setCommandOpen(true)}
-              className="flex h-8 items-center gap-2 rounded-theme border border-border-control bg-control px-2 text-xs text-foreground-lighter outline-none transition-colors hover:border-border-control-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent xl:w-40"
-            >
-              <SearchIcon className="size-3.5 shrink-0" aria-hidden />
-              <span className="hidden flex-1 text-left xl:inline">Jump to…</span>
-              <kbd className="jobs-kbd hidden sm:inline-flex">⌘K</kbd>
-            </button>
-            <EmployerActivityCenter
-              events={activity.events}
-              unreadKeys={activity.unreadKeys}
-              onRead={activity.markRead}
-              onRouteChange={navigate}
-            />
-          </>
-        }
-      />
-      <div className="flex items-center gap-2 border-b border-border-default bg-surface-100 px-3 py-1.5 sm:px-4 lg:hidden">
-        {organizationSelect('flex-1 sm:max-w-72')}
-        <span className="hidden truncate text-[length:var(--fs-xs)] capitalize text-ink3 sm:inline">
-          {role}
-        </span>
-        <StatusPill status={organization.verificationStatus} />
+      {/* The company picker moves to its own row by this bar's width, not the window's: a rail and
+          the dock can leave the five views too little room. Below lg the row is always on. */}
+      <div className="relative z-20 shrink-0 lg:@container/hiring">
+        <HiringBar
+          nav={<HiringTabs active={activeRoute} onNavigate={navigate} />}
+          tools={
+            <>
+              <div className="hidden items-center gap-2 @min-[66rem]/hiring:flex">
+                {organizationSelect('w-44 @min-[76rem]/hiring:w-52')}
+                <StatusPill status={organization.verificationStatus} />
+              </div>
+              <span
+                aria-hidden
+                className="mx-0.5 hidden h-5 w-px bg-border-default @min-[66rem]/hiring:block"
+              />
+              <button
+                tabIndex={0}
+                type="button"
+                aria-label="Open Hiring quick switcher"
+                onClick={() => setCommandOpen(true)}
+                className="flex h-8 items-center gap-2 rounded-theme border border-border-control bg-control px-2 text-xs text-foreground-lighter outline-none transition-colors hover:border-border-control-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent @min-[76rem]/hiring:w-40"
+              >
+                <SearchIcon className="size-3.5 shrink-0" aria-hidden />
+                <span className="hidden flex-1 text-left @min-[76rem]/hiring:inline">Jump to…</span>
+                <kbd className="jobs-kbd hidden sm:inline-flex">⌘K</kbd>
+              </button>
+              <EmployerActivityCenter
+                events={activity.events}
+                unreadKeys={activity.unreadKeys}
+                onRead={activity.markRead}
+                onRouteChange={navigate}
+              />
+            </>
+          }
+        />
+        <div className="flex items-center gap-2 border-b border-border-default bg-surface-100 px-3 py-1.5 sm:px-4 @min-[66rem]/hiring:hidden">
+          {organizationSelect('flex-1 sm:max-w-72')}
+          <span className="hidden truncate text-[length:var(--fs-xs)] capitalize text-ink3 sm:inline">
+            {role}
+          </span>
+          <StatusPill status={organization.verificationStatus} />
+        </div>
       </div>
 
       <div
@@ -550,6 +517,50 @@ export function EmployerWorkspace({
         onWorkspaceChange={onWorkspaceChange ? switchToCandidateWorkspace : undefined}
       />
     </div>
+  );
+}
+
+/** The workspace views. A row too narrow for them scrolls and fades the edge it cuts. */
+function HiringTabs({
+  active,
+  onNavigate,
+}: {
+  active: EmployerWorkspaceRoute;
+  onNavigate: (route: EmployerWorkspaceRoute) => void;
+}) {
+  const navRef = useRef<HTMLElement>(null);
+  useScrollRow(navRef, { selector: '[aria-current="page"]', key: active });
+  return (
+    <nav
+      ref={navRef}
+      aria-label="Hiring"
+      className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
+    >
+      <ul className="flex h-full min-w-max items-stretch gap-0.5">
+        {NAVIGATION.map(({ route: itemRoute, label, icon: Icon }) => {
+          const current = active === itemRoute;
+          return (
+            <li key={itemRoute} className="flex">
+              <button
+                tabIndex={0}
+                type="button"
+                aria-current={current ? 'page' : undefined}
+                onClick={() => onNavigate(itemRoute)}
+                className={cn(
+                  'jobs-section-tab -mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60',
+                  current
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-ink3 hover:text-ink',
+                )}
+              >
+                <Icon className="jobs-section-tab__icon size-3.5 max-sm:hidden" aria-hidden />
+                {label}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }
 

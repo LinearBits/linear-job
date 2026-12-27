@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
@@ -184,4 +184,34 @@ it('loads older email reviews after the visible page', async () => {
   render(<Reviews />);
   fireEvent.click(screen.getByRole('button', { name: 'Load older emails' }));
   expect(await screen.findByText('Older role · Acme')).toBeTruthy();
+});
+
+it('opens the email picked in the queue, even past the first ten', async () => {
+  const reviews = Array.from({ length: 12 }, (_, index) => ({
+    ...review,
+    id: `review-${index}`,
+    jobTitle: `Role ${index}`,
+  }));
+  const list = (selectedId: string | null) => (
+    <AIApplyEmailReviews
+      reviews={reviews}
+      selectedId={selectedId}
+      hasMore={false}
+      error=""
+      moreError=""
+      busy={null}
+      refreshing={false}
+      loadingMore={false}
+      onRefresh={() => {}}
+      onLoadMore={async () => true}
+      onResolve={async () => true}
+    />
+  );
+  const view = render(list(null));
+  expect(screen.queryByText(/^Role 11/)).toBeNull();
+  view.rerender(list('review-11'));
+  const picked = (await screen.findByText(/^Role 11/)).closest('li')!;
+  expect(
+    within(picked).getByRole('checkbox', { name: 'I checked the application outcome.' }),
+  ).toBeTruthy();
 });

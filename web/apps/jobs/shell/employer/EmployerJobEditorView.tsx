@@ -565,7 +565,7 @@ export function EmployerJobEditorView({
                           screeningQuestions(sample, editor.screeningQuestions),
                         );
                       }}
-                      className="rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-1 text-[11px] font-medium text-ink2 transition-colors hover:text-ink"
+                      className="rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-1 text-[12px] font-medium text-ink2 transition-colors hover:text-ink"
                     >
                       + Insert 3 standard engineering questions
                     </button>

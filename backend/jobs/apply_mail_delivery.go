@@ -248,6 +248,10 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 	if err != nil {
 		return nil, 0, err
 	}
+	runID := ""
+	if opts.Run != nil {
+		runID = opts.Run.ID
+	}
 	prepared, err := h.repo.PrepareEmailApply(ctx, EmailApplyPrepare{
 		ApplicationID:         applicationID,
 		ProfileID:             profileID,
@@ -262,6 +266,7 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 		AttachmentContent:     attachment.Content,
 		JobTitle:              app.JobTitle,
 		JobCompany:            app.JobCompany,
+		RunID:                 runID,
 	})
 	if err != nil {
 		return nil, 0, err

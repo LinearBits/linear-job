@@ -11,7 +11,7 @@ import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { CompanyAvatar, sourceLabel } from '@jobs/shell/hub/shared/hubUi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { APPLY_BTN_SECONDARY, APPLY_BTN_SOFT } from '../applyUi';
-import { needsUserReason, type AIApplyRun } from './aiApplyApi';
+import type { AIApplyRun } from './aiApplyApi';
 import { awaitingAnswerApproval } from './aiApplyReviewApi';
 import {
   APPLY_STAGES,
@@ -19,12 +19,13 @@ import {
   applyHost,
   canRetryRun,
   displayRunCompany,
-  extractUnknownFieldQuestion,
   needsReviewBeforeRetry,
   queuedRunDetail,
   runProgress,
   stepTime,
+  stopReason,
   timeAgo,
+  unansweredQuestion,
   unmentionedProviders,
 } from './aiApplyHelpers';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
@@ -66,9 +67,9 @@ export function runStatusWord(run: AIApplyRun): { label: string; tone: string } 
 
 /** The one line under a blocked or failed row that says why. */
 function reasonLine(run: AIApplyRun): string {
-  if (run.status === 'needs_user') return needsUserReason(run.reason);
+  if (run.status === 'needs_user') return stopReason(run);
   if (run.status === 'failed') {
-    return run.reason ? needsUserReason(run.reason) : 'Did not finish automatically.';
+    return run.reason ? stopReason(run) : 'Did not finish automatically.';
   }
   return '';
 }
@@ -128,7 +129,7 @@ export function AIApplyRunRow({
   const atsText =
     run.atsProvider && run.atsProvider !== 'generic' ? sourceLabel(run.atsProvider) : host;
   const reason = reasonLine(run);
-  const question = extractUnknownFieldQuestion(run.reason);
+  const question = unansweredQuestion(run);
   const open = run.status === 'queued' || run.status === 'running' || run.status === 'needs_user';
   // Where an open or failed browser run got to; "Applied" already says a sent one is done.
   const showProgress =

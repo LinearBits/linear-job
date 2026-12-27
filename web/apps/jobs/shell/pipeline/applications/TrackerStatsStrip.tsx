@@ -6,7 +6,7 @@ import type { Application, ApplicationCounts } from '@jobs/shell/jobs/data/jobsA
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PIPELINE_STAGES } from '@jobs/shell/hub/applications/pipelineMeta';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
-import { usePipelineIntel } from './ApplicationWorkspaceFeatures';
+import { usePipelineIntel } from './usePipelineIntel';
 import { stageCounts } from './PipelineBoard';
 import { isStaleApplication } from './trackerSignals';
 import { formatDays, formatRate, trackerStats } from './trackerStats';
@@ -48,7 +48,7 @@ function Stat({
         ) : null}
       </dd>
       {detail ? (
-        <dd className="text-[11px] tabular-nums text-ink3 [overflow-wrap:anywhere]">{detail}</dd>
+        <dd className="text-[12px] tabular-nums text-ink3 [overflow-wrap:anywhere]">{detail}</dd>
       ) : null}
     </div>
   );

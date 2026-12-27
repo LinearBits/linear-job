@@ -99,14 +99,18 @@ export function AIApplySecretValue({
         disabled={state === 'loading'}
         onClick={() => {
           void (shown && value ? Promise.resolve(value) : fetchValue()).then(async (next) => {
-            if (next && (await copyToClipboard(next))) {
-              clearCopyTimer();
-              setState('copied');
-              copyTimer.current = window.setTimeout(() => {
-                copyTimer.current = null;
-                setState('idle');
-              }, 1500);
+            if (!next) return;
+            clearCopyTimer();
+            if (!(await copyToClipboard(next))) {
+              setFailure('Copy blocked. Show it and copy it by hand.');
+              setState('error');
+              return;
             }
+            setState('copied');
+            copyTimer.current = window.setTimeout(() => {
+              copyTimer.current = null;
+              setState('idle');
+            }, 1500);
           });
         }}
       >

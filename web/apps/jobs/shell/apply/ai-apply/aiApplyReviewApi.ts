@@ -71,3 +71,20 @@ export async function approveAIApplyRun(
   }
   return { ok: false, error: res.error || 'Could not approve the answers. Try again.' };
 }
+
+/**
+ * Keeps the typed answer to the question a run stopped on with that run, as
+ * approved, and puts the run back in the queue. Null when this server cannot do it yet.
+ */
+export async function answerAIApplyRun(
+  runId: string,
+  input: { question: string; answer: string; saveToLibrary: boolean; category?: string },
+): Promise<AIApplyRun | null> {
+  const res = await platformFetchResult<{ run?: AIApplyRun }>(
+    `/api/jobs/ai-apply/runs/${encodeURIComponent(runId)}/answer`,
+    { method: 'POST', body: JSON.stringify(input) },
+  );
+  if (res.ok && res.data?.run) return res.data.run;
+  if (res.status === 404 || res.status === 405) return null;
+  throw new Error((!res.ok && res.error) || 'Could not save the answer. Try again.');
+}

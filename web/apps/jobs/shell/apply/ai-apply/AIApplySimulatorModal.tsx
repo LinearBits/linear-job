@@ -4,7 +4,7 @@ import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, CirclePauseIcon, FileTextIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
-import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
+import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { APPLY_BTN_PRIMARY, APPLY_CHIP, APPLY_INPUT, ApplyErrorNotice } from '../applyUi';
 import { simulateAIApply, type SimulateResponse } from './aiApplyApi';
@@ -77,17 +77,13 @@ export function AIApplySimulatorModal({
       enabled: needCandidates,
       staleTime: 0,
       queryFn: async () => {
-        try {
-          const page = await listApplications({ limit: 20 });
-          return (page.applications ?? []).map((app) => ({
-            jobId: app.jobId || undefined,
-            applicationId: app.id,
-            title: app.jobTitle || 'Saved role',
-            company: app.jobCompany || 'Employer',
-          }));
-        } catch {
-          return [];
-        }
+        const page = await listApplicationsStrict({ limit: 20 });
+        return (page.applications ?? []).map((app) => ({
+          jobId: app.jobId || undefined,
+          applicationId: app.id,
+          title: app.jobTitle || 'Saved role',
+          company: app.jobCompany || 'Employer',
+        }));
       },
     },
     queryClient,
@@ -223,7 +219,13 @@ export function AIApplySimulatorModal({
           </p>
         ) : null}
 
-        {!hasTarget && !loading && !fetchingCandidates ? (
+        {!hasTarget && !fetchingCandidates && candidatesQuery.isError ? (
+          <ApplyErrorNotice
+            title="Could not load your saved jobs"
+            description={errorText(candidatesQuery.error, 'Try again.')}
+            onRetry={() => void candidatesQuery.refetch()}
+          />
+        ) : !hasTarget && !loading && !fetchingCandidates ? (
           <p className="py-8 text-center text-[length:var(--fs-xs)] text-ink3">
             Save or queue a job first to preview how AI Apply would fill its form.
           </p>

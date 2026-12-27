@@ -6,7 +6,6 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
-	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -197,8 +196,8 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		Rotate                     bool  `json:"rotate"`
 		IncludeVerifiedCredentials *bool `json:"includeVerifiedCredentials"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*1024)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err, "invalid request body")
 		return
 	}
 	// A public link keeps serving the member's résumé after an impersonation
@@ -421,8 +420,8 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 	var body struct {
 		Language string `json:"language"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, 4*1024)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*1024)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err, "invalid request body")
 		return
 	}
 	language, ok := translateLanguages[strings.ToLower(strings.TrimSpace(body.Language))]

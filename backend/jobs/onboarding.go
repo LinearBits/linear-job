@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -25,8 +26,13 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 		}
 	}
 	if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
-		status["preferences"] = len(prefs.Titles) > 0 || len(h.allTargetTitles(ctx, p.ID, prefs)) > 0
-
+		titles := prefs.Titles
+		if len(titles) == 0 {
+			if titles, err = h.allTargetTitles(ctx, p.ID, prefs); err != nil {
+				slog.Warn("jobs: setup status role titles unavailable", "profile", p.ID, "error", err)
+			}
+		}
+		status["preferences"] = len(titles) > 0
 	}
 	if vault, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil {
 		if vault != nil {

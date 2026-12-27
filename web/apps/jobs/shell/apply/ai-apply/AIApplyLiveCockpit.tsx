@@ -18,6 +18,10 @@ import {
   type CompanionTelemetry,
 } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { APPLY_BTN_SOFT } from '../applyUi';
 import type { AIApplyRun } from './aiApplyApi';
 import { APPLY_STAGES, STEP_COPY, atsProviderLabel, runProgress } from './aiApplyHelpers';
@@ -111,7 +115,8 @@ export function AIApplyLiveCockpit({
 
   const { getTelemetry, focusRunTab, runAiApplyNow, state: bridgeState } = bridge;
 
-  const bridgeConnected = bridgeState.connected;
+  const bridgeConnected = companionReady(bridgeState);
+  const issue = bridgeConnected ? null : companionConnectionIssue(bridgeState);
   const telemetryEnabled = bridgeConnected && typeof getTelemetry === 'function';
   const telemetryQuery = useQuery<CompanionTelemetry | null>(
     {
@@ -256,9 +261,13 @@ export function AIApplyLiveCockpit({
     : !isEngineActive
       ? 'Paused'
       : !bridgeConnected
-        ? bridgeState.installed
-          ? 'Extension not responding'
-          : 'Waiting for extension'
+        ? issue
+          ? issue.kind === 'pending'
+            ? 'Confirm in Companion'
+            : 'Reconnect Companion'
+          : bridgeState.installed
+            ? 'Extension not responding'
+            : 'Waiting for extension'
         : needsScope
           ? 'Not allowed in this Chrome yet'
           : !runnerEnabled
@@ -295,7 +304,7 @@ export function AIApplyLiveCockpit({
       ) : null}
 
       <div className="ai-console__head">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+        <div className="flex min-w-0 flex-[1_1_16rem] flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-ink">
             <TerminalIcon className="size-3.5 text-ink3" aria-hidden />
             <JobsLiveDot
@@ -303,7 +312,7 @@ export function AIApplyLiveCockpit({
               tone={isRunning ? 'good' : state === 'idle' ? 'idle' : 'warn'}
             />
           </span>
-          <p className="min-w-0 flex-1 truncate text-[12px] text-ink2">
+          <p className="min-w-0 flex-[1_1_12rem] text-[12px] text-ink2 [overflow-wrap:anywhere]">
             {isRunning ? (
               <>
                 <span className="font-medium text-ink">{activeTitle}</span>
@@ -339,7 +348,11 @@ export function AIApplyLiveCockpit({
           ) : null}
           {!isRunning && isEngineActive && !bridgeConnected ? (
             <Link to={APPLY_CARDS.extension.to} className={APPLY_BTN_SOFT}>
-              {bridgeState.installed ? 'Check extension' : 'Set up extension'}
+              {issue
+                ? issue.action
+                : bridgeState.installed
+                  ? 'Check extension'
+                  : 'Set up extension'}
             </Link>
           ) : null}
           {!isRunning && isEngineActive && needsScope ? (

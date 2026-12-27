@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sort"
@@ -198,7 +199,9 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	if h.resumes != nil {
 		resumeID := strings.TrimSpace(body.ResumeID)
 		if resumeID == "" {
-			if latest, found, err := h.resumes.LatestResumeIDForOwner(ctx, p.ID); err == nil && found {
+			if latest, found, err := h.resumes.LatestResumeIDForOwner(ctx, p.ID); err != nil {
+				slog.Warn("jobs: mock interview résumé lookup failed", "profile", p.ID, "error", err)
+			} else if found {
 				resumeID = latest
 			}
 		}
@@ -422,7 +425,11 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	answer := clampLen(strings.TrimSpace(body.Answer), maxMockAnswerLen)
+	answer := strings.TrimSpace(body.Answer)
+	if tooLong(answer, maxMockAnswerLen) {
+		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("Keep the answer to %d characters.", maxMockAnswerLen))
+		return
+	}
 	if answer == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "Write or say an answer first.")
 		return

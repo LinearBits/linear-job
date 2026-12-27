@@ -49,8 +49,8 @@ func recordSyncFailure(report *ERPSyncReport, err error) {
 		return
 	}
 	msg := strings.Join(strings.Fields(strings.TrimSpace(err.Error())), " ")
-	if len(msg) > 160 {
-		msg = msg[:157] + "..."
+	if runes := []rune(msg); len(runes) > 160 {
+		msg = string(runes[:157]) + "..."
 	}
 	report.LastErrorSummary = msg
 }

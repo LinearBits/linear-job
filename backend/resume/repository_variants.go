@@ -118,6 +118,15 @@ func (r *Repository) createResumeVariant(
 		rid, uid, label, focus, targetRole, mode, mapping, job,
 		baseMapping, baseVersion, baseContentHash, meta,
 	)
+	if params.JobID.Valid {
+		visible, err := database.JobVisibleTo(ctx, tx, params.JobID, uid)
+		if err != nil {
+			return nil, err
+		}
+		if !visible {
+			params.JobID = pgtype.UUID{}
+		}
+	}
 	if limit > 0 {
 		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs.resume_variants:' || $1::text, 0))`, rid); err != nil {
 			return nil, err

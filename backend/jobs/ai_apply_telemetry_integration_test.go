@@ -2,8 +2,9 @@ package jobs
 
 import (
 	"context"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"testing"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Board reliability is a platform aggregate, while the list of resting

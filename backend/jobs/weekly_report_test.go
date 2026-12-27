@@ -32,7 +32,7 @@ func TestEnrichWeeklyReportActionItems(t *testing.T) {
 	foundSkills := false
 
 	for _, item := range enriched.ActionItems {
-		if strings.Contains(item, "high-priority follow-up(s)") {
+		if strings.Contains(item, "high-priority follow-up") {
 			foundFollowUp = true
 		}
 		if strings.Contains(item, "Backend Development") {
@@ -77,6 +77,18 @@ func TestWeeklyReportMomentumMatchesActivity(t *testing.T) {
 	} {
 		if got := item(tc.applied, tc.studied); !strings.HasPrefix(got, tc.want) {
 			t.Errorf("%s: got %q, want it to start with %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+func TestWeeklyReportActionItemsUseSingularForOne(t *testing.T) {
+	var r WeeklyCareerReport
+	r.AIApply.NeedsUser, r.Pipeline.Saved, r.Pipeline.Interviewing = 1, 1, 1
+	r.Learning.OpenMistakes, r.Inbox.InboundReplies = 1, 1
+	text := strings.Join(enrichWeeklyReportActionItems(finalizeWeeklyReport(r), nil, 1).ActionItems, "\n")
+	for _, bad := range []string{"(s)", "(ies)", "1 saved roles", "replies"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("found %q in:\n%s", bad, text)
 		}
 	}
 }

@@ -2,37 +2,34 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { DownloadIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { csvCell } from '@linearbits/shared/csv';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { localIsoDate } from '@jobs/lib/format/isoDate';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { APPLY_BTN_SOFT, APPLY_ICON_BTN, APPLY_INPUT } from '../applyUi';
-import { needsUserReason, type AIApplyRun, type AIApplyRunStatus } from './aiApplyApi';
+import type { AIApplyRun, AIApplyRunStatus } from './aiApplyApi';
 import {
   AI_APPLY_OWN_REWRITE,
   STATUS_COPY,
-  activeWindowIsExact,
   activityCsv,
   activityFiltersFromUrl,
-  mergeActiveChanges,
   sameRunView,
+  stopReason,
   type ActivityFilterParam,
 } from './aiApplyHelpers';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
 import { useActivitySearch } from './useActivitySearch';
 import { RunsCard, type RunAction } from './AIApplyRunsCard';
 
-export { RunsCard, activeWindowIsExact, activityCsv, mergeActiveChanges, sameRunView };
+export { RunsCard, activityCsv, sameRunView };
 
 function downloadActivity(runs: AIApplyRun[]) {
-  try {
-    triggerDownload(
-      new Blob([`\uFEFF${activityCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
-      `ai-apply-activity-${localIsoDate()}.csv`,
-    );
-  } catch {
-    // Ignore blob creation failures in restricted environments
-  }
+  triggerDownload(
+    new Blob([`\uFEFF${activityCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
+    `ai-apply-activity-${localIsoDate()}.csv`,
+  );
 }
 
 export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
@@ -50,7 +47,7 @@ export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
         (run.channel === 'email' ? 'Email delivery confirmed' : 'Employer portal confirmation'),
       run.totalAttempts ?? run.attempts,
       run.creditCharged ? 'yes' : 'no',
-      run.updatedAt || run.queuedAt,
+      run.finishedAt || run.updatedAt || run.queuedAt,
     ]
       .map(csvCell)
       .join(','),
@@ -59,20 +56,13 @@ export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
 }
 
 function downloadSubmittedProofCsv(runs: AIApplyRun[]) {
-  try {
-    triggerDownload(
-      new Blob([`\uFEFF${submittedProofCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
-      `ai-apply-proof-audit-${localIsoDate()}.csv`,
-    );
-  } catch {
-    // Ignore blob creation failures in restricted environments
-  }
+  triggerDownload(
+    new Blob([`\uFEFF${submittedProofCsv(runs)}`], { type: 'text/csv;charset=utf-8' }),
+    `ai-apply-proof-audit-${localIsoDate()}.csv`,
+  );
 }
 
-/**
- * A list beside its inspector: one bordered surface, the inspector column
- * sticky on wide screens and absent (a side sheet takes over) on narrow ones.
- */
+/** A list beside its inspector: one bordered surface, the inspector column sticky. */
 export function RunsSplit({
   list,
   inspector,
@@ -88,13 +78,13 @@ export function RunsSplit({
       role={label ? 'group' : undefined}
       className={cn(
         'grid min-w-0 items-start rounded-xl border border-[var(--jobs-hairline)] bg-panel',
-        inspector ? 'lg:grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]' : '',
+        inspector ? 'grid-cols-[minmax(0,1fr)_minmax(20rem,25rem)]' : '',
       )}
     >
       <div className="min-w-0">{list}</div>
       {inspector ? (
-        <div className="hidden min-w-0 self-stretch border-l border-[var(--jobs-hairline)] lg:block">
-          <div className="lg:sticky lg:top-0 lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto lg:overscroll-contain">
+        <div className="min-w-0 self-stretch border-l border-[var(--jobs-hairline)]">
+          <div className="sticky top-0 max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain">
             {inspector}
           </div>
         </div>
@@ -136,6 +126,7 @@ export function ActivityWorkbench({
   // job keeps them. Typing replaces the entry; a status, source or order
   // choice adds one, so Back steps to the previous choice, not every keystroke.
   const [searchParams, setSearchParams] = useSearchParams();
+  const { push: toast } = useToast();
   const { query, status, origin, newestFirst } = activityFiltersFromUrl(searchParams);
   const setFilter = useCallback(
     (key: ActivityFilterParam, value: string | null, { replace }: { replace: boolean }) =>
@@ -153,7 +144,14 @@ export function ActivityWorkbench({
   const search = useActivitySearch(query, status, origin, newestFirst);
   // History reads newest first; a filter or search asks the server for its own order.
   const filtered = useMemo(() => {
-    if (search.active) return search.state.runs;
+    if (search.active) {
+      // The live list is fresher than a search page read before the run changed.
+      const live = new Map(runs.map((run) => [run.id, run]));
+      return search.state.runs.map((run) => {
+        const fresh = live.get(run.id);
+        return fresh && Date.parse(fresh.updatedAt) > Date.parse(run.updatedAt) ? fresh : run;
+      });
+    }
     return runs
       .map((run) => ({ run, at: Date.parse(run.updatedAt) }))
       .sort((a, b) => b.at - a.at || b.run.id.localeCompare(a.run.id))
@@ -168,6 +166,14 @@ export function ActivityWorkbench({
     [filtered],
   );
   const showInspector = Boolean(renderInspector && filtered.length > 0);
+  const searchFailed = search.active && Boolean(search.state.error) && filtered.length === 0;
+  const exportRuns = (download: (runs: AIApplyRun[]) => void) => {
+    try {
+      download(filtered);
+    } catch {
+      toast('Could not export your activity. Try again.', 'bad');
+    }
+  };
 
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
@@ -251,7 +257,7 @@ export function ActivityWorkbench({
                   hint={`${filtered.length} shown`}
                   close={close}
                   disabled={filtered.length === 0}
-                  onClick={() => downloadActivity(filtered)}
+                  onClick={() => exportRuns(downloadActivity)}
                 />
                 <MenuItem
                   icon={DownloadIcon}
@@ -259,14 +265,14 @@ export function ActivityWorkbench({
                   hint="Submitted applications with their confirmation"
                   close={close}
                   disabled={submittedRunsCount === 0}
-                  onClick={() => downloadSubmittedProofCsv(filtered)}
+                  onClick={() => exportRuns(downloadSubmittedProofCsv)}
                 />
               </>
             )}
           </MoreMenu>
         </span>
       </div>
-      {search.active && search.ready && !search.state.loading ? (
+      {search.active && search.ready && !search.state.loading && !searchFailed ? (
         <p role="status" className="text-[12px] tabular-nums text-ink3">
           {filtered.length === 1
             ? '1 matching application'
@@ -305,6 +311,13 @@ export function ActivityWorkbench({
                 >
                   Searching all activity…
                 </p>
+              ) : searchFailed ? (
+                <JobsInlineError
+                  className="m-2"
+                  message="Could not search your activity."
+                  retryLabel="Try again"
+                  onRetry={search.refresh}
+                />
               ) : undefined
             }
           />
@@ -325,7 +338,7 @@ export function ActivityWorkbench({
           ) : null
         }
       />
-      {(search.active ? search.state.error : historyError) ? (
+      {!searchFailed && (search.active ? search.state.error : historyError) ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
           {search.active ? search.state.error : historyError}
         </p>
@@ -375,7 +388,7 @@ function ActivitySummary({
   for (const run of runs) {
     counts.set(run.status, (counts.get(run.status) ?? 0) + 1);
     if ((run.status === 'failed' || run.status === 'needs_user') && run.reason) {
-      const label = needsUserReason(run.reason);
+      const label = stopReason(run);
       blockers.set(label, (blockers.get(label) ?? 0) + 1);
     }
   }

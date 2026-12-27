@@ -150,7 +150,7 @@ export function InterviewLoopsPanel() {
             Round prep
           </h3>
         </div>
-        <span className="inline-grid h-6 min-w-6 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft)] px-2 text-[length:var(--fs-2xs)] font-bold tabular-nums text-[var(--jh-ink)]">
+        <span className="inline-grid h-6 min-w-6 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft)] px-2 text-[12px] font-bold tabular-nums text-[var(--jh-ink)]">
           {withRounds.length}
         </span>
       </div>
@@ -168,12 +168,12 @@ export function InterviewLoopsPanel() {
                     {loop.roleTitle} · {loop.company}
                   </Link>
                   {loop.nextRoundAt ? (
-                    <span className="rounded-full bg-[var(--jh-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--jh-ink)]">
+                    <span className="rounded-full bg-[var(--jh-soft)] px-2 py-0.5 text-[12px] font-medium text-[var(--jh-ink)]">
                       Next: {formatShortDate(loop.nextRoundAt)}
                     </span>
                   ) : null}
                   {loop.thankYouPendingCount > 0 ? (
-                    <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[11px] font-medium text-warn">
+                    <span className="rounded-full bg-warn/15 px-2 py-0.5 text-[12px] font-medium text-warn">
                       {loop.thankYouPendingCount} thank-you pending
                     </span>
                   ) : null}
@@ -182,7 +182,7 @@ export function InterviewLoopsPanel() {
               </div>
               <Link
                 to={`${JOBS_PATHS.mockInterviews}?applicationId=${encodeURIComponent(loop.applicationId)}`}
-                className="jobs-btn-soft h-7 px-2.5 text-[11px]"
+                className="jobs-btn-soft h-7 px-2.5 text-[12px]"
               >
                 Practice
               </Link>
@@ -206,7 +206,7 @@ export function InterviewLoopsPanel() {
                           {note.roundName} ({note.roundType.replace('_', ' ')})
                         </span>
                         {note.thankYouSentAt ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-good">
+                          <span className="inline-flex items-center gap-1 text-[12px] text-good">
                             <MailCheckIcon className="h-3 w-3" aria-hidden />
                             Thank-you sent {formatShortDate(note.thankYouSentAt)}
                           </span>
@@ -259,13 +259,13 @@ export function InterviewLoopsPanel() {
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2">
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3">
+              <span className="inline-flex items-center gap-1 text-[12px] font-medium text-ink3">
                 <MessagesSquareIcon className="h-3 w-3" aria-hidden />
                 Practice inside Jobs
               </span>
               <Link
                 to={JOBS_PATHS.mockInterviews}
-                className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel px-2 py-0.5 text-[11px] font-medium text-ink2 hover:border-edge2 hover:text-ink"
+                className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel px-2 py-0.5 text-[12px] font-medium text-ink2 hover:border-edge2 hover:text-ink"
               >
                 Open Mock Interviews
               </Link>

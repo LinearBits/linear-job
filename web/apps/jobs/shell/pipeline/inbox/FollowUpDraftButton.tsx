@@ -58,7 +58,7 @@ export function FollowUpDraftButton({
         Draft follow-up
       </button>
       {error ? (
-        <span role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+        <span role="alert" className="text-[12px] text-bad">
           {error}
         </span>
       ) : null}

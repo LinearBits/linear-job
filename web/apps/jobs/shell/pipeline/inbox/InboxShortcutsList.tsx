@@ -39,7 +39,7 @@ export function InboxShortcutsList() {
           </div>
         ))}
       </dl>
-      <p className="mt-1 text-[11.5px] text-ink3">
+      <p className="mt-1 text-[12px] text-ink3">
         Search understands <code>from:</code>, <code>tag:</code>, <code>is:unread</code>,{' '}
         <code>is:starred</code>, <code>is:waiting</code>, <code>in:sent</code>,{' '}
         <code>in:trash</code>.

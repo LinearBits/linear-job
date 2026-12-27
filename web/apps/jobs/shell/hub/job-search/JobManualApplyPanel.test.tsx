@@ -62,4 +62,23 @@ describe('JobManualApplyPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Mark as applied/i }));
     expect(onMarkApplied).toHaveBeenCalledTimes(1);
   });
+
+  it('never says copied when the browser has no clipboard', async () => {
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    render(
+      <JobManualApplyPanel
+        jobTitle="Staff Engineer"
+        companyName="Acme"
+        resumeText="Experienced engineer"
+        answers={[]}
+        alreadyApplied={false}
+        busy={false}
+        onMarkApplied={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Copy résumé text/i }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText('Copied résumé')).toBeNull();
+  });
 });

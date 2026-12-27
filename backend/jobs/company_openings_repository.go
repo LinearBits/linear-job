@@ -84,8 +84,15 @@ on conflict (company_slug) do update set
 		if err := putOpenings(ctx, tx, slug, board.Openings); err != nil {
 			return err
 		}
+		// A role missing from a partial read may still be open, so it stays until
+		// it has gone unseen as long as a shared one may.
+		grace := time.Duration(0)
+		if board.Partial {
+			grace = sharedOpeningMaxAge
+		}
 		_, err := tx.Exec(ctx, `
-delete from jobs.company_openings where company_slug = $1 and last_seen_at < now()`, slug)
+delete from jobs.company_openings
+ where company_slug = $1 and last_seen_at < now() - make_interval(secs => $2)`, slug, grace.Seconds())
 		return err
 	})
 }

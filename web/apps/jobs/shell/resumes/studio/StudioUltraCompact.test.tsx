@@ -323,7 +323,7 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
 
   it('TailorBatchQueue surfaces tracked-job load errors with Retry and skips blind tailoring when fetchJob fails', async () => {
     const listSpy = vi
-      .spyOn(jobsApi, 'listApplications')
+      .spyOn(jobsApi, 'listApplicationsStrict')
       .mockRejectedValueOnce(new Error('Applications service offline'))
       .mockResolvedValue({
         applications: [

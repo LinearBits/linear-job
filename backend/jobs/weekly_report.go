@@ -77,19 +77,23 @@ type weeklyReportStore interface {
 func finalizeWeeklyReport(r WeeklyCareerReport) WeeklyCareerReport {
 	items := make([]string, 0, 5)
 	if r.AIApply.NeedsUser > 0 {
-		items = append(items, fmt.Sprintf("Unblock %d AI Apply run(s) waiting for manual review or CAPTCHA completion.", r.AIApply.NeedsUser))
+		items = append(items, fmt.Sprintf("Unblock %d AI Apply run%s waiting for manual review or CAPTCHA completion.", r.AIApply.NeedsUser, pluralS(r.AIApply.NeedsUser)))
 	}
 	if r.Pipeline.Saved > 0 && r.Pipeline.AppliedInWin == 0 {
-		items = append(items, fmt.Sprintf("You have %d saved roles queued — convert top matches to applications this week.", r.Pipeline.Saved))
+		items = append(items, fmt.Sprintf("You have %d saved role%s queued — convert top matches to applications this week.", r.Pipeline.Saved, pluralS(r.Pipeline.Saved)))
 	}
 	if r.Pipeline.Interviewing > 0 && r.Learning.StudyEventsCount == 0 {
-		items = append(items, fmt.Sprintf("You have %d active interview loop(s) — schedule a Learn mock session or problem set.", r.Pipeline.Interviewing))
+		items = append(items, fmt.Sprintf("You have %d active interview loop%s — schedule a Learn mock session or problem set.", r.Pipeline.Interviewing, pluralS(r.Pipeline.Interviewing)))
 	}
 	if r.Learning.OpenMistakes > 0 {
-		items = append(items, fmt.Sprintf("Review %d open item(s) in your Mistake Journal before your next coding round.", r.Learning.OpenMistakes))
+		items = append(items, fmt.Sprintf("Review %d open item%s in your Mistake Journal before your next coding round.", r.Learning.OpenMistakes, pluralS(r.Learning.OpenMistakes)))
 	}
 	if r.Inbox.InboundReplies > 0 {
-		items = append(items, fmt.Sprintf("Respond promptly to %d inbound recruiter/ATS email reply(ies) from this period.", r.Inbox.InboundReplies))
+		replies := "replies"
+		if r.Inbox.InboundReplies == 1 {
+			replies = "reply"
+		}
+		items = append(items, fmt.Sprintf("Respond promptly to %d inbound recruiter/ATS email %s from this period.", r.Inbox.InboundReplies, replies))
 	}
 	if len(items) == 0 {
 		items = append(items, weeklyMomentumItem(r))
@@ -117,7 +121,7 @@ func weeklyMomentumItem(r WeeklyCareerReport) string {
 func enrichWeeklyReportActionItems(r WeeklyCareerReport, meta *ResumeEnrichmentMetadata, highPriorityFollowUps int) WeeklyCareerReport {
 	if highPriorityFollowUps > 0 {
 		r.ActionItems = append([]string{
-			fmt.Sprintf("You have %d high-priority follow-up(s) waiting in your outreach queue.", highPriorityFollowUps),
+			fmt.Sprintf("You have %d high-priority follow-up%s waiting in your outreach queue.", highPriorityFollowUps, pluralS(highPriorityFollowUps)),
 		}, r.ActionItems...)
 	}
 	if meta != nil {

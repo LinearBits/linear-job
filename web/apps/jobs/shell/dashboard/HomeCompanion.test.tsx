@@ -98,6 +98,16 @@ describe('HomeCompanion', () => {
     expect(screen.getByRole('link', { name: 'Get Job Companion' }).getAttribute('href')).toBe(
       'https://store.example/companion',
     );
+    expect(screen.getByRole('button', { name: /Already installed\? Reload/ })).toBeTruthy();
+  });
+
+  it('lets the member start a waiting pairing again', async () => {
+    env.state = { ...CONNECTED, connected: false, pairingPending: true };
+    render(tree());
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+    await waitFor(() =>
+      expect(env.pair).toHaveBeenCalledWith(expect.objectContaining({ restart: true })),
+    );
   });
 
   it('waits for Companion’s first answer before offering to connect it', async () => {

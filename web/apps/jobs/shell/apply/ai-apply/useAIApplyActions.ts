@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
+import { companionReady } from '@jobs/shell/hub/shared/companionConnectionIssue';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   cancelAIApplyRun,
@@ -14,9 +16,10 @@ import {
   type AIApplySkip,
 } from './aiApplyApi';
 import { batchAIApplyRuns, type AIApplyBatchAction } from './aiApplyCockpitApi';
-import { newQueueRuns } from './aiApplyActions';
-import { canRetryRun, errorText, needsReviewBeforeRetry } from './aiApplyHelpers';
+import { newQueueRuns, runnerStartHint } from './aiApplyActions';
+import { canRetryRun, errorText, heldCancelText, needsReviewBeforeRetry } from './aiApplyHelpers';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
+import { refreshSearchedRuns } from './useActivitySearch';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 
 export interface AIApplyFlash {
@@ -47,6 +50,7 @@ export function useAIApplyActions({
   removeEmailReview,
   loadEmailReviews,
 }: UseAIApplyActionsArgs) {
+  const { queryClient } = useAppRuntime();
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<AIApplyFlash | null>(null);
   const actionPending = useRef(false);
@@ -75,6 +79,7 @@ export function useAIApplyActions({
             ...(message.undo ? { undo: message.undo } : {}),
           });
         }
+        refreshSearchedRuns(queryClient);
         await load();
         return true;
       } catch (err) {
@@ -85,7 +90,7 @@ export function useAIApplyActions({
         setBusy(null);
       }
     },
-    [load],
+    [load, queryClient],
   );
 
   const updateSettings = useCallback(
@@ -100,7 +105,7 @@ export function useAIApplyActions({
 
   const wakeExtensionRunner = useCallback(async () => {
     const state = bridge.state;
-    if (!state.installed || !state.connected || state.aiApplyPermission === false) return;
+    if (!state.installed || !companionReady(state) || state.aiApplyPermission === false) return;
     if (state.aiApplyPauseReason === 'scope') return;
     try {
       if (state.aiApplyEnabled === false && bridge.setAiApplyRunner) {
@@ -120,6 +125,10 @@ export function useAIApplyActions({
         const title = run.jobTitle || 'the application';
         if (action === 'cancel') {
           const canceled = await cancelAIApplyRun(run.id);
+          if (canceled && canceled.status !== 'canceled') {
+            if (canceled.channel === 'email') void loadEmailReviews(true);
+            return { kind: 'warn', text: heldCancelText(canceled) };
+          }
           // A browser run whose application still waits can go straight back in.
           // Undo is a plain retry, so a run that may already have gone through gets no Undo.
           const after = canceled ?? run;
@@ -141,7 +150,7 @@ export function useAIApplyActions({
         if (success && activeLimit > 100) void refreshExpandedActive(activeLimit, true);
       });
     },
-    [act, activeLimit, refreshExpandedActive, wakeExtensionRunner],
+    [act, activeLimit, loadEmailReviews, refreshExpandedActive, wakeExtensionRunner],
   );
 
   const handleEmailReview = useCallback(
@@ -192,8 +201,11 @@ export function useAIApplyActions({
   );
 
   const answerSaved = useCallback(
-    () => setFlash({ kind: 'ok', text: 'Saved answer to your Answer Library.' }),
-    [],
+    (_question?: string, text = 'Saved answer to your Answer Library.') => {
+      setFlash({ kind: 'ok', text });
+      refreshSearchedRuns(queryClient);
+    },
+    [queryClient],
   );
 
   const queueSavedJobs = useCallback(
@@ -220,7 +232,8 @@ export function useAIApplyActions({
           (run) => run.channel === 'email' && run.status === 'submitted',
         ).length;
         const waiting = created.length - sentByEmail;
-        if (created.some((run) => run.channel !== 'email')) void wakeExtensionRunner();
+        const forBrowser = created.filter((run) => run.channel !== 'email').length;
+        if (forBrowser) void wakeExtensionRunner();
         const summary = [
           sentByEmail
             ? `Sent ${sentByEmail} application${sentByEmail === 1 ? '' : 's'} by email`
@@ -229,6 +242,7 @@ export function useAIApplyActions({
           alreadyOpen
             ? `${alreadyOpen} application${alreadyOpen === 1 ? '' : 's'} already in AI Apply`
             : '',
+          runnerStartHint(bridge.state, forBrowser),
         ]
           .filter(Boolean)
           .join('. ');
@@ -240,7 +254,7 @@ export function useAIApplyActions({
       });
       return success ? { queuedRuns, staleIds } : { queuedRuns: [], staleIds: [] };
     },
-    [act, wakeExtensionRunner],
+    [act, bridge.state, wakeExtensionRunner],
   );
 
   /** Queues a skipped job again once the candidate vouched for it (cooldown, or not sent before). */
@@ -277,23 +291,29 @@ export function useAIApplyActions({
         const res = await batchAIApplyRuns(action, runIds);
         if (action !== 'cancel' && res.succeeded.length > 0) void wakeExtensionRunner();
         if (action === 'cancel' && res.succeeded.length > 0) notifyCreditsChanged();
-        const okCount = res.succeeded.length;
-        const failCount = res.failed.length;
+        // An older server counts a run it had to keep open as canceled.
+        const held = action === 'cancel' ? res.runs.filter((run) => run.status !== 'canceled') : [];
+        if (held.some((run) => run.channel === 'email')) void loadEmailReviews(true);
+        const failed = new Map(res.failed.map((item) => [item.id, item.error]));
+        for (const run of held) if (!failed.has(run.id)) failed.set(run.id, heldCancelText(run));
+        const okCount = res.succeeded.filter((id) => !failed.has(id)).length;
+        const failCount = failed.size;
+        const [firstError] = failed.values();
         if (okCount === 0 && failCount > 0) {
           return {
             kind: 'warn' as const,
-            text: res.failed[0]?.error || 'No selected runs could be updated.',
+            text: firstError || 'No selected runs could be updated.',
           };
         }
         return {
           kind: failCount > 0 ? ('warn' as const) : ('ok' as const),
-          text: `${verb} ${okCount} application${okCount === 1 ? '' : 's'}${failCount > 0 ? ` · ${failCount} skipped (${res.failed[0]?.error ?? 'check individually'})` : ''}.`,
+          text: `${verb} ${okCount} application${okCount === 1 ? '' : 's'}${failCount > 0 ? ` · ${failCount} skipped (${(firstError || 'check individually').replace(/\.$/, '')})` : ''}.`,
         };
       });
       if (success && activeLimit > 100) void refreshExpandedActive(activeLimit, true);
       return success;
     },
-    [act, activeLimit, refreshExpandedActive, wakeExtensionRunner],
+    [act, activeLimit, loadEmailReviews, refreshExpandedActive, wakeExtensionRunner],
   );
 
   const handlePrioritizeRun = useCallback(

@@ -238,7 +238,10 @@ export function useStudioExtraCommands({
             );
             if (changedCount > 0) {
               editShown(next);
-              toast(`Standardized ${changedCount} skills via Tech Encyclopedia.`, 'good');
+              toast(
+                `Standardized ${changedCount} ${changedCount === 1 ? 'skill' : 'skills'} via Tech Encyclopedia.`,
+                'good',
+              );
             }
           },
         },

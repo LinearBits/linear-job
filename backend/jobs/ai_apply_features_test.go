@@ -14,6 +14,7 @@ import (
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-job/access/accesstest"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func newFeatureTestHandler(store Store, p *profile.Profile, resumes ResumeSource) *Handler {
@@ -48,6 +49,9 @@ func (m *featureTestStore) GrantMonthlyCredits(context.Context, string, int, str
 }
 func (m *featureTestStore) GetCreditBalance(context.Context, string, int) (int, error) {
 	return 10, nil
+}
+func (m *featureTestStore) ListOpenAIApplyApplications(context.Context, string) ([]AIApplyOpenApplication, error) {
+	return nil, nil
 }
 func (m *featureTestStore) ListCreditLedger(context.Context, string) ([]CreditLedgerEntry, error) {
 	return nil, nil
@@ -441,6 +445,36 @@ func TestAIApplySimulate(t *testing.T) {
 	}
 }
 
+func TestAIApplySimulateOnlyShowsAnswersTheFieldTakes(t *testing.T) {
+	simulate := func(options string) SimulatedAnswer {
+		t.Helper()
+		store := &featureTestStore{}
+		job, _ := store.GetJob(context.Background(), "job-1")
+		job.ScreeningQuestions = json.RawMessage(`[{"label":"Years of Go experience?","type":"select","options":` + options + `}]`)
+		store.job = job
+		rec := httptest.NewRecorder()
+		newFeatureTestHandler(store, featureProProfile(), nil).handleAIApplySimulate(rec,
+			httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/simulate", strings.NewReader(`{"jobId":"job-1"}`)))
+		var res SimulateResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatalf("simulate: %v %s", err, rec.Body.String())
+		}
+		for _, a := range res.SimulatedAnswers {
+			if a.Question == "Years of Go experience?" {
+				return a
+			}
+		}
+		t.Fatalf("question missing: %s", rec.Body.String())
+		return SimulatedAnswer{}
+	}
+	if got := simulate(`["2 years","7 years"]`); got.Answer != "7 years" || got.Source != "saved" {
+		t.Fatalf("matching option = %+v", got)
+	}
+	if got := simulate(`["Red","Blue"]`); got.AutoFill || got.Source != "none" {
+		t.Fatalf("no matching option = %+v, want it left to the candidate", got)
+	}
+}
+
 func TestAIApplySimulateNotFound(t *testing.T) {
 	store := &featureTestStore{}
 	handler := newFeatureTestHandler(store, featureProProfile(), nil)
@@ -546,5 +580,83 @@ func TestRefusedQueueKeepsTheApplicationResume(t *testing.T) {
 	}
 	if store.updates != 0 {
 		t.Fatalf("a refused queue changed the application's résumé (%d updates)", store.updates)
+	}
+}
+
+// heldCreditsStore has open runs holding credits.
+type heldCreditsStore struct {
+	*featureTestStore
+	balance int
+	open    []string
+}
+
+func (s *heldCreditsStore) readCreditSnapshot(context.Context, string, pgtype.UUID, int) (creditSnapshot, error) {
+	return creditSnapshot{balance: s.balance, reserved: len(s.open)}, nil
+}
+
+func (s *heldCreditsStore) ListOpenAIApplyApplications(context.Context, string) ([]AIApplyOpenApplication, error) {
+	out := make([]AIApplyOpenApplication, 0, len(s.open))
+	for _, id := range s.open {
+		out = append(out, AIApplyOpenApplication{ApplicationID: id, RunID: "run-" + id, Status: aiRunQueued})
+	}
+	return out, nil
+}
+
+func TestAIApplyPreflightCountsHeldCreditsOnce(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		balance int
+		open    []string
+		targets string
+		passed  bool
+		detail  string
+		blocker string
+		warning string
+	}{
+		{"queued runs hold every credit", 2, []string{"app-1", "app-2"}, `["app-1","app-2"]`, true, "already held", "", ""},
+		{"a new target with every credit held", 2, []string{"app-1", "app-2"}, `["app-1","app-3"]`, false, "No free credits", creditsHeldMessage, ""},
+		{"no credits at all", 0, nil, `["app-1"]`, false, "No credits left", "You are out of application credits", ""},
+		{"too few for the new targets", 3, []string{"app-1", "app-2"}, `["app-1","app-2","app-3","app-4"]`, false, "1 credit left", "", "1 credit left for 2 jobs"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &heldCreditsStore{featureTestStore: &featureTestStore{}, balance: tc.balance, open: tc.open}
+			h := newFeatureTestHandler(store, featureProProfile(), nil)
+			rec := httptest.NewRecorder()
+			h.handleAIApplyPreflight(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/preflight", strings.NewReader(`{"applicationIds":`+tc.targets+`}`)))
+			var res PreflightResponse
+			if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &res) != nil {
+				t.Fatalf("preflight: %d %s", rec.Code, rec.Body.String())
+			}
+			for _, check := range res.Checks {
+				if check.ID == "credits-balance" && (check.Passed != tc.passed || !strings.Contains(check.Detail, tc.detail)) {
+					t.Fatalf("credits check = %+v, want passed %v with %q", check, tc.passed, tc.detail)
+				}
+			}
+			blockers, warnings := strings.Join(res.Blockers, "\n"), strings.Join(res.Warnings, "\n")
+			if !strings.Contains(blockers, tc.blocker) || tc.blocker == "" && strings.Contains(blockers, "credits") {
+				t.Fatalf("blockers = %q, want %q", res.Blockers, tc.blocker)
+			}
+			if !strings.Contains(warnings, tc.warning) || tc.warning == "" && strings.Contains(warnings, "credit") {
+				t.Fatalf("warnings = %q, want %q", res.Warnings, tc.warning)
+			}
+		})
+	}
+}
+
+func TestAIApplyReadinessWarnsWhenOpenRunsHoldTheCredits(t *testing.T) {
+	h := newFeatureTestHandler(&featureTestStore{}, featureProProfile(), nil)
+	for _, tc := range []struct {
+		credits        creditSnapshot
+		status, detail string
+	}{
+		{creditSnapshot{balance: 2, reserved: 2}, "warn", creditsHeldMessage},
+		{creditSnapshot{}, "blocker", "0 spendable credits left"},
+		{creditSnapshot{balance: 5, reserved: 2}, "ok", "3 available"},
+	} {
+		got := h.buildAIApplyReadiness(context.Background(), "profile-1", nil, aiApplyIdentity{}, aiApplyRunner{}, &tc.credits, true)
+		item := got.Items[len(got.Items)-1]
+		if item.ID != "credits" || item.Status != tc.status || item.Detail != tc.detail {
+			t.Fatalf("credits %+v: item = %+v, want %s %q", tc.credits, item, tc.status, tc.detail)
+		}
 	}
 }

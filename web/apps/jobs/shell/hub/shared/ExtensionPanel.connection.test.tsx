@@ -247,6 +247,61 @@ describe('ExtensionPanel connection state', () => {
     expect(screen.queryByText(/Confirm in the Job Companion window/)).toBeNull();
   });
 
+  it('starts a pairing again while an earlier one still waits', async () => {
+    const seen = companion((msg) => {
+      if (msg.type === 'ping') return { ...PAIRED_PING, connected: false, pairingPending: true };
+      if (msg.type === 'pair') {
+        return { paired: false, pendingConfirmation: true, pairingPending: true };
+      }
+      return undefined;
+    });
+    api.createPairingCode.mockResolvedValue({
+      code: 'WXYZ-1234',
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    });
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Start again' }));
+    await waitFor(() =>
+      expect(seen.find((msg) => msg.type === 'pair')?.payload).toMatchObject({
+        pairingCode: 'WXYZ-1234',
+      }),
+    );
+  });
+
+  it('has the Companion check its key once this browser is revoked', async () => {
+    let revoked = false;
+    const seen = companion((msg) => {
+      if (msg.type === 'ping') return { ...PAIRED_PING, needsReconnect: revoked };
+      if (msg.type === 'getTelemetry') {
+        revoked = true;
+        return { telemetry: {} };
+      }
+      return undefined;
+    });
+    api.listExtensionDevices.mockResolvedValue([makeDevice('device-1', 'This Chrome')]);
+    api.revokeExtensionDevice.mockResolvedValue(undefined);
+    renderPanel();
+
+    await screen.findByText('This browser');
+    fireEvent.click(screen.getByRole('button', { name: /^Revoke This Chrome/ }));
+    expect(await screen.findByText('Job Companion needs to reconnect')).toBeTruthy();
+    expect(seen.find((msg) => msg.type === 'getTelemetry')?.payload).toMatchObject({
+      refresh: true,
+    });
+    expect(screen.queryByText(/Connected in this browser/)).toBeNull();
+  });
+
+  it('offers a reload beside Install, for an extension this page opened before', async () => {
+    delete document.documentElement.dataset.linearJobCompanion;
+    siteConfig.jobs = { extensionStores: { chrome: DEFAULT_CHROME_EXTENSION_STORE_URL } };
+    const reload = vi.spyOn(window.location, 'reload').mockImplementation(() => undefined);
+    renderPanel();
+    expect(await screen.findByRole('link', { name: /Install for Chrome/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Already installed? Reload this page' }));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
   it('warns when this Chrome is paired with another account and offers no Side Panel', async () => {
     companion((msg) =>
       msg.type === 'ping' ? { ...PAIRED_PING, accountFingerprint: 'a'.repeat(32) } : undefined,

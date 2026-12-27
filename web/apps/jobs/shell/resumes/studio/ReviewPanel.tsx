@@ -192,11 +192,14 @@ export function ReviewPanel({
                         );
                         if (changedCount > 0) {
                           setMapping(next);
-                          onToast(`Standardized ${changedCount} skills via Tech Encyclopedia.`);
+                          onToast(
+                            `Standardized ${changedCount} ${changedCount === 1 ? 'skill' : 'skills'} via Tech Encyclopedia.`,
+                          );
                         }
                       }}
                     >
-                      Canonicalize {encAudit.aliasNormalizations.length} skills
+                      Canonicalize {encAudit.aliasNormalizations.length}{' '}
+                      {encAudit.aliasNormalizations.length === 1 ? 'skill' : 'skills'}
                     </button>
                   ) : null}
                   {encAudit.implicitSkills.length > 0 && onAddSkills ? (

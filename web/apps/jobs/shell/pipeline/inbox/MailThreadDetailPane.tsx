@@ -223,7 +223,7 @@ export function MailThreadDetailPane({
             <span className="flex-1" />
           )}
           {activeIndex >= 0 ? (
-            <span className="flex shrink-0 items-center text-[11.5px] tabular-nums text-ink3">
+            <span className="flex shrink-0 items-center text-[12px] tabular-nums text-ink3">
               <button
                 tabIndex={0}
                 type="button"

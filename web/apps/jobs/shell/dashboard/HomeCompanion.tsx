@@ -11,6 +11,7 @@ import {
   type CompanionCaptureMode,
 } from '@jobs/shell/hub/shared/companionCapabilities';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
+import { CompanionReloadHint } from '@jobs/shell/hub/shared/CompanionReloadHint';
 import {
   storeLinkForThisBrowser,
   useCompanionBrowser,
@@ -80,7 +81,7 @@ function CompanionRow() {
     const timer = window.setTimeout(() => setWaited(true), FIRST_ANSWER_MS);
     return () => window.clearTimeout(timer);
   }, [state.installed]);
-  useEffect(() => setNote(''), [state.captureMode, state.connected]);
+  useEffect(() => setNote(''), [state.captureMode, state.connected, state.pairingPending]);
 
   if (!state.installed) {
     return (
@@ -100,11 +101,10 @@ function CompanionRow() {
             Set up Job Companion
           </Link>
         )}
+        <CompanionReloadHint className="jobs-card__link" />
       </Row>
     );
   }
-
-  if (issue?.kind === 'pending') return <Row text={issue.detail} />;
 
   if (!state.connected || issue) {
     if (!issue && state.appBase === null && !waited) {
@@ -113,7 +113,10 @@ function CompanionRow() {
     const connect = async () => {
       if (busy) return;
       setBusy(true);
-      const out = await quickPairCompanion({ pairBrowser: bridge.pairBrowser });
+      const out = await quickPairCompanion({
+        pairBrowser: bridge.pairBrowser,
+        restart: issue?.kind === 'pending',
+      });
       setBusy(false);
       setNote(out.ok ? (out.pending ? CONFIRM_IN_COMPANION : '') : out.error);
     };

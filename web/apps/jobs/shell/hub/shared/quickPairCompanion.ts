@@ -184,13 +184,15 @@ export async function quickPairCompanion(input: {
   pairBrowser: PairBrowser;
   deviceName?: string;
   aiApply?: boolean;
+  /** "Start again": replace a pairing whose window is still asking. */
+  restart?: boolean;
   runtime?: AppRuntime;
 }): Promise<QuickPairOutcome> {
   const rawName = (input.deviceName ?? '').trim();
   const label = rawName && rawName !== 'My browser' ? rawName : 'This Chrome';
   const aiApply = Boolean(input.aiApply);
   // The Companion's window is already asking the member: a second code would only replace it.
-  if (companionPairingPending()) return { ok: true, pending: true, reply: null };
+  if (!input.restart && companionPairingPending()) return { ok: true, pending: true, reply: null };
   if (companionPairsWithCodes())
     return pairWithCode(input.pairBrowser, label, aiApply, input.runtime);
   let key = takeHeldKey(aiApply, input.runtime);

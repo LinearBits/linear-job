@@ -26,6 +26,7 @@ import {
   isVerified,
   roleTitle,
   statusColor,
+  RefreshFailedAlert,
 } from './employerUi';
 import { buildAttentionItems, stageDistribution } from './employerIntelligence';
 import { departmentLabel } from './roleCategories';
@@ -89,7 +90,7 @@ function PipelineStrip({
         {empty ? null : (
           <p
             data-testid="employer-funnel-conversion"
-            className="flex flex-wrap items-center gap-x-3 text-[length:var(--fs-2xs)] tabular-nums text-ink3 max-sm:basis-full"
+            className="flex flex-wrap items-center gap-x-3 text-[12px] tabular-nums text-ink3 max-sm:basis-full"
           >
             <span>
               Interview rate:{' '}
@@ -112,7 +113,7 @@ function PipelineStrip({
       {/* Hairlines come from a 1px gap over the edge colour, so wrapped rows keep whole borders. */}
       <div className="grid grid-cols-2 gap-px bg-[var(--jobs-hairline)] sm:grid-cols-4 lg:grid-cols-7">
         <button tabIndex={0} type="button" className={cell} onClick={() => onRouteChange('jobs')}>
-          <span className="text-[length:var(--fs-2xs)] font-medium text-ink3">Live roles</span>
+          <span className="text-[12px] font-medium text-ink3">Live roles</span>
           <span className="text-lg font-semibold leading-6 tabular-nums text-ink">
             {analytics.activeJobs}
           </span>
@@ -123,7 +124,7 @@ function PipelineStrip({
           className={cell}
           onClick={() => onRouteChange('candidates')}
         >
-          <span className="text-[length:var(--fs-2xs)] font-medium text-ink3">Applicants</span>
+          <span className="text-[12px] font-medium text-ink3">Applicants</span>
           <span className="text-lg font-semibold leading-6 tabular-nums text-ink">{total}</span>
         </button>
         {stages.map(({ stage, count, share }) => (
@@ -135,15 +136,13 @@ function PipelineStrip({
             aria-label={`${STAGE_LABELS[stage]}: ${count} (${share}%)`}
             onClick={() => onRouteChange('candidates')}
           >
-            <span className="flex items-center gap-1.5 text-[length:var(--fs-2xs)] font-medium text-ink3">
+            <span className="flex items-center gap-1.5 text-[12px] font-medium text-ink3">
               <StageDot stage={stage} />
               {STAGE_LABELS[stage]}
             </span>
             <span className="flex items-baseline gap-1.5">
               <span className="text-lg font-semibold leading-6 tabular-nums text-ink">{count}</span>
-              {empty ? null : (
-                <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">{share}%</span>
-              )}
+              {empty ? null : <span className="text-[12px] tabular-nums text-ink3">{share}%</span>}
             </span>
             <span aria-hidden className="mt-0.5 h-0.5 overflow-hidden rounded-full bg-ink3/15">
               <span
@@ -424,14 +423,15 @@ export function EmployerDashboard({
   const [jobsError, setJobsError] = useState('');
   const [latestError, setLatestError] = useState('');
   const requestRef = useRef(0);
-  const hasLoadedRef = useRef(false);
+  const [loaded, setLoaded] = useState(false);
+  const loadedRef = useRef(false);
   const verified = isVerified(organization);
 
   const load = useCallback(async () => {
     const requestId = ++requestRef.current;
     // EmployerWorkspace keys this component by organization.id (a remount on org
     // switch), so an in-place org-change reset here is unreachable — dropped.
-    if (!hasLoadedRef.current) setLoading(true);
+    if (!loadedRef.current) setLoading(true);
     setError('');
     setAnalyticsError('');
     setJobsError('');
@@ -442,6 +442,8 @@ export function EmployerDashboard({
         if (requestId !== requestRef.current) return;
         setJobs(nextJobs);
         setAnalytics(null);
+        loadedRef.current = true;
+        setLoaded(true);
         return;
       }
       const [analyticsResult, jobsResult, latestResult] = await Promise.allSettled([
@@ -450,6 +452,8 @@ export function EmployerDashboard({
         listEmployerApplicants(organization.id, { limit: LATEST_APPLICANTS, offset: 0 }),
       ]);
       if (requestId !== requestRef.current) return;
+      loadedRef.current = true;
+      setLoaded(true);
       if (analyticsResult.status === 'fulfilled') {
         setAnalytics(analyticsResult.value);
       } else {
@@ -469,7 +473,6 @@ export function EmployerDashboard({
       if (requestId === requestRef.current) setError(compactError(nextError));
     } finally {
       if (requestId === requestRef.current) {
-        hasLoadedRef.current = true;
         setLoading(false);
       }
     }
@@ -513,7 +516,12 @@ export function EmployerDashboard({
         }
       />
       {loading ? <LoadingState label="Loading the hiring overview" /> : null}
-      {!loading && error ? <ErrorState message={error} onRetry={() => void load()} /> : null}
+      {!loading && error && !loaded ? (
+        <ErrorState message={error} onRetry={() => void load()} />
+      ) : null}
+      {!loading && error && loaded ? (
+        <RefreshFailedAlert message={error} onRetry={() => void load()} />
+      ) : null}
       {!loading && !error && verified && analyticsError ? (
         <InlineAlert
           tone="warn"
@@ -538,7 +546,7 @@ export function EmployerDashboard({
           Roles could not be loaded, so the next steps may be incomplete: {jobsError}
         </InlineAlert>
       ) : null}
-      {!loading && !error && !verified ? (
+      {!loading && (!error || loaded) && !verified ? (
         <EmployerPanel>
           <EmptyState
             art="lock"

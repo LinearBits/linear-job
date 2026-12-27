@@ -14,6 +14,7 @@ import {
   UserCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SECONDARY, APPLY_CHIP, ApplyErrorNotice } from '../applyUi';
@@ -81,6 +82,7 @@ function Field({
 
 export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalProps) {
   const { queryClient } = useAppRuntime();
+  const { push: toast } = useToast();
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -110,10 +112,14 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
 
   const handleDownload = () => {
     if (!data) return;
-    triggerDownload(
-      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-      `submission-proof-${data.runId.slice(0, 8)}.json`,
-    );
+    try {
+      triggerDownload(
+        new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+        `submission-proof-${data.runId.slice(0, 8)}.json`,
+      );
+    } catch {
+      toast('Could not download the receipt. Try again.', 'bad');
+    }
   };
 
   if (!isOpen) return null;

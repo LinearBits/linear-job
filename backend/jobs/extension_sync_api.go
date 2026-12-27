@@ -46,6 +46,9 @@ type extensionUpsertRequest struct {
 	Post            json.RawMessage `json:"post"`
 	ResumeID        string          `json:"resumeId"`
 	ResumeVariantID string          `json:"resumeVariantId"`
+	// ResumeChosen marks a résumé the person picked, which may replace the one
+	// the application already has.
+	ResumeChosen bool `json:"resumeChosen"`
 	// ObservedUpdatedAt is the application's updatedAt when the extension last
 	// read it; a newer row keeps its notes and lead fields.
 	ObservedUpdatedAt applicationVersion `json:"observedUpdatedAt"`

@@ -1,6 +1,7 @@
 import { apiUrl } from '@linearbits/shared/api/request';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import type { ApplicationEventItem } from '@jobs/shell/jobs/data/featuresApi';
 
 /** One `application.changed` event from `GET /api/jobs/events`. */
 export interface ApplicationChange {
@@ -347,4 +348,22 @@ export function subscribeApplicationEvents(
     disconnect(state);
     state.lastEventId = '';
   };
+}
+
+export function shortDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+  });
+}
+
+/** A reminder due before today (local) that is still open. */
+export function isOverdue(reminder: ApplicationEventItem, now = new Date()): boolean {
+  if (reminder.completedAt || !reminder.dueAt) return false;
+  const due = new Date(reminder.dueAt);
+  if (Number.isNaN(due.getTime())) return false;
+  return due < new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }

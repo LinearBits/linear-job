@@ -272,11 +272,13 @@ export function addApplicationTimelineEvent(
   );
 }
 
+/** One application's reminders; rejects when they could not be read. */
 export async function listApplicationReminders(appId: string): Promise<ApplicationEventItem[]> {
-  const res = await platformFetch<{ reminders: ApplicationEventItem[] }>(
+  const res = await platformFetchResult<{ reminders: ApplicationEventItem[] }>(
     `/api/jobs/applications/${encodeURIComponent(appId)}/reminders`,
   );
-  return res?.reminders ?? [];
+  if (!res.ok) throw new Error(res.error);
+  return res.data?.reminders ?? [];
 }
 
 export function addApplicationReminder(appId: string, body: { note: string; dueAt?: string }) {
@@ -344,12 +346,14 @@ export function deleteJobOffer(id: string) {
   });
 }
 
+/** Interview rounds; rejects when they could not be read. */
 export async function listInterviewPrepNotes(appId?: string): Promise<InterviewPrepNoteRecord[]> {
   const path = appId
     ? `/api/jobs/applications/${encodeURIComponent(appId)}/prep`
     : '/api/jobs/prep';
-  const res = await platformFetch<{ notes: InterviewPrepNoteRecord[] }>(path);
-  return res?.notes ?? [];
+  const res = await platformFetchResult<{ notes: InterviewPrepNoteRecord[] }>(path);
+  if (!res.ok) throw new Error(res.error);
+  return res.data?.notes ?? [];
 }
 
 export function createInterviewPrepNote(

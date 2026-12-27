@@ -113,6 +113,8 @@ export function getBridgeStore(runtime: AppRuntime): CompanionBridgeStore {
       }
       store.pairingPendingSince = 0;
       store.state = INITIAL_STATE;
+      // A page that stays mounted across the sign-in keeps its listeners and never subscribes again.
+      if (store.listeners.size > 0) attachBridge(store);
       for (const listener of store.listeners) listener();
     });
     return store;
@@ -191,9 +193,10 @@ export function companionPairsWithCodes(runtime: AppRuntime = currentAppRuntime(
   return Boolean(version) && versionAtLeast(version, '0.9.0');
 }
 
+/** True when the Companion itself says its window is still asking; an older one never says. */
 export function companionPairingPending(runtime: AppRuntime = currentAppRuntime()): boolean {
   const state = getBridgeSnapshot(getBridgeStore(runtime));
-  return state.pairingPending;
+  return state.pairingPending && state.pairingReported === true;
 }
 
 export function onCompanionApplicationsChanged(
@@ -339,6 +342,7 @@ function attachBridge(store: CompanionBridgeStore): void {
       return;
     }
     if (msg.data && typeof msg.data === 'object') {
+      if (msg.data.pairingPending === true) store.pairingPendingSince = Date.now();
       updateBridgeState(store, (prev) => parseStatePatch(prev, msg.data));
     } else if (msg.type === 'ready') {
       updateBridgeState(store, (prev) => ({ ...prev, installed: true }));

@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -289,17 +290,28 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		Severity: "warning",
 	})
 
-	creditsBalance, err := h.availableCredits(ctx, p)
+	credits, err := h.profileCredits(ctx, p)
 	if err != nil {
 		slog.Warn("jobs: preflight credit balance failed", "profile", p.ID, "error", err)
 	}
-	creditsPassed := creditsBalance >= max(1, summary.Total)
+	creditsBalance := credits.available()
+	creditsNeeded := 1
+	if summary.Total > 0 {
+		creditsNeeded = max(0, summary.Total-h.preflightCreditsHeld(ctx, store, p.ID, body.ApplicationIDs))
+	}
+	creditsPassed := creditsBalance >= creditsNeeded
 	creditsDetail := fmt.Sprintf("%d credit%s left", creditsBalance, pluralSuffix(creditsBalance))
-	if creditsBalance <= 0 {
+	switch {
+	case creditsNeeded == 0:
+		creditsDetail = "Credits for these applications are already held"
+	case credits.allHeld():
+		blockers = append(blockers, creditsHeldMessage)
+		creditsDetail = "No free credits left"
+	case creditsBalance <= 0:
 		blockers = append(blockers, "You are out of application credits")
 		creditsDetail = "No credits left"
-	} else if !creditsPassed {
-		warnings = append(warnings, fmt.Sprintf("%d credit%s left for %d job%s", creditsBalance, pluralSuffix(creditsBalance), summary.Total, pluralSuffix(summary.Total)))
+	case !creditsPassed:
+		warnings = append(warnings, fmt.Sprintf("%d credit%s left for %d job%s", creditsBalance, pluralSuffix(creditsBalance), creditsNeeded, pluralSuffix(creditsNeeded)))
 	}
 	checks = append(checks, PreflightCheck{
 		ID:       "credits-balance",
@@ -373,4 +385,28 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		CreditsBalance:           creditsBalance,
 		RunnerConnected:          runnerConnected,
 	})
+}
+
+// preflightCreditsHeld counts the targets with an open AI Apply run: that run
+// already holds, or spent, the credit the application needs.
+func (h *Handler) preflightCreditsHeld(ctx context.Context, store aiApplyStore, profileID string, applicationIDs []string) int {
+	if len(applicationIDs) == 0 {
+		return 0
+	}
+	open, err := store.ListOpenAIApplyApplications(ctx, profileID)
+	if err != nil {
+		slog.Warn("jobs: preflight open runs lookup failed", "profile", profileID, "error", err)
+		return 0
+	}
+	targets := make(map[string]bool, len(applicationIDs))
+	for _, id := range applicationIDs {
+		targets[strings.ToLower(strings.TrimSpace(id))] = true
+	}
+	held := 0
+	for _, item := range open {
+		if targets[item.ApplicationID] {
+			held++
+		}
+	}
+	return held
 }

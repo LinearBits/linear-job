@@ -97,7 +97,7 @@ export function ApplicationDetailNotesSection({
             className="w-full resize-y rounded-[calc(var(--radius)+0.25rem)] border border-edge bg-panel px-3 py-2.5 text-[length:var(--fs-sm)] leading-relaxed text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[length:var(--fs-2xs)] text-ink3">
+            <span className="text-[12px] text-ink3">
               {notesDirty ? 'Unsaved changes' : 'Saved'} · {notes.length.toLocaleString()}{' '}
               characters · <kbd className="jobs-kbd">{MOD_KEY}</kbd>
               <kbd className="jobs-kbd">↵</kbd> to save

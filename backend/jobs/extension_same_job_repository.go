@@ -142,21 +142,37 @@ func (c *sameJobCandidate) possible(reason string) *PossibleDuplicate {
 // requisition on the same applicant system, or another ad on the same site. An
 // ad this job was already found on is never one.
 func (c *sameJobCandidate) anotherPosting(lookup ExtensionCaptureLookup) bool {
-	sameSite := false
+	sameSite, bare := false, false
 	for _, seen := range c.sightedURL {
 		if !jobparse.SameJobSite(lookup.CanonicalURL, seen) {
 			continue
 		}
-		if sameAd(lookup.CanonicalURL, seen) {
+		switch {
+		case sameAd(lookup.CanonicalURL, seen):
 			return false
+		case numberLeftOut(lookup.CanonicalURL, seen):
+			bare = true
+		default:
+			sameSite = true
 		}
-		sameSite = true
+	}
+	if bare && !sameSite {
+		return false
 	}
 	if lookup.ATSProvider != "" && lookup.ATSProvider != "generic" && lookup.ATSProvider == c.record.ATSProvider &&
 		lookup.ExternalJobID != "" && c.record.ExternalJobID != "" {
 		return lookup.ExternalJobID != c.record.ExternalJobID
 	}
 	return sameSite
+}
+
+// numberLeftOut reports a ZipRecruiter link saved before its posting number was
+// kept: it names the employer, title and city, but not which of its ads.
+func numberLeftOut(link, saved string) bool {
+	numbered, err := url.Parse(link)
+	bare, bareErr := url.Parse(saved)
+	return err == nil && bareErr == nil && strings.HasSuffix(jobSite(link), "ziprecruiter.com") &&
+		numbered.Query().Get("jid") != "" && bare.RawQuery == "" && numbered.Path == bare.Path
 }
 
 // sameAd reports two links on one site that open the same posting.

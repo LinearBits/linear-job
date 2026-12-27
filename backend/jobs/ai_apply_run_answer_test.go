@@ -154,6 +154,27 @@ func TestTypedAnswerIsSavedToTheLibraryWhenItFitsOtherForms(t *testing.T) {
 	}
 }
 
+func TestTypedAnswerIsFiledUnderTheChosenCategory(t *testing.T) {
+	const label = "Which shift do you prefer?"
+	post := func(store *runAnswerStore, category string) *httptest.ResponseRecorder {
+		body := `{"question":"` + label + `","answer":"Evenings","saveToLibrary":true,"category":"` + category + `"}`
+		rec := httptest.NewRecorder()
+		possibleSubmitMux(t, store).ServeHTTP(rec, httptest.NewRequest(http.MethodPost,
+			"/api/jobs/ai-apply/runs/"+store.run.ID+"/answer", strings.NewReader(body)))
+		return rec
+	}
+	for category, want := range map[string]string{"relocation": "relocation", "": "general"} {
+		store := waitingRun("unknown-field:" + label)
+		if rec := post(store, category); rec.Code != http.StatusOK || len(store.saved) != 1 || store.saved[0].Category != want {
+			t.Fatalf("%q: answer = %d (%s) saved = %+v, want %s", category, rec.Code, rec.Body.String(), store.saved, want)
+		}
+	}
+	store := waitingRun("unknown-field:" + label)
+	if rec := post(store, "private"); rec.Code != http.StatusBadRequest || store.requeues != 0 || store.typed != nil {
+		t.Fatalf("unknown category = %d (%s) requeues=%d", rec.Code, rec.Body.String(), store.requeues)
+	}
+}
+
 func TestTypedAnswerFindsTheQuestionACutLabelNames(t *testing.T) {
 	label := "How many years have you worked with distributed systems in production, and in which roles did you lead that work?"
 	cut := strings.TrimSpace(label[:80])

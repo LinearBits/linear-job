@@ -51,7 +51,7 @@ func TestCancelEmailRunStopsARetryingDelivery(t *testing.T) {
 	if err != nil || prepared.Disposition != EmailApplyReady {
 		t.Fatalf("prepare = %+v %v", prepared, err)
 	}
-	if got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run); !errors.Is(err, errEmailApplyDelivering) || got != nil {
+	if got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run, canceledByCandidate); !errors.Is(err, errEmailApplyDelivering) || got != nil {
 		t.Fatalf("cancel while sending = %+v %v, want errEmailApplyDelivering", got, err)
 	}
 	if run := f.get(run); run.Status != aiRunRunning {
@@ -65,7 +65,7 @@ func TestCancelEmailRunStopsARetryingDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run)
+		got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run, canceledByCandidate)
 		if err != nil || got == nil || got.Status != aiRunNeedsUser || got.Reason != "email-review" {
 			t.Fatalf("cancel while retrying = %+v %v, want needs_user/email-review", got, err)
 		}
@@ -83,7 +83,7 @@ func TestCancelEmailRunStopsARetryingDelivery(t *testing.T) {
 	if err != nil || resolved.ApplicationState != "saved" || resolved.Balance != 3 {
 		t.Fatalf("resolution = %+v %v, want saved and the credit back", resolved, err)
 	}
-	if got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run); err != nil || got != nil {
+	if got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run, canceledByCandidate); err != nil || got != nil {
 		t.Fatalf("cancel after the review = %+v %v, want nil", got, err)
 	}
 }
@@ -103,7 +103,7 @@ func TestCancelEmailRunAfterTheProviderAcceptedIt(t *testing.T) {
 	if ok, err := f.repo.RescheduleEmailApply(f.ctx, *prepared.Operation, time.Now(), "mail record unavailable"); err != nil || !ok {
 		t.Fatalf("reschedule = %v %v", ok, err)
 	}
-	if _, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run); !errors.Is(err, errEmailApplyDelivering) {
+	if _, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run, canceledByCandidate); !errors.Is(err, errEmailApplyDelivering) {
 		t.Fatalf("cancel after the send = %v, want errEmailApplyDelivering", err)
 	}
 	if state, _ := f.emailDelivery(app); state != "sent" {
@@ -116,7 +116,7 @@ func TestCanceledEmailRunNeverStartsItsDelivery(t *testing.T) {
 	f.credits(3)
 	app := f.application(`{}`)
 	run := f.emailRun(app, aiRunRunning, "", 0)
-	got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run)
+	got, err := f.repo.CancelEmailAIApplyRun(f.ctx, f.owner, run, canceledByCandidate)
 	if err != nil || got == nil || got.Status != aiRunCanceled {
 		t.Fatalf("cancel before delivery = %+v %v, want canceled", got, err)
 	}
@@ -209,9 +209,10 @@ func TestSettingsSaveReleasesEmailRunsItHeld(t *testing.T) {
 
 func TestAcceptedOfferHoldsRunsThatMayHaveReachedTheEmployer(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
-	f.credits(5)
+	f.credits(8)
 	queued := f.run(f.application(`{}`), aiRunQueued)
 	submitted := f.run(f.application(`{}`), aiRunRunning, "fill", "submit")
+	waiting := f.emailRun(f.application(`{}`), aiRunQueued, "", 0)
 	retryingApp, sendingApp := f.application(`{}`), f.application(`{}`)
 	retrying, sending := f.emailRun(retryingApp, aiRunRunning, "", 0), f.emailRun(sendingApp, aiRunRunning, "", 0)
 	prepared, err := f.prepareEmail(retryingApp, retrying)
@@ -226,11 +227,12 @@ func TestAcceptedOfferHoldsRunsThatMayHaveReachedTheEmployer(t *testing.T) {
 	}
 
 	n, err := f.repo.CancelOpenAIApplyRuns(f.ctx, f.owner, "Offer accepted")
-	if err != nil || n != 1 {
-		t.Fatalf("canceled = %d %v, want only the queued run", n, err)
+	if err != nil || n != 2 {
+		t.Fatalf("canceled = %d %v, want only the queued runs", n, err)
 	}
 	for id, want := range map[string][2]string{
 		queued:    {aiRunCanceled, "Offer accepted"},
+		waiting:   {aiRunCanceled, "Offer accepted"},
 		submitted: {aiRunNeedsUser, "uncertain-submit"},
 		retrying:  {aiRunNeedsUser, "email-review"},
 		sending:   {aiRunRunning, ""},
@@ -239,7 +241,40 @@ func TestAcceptedOfferHoldsRunsThatMayHaveReachedTheEmployer(t *testing.T) {
 			t.Fatalf("run = %s/%s, want %v", run.Status, run.Reason, want)
 		}
 	}
-	if state, _ := f.emailDelivery(retryingApp); state != "needs_review" {
-		t.Fatalf("retrying delivery = %q, want needs_review", state)
+	if state, why := f.emailDelivery(retryingApp); state != "needs_review" || why != "Offer accepted before delivery was confirmed" {
+		t.Fatalf("retrying delivery = %q (%q), want needs_review for the offer", state, why)
+	}
+}
+
+func TestNewFollowUpDateEndsAnEarlierSnooze(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	app := f.application(`{}`)
+	inDays := func(n int) *time.Time {
+		at := time.Now().UTC().Truncate(time.Millisecond).AddDate(0, 0, n)
+		return &at
+	}
+	update := func(upd ApplicationUpdate) *Application {
+		t.Helper()
+		got, err := f.repo.UpdateApplication(f.ctx, app, f.owner, upd)
+		if err != nil || got == nil {
+			t.Fatalf("update = %+v %v", got, err)
+		}
+		return got
+	}
+	first, snooze, next := inDays(5), inDays(3), inDays(1)
+	var upd ApplicationUpdate
+	upd.SetNextFollowUpAt, upd.NextFollowUpAt = true, first
+	update(upd)
+	upd = ApplicationUpdate{}
+	upd.SetSnoozedUntil, upd.SnoozedUntil = true, snooze
+	update(upd)
+	upd = ApplicationUpdate{}
+	upd.SetNextFollowUpAt, upd.NextFollowUpAt = true, first
+	if got := update(upd); got.SnoozedUntil == nil {
+		t.Fatal("the same date sent again ended the snooze")
+	}
+	upd.NextFollowUpAt = next
+	if got := update(upd); got.SnoozedUntil != nil || got.NextFollowUpAt == nil || !got.NextFollowUpAt.Equal(*next) {
+		t.Fatalf("after a new date: next=%v snoozed=%v", got.NextFollowUpAt, got.SnoozedUntil)
 	}
 }

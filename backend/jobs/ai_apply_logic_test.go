@@ -350,6 +350,10 @@ func TestExtractVerification(t *testing.T) {
 		{"letters-only code", inboundApplyMail{Subject: "Security code", BodyText: "Your security code is:\n\nqWeRtYuI\n\nFollow us on LinkedIn"}, "qWeRtYuI", ""},
 		{"code on its own line", inboundApplyMail{Subject: "Your code", BodyText: "Enter this code to finish\n\nK7q2Xz\n"}, "K7q2Xz", ""},
 		{"code in the sentence", inboundApplyMail{Subject: "Verify", BodyText: "Your code is K7Q2XZ"}, "K7Q2XZ", ""},
+		{"number before a labeled id", inboundApplyMail{Subject: "Verify your email", BodyText: "Your verification code is 482913. Request ID: 7F3A9C2B"}, "482913", ""},
+		{"number before a labeled word", inboundApplyMail{Subject: "Verify your email", BodyText: "Your code is 482913 Follow us: LinkedIn"}, "482913", ""},
+		{"letters before a labeled id", inboundApplyMail{Subject: "Verify", BodyText: "Your code is K7Q2XZ. Request ID: 7F3A9C2B"}, "K7Q2XZ", ""},
+		{"job number inside the label", inboundApplyMail{Subject: "Verify", BodyText: "Security code for job 12345: aB3dE5fG"}, "aB3dE5fG", ""},
 		{"mixed-case words are no code", inboundApplyMail{Subject: "Verify your email", BodyText: "Use the code we sent. LinkedIn GitHub"}, "", ""},
 		{"not verification", inboundApplyMail{Subject: "Thanks for applying to Acme", BodyText: "Reference 123456. We will be in touch."}, "", ""},
 	}

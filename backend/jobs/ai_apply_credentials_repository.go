@@ -77,13 +77,14 @@ where profile_id = $1 and status in ('queued', 'running', 'needs_user')`, pid)
 		return 0, err
 	}
 	canceled := 0
+	reason = clampLen(strings.TrimSpace(reason), 200)
 	var failures []error
 	for _, run := range open {
 		var ended *AIApplyRun
 		if run.Channel == "email" {
-			ended, err = r.CancelEmailAIApplyRun(ctx, profileID, run.ID)
+			ended, err = r.CancelEmailAIApplyRun(ctx, profileID, run.ID, reason)
 		} else {
-			ended, err = r.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, clampLen(strings.TrimSpace(reason), 200), "", false,
+			ended, err = r.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false,
 				[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
 		}
 		if err != nil && !errors.Is(err, errEmailApplyDelivering) {

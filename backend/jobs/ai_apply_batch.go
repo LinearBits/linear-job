@@ -244,7 +244,7 @@ func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore,
 const emailApplyDeliveringMessage = "This email is already being delivered"
 
 type aiApplyEmailCancelStore interface {
-	CancelEmailAIApplyRun(ctx context.Context, profileID, runID string) (*AIApplyRun, error)
+	CancelEmailAIApplyRun(ctx context.Context, profileID, runID, reason string) (*AIApplyRun, error)
 }
 
 // cancelAIApplyRun cancels an open run for the candidate. A run that may have
@@ -259,5 +259,5 @@ func (h *Handler) cancelAIApplyRun(ctx context.Context, store aiApplyStore, prof
 	if !ok {
 		return nil, errors.New("email runs cannot be canceled here")
 	}
-	return emails.CancelEmailAIApplyRun(ctx, profileID, run.ID)
+	return emails.CancelEmailAIApplyRun(ctx, profileID, run.ID, canceledByCandidate)
 }

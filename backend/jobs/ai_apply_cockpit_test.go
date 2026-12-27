@@ -358,7 +358,7 @@ type emailCancelStore struct {
 	err    error
 }
 
-func (s *emailCancelStore) CancelEmailAIApplyRun(context.Context, string, string) (*AIApplyRun, error) {
+func (s *emailCancelStore) CancelEmailAIApplyRun(context.Context, string, string, string) (*AIApplyRun, error) {
 	return s.result, s.err
 }
 

@@ -12,6 +12,7 @@ var (
 	codeNearKeywordRe = regexp.MustCompile(`(?i)(?:code|passcode|pin|otp|one[- ]?time password)\D{0,60}?\b(\d{4,8})\b`)
 	codeBeforeWordRe  = regexp.MustCompile(`(?i)\b(\d{4,8})\b[^\n]{0,40}?(?:is your|verification|security|one[- ]?time|code)`)
 	codeWordRe        = regexp.MustCompile(`(?i)\b(?:code|passcode)\b`)
+	digitCodeRe       = regexp.MustCompile(`^(?:\d{5,8}|[03-9]\d{3}|1[0-8]\d{2}|2[1-9]\d{2})$`)
 	alnumCodeRe       = regexp.MustCompile(`^[A-Za-z0-9]{6,8}$`)
 	urlRe             = regexp.MustCompile(`https?://[^\s"'<>()\[\]]+`)
 	verifyLinkRe      = regexp.MustCompile(`(?i)verif|confirm|activat|validat|registration|register|token=|magic|login`)
@@ -85,7 +86,8 @@ func alnumCodes(text string) (labeled, nearby string) {
 	for _, word := range words {
 		line, _, _ := strings.Cut(text[word[1]:], "\n")
 		if colon := strings.IndexByte(line, ':'); colon >= 0 && colon <= codeWordReach {
-			if after := strings.Fields(text[word[1]+colon+1:]); len(after) > 0 && isAlnumCode(after[0], true) {
+			after := strings.Fields(text[word[1]+colon+1:])
+			if len(after) > 0 && isAlnumCode(after[0], true) && !holdsCode(line[:colon]) {
 				return trimCodeToken(after[0]), nearby
 			}
 		}
@@ -109,6 +111,21 @@ func alnumCodes(text string) (labeled, nearby string) {
 		}
 	}
 	return "", ""
+}
+
+// holdsCode reports a code already given before the colon, which then labels
+// something else ("Your code is 482913. Request ID: 7F3A9C2B"). A number inside
+// the label is not one ("code for job 12345: aB3dE5fG").
+func holdsCode(text string) bool {
+	previous := "is"
+	for _, token := range strings.Fields(text) {
+		given := previous == "is" || strings.HasSuffix(token, ".")
+		if given && (isAlnumCode(token, false) || digitCodeRe.MatchString(trimCodeToken(token))) {
+			return true
+		}
+		previous = strings.ToLower(token)
+	}
+	return false
 }
 
 func trimCodeToken(token string) string {

@@ -101,6 +101,7 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		Question      string `json:"question"`
 		Answer        string `json:"answer"`
 		SaveToLibrary bool   `json:"saveToLibrary"`
+		Category      string `json:"category"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -113,6 +114,11 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 	}
 	if msg := answerBodyProblem(answer); msg != "" {
 		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		return
+	}
+	body.Category = strings.TrimSpace(body.Category)
+	if body.Category != "" && !answerCategories[body.Category] {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid category")
 		return
 	}
 	if signatureRe.MatchString(q.Label) {
@@ -162,7 +168,7 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if body.SaveToLibrary {
-		if err := h.saveRunAnswerToLibrary(ctx, p.ID, run, learning, q, answer); err != nil {
+		if err := h.saveRunAnswerToLibrary(ctx, p.ID, run, learning, q, body.Category, answer); err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError,
 				"Your answer is kept for this application, but it could not be saved to your library. Try again.")
 			return
@@ -173,7 +179,7 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 	h.handleRetryAIApplyRun(w, retry)
 }
 
-func (h *Handler) saveRunAnswerToLibrary(ctx context.Context, profileID string, run *AIApplyRun, learning aiApplyLearningStore, q aiQuestion, answer string) error {
+func (h *Handler) saveRunAnswerToLibrary(ctx context.Context, profileID string, run *AIApplyRun, learning aiApplyLearningStore, q aiQuestion, category, answer string) error {
 	question := []RunAnswer{{Label: q.Label, Options: q.Options}}
 	if h.markReusableAnswers(ctx, profileID, run, question); !question[0].Reusable {
 		return nil
@@ -182,7 +188,7 @@ func (h *Handler) saveRunAnswerToLibrary(ctx context.Context, profileID string, 
 	if err != nil {
 		return err
 	}
-	if err := h.saveLibraryAnswer(ctx, profileID, q.Label, answer, library); err != nil {
+	if err := h.saveLibraryAnswer(ctx, profileID, category, q.Label, answer, library); err != nil {
 		return err
 	}
 	if _, err := learning.DismissAnswerRequest(ctx, profileID, answerRequestKey(q.Label)); err != nil {

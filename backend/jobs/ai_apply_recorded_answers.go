@@ -93,19 +93,24 @@ func guessAnswerCategory(label string) string {
 }
 
 // saveLibraryAnswer writes answer for question into the library, updating the
-// entry with the same normalized question when one exists.
-func (h *Handler) saveLibraryAnswer(ctx context.Context, profileID, question, answer string, library []Answer) error {
+// entry with the same normalized question when one exists. A blank category is
+// guessed for a new entry and left alone on an existing one.
+func (h *Handler) saveLibraryAnswer(ctx context.Context, profileID, category, question, answer string, library []Answer) error {
 	key := normalizeQuestion(question)
 	for _, existing := range library {
 		if normalizeQuestion(existing.Question) == key {
-			if existing.Answer == answer {
+			var moved *string
+			if category != "" && category != existing.Category {
+				moved = &category
+			}
+			if existing.Answer == answer && moved == nil {
 				return nil
 			}
-			_, err := h.repo.UpdateAnswer(ctx, existing.ID, profileID, nil, nil, &answer, nil)
+			_, err := h.repo.UpdateAnswer(ctx, existing.ID, profileID, moved, nil, &answer, nil)
 			return err
 		}
 	}
-	_, err := h.repo.CreateAnswer(ctx, profileID, guessAnswerCategory(question), clampLen(question, maxLongFieldLen), answer, false)
+	_, err := h.repo.CreateAnswer(ctx, profileID, firstNonBlank(category, guessAnswerCategory(question)), clampLen(question, maxLongFieldLen), answer, false)
 	return err
 }
 

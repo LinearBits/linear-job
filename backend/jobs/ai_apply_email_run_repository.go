@@ -13,12 +13,14 @@ var (
 	errEmailApplyDelivering = errors.New("the application email is already being delivered")
 )
 
+const canceledByCandidate = "canceled by you"
+
 // CancelEmailAIApplyRun cancels an email run for the candidate. Once its
 // delivery started the run is not simply canceled: a failed attempt does not
 // prove the email stayed here, so a delivery waiting to retry stops and goes to
 // Email reviews with the run. One being sent, or already sent, answers
 // errEmailApplyDelivering. A nil run means it had already finished.
-func (r *Repository) CancelEmailAIApplyRun(ctx context.Context, profileID, runID string) (*AIApplyRun, error) {
+func (r *Repository) CancelEmailAIApplyRun(ctx context.Context, profileID, runID, why string) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return nil, err
@@ -64,16 +66,16 @@ where id = $1 and profile_id = $2 for update`, rid, pid).Scan(&open)
 	if delivering {
 		return nil, errEmailApplyDelivering
 	}
-	status, reason := aiRunCanceled, "canceled by you"
+	status, reason := aiRunCanceled, firstNonBlank(why, canceledByCandidate)
 	if operationID != "" {
-		status, reason = aiRunNeedsUser, "email-review"
 		if _, err := tx.Exec(ctx, `
 update jobs.jobtrace_email_apply_operations
 set state='needs_review', lease_token='', lease_expires_at=null,
-    last_error='canceled by you before delivery was confirmed', updated_at=now()
-where id=$1::uuid and state <> 'needs_review'`, operationID); err != nil {
+    last_error=$2 || ' before delivery was confirmed', updated_at=now()
+where id=$1::uuid and state <> 'needs_review'`, operationID, reason); err != nil {
 			return nil, err
 		}
+		status, reason = aiRunNeedsUser, "email-review"
 	}
 	if _, err := finishAIApplyRun(ctx, tx, pid, rid, status, reason, "", false, []string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, ""); err != nil {
 		return nil, err

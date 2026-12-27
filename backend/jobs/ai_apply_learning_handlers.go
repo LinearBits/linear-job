@@ -135,7 +135,7 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 		}
 		for _, a := range answers {
 			if a.Review == "" && libraryWorthy(a) {
-				if err := h.saveLibraryAnswer(ctx, p.ID, a.Label, a.Answer, library); err != nil {
+				if err := h.saveLibraryAnswer(ctx, p.ID, "", a.Label, a.Answer, library); err != nil {
 					slog.Warn("jobs: saving reviewed answer failed", "profile", p.ID, "error", err)
 					continue
 				}
@@ -169,7 +169,7 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 			toSave = target.Answer
 		}
 		if toSave != "" && !signatureRe.MatchString(target.Label) && !certificationRe.MatchString(target.Label) {
-			if err := h.saveLibraryAnswer(ctx, p.ID, target.Label, toSave, library); err != nil {
+			if err := h.saveLibraryAnswer(ctx, p.ID, "", target.Label, toSave, library); err != nil {
 				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "library save failed")
 				return
 			}
@@ -266,7 +266,7 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	if err := h.saveLibraryAnswer(ctx, p.ID, question, answer, library); err != nil {
+	if err := h.saveLibraryAnswer(ctx, p.ID, "", question, answer, library); err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
@@ -61,6 +62,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 			coverLetter = text
 		}
 	}
+	resumeMapping := sync.OnceValue(func() json.RawMessage { return h.runnerResumeMapping(ctx, profileID, app) })
 	aiBudget := aiApplyMaxAIAnswers
 	approved := approvedAnswerIndex(run)
 	questions := make([]aiQuestion, 0, len(body.Questions))
@@ -88,6 +90,8 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		} else if strings.TrimSpace(draftLetter) != "" && coverLetterTextField(q) {
 			answer.Answer, answer.Source = draftLetter, "ai"
 		} else if text, ok := answerFromProfile(q, vault, coverLetter); ok {
+			answer.Answer, answer.Source = text, "profile"
+		} else if text, ok := pastEmployerAnswer(q, run.JobCompany, resumeMapping()); ok {
 			answer.Answer, answer.Source = text, "profile"
 		} else if canDraftAIApplyQuestion(q) && aiBudget > 0 {
 			aiBudget--
@@ -234,8 +238,14 @@ func (h *Handler) runnerAIDrafter(ctx context.Context, profileID string, run *AI
 }
 
 func (h *Handler) runnerResumeSummary(ctx context.Context, profileID string, app *Application) string {
+	return clampLen(string(h.runnerResumeMapping(ctx, profileID, app)), 12000)
+}
+
+// runnerResumeMapping is the résumé that goes out with the application: its
+// tailored variant, else its linked résumé, else the newest one.
+func (h *Handler) runnerResumeMapping(ctx context.Context, profileID string, app *Application) json.RawMessage {
 	if h.resumes == nil {
-		return ""
+		return nil
 	}
 	var mapping json.RawMessage
 	var found bool
@@ -248,14 +258,14 @@ func (h *Handler) runnerResumeSummary(ctx context.Context, profileID string, app
 	default:
 		resumeID, latestFound, latestErr := h.resumes.LatestResumeIDForOwner(ctx, profileID)
 		if latestErr != nil || !latestFound {
-			return ""
+			return nil
 		}
 		mapping, found, err = h.resumes.ResumeMappingForOwner(ctx, resumeID, profileID)
 	}
 	if err != nil || !found {
-		return ""
+		return nil
 	}
-	return clampLen(string(mapping), 12000)
+	return mapping
 }
 
 // templateDrafter answers only the motivation/logistics questions the

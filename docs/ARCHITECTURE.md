@@ -1407,6 +1407,11 @@ are rejected on answer and cover-letter saves and ignored in older saved content
 fills employer forms. Companion cover-letter generation uses personal AI or, for staff, platform AI;
 its offline fallback only names skills or roles present in saved candidate data.
 
+"Have you previously worked for this company?" is answered `Yes`, with source `profile`, only when the
+question is that and nothing more and the résumé going out with the run lists this employer. The
+runner never answers it `No`: a résumé can leave a job out, so a missing match leaves the question to
+the candidate, as it does for affiliates, contractors and named other companies.
+
 **What the runner may read.** Runner screening drafts use the tailored résumé variant linked to the
 application when present, otherwise its linked résumé; only an application with no résumé selection
 uses the latest résumé. Run-scoped résumé downloads and verification-email reads require the current

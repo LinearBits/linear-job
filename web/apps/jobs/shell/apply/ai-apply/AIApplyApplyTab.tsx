@@ -46,6 +46,7 @@ function DiscoveryPanel() {
   );
 }
 
+import type { AIApplyColumns } from './useAIApplyColumns';
 import { ACTIVE_PAGE_SIZE, ENGINE_TOGGLE_ID, MAX_VISIBLE_ACTIVE } from './useAIApplyData';
 
 export type CockpitStage = 'inspector' | 'discover' | 'saved';
@@ -60,7 +61,8 @@ interface AIApplyApplyTabProps {
   now: number;
   stage: CockpitStage;
   controlsOpen: boolean;
-  isWideDesktop: boolean;
+  columns: AIApplyColumns;
+  stageRef: RefObject<HTMLDivElement | null>;
   discoveryRef: RefObject<HTMLElement | null>;
   queueBuilderRef: RefObject<HTMLDivElement | null>;
   readySearchRef: RefObject<HTMLInputElement | null>;
@@ -80,6 +82,8 @@ interface AIApplyApplyTabProps {
   emailReviewLoadingMore: boolean;
   /** Asks first when the inspector holds unsaved edits; `then` runs once it has moved. */
   onSetStage: (stage: CockpitStage, then?: () => void) => void;
+  /** Brings the inspector on screen where it sits under the queue. */
+  onRevealStage: () => void;
   onCloseControlsDrawer: () => void;
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
@@ -132,7 +136,8 @@ export function AIApplyApplyTab({
   now,
   stage,
   controlsOpen,
-  isWideDesktop,
+  columns,
+  stageRef,
   discoveryRef,
   queueBuilderRef,
   readySearchRef,
@@ -151,6 +156,7 @@ export function AIApplyApplyTab({
   emailReviewLoading,
   emailReviewLoadingMore,
   onSetStage,
+  onRevealStage,
   onCloseControlsDrawer,
   onUpdateSettings,
   onToggleBrowserRunner,
@@ -278,11 +284,11 @@ export function AIApplyApplyTab({
   const handlePickEmailReview = (review: EmailApplyReview) =>
     leaveUnsaved(() => {
       setSelectedEmailReviewId(review.id);
-      onSetStage('inspector');
+      onSetStage('inspector', onRevealStage);
     });
 
-  const showInlineControls = controlsOpen && isWideDesktop;
-  const showDrawerControls = controlsOpen && !isWideDesktop;
+  const showInlineControls = controlsOpen && columns === 3;
+  const showDrawerControls = controlsOpen && columns < 3;
 
   const controlsNode = (
     <AIApplyControlRail
@@ -310,7 +316,11 @@ export function AIApplyApplyTab({
       aria-labelledby="ai-apply-tab-apply"
       className="min-w-0"
     >
-      <div className="ai-cockpit" data-controls-open={showInlineControls ? 'true' : 'false'}>
+      <div
+        className="ai-cockpit"
+        data-columns={columns}
+        data-controls-open={showInlineControls ? 'true' : 'false'}
+      >
         <AIApplyQueueRail
           runs={filteredQueueRuns}
           allActiveCount={activeRuns.length}
@@ -343,7 +353,7 @@ export function AIApplyApplyTab({
           onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
 
-        <div className="ai-stage">
+        <div ref={stageRef} className="ai-stage">
           <div className="ai-stage__bar">
             <JobsSegmented
               label="Workspace canvas"
@@ -381,6 +391,7 @@ export function AIApplyApplyTab({
                 <div className="p-3">
                   <AIApplyEmailReviews
                     reviews={emailReviews}
+                    selectedId={selectedEmailReviewId}
                     hasMore={emailReviewHasMore}
                     error={emailReviewError}
                     moreError={emailReviewMoreError}

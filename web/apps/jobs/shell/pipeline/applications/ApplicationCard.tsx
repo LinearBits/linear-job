@@ -222,7 +222,7 @@ export const ApplicationCard = memo(function ApplicationCard({
           {title}
         </span>
         {/* Where and when on one line: the place truncates, the stage date stays whole. */}
-        <span className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3">
+        <span className="flex w-full min-w-0 items-center gap-1.5 text-[12px] text-ink3">
           {place ? (
             <>
               <MapPinIcon className="h-3 w-3 shrink-0" aria-hidden />
@@ -250,7 +250,7 @@ export const ApplicationCard = memo(function ApplicationCard({
           const line = [effType, effRate, effSeniority].filter(Boolean).join(' · ');
           if (!line) return null;
           return (
-            <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink3">
+            <span className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink3">
               <BriefcaseBusinessIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="truncate">{line}</span>
             </span>
@@ -258,7 +258,7 @@ export const ApplicationCard = memo(function ApplicationCard({
         })()}
         {sources.length > 0 ? (
           <span
-            className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3"
+            className="flex w-full min-w-0 items-center gap-1.5 text-[12px] text-ink3"
             title={`Found on ${sources.join(', ')}`}
           >
             <GlobeIcon className="h-3 w-3 shrink-0" aria-hidden />

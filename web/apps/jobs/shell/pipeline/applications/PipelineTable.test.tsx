@@ -287,6 +287,38 @@ describe('PipelineTable', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('drops columns by the list’s own width and leaves page scrolling to phones', () => {
+    render(
+      <MemoryRouter>
+        <PipelineTable
+          applications={[makeApp()]}
+          selectedId={null}
+          selectedIds={new Set()}
+          canMove
+          onToggleSelect={vi.fn()}
+          onToggleAll={vi.fn()}
+          onOpen={vi.fn()}
+          onMoveToStage={vi.fn()}
+          onMoveStatus={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const region = screen.getByRole('region', { name: 'Scrollable applications table' });
+    expect(region.parentElement!.className).toContain('@container/tracker');
+    // A capped inner list swallows the drag that should move a phone's page.
+    expect(region.className.split(' ')).not.toContain('max-h-[65dvh]');
+    expect(region.className).not.toContain('overscroll-contain');
+
+    const hiddenBelow = (name: string) =>
+      /@max-\[(\d+)rem\]\/tracker:hidden/.exec(
+        screen.getByRole('columnheader', { name }).className,
+      )?.[1] ?? null;
+    expect(
+      ['Role', 'Match', 'Company', 'Stage', 'Signals', 'Updated', 'Actions'].map(hiddenBelow),
+    ).toEqual([null, '34', '46', null, '34', '46', null]);
+    expect(region.innerHTML).not.toMatch(/max-(?:sm|xl):hidden/);
+  });
+
   it('marks rows whose posting closed or can no longer be confirmed', () => {
     const job = (status: 'active' | 'gone' | 'unverified') =>
       ({ title: `${status} role`, companyName: 'Acme', status }) as Application['job'];

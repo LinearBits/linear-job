@@ -81,7 +81,7 @@ export function AIApplySetupPanel({
           Open in Jobs Settings
         </Link>
       </div>
-      <div className="grid w-full min-w-0 items-start gap-6 pb-6 2xl:grid-cols-2">
+      <div className="grid w-full min-w-0 items-start gap-6 pb-6 @min-[80rem]/settings:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           {automation}
           {extension}

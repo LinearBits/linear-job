@@ -443,6 +443,67 @@ describe('AIApplyPage', () => {
     expect(api.retryAIApplyRun).not.toHaveBeenCalled();
   });
 
+  it('says what a cancel could not undo instead of calling the run canceled', async () => {
+    api.cancelAIApplyRun.mockResolvedValue(
+      run({
+        id: 'run-need',
+        status: 'needs_user',
+        reason: 'uncertain-submit',
+        jobTitle: 'Data Engineer',
+      }),
+    );
+    renderPage();
+    await chooseRunAction('Data Engineer', 'Cancel');
+    expect(
+      await screen.findByText(/^Data Engineer may already have been submitted\./),
+    ).toBeTruthy();
+    expect(screen.queryByText('Canceled Data Engineer.')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('opens a searched run from outside the live window and re-reads the search after an action', async () => {
+    const older = run({
+      id: 'run-older',
+      status: 'queued',
+      jobTitle: 'Archive Engineer',
+      queuedAt: '2026-01-05T12:00:00Z',
+    });
+    api.searchAIApplyRuns.mockResolvedValue({ runs: [older], hasMore: false });
+    api.getAIApplyRun.mockResolvedValue(older);
+    api.cancelAIApplyRun.mockResolvedValue({ ...older, status: 'canceled' });
+    renderRouted('/jobs/apply/ai?view=activity&q=Archive');
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive Engineer at Acme' }));
+    const inspector = await screen.findByRole('complementary', { name: 'Run inspector' });
+    expect(await within(inspector).findByText(/Archive Engineer/)).toBeTruthy();
+
+    const searches = api.searchAIApplyRuns.mock.calls.length;
+    api.searchAIApplyRuns.mockResolvedValue({
+      runs: [{ ...older, status: 'canceled' }],
+      hasMore: false,
+    });
+    await chooseRunAction('Archive Engineer', 'Cancel');
+    await waitFor(() => expect(api.cancelAIApplyRun).toHaveBeenCalledWith('run-older'));
+    await waitFor(() => expect(api.searchAIApplyRuns.mock.calls.length).toBeGreaterThan(searches));
+  });
+
+  it('scrolls to the picked run when the page has room for one column', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390);
+    const scrolled = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    try {
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Platform Engineer at Acme' }));
+      await waitFor(() =>
+        expect(scrolled).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }),
+      );
+      expect(document.querySelector('.ai-cockpit')?.getAttribute('data-columns')).toBe('1');
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+      vi.restoreAllMocks();
+    }
+  });
+
   it('keeps one labelled primary action and folds the checks into a tools menu', async () => {
     renderPage();
     expect(await screen.findByRole('button', { name: 'Choose saved roles' })).toBeTruthy();
@@ -540,8 +601,20 @@ describe('AIApplyPage', () => {
       api.getAIApplyOverview.mockResolvedValue(
         overview({
           runs: [
-            run({ id: 'run-first', status: 'needs_user', reason, jobTitle: 'Data Engineer' }),
-            run({ id: 'run-second', status: 'needs_user', reason, jobTitle: 'Data Analyst' }),
+            run({
+              id: 'run-first',
+              status: 'needs_user',
+              reason,
+              jobTitle: 'Data Engineer',
+              queuedAt: '2026-11-11T12:01:00Z',
+            }),
+            run({
+              id: 'run-second',
+              status: 'needs_user',
+              reason,
+              jobTitle: 'Data Analyst',
+              queuedAt: '2026-11-11T12:00:00Z',
+            }),
           ],
         }),
       );
@@ -619,9 +692,9 @@ describe('AIApplyPage', () => {
       await typeAnswer();
       fireEvent.change(screen.getByLabelText('Your reusable answer'), { target: { value: '' } });
       fireEvent.click(screen.getByRole('button', { name: /Site Lead/ }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Review outcome' }));
       const note = () =>
         screen.queryByRole<HTMLTextAreaElement>('textbox', { name: 'What did you check?' });
+      await waitFor(() => expect(note()).toBeTruthy());
       fireEvent.change(note()!, { target: { value: 'Asked the recruiter.' } });
       const pickRun = () =>
         fireEvent.click(screen.getByRole('button', { name: 'Data Engineer at Acme' }));
@@ -832,7 +905,8 @@ describe('AIApplyPage', () => {
     renderPage();
     expect(await screen.findByRole('region', { name: 'Needs you' })).toBeTruthy();
     await openEngineMenu();
-    expect(screen.getByText('Can queue').nextElementSibling?.textContent).toBe('5');
+    // The balance already holds the active runs' credits: nothing more comes off it.
+    expect(screen.getByText('Can queue').nextElementSibling?.textContent).toBe('7');
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByText('Can queue')).toBeNull());
     const needs = screen.getByRole('region', { name: 'Needs you' });
@@ -915,28 +989,33 @@ describe('AIApplyPage', () => {
     expect(api.retryAIApplyRun).not.toHaveBeenCalled();
   });
 
-  it('expands a queue beyond the live window and keeps the older run after refresh', async () => {
+  it('expands a queue beyond the live window and keeps the later run after refresh', async () => {
     const firstHundred = Array.from({ length: 100 }, (_, index) =>
       run({ id: `run-${index}`, jobTitle: `Role ${index}`, status: 'queued' }),
     );
-    const oldest = run({ id: 'run-oldest', jobTitle: 'Older queued role', status: 'queued' });
+    const last = run({
+      id: 'run-last',
+      jobTitle: 'Last queued role',
+      status: 'queued',
+      queuedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
     api.getAIApplyOverview.mockResolvedValue(
       overview({ runs: firstHundred, counts: { queued: 101 } }),
     );
     api.getAIApplyActivity.mockResolvedValue({ runs: firstHundred, counts: { queued: 101 } });
-    api.getAIApplyActive.mockResolvedValue({ runs: [...firstHundred, oldest] });
+    api.getAIApplyActive.mockResolvedValue({ runs: [...firstHundred, last] });
     renderPage();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Load 50 more active applications' }),
     );
-    expect(await screen.findByText('Older queued role')).toBeTruthy();
+    expect(await screen.findByText('Last queued role')).toBeTruthy();
     expect(api.getAIApplyActive).toHaveBeenCalledWith(150);
     expect(screen.getByText(/Showing 101 of 101 active applications/)).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: /Activity/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh activity' }));
     await waitFor(() => expect(api.getAIApplyActivity).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('tab', { name: 'Apply' }));
-    expect(screen.getByText('Older queued role')).toBeTruthy();
+    expect(screen.getByText('Last queued role')).toBeTruthy();
   });
 
   it('refreshes an expanded queue with only the runs changed since the server cursor', async () => {
@@ -975,8 +1054,9 @@ describe('AIApplyPage', () => {
         { timeout: SLOW_RENDER_MS },
       ),
     );
+    const current = screen.getByRole('region', { name: 'Current applications' });
     expect(
-      await screen.findByText('Older queued role', undefined, { timeout: SLOW_RENDER_MS }),
+      await within(current).findByText('Older queued role', undefined, { timeout: SLOW_RENDER_MS }),
     ).toBeTruthy();
     // findBy* resolves on paint, one flush before the passive effect that
     // re-subscribes the visibility listener with the expanded limit.
@@ -988,7 +1068,6 @@ describe('AIApplyPage', () => {
     await waitFor(() => expect(api.getAIApplyActive).toHaveBeenCalledTimes(2), {
       timeout: SLOW_RENDER_MS,
     });
-    const current = screen.getByRole('region', { name: 'Current applications' });
     expect(
       await within(current).findByText('Brand new role', undefined, { timeout: SLOW_RENDER_MS }),
     ).toBeTruthy();
@@ -1002,20 +1081,25 @@ describe('AIApplyPage', () => {
     const firstHundred = Array.from({ length: 100 }, (_, index) =>
       run({ id: `run-${index}`, jobTitle: `Role ${index}`, status: 'queued' }),
     );
-    const oldest = run({ id: 'run-oldest', jobTitle: 'Older queued role', status: 'queued' });
+    const last = run({
+      id: 'run-last',
+      jobTitle: 'Last queued role',
+      status: 'queued',
+      queuedAt: new Date(Date.now() + 60_000).toISOString(),
+    });
     api.getAIApplyOverview.mockResolvedValue(
       overview({ runs: firstHundred, counts: { queued: 101 } }),
     );
     api.getAIApplyActivity.mockResolvedValue({ runs: firstHundred, counts: { queued: 101 } });
     api.getAIApplyActive.mockImplementation(async (_limit: number, since?: string) => {
       if (since) throw new Error('expired active cursor');
-      return { runs: [...firstHundred, oldest], cursor: 'cursor-1', activeTotal: 101 };
+      return { runs: [...firstHundred, last], cursor: 'cursor-1', activeTotal: 101 };
     });
     renderPage();
     fireEvent.click(
       await screen.findByRole('button', { name: 'Load 50 more active applications' }),
     );
-    expect(await screen.findByText('Older queued role')).toBeTruthy();
+    expect(await screen.findByText('Last queued role')).toBeTruthy();
     // findBy* resolves on paint, one flush before the passive effect that
     // re-subscribes the visibility listener with the expanded limit.
     await act(async () => {});
@@ -1025,7 +1109,7 @@ describe('AIApplyPage', () => {
     });
     await waitFor(() => expect(api.getAIApplyActive).toHaveBeenCalledTimes(3));
     expect(api.getAIApplyActive.mock.calls.map((call) => call.length)).toEqual([1, 2, 1]);
-    expect(screen.getByText('Older queued role')).toBeTruthy();
+    expect(screen.getByText('Last queued role')).toBeTruthy();
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
   });
 
@@ -1563,7 +1647,11 @@ describe('AIApplyPage', () => {
         origin: 'manual',
       }),
     );
-    expect(await screen.findByText('Queued 1 application.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Queued 1 application. Add Job Companion to this Chrome to start it.',
+      ),
+    ).toBeTruthy();
     expect(listApplicationsStrict).toHaveBeenCalledWith({ limit: 100, offset: 0, status: 'saved' });
   });
 
@@ -1834,7 +1922,7 @@ describe('AIApplyPage', () => {
     renderPage();
     await openEngineMenu();
     const capacity = await screen.findByText('Can queue');
-    expect(capacity.nextElementSibling?.textContent).toBe('6');
+    expect(capacity.nextElementSibling?.textContent).toBe('7');
     expect(notifyCreditsChanged).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh activity' }));

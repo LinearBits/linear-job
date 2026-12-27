@@ -19,6 +19,7 @@ import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { companionCan } from '@jobs/shell/hub/shared/companionCapabilities';
+import { CompanionReloadHint } from '@jobs/shell/hub/shared/CompanionReloadHint';
 import { CompanionWeekStrip } from '@jobs/shell/hub/shared/CompanionWeekStrip';
 import {
   CONFIRM_IN_COMPANION,
@@ -31,7 +32,10 @@ import {
   useExtensionStoreLinks,
 } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import { companionBrowser, type CompanionBrowser } from '@jobs/shell/hub/shared/browserSupport';
-import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
+import {
+  companionConnectionIssue,
+  startCompanionRunner,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 
 export type CompanionTone = 'live' | 'ready' | 'warn' | 'idle';
 type CompanionBridge = ReturnType<typeof useCompanionBridge>;
@@ -209,11 +213,11 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
       ? bridge.state.companion
       : null;
 
-  const handleQuickPair = async () => {
+  const handleQuickPair = async (restart = false) => {
     if (!signedIn || impersonating || busy) return;
     setBusy('pair');
     setFeedback(null);
-    const out = await quickPairCompanion({ pairBrowser: bridge.pairBrowser });
+    const out = await quickPairCompanion({ pairBrowser: bridge.pairBrowser, restart });
     setFeedback(out.ok ? (out.pending ? CONFIRM_IN_COMPANION : 'Chrome is connected.') : out.error);
     setBusy(null);
   };
@@ -255,7 +259,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
     setBusy('run');
     setFeedback(null);
     try {
-      await bridge.runAiApplyNow();
+      await startCompanionRunner(bridge);
       setFeedback('AI Apply is checking for applications to send.');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Could not start AI Apply in this Chrome.');
@@ -340,6 +344,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
             <Link to={APPLY_CARDS.extension.to} className={SOFT_BTN}>
               {unsupported ? 'Other ways to apply' : 'Settings'}
             </Link>
+            {unsupported ? null : <CompanionReloadHint />}
           </>
         ) : issue && issue.kind !== 'pending' ? (
           impersonating || !signedIn ? (
@@ -364,9 +369,22 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
             </button>
           )
         ) : issue?.kind === 'pending' ? (
-          <p role="status" className="flex-1 text-[length:var(--fs-2xs)] leading-snug text-ink3">
-            Waiting for you to confirm in the Job Companion window.
-          </p>
+          <>
+            <p role="status" className="flex-1 text-[length:var(--fs-2xs)] leading-snug text-ink3">
+              Waiting for you to confirm in the Job Companion window.
+            </p>
+            {impersonating || !signedIn ? null : (
+              <button
+                tabIndex={0}
+                type="button"
+                disabled={busy !== null}
+                onClick={() => void handleQuickPair(true)}
+                className={SOFT_BTN}
+              >
+                {issue.action}
+              </button>
+            )}
+          </>
         ) : !bridge.state.connected || issue ? (
           <>
             {impersonating ? (

@@ -18,6 +18,10 @@ import {
   AllowAiApplyButtonOwnBridge,
   aiApplyNeedsScope,
 } from '@jobs/shell/hub/shared/AllowAiApplyButton';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { APPLY_BTN_SOFT, APPLY_ICON_BTN } from '../applyUi';
 import type { AIApplyOverview } from './aiApplyApi';
 import { copyToClipboard, timeAgo } from './aiApplyHelpers';
@@ -41,9 +45,10 @@ function CompanionRow({
 }) {
   const { runner } = overview;
   const [allowNote, setAllowNote] = useState<string | null>(null);
-  const ready = bridgeState.installed && bridgeState.connected;
+  const ready = bridgeState.installed && companionReady(bridgeState);
+  const issue = ready ? null : companionConnectionIssue(bridgeState);
   const needsScope = ready && aiApplyNeedsScope(bridgeState);
-  const ok = (ready && !needsScope) || runner.connected;
+  const ok = (ready && !needsScope) || (runner.connected && !issue);
   const text = needsScope
     ? 'Companion connected in this Chrome. AI Apply needs your OK once before it can run here.'
     : ready
@@ -54,13 +59,15 @@ function CompanionRow({
               : 'on'
             : 'off'
         }`
-      : bridgeState.aiApplyError
-        ? bridgeState.aiApplyError
-        : runner.connected
-          ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
-          : bridgeState.installed
-            ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
-            : 'Browser applications run in the Linear Jobs Companion extension.';
+      : issue
+        ? `${issue.title}. ${issue.detail}`
+        : bridgeState.aiApplyError
+          ? bridgeState.aiApplyError
+          : runner.connected
+            ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
+            : bridgeState.installed
+              ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
+              : 'Browser applications run in the Linear Jobs Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
       <PuzzleIcon
@@ -90,9 +97,9 @@ function CompanionRow({
         >
           {bridgeState.aiApplyEnabled ? 'Pause Chrome' : 'Enable in Chrome'}
         </button>
-      ) : !runner.connected ? (
+      ) : issue || !runner.connected ? (
         <Link to={APPLY_CARDS.extension.to} className={APPLY_BTN_SOFT}>
-          {bridgeState.installed ? 'Check Companion' : 'Connect'}
+          {issue ? issue.action : bridgeState.installed ? 'Check Companion' : 'Connect'}
         </Link>
       ) : null}
     </div>

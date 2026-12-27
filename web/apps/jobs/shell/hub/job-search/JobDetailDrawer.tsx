@@ -181,7 +181,6 @@ export function JobDetailDrawer({
       jobCompanionHandoff(job, application, {
         tab,
         resumeId: actions.chosenResumeId,
-        fallbackResumeId: activeResumeId,
       }),
     );
   };

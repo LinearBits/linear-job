@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { FollowUpsPage } from './FollowUpsPage';
 
 const toast = vi.hoisted(() => ({ push: vi.fn() }));
@@ -207,6 +208,68 @@ describe('FollowUpsPage', () => {
       ),
     );
     expect(mockDownloadTrackerXlsx).not.toHaveBeenCalled();
+  });
+
+  it('reloads quietly when an application changes elsewhere or the tab comes back', async () => {
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/Due & Overdue \(1\)/);
+    const later = (await mockGetFollowUpHistory.mock.results[0]!.value) as Record<string, unknown>;
+    mockGetFollowUpHistory.mockResolvedValue({
+      ...later,
+      due: [],
+      counts: { due: 0, upcoming: 1, history: 1 },
+    });
+    notifyApplicationsChanged(['app-1']);
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(2), {
+      timeout: 3_000,
+    });
+    await waitFor(() => expect(screen.queryByText(/DueCo/)).toBeNull());
+
+    // A failed background check leaves the list alone.
+    mockGetFollowUpHistory.mockRejectedValue(new Error('Server error'));
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(3), {
+      timeout: 3_000,
+    });
+    expect(screen.queryByText('Server error')).toBeNull();
+    expect(screen.getAllByText(/LaterCo/).length).toBeGreaterThan(0);
+  });
+
+  it('keeps a polished draft when the list reloads, until its follow-up changes', async () => {
+    mockActOnFollowUp.mockResolvedValue({
+      ok: true,
+      data: { ok: true, polished: true, subject: 'Quick check-in', body: 'Polished words.' },
+    });
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/Due & Overdue \(1\)/);
+    fireEvent.click(screen.getAllByRole('button', { name: /Polish/ })[0]!);
+    expect(await screen.findByText(/Polished words\./)).toBeTruthy();
+
+    fireEvent(document, new Event('visibilitychange'));
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(2), {
+      timeout: 3_000,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText(/Polished words\./)).toBeTruthy();
+
+    const first = (await mockGetFollowUpHistory.mock.results[0]!.value) as {
+      due: Record<string, unknown>[];
+    };
+    mockGetFollowUpHistory.mockResolvedValue({
+      ...first,
+      due: [{ ...first.due[0], suggestedBody: 'A second message.' }],
+    });
+    notifyApplicationsChanged(['app-1']);
+    expect(await screen.findByText(/A second message\./, {}, { timeout: 3_000 })).toBeTruthy();
+    expect(screen.queryByText(/Polished words\./)).toBeNull();
   });
 
   it('downloads nothing while the follow-ups themselves failed to load', async () => {

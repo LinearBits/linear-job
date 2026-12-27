@@ -135,7 +135,7 @@
   border-radius: 999px;
   background: var(--jobs-muted-fill);
   color: var(--text-2);
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   vertical-align: 0.0625rem;
@@ -193,6 +193,18 @@
   align-items: center;
   gap: 0.75rem;
   padding-block: 0.25rem;
+}
+.jobs-app .jobs-recent-job__text {
+  flex: 1;
+  min-width: 0;
+}
+.jobs-app .jobs-recent-job__status {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.125rem;
+  font-size: var(--fs-xs);
 }
 .jobs-app .jobs-recent-job__open {
   display: grid;
@@ -253,7 +265,10 @@
 @container jobs-home (max-width: 32rem) {
   .jobs-app .jobs-stage-row {
     grid-auto-flow: row;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .jobs-app .jobs-stage-row > li {
+    grid-column: span 2;
   }
   .jobs-app .jobs-stage-row > li:nth-child(n + 4) {
     border-top: 1px solid var(--jobs-hairline);
@@ -261,14 +276,26 @@
   .jobs-app .jobs-stage-row > li:nth-child(3n + 1) {
     border-inline-start: 0;
   }
-  .jobs-app .jobs-stage-row > li:nth-child(3):nth-last-child(3) {
-    border-bottom: 1px solid var(--jobs-hairline);
-  }
+  /* Five stages: the last two share the second row, so "Interviewing" is not cut. */
+  .jobs-app .jobs-stage-row > li:nth-child(4):nth-last-child(2),
   .jobs-app .jobs-stage-row > li:nth-child(5):last-child {
-    grid-column: span 2;
+    grid-column: span 3;
   }
-  .jobs-app .jobs-recent-job__link time {
-    display: none;
+  /* The role keeps its line; its fit and stage go under it, past the logo. */
+  .jobs-app .jobs-recent-job__link {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+  .jobs-app .jobs-recent-job__text {
+    flex-basis: calc(100% - 2.125rem);
+  }
+  .jobs-app .jobs-recent-job__text + * {
+    margin-inline-start: 2.125rem;
+  }
+  .jobs-app .jobs-recent-job__status {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
   }
 }
 
@@ -985,7 +1012,7 @@
 .jobs-app .jobs-role-tile__new,
 .jobs-app .jobs-role-tile__age {
   flex-shrink: 0;
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1013,7 +1040,7 @@
   border-radius: 999px;
   background: var(--jobs-muted-fill);
   color: var(--text);
-  font-size: 0.6875rem;
+  font-size: max(12px, 0.75rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

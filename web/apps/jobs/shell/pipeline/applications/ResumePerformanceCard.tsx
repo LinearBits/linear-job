@@ -121,7 +121,7 @@ export function ResumePerformanceCard({
             type="button"
             disabled={loading}
             onClick={() => void refreshFromServer()}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3 hover:text-ink hover:underline"
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-ink3 hover:text-ink hover:underline"
           >
             {loading ? <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> : null}
             All history
@@ -142,7 +142,7 @@ export function ResumePerformanceCard({
             <p className="truncate font-medium text-ink">
               {titleById.get(row.resumeId) ?? `Résumé version ${index + 1}`}
             </p>
-            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-ink3">
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-ink3">
               <span>{row.submitted} sent</span>
               <span>{row.responseRate}% reply</span>
               <span>{row.interviewRate}% interview</span>

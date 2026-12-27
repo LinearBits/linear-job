@@ -121,7 +121,7 @@ export function QuestionCard({
         aria-labelledby={`q-${turn.position}`}
         className="jobs-card flex min-w-0 flex-col gap-3 p-4"
       >
-        <div className="flex flex-wrap items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
+        <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink3">
           <span className="font-semibold uppercase tracking-wider">
             Question {turn.position} of {total}
           </span>
@@ -164,7 +164,7 @@ export function QuestionCard({
             >
               Your answer
             </label>
-            <div className="flex flex-wrap items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
+            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink3">
               <span className="tabular-nums">
                 {wordCount} {wordCount === 1 ? 'word' : 'words'}
                 {wordCount > 0 ? ` · ~${spokenSeconds}s spoken` : ''}
@@ -269,7 +269,7 @@ export function QuestionCard({
             ) : null}
           </div>
           {dictation.error ? (
-            <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+            <p role="alert" className="text-[12px] text-bad">
               {dictation.error}
             </p>
           ) : null}
@@ -282,11 +282,11 @@ export function QuestionCard({
 
         {showModel && turn.sampleAnswer ? (
           <div className="rounded-lg border border-edge px-3 py-2">
-            <p className="text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wider text-ink3">
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-ink3">
               Model answer
             </p>
             {source === 'template' ? (
-              <p className="text-[length:var(--fs-2xs)] text-ink3">
+              <p className="text-[12px] text-ink3">
                 An example of the shape. Swap in your own facts and numbers.
               </p>
             ) : null}

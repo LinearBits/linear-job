@@ -6,15 +6,14 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { createElement } from 'react';
 import {
-  activeWindowIsExact,
   ActivityWorkbench,
   activityCsv,
-  mergeActiveChanges,
   RunsCard,
   sameRunView,
   submittedProofCsv,
 } from './AIApplyActivity';
 import type { AIApplyRun, AIApplySearchFilter } from './aiApplyApi';
+import { activeWindowIsExact, mergeActiveChanges } from './aiApplyQueueOrder';
 
 const virtualWindow = vi.hoisted(() => ({ start: 0 }));
 const searchApi = vi.hoisted(() => ({ searchAIApplyRuns: vi.fn() }));
@@ -1023,28 +1022,29 @@ describe('AI Apply run polling', () => {
   it('accepts a merged window only when no unloaded run could belong in it', () => {
     const shown = [
       queuedRun('running', { status: 'running', queuedAt: '2026-11-11T07:00:00Z' }),
-      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
       queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
+      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
     ];
-    // A new run joins at the top and one leaves: still the server's top three of five.
+    // A run moved to the top joins and one leaves: still the server's top three of five.
     const arrived = mergeActiveChanges(
       shown,
       [
-        queuedRun('q-new', { status: 'submitted' }),
-        queuedRun('q-latest', { queuedAt: '2026-11-11T13:00:00Z' }),
+        queuedRun('q-old', { status: 'submitted' }),
+        queuedRun('q-first', { queuedAt: '2026-11-11T09:00:00Z' }),
       ],
       3,
     );
+    expect(arrived.map((run) => run.id)).toEqual(['running', 'q-first', 'q-new']);
     expect(activeWindowIsExact(shown, arrived, 3, 5)).toBe(true);
 
-    // A run that moves back behind the window's last row (here: requeued with an
-    // old queue time) may sort behind runs it never loaded: the merge reloads.
+    // A run that moves back behind the window's last row (here: requeued with a
+    // later queue time) may sort behind runs it never loaded: the merge reloads.
     const requeued = mergeActiveChanges(
       shown,
-      [queuedRun('running', { queuedAt: '2026-11-11T07:00:00Z' })],
+      [queuedRun('running', { queuedAt: '2026-11-11T14:00:00Z' })],
       3,
     );
-    expect(requeued.map((run) => run.id)).toEqual(['q-new', 'q-old', 'running']);
+    expect(requeued.map((run) => run.id)).toEqual(['q-old', 'q-new', 'running']);
     expect(activeWindowIsExact(shown, requeued, 3, 5)).toBe(false);
 
     // With every open run already in the window, nothing unloaded can belong ahead.
@@ -1056,9 +1056,9 @@ describe('AI Apply run polling', () => {
 
   it('merges incremental open-queue changes in server order and drops finished runs', () => {
     const kept = [
-      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
-      queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
       queuedRun('q-oldest', { queuedAt: '2026-11-11T09:00:00Z' }),
+      queuedRun('q-old', { queuedAt: '2026-11-11T10:00:00Z' }),
+      queuedRun('q-new', { queuedAt: '2026-11-11T12:00:00Z' }),
     ];
     const merged = mergeActiveChanges(
       kept,
@@ -1069,8 +1069,8 @@ describe('AI Apply run polling', () => {
       ],
       3,
     );
-    // Needs-you leads, then queued newest first; the window keeps three.
-    expect(merged.map((run) => run.id)).toEqual(['needs', 'q-latest', 'q-new']);
+    // Needs-you leads, then queued in the order they run; the window keeps three.
+    expect(merged.map((run) => run.id)).toEqual(['needs', 'q-oldest', 'q-new']);
   });
 });
 

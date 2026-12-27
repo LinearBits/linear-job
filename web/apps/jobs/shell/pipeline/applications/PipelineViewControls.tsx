@@ -12,6 +12,7 @@ import { LEAD_SOURCE_LABELS, PRIORITY_LABELS } from '@jobs/shell/jobs/data/jobLa
 import { PIPELINE_FILTER_PARAMS, PIPELINE_PAGE_SIZES, pipelineDate } from './pipelineView';
 
 const FIELD = 'h-8 rounded-lg border border-edge bg-panel px-2 text-xs text-ink';
+const FILTER_FIELD = `${FIELD} w-full min-w-0`;
 const FILTER_LABELS: Record<
   'notes' | 'mail' | 'outcome' | 'source' | 'jobType' | 'priority' | 'leadSource' | 'workMode',
   Record<string, string>
@@ -120,7 +121,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Job type
               <select
-                className={FIELD}
+                className={FILTER_FIELD}
                 aria-label="Filter by job type"
                 value={params.get('jobType') ?? ''}
                 onChange={(e) => onChange('jobType', e.target.value || null)}
@@ -136,7 +137,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Priority
               <select
-                className={FIELD}
+                className={FILTER_FIELD}
                 aria-label="Filter by priority"
                 value={params.get('priority') ?? ''}
                 onChange={(e) => onChange('priority', e.target.value || null)}
@@ -152,7 +153,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Lead source
               <select
-                className={FIELD}
+                className={FILTER_FIELD}
                 aria-label="Filter by lead source"
                 value={params.get('leadSource') ?? ''}
                 onChange={(e) => onChange('leadSource', e.target.value || null)}
@@ -168,7 +169,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Work mode
               <select
-                className={FIELD}
+                className={FILTER_FIELD}
                 aria-label="Filter by work mode"
                 value={params.get('workMode') ?? ''}
                 onChange={(e) => onChange('workMode', e.target.value || null)}
@@ -183,7 +184,7 @@ export function PipelineFilters({
           <label className="grid gap-1">
             Notes
             <select
-              className={FIELD}
+              className={FILTER_FIELD}
               aria-label="Filter by notes"
               value={params.get('notes') ?? ''}
               onChange={(e) => onChange('notes', e.target.value || null)}
@@ -197,7 +198,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Email activity
               <select
-                className={FIELD}
+                className={FILTER_FIELD}
                 aria-label="Filter by email activity"
                 value={params.get('mail') ?? ''}
                 onChange={(e) => onChange('mail', e.target.value || null)}
@@ -212,7 +213,7 @@ export function PipelineFilters({
           <label className="grid gap-1">
             Outcome
             <select
-              className={FIELD}
+              className={FILTER_FIELD}
               aria-label="Filter by outcome"
               value={params.get('outcome') ?? ''}
               onChange={(e) => onChange('outcome', e.target.value || null)}
@@ -227,7 +228,7 @@ export function PipelineFilters({
           <label className="grid gap-1">
             Source
             <select
-              className={FIELD}
+              className={FILTER_FIELD}
               aria-label="Filter by source"
               value={params.get('source') ?? ''}
               onChange={(e) => onChange('source', e.target.value || null)}
@@ -241,7 +242,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Applied from
               <input
-                className={FIELD}
+                className={FILTER_FIELD}
                 type="date"
                 aria-label="Applied from"
                 max={params.get('to') || undefined}
@@ -252,7 +253,7 @@ export function PipelineFilters({
             <label className="grid gap-1">
               Applied through
               <input
-                className={FIELD}
+                className={FILTER_FIELD}
                 type="date"
                 aria-label="Applied through"
                 min={params.get('from') || undefined}

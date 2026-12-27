@@ -114,7 +114,7 @@ export function MockInterviewSession({ id }: { id: string }) {
         <div className="min-w-0">
           <Link
             to={mockInterviewPath()}
-            className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] text-ink3 hover:text-ink"
+            className="inline-flex items-center gap-1 text-[12px] text-ink3 hover:text-ink"
           >
             <ArrowLeftIcon className="size-3" aria-hidden />
             All mock interviews
@@ -123,7 +123,7 @@ export function MockInterviewSession({ id }: { id: string }) {
             {interview.title || 'Mock interview'}
             {interview.company ? ` · ${interview.company}` : ''}
           </h2>
-          <p className="text-[length:var(--fs-2xs)] text-ink3">
+          <p className="text-[12px] text-ink3">
             {interview.answered} of {interview.total} answered
             {interview.source === 'ai' ? ' · questions written by AI' : ' · template questions'}
           </p>
@@ -137,7 +137,7 @@ export function MockInterviewSession({ id }: { id: string }) {
               aria-label={`Question ${t.position}${t.answeredAt ? ', answered' : ''}`}
               aria-current={!showSummary && t.position === turn?.position ? 'step' : undefined}
               className={cn(
-                'grid size-9 place-items-center rounded-full border text-[length:var(--fs-2xs)] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))] sm:size-7',
+                'grid size-9 place-items-center rounded-full border text-[12px] font-semibold tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))] sm:size-7',
                 !showSummary && t.position === turn?.position
                   ? 'border-ink bg-ink text-panel'
                   : t.answeredAt

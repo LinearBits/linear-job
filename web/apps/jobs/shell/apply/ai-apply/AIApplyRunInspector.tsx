@@ -35,21 +35,22 @@ import {
   canRetryRun,
   copyToClipboard,
   errorText,
-  extractUnknownFieldQuestion,
   isAccountBlocker,
   matchingSiteAccount,
   needsReviewBeforeRetry,
   NO_AI_DRAFT,
+  openQuestionRow,
   runProgress,
   runRootCause,
   timeAgo,
+  unansweredQuestion,
 } from './aiApplyHelpers';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
-import { AIApplyRunApplication } from './AIApplyRunApplication';
+import { AIApplyRunApplication, useRunAnswers } from './AIApplyRunApplication';
 import { runStatusWord } from './AIApplyRunRow';
 import { AIApplyAnswerApproval } from './AIApplyAnswerApproval';
 import { AIApplyRunScreenshots } from './AIApplyRunScreenshots';
-import { awaitingAnswerApproval } from './aiApplyReviewApi';
+import { answerAIApplyRun, awaitingAnswerApproval } from './aiApplyReviewApi';
 import {
   AIApplyRunAccountBlocker,
   AIApplyRunAnswerBlocker,
@@ -70,7 +71,7 @@ export interface AIApplyRunInspectorProps {
   onFocusTab: (run: AIApplyRun) => Promise<void>;
   onOpenSetup: () => void;
   onAccountsChanged: () => void;
-  onAnswerSaved?: (question: string) => void;
+  onAnswerSaved?: (question: string, message?: string) => void;
   /** Opens the submission proof of a sent run. */
   onViewProof?: (run: AIApplyRun) => void;
   /** Allows standard privacy notices for every run and puts this one back in the queue. */
@@ -103,7 +104,8 @@ export function AIApplyRunInspector({
   const [answerText, setAnswerText] = useState('');
   const currentRunIdRef = useRef(run?.id);
   currentRunIdRef.current = run?.id;
-  const [answerCategory, setAnswerCategory] = useState<AnswerCategory>('general');
+  // Null until the candidate picks one: the server files it by the question's wording.
+  const [answerCategory, setAnswerCategory] = useState<AnswerCategory | null>(null);
   const [suggesting, setSuggesting] = useState(false);
   const [savingAnswer, setSavingAnswer] = useState(false);
   const [answerNotice, setAnswerNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(
@@ -127,13 +129,17 @@ export function AIApplyRunInspector({
     setConfirmNotSubmitted(false);
     setAnswerText('');
     setSavedAnswer('');
-    setAnswerCategory('general');
+    setAnswerCategory(null);
     setAnswerNotice(null);
     setEditingPassword(false);
     setNewPassword('');
     setPasswordNotice(null);
     setCopiedDiagnostic('no');
   }, [run?.id, run?.status, run?.reason, run?.attempts]);
+
+  const blocked = run?.status === 'needs_user' || run?.status === 'failed';
+  const reasonQuestion = run && blocked ? unansweredQuestion(run) : null;
+  const { query: runAnswers } = useRunAnswers(reasonQuestion ? run?.id : undefined, run?.status);
 
   if (!run) {
     return (
@@ -153,16 +159,23 @@ export function AIApplyRunInspector({
   const reviewRequired = needsReviewBeforeRetry(run);
   // The server requeues only an application still waiting to be sent.
   const canRetry = canRetryRun(run) && !awaitingAnswerApproval(run);
-  const unknownQuestion = extractUnknownFieldQuestion(run.reason);
+  const questionRow = reasonQuestion
+    ? openQuestionRow(reasonQuestion, runAnswers.data?.answers ?? [])
+    : undefined;
+  const unknownQuestion = questionRow?.label.trim() ?? reasonQuestion;
+  const reusableAnswer = questionRow?.reusable !== false;
   const answerRetryOffered =
     Boolean(unknownQuestion) && run.channel === 'browser' && !reviewRequired && canRetry;
+  const answerKeptWithRun = answerRetryOffered && run.status === 'needs_user';
   const accountBlocker = isAccountBlocker(run.reason);
   const siteAccount = accountBlocker ? matchingSiteAccount(run, accounts) : null;
-  const guidance = blockerGuidance(run);
+  const guidance = blockerGuidance(
+    run,
+    answerRetryOffered ? 'retry' : reusableAnswer ? 'save' : 'none',
+  );
   const cause = runRootCause(run);
   const pending = busy !== null || savingAnswer || savingPassword;
   const totalAttempts = run.totalAttempts ?? run.attempts;
-  const blocked = run.status === 'needs_user' || run.status === 'failed';
   // A run that may already have gone through is checked before it can run again.
   const reviewOffered = canRetry && reviewRequired && (blocked || run.status === 'canceled');
   const ats = run.atsProvider && run.atsProvider !== 'generic' ? sourceLabel(run.atsProvider) : '';
@@ -218,10 +231,36 @@ export function AIApplyRunInspector({
     setAnswerNotice(null);
     try {
       const answer = answerText.trim();
-      await createAnswer({ category: answerCategory, question: unknownQuestion, answer });
+      // The full question may still be loading; an answer filed under its cut start never matches.
+      const rows = runAnswers.isLoading
+        ? (await runAnswers.refetch({ cancelRefetch: false })).data
+        : runAnswers.data;
+      const row = reasonQuestion ? openQuestionRow(reasonQuestion, rows?.answers ?? []) : undefined;
+      const question = row?.label.trim() ?? unknownQuestion;
+      if (andRetry && answerKeptWithRun) {
+        const saveToLibrary = row?.reusable !== false;
+        const requeued = await answerAIApplyRun(run.id, {
+          question,
+          answer,
+          saveToLibrary,
+          ...(saveToLibrary && answerCategory ? { category: answerCategory } : {}),
+        });
+        if (requeued) {
+          if (currentRunIdRef.current === run.id) setSavedAnswer(answer);
+          onAnswerSaved?.(
+            question,
+            `Answer saved for this job${!row ? '' : saveToLibrary ? ' and in your Answer Library' : ' only'}. ${run.jobTitle || 'The application'} is back in the queue.`,
+          );
+          onRunApproved?.(run);
+          onAccountsChanged();
+          return;
+        }
+        if (!saveToLibrary) throw new Error('This application changed. Refresh and try again.');
+      }
+      await createAnswer({ category: answerCategory ?? 'general', question, answer });
       if (currentRunIdRef.current === run.id) setSavedAnswer(answer);
-      onAnswerSaved?.(unknownQuestion);
-      if (andRetry && run.channel === 'browser' && !reviewRequired && canRetry) {
+      onAnswerSaved?.(question);
+      if (andRetry && answerRetryOffered) {
         onAction(run, 'retry');
         setAnswerNotice({ kind: 'ok', text: 'Answer saved to your library and run re-queued.' });
       } else {
@@ -447,12 +486,13 @@ export function AIApplyRunInspector({
         onApproved={onRunApproved}
       />
 
-      {blocked && unknownQuestion ? (
+      {blocked && unknownQuestion && (reusableAnswer || answerKeptWithRun) ? (
         <AIApplyRunAnswerBlocker
           unknownQuestion={unknownQuestion}
+          reusable={reusableAnswer}
           answerFieldId={answerFieldId}
           answerNoticeId={answerNoticeId}
-          answerCategory={answerCategory}
+          answerCategory={answerCategory ?? 'general'}
           answerText={answerText}
           answerNotice={answerNotice}
           answerTooLong={answerTooLong}

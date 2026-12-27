@@ -405,7 +405,7 @@ export function DirectoryPage({
               />
             ) : (
               <>
-                <div className="resume-directory-grid resume-directory-grid--enter grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+                <div className="resume-directory-grid resume-directory-grid--enter grid items-stretch gap-3 @min-[36rem]/resume-hub:grid-cols-2 @min-[54rem]/resume-hub:grid-cols-3 @min-[72rem]/resume-hub:grid-cols-4 @min-[92rem]/resume-hub:grid-cols-5">
                   {visibleEntries.map((e) => (
                     <DirectoryCard
                       key={e.id}

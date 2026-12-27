@@ -313,7 +313,6 @@ export function useJobApplicationActions({
           jobCompanionHandoff(job, res.application, {
             tab: 'apply',
             resumeId: chosenResumeId,
-            fallbackResumeId: activeResumeId,
           }),
         );
       } else if (employerTab && !employerTab.closed) employerTab.location.replace(employerUrl);

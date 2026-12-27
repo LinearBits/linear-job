@@ -187,7 +187,7 @@ export function HomeBattlePlanCard({
                     <h4 className="font-semibold text-ink">{pb.title}</h4>
                     <span
                       className={cn(
-                        'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                        'shrink-0 rounded-full px-2 py-0.5 text-[12px] font-semibold',
                         pb.tag === 'Fastest'
                           ? 'bg-warn/15 text-warn'
                           : 'bg-[var(--jobs-muted-fill)] text-ink2',
@@ -204,7 +204,7 @@ export function HomeBattlePlanCard({
                   </ul>
                 </div>
                 <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2">
-                  <span className="truncate text-[11px] text-ink3">
+                  <span className="truncate text-[12px] text-ink3">
                     {(pb.jobTypes ?? []).map(employmentTypeLabel).join(' · ')}
                   </span>
                   <PlanAction

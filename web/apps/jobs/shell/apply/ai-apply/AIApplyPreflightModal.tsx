@@ -15,6 +15,10 @@ import { cn } from '@/lib/utils/cn';
 import { countLabel } from '@/lib/utils/plural';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import {
+  companionConnectionIssue,
+  companionReady,
+} from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   autofixAIApplyPreflight,
@@ -23,7 +27,7 @@ import {
 } from '@jobs/shell/jobs/data/featuresApi';
 import { APPLY_CHIP, APPLY_EYEBROW, ApplyErrorNotice } from '../applyUi';
 import { getAIApplyPreflight, type PreflightResponse } from './aiApplyApi';
-import { atsProviderLabel, errorText } from './aiApplyHelpers';
+import { atsProviderLabel, errorText, idGroups } from './aiApplyHelpers';
 
 interface AIApplyPreflightModalProps {
   isOpen: boolean;
@@ -91,12 +95,16 @@ export function AIApplyPreflightModal({
       staleTime: 0,
       gcTime: 0,
       queryFn: async () => {
-        const res = await checkReapplyConflicts({
-          jobIds: stableJobIds,
-          applicationIds: stableAppIds,
-        });
-        if (!res.ok) throw new Error(res.error || 'Could not check earlier applications.');
-        return res.data?.conflicts ?? [];
+        const found: ReapplyConflict[] = [];
+        for (const targets of [
+          ...idGroups(stableJobIds).map((jobIds) => ({ jobIds, applicationIds: [] })),
+          ...idGroups(stableAppIds).map((applicationIds) => ({ jobIds: [], applicationIds })),
+        ]) {
+          const res = await checkReapplyConflicts(targets);
+          if (!res.ok) throw new Error(res.error || 'Could not check earlier applications.');
+          found.push(...(res.data?.conflicts ?? []));
+        }
+        return found;
       },
     },
     queryClient,
@@ -117,13 +125,18 @@ export function AIApplyPreflightModal({
     setAutofixLoading(true);
     setAutofixMessage(null);
     try {
-      const res = await autofixAIApplyPreflight({ applicationIds: stableAppIds });
-      if (!res.ok) {
-        setAutofixMessage(res.error || 'Could not auto-assign résumés.');
-        return;
+      let assigned = 0;
+      let missing = 0;
+      for (const applicationIds of idGroups(stableAppIds)) {
+        const res = await autofixAIApplyPreflight({ applicationIds });
+        if (!res.ok) {
+          setAutofixMessage(res.error || 'Could not auto-assign résumés.');
+          if (assigned > 0) setAttempt((n) => n + 1);
+          return;
+        }
+        assigned += res.data?.assignedCount ?? 0;
+        missing += res.data?.stillMissing?.length ?? 0;
       }
-      const assigned = res.data?.assignedCount ?? 0;
-      const missing = res.data?.stillMissing?.length ?? 0;
       setAutofixMessage(
         assigned > 0
           ? `Assigned best matching résumé to ${countLabel(assigned, 'application')}${missing > 0 ? ` (${missing} still need a résumé)` : ''}.`
@@ -139,12 +152,18 @@ export function AIApplyPreflightModal({
     }
   };
 
+  const companionIssue = companionReady(companion) ? null : companionConnectionIssue(companion);
+  const runnerProblem = companionIssue
+    ? `${companionIssue.title}. ${companionIssue.detail}`
+    : !companion.connected
+      ? 'Connect Companion in this browser before starting applications.'
+      : companion.aiApplyEnabled !== true
+        ? 'Enable the browser runner in Automation before starting applications.'
+        : '';
   const data = useMemo<PreflightResponse | null>(() => {
     if (!serverData || !serverData.targetSummary?.browserCount) return serverData;
-    const passed = companion.connected && companion.aiApplyEnabled === true;
-    const detail = !companion.connected
-      ? 'Connect Companion in this browser before starting applications.'
-      : 'Enable the browser runner in Automation before starting applications.';
+    const passed = !runnerProblem;
+    const detail = runnerProblem || 'Connected and enabled in this browser';
     // The live check below supersedes the server's "extension not connected"
     // warning: the same problem must not read as both a blocker and a warning.
     const supersedes = (check: { id: string; passed: boolean }) =>
@@ -157,7 +176,7 @@ export function AIApplyPreflightModal({
         category: 'Automation',
         label: 'Live browser runner',
         passed,
-        detail: passed ? 'Connected and enabled in this browser' : detail,
+        detail,
         severity: 'blocker' as const,
       },
     ];
@@ -174,7 +193,7 @@ export function AIApplyPreflightModal({
         ? serverData.warnings.filter((warning) => !/jobs? companion extension/i.test(warning))
         : serverData.warnings,
     };
-  }, [serverData, companion.connected, companion.aiApplyEnabled]);
+  }, [serverData, runnerProblem]);
 
   if (!isOpen) return null;
 

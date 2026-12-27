@@ -172,7 +172,7 @@ export function MockInterviewsList() {
                     {item.title || 'Mock interview'}
                     {item.company ? ` · ${item.company}` : ''}
                   </p>
-                  <p className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
+                  <p className="text-[12px] tabular-nums text-ink3">
                     {item.status === 'completed'
                       ? `Finished · ${item.total} ${item.total === 1 ? 'question' : 'questions'}`
                       : `${item.answered} of ${item.total} answered`}
@@ -185,7 +185,7 @@ export function MockInterviewsList() {
                   <span
                     title="Average score across your answers"
                     className={cn(
-                      'rounded-full px-2 py-0.5 text-[length:var(--fs-2xs)] font-semibold tabular-nums',
+                      'rounded-full px-2 py-0.5 text-[12px] font-semibold tabular-nums',
                       scoreTone(item.score),
                     )}
                   >
@@ -195,7 +195,7 @@ export function MockInterviewsList() {
                 ) : null}
                 {confirming === item.id ? (
                   <span className="flex items-center gap-1.5">
-                    <span className="text-[length:var(--fs-2xs)] text-ink2">Delete it?</span>
+                    <span className="text-[12px] text-ink2">Delete it?</span>
                     <button
                       tabIndex={deleting === item.id ? -1 : 0}
                       type="button"
@@ -518,7 +518,7 @@ function NewMockInterviewForm() {
             )}
             {starting ? 'Writing your questions…' : 'Start mock interview'}
           </button>
-          <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
+          <p className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink3">
             <MockInterviewAINote />
           </p>
         </form>

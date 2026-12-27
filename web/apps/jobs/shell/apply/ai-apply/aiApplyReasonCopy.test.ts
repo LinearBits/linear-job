@@ -34,6 +34,17 @@ describe('AI Apply reason copy', () => {
     expect(canceledReason('job-board')).toMatch(/^Only a job-board link .* employer’s own site\.$/);
   });
 
+  it('points to an answer box only when the page shows one', () => {
+    const open = { reason: 'unknown-field:Why us?', steps: [] } as unknown as AIApplyRun;
+    expect(guidanceForRun(open, 'retry').actionHint).toBe(
+      'Answer it below and retry, or finish in the employer tab.',
+    );
+    expect(guidanceForRun(open, 'none').actionHint).toBe(
+      'Answer it in the employer tab and submit there, then choose “I finished it”.',
+    );
+    expect(guidanceForRun(open, 'save').actionHint).toMatch(/save your answer below/);
+  });
+
   it('keeps the server words for other skips', () => {
     expect(queueSkipReason('already applied')).toBe('already applied');
     expect(queueSkipReason('reapply_cooldown')).toMatch(/applied to a matching role here recently/);

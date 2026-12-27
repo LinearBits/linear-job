@@ -564,7 +564,7 @@ export function InboxListColumn({
             <ChevronLeftIcon aria-hidden />
             Prev
           </button>
-          <span className="text-[11.5px] tabular-nums text-ink3">
+          <span className="text-[12px] tabular-nums text-ink3">
             <span aria-hidden>{`${page} / ${pages}`}</span>
             <span className="sr-only" aria-live="polite">{`Page ${page} of ${pages}`}</span>
           </span>

@@ -11,17 +11,15 @@
   overflow: clip;
 }
 
-@media (min-width: 1024px) {
-  .jobs-app .ai-cockpit {
-    grid-template-columns: minmax(17.5rem, 20.5rem) minmax(0, 1fr);
-    min-block-size: min(44rem, calc(100dvh - 11.75rem));
-  }
+/* data-columns follows the page's own width, not the window's: the side rails take
+   width too. The controls open in the grid only where three columns fit. */
+.jobs-app .ai-cockpit:not([data-columns='1']) {
+  grid-template-columns: minmax(17.5rem, 20.5rem) minmax(0, 1fr);
+  min-block-size: min(44rem, calc(100dvh - 11.75rem));
 }
 
-@media (min-width: 1280px) {
-  .jobs-app .ai-cockpit[data-controls-open='true'] {
-    grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1fr) minmax(19rem, 21rem);
-  }
+.jobs-app .ai-cockpit[data-controls-open='true'] {
+  grid-template-columns: minmax(17.5rem, 20rem) minmax(0, 1fr) minmax(19rem, 21rem);
 }
 
 /* ── Left Queue Rail ── */
@@ -38,22 +36,19 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
-  .jobs-app .ai-cockpit:has(> .ai-rail[data-empty]) {
-    grid-template-columns: minmax(0, 1fr);
-    min-block-size: 0;
-  }
-  .jobs-app .ai-cockpit[data-controls-open='true']:has(> .ai-rail[data-empty]) {
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
-  }
+.jobs-app .ai-cockpit:has(> .ai-rail[data-empty]) {
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
 }
 
-@media (min-width: 1024px) {
-  .jobs-app .ai-rail {
-    border-block-end: 0;
-    border-inline-end: 1px solid var(--jobs-hairline);
-    max-block-size: calc(100dvh - 11.75rem);
-  }
+.jobs-app .ai-cockpit[data-controls-open='true']:has(> .ai-rail[data-empty]) {
+  grid-template-columns: minmax(0, 1fr) minmax(18rem, 21rem);
+}
+
+.jobs-app .ai-cockpit:not([data-columns='1']) > .ai-rail {
+  border-block-end: 0;
+  border-inline-end: 1px solid var(--jobs-hairline);
+  max-block-size: calc(100dvh - 11.75rem);
 }
 
 .jobs-app .ai-rail__head {
@@ -73,11 +68,9 @@
   scrollbar-gutter: stable;
 }
 
-@media (max-width: 1023px) {
-  .jobs-app .ai-rail__scroll {
-    min-block-size: 0;
-    max-block-size: 18rem;
-  }
+.jobs-app .ai-cockpit[data-columns='1'] .ai-rail__scroll {
+  min-block-size: 0;
+  max-block-size: 18rem;
 }
 
 .jobs-app .ai-rail__group {
@@ -189,7 +182,11 @@
   color: var(--text-3);
 }
 
-@media (max-width: 1023px), (pointer: coarse) {
+.jobs-app .ai-cockpit[data-columns='1'] .ai-rail__foot {
+  display: none;
+}
+
+@media (pointer: coarse) {
   .jobs-app .ai-rail__foot {
     display: none;
   }
@@ -204,10 +201,12 @@
   background: var(--surface);
 }
 
-@media (min-width: 1024px) {
-  .jobs-app .ai-stage {
-    max-block-size: calc(100dvh - 11.75rem);
-  }
+.jobs-app .ai-cockpit:not([data-columns='1']) > .ai-stage {
+  max-block-size: calc(100dvh - 11.75rem);
+}
+
+.jobs-app .ai-cockpit[data-columns='1'] > .ai-stage {
+  scroll-margin-block-start: 0.5rem;
 }
 
 .jobs-app .ai-stage__bar {

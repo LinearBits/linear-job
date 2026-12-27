@@ -236,6 +236,15 @@ describe('NetworkCrmPage', () => {
     );
   });
 
+  it('puts a contact’s actions under its details on phones', async () => {
+    serve([contact()]);
+    renderPage();
+    const row = (await screen.findByText('Sam Lee')).closest('li')!;
+    const actions = within(row).getByRole('button', { name: 'Edit Sam Lee' }).parentElement!;
+    expect(row.className).toContain('max-sm:flex-wrap');
+    expect(actions.className).toContain('max-sm:basis-full');
+  });
+
   it('edits a contact, sending only what changed', async () => {
     serve([contact({ relationship: 'unknown', tags: ['go'], nextFollowUpAt: '2026-12-30' })]);
     api.updateContact.mockResolvedValue({ ok: true, data: {} });

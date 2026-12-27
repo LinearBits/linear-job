@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
 
 const { getTelemetry, bridgeState, allowAiApplyOnThisChrome } = vi.hoisted(() => ({
   getTelemetry: vi.fn(),
   bridgeState: {
+    installed: true,
     connected: true,
+    needsReconnect: false,
     aiApplyEnabled: false,
     aiApplyPauseReason: null as string | null,
   },
@@ -29,6 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   getTelemetry.mockReset();
   bridgeState.aiApplyPauseReason = null;
+  bridgeState.needsReconnect = false;
 });
 
 describe('runner telemetry', () => {
@@ -64,6 +68,30 @@ describe('runner telemetry', () => {
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(12_000));
     expect(getTelemetry).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('a Companion key that stopped working', () => {
+  it('asks to reconnect instead of offering a runner that cannot start', () => {
+    bridgeState.needsReconnect = true;
+    render(
+      <MemoryRouter>
+        <AIApplyLiveCockpit
+          activeRun={null}
+          queuedCount={1}
+          isEngineActive
+          onToggleEngine={vi.fn()}
+          onEnableRunner={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Reconnect Companion')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Reconnect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Enable in Chrome|Start next/ })).toBeNull();
+    // The sentence wraps beside the buttons on a phone instead of shrinking to nothing.
+    const sentence = screen.getByText(/applications start once the extension is ready/);
+    expect(sentence.className).not.toContain('truncate');
+    expect(sentence.parentElement?.className).toContain('flex-[1_1_16rem]');
   });
 });
 

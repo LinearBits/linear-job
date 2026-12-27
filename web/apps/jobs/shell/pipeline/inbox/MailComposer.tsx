@@ -218,25 +218,25 @@ export function MailComposer({
               key={chip.id}
               type="button"
               onClick={() => insert(chip.build(recipientName, senderName))}
-              className="mx-chip text-[11px]"
+              className="mx-chip text-[12px]"
             >
               {chip.label}
             </button>
           ))}
         </div>
         {reply.trim() ? (
-          <span className="ml-auto text-[11px] text-ink3" aria-live="polite">
+          <span className="ml-auto text-[12px] text-ink3" aria-live="polite">
             Draft saved
           </span>
         ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-[11.5px] text-bad">
+        <p role="alert" className="text-[12px] text-bad">
           {error}
         </p>
       ) : null}
       {placeholders.length > 0 ? (
-        <p role={armed ? 'alert' : undefined} className="text-[11.5px] text-warn">
+        <p role={armed ? 'alert' : undefined} className="text-[12px] text-warn">
           {armed
             ? `Still has ${placeholders.join(', ')}. Send again to send it as is.`
             : `Fill in ${placeholders.join(', ')} before sending.`}
@@ -274,19 +274,19 @@ export function MailComposer({
           // Beside the disabled Send, where the reader looks: one line, not a box above the reply.
           <p
             role="status"
-            className="flex min-w-0 flex-1 items-start gap-1.5 text-[11.5px] leading-snug text-ink2 [&_a]:font-semibold [&_a]:text-ink [&_a]:underline"
+            className="flex min-w-0 flex-1 items-start gap-1.5 text-[12px] leading-snug text-ink2 [&_a]:font-semibold [&_a]:text-ink [&_a]:underline"
           >
             <CircleSlashIcon className="mt-px h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0">{blocked}</span>
           </p>
         ) : (
-          <span className="hidden items-center gap-0.5 text-[11px] text-ink3 sm:inline-flex">
+          <span className="hidden items-center gap-0.5 text-[12px] text-ink3 sm:inline-flex">
             <span className="mx-kbd">{MOD_KEY_LABEL}</span>
             <span className="mx-kbd">↵</span>
           </span>
         )}
         {hasSignature && useSignature && !blocked ? (
-          <span className="hidden min-w-0 flex-1 truncate text-[11px] text-ink3 sm:block">
+          <span className="hidden min-w-0 flex-1 truncate text-[12px] text-ink3 sm:block">
             Signs off with: {signature.trim().split('\n')[0]}
           </span>
         ) : null}

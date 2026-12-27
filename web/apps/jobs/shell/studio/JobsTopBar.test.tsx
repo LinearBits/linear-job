@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { onOpenFeedback } from '@linearbits/shared/feedback/feedbackBus';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
@@ -49,6 +50,7 @@ vi.mock('@jobs/shell/layout/CompanionHeaderPill', async (importOriginal) => ({
 }));
 vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({
   CreditsWidget: () => <span data-testid="credits" />,
+  CreditsMenuItem: () => null,
 }));
 vi.mock('@jobs/shell/pipeline/NotificationBell', () => ({
   NotificationBell: () => <button tabIndex={0} type="button" aria-label="Jobs notifications" />,
@@ -272,6 +274,21 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
         .getByRole('link', { name: /Jobs settings/ })
         .getAttribute('href'),
     ).toBe('/jobs/settings');
+  });
+
+  it('opens the feedback form from the ⚙ menu, and only while feedback is on', async () => {
+    const opened = vi.fn();
+    const stop = onOpenFeedback(opened);
+    const { unmount } = renderBar('/jobs/apply/ai');
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Send feedback/ }));
+    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
+    unmount();
+    env.off.add('feedback');
+    renderBar('/jobs/apply/ai');
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
+    expect(screen.queryByRole('button', { name: /^Send feedback/ })).toBeNull();
+    stop();
   });
 
   it('shuts a drawer left open once the rail appears', () => {

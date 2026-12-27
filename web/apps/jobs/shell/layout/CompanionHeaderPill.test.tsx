@@ -275,8 +275,18 @@ describe('CompanionPanel connection problems', () => {
     expect(screen.queryByRole('button', { name: /Pause AI Apply/ })).toBeNull();
   });
 
-  it('waits for the member to confirm the pairing in the Companion window, with nothing to click', () => {
-    renderPanel({ connected: false, pairingPending: true });
+  it('waits for the member to confirm the pairing in the Companion window, or to start again', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_restart',
+      device: { id: 'device-6', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ connected: false, pairingPending: true });
+    bridge.pairBrowser.mockResolvedValue({ paired: false, pendingConfirmation: true });
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
     expect(screen.getByText('Confirm in Companion')).toBeTruthy();
     expect(
       screen.getByText('Confirm in the Job Companion window to finish connecting this Chrome.'),
@@ -284,6 +294,22 @@ describe('CompanionPanel connection problems', () => {
     expect(screen.getByText(/Waiting for you to confirm in the Job Companion window/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Pair this Chrome/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Start again' }));
+    await vi.waitFor(() => expect(bridge.pairBrowser).toHaveBeenCalledOnce());
+  });
+
+  it('says why the runner did not start when the Companion answers with the reason', async () => {
+    const bridge = bridgeWith({});
+    bridge.runAiApplyNow.mockResolvedValue({
+      aiApply: { enabled: true, error: 'Reconnect Job Companion to Linear Jobs.' },
+    });
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
+    expect(await screen.findByText('Reconnect Job Companion to Linear Jobs.')).toBeTruthy();
   });
 
   it('clears the waiting notice once the member has decided in the Companion window', async () => {
@@ -330,6 +356,7 @@ describe('CompanionPanel connection problems', () => {
         safari,
       );
       expect(screen.queryByRole('link', { name: 'Other ways to apply' })).toBeNull();
+      expect(screen.getByRole('button', { name: /Already installed\? Reload/ })).toBeTruthy();
     } finally {
       siteConfig.jobs = undefined;
     }

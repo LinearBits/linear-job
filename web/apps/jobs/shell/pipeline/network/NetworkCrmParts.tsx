@@ -74,7 +74,7 @@ export function ContactRow({
     ? safeExternalUrl(/^[a-z][a-z\d+.-]*:/i.test(raw) ? raw : `https://${raw}`)
     : null;
   return (
-    <li className="flex min-w-0 items-start gap-3 px-3 py-2.5 text-[length:var(--fs-xs)]">
+    <li className="flex min-w-0 items-start gap-3 px-3 py-2.5 text-[length:var(--fs-xs)] max-sm:flex-wrap">
       <ContactAvatar name={c.fullName} />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
@@ -125,7 +125,7 @@ export function ContactRow({
               aria-label={`Lead status for ${c.fullName}`}
               value={(c.leadStatus as ContactLeadStatus) || 'new'}
               onChange={(e) => onStatusChange(c.id, e.target.value as ContactLeadStatus)}
-              className="h-5 rounded border border-edge bg-panel px-1.5 text-[11px] font-medium text-ink2"
+              className="h-7 rounded border border-edge bg-panel px-1.5 text-[12px] font-medium text-ink2"
             >
               {LEAD_STATUS_OPTIONS.map(([val, label]) => (
                 <option key={val} value={val}>
@@ -136,7 +136,7 @@ export function ContactRow({
           ) : null}
         </p>
       </div>
-      <div className="flex shrink-0 items-center gap-0.5">
+      <div className="flex shrink-0 items-center gap-0.5 max-sm:basis-full max-sm:justify-end">
         {c.email ? (
           <a
             href={`mailto:${c.email}`}
@@ -222,7 +222,7 @@ export function CompaniesRail({
         </h2>
         {companies && companies.length > 0 ? (
           <span
-            className="text-[length:var(--fs-2xs)] tabular-nums text-ink3"
+            className="text-[12px] tabular-nums text-ink3"
             title="Companies with no contact yet"
           >
             {missing} without a contact
@@ -249,7 +249,7 @@ export function CompaniesRail({
           </Link>
         </div>
       ) : (
-        <ul className="max-h-[32rem] divide-y divide-[var(--jobs-hairline)] overflow-y-auto">
+        <ul className="divide-y divide-[var(--jobs-hairline)] lg:max-h-[32rem] lg:overflow-y-auto">
           {companies.map((company) => (
             <li key={company.key} className="flex min-w-0 items-center gap-2.5 px-3 py-2">
               <CompanyAvatar
@@ -273,7 +273,7 @@ export function CompaniesRail({
                   tabIndex={0}
                   type="button"
                   onClick={() => onShow(company.name)}
-                  className="shrink-0 rounded-md px-1.5 py-1 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:bg-panel2 hover:text-ink"
+                  className="shrink-0 rounded-md px-1.5 py-1 text-[12px] font-medium text-ink2 hover:bg-panel2 hover:text-ink"
                   aria-label={`Show ${company.contacts} ${company.contacts === 1 ? 'contact' : 'contacts'} at ${company.name}`}
                 >
                   {company.contacts} {company.contacts === 1 ? 'contact' : 'contacts'}

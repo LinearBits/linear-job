@@ -55,7 +55,7 @@ function RecentJob({ application }: { application: Application }) {
     <li className="jobs-recent-job">
       <Link to={trackerCardPath(application.id)} className="jobs-recent-job__link">
         <RowMark name={company} job={application.job} />
-        <span className="min-w-0 flex-1">
+        <span className="jobs-recent-job__text">
           <span
             className="block truncate text-[length:var(--fs-sm)] font-medium text-ink"
             title={title}
@@ -76,7 +76,7 @@ function RecentJob({ application }: { application: Application }) {
           ) : null}
         </span>
         <FitBadge fit={application.fit} className="shrink-0" />
-        <span className="flex shrink-0 flex-col items-end gap-0.5 text-[length:var(--fs-xs)]">
+        <span className="jobs-recent-job__status">
           <span className="inline-flex items-center gap-1.5 text-ink2">
             <span data-hue={stageOf(application.status).hue} className="jobs-dot" aria-hidden />
             {statusLabel(application.status)}

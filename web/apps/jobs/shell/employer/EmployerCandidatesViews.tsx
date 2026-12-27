@@ -182,7 +182,7 @@ export function EmployerCandidatesBoard({
                     </span>
                     <CandidateStageSelect
                       applicant={applicant}
-                      className="h-6 min-w-0 max-w-32 rounded-md bg-[var(--jobs-muted-fill)] pr-1.5 text-[11px] font-medium text-ink2 outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-80"
+                      className="h-6 min-w-0 max-w-32 rounded-md bg-[var(--jobs-muted-fill)] pr-1.5 text-[12px] font-medium text-ink2 outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-80"
                       mutating={mutating}
                       onMove={onMove}
                     />

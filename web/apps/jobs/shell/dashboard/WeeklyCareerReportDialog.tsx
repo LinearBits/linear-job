@@ -103,7 +103,7 @@ export function WeeklyCareerReportDialog({
                   <dd className="mt-0.5 text-lg font-semibold tabular-nums leading-6 text-ink">
                     {stat.value}
                   </dd>
-                  <dd className="truncate text-[length:var(--fs-2xs)] text-ink3">{stat.note}</dd>
+                  <dd className="truncate text-[12px] text-ink3">{stat.note}</dd>
                 </div>
               ))}
             </dl>

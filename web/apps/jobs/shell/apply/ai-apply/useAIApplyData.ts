@@ -11,8 +11,9 @@ import {
   type AIApplyOverview,
   type AIApplyRun,
 } from './aiApplyApi';
-import { activeWindowIsExact, mergeActiveChanges } from './AIApplyActivity';
 import { errorText } from './aiApplyHelpers';
+import { activeWindowIsExact, compareOpenRuns, mergeActiveChanges } from './aiApplyQueueOrder';
+import { refreshSearchedRuns } from './useActivitySearch';
 import { IDLE_POLL_MS } from './AIApplySubpanels';
 import { subscribeApplicationEvents } from '@jobs/shell/pipeline/applications/applicationEvents';
 
@@ -261,20 +262,23 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       timer = setTimeout(() => {
         timer = null;
         void loadActivity();
+        refreshSearchedRuns(queryClient);
       }, LIVE_RUN_BATCH_MS);
     }, runtime);
     return () => {
       stop();
       if (timer) clearTimeout(timer);
     };
-  }, [hasOverview, load, loadActivity, runtime]);
+  }, [hasOverview, load, loadActivity, queryClient, runtime]);
   const needsAttention = (overview?.counts.needs_user ?? 0) > 0;
 
   const linkedRun = useQuery(
     {
       queryKey: ['jobs', 'ai-apply', 'linked-run', linkedRunId],
       enabled: Boolean(
-        overview && linkedRunId && !overview.runs.some((run) => run.id === linkedRunId),
+        overview &&
+        linkedRunId &&
+        ![...overview.runs, ...olderRuns, ...expandedActive].some((run) => run.id === linkedRunId),
       ),
       queryFn: ({ signal }) => getAIApplyRun(linkedRunId!, signal),
       retry: false,
@@ -293,7 +297,10 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
   }, [expandedActive, olderRuns, overview?.runs, linkedRun.data, linkedRunId]);
 
   const activeRuns = useMemo(
-    () => activityRuns.filter((run) => ['queued', 'running', 'needs_user'].includes(run.status)),
+    () =>
+      activityRuns
+        .filter((run) => ['queued', 'running', 'needs_user'].includes(run.status))
+        .sort(compareOpenRuns),
     [activityRuns],
   );
   // The runner strip follows the live run only.
@@ -308,7 +315,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       ? 'Unavailable'
       : overview.credits.balance >= UNLIMITED_CREDITS
         ? 'Unlimited'
-        : Math.max(0, overview.credits.balance - activeTotal);
+        : Math.max(0, overview.credits.balance);
   const completedTotal =
     (overview?.counts.submitted ?? 0) +
     (overview?.counts.failed ?? 0) +
@@ -326,7 +333,13 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     setHistoryError('');
   }, [completedTotal, overview]);
 
-  const completedLoaded = activityRuns.filter((run) =>
+  // A run opened by link or from a search can be far older than the loaded list,
+  // so it is neither counted as loaded history nor used as its cursor.
+  const listedRuns = useMemo(() => {
+    const listed = new Set([...olderRuns, ...(overview?.runs ?? [])].map((run) => run.id));
+    return activityRuns.filter((run) => listed.has(run.id));
+  }, [activityRuns, olderRuns, overview?.runs]);
+  const completedLoaded = listedRuns.filter((run) =>
     ['submitted', 'failed', 'canceled'].includes(run.status),
   ).length;
 
@@ -336,10 +349,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     const version = historyVersion.current;
     setHistoryBusy(true);
     setHistoryError('');
-    // A run opened by link can be far older than the loaded list, so it is not a cursor.
-    const listed = new Set([...olderRuns, ...(overview?.runs ?? [])].map((run) => run.id));
-    const completed = activityRuns
-      .filter((run) => listed.has(run.id))
+    const completed = listedRuns
       .filter((run) => ['submitted', 'failed', 'canceled'].includes(run.status))
       .sort((a, b) => {
         const timeDifference =
@@ -363,7 +373,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       historyPending.current = false;
       setHistoryBusy(false);
     }
-  }, [activityRuns, historyRestart, olderRuns, overview?.runs]);
+  }, [historyRestart, listedRuns]);
 
   useEffect(() => {
     if (!hasOverview || tab === 'setup') return;

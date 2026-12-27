@@ -12,12 +12,13 @@ import {
   APPLY_STAGES,
   applyHost,
   atsProviderLabel,
+  canPrioritizeRun,
   canRetryRun,
   needsReviewBeforeRetry,
   runProgress,
+  stopReason,
   timeAgo,
 } from './aiApplyHelpers';
-import { needsUserReason } from './aiApplyReasonCopy';
 import { awaitingAnswerApproval } from './aiApplyReviewApi';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 
@@ -59,7 +60,7 @@ export function AIApplyQueueRow({
   const reviewRequired = needsReviewBeforeRetry(run);
   const finishable = run.status === 'needs_user' && (!reviewRequired || !canRetry);
   const label = `${title}${company ? ` at ${company}` : ''}`;
-  const blockerText = run.status === 'needs_user' ? needsUserReason(run.reason) : '';
+  const blockerText = run.status === 'needs_user' ? stopReason(run) : '';
 
   return (
     <li data-selected={selected ? 'true' : undefined} className="ai-qrow">
@@ -152,7 +153,7 @@ export function AIApplyQueueRow({
         <MoreMenu label={`Actions for ${label}`} iconOnly width={200} hue="indigo">
           {(close) => (
             <>
-              {run.status === 'queued' ? (
+              {canPrioritizeRun(run) ? (
                 <MenuItem
                   icon={ArrowUpToLineIcon}
                   label="Move to top"

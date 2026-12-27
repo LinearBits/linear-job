@@ -203,6 +203,34 @@ describe('EmployerWorkspace', () => {
     }
   });
 
+  it('moves the company picker to its own row by the bar’s width, so every tab stays in reach', async () => {
+    render(<EmployerWorkspace />);
+    const nav = await screen.findByRole('navigation', { name: 'Hiring' });
+    const [inline, row] = screen
+      .getAllByLabelText('Organization')
+      .map((select) => select.closest('div')!);
+    expect(nav.closest('.lg\\:\\@container\\/hiring')?.contains(row!)).toBe(true);
+    expect(inline!.className).toMatch(/hidden .*@min-\[66rem\]\/hiring:flex/);
+    expect(row!.className).toContain('@min-[66rem]/hiring:hidden');
+    expect(row!.className).not.toContain('lg:hidden');
+  });
+
+  it('fades the cut edge of the tabs at any width where they do not fit', async () => {
+    const scrollWidth = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(454);
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(361);
+    try {
+      render(<EmployerWorkspace />);
+      const nav = await screen.findByRole('navigation', { name: 'Hiring' });
+      await waitFor(() => expect(nav.dataset.scrollEdges).toBe('end'));
+      expect([...nav.querySelectorAll('.border-accent')].map((tab) => tab.textContent)).toEqual([
+        'Overview',
+      ]);
+    } finally {
+      scrollWidth.mockRestore();
+      clientWidth.mockRestore();
+    }
+  });
+
   it('focuses a changed section without scrolling it beneath the mobile header', async () => {
     const focus = vi.spyOn(HTMLElement.prototype, 'focus');
     // The scroll container is the <main> element (overflow-y-auto), not the

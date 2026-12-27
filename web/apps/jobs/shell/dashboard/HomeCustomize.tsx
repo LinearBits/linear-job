@@ -198,7 +198,7 @@ export function HomeCustomizePanel({
         })}
       </ul>
       <div className="mt-1 flex items-center justify-between gap-2 border-t border-edge/70 px-2 pt-1.5">
-        <span className="text-[length:var(--fs-2xs)] text-ink3">Saved on this device</span>
+        <span className="text-[12px] text-ink3">Saved on this device</span>
         <button
           tabIndex={0}
           type="button"
@@ -208,7 +208,7 @@ export function HomeCustomizePanel({
             onAnnounce('Home cards reset to the default order');
           }}
           aria-disabled={!customized}
-          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[length:var(--fs-2xs)] font-semibold text-ink2 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] aria-disabled:pointer-events-none aria-disabled:opacity-40"
+          className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-ink2 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] aria-disabled:pointer-events-none aria-disabled:opacity-40"
         >
           <RotateCcwIcon className="size-3" aria-hidden />
           Reset

@@ -46,6 +46,25 @@ function runResumeLabel(docs: RunDocuments): string {
   return docs.resumeFilename ? `${base} · ${docs.resumeFilename}` : base;
 }
 
+/** What a run proposed on the form, read again each time the run changes status. */
+export function useRunAnswers(runId: string | undefined, status: AIApplyRunStatus | undefined) {
+  const { queryClient } = useAppRuntime();
+  const queryKey = useMemo(
+    () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
+    [runId, status],
+  );
+  const query = useQuery(
+    {
+      queryKey,
+      enabled: Boolean(runId),
+      staleTime: 0,
+      queryFn: ({ signal }) => getAIApplyRunAnswers(runId!, signal),
+    },
+    queryClient,
+  );
+  return { query, queryKey };
+}
+
 export interface AIApplyRunApplicationProps {
   runId: string;
   status: AIApplyRunStatus;
@@ -68,22 +87,8 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
   /** Why the correction being edited was refused, shown on that answer. */
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  const queryKey = useMemo(
-    () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
-    [runId, status],
-  );
-  const {
-    data: queryData,
-    error: queryError,
-    refetch,
-  } = useQuery(
-    {
-      queryKey,
-      staleTime: 0,
-      queryFn: ({ signal }) => getAIApplyRunAnswers(runId, signal),
-    },
-    queryClient,
-  );
+  const { query, queryKey } = useRunAnswers(runId, status);
+  const { data: queryData, error: queryError, refetch } = query;
   const data = queryData ?? null;
   const loadError = queryError
     ? queryError instanceof Error

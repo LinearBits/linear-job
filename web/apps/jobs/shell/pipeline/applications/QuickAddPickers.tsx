@@ -84,7 +84,7 @@ export function ResumePicker({
           type="button"
           disabled={recommending || !canRecommend}
           onClick={onRecommend}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline disabled:opacity-50"
         >
           <SparklesIcon className="h-3 w-3" aria-hidden />
           {recommending ? 'Matching…' : 'Auto-pick best fit'}
@@ -105,12 +105,12 @@ export function ResumePicker({
           ))}
         </select>
       ) : (
-        <p className="text-[11px] text-ink3">
+        <p className="text-[12px] text-ink3">
           The best-matching résumé is selected automatically on import, or click “Auto-pick best
           fit” to preview and override.
         </p>
       )}
-      {recommendHint ? <p className="text-[11px] text-good">{recommendHint}</p> : null}
+      {recommendHint ? <p className="text-[12px] text-good">{recommendHint}</p> : null}
     </div>
   );
 }

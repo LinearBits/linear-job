@@ -57,7 +57,7 @@ export function EmployerJobEditorSidebar({
             </div>
             <div
               data-testid="employer-job-appeal-strip"
-              className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 text-[11px] text-ink2"
+              className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 text-[12px] text-ink2"
             >
               <span
                 className={

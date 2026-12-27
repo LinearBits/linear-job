@@ -4,7 +4,7 @@ type Init = { method?: string; body?: string; onErrorBody?: (body: unknown) => v
 const fetchResult = vi.hoisted(() => vi.fn());
 vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetchResult: fetchResult }));
 
-import { approveAIApplyRun, awaitingAnswerApproval } from './aiApplyReviewApi';
+import { answerAIApplyRun, approveAIApplyRun, awaitingAnswerApproval } from './aiApplyReviewApi';
 
 /** Answers like the server: an error status with a JSON body handed to `onErrorBody`. */
 function failWith(status: number, body: Record<string, unknown>) {
@@ -90,5 +90,27 @@ describe('awaitingAnswerApproval', () => {
     expect(awaitingAnswerApproval({ status: 'queued', reason: 'review-before-submit' })).toBe(
       false,
     );
+  });
+});
+
+describe('answerAIApplyRun', () => {
+  const input = { question: 'Why Acme?', answer: 'The mission.', saveToLibrary: false };
+  beforeEach(() => fetchResult.mockReset());
+
+  it('returns the requeued run, and null from a server without the endpoint', async () => {
+    fetchResult.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: { run: { id: 'run-1', status: 'queued' } },
+    });
+    await expect(answerAIApplyRun('run-1', input)).resolves.toMatchObject({ status: 'queued' });
+    const [path, init] = fetchResult.mock.calls[0] as [string, Init];
+    expect(path).toBe('/api/jobs/ai-apply/runs/run-1/answer');
+    expect(JSON.parse(init.body ?? '')).toEqual(input);
+
+    failWith(404, {});
+    await expect(answerAIApplyRun('run-1', input)).resolves.toBeNull();
+    failWith(409, { error: 'This run is already applying.' });
+    await expect(answerAIApplyRun('run-1', input)).rejects.toThrow('This run is already applying.');
   });
 });

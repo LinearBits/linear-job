@@ -484,7 +484,7 @@ describe('Get started', () => {
       'Reconnect Job Companion',
     ],
     [{ needsReconnect: true }, /needs to reconnect/, 'Reconnect Job Companion'],
-    [{ pairingPending: true }, /Confirm in the Job Companion window/, null],
+    [{ pairingPending: true }, /Confirm in the Job Companion window/, 'Start again'],
   ])(
     'does not count a Companion with a connection problem as connected (%o)',
     async (problem, text, action) => {
@@ -500,13 +500,9 @@ describe('Get started', () => {
       expect(await screen.findByText('5 of 6 done')).toBeTruthy();
       expect(screen.getByRole('status').textContent).toMatch(text);
       expect(screen.queryByText(/Connected in this browser/)).toBeNull();
-      if (action) {
-        expect(screen.getByRole('link', { name: action }).getAttribute('href')).toBe(
-          '/jobs/apply/ai?view=setup#extension',
-        );
-      } else {
-        expect(screen.queryByRole('link', { name: /Job Companion$/ })).toBeNull();
-      }
+      expect(screen.getByRole('link', { name: action }).getAttribute('href')).toBe(
+        '/jobs/apply/ai?view=setup#extension',
+      );
       expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
     },
   );

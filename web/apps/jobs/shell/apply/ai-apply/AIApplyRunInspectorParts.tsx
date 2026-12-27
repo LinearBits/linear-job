@@ -13,6 +13,7 @@ import { revealSiteAccountPassword, type AIApplyRun, type SiteAccount } from './
 import {
   ANSWER_CATEGORIES,
   STEP_COPY,
+  canPrioritizeRun,
   queuedRunDetail,
   siteAccountStatusLabel,
   stepTime,
@@ -24,6 +25,7 @@ const BLOCK = 'flex flex-col gap-2 border-t border-[var(--jobs-hairline)] pt-3';
 
 export function AIApplyRunAnswerBlocker({
   unknownQuestion,
+  reusable,
   answerFieldId,
   answerNoticeId,
   answerCategory,
@@ -40,6 +42,8 @@ export function AIApplyRunAnswerBlocker({
   onSave,
 }: {
   unknownQuestion: string;
+  /** False when the answer is about this employer, so it is never used for another job. */
+  reusable: boolean;
   answerFieldId: string;
   answerNoticeId: string;
   answerCategory: AnswerCategory;
@@ -77,21 +81,23 @@ export function AIApplyRunAnswerBlocker({
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between gap-2">
           <label htmlFor={answerFieldId} className="text-[length:var(--fs-2xs)] text-ink3">
-            Your reusable answer
+            {reusable ? 'Your reusable answer' : 'Your answer, for this job only'}
           </label>
-          <select
-            aria-label="Answer category"
-            className="h-6 rounded-md border-0 bg-transparent pr-1 text-right text-[length:var(--fs-2xs)] text-ink2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-            value={answerCategory}
-            disabled={pending}
-            onChange={(event) => onCategoryChange(event.target.value as AnswerCategory)}
-          >
-            {ANSWER_CATEGORIES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
+          {reusable ? (
+            <select
+              aria-label="Answer category"
+              className="h-6 rounded-md border-0 bg-transparent pr-1 text-right text-[length:var(--fs-2xs)] text-ink2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+              value={answerCategory}
+              disabled={pending}
+              onChange={(event) => onCategoryChange(event.target.value as AnswerCategory)}
+            >
+              {ANSWER_CATEGORIES.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
         <textarea
           id={answerFieldId}
@@ -123,15 +129,17 @@ export function AIApplyRunAnswerBlocker({
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-1.5">
-        <button
-          tabIndex={0}
-          type="button"
-          className={APPLY_BTN_SECONDARY}
-          disabled={!answerText.trim() || pending}
-          onClick={() => onSave(false)}
-        >
-          Save to Answer Library
-        </button>
+        {reusable ? (
+          <button
+            tabIndex={0}
+            type="button"
+            className={APPLY_BTN_SECONDARY}
+            disabled={!answerText.trim() || pending}
+            onClick={() => onSave(false)}
+          >
+            Save to Answer Library
+          </button>
+        ) : null}
         {answerRetryOffered ? (
           <button
             tabIndex={0}
@@ -443,7 +451,7 @@ export function AIApplyRunFooterActions({
             {run.status === 'running' ? 'The extension is applying now.' : queuedRunDetail(run)}
           </span>
           <div className="flex shrink-0 items-center gap-2">
-            {run.status === 'queued' && onPrioritize ? (
+            {canPrioritizeRun(run) && onPrioritize ? (
               <button
                 tabIndex={pending ? -1 : 0}
                 type="button"

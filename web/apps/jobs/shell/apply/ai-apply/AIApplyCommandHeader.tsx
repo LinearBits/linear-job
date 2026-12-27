@@ -262,7 +262,7 @@ export function AIApplyCommandHeader({
               )}
             >
               <PanelRightIcon className="size-3.5" aria-hidden />
-              <span>Controls</span>
+              <span className="jobs-cmd-phone-icon__label">Controls</span>
               {readinessBlockers > 0 ? (
                 <span
                   aria-label={`${readinessBlockers} readiness ${readinessBlockers === 1 ? 'blocker' : 'blockers'}`}

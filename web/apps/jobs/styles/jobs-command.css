@@ -805,6 +805,16 @@
   .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__actions > * {
     order: -1;
   }
+  /* The search picker gives way before the page's own title does. */
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :first-child {
+    flex-shrink: 0;
+  }
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :last-child:not(:first-child),
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead > :last-child:not(:first-child) > *,
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead [role='status'] > :has(> button) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
   /* Labelled actions that fold to their icon on phones; the name stays for screen readers. */
   .jobs-app .jobs-cmd .jobs-cmd-phone-icon__label,
   .jobs-app .jobs-cmd .jobs-cmd-phone-icon .jobs-filter-pill > span {

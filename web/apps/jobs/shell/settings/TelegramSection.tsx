@@ -53,14 +53,16 @@ export function TelegramSection({
     const request = ++requestVersion.current;
     return getTelegram()
       .then((next) => {
-        if (request !== requestVersion.current) return;
+        if (request !== requestVersion.current) return undefined;
         setStatus(next);
         onAvailability?.(next.configured);
         setError(null);
         if (next.link.linked) setCode(null);
+        return next.link.linked;
       })
       .catch(() => {
         if (request === requestVersion.current) setError('Could not load Telegram settings.');
+        return undefined;
       });
   }, [onAvailability]);
 
@@ -213,7 +215,12 @@ export function TelegramSection({
               tabIndex={0}
               type="button"
               className="jobs-btn-soft"
-              onClick={() => void load()}
+              onClick={() =>
+                void load().then((linked) => {
+                  if (linked === false)
+                    toast('Not linked yet. Press Start in Telegram, then check again.', 'info');
+                })
+              }
             >
               I’ve linked it
             </button>

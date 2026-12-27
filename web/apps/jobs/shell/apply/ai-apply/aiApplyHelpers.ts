@@ -200,6 +200,24 @@ export interface BlockerGuidance {
   actionHint: string;
 }
 
+const ROOT_CAUSES: Record<string, { label: string; fix: string }> = {
+  consent: { label: 'Terms or privacy agreement', fix: '~1 min' },
+  signature: { label: 'Your signature', fix: '~1 min' },
+  attestation: { label: 'Your personal confirmation', fix: '~1 min' },
+  'job-board': { label: 'Job-board page', fix: '~3 min' },
+  'posting-closed': { label: 'The job is closed', fix: 'Nothing to' },
+  blocked: { label: 'Employer site blocks automation', fix: '~5 min' },
+  'rate-limited': { label: 'Employer site limited requests', fix: '~5 min' },
+  'email-pending': { label: 'Email still being delivered', fix: 'Nothing to' },
+  'email-review': { label: 'Email waiting for a check', fix: '~1 min' },
+  'invalid-url': { label: 'Apply link is not a web page', fix: '~2 min' },
+  'no-form': { label: 'No application form found', fix: '~2 min' },
+  timeout: { label: 'Employer site timed out', fix: '~2 min' },
+  'changed-page': { label: 'Application page changed', fix: '~2 min' },
+  'no-submit-button': { label: 'Submit button not found', fix: '~2 min' },
+  stuck: { label: 'Page stopped moving forward', fix: '~2 min' },
+};
+
 /** What stopped a run, in a few words, with a rough fix time. */
 export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
   const question = extractUnknownFieldQuestion(run.reason);
@@ -214,7 +232,9 @@ export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
   if (run.reason === 'verification') return { label: 'Email verification code', fix: '~30 sec' };
   if (run.reason === 'captcha') return { label: 'Human verification / CAPTCHA', fix: '~1 min' };
   if (needsReviewBeforeRetry(run)) return { label: 'Submission state review', fix: '~2 min' };
-  return { label: 'Portal timeout / selector drift', fix: '~2 min' };
+  return (
+    ROOT_CAUSES[run.reason ?? ''] ?? { label: 'The application did not finish', fix: '~2 min' }
+  );
 }
 
 export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
@@ -234,6 +254,18 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
     };
   }
   switch (reason) {
+    case 'posting-closed':
+      return {
+        title: 'This job is closed',
+        actionHint:
+          'The employer page says it no longer takes applications. Check the posting before you retry.',
+      };
+    case 'blocked':
+    case 'rate-limited':
+      return {
+        title: needsUserReason(reason),
+        actionHint: 'Open the employer site and apply there, then choose “I finished it”.',
+      };
     case 'review-before-submit':
       return {
         title: 'Approve the answers AI Apply wrote',

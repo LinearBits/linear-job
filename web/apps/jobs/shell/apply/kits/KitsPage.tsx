@@ -229,13 +229,16 @@ export function KitsPage() {
       {empty ? null : <WritingKitToolbar>{newButton}</WritingKitToolbar>}
       {error ? (
         <ApplyErrorNotice
-          title="Could not load your kits"
+          title={kits ? 'Could not refresh your kits' : 'Could not load your kits'}
           description={error}
           onRetry={() => void kitsQuery.refetch()}
         />
-      ) : kits === null ? (
-        <PanelLoading label="Loading your kits" />
-      ) : (
+      ) : null}
+      {kits === null ? (
+        error ? null : (
+          <PanelLoading label="Loading your kits" />
+        )
+      ) : kits.length === 0 && error ? null : (
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(17rem,20rem)_minmax(0,1fr)]">
           <section
             aria-label="Your kits"
@@ -344,7 +347,7 @@ export function KitsPage() {
           >
             {!openId ? (
               <KitAnatomy hasKits={kits.length > 0} />
-            ) : detailError ? (
+            ) : detailError && !detail ? (
               <ApplyErrorNotice
                 title="Could not open the kit"
                 description={detailError}

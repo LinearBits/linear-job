@@ -138,7 +138,8 @@ export function MockInterviewSummary({
             Interview summary
           </h3>
           <p className="text-[length:var(--fs-xs)] text-ink3">
-            Average of {turns.length} answers. Answer any question again to raise it.
+            Average of {turns.length} {turns.length === 1 ? 'answer' : 'answers'}. Answer any
+            question again to raise it.
           </p>
         </div>
         {typeof score === 'number' ? (

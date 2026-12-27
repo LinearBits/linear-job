@@ -59,7 +59,8 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
   updateWeeklyGoal: goalApi.updateWeeklyGoal,
 }));
-vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
+const pushToast = vi.hoisted(() => vi.fn());
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: pushToast }) }));
 vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shell/jobsSettingsSeam')>();
   return {
@@ -345,6 +346,12 @@ describe('Jobs settings', () => {
     openSpy.mockRestore();
     expect(open.getAttribute('href')).toBe('https://t.me/LinearBitsJobsBot?start=ABCD2345');
     expect(screen.getByText('/start ABCD2345')).toBeTruthy();
+
+    // Checking before pressing Start says so instead of doing nothing visible.
+    fireEvent.click(screen.getByRole('button', { name: 'I’ve linked it' }));
+    await waitFor(() =>
+      expect(pushToast).toHaveBeenCalledWith(expect.stringMatching(/^Not linked yet/), 'info'),
+    );
 
     api.getTelegram.mockResolvedValue({
       configured: true,

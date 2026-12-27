@@ -434,4 +434,16 @@ describe('displayRunCompany and expired-run inspector guidance', () => {
     expect(runRootCause(expired).label).toBe('Expired while waiting for you');
     expect(blockerGuidance(expired).actionHint).toMatch(/freed its credit/i);
   });
+
+  it('names the real reason a run stopped', () => {
+    expect(runRootCause(makeRun({ status: 'needs_user', reason: 'signature' })).label).toBe(
+      'Your signature',
+    );
+    expect(runRootCause(makeRun({ status: 'failed', reason: 'posting-closed' })).label).toBe(
+      'The job is closed',
+    );
+    expect(blockerGuidance(makeRun({ status: 'failed', reason: 'blocked' })).actionHint).toMatch(
+      /apply there/,
+    );
+  });
 });

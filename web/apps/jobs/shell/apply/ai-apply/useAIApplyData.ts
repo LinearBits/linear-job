@@ -336,7 +336,10 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     const version = historyVersion.current;
     setHistoryBusy(true);
     setHistoryError('');
+    // A run opened by link can be far older than the loaded list, so it is not a cursor.
+    const listed = new Set([...olderRuns, ...(overview?.runs ?? [])].map((run) => run.id));
     const completed = activityRuns
+      .filter((run) => listed.has(run.id))
       .filter((run) => ['submitted', 'failed', 'canceled'].includes(run.status))
       .sort((a, b) => {
         const timeDifference =
@@ -360,7 +363,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       historyPending.current = false;
       setHistoryBusy(false);
     }
-  }, [activityRuns, historyRestart]);
+  }, [activityRuns, historyRestart, olderRuns, overview?.runs]);
 
   useEffect(() => {
     if (!hasOverview || tab === 'setup') return;

@@ -11,6 +11,7 @@ import {
   SlidersHorizontalIcon,
   XCircleIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { CREDIT_PLANS_HREF } from '@jobs/shell/hub/shared/creditsRefill';
@@ -78,6 +79,7 @@ export function AIApplyControlRail({
   onOpenSetup,
   className,
 }: AIApplyControlRailProps) {
+  const { push: toast } = useToast();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const copyTimerRef = useRef<number | null>(null);
   const [allowNote, setAllowNote] = useState<string | null>(null);
@@ -361,7 +363,10 @@ export function AIApplyControlRail({
             type="button"
             onClick={() => {
               void copyToClipboard(identity.email).then((ok) => {
-                if (!ok) return;
+                if (!ok) {
+                  toast(`Copy did not work. Your apply email: ${identity.email}`, 'bad');
+                  return;
+                }
                 setCopiedEmail(true);
                 if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
                 copyTimerRef.current = window.setTimeout(() => {

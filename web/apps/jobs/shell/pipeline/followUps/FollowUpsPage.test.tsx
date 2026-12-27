@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { FollowUpsPage } from './FollowUpsPage';
 
+const toast = vi.hoisted(() => ({ push: vi.fn() }));
+
 vi.mock('@linearbits/shared/ui/toast', () => ({
-  useToast: () => ({ push: vi.fn() }),
+  useToast: () => ({ push: toast.push }),
 }));
 
 const mockGetFollowUpHistory = vi.fn();
@@ -187,5 +189,36 @@ describe('FollowUpsPage', () => {
     });
     expect(screen.getByText('Nothing overdue right now.')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Clear filter' })).toHaveLength(1);
+  });
+
+  it('downloads nothing, and says so, when the applications cannot be read', async () => {
+    mockListAllApplicationsStrict.mockResolvedValue({ ok: false, error: 'Server error' });
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText(/Due & Overdue \(1\)/);
+    fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
+    await waitFor(() =>
+      expect(toast.push).toHaveBeenCalledWith(
+        expect.stringContaining('nothing was exported'),
+        'bad',
+      ),
+    );
+    expect(mockDownloadTrackerXlsx).not.toHaveBeenCalled();
+  });
+
+  it('downloads nothing while the follow-ups themselves failed to load', async () => {
+    mockGetFollowUpHistory.mockRejectedValue(new Error('Server error'));
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText('Server error');
+    fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
+    expect(toast.push).toHaveBeenCalledWith(expect.stringContaining('have not loaded'), 'bad');
+    expect(mockDownloadTrackerXlsx).not.toHaveBeenCalled();
   });
 });

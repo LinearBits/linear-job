@@ -132,6 +132,7 @@ export function mapImportColumns(header: readonly string[]): ImportColumns {
   return columns;
 }
 
+/** Keyed by `normalizeHeader`, so no key may hold a space, dash or underscore. */
 const STATUS_WORDS: Record<string, ApplicationStatus> = {
   saved: 'saved',
   save: 'saved',
@@ -139,8 +140,6 @@ const STATUS_WORDS: Record<string, ApplicationStatus> = {
   bookmarked: 'saved',
   interested: 'saved',
   todo: 'saved',
-  'in progress': 'in_progress',
-  in_progress: 'in_progress',
   inprogress: 'in_progress',
   started: 'in_progress',
   applied: 'applied',
@@ -155,15 +154,20 @@ const STATUS_WORDS: Record<string, ApplicationStatus> = {
   onsite: 'interviewing',
   offer: 'offer',
   offered: 'offer',
+  offerreceived: 'offer',
+  accepted: 'accepted',
+  offeraccepted: 'accepted',
   rejected: 'rejected',
   rejection: 'rejected',
   declined: 'rejected',
   closed: 'rejected',
   withdrawn: 'withdrawn',
   withdrew: 'withdrawn',
-  'no response': 'no_response',
+  noresponse: 'no_response',
+  noreply: 'no_response',
+  ghosted: 'no_response',
   tentative: 'tentative',
-  'tentative · review': 'tentative',
+  tentative·review: 'tentative',
 };
 
 export function parseImportStatus(value: string): ApplicationStatus | null {

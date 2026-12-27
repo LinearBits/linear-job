@@ -72,7 +72,11 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
     () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
     [runId, status],
   );
-  const { data: queryData, error: queryError } = useQuery(
+  const {
+    data: queryData,
+    error: queryError,
+    refetch,
+  } = useQuery(
     {
       queryKey,
       staleTime: 0,
@@ -165,9 +169,19 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
       </div>
 
       {loadError ? (
-        <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
-          {loadError}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+            {loadError}
+          </p>
+          <button
+            tabIndex={0}
+            type="button"
+            className={APPLY_BTN_SOFT}
+            onClick={() => void refetch()}
+          >
+            Try again
+          </button>
+        </div>
       ) : !data ? (
         <p className="flex items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
           <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
@@ -199,7 +213,9 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
           {answers.length === 0 ? (
             <p className="text-[12px] text-ink3">
               {channel === 'email'
-                ? 'Sent by email, so there was no form to fill.'
+                ? status === 'submitted'
+                  ? 'Sent by email, so there was no form to fill.'
+                  : 'This application goes by email, so there is no form to fill.'
                 : 'No form answers yet. They appear as the runner fills the application.'}
             </p>
           ) : (

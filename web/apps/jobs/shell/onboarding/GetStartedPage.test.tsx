@@ -160,6 +160,17 @@ describe('Get started', () => {
     expect(screen.getByRole('button', { name: 'Enable AI Apply' })).toBeTruthy();
   });
 
+  it('says how many titles fit instead of dropping the extra ones', async () => {
+    mocks.getSetupStatus.mockResolvedValue(BASE);
+    renderPage();
+    fireEvent.change(await screen.findByLabelText('Job titles, separated by commas'), {
+      target: { value: Array.from({ length: 11 }, (_, i) => `Role ${i}`).join(', ') },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
+    expect(await screen.findByText('Add up to 10 job titles. You have 11.')).toBeTruthy();
+    expect(mocks.saveApplyPreferences).not.toHaveBeenCalled();
+  });
+
   it('keeps new titles and all location details when saved preferences arrive late', async () => {
     const locationPrefs = [
       { name: 'Chicago', modes: ['hybrid'], lat: 41.878, lng: -87.63 },

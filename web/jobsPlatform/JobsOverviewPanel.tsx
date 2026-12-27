@@ -292,7 +292,9 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             sub={
               autoApply
                 ? `${countLabel(autoApply.profilesWithCredits, 'member')} holding credits`
-                : 'AI Apply stats unavailable'
+                : autoApplyQuery.isPending
+                  ? 'Loading AI Apply stats…'
+                  : 'AI Apply stats unavailable. Refresh to try again.'
             }
             icon={RocketIcon}
             tone="info"

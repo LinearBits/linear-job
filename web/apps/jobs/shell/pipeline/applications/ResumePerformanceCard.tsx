@@ -78,6 +78,7 @@ export function ResumePerformanceCard({
   const [serverStats, setServerStats] = useState<ResumeApplicationStat[] | null>(null);
   const [loadedResumes, setLoadedResumes] = useState<readonly ResumeSummary[]>(resumes);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const stats = serverStats ?? localStats;
   const titleById = new Map(
@@ -87,16 +88,18 @@ export function ResumePerformanceCard({
   const refreshFromServer = async () => {
     if (loading || !signedIn) return;
     setLoading(true);
+    setFailed(false);
     try {
       const [rows, listRes] = await Promise.all([
         typeof getResumeApplicationStats === 'function'
-          ? getResumeApplicationStats().catch(() => [])
+          ? getResumeApplicationStats().catch(() => null)
           : Promise.resolve([]),
         loadedResumes.length > 0
           ? Promise.resolve({ ok: true as const, data: loadedResumes })
           : listResumesResult().catch(() => ({ ok: false as const, data: [] })),
       ]);
-      if (rows.length > 0) setServerStats(rows);
+      if (rows === null) setFailed(true);
+      else if (rows.length > 0) setServerStats(rows);
       if (listRes.ok && listRes.data.length > 0) setLoadedResumes(listRes.data);
     } finally {
       setLoading(false);
@@ -125,6 +128,11 @@ export function ResumePerformanceCard({
           </button>
         ) : null}
       </div>
+      {failed ? (
+        <p role="alert" className="text-[12px] text-bad">
+          Could not load all history. These figures cover the roles loaded here.
+        </p>
+      ) : null}
       <div className="grid gap-1.5">
         {stats.map((row, index) => (
           <div

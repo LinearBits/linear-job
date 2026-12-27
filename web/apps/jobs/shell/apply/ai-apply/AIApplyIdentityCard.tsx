@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2Icon, CopyIcon, Loader2Icon } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_ICON_BTN, APPLY_INPUT } from '../applyUi';
@@ -25,6 +26,7 @@ function CopyField({
   value: string;
   disabled?: boolean;
 }) {
+  const { push: toast } = useToast();
   const [copied, setCopied] = useState(false);
   return (
     <div className="flex min-w-0 max-w-full items-center gap-1">
@@ -39,7 +41,10 @@ function CopyField({
         disabled={disabled || !value}
         onClick={() => {
           void copyToClipboard(value).then((ok) => {
-            if (!ok) return;
+            if (!ok) {
+              toast(`Could not copy. Your ${label.toLowerCase()} is ${value}`, 'bad');
+              return;
+            }
             setCopied(true);
             window.setTimeout(() => setCopied(false), 1500);
           });

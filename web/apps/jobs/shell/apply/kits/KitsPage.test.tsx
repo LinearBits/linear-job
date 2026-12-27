@@ -146,4 +146,24 @@ describe('KitsPage', () => {
     expect(screen.getByRole('button', { name: /Staff Rust Engineer/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Data Analyst/ })).toBeNull();
   });
+
+  it('keeps the loaded kits when a later refresh fails', async () => {
+    api.listKits.mockResolvedValueOnce([ROW]).mockRejectedValue(new Error('offline'));
+    api.getKit.mockResolvedValue({ ...ROW, jobDescription: 'The posting text' });
+    api.createKit.mockResolvedValue({ kit: ROW });
+    const view = render(
+      <MemoryRouter>
+        <KitsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('button', { name: /Data Analyst/ })).toBeTruthy();
+    view.unmount();
+    render(
+      <MemoryRouter>
+        <KitsPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Could not refresh your kits')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Data Analyst/ })).toBeTruthy();
+  });
 });

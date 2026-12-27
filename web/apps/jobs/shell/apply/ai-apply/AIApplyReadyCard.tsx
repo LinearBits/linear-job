@@ -267,6 +267,7 @@ export function AIApplyReadyCard({
   }, [filter, unqueued]);
   const [fixingResumes, setFixingResumes] = useState(false);
   const [fixNotice, setFixNotice] = useState('');
+  const [fixFailed, setFixFailed] = useState(false);
   const allSavedLoaded = !query.trim() && apps !== null && apps.length === total;
   const savedIds = new Set(
     (apps ?? []).filter((app) => app.status === 'saved').map((app) => app.id),
@@ -419,6 +420,7 @@ export function AIApplyReadyCard({
                   void (async () => {
                     setFixingResumes(true);
                     setFixNotice('');
+                    setFixFailed(false);
                     try {
                       const res = await autofixAIApplyPreflight({
                         applicationIds: missingResumeSelectedIds,
@@ -430,7 +432,15 @@ export function AIApplyReadyCard({
                             : 'No résumé uploaded yet to auto-assign.',
                         );
                         await refresh(query.trim());
+                      } else {
+                        setFixFailed(true);
+                        setFixNotice(
+                          (!res.ok && res.error) || 'Could not assign résumés. Try again.',
+                        );
                       }
+                    } catch {
+                      setFixFailed(true);
+                      setFixNotice('Could not assign résumés. Try again.');
                     } finally {
                       setFixingResumes(false);
                     }
@@ -454,7 +464,10 @@ export function AIApplyReadyCard({
         </div>
       ) : null}
       {fixNotice ? (
-        <p role="status" className="px-1 text-[11px] text-good">
+        <p
+          role={fixFailed ? 'alert' : 'status'}
+          className={cn('px-1 text-[12px]', fixFailed ? 'text-bad' : 'text-good')}
+        >
           {fixNotice}
         </p>
       ) : null}

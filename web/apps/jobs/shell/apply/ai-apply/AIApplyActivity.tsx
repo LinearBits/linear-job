@@ -50,7 +50,7 @@ export function submittedProofCsv(runs: readonly AIApplyRun[]): string {
         (run.channel === 'email' ? 'Email delivery confirmed' : 'Employer portal confirmation'),
       run.totalAttempts ?? run.attempts,
       run.creditCharged ? 'yes' : 'no',
-      run.updatedAt || run.queuedAt,
+      run.finishedAt || run.updatedAt || run.queuedAt,
     ]
       .map(csvCell)
       .join(','),

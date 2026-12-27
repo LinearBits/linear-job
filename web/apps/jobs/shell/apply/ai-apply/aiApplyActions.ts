@@ -137,6 +137,8 @@ export async function dispatchAIApply(input: {
     (skip) => skip.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT,
   );
   if (unsure.length > 0 && (await confirmNotSubmitted(unsure))) {
+    // Runs already queued show up even if queueing the confirmed ones fails.
+    if (response.queued?.length) notifyAIApplyChanged();
     // The server names these skips by application id, even for a jobIds request.
     const again = await queueAIApply({
       applicationIds: unsure.map((skip) => skip.id),

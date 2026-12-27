@@ -35,7 +35,7 @@ function parseJobsTab(value: string | null): JobsTab {
 }
 
 /** Params that belong to one panel and must not leak into the next. */
-const PANEL_PARAMS = ['q', 'reason', 'kind', 'status', 'profile', 'page', 'view'];
+const PANEL_PARAMS = ['q', 'reason', 'kind', 'state', 'status', 'profile', 'page', 'view'];
 
 const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> = {
   overview: {

@@ -33,6 +33,7 @@ import {
   applyHost,
   blockerGuidance,
   canRetryRun,
+  copyToClipboard,
   errorText,
   extractUnknownFieldQuestion,
   isAccountBlocker,
@@ -120,7 +121,7 @@ export function AIApplyRunInspector({
     null,
   );
   const [openingTab, setOpeningTab] = useState(false);
-  const [copiedDiagnostic, setCopiedDiagnostic] = useState(false);
+  const [copiedDiagnostic, setCopiedDiagnostic] = useState<'no' | 'yes' | 'failed'>('no');
 
   useEffect(() => {
     setConfirmNotSubmitted(false);
@@ -131,7 +132,7 @@ export function AIApplyRunInspector({
     setEditingPassword(false);
     setNewPassword('');
     setPasswordNotice(null);
-    setCopiedDiagnostic(false);
+    setCopiedDiagnostic('no');
   }, [run?.id, run?.status, run?.reason, run?.attempts]);
 
   if (!run) {
@@ -419,11 +420,14 @@ export function AIApplyRunInspector({
               className="font-medium text-ink2 underline-offset-2 hover:text-ink hover:underline"
               onClick={() => {
                 const summary = formatRunDiagnosticBundle(run, cause.label);
-                void navigator.clipboard?.writeText(summary)?.catch(() => {});
-                setCopiedDiagnostic(true);
+                void copyToClipboard(summary).then((ok) => setCopiedDiagnostic(ok ? 'yes' : 'failed'));
               }}
             >
-              {copiedDiagnostic ? 'Copied diagnostic' : 'Copy diagnostic'}
+              {copiedDiagnostic === 'yes'
+                ? 'Copied diagnostic'
+                : copiedDiagnostic === 'failed'
+                  ? 'Copy blocked. Try again'
+                  : 'Copy diagnostic'}
             </button>
           </div>
           {run.reason === 'verification' ? (

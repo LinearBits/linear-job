@@ -91,15 +91,12 @@ export function AIApplyPreflightModal({
       staleTime: 0,
       gcTime: 0,
       queryFn: async () => {
-        try {
-          const res = await checkReapplyConflicts({
-            jobIds: stableJobIds,
-            applicationIds: stableAppIds,
-          });
-          return res.ok && res.data?.conflicts ? res.data.conflicts : [];
-        } catch {
-          return [];
-        }
+        const res = await checkReapplyConflicts({
+          jobIds: stableJobIds,
+          applicationIds: stableAppIds,
+        });
+        if (!res.ok) throw new Error(res.error || 'Could not check earlier applications.');
+        return res.data?.conflicts ?? [];
       },
     },
     queryClient,
@@ -322,6 +319,13 @@ export function AIApplyPreflightModal({
                   ))}
                 </ul>
               </section>
+            ) : null}
+
+            {isOpen && hasTargets && conflictsQuery.isError && !conflictsQuery.isFetching ? (
+              <p role="status" className="text-[12px] text-warn">
+                Could not check whether you applied to these employers recently. AI Apply still
+                checks before it sends.
+              </p>
             ) : null}
 
             {autofixMessage ? (

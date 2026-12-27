@@ -28,7 +28,9 @@ import {
   type SearchFunnelAnalytics,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
+import { isOverdue, shortDate } from './applicationEvents';
 
 /* The detail sheet's section frame (applicationDetail.css), so these read like its other sections. */
 const SECTION = 'ad-section grid gap-2.5 border-t border-[var(--jobs-hairline)] pt-5';
@@ -57,24 +59,6 @@ function labelOptions(labels: Record<string, string>) {
       {label}
     </option>
   ));
-}
-
-function shortDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-  });
-}
-
-/** A reminder due before today (local) that is still open. */
-function isOverdue(reminder: ApplicationEventItem, now = new Date()): boolean {
-  if (reminder.completedAt || !reminder.dueAt) return false;
-  const due = new Date(reminder.dueAt);
-  if (Number.isNaN(due.getTime())) return false;
-  return due < new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 const FIELD =
@@ -221,11 +205,14 @@ export function ApplicationDetailFeatures({
   const [editingPrepId, setEditingPrepId] = useState<string | null>(null);
   // The round form waits behind a button until a role reaches interviews.
   const [addingPrep, setAddingPrep] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Once a round is logged, the next one waits behind the button too.
   const prepOpen =
-    addingPrep || ((status === 'interviewing' || status === 'offer') && prepNotes.length === 0);
+    addingPrep ||
+    (!loadFailed && (status === 'interviewing' || status === 'offer') && prepNotes.length === 0);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const loadRef = useRef(0);
   const busyRef = useRef(false);
   useUnsavedGuard([remNote, remDue, roundName, prepText, questions].some(Boolean));
 
@@ -247,10 +234,13 @@ export function ApplicationDetailFeatures({
 
   const refresh = useCallback(() => {
     if (!signedIn) return;
+    const load = ++loadRef.current;
     void Promise.allSettled([
       listApplicationReminders(applicationId),
       listInterviewPrepNotes(applicationId),
     ]).then(([rRes, pRes]) => {
+      if (load !== loadRef.current) return;
+      setLoadFailed(rRes.status === 'rejected' || pRes.status === 'rejected');
       if (rRes.status === 'fulfilled') setReminders(rRes.value);
       if (pRes.status === 'fulfilled') setPrepNotes(pRes.value);
     });
@@ -340,6 +330,12 @@ export function ApplicationDetailFeatures({
         <p role="alert" className="text-xs text-bad">
           {actionError}
         </p>
+      ) : null}
+      {loadFailed ? (
+        <JobsInlineError
+          message="Could not load every reminder and interview note."
+          onRetry={refresh}
+        />
       ) : null}
       <section data-application-section="Reminders" tabIndex={-1} className={SECTION}>
         <div className="ad-section__head">

@@ -114,8 +114,12 @@ describe('AI Apply activity export', () => {
         status: 'submitted',
         confirmation: '=CMD("calc")',
         jobCompany: ' =SUM(A1:A2)',
+        finishedAt: '2026-01-02T03:04:05Z',
+        updatedAt: '2026-02-02T03:04:05Z',
       },
     ]);
+    expect(proof).toContain('2026-01-02T03:04:05Z');
+    expect(proof).not.toContain('2026-02-02T03:04:05Z');
     expect(proof).toContain('Run ID,Title,Company,ATS Provider,Channel,Confirmation Proof');
     expect(proof).toContain('"\'=CMD(""calc"")"');
     expect(proof).toContain("' =SUM(A1:A2)");

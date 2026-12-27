@@ -9,6 +9,7 @@ import {
   RefreshCwIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -122,6 +123,7 @@ export function AIApplyEngineMenu({
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenSettings: () => void;
 }) {
+  const { push: toast } = useToast();
   const [copiedEmail, setCopiedEmail] = useState(false);
   const { settings, identity, counts } = overview;
   const engineLabel = settings.enabled ? 'Engine on' : 'Engine paused';
@@ -155,7 +157,10 @@ export function AIApplyEngineMenu({
                 type="button"
                 onClick={() => {
                   void copyToClipboard(identity.email).then((ok) => {
-                    if (!ok) return;
+                    if (!ok) {
+                      toast(`Copy did not work. Your apply email: ${identity.email}`, 'bad');
+                      return;
+                    }
                     setCopiedEmail(true);
                     window.setTimeout(() => setCopiedEmail(false), 1500);
                   });

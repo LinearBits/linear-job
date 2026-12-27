@@ -23,7 +23,7 @@ const mockGetGuestResumeFile = vi.fn();
 const mockDeleteGuestResumeFile = vi.fn();
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
-  listApplications: (...args: unknown[]) => mockListApplications(...args),
+  listApplicationsStrict: (...args: unknown[]) => mockListApplications(...args),
   createApplication: (...args: unknown[]) => mockCreateApplication(...args),
   updateApplication: (...args: unknown[]) => mockUpdateApplication(...args),
 }));

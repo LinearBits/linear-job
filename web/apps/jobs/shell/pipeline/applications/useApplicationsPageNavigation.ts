@@ -76,7 +76,7 @@ export function useDueFollowUps(enabled: boolean): FollowUp[] {
     {
       queryKey: ['jobs', 'due-follow-ups'],
       queryFn: async () => {
-        const list = await listFollowUps();
+        const list = await listFollowUps(undefined, { requireFresh: true });
         return [...list].sort((a, b) => a.followUpAt.localeCompare(b.followUpAt));
       },
       enabled,

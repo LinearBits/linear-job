@@ -28,7 +28,9 @@ export function OutreachDialog({
   );
   const [appId, setAppId] = useState(contact.matchingApplications[0]?.applicationId ?? '');
   const [summary, setSummary] = useState(contact.suggestedMessage);
-  const [followDays, setFollowDays] = useState(7);
+  // Raw text while typing: clamping each keystroke turned a cleared field into 7.
+  const [followDays, setFollowDays] = useState('7');
+  const followUpDays = Math.min(90, Math.max(1, Math.round(Number(followDays)) || 7));
   const edited = useEdited(channel, appId, summary, followDays);
   const [polishing, setPolishing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -65,7 +67,7 @@ export function OutreachDialog({
       ...(appId ? { applicationId: appId } : {}),
       channel,
       summary: summary.trim(),
-      followUpDays: followDays,
+      followUpDays,
     });
     setBusy(false);
     if (!res.ok) {
@@ -114,9 +116,8 @@ export function OutreachDialog({
                 min={1}
                 max={90}
                 value={followDays}
-                onChange={(e) =>
-                  setFollowDays(Math.min(90, Math.max(1, Number(e.target.value) || 7)))
-                }
+                onChange={(e) => setFollowDays(e.target.value)}
+                onBlur={() => setFollowDays(String(followUpDays))}
                 className={FIELD}
               />
             </label>

@@ -164,7 +164,7 @@ describe('ApplicationTimeline', () => {
     const list = await screen.findByRole('list', { name: 'Application timeline' });
     // Three logged moves, plus the applied date the log does not cover.
     await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(4));
-    expect(api.listFollowUps).toHaveBeenCalledWith('a1');
+    expect(api.listFollowUps).toHaveBeenCalledWith('a1', { requireFresh: true });
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Timeline update' }), {
       target: { value: 'Called the recruiter' },

@@ -240,4 +240,11 @@ describe('groupByWeek', () => {
     const { weeks } = groupByWeek([a, b, c], '2026-07-25', '2026-07-25', IL);
     expect(weeks[0]?.entries.map((r) => r.applicationId)).toEqual(['z', 'a', 'b']);
   });
+
+  it('keeps an accepted application on the record', () => {
+    const accepted = app({ status: 'accepted' });
+    const { eligible, excluded } = partitionEligible([accepted]);
+    expect(eligible).toHaveLength(1);
+    expect(excluded).toHaveLength(0);
+  });
 });

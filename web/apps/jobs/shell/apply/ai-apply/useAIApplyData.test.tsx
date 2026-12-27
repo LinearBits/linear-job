@@ -4,7 +4,12 @@
 import { act, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ getAIApplyOverview: vi.fn(), getAIApplyActivity: vi.fn() }));
+const api = vi.hoisted(() => ({
+  getAIApplyOverview: vi.fn(),
+  getAIApplyActivity: vi.fn(),
+  getAIApplyHistory: vi.fn(),
+  getAIApplyRun: vi.fn(),
+}));
 vi.mock('./aiApplyApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./aiApplyApi')>()),
   ...api,
@@ -53,5 +58,31 @@ describe('coming back to AI Apply', () => {
     await showTab();
     expect(api.getAIApplyOverview).toHaveBeenCalledTimes(2);
     expect(result.current.error).toBeNull();
+  });
+
+  it('loads older activity from the listed runs, not from an older run opened by link', async () => {
+    const run = (id: string, finishedAt: string) => ({
+      id,
+      status: 'submitted',
+      steps: [],
+      queuedAt: finishedAt,
+      updatedAt: finishedAt,
+      finishedAt,
+    });
+    api.getAIApplyOverview.mockResolvedValue({
+      runs: [run('recent', '2026-12-01T00:00:00Z')],
+      counts: { submitted: 40 },
+      credits: { balance: 3 },
+    });
+    api.getAIApplyRun.mockResolvedValue(run('linked', '2026-01-01T00:00:00Z'));
+    api.getAIApplyHistory.mockResolvedValue({ runs: [], hasMore: false });
+    const { result } = renderHook(() => useAIApplyData('activity', 'linked'));
+    await waitFor(() => expect(result.current.activityRuns).toHaveLength(2));
+
+    await act(async () => result.current.loadHistory());
+    expect(api.getAIApplyHistory).toHaveBeenCalledWith({
+      at: '2026-12-01T00:00:00Z',
+      id: 'recent',
+    });
   });
 });

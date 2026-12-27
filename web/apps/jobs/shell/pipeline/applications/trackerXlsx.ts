@@ -1,3 +1,5 @@
+import { localIsoDate } from '@jobs/lib/format/isoDate';
+import { localDay } from '../followUpDay';
 import { inspectZipArchive } from '@linearbits/shared/zipInspect';
 import type { FollowUpQueueItem } from '@jobs/shell/jobs/data/followUpApi';
 import type { FollowUpHistoryItem } from '@jobs/shell/jobs/data/followUpsHistoryApi';
@@ -24,19 +26,29 @@ const XLSX_ZIP_LIMITS = {
   ratioFloorBytes: 2 << 20,
 };
 
+/** One bad character reference must not fail the whole import. */
+function codePointText(code: number): string {
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+}
+
+// Characters XML 1.0 forbids: Excel calls a workbook holding one corrupt.
+// eslint-disable-next-line no-control-regex
+const XML_FORBIDDEN_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 function decodeXmlEntities(text: string): string {
   return text
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
-    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => codePointText(Number(dec)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => codePointText(parseInt(hex, 16)))
     .replace(/&amp;/g, '&');
 }
 
 function escapeXml(text: unknown): string {
   return String(text ?? '')
+    .replace(XML_FORBIDDEN_RE, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -144,7 +156,9 @@ function parseSheetCells(
 
   const matrix: string[][] = [];
   const rowRe = /<(?:\w+:)?row\b[^>]*>([\s\S]*?)<\/(?:\w+:)?row>/g;
-  const cellRe = /<(?:\w+:)?c\b([^>]*)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
+  // Lazy attributes: a greedy run eats the slash of an empty `<c r="A2" s="1"/>`
+  // and swallows the next cell's value.
+  const cellRe = /<(?:\w+:)?c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/(?:\w+:)?c>)/g;
 
   for (const rowMatch of sheetXml.matchAll(rowRe)) {
     const rowBody = rowMatch[1] ?? '';
@@ -310,7 +324,7 @@ export async function buildTrackerXlsxBlob(data: {
       item.status,
       item.jobTitle,
       item.company,
-      item.dueAt ? item.dueAt.slice(0, 10) : '',
+      localDay(item.dueAt),
       item.nextAction || item.reason,
       item.cadenceKind,
       item.recipientEmail || item.recipientName || '',
@@ -322,7 +336,7 @@ export async function buildTrackerXlsxBlob(data: {
       item.status,
       item.jobTitle,
       item.company,
-      item.dueAt ? item.dueAt.slice(0, 10) : '',
+      localDay(item.dueAt),
       item.nextAction || item.reason,
       item.cadenceKind,
       item.recipientEmail || item.recipientName || '',
@@ -362,8 +376,8 @@ export async function buildTrackerXlsxBlob(data: {
         app.contractType ?? '',
         comp,
         app.leadSource ?? '',
-        app.appliedAt ? app.appliedAt.slice(0, 10) : '',
-        app.nextFollowUpAt ? app.nextFollowUpAt.slice(0, 10) : '',
+        localDay(app.appliedAt),
+        localDay(app.nextFollowUpAt),
         app.nextAction ?? '',
         app.job?.applyUrl || app.canonicalUrl || app.sourceUrl || '',
         app.notes ?? '',
@@ -385,7 +399,7 @@ export async function buildTrackerXlsxBlob(data: {
       'URL',
     ],
     ...(data.history ?? []).map((item) => [
-      item.occurredAt.slice(0, 10),
+      localDay(item.occurredAt),
       item.targetType,
       item.kind,
       item.channel ?? '',
@@ -393,7 +407,7 @@ export async function buildTrackerXlsxBlob(data: {
       item.company,
       item.recipientName || item.recipientEmail || '',
       item.note,
-      item.followUpAt ? item.followUpAt.slice(0, 10) : '',
+      localDay(item.followUpAt),
       item.applyUrl || '',
     ]),
   ];
@@ -459,7 +473,7 @@ export async function buildTrackerXlsxBlob(data: {
 
 export async function downloadTrackerXlsx(
   data: Parameters<typeof buildTrackerXlsxBlob>[0],
-  filename = `job-tracker-${new Date().toISOString().slice(0, 10)}.xlsx`,
+  filename = `job-tracker-${localIsoDate()}.xlsx`,
 ): Promise<void> {
   const blob = await buildTrackerXlsxBlob(data);
   const url = URL.createObjectURL(blob);

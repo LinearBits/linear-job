@@ -159,4 +159,11 @@ describe('planCsvImport', () => {
     expect(plan.rows).toHaveLength(CSV_IMPORT_LIMIT);
     expect(plan.overflow).toBe(5);
   });
+
+  it('keeps closed and won applications out of the active pipeline', () => {
+    expect(parseImportStatus('No response')).toBe('no_response');
+    expect(parseImportStatus('Ghosted')).toBe('no_response');
+    expect(parseImportStatus('Offer accepted')).toBe('accepted');
+    expect(parseImportStatus('Tentative · Review')).toBe('tentative');
+  });
 });

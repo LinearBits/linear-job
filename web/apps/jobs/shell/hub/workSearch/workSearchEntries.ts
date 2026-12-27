@@ -121,6 +121,7 @@ const SUBMITTED_STATUSES: ReadonlySet<ApplicationStatus> = new Set([
   'applied',
   'interviewing',
   'offer',
+  'accepted',
   'rejected',
   // A withdrawn application was still a real employer contact in the week it
   // was submitted; the Results column reports the withdrawal honestly.

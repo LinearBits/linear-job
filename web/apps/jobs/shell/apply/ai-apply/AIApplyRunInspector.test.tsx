@@ -363,7 +363,7 @@ describe('AIApplyRunInspector', () => {
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'run-1' }), 'retry', true);
   });
 
-  it('displays categorized root-cause triage and copies diagnostic summary', () => {
+  it('displays categorized root-cause triage and copies diagnostic summary', async () => {
     render(
       <MemoryRouter>
         <AIApplyRunInspector
@@ -382,8 +382,16 @@ describe('AIApplyRunInspector', () => {
     expect(triage.textContent).toContain('Custom screening question');
     expect(triage.textContent).toContain('~30 sec');
     const copyBtn = screen.getByTestId('copy-run-diagnostic');
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('denied'))
+      .mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
     fireEvent.click(copyBtn);
-    expect(copyBtn.textContent).toBe('Copied diagnostic');
+    await waitFor(() => expect(copyBtn.textContent).toBe('Copy blocked. Try again'));
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(copyBtn.textContent).toBe('Copied diagnostic'));
+    vi.unstubAllGlobals();
   });
 
   it('offers one-click consent with a retry on a privacy-notice blocker', () => {

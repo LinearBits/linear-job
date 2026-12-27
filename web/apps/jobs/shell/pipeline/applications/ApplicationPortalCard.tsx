@@ -8,6 +8,7 @@ import {
   Loader2Icon,
   PlusIcon,
 } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
 import { TextLink } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
@@ -52,6 +53,7 @@ export function ApplicationPortalCard({
   applicationId: string;
   compact?: boolean;
 }) {
+  const { push: toast } = useToast();
   const [info, setInfo] = useState<ApplicationPortalInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -104,7 +106,10 @@ export function ApplicationPortalCard({
   const copyValue = (key: string, value: string) => {
     if (!value) return;
     void copyToClipboard(value).then((ok) => {
-      if (!ok) return;
+      if (!ok) {
+        toast('Copy did not work. Select the text and copy it instead.', 'bad');
+        return;
+      }
       setCopiedField(key);
       window.setTimeout(() => setCopiedField((prev) => (prev === key ? null : prev)), 1500);
     });

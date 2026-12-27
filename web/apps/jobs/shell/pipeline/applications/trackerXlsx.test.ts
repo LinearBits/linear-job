@@ -3,6 +3,7 @@
  */
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { planSpreadsheetImport } from './trackerLeadImport';
 import { buildTrackerXlsxBlob, parseXlsxWorkbook } from './trackerXlsx';
 
@@ -82,7 +83,7 @@ describe('trackerXlsx & trackerLeadImport', () => {
         compMax: 1250,
         compCurrency: 'USD',
         compUnit: 'day',
-        nextFollowUpAt: '2026-12-18T14:00:00.000Z',
+        nextFollowUpAt: new Date(2026, 11, 18, 9).toISOString(),
       });
     }
   });
@@ -151,5 +152,75 @@ describe('trackerXlsx & trackerLeadImport', () => {
     expect(parsed.sheets.Follow_Up_Queue?.rows[0]?.[3]).toBe('Staff Go Engineer');
     expect(parsed.sheets.Applications?.rows[0]?.[12]).toBe('https://acme.example/jobs/1');
     expect(parsed.sheets.Follow_Up_History?.rows[0]?.[7]).toBe('Messaged recruiter on LinkedIn');
+  });
+
+  async function workbookWithSheet(sheetData: string): Promise<ArrayBuffer> {
+    const zip = new JSZip();
+    zip.file(
+      'xl/workbook.xml',
+      `<workbook xmlns:r="r"><sheets><sheet name="Jobs" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    );
+    zip.file(
+      'xl/_rels/workbook.xml.rels',
+      `<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>`,
+    );
+    zip.file(
+      'xl/worksheets/sheet1.xml',
+      `<worksheet><sheetData>${sheetData}</sheetData></worksheet>`,
+    );
+    return zip.generateAsync({ type: 'arraybuffer' });
+  }
+
+  it('keeps the cell after an empty styled one in its own column', async () => {
+    const buffer = await workbookWithSheet(
+      `<row r="1"><c r="A1" t="str"><v>Company</v></c><c r="B1" t="str"><v>URL</v></c></row>
+       <row r="2"><c r="A2" s="3"/><c r="B2" t="str"><v>https://acme.com/jobs/1</v></c></row>`,
+    );
+    const sheet = (await parseXlsxWorkbook(buffer)).sheets.Jobs!;
+    expect(sheet.rows).toEqual([['', 'https://acme.com/jobs/1']]);
+  });
+
+  it('reads past an impossible character reference', async () => {
+    const buffer = await workbookWithSheet(
+      `<row r="1"><c r="A1" t="str"><v>A&#x110000;B&#9999999;</v></c></row>`,
+    );
+    expect((await parseXlsxWorkbook(buffer)).sheets.Jobs!.headers).toEqual(['AB']);
+  });
+
+  it('writes local dates and drops characters Excel refuses', async () => {
+    const appliedAt = new Date(2026, 11, 16, 23, 30).toISOString();
+    const blob = await buildTrackerXlsxBlob({
+      applications: [
+        {
+          id: 'a1',
+          status: 'applied',
+          appliedAt,
+          notes: 'line\u000Bbreak\u0000',
+          jobTitle: 'Engineer',
+        } as unknown as Application,
+      ],
+    });
+    const parsed = await parseXlsxWorkbook(await blob.arrayBuffer());
+    const { headers, rows } = parsed.sheets.Applications!;
+    expect(rows[0]![headers.indexOf('Applied Date')]).toBe('2026-12-16');
+    expect(rows[0]![headers.indexOf('Notes')]).toBe('linebreak');
+  });
+
+  it('puts an imported follow-up date on that local day', () => {
+    const plan = planSpreadsheetImport(
+      ['Job Title', 'URL', 'Follow-Up Date', 'Salary'],
+      [
+        ['Engineer', 'https://acme.com/jobs/1', '2026-12-20', '$180-200k'],
+        ['Engineer', 'https://acme.com/jobs/2', '', '$120,000 + 401k match'],
+      ],
+    );
+    const lead = (index: number) => {
+      const row = plan.rows[index]!;
+      return row.ok ? row.leadFields : undefined;
+    };
+    expect(new Date(lead(0)!.nextFollowUpAt!).getDate()).toBe(20);
+    expect(lead(0)).toMatchObject({ compMin: 180_000, compMax: 200_000, compUnit: 'year' });
+    expect(lead(1)).toMatchObject({ compMin: 120_000 });
+    expect(lead(1)!.compMax).toBeUndefined();
   });
 });

@@ -99,7 +99,12 @@ export function JobsOutboxPanel({
 
   useEffect(() => {
     const id = request.begin();
-    setList((current) => ({ ...current, loading: true }));
+    // Another queue's rows must not sit under this queue's name while it loads or fails.
+    setList((current) => ({
+      ...current,
+      rows: current.rows.every((row) => row.kind === kind) ? current.rows : [],
+      loading: true,
+    }));
     void listOutbox({
       kind,
       ...(stateFilter ? { state: stateFilter } : {}),

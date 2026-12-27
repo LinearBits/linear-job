@@ -187,4 +187,31 @@ describe('ApplicationDetailFeatures', () => {
     await screen.findByText(/Loop \(System design\)/);
     expect(screen.queryByRole('button', { name: 'Edit Loop' })).toBeNull();
   });
+
+  it('says when the lists fail to load instead of opening an empty round form, and retries', async () => {
+    api.listInterviewPrepNotes.mockRejectedValueOnce(new Error('offline'));
+    render(
+      <ApplicationDetailFeatures applicationId="a1" status="interviewing" signedIn canWrite />,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Could not load every');
+    expect(screen.queryByLabelText('Round name')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Loop \(/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('drops a slow answer for the role that was open before', async () => {
+    let finish: (rows: unknown[]) => void = () => {};
+    api.listApplicationReminders.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    const { rerender } = render(
+      <ApplicationDetailFeatures applicationId="old" status="applied" signedIn canWrite />,
+    );
+    rerender(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    await screen.findByText('Ping the recruiter');
+    finish([{ id: 'r9', applicationId: 'old', kind: 'reminder', note: 'Old role note' }]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByText('Old role note')).toBeNull();
+  });
 });

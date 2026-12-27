@@ -5,16 +5,21 @@ import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { listInbox, type JobsNotification } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PAGE_SIZE, isMailNotification, mergeFreshFirstPage } from './mailThreadsHelpers';
 
+export type InboxFeed = 'mail' | 'employers' | 'updates';
+
 export function useInboxUpdatesFeed({
   signedIn,
   searchText,
   retryKey,
   setError,
+  reportFeed,
 }: {
   signedIn: boolean;
   searchText: string;
   retryKey: number;
   setError: React.Dispatch<React.SetStateAction<string | null>>;
+  /** Records this feed's own load failure, or that it loaded. */
+  reportFeed: (feed: InboxFeed, message: string | null) => void;
 }) {
   const runtime = useAppRuntime();
   const [updates, setUpdates] = useState<JobsNotification[]>([]);
@@ -61,6 +66,7 @@ export function useInboxUpdatesFeed({
     }
     if (updatesQuery.isSuccess) {
       const response = updatesQuery.data;
+      reportFeed('updates', null);
       setUpdates((previous) =>
         keepOlderPages
           ? mergeFreshFirstPage(response.notifications, previous)
@@ -80,7 +86,7 @@ export function useInboxUpdatesFeed({
       setUpdatesLoading(false);
     } else if (updatesQuery.isError) {
       const err = updatesQuery.error;
-      setError(err instanceof Error ? err.message : 'Could not load updates');
+      reportFeed('updates', err instanceof Error ? err.message : 'Could not load updates');
       updatesLoadedRef.current = true;
       setUpdatesLoading(false);
     }
@@ -88,7 +94,7 @@ export function useInboxUpdatesFeed({
     signedIn,
     searchText,
     retryKey,
-    setError,
+    reportFeed,
     updatesQuery.data,
     updatesQuery.error,
     updatesQuery.isError,

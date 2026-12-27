@@ -188,15 +188,22 @@ export function FollowUpsPage() {
 
   async function handleExportXlsx() {
     if (exporting) return;
+    if (!data) {
+      push('Your follow-ups have not loaded, so there is nothing to export yet.', 'bad');
+      return;
+    }
     setExporting(true);
     try {
       const appResult = await listAllApplicationsStrict();
-      const applications = appResult.ok ? appResult.applications : [];
+      if (!appResult.ok) {
+        push('Could not load your applications, so nothing was exported. Try again.', 'bad');
+        return;
+      }
       await downloadTrackerXlsx({
-        applications,
-        due: data?.due ?? [],
-        upcoming: data?.upcoming ?? [],
-        history: data?.history ?? [],
+        applications: appResult.applications,
+        due: data.due,
+        upcoming: data.upcoming,
+        history: data.history,
       });
       push('Downloaded Excel tracker (.xlsx) with queue & history.', 'good');
     } catch {
@@ -207,7 +214,7 @@ export function FollowUpsPage() {
   }
 
   async function recordSentEmail(item: FollowUpQueueItem) {
-    await actOnFollowUp({
+    const recorded = await actOnFollowUp({
       action: 'log_outreach',
       targetType: item.targetType === 'contact' ? 'contact' : 'application',
       ...(item.applicationId ? { applicationId: item.applicationId } : {}),
@@ -215,7 +222,10 @@ export function FollowUpsPage() {
       channel: 'email',
       followUpDays: 5,
       note: 'Sent follow-up email from Pipeline Follow-ups',
-    }).catch(() => {});
+    }).catch(() => null);
+    if (!recorded?.ok) {
+      push('Email sent. Could not update the reminder. Mark it done without sending again.', 'bad');
+    }
     setCompose(null);
     void load(true);
   }

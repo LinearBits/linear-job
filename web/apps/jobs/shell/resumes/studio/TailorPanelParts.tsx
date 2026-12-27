@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { BriefcaseIcon, Loader2Icon, SearchIcon } from 'lucide-react';
-import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 
 export const TAILOR_FIELD_CLS =
@@ -44,7 +45,7 @@ export function TrackerPicker({ onPick }: { onPick: (app: Application) => Promis
   const appsQuery = useQuery(
     {
       queryKey: ['resumes', 'tracker-picker-apps'],
-      queryFn: async () => (await listApplications({ limit: 60 })).applications,
+      queryFn: async () => (await listApplicationsStrict({ limit: 60 })).applications,
       staleTime: 0,
       gcTime: 0,
     },
@@ -73,7 +74,12 @@ export function TrackerPicker({ onPick }: { onPick: (app: Application) => Promis
           autoFocus
         />
       </label>
-      {apps === null ? (
+      {appsQuery.isError && !appsQuery.isFetching ? (
+        <JobsInlineError
+          message="Could not load your tracked jobs."
+          onRetry={() => void appsQuery.refetch()}
+        />
+      ) : apps === null || (appsQuery.isError && appsQuery.isFetching) ? (
         <p className="rstudio-picker__empty" role="status">
           <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> Loading your pipeline…
         </p>

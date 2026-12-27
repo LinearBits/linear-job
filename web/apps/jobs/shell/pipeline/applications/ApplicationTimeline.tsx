@@ -232,7 +232,7 @@ export function ApplicationTimeline({
         app.updatedAt,
         refreshKey,
       ],
-      queryFn: () => listFollowUps(app.id),
+      queryFn: () => listFollowUps(app.id, { requireFresh: true }),
       enabled: signedIn,
       staleTime: 0,
       placeholderData: (previous, previousQuery) =>
@@ -313,6 +313,16 @@ export function ApplicationTimeline({
         </div>
       ) : (
         <>
+          {state !== 'error' && signedIn && followUpsQuery.isError ? (
+            <div role="alert" className="flex items-center justify-between gap-3">
+              <p className="text-[length:var(--fs-xs)] text-ink3">
+                Contact follow-ups did not load, so they may be missing here.
+              </p>
+              <Button size="xs" onClick={reloadTimeline}>
+                Retry
+              </Button>
+            </div>
+          ) : null}
           {state === 'error' ? (
             <div role="alert" className="flex items-center justify-between gap-3">
               <p className="text-[length:var(--fs-xs)] text-ink3">

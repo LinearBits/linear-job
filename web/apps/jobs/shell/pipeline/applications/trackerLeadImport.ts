@@ -1,3 +1,4 @@
+import { followUpInstant } from '../followUpDay';
 import { parseCsv, planCsvImport, type ImportPlan, type ImportRow } from './trackerCsvImport';
 import type { ParsedXlsxWorkbook } from './trackerXlsx';
 
@@ -145,12 +146,17 @@ export function parseImportCompensation(raw: string): {
 } {
   const text = raw.trim();
   if (!text) return {};
-  const primary = text.split('(')[0] ?? text;
-  const nums = [...primary.matchAll(/\$?\s*([\d,]+(?:\.\d+)?)\s*(k)?/gi)]
-    .map((m) => {
+  // A "401k match" is a benefit, not the top of the range.
+  const primary = (text.split('(')[0] ?? text).replace(/\b401\s*k\b/gi, '');
+  const amounts = [...primary.matchAll(/\$?\s*([\d,]+(?:\.\d+)?)\s*(k)?/gi)];
+  // "$180-200k" writes the k once for both ends.
+  const sharedK = !amounts[0]?.[2] && Boolean(amounts[1]?.[2]);
+  const nums = amounts
+    .map((m, index) => {
       const base = Number((m[1] ?? '').replace(/,/g, ''));
       if (!Number.isFinite(base) || base <= 0) return null;
-      return m[2] ? Math.round(base * 1000) : Math.round(base);
+      const thousands = m[2] || (index === 0 && sharedK && base < 1000);
+      return thousands ? Math.round(base * 1000) : Math.round(base);
     })
     .filter((n): n is number => n !== null);
   if (nums.length === 0) return {};
@@ -196,9 +202,7 @@ function findColumn(headers: readonly string[], aliases: readonly string[]): num
 function parseFollowUpIso(raw: string): string | undefined {
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return `${trimmed}T14:00:00.000Z`;
-  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return followUpInstant(trimmed) ?? undefined;
   const d = new Date(trimmed);
   if (Number.isNaN(d.getTime())) return undefined;
   return d.toISOString();

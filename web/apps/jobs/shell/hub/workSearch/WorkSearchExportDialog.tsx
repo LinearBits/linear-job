@@ -110,7 +110,7 @@ export function WorkSearchExportDialog({
 
   const [building, setBuilding] = useState(false);
   const [buildError, setBuildError] = useState('');
-  const [downloaded, setDownloaded] = useState(false);
+  const [downloadedAs, setDownloadedAs] = useState<string | null>(null);
 
   const appsQuery = useQuery(
     {
@@ -255,16 +255,26 @@ export function WorkSearchExportDialog({
 
   const handleStateChange = (code: StateCode) => {
     setState(code);
-    setDownloaded(false);
     saveWorkSearchState(code);
     onStateChange?.(code);
   };
 
+  // "Downloaded." is true only of the file as it was set up at that moment.
+  const exportKey = JSON.stringify([
+    state,
+    effectiveFormat,
+    range,
+    firstName,
+    middleInitial,
+    lastName,
+    keepFillable,
+    useCreatedAtFallback,
+  ]);
   const handleDownload = async () => {
     if (customRangeError) return;
     setBuilding(true);
     setBuildError('');
-    setDownloaded(false);
+    setDownloadedAs(null);
     try {
       await exportWorkSearchRecords({
         spec,
@@ -278,7 +288,7 @@ export function WorkSearchExportDialog({
         keepFillable: keepFillable && formCopies === 1,
         today: todayIso(),
       });
-      setDownloaded(true);
+      setDownloadedAs(exportKey);
     } catch (err) {
       setBuildError(err instanceof Error ? err.message : 'Failed to generate the PDF');
     } finally {
@@ -503,7 +513,7 @@ export function WorkSearchExportDialog({
             role="status"
             className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3"
           >
-            {downloaded ? (
+            {downloadedAs === exportKey ? (
               <>
                 <CheckIcon className="size-3.5 text-good" aria-hidden />
                 {effectiveFormat === 'official'

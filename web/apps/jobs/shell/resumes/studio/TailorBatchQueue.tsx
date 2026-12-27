@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, LayersIcon, Loader2Icon, SparklesIcon, ZapIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
+import { fetchJob, listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { customizeResume, type ResumeVariant, type TokenSavingsStats } from '../data/resumesApi';
@@ -62,7 +62,7 @@ function TailorBatchQueueBody({
     {
       queryKey: ['resumes', 'batch-tailor-apps', resumeId],
       queryFn: async () => {
-        const page = await listApplications({ limit: 30 });
+        const page = await listApplicationsStrict({ limit: 30 });
         return page.applications.filter((a) => Boolean(a.jobId));
       },
       staleTime: 0,

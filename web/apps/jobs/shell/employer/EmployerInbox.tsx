@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { track } from '@/lib/analytics/track';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import {
@@ -28,7 +29,7 @@ import {
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useSettledSearch } from './useSettledSearch';
-import { EmployerInboxThreadView, REPLY_TEMPLATES, deliveryLabel } from './EmployerInboxThreadView';
+import { EmployerInboxThreadView, deliveryLabel } from './EmployerInboxThreadView';
 
 export { deliveryLabel };
 
@@ -276,17 +277,18 @@ export function EmployerInbox({
     void submitReply(selectedId, replyDrafts[selectedId] ?? '');
   }
 
-  function applyReplyTemplate(templateId: string) {
-    const template = REPLY_TEMPLATES.find((item) => item.id === templateId);
-    if (!template) return;
-    const candidate = selected?.applicantName?.trim().split(/\s+/)[0] || 'there';
-    if (!selectedId) return;
-    delete replyAttemptsRef.current[selectedId];
-    setReplyDrafts((current) => ({
-      ...current,
-      [selectedId]: template.body.split('{candidate}').join(candidate),
-    }));
-  }
+  const sender = useAuthOptional()?.profile?.display_name?.trim();
+  const candidateName = selected?.applicantName?.trim();
+  const roleTitle = selected?.jobTitle?.trim();
+  const templateContext = useMemo(
+    () => ({
+      company: organization.name,
+      ...(candidateName ? { candidate: candidateName } : {}),
+      ...(roleTitle ? { role: roleTitle } : {}),
+      ...(sender ? { sender } : {}),
+    }),
+    [candidateName, organization.name, roleTitle, sender],
+  );
 
   const reply = selectedId ? (replyDrafts[selectedId] ?? '') : '';
 
@@ -488,7 +490,7 @@ export function EmployerInbox({
               }}
               onSendReply={sendReply}
               onResend={(body) => void submitReply(selectedId, body)}
-              onApplyTemplate={applyReplyTemplate}
+              templateContext={templateContext}
             />
           </div>
         </EmployerPanel>

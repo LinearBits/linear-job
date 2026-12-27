@@ -1,32 +1,133 @@
-import { FilePlus2Icon } from 'lucide-react';
-import { EMPLOYER_JOB_TEMPLATES } from './employerIntelligence';
+import { Suspense, lazy, useMemo, useState } from 'react';
+import { BookmarkPlusIcon, LayoutTemplateIcon } from 'lucide-react';
+import { Btn } from '@linearbits/design/ui/formControls';
+import { RecordTemplateDialog } from '@linearbits/shared/templates/ui';
+import { useToast } from '@linearbits/shared/ui/toast';
+import { useTemplateLibrary } from '@/lib/templates';
+import type { EmployerJobInput } from '@jobs/platform/api/employerApi';
+import { SuggestionChips } from '@jobs/shell/hub/templates/Suggestions';
+import { JOB_POST_TEMPLATES, type JobPostPayload } from './jobPosts';
+import { jobPostPayload, jobPostRecordFields, writtenFields } from './jobPosts/applyJobPost';
 
-/**
- * Compact starter-template strip inside the new-role editor so an employer who
- * clicked "Post a role" can still prefill from a role template in one click.
- */
-export function EmployerJobTemplateBar({ onSelect }: { onSelect: (templateId: string) => void }) {
+const JobPostTemplateDialog = lazy(() =>
+  import('./jobPosts/JobPostTemplateDialog').then((module) => ({
+    default: module.JobPostTemplateDialog,
+  })),
+);
+
+const QUICK_PICKS = 4;
+
+/** Built-in job posts and the team member's own, with stars and recent use. */
+export function useJobPostTemplates() {
+  return useTemplateLibrary<JobPostPayload>('jobs', 'employer-job-posts', JOB_POST_TEMPLATES, {
+    partial: true,
+  });
+}
+
+type JobPostView = ReturnType<typeof useJobPostTemplates>;
+
+/** The few posts worth one click: yours and starred first, then recent, then the common ones. */
+export function quickJobPosts({ templates, saved, stars, recent }: JobPostView, count: number) {
+  const byId = new Map(templates.map((template) => [template.id, template]));
+  const wanted = [
+    ...templates.filter((template) => stars.has(template.id)).map((template) => template.id),
+    ...recent,
+    ...saved.map((template) => template.id),
+    ...JOB_POST_TEMPLATES.map((template) => template.id),
+  ];
+  return [...new Set(wanted)].flatMap((id) => byId.get(id) ?? []).slice(0, count);
+}
+
+/** Start a post from a template, or keep the open post as one. */
+export function EmployerJobTemplateBar({
+  editor,
+  companyName,
+  starting,
+  open,
+  onOpenChange,
+  onFill,
+}: {
+  readonly editor: EmployerJobInput;
+  readonly companyName: string;
+  /** The post is new or a draft, so templates come first. */
+  readonly starting: boolean;
+  readonly open: string | null;
+  readonly onOpenChange: (templateId: string | null) => void;
+  /** Puts the post in the editor and returns an undo. */
+  readonly onFill: (next: EmployerJobInput) => () => void;
+}) {
+  const { push } = useToast();
+  const view = useJobPostTemplates();
+  const [saving, setSaving] = useState(false);
+  const quick = useMemo(() => quickJobPosts(view, QUICK_PICKS), [view]);
+  const written = writtenFields(editor).length > 0;
+  if (!starting && !written) return null;
+
   return (
     <div
       data-testid="employer-job-template-bar"
       className="flex flex-wrap items-center gap-1.5 rounded-theme border border-[var(--jobs-hairline)] bg-panel px-3 py-2"
     >
-      <span className="mr-1 text-[length:var(--fs-xs)] font-medium text-ink3">
-        Prefill from template:
-      </span>
-      {EMPLOYER_JOB_TEMPLATES.map((template) => (
-        <button
-          tabIndex={0}
-          key={template.id}
-          type="button"
-          onClick={() => onSelect(template.id)}
-          title={template.summary}
-          className="inline-flex items-center gap-1 rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-1 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      <Btn
+        size="xs"
+        aria-haspopup="dialog"
+        icon={<LayoutTemplateIcon className="size-3.5" aria-hidden />}
+        onClick={() => onOpenChange('')}
+      >
+        Job post templates
+      </Btn>
+      {starting && !written ? (
+        <SuggestionChips
+          label="Start from"
+          options={quick.map((template) => template.title)}
+          onPick={(title) =>
+            onOpenChange(quick.find((template) => template.title === title)?.id ?? '')
+          }
+        />
+      ) : null}
+      {written ? (
+        <Btn
+          size="xs"
+          variant="quiet"
+          aria-haspopup="dialog"
+          icon={<BookmarkPlusIcon className="size-3.5" aria-hidden />}
+          onClick={() => setSaving(true)}
         >
-          <FilePlus2Icon className="size-3 shrink-0 text-ink3" aria-hidden />
-          {template.name}
-        </button>
-      ))}
+          Save this post as a template
+        </Btn>
+      ) : null}
+      <RecordTemplateDialog
+        open={saving}
+        onClose={() => setSaving(false)}
+        fields={jobPostRecordFields(editor)}
+        suggestedTitle={editor.title.trim()}
+        noun="job post"
+        onSave={({ title, keys }) => {
+          const saved = view.library.save<JobPostPayload>({
+            title,
+            payload: jobPostPayload(editor, keys),
+          });
+          push(`Saved “${saved.title}” to your templates`, 'good', {
+            label: 'See templates',
+            onClick: () => onOpenChange(''),
+          });
+        }}
+      />
+      {open !== null ? (
+        <Suspense fallback={null}>
+          <JobPostTemplateDialog
+            view={view}
+            startId={open}
+            editor={editor}
+            companyName={companyName}
+            onClose={() => onOpenChange(null)}
+            onFill={(next, template) => {
+              const undo = onFill(next);
+              push(`Filled from “${template.title}”`, 'good', { label: 'Undo', onClick: undo });
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

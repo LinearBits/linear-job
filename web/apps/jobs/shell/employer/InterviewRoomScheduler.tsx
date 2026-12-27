@@ -13,6 +13,8 @@ import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useBookingLinks } from '@jobs/shell/pipeline/interviews/useBookingLinks';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
+import { SuggestionChips, SuggestionList } from '@jobs/shell/hub/templates/Suggestions';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { localTimezone } from '@jobs/lib/format';
 import {
   createEmployerInterview,
@@ -24,8 +26,17 @@ import {
 import { defaultInterviewTimes, localDateTimeValue } from './employerCandidatesHelpers';
 import { EmployerField, InlineAlert, compactError, inputClass, textareaClass } from './employerUi';
 import { settleRoomAfterFailedSchedule } from './interviewRoomBooking';
+import {
+  INTERVIEW_LENGTHS,
+  INTERVIEW_PLACES,
+  INTERVIEW_ROUNDS,
+  ROUND_NOTE_TEMPLATES,
+  lengthLabel,
+} from './interviewTemplates';
 
 type Where = 'room' | 'link';
+
+const NOTES_MAX_LENGTH = 10_000;
 
 /**
  * Schedule an interview for one applicant. The default creates a LinearBits
@@ -61,6 +72,9 @@ export function InterviewRoomScheduler({
   const [meetingUrl, setMeetingUrl] = useState('');
   const [location, setLocation] = useState('');
   const [notes, setNotes] = useState('');
+  const [roundId, setRoundId] = useState('');
+  const round = INTERVIEW_ROUNDS.find((item) => item.id === roundId);
+  const minutes = Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60_000);
   const elsewhere = where === 'link' ? [meetingUrl.trim(), location.trim()] : ['', ''];
   useUnsavedGuard(useEdited(start, end, where, elsewhere, notes.trim()));
   const [busy, setBusy] = useState(false);
@@ -103,6 +117,20 @@ export function InterviewRoomScheduler({
     }
   };
 
+  const setLength = (next: number) => {
+    const from = new Date(start).getTime();
+    if (Number.isFinite(from)) setEnd(localDateTimeValue(new Date(from + next * 60_000)));
+  };
+
+  /** Sets the length and the plan. A note someone wrote stays as it is. */
+  const pickRound = (title: string) => {
+    const next = INTERVIEW_ROUNDS.find((item) => item.title === title);
+    if (!next) return;
+    if (!notes.trim() || notes === round?.agenda) setNotes(next.agenda);
+    setRoundId(next.id);
+    setLength(next.minutes);
+  };
+
   const schedule = async () => {
     if (busy) return;
     const startsAt = new Date(start);
@@ -127,7 +155,7 @@ export function InterviewRoomScheduler({
       // A room kept from a failed attempt is reused, never doubled.
       if (!pendingRoomRef.current) {
         const room = await createInterviewSession(
-          `${applicant.jobTitle} · ${applicant.candidateName}`,
+          [round?.title, applicant.jobTitle, applicant.candidateName].filter(Boolean).join(' · '),
         );
         if (!room.ok || !room.data) {
           setBusy(false);
@@ -192,6 +220,20 @@ export function InterviewRoomScheduler({
 
   return (
     <div className="grid gap-3 border-b border-edge p-4">
+      <div className="grid gap-1.5">
+        <h4 className="text-[length:var(--fs-sm)] font-medium text-ink2">Round</h4>
+        <SuggestionChips
+          label="Interview round"
+          options={INTERVIEW_ROUNDS.map((item) => item.title)}
+          value={round?.title ?? ''}
+          onPick={pickRound}
+        />
+        <p className="text-[length:var(--fs-xs)] text-ink3">
+          {round
+            ? `${round.when}. ${round.minutes} minutes, with a plan in your team’s note.`
+            : 'Sets the length and a plan for your team. You can change both.'}
+        </p>
+      </div>
       <fieldset className="grid gap-2">
         <legend className="mb-1 text-[length:var(--fs-sm)] font-medium text-ink2">Where</legend>
         {roomAvailable ? (
@@ -248,6 +290,13 @@ export function InterviewRoomScheduler({
             onChange={(event) => setEnd(event.target.value)}
           />
         </EmployerField>
+        <SuggestionChips
+          label="Interview length"
+          className="sm:col-span-2"
+          options={INTERVIEW_LENGTHS.map(lengthLabel)}
+          value={lengthLabel(minutes)}
+          onPick={(option) => setLength(Number.parseInt(option, 10))}
+        />
         {where === 'link' ? (
           <>
             <EmployerField label="Meeting link">
@@ -257,7 +306,7 @@ export function InterviewRoomScheduler({
                 inputMode="url"
                 value={meetingUrl}
                 onChange={(event) => setMeetingUrl(event.target.value)}
-                placeholder="https://"
+                placeholder="https://meet.google.com/abc-defg-hij"
               />
             </EmployerField>
             <EmployerField label="Location">
@@ -265,9 +314,11 @@ export function InterviewRoomScheduler({
                 className={inputClass}
                 value={location}
                 onChange={(event) => setLocation(event.target.value)}
-                placeholder="Office, room or phone"
+                placeholder="Our office. Ask for the hiring team at reception."
+                list={`interview-places-${applicantKey}`}
               />
             </EmployerField>
+            <SuggestionList id={`interview-places-${applicantKey}`} options={INTERVIEW_PLACES} />
           </>
         ) : null}
         <div className="sm:col-span-2">
@@ -275,10 +326,26 @@ export function InterviewRoomScheduler({
             <textarea
               className={cn(textareaClass, 'min-h-20')}
               value={notes}
+              maxLength={NOTES_MAX_LENGTH}
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="Panel, focus areas (system design, coding), anything to prepare…"
+              placeholder="Omar leads, Lina takes notes. Go deep on the billing project."
             />
           </EmployerField>
+          <TextTemplateTools
+            className="mt-1.5"
+            surface="employer-interview-plans"
+            templates={ROUND_NOTE_TEMPLATES}
+            context={{ candidate: applicant.candidateName, role: applicant.jobTitle }}
+            noun="note"
+            value={notes}
+            onChange={setNotes}
+            maxLength={NOTES_MAX_LENGTH}
+            untouched={round?.agenda}
+            label="Interview plans"
+            editorPlaceholder={
+              '- 5 min: introductions\n- 30 min: {{topic}}\n- 10 min: their questions'
+            }
+          />
         </div>
       </div>
       {error ? <InlineAlert>{error}</InlineAlert> : null}

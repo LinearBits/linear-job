@@ -59,6 +59,7 @@ import { hasUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { CandidateDetailDrawer } from './CandidateDetailDrawer';
+import { INTERVIEW_ROUNDS } from './interviewTemplates';
 
 const organization = {
   id: 'org-1',
@@ -194,6 +195,35 @@ describe('CandidateDetailDrawer', () => {
     expect(api.track).toHaveBeenCalledWith('jobs_interview_book', { signed_in: 'yes' });
     expect(props.onApplicantChange).toHaveBeenCalledWith(
       expect.objectContaining({ stage: 'interview' }),
+    );
+  });
+
+  it('sets the length and the plan from a round, and keeps a note someone wrote', async () => {
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    const value = (label: RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    const minutes = () =>
+      (new Date(value(/^Ends/)).getTime() - new Date(value(/^Starts/)).getTime()) / 60_000;
+    const rounds = within(screen.getByRole('group', { name: 'Interview round' }));
+    const [first, second] = INTERVIEW_ROUNDS;
+
+    fireEvent.click(rounds.getByRole('button', { name: first!.title }));
+    expect(minutes()).toBe(first!.minutes);
+    expect(value(/^Note for your team/)).toBe(first!.agenda);
+    fireEvent.click(rounds.getByRole('button', { name: second!.title }));
+    expect(value(/^Note for your team/)).toBe(second!.agenda);
+
+    fireEvent.change(screen.getByLabelText(/^Note for your team/), {
+      target: { value: 'Ask about the outage.' },
+    });
+    fireEvent.click(rounds.getByRole('button', { name: first!.title }));
+    expect(value(/^Note for your team/)).toBe('Ask about the outage.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create room and notify' }));
+    await waitFor(() =>
+      expect(api.createInterviewSession).toHaveBeenCalledWith(
+        `${first!.title} · Senior Backend Engineer · Ada Lovelace`,
+      ),
     );
   });
 

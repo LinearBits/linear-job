@@ -1,34 +1,21 @@
 import type { RefObject } from 'react';
-import { ChevronLeftIcon, MessagesSquareIcon, SendIcon, SparklesIcon } from 'lucide-react';
+import { ChevronLeftIcon, MessagesSquareIcon, SendIcon } from 'lucide-react';
+import type { TemplateValues } from '@linearbits/shared/templates';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { EmployerMessageThreadDetail } from '@jobs/platform/api/employerApi';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
+import { gapList, templateGaps } from '@jobs/shell/hub/templates/textTemplates';
 import {
   ErrorState,
   LoadingState,
   Monogram,
-  compactInputClass,
   formatEmployerTimestamp,
   textareaClass,
 } from './employerUi';
+import { REPLY_TEMPLATES, REPLY_TEMPLATE_CATEGORIES } from './replyTemplates';
 
-export const REPLY_TEMPLATES = [
-  {
-    id: 'screening',
-    label: 'Invite to screening',
-    body: 'Hi {candidate},\n\nThank you for your interest. We would like to move you to the next step and schedule a short screening conversation. Please share a few times that work well for you.\n\nBest,\nThe hiring team',
-  },
-  {
-    id: 'interview',
-    label: 'Interview preparation',
-    body: 'Hi {candidate},\n\nWe are looking forward to your interview. We will focus on your experience, how you approach decisions, and time for your questions. Let us know if you need any accommodations.\n\nBest,\nThe hiring team',
-  },
-  {
-    id: 'update',
-    label: 'Process update',
-    body: 'Hi {candidate},\n\nA quick update: your application is still under active review. Thank you for your patience; we will share the next decision as soon as we can.\n\nBest,\nThe hiring team',
-  },
-] as const;
+const REPLY_MAX_LENGTH = 20_000;
 
 /** How an outbound message got to the candidate, in words (never the stored key). */
 const DELIVERY_LABELS: Record<string, string> = {
@@ -59,7 +46,7 @@ export function EmployerInboxThreadView({
   onReplyChange,
   onSendReply,
   onResend,
-  onApplyTemplate,
+  templateContext,
 }: {
   selectedId: string;
   selected: EmployerMessageThreadDetail | null;
@@ -74,8 +61,10 @@ export function EmployerInboxThreadView({
   onReplyChange: (next: string) => void;
   onSendReply: () => void;
   onResend: (body: string) => void;
-  onApplyTemplate: (templateId: string) => void;
+  /** What a reply template can fill by itself: the candidate, the role and the sender. */
+  templateContext: TemplateValues;
 }) {
+  const gaps = templateGaps(reply);
   return (
     <section className={`${selectedId ? 'block' : 'hidden md:block'} min-h-0 min-w-0`}>
       {!selectedId ? (
@@ -197,35 +186,33 @@ export function EmployerInboxThreadView({
               aria-label="Reply to candidate"
               className={cn(textareaClass, 'min-h-20 md:max-h-48')}
               value={reply}
-              maxLength={20_000}
+              maxLength={REPLY_MAX_LENGTH}
               onChange={(event) => onReplyChange(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
                 event.preventDefault();
-                if (reply.trim() && !sending) onSendReply();
+                if (reply.trim() && !sending && gaps.length === 0) onSendReply();
               }}
               placeholder="Write a clear, respectful reply… (⌘↵ to send)"
             />
+            {gaps.length > 0 ? (
+              <p role="status" className="mt-1.5 text-xs text-warn">
+                Fill in {gapList(gaps)} before you send. Look for the double brackets.
+              </p>
+            ) : null}
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <label className="relative min-w-0 flex-1 sm:max-w-60">
-                <span className="sr-only">Reply template</span>
-                <SparklesIcon
-                  className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
-                  aria-hidden
-                />
-                <select
-                  className={cn(compactInputClass, 'pl-8')}
-                  value=""
-                  onChange={(event) => onApplyTemplate(event.target.value)}
-                >
-                  <option value="">Use a template</option>
-                  {REPLY_TEMPLATES.map((template) => (
-                    <option key={template.id} value={template.id}>
-                      {template.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <TextTemplateTools
+                key={selectedId}
+                surface="employer-replies"
+                templates={REPLY_TEMPLATES}
+                categories={REPLY_TEMPLATE_CATEGORIES}
+                context={templateContext}
+                noun="reply"
+                value={reply}
+                onChange={onReplyChange}
+                maxLength={REPLY_MAX_LENGTH}
+                disabled={sending}
+              />
               <span className="ml-auto text-xs tabular-nums text-ink3">
                 {/* The count only matters near the limit. */}
                 {reply.length > 16_000 ? `${reply.length.toLocaleString()} / 20,000` : null}
@@ -234,7 +221,7 @@ export function EmployerInboxThreadView({
               <Button
                 variant="primary"
                 loading={sending}
-                disabled={!reply.trim()}
+                disabled={!reply.trim() || gaps.length > 0}
                 onClick={onSendReply}
               >
                 <SendIcon className="size-4" aria-hidden />

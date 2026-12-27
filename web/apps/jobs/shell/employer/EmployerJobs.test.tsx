@@ -29,6 +29,8 @@ import {
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
+import { resetTemplateLibrariesForTests } from '@/lib/templates';
+import { ToastContext } from '@linearbits/shared/ui/toast';
 import { EmployerJobs } from './EmployerJobs';
 import { HIRING_ROLE_CATEGORIES } from './roleCategories';
 
@@ -71,6 +73,8 @@ describe('EmployerJobs', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sessionStorage.clear();
+    localStorage.clear();
+    resetTemplateLibrariesForTests();
     apiMocks.listJobs.mockResolvedValue([]);
     apiMocks.createJob.mockImplementation((_organizationId: string, input: object) =>
       Promise.resolve({
@@ -556,13 +560,92 @@ describe('EmployerJobs', () => {
     expect((screen.getByLabelText(/Job title/) as HTMLInputElement).placeholder).toBe(
       'Senior iOS Engineer',
     );
+  });
 
-    const templateBar = screen.getByTestId('employer-job-template-bar');
-    fireEvent.click(within(templateBar).getByRole('button', { name: 'Backend engineer' }));
-    expect((screen.getByLabelText(/Job title/) as HTMLInputElement).value).toBe(
-      'Senior Backend Engineer',
+  it('fills a new role from a template after a preview, and undoes it', async () => {
+    const push = vi.fn();
+    render(
+      <ToastContext.Provider value={{ push }}>
+        <EmployerJobs organization={organization} />
+      </ToastContext.Provider>,
     );
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    const bar = screen.getByTestId('employer-job-template-bar');
+    fireEvent.click(within(bar).getByRole('button', { name: 'Backend engineer' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Backend engineer' });
+    expect(within(dialog).getByRole('heading', { name: 'Senior Backend Engineer' })).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText(/^Team/), {
+      target: { value: 'the Billing team' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use this post' }));
+
+    const title = screen.getByLabelText(/Job title/) as HTMLInputElement;
+    expect(title.value).toBe('Senior Backend Engineer');
     expect((screen.getByLabelText(/Role category/) as HTMLSelectElement).value).toBe('Backend');
+    expect((screen.getByLabelText(/^Skills/) as HTMLInputElement).value).toContain('PostgreSQL');
+    const description = screen.getByLabelText(/^Description/) as HTMLTextAreaElement;
+    expect(description.value).toContain('You join the Billing team at');
+    expect((screen.getByLabelText(/Minimum/) as HTMLInputElement).value).toBe('');
+    expect(screen.getByText(/Look for the double brackets/)).toBeTruthy();
+
+    act(() => push.mock.calls.at(-1)?.[2].onClick());
+    expect(title.value).toBe('');
+    expect(description.value).toBe('');
+  });
+
+  it('keeps typed text unless the person chooses to replace it', async () => {
+    render(<EmployerJobs organization={organization} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    const title = screen.getByLabelText(/Job title/) as HTMLInputElement;
+    fireEvent.change(title, { target: { value: 'Payments Engineer' } });
+
+    const pick = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Job post templates' }));
+      const gallery = await screen.findByRole('dialog', { name: 'Job post templates' });
+      fireEvent.click(within(gallery).getByRole('button', { name: 'Data engineer' }));
+      return screen.findByRole('dialog', { name: 'Data engineer' });
+    };
+    let dialog = await pick();
+    expect(within(dialog).getByText(/You already wrote the job title/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Fill the rest' }));
+    expect(title.value).toBe('Payments Engineer');
+    expect((screen.getByLabelText(/^Skills/) as HTMLInputElement).value).toContain('Airflow');
+
+    dialog = await pick();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Replace what I wrote' }));
+    expect(title.value).toBe('Data Engineer');
+  });
+
+  it('saves the open post as a template that starts the next one', async () => {
+    render(<EmployerJobs organization={organization} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    fireEvent.change(screen.getByLabelText(/Job title/), { target: { value: 'Data Engineer' } });
+    fireEvent.change(screen.getByLabelText(/^Description/), {
+      target: { value: 'Our usual words.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save this post as a template' }));
+    const save = await screen.findByRole('dialog', { name: 'Save as template' });
+    fireEvent.change(within(save).getByRole('textbox'), { target: { value: 'Our data post' } });
+    fireEvent.click(within(save).getByRole('button', { name: 'Save template' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Job post templates' }));
+    const gallery = await screen.findByRole('dialog', { name: 'Job post templates' });
+    fireEvent.click(within(gallery).getByRole('button', { name: 'Our data post' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Our data post' });
+    expect(within(dialog).getByText('Our usual words.')).toBeTruthy();
+  });
+
+  it('adds suggested skills to the list and takes them out again', async () => {
+    render(<EmployerJobs organization={organization} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
+    const skills = screen.getByLabelText(/^Skills/) as HTMLInputElement;
+    const group = screen.getByRole('group', { name: 'Skill suggestions' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Python' }));
+    fireEvent.click(within(group).getByRole('button', { name: 'Java' }));
+    expect(skills.value).toBe('Python, Java');
+    fireEvent.click(within(group).getByRole('button', { name: 'Python' }));
+    expect(skills.value).toBe('Java');
   });
 
   it('explains a 422 at publish for a non-tech title and keeps publishing off until it changes', async () => {

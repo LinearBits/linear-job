@@ -437,7 +437,7 @@ export interface SiteCooldownHealth {
 }
 
 export interface AnswerAuditIssue {
-  kind: 'conflict' | 'stale' | 'unfinished';
+  kind: 'conflict' | 'duplicate' | 'stale' | 'unfinished' | 'drift';
   bucket: string;
   severity: 'warning' | 'info';
   summary: string;

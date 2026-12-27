@@ -464,6 +464,14 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
 }
 
 /**
+ * Whether the page tour may open here: not over the setup guide, an
+ * assistant's approval request, or a page that does not exist.
+ */
+export function jobsRouteHasTour({ page }: Pick<JobsRoute, 'page'>): boolean {
+  return page !== null && page.id !== 'get-started' && page.id !== 'connect';
+}
+
+/**
  * The browser tab's title: the open page (or child), its workspace, then
  * "Jobs" — "Inbox · Pipeline · Jobs". Single-page workspaces and utility pages
  * skip the middle step; Home and pages outside the nav are just "Jobs".

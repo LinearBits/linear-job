@@ -536,7 +536,6 @@ export function JobSearchPage({
             canWrite={canWrite}
             guestSave={isAnonymous}
             onClose={handleCloseJobDetail}
-            onSelectJob={openJob}
             onSave={handleSaveJob}
             onMove={handleMoveApplication}
             onLinkVariant={handleLinkVariant}

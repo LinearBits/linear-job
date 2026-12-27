@@ -359,11 +359,7 @@ function FindJobs() {
       ) : null}
       {state.job ? (
         <Suspense fallback={null}>
-          <LinkedJobDrawer
-            jobId={state.job}
-            onClose={() => set({ job: '' })}
-            onSelectJob={(job) => set({ job }, { push: true })}
-          />
+          <LinkedJobDrawer jobId={state.job} onClose={() => set({ job: '' })} />
         </Suspense>
       ) : null}
     </JobsScrollFrame>

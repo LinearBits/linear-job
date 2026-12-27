@@ -5,7 +5,6 @@ import type { Application, JobDetail, JobMatch } from '@jobs/shell/jobs/data/job
 import { isPlainPrimaryClick } from '@jobs/shell/hub/shared/companionCapabilities';
 import { RoleFastTrackPlaybookPanel } from '@jobs/shell/hub/shared/RoleFastTrackPlaybookPanel';
 import type { AtsInfo } from '../atsTargeting';
-import { JobIntelligenceSections } from '../JobIntelligenceSections';
 import { sourceLabel } from '../../shared/hubUi';
 import {
   JobFactsRail,
@@ -18,7 +17,6 @@ import {
   SkillHoverProvider,
   SkillHoverZone,
 } from '@jobs/shell/jobs/detail';
-import type { useJobIntelligence } from '../useJobIntelligence';
 import { jobAccent } from '../JobRoleArt';
 import { JobApplicationKitPanel } from './JobApplicationKitPanel';
 import { LinkOutNotice } from './LinkOutNotice';
@@ -31,12 +29,10 @@ export function JobDetailPostingContent({
   match,
   application,
   applicantProfile,
-  activeResumeId,
   canWrite,
   guestSave,
   loadError,
   intel,
-  evidence,
   actions,
   detectedAts,
   fitScore,
@@ -48,18 +44,15 @@ export function JobDetailPostingContent({
   onRoleNoteChange,
   onOpenPostingWithCompanion,
   onOpenResumes,
-  onSelectJob,
 }: {
   job: JobDetail;
   match: JobMatch | null;
   application: Application | null;
   applicantProfile: ApplicantProfile | null;
-  activeResumeId: string | null;
   canWrite: boolean;
   guestSave: boolean;
   loadError: string | null;
   intel: ReturnType<typeof resolveJobIntel>;
-  evidence: ReturnType<typeof useJobIntelligence>;
   actions: ReturnType<typeof useJobApplicationActions>;
   detectedAts: AtsInfo | null;
   fitScore: number | null;
@@ -71,7 +64,6 @@ export function JobDetailPostingContent({
   onRoleNoteChange: (next: string) => void;
   onOpenPostingWithCompanion: (tab?: 'apply' | 'job') => void;
   onOpenResumes: () => void;
-  onSelectJob: ((id: string) => void) | undefined;
 }) {
   return (
     <SkillHoverProvider>
@@ -88,13 +80,7 @@ export function JobDetailPostingContent({
             />
           </SkillHoverZone>
 
-          <JobSignalsCard
-            job={job}
-            signals={evidence.signals}
-            sponsorship={evidence.sponsorship}
-            sightings={evidence.sightings}
-            compBenchmark={evidence.compBenchmark}
-          />
+          <JobSignalsCard job={job} />
 
           <section className="jobs-card space-y-3 p-4" data-testid="job-friction-and-notes-card">
             {frictionSignals.length > 0 ? (
@@ -297,13 +283,6 @@ export function JobDetailPostingContent({
             </details>
           )}
 
-          <JobIntelligenceSections
-            job={job}
-            activeResumeId={activeResumeId}
-            signedIn={!guestSave && canWrite}
-            intel={evidence}
-            {...(onSelectJob ? { onSelectJob } : {})}
-          />
           <JobLifeTimeline className="mt-3" events={job.events} />
         </SkillHoverZone>
       </div>

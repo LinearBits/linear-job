@@ -301,6 +301,8 @@ func aiApplyBlockerLabel(reason string) string {
 		return "Email review"
 	case code == "max-pages":
 		return "Too many pages"
+	case code == "posting-closed":
+		return "Job closed"
 	case code == "no-form":
 		return "No form found"
 	case code == "interrupted":

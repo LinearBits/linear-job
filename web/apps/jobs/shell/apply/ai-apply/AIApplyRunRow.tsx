@@ -12,6 +12,7 @@ import { CompanyAvatar, sourceLabel } from '@jobs/shell/hub/shared/hubUi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { APPLY_BTN_SECONDARY, APPLY_BTN_SOFT } from '../applyUi';
 import { needsUserReason, type AIApplyRun } from './aiApplyApi';
+import { awaitingAnswerApproval } from './aiApplyReviewApi';
 import {
   APPLY_STAGES,
   STEP_COPY,
@@ -151,13 +152,14 @@ export function AIApplyRunRow({
 
   const finishable = run.status === 'needs_user' && (!reviewRequired || !canRetry);
   const reviewable = canRetry && reviewRequired;
+  const heldForApproval = awaitingAnswerApproval(run);
   // At most one inline action, and only on a row waiting for the candidate.
   const primary: 'review' | 'answer' | 'finish' | null =
     run.status !== 'needs_user'
       ? null
       : reviewable
         ? 'review'
-        : question && onSelect && canRetry
+        : onSelect && (heldForApproval || (question && canRetry))
           ? 'answer'
           : finishable
             ? 'finish'
@@ -302,7 +304,7 @@ export function AIApplyRunRow({
               className={APPLY_BTN_SOFT}
               onClick={() => onSelect?.(run)}
             >
-              Answer
+              {heldForApproval ? 'Review answers' : 'Answer'}
             </button>
           ) : primary === 'finish' ? (
             <button

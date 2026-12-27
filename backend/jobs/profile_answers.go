@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // Only "do you hold a licence": "clean" or "full" asks more than the vault knows.
@@ -190,7 +192,7 @@ func countriesNamedIn(label string) []string {
 var placeAskedRe = regexp.MustCompile(`\b(?:work|working|employment|employed|live|reside)\s+(?:in|within|inside)\s+(?:the\s+)?([a-z][a-z ]{1,40}?)(?:\s+(?:and|or|without|with|for|as|if|on)\b|$)`)
 
 // genericPlaceRe is a "place" that is no place: "this country", "the role".
-var genericPlaceRe = regexp.MustCompile(`^(?:this|that|our|your|the|a|an|any|which|where|country|countries|location|role|position|job|office|company|team|person|area|region|job location)\b`)
+var genericPlaceRe = regexp.MustCompile(`^(?:this|that|stated|specified|listed|posted|our|your|the|a|an|any|which|where|country|countries|location|role|position|job|office|company|team|person|area|region|job location)\b`)
 
 // placeOnlyAliases are spellings that mean a country only right after
 // "work in": elsewhere "us" is a pronoun and "america" a continent.
@@ -231,6 +233,19 @@ func workAuthorizationForCountries(label string, countries []string) (answer str
 	return "", false, true
 }
 
+// workCountries are the countries a candidate can say they are authorized to
+// work in: the ones they listed or, when they said they are authorized and
+// listed none, the one they live in.
+func workCountries(vault *ApplicantProfile) []string {
+	if len(vault.AuthorizedCountries) > 0 || vault.WorkAuthorized == nil || !*vault.WorkAuthorized {
+		return vault.AuthorizedCountries
+	}
+	if home := firstNonBlank(vault.Country, jobparse.ResolveCountry(vault.Location)); home != "" {
+		return []string{home}
+	}
+	return nil
+}
+
 func countryListed(list []string, country string) bool {
 	for _, item := range list {
 		name := normalizeQuestion(item)
@@ -245,4 +260,15 @@ func countryListed(list []string, country string) bool {
 		}
 	}
 	return false
+}
+
+func splitName(full string) (first, last string) {
+	parts := strings.Fields(full)
+	if len(parts) == 0 {
+		return "", ""
+	}
+	if len(parts) == 1 {
+		return parts[0], ""
+	}
+	return parts[0], strings.Join(parts[1:], " ")
 }

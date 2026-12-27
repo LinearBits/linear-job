@@ -6,7 +6,6 @@ import {
   ChevronRightIcon,
   CopyIcon,
   ExternalLinkIcon,
-  FlagIcon,
   KeyboardIcon,
   Link2Icon,
   Loader2Icon,
@@ -19,7 +18,6 @@ import {
   XIcon,
   XCircleIcon,
 } from 'lucide-react';
-import { useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 import type {
   Application,
@@ -34,11 +32,12 @@ import { CompanyHoverTrigger } from '@jobs/shell/jobs/company/CompanyPopover';
 import { APPLICATION_STATUSES, statusLabel } from '../../applications/pipelineMeta';
 import { MenuItem, MoreMenu } from '../../shared/JobsCondense';
 import { isPlainPrimaryClick } from '../../shared/companionCapabilities';
+import { useAuthOptional } from '@/platform/session/authContext';
+import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { CompanyAvatar, MatchRing, sourceLabel } from '../../shared/hubUi';
 import type { AtsInfo } from '../atsTargeting';
 import { jobAccent } from '../JobRoleArt';
 import { HEAD_BTN, HEAD_CHIP, HEAD_ICON_BTN, PRIMARY_BTN, STEP_BTN } from './jobDetailHelpers';
-import { ReportPostingDialog } from './ReportPostingDialog';
 
 export interface JobDetailHeaderProps {
   job: JobDetail;
@@ -126,7 +125,10 @@ export function JobDetailHeader({
   onToggleShortcuts,
   canOpenPosting,
 }: JobDetailHeaderProps) {
-  const [reporting, setReporting] = useState(false);
+  const auth = useAuthOptional();
+  const signedOut =
+    !canWrite && Boolean(auth?.configured) && !auth?.loading && (!auth?.userId || auth.isAnonymous);
+  const internal = job.applicationChannel === 'internal';
   return (
     <div
       data-hue={jobAccent(job)}
@@ -284,7 +286,7 @@ export function JobDetailHeader({
               <span className="truncate">{departmentLabel(job.department)}</span>
             </span>
           )}
-          {(job.source || detectedAts) && (
+          {!internal && (job.source || detectedAts) && (
             <span
               className={cn(HEAD_CHIP, 'max-md:hidden')}
               title={
@@ -324,7 +326,7 @@ export function JobDetailHeader({
                 ))}
               </select>
             </label>
-          ) : (
+          ) : signedOut ? null : (
             <button
               tabIndex={saving || !canWrite ? -1 : 0}
               type="button"
@@ -351,30 +353,32 @@ export function JobDetailHeader({
               Save
             </button>
           )}
-          <button
-            tabIndex={tailoring || !activeResumeId || !canWrite ? -1 : 0}
-            type="button"
-            onClick={onTailor}
-            disabled={tailoring || !activeResumeId || !canWrite}
-            title={
-              !canWrite
-                ? 'Read-only while viewing as this member'
-                : activeResumeId
-                  ? 'Create a résumé variant tuned to this job'
-                  : 'Pick an active résumé in Résumés first'
-            }
-            className={HEAD_BTN}
-          >
-            {tailoring ? (
-              <Loader2Icon
-                className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                aria-hidden
-              />
-            ) : (
-              <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
-            )}
-            Tailor
-          </button>
+          {signedOut ? null : (
+            <button
+              tabIndex={tailoring || !activeResumeId || !canWrite ? -1 : 0}
+              type="button"
+              onClick={onTailor}
+              disabled={tailoring || !activeResumeId || !canWrite}
+              title={
+                !canWrite
+                  ? 'Read-only while viewing as this member'
+                  : activeResumeId
+                    ? 'Create a résumé variant tuned to this job'
+                    : 'Pick an active résumé in Résumés first'
+              }
+              className={HEAD_BTN}
+            >
+              {tailoring ? (
+                <Loader2Icon
+                  className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden
+                />
+              ) : (
+                <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
+              )}
+              Tailor
+            </button>
+          )}
           <MoreMenu label="More actions" iconOnly hue={jobAccent(job)} width={264}>
             {(close) => (
               <>
@@ -430,16 +434,6 @@ export function JobDetailHeader({
                     onClick={() => onNotInterested(job)}
                   />
                 ) : null}
-                {canWrite && !job.isPersonal ? (
-                  <MenuItem
-                    icon={FlagIcon}
-                    label="Report posting"
-                    hint="Closed, a ghost job, a scam or wrong"
-                    close={close}
-                    opensDialog
-                    onClick={() => setReporting(true)}
-                  />
-                ) : null}
                 <MenuItem
                   icon={KeyboardIcon}
                   label={shortcutsOpen ? 'Hide shortcuts' : 'Keyboard shortcuts'}
@@ -450,6 +444,28 @@ export function JobDetailHeader({
               </>
             )}
           </MoreMenu>
+          {signedOut ? (
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => openAuthDialog({ source: 'jobs-role-link' })}
+              className={cn(PRIMARY_BTN, 'h-8 justify-center whitespace-nowrap px-3.5')}
+            >
+              {internal && eligibility?.canApply ? 'Sign in to apply' : 'Sign in to save'}
+            </button>
+          ) : null}
+          {internal && eligibility?.canApply && !application && canWrite && !guestSave ? (
+            <button
+              tabIndex={saving ? -1 : 0}
+              type="button"
+              onClick={onSave}
+              disabled={saving}
+              title="Add it to your tracker and fill in the employer’s form"
+              className={cn(PRIMARY_BTN, 'h-8 justify-center whitespace-nowrap px-3.5')}
+            >
+              Apply
+            </button>
+          ) : null}
           {canOpenPosting ? (
             <a
               href={job.applyUrl}
@@ -480,13 +496,6 @@ export function JobDetailHeader({
           ) : null}
         </div>
       </div>
-      {reporting ? (
-        <ReportPostingDialog
-          jobId={job.id}
-          company={job.companyName}
-          onClose={() => setReporting(false)}
-        />
-      ) : null}
       {copyFlash ? (
         <span role="status" className="sr-only">
           {copyFlash === 'ok' ? 'Brief copied to clipboard' : 'Couldn’t copy the brief'}

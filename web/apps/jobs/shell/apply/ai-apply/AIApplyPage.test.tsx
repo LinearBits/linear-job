@@ -2058,6 +2058,19 @@ describe('AIApplyPage', () => {
     expect(within(ready).queryByLabelText('Loading saved jobs')).toBeNull();
   });
 
+  it('offers Review, not finishing it, on a run whose answers wait for approval', async () => {
+    api.getAIApplyOverview.mockResolvedValue(
+      overview({
+        runs: [run({ id: 'run-held', status: 'needs_user', reason: 'review-before-submit' })],
+        counts: { needs_user: 1 },
+      }),
+    );
+    renderPage();
+    const needs = await screen.findByRole('region', { name: 'Needs you' });
+    expect(within(needs).getByRole('button', { name: /^Review answers for/ })).toBeTruthy();
+    expect(within(needs).queryByRole('button', { name: 'I finished it' })).toBeNull();
+  });
+
   it('lets the candidate finish a hand-off run', async () => {
     api.completeAIApplyRun.mockResolvedValue(run({ id: 'run-need', status: 'submitted' }));
     renderPage();

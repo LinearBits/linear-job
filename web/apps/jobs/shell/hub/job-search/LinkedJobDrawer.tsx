@@ -7,7 +7,6 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   createApplication,
   listApplicationsForJobs,
-  matchJobs,
   updateApplication,
   type Application,
   type JobSummary,
@@ -18,19 +17,10 @@ import { useHubActiveResume } from '../resume-lab/hubActiveResumeStore';
 import { JobDetailDrawer } from './JobDetailDrawer';
 
 /**
- * One posting opened from a link (`/jobs/search?job=…`), with its tracker row and
- * match. A posting the Job Companion captured is private to the reader and has no
+ * One posting opened from a link (`/jobs/search?job=…`), with its tracker row. A posting the Job Companion captured is private to the reader and has no
  * catalog page, so its link opens the pipeline record instead.
  */
-export function LinkedJobDrawer({
-  jobId,
-  onClose,
-  onSelectJob,
-}: {
-  jobId: string;
-  onClose: () => void;
-  onSelectJob: (id: string) => void;
-}) {
+export function LinkedJobDrawer({ jobId, onClose }: { jobId: string; onClose: () => void }) {
   const { queryClient } = useAppRuntime();
   const signedIn = useSignedIn();
   const navigate = useNavigate();
@@ -81,34 +71,18 @@ export function LinkedJobDrawer({
     void navigate(trackerCardPath(extensionRow.id), { replace: true });
   }, [extensionRow, navigate]);
 
-  const matchQuery = useQuery(
-    {
-      queryKey: ['jobs', 'linked-drawer', 'match', resumeId, jobId],
-      enabled: Boolean(resumeId),
-      queryFn: async () => {
-        const matches = await matchJobs(resumeId!, [jobId]);
-        return matches?.[jobId] ?? null;
-      },
-      staleTime: 0,
-      retry: false,
-    },
-    queryClient,
-  );
-
   const application = appOverride?.jobId === jobId ? appOverride.app : fetchedRow;
   const setApplication = (app: Application | null) => setAppOverride({ jobId, app });
-  const match = resumeId ? (matchQuery.data ?? null) : null;
 
   if (signedIn && (!appQuery.isFetched || extensionRow)) return null;
   return (
     <JobDetailDrawer
       jobId={jobId}
-      match={match}
+      match={null}
       application={application}
       activeResumeId={resumeId}
       canWrite={signedIn}
       onClose={onClose}
-      onSelectJob={onSelectJob}
       onSave={async (id) => {
         const result = await createApplication(id);
         if (!result.ok) return result.error;

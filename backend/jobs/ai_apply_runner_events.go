@@ -468,6 +468,8 @@ func failedRunCopy(reason string) string {
 		return "Chrome restarted the extension mid-application"
 	case "max-pages":
 		return "the application had more pages than AI Apply follows"
+	case "posting-closed":
+		return "the employer page says this job is closed"
 	case "no-form":
 		return "no application form was found; it may already be submitted"
 	}

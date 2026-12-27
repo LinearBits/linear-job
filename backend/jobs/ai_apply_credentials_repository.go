@@ -40,17 +40,17 @@ func (r *Repository) UpsertAIApplyCredentials(ctx context.Context, profileID str
 	}
 	_, err = r.db.Pool().Exec(ctx, `
 insert into jobs.jobtrace_ai_apply_settings (profile_id, site_username, site_password_enc, site_password_set_at)
-values ($1, $2, $3, case when $3 is not null then now() else null end)
+values ($1, $2::text, $3::bytea, case when $3::bytea is not null then now() else null end)
 on conflict (profile_id) do update set
-  site_username = coalesce($2, jobs.jobtrace_ai_apply_settings.site_username),
+  site_username = coalesce($2::text, jobs.jobtrace_ai_apply_settings.site_username),
   site_password_enc = case
-    when $4 then null
-    when $3 is not null then $3
+    when $4::boolean then null
+    when $3::bytea is not null then $3::bytea
     else jobs.jobtrace_ai_apply_settings.site_password_enc
   end,
   site_password_set_at = case
-    when $4 then null
-    when $3 is not null then now()
+    when $4::boolean then null
+    when $3::bytea is not null then now()
     else jobs.jobtrace_ai_apply_settings.site_password_set_at
   end,
   updated_at = now()`, pid, uname, pwEnc, clearPassword)

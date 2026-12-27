@@ -12,9 +12,9 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
-// AnswerAuditIssue reports a conflicting, stale, unfinished, or resume-drifted saved screening answer.
+// AnswerAuditIssue reports a conflicting, duplicate, stale, unfinished, or resume-drifted saved screening answer.
 type AnswerAuditIssue struct {
-	Kind      string   `json:"kind"` // "conflict" | "stale" | "unfinished" | "drift"
+	Kind      string   `json:"kind"` // "conflict" | "duplicate" | "stale" | "unfinished" | "drift"
 	Bucket    string   `json:"bucket"`
 	Severity  string   `json:"severity"` // "warning" | "info"
 	Summary   string   `json:"summary"`
@@ -107,7 +107,9 @@ func auditSavedAnswersWithMeta(answers []Answer, meta *ResumeEnrichmentMetadata,
 				Values:    []string{clampLen(text, 120)},
 			})
 		}
-		if bucket == "salary" || bucket == "work_auth" || bucket == "availability" || bucket == "relocation" {
+		// Work authorization differs by country, and "authorized: yes" agrees with
+		// "sponsorship: no", so those answers are compared only per question below.
+		if bucket == "salary" || bucket == "availability" || bucket == "relocation" {
 			byBucket[bucket] = append(byBucket[bucket], bucketEntry{
 				id:     ans.ID,
 				prompt: clampLen(ans.Question, 100),
@@ -176,7 +178,9 @@ func auditSavedAnswersWithMeta(answers []Answer, meta *ResumeEnrichmentMetadata,
 		}
 	}
 
-	sort.Slice(report.Issues, func(i, j int) bool {
+	report.Issues = append(report.Issues, repeatedQuestionIssues(answers)...)
+
+	sort.SliceStable(report.Issues, func(i, j int) bool {
 		if report.Issues[i].Severity != report.Issues[j].Severity {
 			return report.Issues[i].Severity == "warning"
 		}
@@ -193,6 +197,54 @@ func auditSavedAnswersWithMeta(answers []Answer, meta *ResumeEnrichmentMetadata,
 	}
 	report.HealthScore = max(25, 100-penalty)
 	return report
+}
+
+// repeatedQuestionIssues reports a question saved more than once: a conflict
+// when its answers differ, a duplicate when they match. Salary, availability and
+// relocation conflicts are already reported per topic.
+func repeatedQuestionIssues(answers []Answer) []AnswerAuditIssue {
+	byQuestion := map[string][]Answer{}
+	order := []string{}
+	for _, ans := range answers {
+		key := normalizeQuestion(ans.Question)
+		if key == "" || strings.TrimSpace(ans.Answer) == "" {
+			continue
+		}
+		if _, seen := byQuestion[key]; !seen {
+			order = append(order, key)
+		}
+		byQuestion[key] = append(byQuestion[key], ans)
+	}
+	issues := []AnswerAuditIssue{}
+	for _, key := range order {
+		group := byQuestion[key]
+		if len(group) < 2 {
+			continue
+		}
+		issue := AnswerAuditIssue{
+			Kind:     "duplicate",
+			Bucket:   semanticAnswerBucket(group[0].Question, group[0].Category),
+			Severity: "info",
+			Summary:  fmt.Sprintf("This question is saved %d times with the same answer. Delete the extra copies.", len(group)),
+		}
+		first := strings.ToLower(strings.Join(strings.Fields(group[0].Answer), " "))
+		differs := false
+		for _, ans := range group {
+			differs = differs || strings.ToLower(strings.Join(strings.Fields(ans.Answer), " ")) != first
+			issue.AnswerIDs = append(issue.AnswerIDs, ans.ID)
+			issue.Prompts = append(issue.Prompts, clampLen(ans.Question, 120))
+			issue.Values = append(issue.Values, clampLen(strings.TrimSpace(ans.Answer), 80))
+		}
+		if differs {
+			if issue.Bucket == "salary" || issue.Bucket == "availability" || issue.Bucket == "relocation" {
+				continue
+			}
+			issue.Kind, issue.Severity = "conflict", "warning"
+			issue.Summary = "This question is saved more than once with different answers. Keep the right one."
+		}
+		issues = append(issues, issue)
+	}
+	return issues
 }
 
 func (h *Handler) handleAuditAnswers(w http.ResponseWriter, r *http.Request) {

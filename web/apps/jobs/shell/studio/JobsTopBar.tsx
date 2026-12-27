@@ -7,7 +7,7 @@ import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandof
 import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
-import { resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';
+import { jobsRouteHasTour, resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';
 import { useJobsSignedIn, useJobsWorkspaces } from '@jobs/shell/nav/useJobsNav';
 import { JobsWorkspaceNav } from './JobsWorkspaceNav';
 import { JobsHeaderTools } from './JobsHeaderTools';
@@ -98,7 +98,10 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
       data-member={signedIn || undefined}
       data-workspace={workspace?.id}
     >
-      <div className="jobs-topbar-row" {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}>
+      <div
+        className="jobs-topbar-row"
+        {...(!accessDenied && jobsRouteHasTour(route) ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
+      >
         <div className="jobs-topbar-main">
           {toolsMode ? null : (
             <button

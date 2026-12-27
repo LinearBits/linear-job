@@ -664,6 +664,34 @@ func TestApplyByEmailBlocksIncompleteReadiness(t *testing.T) {
 	}
 }
 
+func TestAIApplyEmailNeedsOnlyWhatTheEmailCarries(t *testing.T) {
+	newStore := func(name string) *fakeStore {
+		return &fakeStore{
+			app:            savedKitApp(),
+			vault:          &ApplicantProfile{ProfileID: testProfileID, FullName: name, ApplyInboxEnabled: true, ApplyInboxAddress: "ada@careers.linearbits.com"},
+			answers:        []Answer{},
+			balance:        50,
+			employerStored: "jobs@employer.com",
+		}
+	}
+	sender := &fakeDeliverer{}
+	if _, _, err := emailHandler(newStore("Ada"), sender).applyApplicationByEmailWithOptions(
+		context.Background(), proProfile(), testAppID, emailApplyOptions{Automatic: true}); err != nil {
+		t.Fatalf("send with a name and a résumé: %v", err)
+	}
+	if sender.sendCalls != 1 {
+		t.Fatalf("sends = %d, want 1", sender.sendCalls)
+	}
+
+	nameless := &fakeDeliverer{}
+	_, _, err := emailHandler(newStore(" "), nameless).applyApplicationByEmailWithOptions(
+		context.Background(), proProfile(), testAppID, emailApplyOptions{Automatic: true})
+	var setup *emailApplySetupError
+	if !errors.As(err, &setup) || !strings.Contains(setup.Error(), "full name") || nameless.sendCalls != 0 {
+		t.Fatalf("error = %v sends = %d, want a named missing full name", err, nameless.sendCalls)
+	}
+}
+
 type basicMailDeliverer struct{ calls int }
 
 func (*basicMailDeliverer) Available() bool { return true }

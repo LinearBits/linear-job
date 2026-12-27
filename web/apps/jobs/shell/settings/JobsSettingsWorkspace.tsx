@@ -66,7 +66,7 @@ function SidebarSettingsSearch({ onSearch }: { readonly onSearch: (query: string
     onSearch(query.trim());
   };
   return (
-    <form onSubmit={submit} className="relative min-w-0">
+    <form onSubmit={submit} className="relative min-w-32 flex-1">
       <input
         type="search"
         aria-label="Search all settings"
@@ -302,7 +302,7 @@ export function JobsSettingsWorkspace() {
                   ) : null}
                 </p>
 
-                <label className="min-w-0 flex-1 @min-[58rem]/settings:hidden">
+                <label className="min-w-52 flex-1 @min-[58rem]/settings:hidden">
                   <span className="sr-only">Settings section</span>
                   <select
                     className={cn(INPUT_CLS, 'w-full')}

@@ -30,7 +30,7 @@ import { DailyJobLimitNotice } from '@jobs/shell/components/DailyJobLimitNotice'
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
 import { useUploadDeviceNotes } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { JobsAreaTabs } from '@jobs/shell/nav/JobsAreaTabs';
-import { jobsPageTitle, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
+import { jobsPageTitle, jobsRouteHasTour, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import '@jobs/shell/studio/studio.css';
 import { JobsPageFallback } from './JobsPageFallback';
 import { useJobsDensity } from './useJobsDensity';
@@ -100,7 +100,9 @@ function JobsLayoutContent() {
   const actionsInHeader = useAppHeaderActionsAvailable();
   const signedIn = Boolean(auth.configured && !auth.loading && userId && !auth.isAnonymous);
   const railTools = useJobsRailToolsMode(actionsInHeader ? 'header' : 'page', signedIn);
-  const { hue } = resolveJobsRoute(pathname);
+  const jobsRoute = resolveJobsRoute(pathname);
+  const { hue } = jobsRoute;
+  const tourable = !accessDenied && jobsRouteHasTour(jobsRoute);
   // Board preferences are a Learn preference; carry them on the account here too.
   useJobSearchPrefsSync();
   useDocumentTitle(pageTitle(jobsPageTitle(pathname)));
@@ -133,7 +135,7 @@ function JobsLayoutContent() {
               data-jobs-ui-density={prefs.density}
               data-hue={hue}
               className="jobs-app flex min-w-0 items-center gap-1"
-              {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}
+              {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
             >
               <JobsHeaderTools signedIn={signedIn} hideBell />
             </div>

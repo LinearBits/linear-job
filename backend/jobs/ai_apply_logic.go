@@ -328,8 +328,6 @@ var reversedFactRe = regexp.MustCompile(`(?i)\b(no|not|never|without|unwilling|u
 var currentPayRe = regexp.MustCompile(`(?i)\b(current|previous|prior|past|last|historical|present)\b.{0,30}\b(salary|compensation|pay)\b|\b(salary|compensation|pay) history\b`)
 var profileFieldPrefixRe = regexp.MustCompile(`^(?:(?:what is|what s|what are) your |please (?:enter|provide) (?:your )?|(?:enter|provide) (?:your )?|your |applicant |candidate )`)
 var salaryExpectationFieldRe = regexp.MustCompile(`^(?:(?:desired|expected|target|requested|minimum) (?:base )?(?:salary|compensation|pay)|(?:salary|compensation|pay) (?:expectations?|requirements?|range))$`)
-var sponsorshipQuestionRe = regexp.MustCompile(`^(?:will|do|would|are) you.{0,50}\b(?:require|need) (?:visa |work |employment )?sponsor(?:ship)?\b|^(?:will|do|would) you need (?:your |an? )?employer to sponsor you\b`)
-var workAuthorizationQuestionRe = regexp.MustCompile(`^(?:are|were) you (?:currently |legally )?(?:authorized|authorised|eligible) to work\b|^can you legally work\b|^do you have (?:the )?right to work\b`)
 var relocationQuestionRe = regexp.MustCompile(`^(?:are|would|will|can|could|do) you (?:(?:willing|able|open|prepared) to |agree to |plan to |intend to )?relocate\b|^(?:are|would) you open to relocation\b`)
 var personalYesNoQuestionRe = regexp.MustCompile(`^(?:have|has|do|does|did|are|is|were|was|will|would|can|could) you(?: |$)`)
 var openExperiencePromptRe = regexp.MustCompile(`^(?:can|could|would) you (?:describe|explain|share|outline|summarize)(?: |$)|^(?:can|could|would) you tell us about(?: |$)`)
@@ -414,7 +412,7 @@ func neverDraft(label string) bool {
 	return personalResponseInstructionRe.MatchString(normalizeQuestion(label)) ||
 		isAttestation(label) || certificationRe.MatchString(label) || thirdPartyFactRe.MatchString(label) ||
 		(organizationRe.MatchString(label) && contactFactRe.MatchString(label)) || eeoRe.MatchString(label) ||
-		personalFactRe.MatchString(label) || candidateIdentityRe.MatchString(label) || eligibilityAndScheduleRe.MatchString(label)
+		personalFactRe.MatchString(label) || residenceFactRe.MatchString(label) || candidateIdentityRe.MatchString(label) || eligibilityAndScheduleRe.MatchString(label)
 }
 
 func canDraftAIApplyQuestion(q aiQuestion) bool {
@@ -489,9 +487,9 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 		return nonEmpty(coverLetter)
 	case profileFieldLabel(label, "preferred name", "preferred first name"):
 		return "", false
-	case profileFieldLabel(label, "first name", "given name"):
+	case profileFieldLabel(label, "first name", "given name", "legal first name"):
 		return nonEmpty(first)
-	case profileFieldLabel(label, "last name", "family name", "surname"):
+	case profileFieldLabel(label, "last name", "family name", "surname", "legal last name"):
 		return nonEmpty(last)
 	case profileFieldLabel(label, "full name", "legal name", "name"):
 		return nonEmpty(vault.FullName)
@@ -507,9 +505,15 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 		return nonEmpty(vault.PortfolioURL)
 	case profileFieldLabel(label, "website", "personal website", "website url", "personal site", "personal url"):
 		return nonEmpty(firstNonBlank(vault.PortfolioURL, vault.GitHubURL))
-	case profileFieldLabel(label, "sponsorship", "needs sponsorship", "visa sponsorship") || sponsorshipQuestionRe.MatchString(label):
+	case profileFieldLabel(label, "sponsorship", "needs sponsorship", "visa sponsorship") || asksAboutSponsorship(label):
 		if reversedFactRe.MatchString(q.Label) {
 			return "", false
+		}
+		// Needing none at home says nothing about a country they cannot work in.
+		if countries := workCountries(vault); len(countries) > 0 && vault.NeedsSponsorship != nil && !*vault.NeedsSponsorship {
+			if _, ok, handled := workAuthorizationForCountries(label, countries); handled && !ok {
+				return "", false
+			}
 		}
 		return yesNo(vault.NeedsSponsorship)
 	case profileFieldLabel(label, "work authorization", "work eligibility") || workAuthorizationQuestionRe.MatchString(label):
@@ -517,7 +521,7 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 			return "", false
 		}
 		// A question naming a place answers from the candidate's countries.
-		if answer, ok, handled := workAuthorizationForCountries(label, vault.AuthorizedCountries); handled {
+		if answer, ok, handled := workAuthorizationForCountries(label, workCountries(vault)); handled {
 			return answer, ok
 		}
 		return yesNo(vault.WorkAuthorized)
@@ -551,21 +555,13 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 	case profileFieldLabel(label, "country", "country of residence", "current country", "country region", "country territory"):
 		return nonEmpty(vault.Country)
 	}
+	if answer, handled := answerResidence(label, vault); handled {
+		return nonEmpty(answer)
+	}
 	if answer, ok := answerFromEnrichmentMetadata(label, vault); ok {
 		return answer, true
 	}
 	return "", false
-}
-
-func splitName(full string) (first, last string) {
-	parts := strings.Fields(full)
-	if len(parts) == 0 {
-		return "", ""
-	}
-	if len(parts) == 1 {
-		return parts[0], ""
-	}
-	return parts[0], strings.Join(parts[1:], " ")
 }
 
 func firstNonBlank(vals ...string) string {
@@ -591,6 +587,9 @@ func pickOption(answer string, options []string) string {
 		if normalizeQuestion(o) == a {
 			return o
 		}
+	}
+	if picked := pickPlaceOption(answer, options); picked != "" {
+		return picked
 	}
 	return pickOptionMatch(a, options)
 }

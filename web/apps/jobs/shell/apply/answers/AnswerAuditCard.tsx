@@ -10,12 +10,14 @@ import { APPLY_BTN_SOFT } from '../applyUi';
 
 const KIND_LABELS: Record<AnswerAuditIssue['kind'], string> = {
   conflict: 'Conflict',
-  stale: 'Stale (90d+)',
-  unfinished: 'Placeholder token',
+  duplicate: 'Duplicate',
+  stale: 'Over 90 days old',
+  unfinished: 'Unfinished',
+  drift: 'Résumé differs',
 };
 
 /**
- * Surfaces contradictory salary/work-authorization answers, stale (>90d) responses,
+ * Surfaces contradictory or repeated answers, stale (>90d) responses, résumé drift,
  * and unfinished [[placeholder]] tokens across the Answer Library.
  */
 export function AnswerAuditCard({
@@ -102,7 +104,7 @@ export function AnswerAuditCard({
                   ) : (
                     <CheckCircle2Icon className="size-2.5 text-ink3" aria-hidden />
                   )}
-                  {KIND_LABELS[issue.kind] || issue.kind}
+                  {KIND_LABELS[issue.kind]}
                 </span>
                 <span className="text-ink">{issue.summary}</span>
                 {issue.values.length > 0 ? (

@@ -3,9 +3,9 @@
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ listApplicationsForJobs: vi.fn(), matchJobs: vi.fn() }));
+const api = vi.hoisted(() => ({ listApplicationsForJobs: vi.fn() }));
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
@@ -17,10 +17,8 @@ vi.mock('@jobs/shell/resumes/data/resumesApi', async (importOriginal) => ({
   listResumesResult: vi.fn().mockResolvedValue({ ok: true, data: [{ id: 'r1' }] }),
 }));
 vi.mock('./JobDetailDrawer', () => ({
-  JobDetailDrawer: ({ jobId, match }: { jobId: string; match: { score: number } | null }) => (
-    <div role="dialog" aria-label={`Posting ${jobId}`}>
-      {match ? `${match.score}%` : null}
-    </div>
+  JobDetailDrawer: ({ jobId }: { jobId: string }) => (
+    <div role="dialog" aria-label={`Posting ${jobId}`} />
   ),
 }));
 
@@ -34,15 +32,12 @@ function Where() {
 function open() {
   render(
     <MemoryRouter initialEntries={['/jobs/search?job=j1']}>
-      <LinkedJobDrawer jobId="j1" onClose={vi.fn()} onSelectJob={vi.fn()} />
+      <LinkedJobDrawer jobId="j1" onClose={vi.fn()} />
       <Where />
     </MemoryRouter>,
   );
 }
 
-beforeEach(() => {
-  api.matchJobs.mockResolvedValue({ j1: { score: 72 } });
-});
 afterEach(cleanup);
 
 describe('LinkedJobDrawer', () => {
@@ -55,11 +50,10 @@ describe('LinkedJobDrawer', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('shows a catalog posting with its match', async () => {
+  it('shows an employer’s posting', async () => {
     api.listApplicationsForJobs.mockResolvedValue([]);
     open();
     expect(await screen.findByRole('dialog', { name: 'Posting j1' })).toBeTruthy();
-    expect(await screen.findByText('72%')).toBeTruthy();
   });
 
   it('still opens the posting when the tracker can’t be read', async () => {

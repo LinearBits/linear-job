@@ -190,6 +190,9 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	if !hasWorkAuth {
 		workAuthDetail = "Set work authorization and sponsorship in your applicant profile"
 		warnings = append(warnings, "Set work authorization and sponsorship; forms that ask will pause for you")
+	} else if *vault.WorkAuthorized && len(workCountries(vault)) == 0 {
+		workAuthDetail = "Add the countries you can work in; questions that name a country will wait for you until then"
+		warnings = append(warnings, workAuthDetail)
 	}
 	checks = append(checks, PreflightCheck{
 		ID:       "profile-work-auth",

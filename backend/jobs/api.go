@@ -299,6 +299,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/pipeline/policy", h.handlePipelinePolicy)
 	mux.HandleFunc("PUT /api/jobs/pipeline/policy", h.handlePipelinePolicy)
 	mux.HandleFunc("POST /api/jobs/applications/{id}/review", h.handleReviewTentative)
+	mux.HandleFunc("GET /api/jobs/postings/{id}", h.handleGetPosting)
 	mux.HandleFunc("GET /api/jobs/applications", h.handleListApplications)
 	mux.HandleFunc("GET /api/jobs/applications/resume-stats", h.handleResumeApplicationStats)
 	mux.HandleFunc("GET /api/jobs/applications/sent-dates", h.handleListSentDates)

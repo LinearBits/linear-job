@@ -356,7 +356,7 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		if hold != nil {
 			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, *hold, initialGrant, queueMax, opts.ConfirmNotSubmitted)
 		}
-		sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, appID, emailApplyOptions{HoldDraftLetter: settings.ReviewBeforeSubmit})
+		sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, appID, emailApplyOptions{Automatic: true, HoldDraftLetter: settings.ReviewBeforeSubmit})
 		if !emailSendMayHaveLeft(sendErr) {
 			release()
 		}
@@ -391,7 +391,10 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		}
 		if safeApplyURL(applyURL) == "" || strings.HasPrefix(strings.ToLower(applyURL), "mailto:") {
 			reason := "email application could not be sent"
-			if sendErr != nil && sendErr.Error() == noApplicationCreditsMessage {
+			var setup *emailApplySetupError
+			if errors.As(sendErr, &setup) {
+				reason = setup.Error()
+			} else if sendErr != nil && sendErr.Error() == noApplicationCreditsMessage {
 				reason = noApplicationCreditsMessage
 			} else if errors.Is(sendErr, errAIApplyRunOpen) {
 				reason = errAIApplyRunOpen.Error()

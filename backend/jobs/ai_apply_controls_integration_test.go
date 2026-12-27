@@ -38,6 +38,33 @@ func TestAIApplyReviewAndConsentColumns(t *testing.T) {
 	}
 }
 
+func TestAIApplySharedSignInRoundTrip(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	name := "ada.lovelace"
+	check := func(step, wantName, wantPassword string) {
+		t.Helper()
+		got, err := f.repo.GetAIApplyCredentials(f.ctx, f.owner)
+		if err != nil || got.Username != wantName || string(got.PasswordEnc) != wantPassword || (got.PasswordSetAt != nil) != (wantPassword != "") {
+			t.Fatalf("%s: %+v %v, want %q and %q", step, got, err, wantName, wantPassword)
+		}
+	}
+	save := func(step string, username *string, password []byte, clear bool) {
+		t.Helper()
+		if err := f.repo.UpsertAIApplyCredentials(f.ctx, f.owner, username, password, clear); err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+	}
+	save("first save", &name, []byte("sealed-1"), false)
+	check("first save", name, "sealed-1")
+	save("password only", nil, []byte("sealed-2"), false)
+	check("password only", name, "sealed-2")
+	renamed := "ada.l"
+	save("username only", &renamed, nil, false)
+	check("username only", renamed, "sealed-2")
+	save("clear", nil, nil, true)
+	check("clear", renamed, "")
+}
+
 func TestAIApplyReviewHoldAndApprovalInSQL(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	f.credits(3)

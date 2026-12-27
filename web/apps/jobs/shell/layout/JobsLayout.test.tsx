@@ -75,10 +75,10 @@ function Page() {
 function tree() {
   return (
     <RuntimeProvider runtime={runtime}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={['/jobs']}>
         <Routes>
           <Route element={<JobsLayout />}>
-            <Route index element={<Page />} />
+            <Route path="jobs" element={<Page />} />
           </Route>
         </Routes>
       </MemoryRouter>

@@ -3,7 +3,7 @@ package jobs
 import "strings"
 
 func validExactAnswerKey(answer Answer) (string, bool) {
-	key := normalizeQuestion(answer.Question)
+	key := savedQuestionKey(answer.Question)
 	return key, key != "" && strings.TrimSpace(answer.Answer) != "" && !hasUnresolvedTemplateFields(answer.Answer)
 }
 
@@ -25,7 +25,7 @@ func exactAnswerFromIndex(q aiQuestion, index map[string]string) (string, bool) 
 	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) {
 		return "", false
 	}
-	answer, found := index[normalizeQuestion(q.Label)]
+	answer, found := index[savedQuestionKey(q.Label)]
 	return answer, found
 }
 
@@ -66,7 +66,7 @@ func (idx answerLibraryIndex) lookup(q aiQuestion) (string, bool) {
 	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) {
 		return "", false
 	}
-	target := normalizeQuestion(q.Label)
+	target := savedQuestionKey(q.Label)
 	if target == "" {
 		return "", false
 	}

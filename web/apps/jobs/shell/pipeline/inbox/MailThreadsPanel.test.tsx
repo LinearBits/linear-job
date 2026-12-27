@@ -1453,6 +1453,7 @@ describe('MailThreadsPanel', () => {
       threadsBody = { threads: [trashed], total: 1, limit: 30, offset: 0, unread: 0 };
       threadBody = { thread: trashed, messages: [message()] };
       openFolder('Trash');
+      expect(screen.queryByText('Backend Engineer')).toBeNull();
       await waitFor(() => expect(listCalls().at(-1)?.url).toContain('folder=trash'));
       fireEvent.click(await screen.findByText('Backend Engineer'));
       expect(await screen.findByRole('button', { name: /Restore/ })).toBeTruthy();

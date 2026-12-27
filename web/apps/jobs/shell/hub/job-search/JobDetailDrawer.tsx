@@ -23,7 +23,6 @@ import { displayMatchScore } from './matchExplain';
 import { resolveJobIntel } from '@jobs/shell/jobs/detail';
 import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
 import { useJobDetailLoader } from './useJobDetailLoader';
-import { useJobIntelligence } from './useJobIntelligence';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
@@ -69,7 +68,6 @@ export function JobDetailDrawer({
   canWrite,
   guestSave = false,
   onClose,
-  onSelectJob,
   onSave,
   onMove,
   onLinkVariant,
@@ -89,7 +87,6 @@ export function JobDetailDrawer({
   canWrite: boolean;
   guestSave?: boolean;
   onClose: () => void;
-  onSelectJob?: (id: string) => void;
   onSave: (jobId: string) => Promise<string | null>;
   onMove: (id: string, status: ApplicationStatus) => Promise<string | null>;
   onLinkVariant: (id: string, resumeVariantId: string) => Promise<string | null>;
@@ -142,11 +139,6 @@ export function JobDetailDrawer({
   const stepRole = onStep && ((direction: 1 | -1) => void actions.close(() => onStep(direction)));
   const hideRole =
     onNotInterested && ((role: JobSummary) => void actions.close(() => onNotInterested(role)));
-  const selectRole = onSelectJob && ((id: string) => void actions.close(() => onSelectJob(id)));
-
-  // Evidence the rail (signals, pay, boards, visa) and the posting column
-  // (similar roles) share, loaded once per role.
-  const evidence = useJobIntelligence(loading ? null : job);
 
   const recentId = job?.id ?? null;
   const recentTitle = job?.title ?? '';
@@ -530,12 +522,10 @@ export function JobDetailDrawer({
                     match={match}
                     application={application}
                     applicantProfile={applicantProfile}
-                    activeResumeId={activeResumeId}
                     canWrite={canWrite}
                     guestSave={guestSave}
                     loadError={loadError}
                     intel={intel}
-                    evidence={evidence}
                     actions={actions}
                     detectedAts={detectedAts}
                     fitScore={fitScore}
@@ -547,7 +537,6 @@ export function JobDetailDrawer({
                     onRoleNoteChange={setRoleNote}
                     onOpenPostingWithCompanion={openPostingWithCompanion}
                     onOpenResumes={() => void actions.close(onOpenResumes)}
-                    onSelectJob={selectRole}
                   />
                 </>
               )}

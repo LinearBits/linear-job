@@ -956,9 +956,11 @@ tentative applications as active.
 adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
 (`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
 or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
-`?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting
-it opens a drawer that cannot load the details, because the catalog endpoint behind it was
-[removed](#retired-catalog-ingest).
+`?job=<id>` opens the pipeline record when Job Companion captured that posting. For an employer's
+published role it opens the job dialog, which is also the page behind **Copy link** in Hiring. The
+dialog reads `GET /api/jobs/postings/{id}`. That route answers signed-out visitors too. It serves
+shared postings and the caller's own captures, and answers 404 for a hidden or closed posting and
+for another member's capture.
 
 - **The directory** is a static list of employers, bundled with the app as
   `web/apps/jobs/lib/radar/companies-radar.json` and with the server as
@@ -1072,7 +1074,10 @@ pauses AI Apply, cancels queued runs and can withdraw the remaining open roles.
 apply; their submitted run records the credit already charged by the durable email operation before
 the Queue response is returned. Email applications attach the résumé and include contact details and
 a linked cover letter; saved screening answers stay out of outgoing email and serve specific
-employer form questions instead. An unfinished linked letter blocks sending. The selected résumé
+employer form questions instead. An unfinished linked letter blocks sending. AI Apply emails an
+application once the candidate has a full name and an attachable résumé, the only pieces the email
+cannot go without; the member's own **Apply by email** button also asks for the whole kit checklist.
+Either way the refusal names what is missing. The selected résumé
 retains its own contact details, while employer form fields and the email sender use the apply
 alias. Personal-inbox copies follow the user's forwarding rules. Previously prepared emails
 containing bulk saved answers or unfinished fields are held for review before delivery. Immediately
@@ -1599,7 +1604,11 @@ generated upserts, and a PUT that omits a new key keeps the stored value, so old
 blank them. `answerFromProfile` answers these from exact field labels only, ahead of the attestation
 guard but never for a signature or certification; a work-authorization question naming a country
 answers from the authorized-countries list and is left for the candidate when that country is not on
-it. Work-mode labels are excluded from residence-city autofill. Profile links retain their full
+it. A candidate who said they are authorized and listed no countries is authorized where they live
+(the vault's country, else the country of their location). A sponsorship question that names
+a country outside that list is left for the candidate too. `backend/jobs/common_questions.go` holds the
+wordings employers use for sponsorship, residence and "How did you hear about …?", which is one saved
+answer whatever company it names; where the candidate lives is never written by the AI. Work-mode labels are excluded from residence-city autofill. Profile links retain their full
 validated length, and numerical pay fields round to the nearest whole currency unit. Résumé import
 fills missing fields and keeps any unsaved edits entered while it was running. One photo (JPEG, PNG
 or WebP, 2 MB) lives in `jobtrace_applicant_photos`
@@ -1857,10 +1866,10 @@ pass. What remains matters when you change this code:
   `web/apps/jobs/shell/market/pulse/`, and parts of the old company directory are in
   `web/apps/jobs/shell/companies/`, but no route leads to them. The same folders also hold files
   in use, such as the Find jobs page and the offer comparison.
-- **Calls to removed endpoints.** Some mounted screens still request catalog routes the API no
-  longer has, such as `/api/jobs/jobs/{id}`, `/api/jobs/match` and `/api/jobs/launchpad`. They get a
-  404 and fall back to an empty or error state. The résumé batch tailor queue is one of them, because it loads each
-  posting by its catalog ID.
+- **Calls to removed endpoints.** The unreachable screens still contain calls to catalog routes the
+  API no longer has, such as `/api/jobs/match`, `/api/jobs/bookmarks` and `/api/jobs/review`. No
+  mounted screen makes them. To read one posting, use `GET /api/jobs/postings/{id}`; the job dialog,
+  the résumé Tailor panel and the batch tailor queue do.
 
 Do not add a new caller to these routes, tables or components. Score a posting with
 `POST /api/jobs/ats-score` or read the saved description on the application instead.

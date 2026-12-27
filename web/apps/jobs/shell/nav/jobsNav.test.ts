@@ -4,6 +4,7 @@ import {
   JOBS_DESTINATIONS,
   JOBS_WORKSPACES,
   jobsPageTitle,
+  jobsRouteHasTour,
   resolveJobsRoute,
   visibleWorkspaces,
   workspaceHref,
@@ -75,6 +76,18 @@ describe('isNavActive', () => {
     expect(isNavActive(interviews, '/jobs/pipeline/scheduler')).toBe(true);
     const kit = pages.find((page) => page.id === 'writing-kit')!;
     expect(isNavActive(kit, '/jobs/apply/templates?family=email')).toBe(true);
+  });
+});
+
+describe('jobsRouteHasTour', () => {
+  it('keeps the page tour off setup, approval and missing pages', () => {
+    const has = (path: string) => jobsRouteHasTour(resolveJobsRoute(path));
+    expect(['/jobs', '/jobs/search', '/jobs/apply/ai', '/jobs/settings'].map(has)).toEqual(
+      Array(4).fill(true),
+    );
+    expect(['/jobs/get-started', '/jobs/connect', '/jobs/nowhere'].map(has)).toEqual(
+      Array(3).fill(false),
+    );
   });
 });
 

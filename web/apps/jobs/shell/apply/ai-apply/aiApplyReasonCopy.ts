@@ -29,6 +29,7 @@ const REASON_COPY: Record<string, string> = {
   timeout: 'The application took too long.',
   closed: 'The tab was closed before it finished.',
   'max-pages': 'The application had more pages than AI Apply follows.',
+  'posting-closed': 'The employer page says this job is closed.',
   'no-form': 'No application form was found (it may already be submitted).',
   'invalid-url': 'The apply link is not a web page.',
   'invalid-packet': 'The application details were incomplete.',

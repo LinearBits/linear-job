@@ -38,7 +38,12 @@ import { ApplicationTimeline } from './ApplicationTimeline';
 import { CredentialPicker } from './CredentialPicker';
 import { parseApplicationNotes } from './applicationNotes';
 import { Section, SECTION_TAB_LABELS } from './applicationDetailParts';
-import { applicationCompany, applicationPlace, applicationTitle } from './applicationText';
+import {
+  applicationCompany,
+  applicationPlace,
+  applicationTemplateContext,
+  applicationTitle,
+} from './applicationText';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import type { PipelineMutationResult } from './usePipelineApplications';
 import {
@@ -141,6 +146,7 @@ export function ApplicationDetail({
 
   const title = applicationTitle(app);
   const company = applicationCompany(app);
+  const templateContext = applicationTemplateContext(app);
   const place = applicationPlace(app);
   const sourceUrl = safeExternalUrl(app.sourceUrl);
   const stage = stageOf(app.status);
@@ -414,6 +420,7 @@ export function ApplicationDetail({
         showEditor={notesState.showEditor}
         notesDirty={notesState.notesDirty}
         savingNotes={notesState.savingNotes}
+        templateContext={templateContext}
         onNotesChange={notesState.handleNotesChange}
         onSaveNotes={(next) => void notesState.saveNotes(next)}
         onDiscardNotes={notesState.discardNotes}
@@ -485,6 +492,7 @@ export function ApplicationDetail({
         revision={app.updatedAt}
         signedIn={signedIn}
         canWrite={canWrite}
+        templateContext={templateContext}
       />
 
       {signedIn ? (

@@ -163,6 +163,9 @@ it.each(FIELDS)('%s asks before it drops a changed %s', async (_name, label, val
   expect(onClose).toHaveBeenCalledTimes(1);
   expect(confirm).not.toHaveBeenCalled();
 
+  // The message composer opens on its templates; the form is one pick away.
+  const template = screen.queryByRole('button', { name: /^Checking in after applying/ });
+  if (template) fireEvent.click(template);
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
   fireEvent.keyDown(document, { key: 'Escape' });
   await act(async () => {});

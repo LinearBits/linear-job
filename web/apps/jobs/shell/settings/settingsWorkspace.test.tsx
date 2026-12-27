@@ -13,6 +13,10 @@ const state = vi.hoisted(() => ({
   disabled: new Set<string>(),
 }));
 
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@/platform/config/useSiteConfigFeatures', async (load) => {
   const features = await load<typeof import('@/platform/config/useSiteConfigFeatures')>();
   return {

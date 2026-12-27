@@ -11,6 +11,10 @@ const pageAnswers = vi.hoisted(() => vi.fn());
 const suggestAnswer = vi.hoisted(() => vi.fn());
 const createAnswer = vi.hoisted(() => vi.fn());
 const updateAnswer = vi.hoisted(() => vi.fn());
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => toast }));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
 vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({

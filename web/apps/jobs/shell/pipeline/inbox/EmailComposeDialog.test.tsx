@@ -9,6 +9,7 @@ import {
   render as rtlRender,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
@@ -21,6 +22,12 @@ const getMailSignature = vi.hoisted(() => vi.fn());
 vi.mock('./mailActionsApi', () => ({ getMailSignature }));
 const fetchApplicationsPage = vi.hoisted(() => vi.fn());
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({ fetchApplicationsPage }));
+
+vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 
 import { EmailComposeDialog, type EmailComposeDialogProps } from './EmailComposeDialog';
 import { MailOutboxBar } from './MailOutboxBar';
@@ -304,10 +311,48 @@ describe('EmailComposeDialog', () => {
     const handlers = renderDialog();
     const trigger = screen.getByRole('button', { name: /Insert template/ });
     fireEvent.click(trigger);
-    expect(screen.getByText('Templates')).toBeTruthy();
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
     fireEvent.keyDown(trigger, { key: 'Escape' });
-    expect(screen.queryByText('Templates')).toBeNull();
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('menu')).toBeNull();
     expect(handlers.onClose).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it('puts a template above the signature, with the role, company and names filled in', async () => {
+    getMailSignature.mockResolvedValue('Ahmed Amer\n+1 555 010 0199');
+    renderDialog({ initial: { to: 'pat@globex.test', applicationId: 'app-1', jobId: 'job-1' } });
+    await screen.findByText('About Backend Engineer at Acme');
+    const message = screen.getByLabelText('Message') as HTMLTextAreaElement;
+    await waitFor(() => expect(message.value).toContain('+1 555 010 0199'));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Insert template' }));
+    const menu = await screen.findByRole('menu', { name: 'Templates' }, { timeout: 30_000 });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /All templates/ }));
+    const picker = await screen.findByRole('dialog', { name: 'Templates' });
+    fireEvent.change(within(picker).getByRole('searchbox'), { target: { value: 'withdraw' } });
+    fireEvent.click(within(picker).getByRole('button', { name: /^Withdrawing/ }));
+    const add = await screen.findByRole('button', { name: 'Add to message' });
+    const form = screen.getByRole('region', { name: 'Details to fill in' });
+    expect((within(form).getByLabelText(/^Job title/) as HTMLInputElement).value).toBe(
+      'Backend Engineer',
+    );
+    fireEvent.click(add);
+
+    expect((screen.getByLabelText('Subject') as HTMLInputElement).value).toContain(
+      'Backend Engineer',
+    );
+    expect(message.value).toContain('the Backend Engineer process because [[Reason]]');
+    expect(screen.getByText(/Fill in \[\[Reason\]\] before sending/)).toBeTruthy();
+    expect(message.value.match(/Ahmed Amer/g)).toHaveLength(1);
+    expect(message.value).toMatch(/Ahmed Amer\n\+1 555 010 0199$/);
+  }, 40_000);
+
+  it('holds the first send for a gap in the subject too', () => {
+    renderDialog();
+    fill('dana@umbrella.test', 'About [[role]]', 'Hi Dana.');
+    fireEvent.click(screen.getByRole('button', { name: /Send message/ }));
+    expect(screen.getByRole('alert').textContent).toContain('[[role]]');
+    expect(outboxSnapshot(runtime)).toEqual([]);
   });
 });

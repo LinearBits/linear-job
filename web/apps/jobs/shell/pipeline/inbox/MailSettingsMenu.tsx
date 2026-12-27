@@ -13,6 +13,8 @@ import { MAX_SIGNATURE_LENGTH, getMailSignature, saveMailSignature } from './mai
 import { MailPopover } from './MailPopover';
 import { UNDO_SECONDS_CHOICES, getUndoSeconds, setUndoSeconds } from './mailOutbox';
 import { MailForwardingFields } from './MailForwardingMenu';
+import { MAIL_SIGNATURE_QUERY_KEY } from './mailSignature';
+import { SignatureFromProfile } from './SignatureFromProfile';
 
 const SECTION =
   'grid gap-1.5 border-t border-[var(--jobs-hairline)] px-1.5 pt-2.5 first:border-t-0 first:pt-1';
@@ -85,7 +87,7 @@ function SettingsBody({
 
   const signatureQuery = useQuery(
     {
-      queryKey: ['jobs', 'mail-signature'],
+      queryKey: MAIL_SIGNATURE_QUERY_KEY,
       queryFn: ({ signal }) => getMailSignature(signal),
       ...LIVE_READ,
     },
@@ -96,12 +98,17 @@ function SettingsBody({
     signatureQuery.isError && signatureQuery.data === undefined && !signatureQuery.isFetching;
   const signature = draftSignature ?? signatureQuery.data ?? null;
 
+  const changeSignature = (next: string) => {
+    setDraftSignature(next === savedSignature ? null : next);
+    setSignatureState('idle');
+  };
+
   const saveSignature = async () => {
     if (signature === null) return;
     setSignatureState('saving');
     try {
       const saved = await saveMailSignature(signature);
-      runtime.queryClient.setQueryData(['jobs', 'mail-signature'], saved);
+      runtime.queryClient.setQueryData(MAIL_SIGNATURE_QUERY_KEY, saved);
       // The menu can be closed, reopened and edited again before this save returns.
       setDraftSignature((current) => (current === signature ? null : current));
       setSignatureState('saved');
@@ -141,11 +148,14 @@ function SettingsBody({
               maxLength={MAX_SIGNATURE_LENGTH}
               rows={3}
               placeholder={'Priya Shah\nSenior Engineer · linkedin.com/in/priya'}
-              onChange={(e) => {
-                setDraftSignature(e.target.value === savedSignature ? null : e.target.value);
-                setSignatureState('idle');
-              }}
+              onChange={(e) => changeSignature(e.target.value)}
               className="w-full resize-y rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink outline-none focus:border-edge2"
+            />
+            <SignatureFromProfile
+              value={signature}
+              maxLength={MAX_SIGNATURE_LENGTH}
+              disabled={signatureState === 'saving'}
+              onChange={changeSignature}
             />
             <div className="flex items-center justify-between gap-2">
               <span

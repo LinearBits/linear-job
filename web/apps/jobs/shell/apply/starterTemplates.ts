@@ -429,18 +429,6 @@ export const answerStarters: AnswerStarter[] = [
   ...technicalQuestionStarters,
 ];
 
-export function hasTemplateFields(value: string): boolean {
-  return /\[\[|\]\]|\{\{|\}\}/.test(value);
-}
-
-export function templateFields(value: string): string[] {
-  return [...new Set(value.match(/\[\[[^\[\]\n]+\]\]|\{\{[^{}\n]+\}\}/g) ?? [])];
-}
-
-export function fillTemplateField(value: string, field: string, detail: string): string {
-  return value.split(field).join(detail.trim());
-}
-
 export interface CoverStarterCandidateContext {
   fullName?: string;
   location?: string;

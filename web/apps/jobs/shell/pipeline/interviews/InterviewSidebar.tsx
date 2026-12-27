@@ -25,11 +25,19 @@ import {
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
+import { DEFAULT_PAD, PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
 import { useSyncedInterviewPad } from '@jobs/shell/deviceNotes/useSyncedNotes';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { SideSheet } from '../SideSheet';
 import { useSchedulingAvailable } from '../useSchedulingAvailable';
 import { useBookingLinks } from './useBookingLinks';
+import {
+  DEBRIEF_TEMPLATES,
+  PITCH_CATEGORIES,
+  PITCH_TEMPLATES,
+  QUESTION_CATEGORIES,
+  QUESTION_TEMPLATES,
+} from './interviewNoteTemplates';
 import { useNextJobsInterview, type UpcomingJobsInterview } from './learnInterviewBridge';
 
 const MAX_LINKS = 3;
@@ -241,6 +249,8 @@ const PAD_STATUS = {
 /** The prep pad (pitch cues, questions to ask, debrief) in a side sheet, kept with the account. */
 function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
   const { pad, update: updatePad, status, problem } = useSyncedInterviewPad();
+  const company = useNextJobsInterview()?.companyName;
+  const context = company ? { company } : undefined;
 
   return (
     <SideSheet
@@ -273,21 +283,45 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
               rows={6}
               value={pad.pitchNotes}
               onChange={(e) => updatePad({ pitchNotes: e.target.value })}
-              placeholder="Key wins, metrics, and trade-offs to highlight…"
+              placeholder="Checkout took nine seconds on phones. I measured it, removed two calls, and it dropped to three."
               maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>
+          <TextTemplateTools
+            surface="interview-pitch"
+            templates={PITCH_TEMPLATES}
+            categories={PITCH_CATEGORIES}
+            context={context}
+            noun="notes"
+            value={pad.pitchNotes}
+            onChange={(pitchNotes) => updatePad({ pitchNotes })}
+            maxLength={PAD_TEXT_LIMIT}
+            label="Pitch and story templates"
+          />
           <label className="grid gap-1 font-medium text-ink2">
             <span>Questions to ask the interviewer</span>
             <textarea
               rows={5}
               value={pad.questionsToAsk}
               onChange={(e) => updatePad({ questionsToAsk: e.target.value })}
+              placeholder="What should this person have done by the end of the first three months?"
               maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>
+          <TextTemplateTools
+            surface="interview-questions"
+            templates={QUESTION_TEMPLATES}
+            categories={QUESTION_CATEGORIES}
+            context={context}
+            noun="questions"
+            value={pad.questionsToAsk}
+            untouched={DEFAULT_PAD.questionsToAsk}
+            onChange={(questionsToAsk) => updatePad({ questionsToAsk })}
+            maxLength={PAD_TEXT_LIMIT}
+            label="Question lists"
+          />
         </div>
       ) : (
         <div className="grid gap-3 text-[length:var(--fs-xs)]" data-testid="interview-debrief-view">
@@ -323,11 +357,21 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
               rows={8}
               value={pad.debriefTakeaways}
               onChange={(e) => updatePad({ debriefTakeaways: e.target.value })}
-              placeholder="The prompts, edge cases, and anything to mention in a thank-you note…"
+              placeholder="Asked: merge overlapping bookings. I missed the empty list. Thank Omar for being honest about on-call."
               maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>
+          <TextTemplateTools
+            surface="interview-debriefs"
+            templates={DEBRIEF_TEMPLATES}
+            context={context}
+            noun="debrief"
+            value={pad.debriefTakeaways}
+            onChange={(debriefTakeaways) => updatePad({ debriefTakeaways })}
+            maxLength={PAD_TEXT_LIMIT}
+            label="Debrief templates"
+          />
         </div>
       )}
     </SideSheet>

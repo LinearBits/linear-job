@@ -420,6 +420,11 @@ export function MailThreadDetailPane({
               : ''
           }
           senderName={myName}
+          role={activeSource === 'mail' ? active?.jobTitle : activeFirstParty?.jobTitle}
+          company={
+            activeSource === 'mail' ? active?.jobCompany : activeFirstParty?.organizationName
+          }
+          stage={activeSource === 'mail' ? active?.applicationStatus : undefined}
           signature={signature}
           applicationId={activeSource === 'mail' ? active?.applicationId : undefined}
           awaitingDays={awaitingDays}

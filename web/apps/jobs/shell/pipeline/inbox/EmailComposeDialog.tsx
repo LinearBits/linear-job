@@ -12,16 +12,14 @@ import {
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { InboxDirectIcon } from '@jobs/design/components/InboxIcons';
 import { cn } from '@/lib/utils/cn';
+import type { WritingPayload } from '@jobs/shell/apply/templates/jobTemplateTypes';
+import { letterPlaceholderFields } from '@jobs/shell/apply/cover-letters/letterPlaceholders';
 import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import { getMailSignature } from './mailActionsApi';
 import { queueMailSend, restoreComposeDraft } from './mailOutbox';
 import { MOD_KEY_LABEL } from './mailUi';
-import {
-  TemplateInserter,
-  fillTemplate,
-  unfilledPlaceholders,
-  type QuickTemplate,
-} from './TemplateInserter';
+import { MAIL_SIGNATURE_QUERY_KEY, appendSignature, nameFromSignature } from './mailSignature';
+import { TemplateInserter, recipientFirstName, type InsertRequest } from './TemplateInserter';
 import './inbox.css';
 
 /** What a caller can prefill: a role sheet files the mail under its application. */
@@ -42,7 +40,7 @@ export interface EmailComposeDialogProps {
   onSent?: (thread?: EmailThread) => void;
   /** Loaded from the apply-inbox health check when omitted. */
   senderAddress?: string;
-  /** Fills a template's [My Name]; loaded with the address when omitted. */
+  /** Signs a template; loaded with the address when omitted. */
   senderName?: string;
   initial?: ComposeInitial;
   /** Overrides the undo-send window (ms); tests pass 0. */
@@ -63,6 +61,12 @@ function withSignature(body: string, signature: string): string {
   const sig = signature.trim();
   if (!sig || body.includes(sig)) return body;
   return body.trim() ? `${body.trimEnd()}\n\n${sig}` : `\n\n${sig}`;
+}
+
+/** The signature is added to every mail, so a template should not hold it. */
+function leaveOutSignature(body: string, signature: string): string {
+  const sig = signature.trim();
+  return (sig ? body.replace(sig, '') : body).trim();
 }
 
 export function EmailComposeDialog(props: EmailComposeDialogProps) {
@@ -88,7 +92,11 @@ function ComposeForm({
   const [body, setBody] = useState(seed.body ?? '');
   const [applicationId, setApplicationId] = useState(seed.applicationId ?? '');
   const [error, setError] = useState<string | null>(null);
-  const placeholders = useMemo(() => unfilledPlaceholders(body), [body]);
+  const placeholders = useMemo(
+    () => letterPlaceholderFields(`${subject}\n${body}`),
+    [body, subject],
+  );
+  const [templateRequest, setTemplateRequest] = useState<InsertRequest | null>(null);
   // Placeholders left in the draft hold the first Send; a second sends as is.
   const [placeholderSendArmed, setPlaceholderSendArmed] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -120,7 +128,7 @@ function ComposeForm({
 
   const signatureQuery = useQuery(
     {
-      queryKey: ['jobs', 'mail-signature'],
+      queryKey: MAIL_SIGNATURE_QUERY_KEY,
       queryFn: ({ signal }) => getMailSignature(signal),
       ...LIVE_READ,
     },
@@ -151,18 +159,27 @@ function ComposeForm({
   const name = senderName || identity.name;
   const address = senderAddress || identity.address;
 
-  const handleTemplateSelect = (tpl: QuickTemplate) => {
-    if (tpl.subject && !subject.trim()) {
-      setSubject(
-        app && tpl.subject ? `${tpl.subject} — ${app.jobTitle || 'my application'}` : tpl.subject,
-      );
-    }
-    const filled = fillTemplate(tpl.body, { sender: name });
+  const known = useMemo(
+    () => ({
+      contact: recipientFirstName(to.replace(/<.*$/, ''), to),
+      myName: name || nameFromSignature(loadedSignature),
+      role: app?.jobTitle,
+      company: app?.jobCompany,
+    }),
+    [app, loadedSignature, name, to],
+  );
+
+  const insertTemplate = (text: WritingPayload) => {
+    if (text.subject && !subject.trim()) setSubject(text.subject);
+    setPlaceholderSendArmed(false);
     touchedBody.current = true;
     setBody((prev) => {
-      // Put the template above a signature-only draft, not after it.
-      if (!prev.trim() || prev.startsWith('\n\n')) return `${filled}${prev}`;
-      return `${prev.trimEnd()}\n\n${filled}`;
+      // The template goes under what is written and above the signature.
+      const sig = loadedSignature.trim();
+      const signed = sig !== '' && prev.trimEnd().endsWith(sig);
+      const written = (signed ? prev.trimEnd().slice(0, -sig.length) : prev).trim();
+      const next = written ? `${written}\n\n${text.body}` : text.body;
+      return signed ? appendSignature(next, sig) : next;
     });
     requestAnimationFrame(() => bodyRef.current?.focus());
   };
@@ -303,7 +320,10 @@ function ComposeForm({
             id={`${ids}-subject`}
             type="text"
             value={subject}
-            onChange={(e) => setSubject(e.target.value)}
+            onChange={(e) => {
+              setSubject(e.target.value);
+              setPlaceholderSendArmed(false);
+            }}
             placeholder="Following up on my application"
             className={FIELD_INPUT}
             autoFocus={Boolean(seed.to) && !seed.subject}
@@ -369,7 +389,17 @@ function ComposeForm({
           </p>
         ) : null}
         <div className="jobs-dialog__foot !justify-between">
-          <TemplateInserter onSelect={handleTemplateSelect} />
+          <TemplateInserter
+            request={templateRequest}
+            onRequest={setTemplateRequest}
+            channel="email"
+            stage={app?.status}
+            known={known}
+            contextLabel={app ? 'From this application' : 'From this message'}
+            withSubject
+            current={() => ({ subject, body: leaveOutSignature(body, loadedSignature) })}
+            onInsert={insertTemplate}
+          />
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1 text-[12px] text-ink3 sm:inline-flex">
               <span className="mx-kbd">{MOD_KEY_LABEL}</span>

@@ -1,6 +1,7 @@
 import { useId, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  BookmarkPlusIcon,
   CheckIcon,
   CopyIcon,
   DownloadIcon,
@@ -11,6 +12,7 @@ import {
   SparklesIcon,
   Wand2Icon,
 } from 'lucide-react';
+import type { TemplateValues } from '@linearbits/shared/templates';
 import { cn } from '@/lib/utils/cn';
 import { ProLockBadge } from '@linearbits/design/components/ProLockBadge';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
@@ -23,6 +25,7 @@ import { ApplyCard } from '../ApplyCard';
 import { StarterPicker } from '../StarterPicker';
 import { TemplateFieldGuide } from '../TemplateFieldGuide';
 import { coverStarterCategories } from '../starterTemplates';
+import { OWN_CATEGORY, useOwnTexts } from '../templates/useOwnTexts';
 import {
   coverLetterKit,
   isKitEmpty,
@@ -89,6 +92,7 @@ export function CoverLetterComposer({
   draftSourceVersion,
   draftTooLong,
   draftFileTitle,
+  known,
   refineInstruction,
   onDraftChange,
   onReplaceDraft,
@@ -133,6 +137,8 @@ export function CoverLetterComposer({
   draftSourceVersion: number;
   draftTooLong: string | null;
   draftFileTitle: string;
+  /** The role, company and name this letter is about, for templates and gaps. */
+  known: TemplateValues;
   refineInstruction: string;
   onDraftChange: (next: string) => void;
   onReplaceDraft: (next: string, message: string, nextTone?: string) => void;
@@ -178,6 +184,13 @@ export function CoverLetterComposer({
     <>{connectAction} to generate letters on your own tokens, or write one below.</>
   );
 
+  const own = useOwnTexts('cover_letter', known);
+  const applyOwn = (id: string) => {
+    const picked = own.use(id);
+    if (picked) onReplaceDraft(picked.text, `Draft replaced with “${picked.template.title}”.`);
+    return picked !== null;
+  };
+
   const cliches = draft.trim().length > 0 ? scanCoverLetterCliches(draft) : null;
 
   return (
@@ -199,9 +212,15 @@ export function CoverLetterComposer({
           <StarterPicker
             label="Sample cover letters"
             libraryHref={templatesPath({ family: 'cover_letter' })}
-            items={COVER_STARTER_ITEMS}
-            categories={coverStarterCategories}
-            onUse={onUseStarter}
+            items={[...own.items, ...COVER_STARTER_ITEMS]}
+            categories={
+              own.items.length > 0
+                ? [OWN_CATEGORY, ...coverStarterCategories]
+                : coverStarterCategories
+            }
+            onUse={(id) => {
+              if (!applyOwn(id)) onUseStarter(id);
+            }}
           />
         </>
       }
@@ -357,11 +376,16 @@ export function CoverLetterComposer({
           )}
           aria-invalid={draftTooLong ? true : undefined}
           className={cn(APPLY_TEXTAREA, 'min-h-72 resize-y')}
-          placeholder="Paste or write a cover letter here — AI is optional."
+          placeholder="Write or paste your letter here, or start from a sample. AI is optional."
           value={draft}
           onChange={(e) => onDraftChange(e.target.value)}
         />
-        <TemplateFieldGuide key={draftSourceVersion} value={draft} onChange={onDraftChange} />
+        <TemplateFieldGuide
+          key={draftSourceVersion}
+          value={draft}
+          onChange={onDraftChange}
+          known={known}
+        />
         {draft.trim() && !aiLocked && (
           <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center">
             <div className="flex flex-wrap items-center gap-1">
@@ -456,6 +480,14 @@ export function CoverLetterComposer({
                         close={close}
                         onClick={() => downloadLetterMd(draftFileTitle, draft)}
                       />
+                      <MenuItem
+                        icon={BookmarkPlusIcon}
+                        label="Save as template"
+                        hint="Reuse this letter for other roles"
+                        opensDialog
+                        close={close}
+                        onClick={() => own.keep(draft)}
+                      />
                     </>
                   )}
                 </MoreMenu>
@@ -490,6 +522,7 @@ export function CoverLetterComposer({
           </div>
         </div>
       </div>
+      {own.dialog}
     </ApplyCard>
   );
 }

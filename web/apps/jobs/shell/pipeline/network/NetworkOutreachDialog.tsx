@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Loader2Icon, SendIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -10,6 +10,9 @@ import {
 import { useEdited } from '@jobs/hooks/useEdited';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
+import { letterPlaceholderFields } from '@jobs/shell/apply/cover-letters/letterPlaceholders';
+import { useTemplateProfileName } from '@jobs/shell/apply/templates/useTemplateProfileName';
+import { TemplateInserter, type InsertRequest } from '../inbox/TemplateInserter';
 import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import { FIELD, RELATIONSHIP_LABELS } from './networkCrmOptions';
 
@@ -32,11 +35,23 @@ export function OutreachDialog({
   const edited = useEdited(channel, appId, summary, followDays);
   const [polishing, setPolishing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [templateRequest, setTemplateRequest] = useState<InsertRequest | null>(null);
+  const myName = useTemplateProfileName();
+  const matched = contact.matchingApplications.find((m) => m.applicationId === appId);
+  const known = useMemo(
+    () => ({
+      contact: contact.fullName.trim().split(/\s+/)[0],
+      company: contact.companyName,
+      role: matched?.title,
+      myName,
+    }),
+    [contact.companyName, contact.fullName, matched?.title, myName],
+  );
+  const gaps = letterPlaceholderFields(summary);
 
   const polish = async () => {
     if (!summary.trim() || polishing) return;
     setPolishing(true);
-    const matched = contact.matchingApplications.find((m) => m.applicationId === appId);
     const res = await actOnFollowUp({
       action: 'polish_ai',
       body: summary,
@@ -57,6 +72,13 @@ export function OutreachDialog({
       data.polished ? 'good' : 'info',
     );
   };
+
+  // The suggested message is only a start; words the person typed are kept.
+  const insertTemplate = ({ body }: { readonly body: string }) =>
+    setSummary((current) => {
+      const typed = current.trim();
+      return typed && typed !== contact.suggestedMessage.trim() ? `${typed}\n\n${body}` : body;
+    });
 
   const submit = async () => {
     if (!summary.trim() || busy) return;
@@ -154,15 +176,36 @@ export function OutreachDialog({
             </div>
             <textarea
               required
-              rows={5}
+              rows={6}
               aria-label="Message or note"
+              placeholder={
+                channel === 'call'
+                  ? 'Talked for 15 minutes about the team. She will pass on my résumé.'
+                  : 'Hi Sara, it has been a while since we worked together…'
+              }
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               className="rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] leading-5 text-ink"
             />
+            {gaps.length > 0 ? (
+              <p role="status" className="text-[12px] text-warn">
+                Fill in {gaps.join(', ')} before you send this.
+              </p>
+            ) : null}
           </div>
         </div>
         <div className="jobs-dialog__foot">
+          <div className="me-auto">
+            <TemplateInserter
+              request={templateRequest}
+              onRequest={setTemplateRequest}
+              channel="outreach"
+              known={known}
+              contextLabel="From this contact"
+              current={() => ({ subject: '', body: summary })}
+              onInsert={insertTemplate}
+            />
+          </div>
           <PipelineDialogCancel />
           <Button
             type="submit"

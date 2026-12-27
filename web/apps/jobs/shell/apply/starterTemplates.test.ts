@@ -5,10 +5,8 @@ import {
   coverStarterCategories,
   coverStarters,
   fillCoverStarter,
-  fillTemplateField,
-  hasTemplateFields,
-  templateFields,
 } from './starterTemplates';
+import { hasTemplateFields, templateFields } from './templateFields';
 
 describe('AI Apply starter library', () => {
   it('keeps categorized samples distinct and marked for personalization', () => {
@@ -43,12 +41,11 @@ describe('AI Apply starter library', () => {
     expect(hasTemplateFields('I delivered a verified result.')).toBe(false);
   });
 
-  it('guides repeated fields once and inserts details literally', () => {
-    const draft = 'I built [[project]]; [[project]] helped {{company}}.';
-    expect(templateFields(draft)).toEqual(['[[project]]', '{{company}}']);
-    const filled = fillTemplateField(draft, '[[project]]', '  $1 search tool  ');
-    expect(filled).toBe('I built $1 search tool; $1 search tool helped {{company}}.');
-    expect(templateFields(filled)).toEqual(['{{company}}']);
+  it('finds each gap once and still notices a broken one', () => {
+    expect(templateFields('I built [[project]]; [[project]] helped {{company}}.')).toEqual([
+      '[[project]]',
+      '{{company}}',
+    ]);
     expect(templateFields('I built [[unfinished')).toEqual([]);
     expect(hasTemplateFields('I built [[unfinished')).toBe(true);
   });

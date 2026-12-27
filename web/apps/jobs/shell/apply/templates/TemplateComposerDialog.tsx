@@ -1,11 +1,11 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { PenLineIcon } from 'lucide-react';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
-import { templatesForStage, type TemplateContext } from './jobTemplates';
-import { TemplateWorkbench } from './TemplateWorkbench';
-import { useTemplateProfileName } from './useTemplateProfileName';
+import { templatesForStage } from './jobTemplates';
+import { TemplateWorkbench, type WorkbenchView } from './TemplateWorkbench';
+import type { TemplateContext } from './writingContext';
 import { WritingKitToolbarProvider } from '../writing-kit/WritingKitToolbar';
 
 /**
@@ -22,8 +22,11 @@ export function TemplateComposerDialog({
   onClose: () => void;
 }) {
   const signedIn = useSignedIn();
-  const myName = useTemplateProfileName();
-  const suggested = useMemo(() => templatesForStage(status), [status]);
+  const fits = useMemo(() => templatesForStage(status), [status]);
+  const [view, setView] = useState<WorkbenchView>({
+    filter: fits.length > 0 ? 'fits' : 'all',
+    templateId: null,
+  });
   const role = context.role?.trim();
   const company = context.company?.trim();
 
@@ -39,10 +42,11 @@ export function TemplateComposerDialog({
         {/* A dialog keeps its own controls, even when opened from inside the Writing Kit. */}
         <WritingKitToolbarProvider value={null}>
           <TemplateWorkbench
-            context={{ ...context, myName: context.myName || myName }}
-            suggested={suggested}
+            view={view}
+            onViewChange={setView}
+            context={context}
+            fits={fits}
             canSave={signedIn}
-            compact
           />
         </WritingKitToolbarProvider>
       </div>

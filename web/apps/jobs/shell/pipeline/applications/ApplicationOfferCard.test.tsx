@@ -65,6 +65,22 @@ describe('ApplicationOfferCard', () => {
     expect(await screen.findByText('€160,000')).toBeTruthy();
   });
 
+  it('starts a new offer with no invented bonus, and fills only the blanks an offer leaves out', async () => {
+    getApplicationOffer.mockResolvedValueOnce(null);
+    render(
+      <ApplicationOfferCard applicationId="app-1" companyName="Acme" roleTitle="SWE" canWrite />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Log offer numbers' }));
+    const value = (label: RegExp) => (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect(value(/^Bonus/)).toBe('');
+
+    fireEvent.change(screen.getByLabelText(/equity/), { target: { value: '40000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Salary only' }));
+    expect(value(/^Bonus/)).toBe('0');
+    expect(value(/equity/)).toBe('40000');
+    expect(value(/^Base/)).toBe('');
+  });
+
   it('deletes the logged numbers only after a yes, and lets you log again', async () => {
     getApplicationOffer.mockResolvedValueOnce(OFFER);
     deleteJobOffer.mockResolvedValue({ ok: true, data: { deleted: true } });

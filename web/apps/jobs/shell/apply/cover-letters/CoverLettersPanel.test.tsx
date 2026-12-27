@@ -22,6 +22,10 @@ const api = vi.hoisted(() => ({
 const integrations = vi.hoisted(() => ({ getProfileIntegrations: vi.fn() }));
 const jobsApi = vi.hoisted(() => ({ listApplicationsStrict: vi.fn() }));
 const pilot = vi.hoisted(() => ({ route: null as ResumeAiRoute | null }));
+vi.mock('@jobs/shell/apply/templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('@jobs/shell/apply/templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 vi.mock('@jobs/shell/resumes/studio/useStudioServices', () => ({
   useResumeAiRoute: () => ({ route: pilot.route }),
 }));

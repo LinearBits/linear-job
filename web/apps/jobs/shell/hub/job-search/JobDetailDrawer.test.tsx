@@ -1008,11 +1008,14 @@ describe('JobDetailDrawer kit builder picker', () => {
     const composer = await screen.findByRole('dialog', { name: 'Draft a message' });
     expect(
       within(composer)
-        .getByRole('button', { name: /Suggested/ })
+        .getByRole('button', { name: /^Fits this stage/ })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    const draft = within(composer).getByLabelText('Draft') as HTMLTextAreaElement;
-    expect(draft.value).toContain('Backend Engineer');
+    fireEvent.click(
+      within(composer).getByRole('button', { name: /^Asking a friend for a referral/ }),
+    );
+    await waitFor(() => expect(composer.textContent).toContain('Backend Engineer'));
+    expect(within(composer).getByRole('button', { name: /^Copy/ })).toBeTruthy();
 
     // Escape closes only the composer; the role dialog stays open beneath it.
     fireEvent.keyDown(composer, { key: 'Escape' });

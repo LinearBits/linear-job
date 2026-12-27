@@ -8,7 +8,16 @@ import {
   type AcceptOfferResponse,
 } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
-import { applicationCompany, applicationTitle } from './applicationText';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
+import { ACCEPT_NOTE_TEMPLATES } from './applicationNoteTemplates';
+import {
+  applicationCompany,
+  applicationTemplateContext,
+  applicationTitle,
+} from './applicationText';
+
+/** The server cuts notes past this length without saying so. */
+const NOTES_MAX_LENGTH = 20_000;
 
 export function AcceptOfferDialog({
   app,
@@ -103,11 +112,23 @@ export function AcceptOfferDialog({
               rows={3}
               value={notes}
               disabled={busy}
-              placeholder="e.g. Base, equity, sign-on bonus, start date, team…"
+              maxLength={NOTES_MAX_LENGTH}
+              placeholder="Pay: $124,000 a year. Start: March 2. Pay review promised after six months."
               onChange={(e) => setNotes(e.target.value)}
               className="w-full rounded-theme border border-edge bg-panel p-2.5 text-sm font-normal text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
             />
           </label>
+          <TextTemplateTools
+            surface="offer-accept-notes"
+            templates={ACCEPT_NOTE_TEMPLATES}
+            context={applicationTemplateContext(app)}
+            noun="notes"
+            value={notes}
+            onChange={setNotes}
+            maxLength={NOTES_MAX_LENGTH}
+            disabled={busy}
+            label="Note templates"
+          />
 
           {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
         </div>

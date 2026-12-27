@@ -22,7 +22,12 @@ import {
 } from '@jobs/shell/jobs/data/featuresApi';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { formatMoney } from '@jobs/lib/format';
+import { SuggestionChips } from '@jobs/shell/hub/templates/Suggestions';
 import { PipelineDialog } from '../PipelineDialog';
+
+/** How far above the base to aim, in percent. The plan ignores a target past 35%. */
+const TARGET_STEPS = [10, 15, 20, 25] as const;
+const targetLabel = (step: number) => `Base + ${step}%`;
 
 export function NegotiationPlanContent({
   companyName,
@@ -82,6 +87,8 @@ export function NegotiationPlanContent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [baseSalary, companyName]);
 
+  const targetFor = (step: number) => Math.round((baseSalary * (100 + step)) / 100 / 500) * 500;
+
   const copyScript = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -101,7 +108,7 @@ export function NegotiationPlanContent({
             min={0}
             value={competingOffer}
             onChange={(e) => setCompetingOffer(e.target.value)}
-            placeholder="e.g. 220000"
+            placeholder="220000"
             className="h-8 w-40 rounded-theme border border-edge bg-panel px-2.5 text-ink"
           />
         </label>
@@ -112,7 +119,7 @@ export function NegotiationPlanContent({
             min={0}
             value={targetTotal}
             onChange={(e) => setTargetTotal(e.target.value)}
-            placeholder="e.g. 235000"
+            placeholder="235000"
             className="h-8 w-40 rounded-theme border border-edge bg-panel px-2.5 text-ink"
           />
         </label>
@@ -125,6 +132,23 @@ export function NegotiationPlanContent({
           <TrendingUpIcon className="h-3 w-3" aria-hidden />
           {loading ? 'Recalculating…' : 'Update counter anchors'}
         </Button>
+        <SuggestionChips
+          className="w-full"
+          label="Target above this base"
+          disabled={loading || baseSalary <= 0}
+          options={TARGET_STEPS.map(targetLabel)}
+          value={
+            TARGET_STEPS.filter((step) => String(targetFor(step)) === targetTotal).map(
+              targetLabel,
+            )[0] ?? ''
+          }
+          onPick={(picked) => {
+            const step = TARGET_STEPS.find((item) => targetLabel(item) === picked);
+            if (!step) return;
+            setTargetTotal(String(targetFor(step)));
+            void generate(Number(competingOffer) || 0, targetFor(step));
+          }}
+        />
       </div>
 
       {plan ? (
@@ -213,7 +237,33 @@ function fieldLabel(field: (typeof OFFER_FIELDS)[number], offer: JobOfferRecord 
   return `${offer?.equityVestYears || 4}y equity (${currency})`;
 }
 
-const BLANK_OFFER_FORM: OfferForm = { base: '', bonusPct: '10', signOn: '', equity: '' };
+const BLANK_OFFER_FORM: OfferForm = { base: '', bonusPct: '', signOn: '', equity: '' };
+
+/** Example amounts. Every number stays blank until the offer says it. */
+const OFFER_EXAMPLES: OfferForm = {
+  base: '145000',
+  bonusPct: '10',
+  signOn: '15000',
+  equity: '80000',
+};
+
+/** The usual shapes of an offer. Each one marks what the offer leaves out, never an amount. */
+const OFFER_SHAPES: readonly { label: string; without: readonly (keyof OfferForm)[] }[] = [
+  { label: 'Salary only', without: ['bonusPct', 'signOn', 'equity'] },
+  { label: 'Salary and bonus', without: ['signOn', 'equity'] },
+  { label: 'Salary and equity', without: ['bonusPct', 'signOn'] },
+  { label: 'Everything', without: [] },
+];
+
+/** Zero for the blank parts an offer leaves out. An amount someone typed stays. */
+function withShape(form: OfferForm, without: readonly (keyof OfferForm)[]): OfferForm {
+  const next = { ...form };
+  for (const key of ['bonusPct', 'signOn', 'equity'] as const) {
+    if (!without.includes(key)) next[key] = next[key] === '0' ? '' : next[key];
+    else if (!next[key].trim()) next[key] = '0';
+  }
+  return next;
+}
 
 function offerForm(offer: JobOfferRecord): OfferForm {
   const text = (value: number) => (value > 0 ? String(value) : '');
@@ -392,11 +442,23 @@ export function ApplicationOfferCard({
                   min={0}
                   step={key === 'bonusPct' ? 'any' : 1}
                   value={form[key]}
+                  placeholder={OFFER_EXAMPLES[key]}
                   onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-                  className="h-8 min-w-0 rounded-theme border border-edge bg-panel px-2 tabular-nums text-ink"
+                  className="h-8 min-w-0 rounded-theme border border-edge bg-panel px-2 tabular-nums text-ink placeholder:text-ink3"
                 />
               </label>
             ))}
+          </div>
+          <div className="grid gap-1">
+            <span className="text-ink3">What the offer includes</span>
+            <SuggestionChips
+              label="What the offer includes"
+              options={OFFER_SHAPES.map((shape) => shape.label)}
+              onPick={(label) => {
+                const shape = OFFER_SHAPES.find((item) => item.label === label);
+                if (shape) setForm(withShape(form, shape.without));
+              }}
+            />
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" size="xs" variant="quiet" onClick={() => setEditing(false)}>

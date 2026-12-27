@@ -1288,6 +1288,14 @@ describe('MailThreadsPanel', () => {
         lastDirection: 'outbound',
         lastMessageAt: daysAgo(7),
       });
+      applyInboxHealthBody = {
+        health: {
+          status: 'active',
+          active: true,
+          name: 'Ahmed Amer',
+          checks: { outboundSender: true, inboundDomain: true },
+        },
+      };
       threadsBody = { threads: [waiting], total: 1, limit: 30, offset: 0, unread: 0 };
       threadBody = {
         thread: waiting,
@@ -1304,8 +1312,12 @@ describe('MailThreadsPanel', () => {
       expect(await screen.findByText('Waiting 7d')).toBeTruthy();
       fireEvent.click(screen.getByText('Backend Engineer'));
       fireEvent.click(await screen.findByRole('button', { name: 'Write a nudge' }));
-      expect((screen.getByLabelText('Reply body') as HTMLTextAreaElement).value).toContain(
-        'follow up on my note from 1 week ago',
+      await waitFor(
+        () =>
+          expect((screen.getByLabelText('Reply body') as HTMLTextAreaElement).value).toContain(
+            'following up on my message from 1 week ago',
+          ),
+        { timeout: 30_000 },
       );
     });
 

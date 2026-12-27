@@ -4,6 +4,9 @@ import {
   PRIORITY_LABELS,
 } from '@jobs/shell/jobs/data/jobLabels';
 import type { ApplicationPriority } from '@jobs/shell/jobs/data/jobsApi';
+import { resolveDynamicText } from '@linearbits/shared/templates';
+import { SuggestionChips } from '@jobs/shell/hub/templates/Suggestions';
+import { NEXT_ACTIONS } from './applicationNoteTemplates';
 import type { ManualApplicationInput } from './manualApplicationsApi';
 import { followUpInstant } from '../followUpDay';
 
@@ -81,6 +84,49 @@ export const MANUAL_LEAD_PRESETS: ReadonlyArray<{
       workMode: 'remote',
       leadSource: 'recruiter_inbound',
       compUnit: 'year',
+    },
+  },
+  {
+    id: 'referral',
+    label: 'Referral',
+    patch: {
+      employmentType: 'full_time',
+      contractType: '',
+      leadSource: 'referral',
+      priority: 'high',
+      compUnit: 'year',
+    },
+  },
+  {
+    id: 'freelance',
+    label: 'Freelance project',
+    patch: {
+      employmentType: 'contract',
+      contractType: 'freelance',
+      workMode: 'remote',
+      leadSource: 'cold_outreach',
+      compUnit: 'day',
+    },
+  },
+  {
+    id: 'internship',
+    label: 'Internship',
+    patch: {
+      employmentType: 'internship',
+      contractType: '',
+      workMode: 'on_site',
+      leadSource: 'company_site',
+      compUnit: 'month',
+    },
+  },
+  {
+    id: 'part_time',
+    label: 'Part-time',
+    patch: {
+      employmentType: 'part_time',
+      contractType: '',
+      leadSource: 'job_board',
+      compUnit: 'hour',
     },
   },
 ];
@@ -187,6 +233,14 @@ const COMP_UNIT_OPTIONS = [
   ['day', '/day'],
 ] as const;
 
+/** Example pay for each unit, so the size of the number is clear. */
+const PAY_EXAMPLES: Record<string, readonly [string, string]> = {
+  hour: ['85', '110'],
+  day: ['600', '750'],
+  month: ['4500', '6000'],
+  year: ['110000', '130000'],
+};
+
 /** Role, company and lead details for an application that has no posting link. */
 export function ManualLeadFields({
   title,
@@ -223,14 +277,14 @@ export function ManualLeadFields({
           required
           value={title}
           onChange={onTitle}
-          placeholder="e.g. Senior Go Contractor"
+          placeholder="Senior Go Contractor"
         />
         <LabeledInput
           label="Company or agency"
           required
           value={company}
           onChange={onCompany}
-          placeholder="e.g. Stripe / Apex Staffing"
+          placeholder="Apex Staffing"
         />
       </div>
       <details className="rounded-lg border border-edge bg-panel2/40">
@@ -303,7 +357,7 @@ export function ManualLeadFields({
               min={0}
               value={draft.compMin}
               onChange={set('compMin')}
-              placeholder="85"
+              placeholder={PAY_EXAMPLES[draft.compUnit]?.[0]}
             />
             <LabeledInput
               label="Max pay"
@@ -311,7 +365,7 @@ export function ManualLeadFields({
               min={0}
               value={draft.compMax}
               onChange={set('compMax')}
-              placeholder="110"
+              placeholder={PAY_EXAMPLES[draft.compUnit]?.[1]}
             />
             <LabeledSelect
               label="Unit"
@@ -325,20 +379,35 @@ export function ManualLeadFields({
               label="Location (optional)"
               value={location}
               onChange={onLocation}
-              placeholder="e.g. Austin, or Remote"
+              placeholder="Austin, or Remote"
             />
             <LabeledInput
               label="Posting URL (optional)"
               value={link}
               onChange={onLink}
-              placeholder="https://…"
+              placeholder="https://jobs.example.com/4821"
             />
           </div>
           <LabeledInput
             label="Next action (optional)"
             value={draft.nextAction}
             onChange={set('nextAction')}
-            placeholder="e.g. Send updated Go résumé"
+            placeholder="Send Mona the Go version of my résumé"
+          />
+          <SuggestionChips
+            label="Common next actions"
+            options={NEXT_ACTIONS.map((action) => action.label)}
+            value={draft.nextAction}
+            onPick={(label) => {
+              const action = NEXT_ACTIONS.find((item) => item.label === label);
+              onDraft({
+                ...draft,
+                nextAction: label,
+                ...(action && !draft.nextFollowUp
+                  ? { nextFollowUp: resolveDynamicText(action.due) }
+                  : {}),
+              });
+            }}
           />
         </div>
       </details>
@@ -348,7 +417,7 @@ export function ManualLeadFields({
           rows={2}
           value={draft.notes}
           onChange={(e) => set('notes')(e.target.value)}
-          placeholder="Recruiter name, rate notes, interview timeline…"
+          placeholder="Mona Adel from Apex called. Six months, Go, starts in March."
           className={TEXTAREA}
         />
       </label>

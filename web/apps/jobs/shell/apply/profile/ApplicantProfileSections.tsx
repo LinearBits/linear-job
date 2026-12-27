@@ -85,18 +85,30 @@ export function ApplicantProfileSections({
             })}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <ProfileTextField bindings={bindings} field="fullName" label="Full name" />
+          <ProfileTextField
+            bindings={bindings}
+            field="fullName"
+            label="Full name"
+            placeholder="Priya Shah"
+          />
           <ProfileTextField
             bindings={bindings}
             field="email"
             label="Personal email (kept private)"
+            placeholder="priya@example.com"
             type="email"
           />
-          <ProfileTextField bindings={bindings} field="phone" label="Phone" />
+          <ProfileTextField
+            bindings={bindings}
+            field="phone"
+            label="Phone"
+            placeholder="+1 555 010 0199"
+          />
           <ProfileTextField
             bindings={bindings}
             field="location"
             label="Location (city, state/country)"
+            placeholder="Austin, Texas, United States"
           />
         </div>
         <details className="group/address rounded-lg border border-[var(--jobs-hairline)]">
@@ -119,6 +131,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="address"
               label="Street address"
+              placeholder="12 Garden Street"
               autoComplete="address-line1"
               className="sm:col-span-4"
             />
@@ -126,6 +139,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="addressLine2"
               label="Apartment, suite, unit"
+              placeholder="Apt 4B"
               autoComplete="address-line2"
               className="sm:col-span-2"
             />
@@ -133,6 +147,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="city"
               label="City"
+              placeholder="Austin"
               autoComplete="address-level2"
               className="sm:col-span-2"
             />
@@ -140,6 +155,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="region"
               label="State or province"
+              placeholder="Texas"
               autoComplete="address-level1"
               className="sm:col-span-2"
             />
@@ -147,6 +163,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="postalCode"
               label="ZIP or postal code"
+              placeholder="78701"
               autoComplete="postal-code"
               className="sm:col-span-2"
             />
@@ -154,6 +171,7 @@ export function ApplicantProfileSections({
               bindings={bindings}
               field="country"
               label="Country"
+              placeholder="United States"
               autoComplete="country-name"
               className="sm:col-span-3"
             />
@@ -183,9 +201,24 @@ export function ApplicantProfileSections({
         defaultOpen={neededIn(SECTION_KEYS.links) > 0}
       >
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <ProfileTextField bindings={bindings} field="linkedinUrl" label="LinkedIn URL" />
-          <ProfileTextField bindings={bindings} field="githubUrl" label="GitHub URL" />
-          <ProfileTextField bindings={bindings} field="portfolioUrl" label="Portfolio URL" />
+          <ProfileTextField
+            bindings={bindings}
+            field="linkedinUrl"
+            label="LinkedIn URL"
+            placeholder="https://linkedin.com/in/priya"
+          />
+          <ProfileTextField
+            bindings={bindings}
+            field="githubUrl"
+            label="GitHub URL"
+            placeholder="https://github.com/priya"
+          />
+          <ProfileTextField
+            bindings={bindings}
+            field="portfolioUrl"
+            label="Portfolio URL"
+            placeholder="https://example.com/priya"
+          />
         </div>
       </ProfileSection>
 
@@ -228,13 +261,13 @@ export function ApplicantProfileSections({
             field="securityClearance"
             label="Security clearance"
             suggestions={SUGGESTIONS.securityClearance}
-            placeholder="e.g. None, Secret"
+            placeholder="None"
           />
           <Field label="Countries you can work in without sponsorship" className="sm:col-span-2">
             <input
               id={fieldId('authorizedCountries')}
               className={INPUT_CLASS}
-              placeholder="e.g. United States, Canada"
+              placeholder="United States, Canada"
               defaultValue={countriesText}
               key={countriesText}
               onBlur={(e) =>
@@ -314,7 +347,7 @@ export function ApplicantProfileSections({
             bindings={bindings}
             field="salaryExpectation"
             label="Salary expectation"
-            placeholder="e.g. $120k–$140k"
+            placeholder="$120,000 to $140,000 a year"
           />
           <Field label="Currency for pay answers">
             <select
@@ -375,7 +408,7 @@ export function ApplicantProfileSections({
             field="gpa"
             label="GPA"
             step={0.01}
-            placeholder="e.g. 3.7"
+            placeholder="3.7"
           />
           <Field label="Out of">
             <select

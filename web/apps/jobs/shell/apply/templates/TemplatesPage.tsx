@@ -1,59 +1,38 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useApplyKitSources } from '../useApplyKitSources';
-import { TEMPLATE_FAMILIES, type TemplateFamily } from './jobTemplates';
-import { TemplateWorkbench, type FamilyFilter, type TemplateSource } from './TemplateWorkbench';
-import { useTemplateProfileName } from './useTemplateProfileName';
-
-const FAMILY_IDS = new Set<string>(TEMPLATE_FAMILIES.map((family) => family.id));
-
-function parseFamily(value: string | null): TemplateFamily | 'all' | undefined {
-  if (value === 'all') return 'all';
-  return value && FAMILY_IDS.has(value) ? (value as TemplateFamily) : undefined;
-}
+import { parseFilter } from './libraryFilters';
+import { TemplateWorkbench, type TemplateSource, type WorkbenchView } from './TemplateWorkbench';
 
 /**
  * Apply kit › Templates: every reusable email, message, letter, answer, and
- * snippet in Jobs. `?family=` opens a family; `?t=` opens one template. The
- * open family and template are written back to the address (replacing the
- * entry), so a reload or a shared link reopens the same draft source.
+ * snippet in Jobs. `?family=` opens a filter and `?t=` opens one template, so a
+ * reload or a shared link comes back to the same place.
  */
 export function TemplatesPage() {
   const signedIn = useSignedIn();
   const { jobs } = useApplyKitSources();
-  const myName = useTemplateProfileName();
   const [params, setParams] = useSearchParams();
-  const familyParam = parseFamily(params.get('family'));
-  const templateParam = params.get('t');
-  // `?t=` alone searches every family; with `?family=` it opens inside that family.
-  const initialFamily = templateParam && !familyParam ? 'all' : familyParam;
+  const templateId = params.get('t') || null;
+  const filter = parseFilter(params.get('family')) ?? 'all';
+  const view = useMemo<WorkbenchView>(() => ({ filter, templateId }), [filter, templateId]);
 
-  // A link or Back that changes the address remounts the workbench on it; the
-  // address this page writes itself must not, or typing context would reset.
-  const written = useRef<string | null>(null);
-  const mountKey = useRef('');
-  const addressKey = `${familyParam ?? ''}:${templateParam ?? ''}`;
-  if (addressKey !== written.current) mountKey.current = addressKey;
-
-  const keepInAddress = useCallback(
-    (family: FamilyFilter, templateId: string | null) => {
-      if (family === 'suggested') return;
-      const next = `${family}:${templateId ?? ''}`;
-      if (next === `${params.get('family') ?? ''}:${params.get('t') ?? ''}`) return;
-      written.current = next;
+  const changeView = useCallback(
+    (next: WorkbenchView) => {
       setParams(
         (prev) => {
           const out = new URLSearchParams(prev);
-          out.set('family', family);
-          if (templateId) out.set('t', templateId);
+          out.set('family', next.filter);
+          if (next.templateId) out.set('t', next.templateId);
           else out.delete('t');
           return out;
         },
-        { replace: true },
+        // Opening a template is a step Back can undo; changing the filter is not.
+        { replace: !next.templateId || templateId !== null },
       );
     },
-    [params, setParams],
+    [setParams, templateId],
   );
 
   const sources = useMemo<TemplateSource[]>(() => {
@@ -68,14 +47,6 @@ export function TemplatesPage() {
   }, [jobs]);
 
   return (
-    <TemplateWorkbench
-      key={mountKey.current}
-      context={{ myName }}
-      sources={sources}
-      canSave={signedIn}
-      onSelectionChange={keepInAddress}
-      {...(initialFamily ? { initialFamily } : {})}
-      {...(templateParam ? { initialTemplateId: templateParam } : {})}
-    />
+    <TemplateWorkbench view={view} onViewChange={changeView} sources={sources} canSave={signedIn} />
   );
 }

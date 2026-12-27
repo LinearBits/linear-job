@@ -5,8 +5,11 @@ import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { countryNamed } from '@jobs/shell/jobs/data/jobGeo';
 import { WORK_MODE_LABELS, formatJobLocation } from '@jobs/shell/jobs/data/jobLocation';
 
+const UNTITLED_ROLE = 'Untitled role';
+const UNKNOWN_COMPANY = 'Unknown company';
+
 export function applicationTitle(app: Application): string {
-  return app.job?.title?.trim() || app.jobTitle?.trim() || 'Untitled role';
+  return app.job?.title?.trim() || app.jobTitle?.trim() || UNTITLED_ROLE;
 }
 
 const HOSTNAME = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/;
@@ -16,7 +19,17 @@ export function applicationCompany(app: Application): string {
   const saved = app.jobCompany?.trim() ?? '';
   // Older captures stored the job board's host ("indeed.com") as the employer.
   if (saved && HOSTNAME.test(listed)) return saved;
-  return listed || saved || 'Unknown company';
+  return listed || saved || UNKNOWN_COMPANY;
+}
+
+/** What a template can fill by itself. A name nobody knows stays a blank to fill. */
+export function applicationTemplateContext(app: Application): Record<string, string> {
+  const company = applicationCompany(app);
+  const role = applicationTitle(app);
+  return {
+    ...(company === UNKNOWN_COMPANY ? {} : { company }),
+    ...(role === UNTITLED_ROLE ? {} : { role }),
+  };
 }
 
 /** The catalog posting can no longer be applied to: closed, or its source can't confirm it. */

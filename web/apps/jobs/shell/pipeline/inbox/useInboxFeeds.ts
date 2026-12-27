@@ -33,6 +33,7 @@ import {
   type InboxListItem,
   type InboxSource,
 } from './mailThreadsHelpers';
+import { MAIL_SIGNATURE_QUERY_KEY } from './mailSignature';
 
 interface UseInboxFeedsParams {
   signedIn: boolean;
@@ -167,7 +168,7 @@ export function useInboxFeeds({
 
   const signatureQuery = useQuery(
     {
-      queryKey: ['jobs', 'mail-signature'],
+      queryKey: MAIL_SIGNATURE_QUERY_KEY,
       queryFn: ({ signal }) => getMailSignature(signal),
       enabled: signedIn,
       ...LIVE_READ,

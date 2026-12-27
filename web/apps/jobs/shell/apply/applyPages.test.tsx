@@ -38,7 +38,10 @@ vi.mock('./useApplyKitSources', () => ({
     retry: () => {},
   }),
 }));
-vi.mock('./templates/useTemplateProfileName', () => ({ useTemplateProfileName: () => '' }));
+vi.mock('./templates/useTemplateProfile', async () => {
+  const { EMPTY_PROFILE } = await import('./templates/writingContext');
+  return { useTemplateProfile: () => EMPTY_PROFILE };
+});
 const mockDeleteCoverLetter = vi.hoisted(() => vi.fn());
 const mockCreateCoverLetter = vi.hoisted(() => vi.fn());
 const mockGenerateCoverLetter = vi.hoisted(() => vi.fn());
@@ -177,29 +180,33 @@ describe('WritingKitHubPage', () => {
     }
   });
 
-  it('keeps the open template family and template in the address without resetting the draft', () => {
+  it('keeps the filter and the open template in the address, and what was typed across templates', () => {
     renderAt(
-      '/jobs/apply/templates?family=answer',
+      '/jobs/apply/templates?family=follow_up',
       <>
         <WritingKitHubPage />
         <SearchProbe />
       </>,
     );
     const search = () => new URLSearchParams(screen.getByTestId('search').textContent ?? '');
-    expect(search().get('family')).toBe('answer');
-    const first = search().get('t');
-    expect(first).toBeTruthy();
-    const role = screen.getByRole('textbox', { name: 'Role' }) as HTMLInputElement;
-    fireEvent.change(role, { target: { value: 'Staff SRE' } });
-    const list = screen.getByRole('list', { name: 'Templates' });
-    const second = within(list).getAllByRole('button')[1]!;
-    fireEvent.click(second);
-    expect(search().get('t')).not.toBe(first);
-    expect(search().get('family')).toBe('answer');
-    // Writing its own address does not remount the workbench: typed context stays.
-    expect((screen.getByRole('textbox', { name: 'Role' }) as HTMLInputElement).value).toBe(
-      'Staff SRE',
-    );
+    const jobTitle = () => screen.getByRole('textbox', { name: 'Job title' }) as HTMLInputElement;
+    expect(search().get('t')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Checking in after applying/ }));
+    expect(search().get('t')).toBe('follow-up/one-week');
+    expect(search().get('family')).toBe('follow_up');
+    fireEvent.change(jobTitle(), { target: { value: 'Staff SRE' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to all templates' }));
+    expect(search().get('t')).toBeNull();
+    expect(search().get('family')).toBe('follow_up');
+    // Writing its own address does not remount the workbench: typed values stay.
+    fireEvent.click(screen.getByRole('button', { name: /^Withdrawing an application/ }));
+    expect(jobTitle().value).toBe('Staff SRE');
+  });
+
+  it('opens a shared link to one template straight away', () => {
+    renderAt('/jobs/apply/templates?family=offer&t=offer%2Fnegotiate-base', <WritingKitHubPage />);
+    expect(screen.getByRole('heading', { name: 'Asking for more base pay' })).toBeTruthy();
   });
 
   it('lifts the templates view’s family picker and search into its command row', () => {

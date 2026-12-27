@@ -128,11 +128,11 @@ export function AIApplyQueueRow({
       </button>
 
       <div className="relative z-[1] flex shrink-0 items-center gap-1">
-        {run.status === 'needs_user' && reviewRequired ? (
+        {run.status === 'needs_user' && (reviewRequired || awaitingAnswerApproval(run)) ? (
           <button
             tabIndex={0}
             type="button"
-            aria-label={`Review outcome for ${title}`}
+            aria-label={`Review ${reviewRequired ? 'outcome' : 'answers'} for ${title}`}
             onClick={() => onSelectRun(run)}
             className="rounded bg-warnbg px-1.5 py-0.5 text-[11px] font-semibold text-warn hover:brightness-95"
           >

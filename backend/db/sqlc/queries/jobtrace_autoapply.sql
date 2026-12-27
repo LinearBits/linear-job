@@ -337,6 +337,8 @@ values (sqlc.arg(profile_id)::uuid, sqlc.arg(kind), sqlc.arg(title), sqlc.arg(bo
 returning id, profile_id, kind, title, body, coalesce(job_id::text, '')::text as job_id, coalesce(application_id::text, '')::text as application_id, read_at, created_at;
 
 -- name: ListJobtraceNotifications :many
+-- Before transactional deletion, the application FK nulled the link on old run alerts.
+-- Only run notifications carry this prefix. Account-level AI Apply alerts remain visible.
 -- Older handoffs and expiry alerts omitted the run ID. Infer it only when the
 -- application has one run and the notification's timestamp fits that run.
 with linked as (
@@ -354,6 +356,7 @@ with linked as (
           where other.profile_id = r.profile_id and other.application_id = r.application_id and other.id <> r.id
         )))
   where n.profile_id = sqlc.arg(profile_id)::uuid
+    and not (n.kind = 'ai_apply' and n.application_id is null and n.body like 'ai-apply-run:%')
 ), alerts as (
   select n.id, n.profile_id, n.kind, n.job_id, n.application_id, n.read_at, n.created_at,
     (case
@@ -396,7 +399,8 @@ select count(*)::int as unread,
     and (body like 'mail-thread:%' or position(chr(10) || 'mail-thread:' in body) > 0)
   ))::int as unread_updates
 from jobs.jobtrace_notifications
-where profile_id = $1::uuid and read_at is null;
+where profile_id = $1::uuid and read_at is null
+  and not (kind = 'ai_apply' and application_id is null and body like 'ai-apply-run:%');
 
 -- name: MarkJobtraceNotificationRead :execrows
 update jobs.jobtrace_notifications

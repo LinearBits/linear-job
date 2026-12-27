@@ -1558,6 +1558,8 @@ completions show the corrected message with their original read state. Older han
 alerts without a run reference link to the application's only run when the dates match.
 Expired handoffs show **AI Apply stopped waiting**. A successful retry
 clears the previous alert for that run. The next issue gets its own notification.
+Removing an application clears its AI Apply notifications in the same transaction.
+The inbox, bell, unread count and live stream skip older run alerts whose application was removed.
 
 The CSV export streams every message that is not deleted and keeps the stored body. It exports the
 original HTML when no plain-text body is available.

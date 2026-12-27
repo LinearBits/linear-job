@@ -283,6 +283,59 @@ func TestLegacyManualCompletionShowsAppliedInInbox(t *testing.T) {
 	}
 }
 
+func TestDeleteApplicationClearsOnlyItsRunNotifications(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	deleted, retained := f.application("{}"), f.application("{}")
+	failed := f.run(deleted, aiRunFailed)
+	applied := f.run(retained, aiRunSubmitted)
+	alert := func(title, runID string, appID *string) Notification {
+		t.Helper()
+		body := "Check AI Apply."
+		if runID != "" {
+			body = "ai-apply-run:" + runID + "\n" + body
+		}
+		n, err := f.repo.CreateNotification(f.ctx, f.owner, "ai_apply", title, body, nil, appID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	keep := alert("Applied: Engineer", applied, &retained)
+	old := alert("AI Apply could not apply: Engineer", failed, &deleted)
+	alert("AI Apply could not apply: Engineer", failed, &deleted)
+	for _, n := range []Notification{keep, old} {
+		if ok, err := f.repo.MarkNotificationRead(f.ctx, n.ID, f.owner); !ok || err != nil {
+			t.Fatalf("mark read: %v, %v", ok, err)
+		}
+	}
+	setup := alert("AI Apply is waiting", "", nil)
+	if ok, err := f.repo.DeleteApplication(f.ctx, deleted, f.owner); !ok || err != nil {
+		t.Fatalf("delete: %v, %v", ok, err)
+	}
+	var remaining int
+	if err := f.pool.QueryRow(f.ctx, `select count(*) from jobs.jobtrace_notifications
+		where profile_id=$1 and split_part(body, chr(10), 1)=$2`, f.owner, "ai-apply-run:"+failed).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("failed alerts after deletion: %d, %v", remaining, err)
+	}
+	// Reproduce the pre-fix foreign key behavior for read and unread alerts.
+	orphan := alert("AI Apply could not apply: Engineer", failed, nil)
+	if ok, err := f.repo.MarkNotificationRead(f.ctx, orphan.ID, f.owner); !ok || err != nil {
+		t.Fatalf("mark orphan read: %v, %v", ok, err)
+	}
+	alert("AI Apply could not apply: Engineer", failed, nil)
+	for _, updatesOnly := range []bool{false, true} {
+		page, err := f.repo.ListNotifications(f.ctx, f.owner, NotificationFilter{UpdatesOnly: updatesOnly, Limit: 2})
+		if err != nil || page.HasMore || page.Unread != 1 || page.UnreadUpdates != 1 || len(page.Notifications) != 2 {
+			t.Fatalf("inbox: %+v, %v", page, err)
+		}
+		got := page.Notifications[1]
+		if page.Notifications[0].ID != setup.ID || got.ID != keep.ID || got.ReadAt == nil ||
+			!strings.HasPrefix(got.Body, "ai-apply-run:"+applied+"\n") {
+			t.Fatalf("retained alerts: %+v", page.Notifications)
+		}
+	}
+}
+
 func TestLegacyHandoffLinksOnlyAnUnambiguousRun(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	appID := f.application("{}")

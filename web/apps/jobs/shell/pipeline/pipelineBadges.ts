@@ -15,7 +15,10 @@ import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { isActiveStatus } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
-import { subscribeApplicationEvents } from './applications/applicationEvents';
+import {
+  affectsApplicationAlerts,
+  subscribeApplicationEvents,
+} from './applications/applicationEvents';
 
 /**
  * The two Pipeline badges — active applications on the nav item, unread inbox
@@ -279,7 +282,7 @@ function watchInbox(
     });
     // A retry or recovered queue can remove an alert without a new notification ID.
     const stopApplications = subscribeApplicationEvents((event) => {
-      if (event.kind === 'resync' || event.change.source === 'ai-apply') {
+      if (affectsApplicationAlerts(event)) {
         scheduleInboxRefresh(store, {});
       }
     }, runtime);

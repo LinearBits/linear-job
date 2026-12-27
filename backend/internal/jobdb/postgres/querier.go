@@ -154,6 +154,8 @@ type Querier interface {
 	ListJobtraceEvents(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceEventsRow, error)
 	ListJobtraceInterviewEvents(ctx context.Context, arg ListJobtraceInterviewEventsParams) ([]ListJobtraceInterviewEventsRow, error)
 	ListJobtraceJobsByIDs(ctx context.Context, arg ListJobtraceJobsByIDsParams) ([]ListJobtraceJobsByIDsRow, error)
+	// Before transactional deletion, the application FK nulled the link on old run alerts.
+	// Only run notifications carry this prefix. Account-level AI Apply alerts remain visible.
 	// Older handoffs and expiry alerts omitted the run ID. Infer it only when the
 	// application has one run and the notification's timestamp fits that run.
 	ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error)

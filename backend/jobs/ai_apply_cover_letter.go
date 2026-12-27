@@ -147,6 +147,9 @@ func draftLetterHold() AIApplyHold {
 // emailApplyOptions are the AI Apply rules of an application email; the zero
 // value sends the kit as it is, as the member's own "Apply by email" does.
 type emailApplyOptions struct {
+	// Automatic marks a send by AI Apply, which needs only what the email
+	// carries instead of the whole kit checklist.
+	Automatic bool
 	// Run supplies the cover letter text the member approved.
 	Run *AIApplyRun
 	// HoldDraftLetter refuses a letter AI wrote that the member has not

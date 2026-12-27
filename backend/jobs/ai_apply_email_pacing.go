@@ -184,7 +184,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 	}
 	employer := strings.TrimPrefix(d.ApplyURL, "mailto:")
 	sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, d.ApplicationID, emailApplyOptions{
-		Run: run, HoldDraftLetter: settings.ReviewBeforeSubmit,
+		Automatic: true, Run: run, HoldDraftLetter: settings.ReviewBeforeSubmit,
 	})
 	if !emailSendMayHaveLeft(sendErr) {
 		release()
@@ -218,8 +218,11 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		// or provider text: it is logged, and only our own messages are shown.
 		reason := "email application could not be sent"
 		var unavailable *applicationUnavailableError
+		var setup *emailApplySetupError
 		switch {
 		case sendErr == nil:
+		case errors.As(sendErr, &setup):
+			reason = setup.Error()
 		case errors.As(sendErr, &unavailable):
 			reason = clampLen(unavailable.Error(), 200)
 		case sendErr.Error() == noApplicationCreditsMessage:

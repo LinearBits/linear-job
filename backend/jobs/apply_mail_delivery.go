@@ -68,6 +68,12 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteErr(w, http.StatusConflict, unavailable.Error())
 			return
 		}
+		var setup *emailApplySetupError
+		if errors.As(err, &setup) {
+			slog.Info("jobs: email apply refused", "application", id, "error", err)
+			httputil.WriteErr(w, http.StatusBadRequest, setup.Error())
+			return
+		}
 		if errors.Is(err, errAIApplyRunOpen) {
 			httputil.WriteErr(w, http.StatusConflict, err.Error())
 			return
@@ -207,8 +213,12 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 		}
 	}
 	readiness := h.applicationKitReadiness(ctx, profileID, app)
-	if !readiness.Complete() {
-		return nil, 0, fmt.Errorf("application kit is incomplete: %s", strings.Join(readiness.MissingLabels(), ", "))
+	if opts.Automatic {
+		if strings.TrimSpace(vault.FullName) == "" {
+			return nil, 0, &emailApplySetupError{"add your full name to your Autofill profile before AI Apply emails an application"}
+		}
+	} else if !readiness.Complete() {
+		return nil, 0, &emailApplySetupError{"application kit is incomplete: " + strings.Join(readiness.MissingLabels(), ", ")}
 	}
 
 	// Resolve the résumé before claiming, charging, or sending. A ready résumé
@@ -216,7 +226,7 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 	// email application.
 	attachment := h.resolveResumeAttachment(ctx, profileID, app)
 	if attachment == nil {
-		return nil, 0, fmt.Errorf("application kit is incomplete: résumé attachment")
+		return nil, 0, &emailApplySetupError{"add a résumé that can be attached before applying by email"}
 	}
 
 	coverLetter := ""
@@ -226,7 +236,7 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 			return nil, 0, fmt.Errorf("linked cover letter unavailable: %w", lerr)
 		}
 		if letter == nil || strings.TrimSpace(letter.Body) == "" {
-			return nil, 0, fmt.Errorf("linked cover letter is missing or empty; update the application kit")
+			return nil, 0, &emailApplySetupError{"linked cover letter is missing or empty; update the application kit"}
 		}
 		text, draft := letterForRun(letter, opts.Run)
 		if draft && opts.HoldDraftLetter && !hasUnresolvedTemplateFields(text) {
@@ -397,9 +407,15 @@ func (h *Handler) autoBuildMinimalKit(ctx context.Context, profileID, applicatio
 	return nil
 }
 
+// emailApplySetupError names something the candidate must fix before an
+// application can be emailed. Its message is ours and safe to show.
+type emailApplySetupError struct{ message string }
+
+func (e *emailApplySetupError) Error() string { return e.message }
+
 func buildApplyEmailContent(vault *ApplicantProfile, app *Application, coverLetter string) (subject, text, htmlBody string, err error) {
 	if hasUnresolvedTemplateFields(coverLetter) {
-		return "", "", "", fmt.Errorf("linked cover letter has unfinished template fields; edit it before applying")
+		return "", "", "", &emailApplySetupError{"linked cover letter has unfinished template fields; edit it before applying"}
 	}
 	name := "Applicant"
 	if vault != nil && strings.TrimSpace(vault.FullName) != "" {

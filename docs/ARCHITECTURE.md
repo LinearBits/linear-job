@@ -1072,7 +1072,10 @@ pauses AI Apply, cancels queued runs and can withdraw the remaining open roles.
 apply; their submitted run records the credit already charged by the durable email operation before
 the Queue response is returned. Email applications attach the résumé and include contact details and
 a linked cover letter; saved screening answers stay out of outgoing email and serve specific
-employer form questions instead. An unfinished linked letter blocks sending. The selected résumé
+employer form questions instead. An unfinished linked letter blocks sending. AI Apply emails an
+application once the candidate has a full name and an attachable résumé, the only pieces the email
+cannot go without; the member's own **Apply by email** button also asks for the whole kit checklist.
+Either way the refusal names what is missing. The selected résumé
 retains its own contact details, while employer form fields and the email sender use the apply
 alias. Personal-inbox copies follow the user's forwarding rules. Previously prepared emails
 containing bulk saved answers or unfinished fields are held for review before delivery. Immediately

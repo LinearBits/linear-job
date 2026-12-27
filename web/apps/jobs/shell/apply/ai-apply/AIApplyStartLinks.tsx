@@ -11,11 +11,7 @@ const START_LINKS = [
 /** Shared quick-start links for AI Apply empty and onboarding states. */
 export function AIApplyStartLinks({ className }: { className?: string }) {
   return (
-    <ul
-      className={
-        className ?? 'flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2'
-      }
-    >
+    <ul className={className ?? 'flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2'}>
       {START_LINKS.map((item) => (
         <li key={item.to}>
           <Link to={item.to} className="jobs-touch-link hover:text-ink hover:underline">

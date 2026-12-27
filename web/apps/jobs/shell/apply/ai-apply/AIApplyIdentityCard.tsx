@@ -338,10 +338,7 @@ export function IdentityCard({
           aria-label="Application kit"
           className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2"
         >
-          <Link
-            to={JOBS_PATHS.resumes}
-            className="jobs-touch-link hover:text-ink hover:underline"
-          >
+          <Link to={JOBS_PATHS.resumes} className="jobs-touch-link hover:text-ink hover:underline">
             Résumés
           </Link>
           <Link

@@ -187,12 +187,7 @@ function PrepRoundForm({
           />
         </label>
         {scheduledAt ? (
-          <Button
-            type="button"
-            size="xs"
-            variant="quiet"
-            onClick={() => setScheduledAt('')}
-          >
+          <Button type="button" size="xs" variant="quiet" onClick={() => setScheduledAt('')}>
             Clear date
           </Button>
         ) : null}

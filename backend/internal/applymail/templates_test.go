@@ -12,7 +12,7 @@ func TestHasUnresolvedTemplateFields(t *testing.T) {
 		want bool
 	}{
 		{"plain text", "Thanks for speaking with me today.", false},
-		{"editorial sic", "The memo said \"recieve\" [sic] twice.", false},
+		{"editorial sic", "The memo said \"I has\" [sic] twice.", false},
 		{"markdown link", "See my [portfolio](https://example.com) for work.", false},
 		{"numeric citation", "Results matched prior work [1] and [2-3].", false},
 		{"index expression", "Fixed items[i] lookup.", false},

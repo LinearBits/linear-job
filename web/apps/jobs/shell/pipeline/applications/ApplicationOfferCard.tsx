@@ -332,7 +332,11 @@ export function ApplicationOfferCard({
       signOnBonus: Math.round(Number(form.signOn) || 0),
       equityTotal: Math.round(Number(form.equity) || 0),
       ...(form.expiresAt !== savedForm.expiresAt
-        ? { expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59Z`).toISOString() : null }
+        ? {
+            expiresAt: form.expiresAt
+              ? new Date(`${form.expiresAt}T23:59:59Z`).toISOString()
+              : null,
+          }
         : {}),
     };
     setSaving(true);

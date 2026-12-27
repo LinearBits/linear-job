@@ -9,9 +9,10 @@ import (
 )
 
 func main() {
-	out := "rules.json"
-	if len(os.Args) > 1 {
-		out = os.Args[1]
+	const out = "rules.json"
+	if len(os.Args) > 2 || (len(os.Args) == 2 && os.Args[1] != out) {
+		fmt.Fprintln(os.Stderr, "usage: gen [rules.json]")
+		os.Exit(2)
 	}
 	data, err := policyrules.JSON()
 	if err == nil {

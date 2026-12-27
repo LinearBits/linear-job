@@ -499,7 +499,7 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 		}
 		existing, gerr := r.GetEmailThread(ctx, msgRow.ThreadID, profileID)
 		if gerr != nil || existing == nil {
-			return EmailThread{}, EmailMessage{}, fmt.Errorf("stored message thread lookup failed: %v", gerr)
+			return EmailThread{}, EmailMessage{}, fmt.Errorf("stored message thread lookup failed: %w", gerr)
 		}
 		thread = *existing
 	} else if tx != nil {

@@ -8,9 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/LinearBits/linear-bits/shared/clientip"
-	"github.com/LinearBits/linear-bits/shared/httputil"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,6 +18,10 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/LinearBits/linear-bits/shared/clientip"
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 // OAuth for the LinearBits MCP endpoint, hosted by the embedded Jobs connector.
@@ -79,7 +80,7 @@ const (
 	routeProtectedResourceMCP = "GET /.well-known/oauth-protected-resource/api/mcp"
 	routeAuthorizationServer  = "GET /.well-known/oauth-authorization-server"
 	routeOAuthRegister        = "POST /api/oauth/register"
-	routeOAuthToken           = "POST /api/oauth/token"
+	routeOAuthToken           = "POST /api/oauth/token" //nolint:gosec // route path constant, not a credential
 	routeOAuthRevoke          = "POST /api/oauth/revoke"
 	routeMCP                  = "POST /api/mcp"
 	routeTelegramWebhook      = "POST /api/telegram/webhook"

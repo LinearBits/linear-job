@@ -281,10 +281,3 @@ func normalizeParams(params Params) (Params, error) {
 	}
 	return params, nil
 }
-
-func nullableOrganizationID(params Params) string {
-	if params.Workspace == WorkspaceCandidate {
-		return "00000000-0000-0000-0000-000000000000"
-	}
-	return params.OrganizationID
-}

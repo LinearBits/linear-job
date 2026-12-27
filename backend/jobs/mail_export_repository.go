@@ -3,6 +3,8 @@ package jobs
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func (r *Repository) readMailExportBatch(
@@ -15,13 +17,8 @@ func (r *Repository) readMailExportBatch(
 	batchLimit int,
 ) ([]MailExportRow, time.Time, int64, error) {
 	var (
-		rows interface {
-			Next() bool
-			Scan(dest ...any) error
-			Err() error
-			Close()
-		}
-		err error
+		rows pgx.Rows
+		err  error
 	)
 	if !hasCursor {
 		rows, err = r.db.Pool().Query(ctx, firstPageSQL, pid, batchLimit)

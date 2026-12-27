@@ -75,7 +75,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		reason := emailApplyContentReviewReason(op)
 		availabilityReason, err := h.applicationEligibilityReason(ctx, op.JobID, op.ProfileID)
 		if err != nil {
-			return fmt.Errorf("%w: pre-send check: %v", errEmailApplyPending, err)
+			return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
 		}
 		if availabilityReason != "" {
 			reason = availabilityReason
@@ -83,7 +83,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		if guard, ok := h.repo.(emailApplySendGuardStore); ok {
 			guardReason, err := guard.EmailApplySendReviewReason(ctx, op)
 			if err != nil {
-				return fmt.Errorf("%w: pre-send check: %v", errEmailApplyPending, err)
+				return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
 			}
 			if guardReason != "" {
 				reason = guardReason
@@ -92,7 +92,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		if reason != "" {
 			quarantined, err := h.repo.QuarantineEmailApply(ctx, op, reason)
 			if err != nil {
-				return fmt.Errorf("%w: email review could not be recorded: %v", errEmailApplyPending, err)
+				return fmt.Errorf("%w: email review could not be recorded: %w", errEmailApplyPending, err)
 			}
 			if !quarantined {
 				return fmt.Errorf("%w: email review lease changed", errEmailApplyPending)
@@ -116,7 +116,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		result, err := h.mail.SendFrom(ctx, params)
 		if err != nil {
 			h.rescheduleEmailApply(ctx, op, now, err)
-			return fmt.Errorf("%w: provider send: %v", errEmailApplyPending, err)
+			return fmt.Errorf("%w: provider send: %w", errEmailApplyPending, err)
 		}
 		providerID := ""
 		if result != nil {

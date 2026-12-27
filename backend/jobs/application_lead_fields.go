@@ -288,11 +288,11 @@ func applyApplicationLeadUpdate(ctx context.Context, q rowQuerier, uid, pid pgty
 	}
 	var compMin pgtype.Int4
 	if upd.SetCompMin && upd.CompMin != nil {
-		compMin = pgtype.Int4{Int32: int32(*upd.CompMin), Valid: true}
+		compMin = pgtype.Int4{Int32: database.Int32Clamp(*upd.CompMin), Valid: true}
 	}
 	var compMax pgtype.Int4
 	if upd.SetCompMax && upd.CompMax != nil {
-		compMax = pgtype.Int4{Int32: int32(*upd.CompMax), Valid: true}
+		compMax = pgtype.Int4{Int32: database.Int32Clamp(*upd.CompMax), Valid: true}
 	}
 	tags := upd.Tags
 	if tags == nil {

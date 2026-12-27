@@ -4,10 +4,11 @@ package jobs
 
 import (
 	"context"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"regexp"
 	"strings"
 	"testing"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestApplyIdentityWorkerProvisionsEveryMemberOnce(t *testing.T) {

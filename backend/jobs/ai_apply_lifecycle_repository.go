@@ -186,7 +186,7 @@ func (r *Repository) submitRunnerAIApplyRun(ctx context.Context, profileID, id, 
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var applicationID string
 	var runCreatedAt time.Time
 	err = tx.QueryRow(ctx, lockSQL, rid, pid, clampLen(runnerID, 100)).Scan(&applicationID, &runCreatedAt)
@@ -336,7 +336,7 @@ func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id strin
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var applicationID string
 	var possibleSubmit bool
 	var runCreatedAt time.Time

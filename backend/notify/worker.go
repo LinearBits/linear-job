@@ -495,13 +495,6 @@ func truncateError(value string) string {
 	return string([]rune(value)[:2_000])
 }
 
-func nullableOrganizationForDelivery(item delivery) string {
-	if item.Workspace == string(WorkspaceCandidate) {
-		return "00000000-0000-0000-0000-000000000000"
-	}
-	return item.OrganizationID
-}
-
 const suppressedEmployerMessageStatus = "received"
 
 var _ deliveryStore = (*postgresStore)(nil)

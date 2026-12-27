@@ -39,7 +39,7 @@ where u.id = $1::uuid`, id).Scan(
 		&out.ID, &out.DisplayName, &email, &adminRole, &out.IsAnonymous, &planID, &subStatus,
 	)
 	if err != nil {
-		if err == pgx.ErrNoRows {
+		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err

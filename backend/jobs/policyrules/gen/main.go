@@ -15,7 +15,7 @@ func main() {
 	}
 	data, err := policyrules.JSON()
 	if err == nil {
-		err = os.WriteFile(out, data, 0o644)
+		err = os.WriteFile(out, data, 0o600)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "policyrules:", err)

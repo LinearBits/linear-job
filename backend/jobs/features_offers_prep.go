@@ -505,14 +505,14 @@ func optInt4Ptr(p *int) pgtype.Int4 {
 	if p == nil {
 		return pgtype.Int4{}
 	}
-	return pgtype.Int4{Int32: int32(*p), Valid: true}
+	return pgtype.Int4{Int32: database.Int32Clamp(*p), Valid: true}
 }
 
 func optInt2Ptr(p *int) pgtype.Int2 {
 	if p == nil {
 		return pgtype.Int2{}
 	}
-	return pgtype.Int2{Int16: int16(*p), Valid: true}
+	return pgtype.Int2{Int16: database.Int16Clamp(*p), Valid: true}
 }
 
 func optBoolPtr(p *bool) pgtype.Bool {

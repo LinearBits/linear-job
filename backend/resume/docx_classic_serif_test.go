@@ -3,6 +3,7 @@ package resume
 import (
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -65,7 +66,7 @@ func assertWellFormedXML(t *testing.T, part, content string) {
 	dec := xml.NewDecoder(strings.NewReader(content))
 	for {
 		_, err := dec.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			return
 		}
 		if err != nil {

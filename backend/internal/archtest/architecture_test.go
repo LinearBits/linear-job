@@ -24,14 +24,7 @@ const (
 // oversizeFileRatchet holds legacy production Go files frozen at <= their
 // recorded line count while trending down below maxFileLines (600).
 // Splitting any file < 600 lines requires deleting its ratchet entry.
-var oversizeFileRatchet = map[string]int{
-	"employer/applicants_repository.go":       649,
-	"jobs/applicant_profile.go":               625,
-	"jobs/email_apply_delivery_repository.go": 684,
-	"jobs/extension_api.go":                   676,
-	"jobs/mail_actions.go":                    701,
-	"jobs/models.go":                          697,
-}
+var oversizeFileRatchet = map[string]int{}
 
 func backendRoot(t *testing.T) string {
 	t.Helper()
@@ -72,7 +65,7 @@ var allowedInternalDeps = map[string][]string{
 	"internal/jobdb/postgres":   {},
 	"internal/jobdb":            {"internal/jobdb/postgres"},
 	"notify":                    {"access", "internal/jobdb", "internal/jobmail"},
-	"employer":                  {"access", "eligibility", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
+	"employer":                  {"access", "eligibility", "internal/applymail", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
 	"resume":                    {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":               {"access", "internal/applymail", "internal/jobai"},
 	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},

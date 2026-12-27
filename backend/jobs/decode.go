@@ -3,9 +3,10 @@ package jobs
 import (
 	"encoding/json"
 	"errors"
-	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"io"
 	"net/http"
+
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )

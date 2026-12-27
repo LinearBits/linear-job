@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func validDraft() PostingInput {
@@ -173,8 +174,8 @@ func TestNormalizeDomainDropsWWW(t *testing.T) {
 }
 
 func TestEscapeLikeMatchesWildcardsLiterally(t *testing.T) {
-	if got := escapeLike(`50%_off\`); got != `50\%\_off\\` {
-		t.Fatalf("escapeLike = %q", got)
+	if got := database.EscapeLike(`50%_off\`); got != `50\%\_off\\` {
+		t.Fatalf("EscapeLike = %q", got)
 	}
 }
 

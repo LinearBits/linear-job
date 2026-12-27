@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type preferenceDefault struct {
@@ -60,7 +62,7 @@ func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, or
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	for _, pref := range defaults {
 		if _, err := tx.Exec(ctx, `
 			insert into jobs.notification_preferences(
@@ -126,7 +128,7 @@ func (r *Repository) PutPreferences(ctx context.Context, profileID, organization
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	for _, pref := range preferences {
 		tag, err := tx.Exec(ctx, `
 			update jobs.notification_preferences

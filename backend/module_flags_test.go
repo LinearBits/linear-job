@@ -66,7 +66,6 @@ func TestModuleFlagForMatchesWholeSegments(t *testing.T) {
 		"POST /api/resumes/{id}/skill-prep":                          {jobcontract.FlagJobsResumes},
 		"GET /api/public/resumes/{slug}":                             {jobcontract.FlagJobsResumes},
 		"POST /api/jobs/ai-apply/runs":                               {jobcontract.FlagJobsAiApply},
-		"GET /api/jobs/review":                                       {jobcontract.FlagJobsAiApply},
 		"GET /api/jobs/mail/threads":                                 {jobcontract.FlagJobsInbox},
 		"GET /api/jobs/mock-interviews/{id}":                         {jobcontract.FlagJobsInterviews},
 		"GET /api/jobs/offers":                                       {jobcontract.FlagJobsMarket},
@@ -99,7 +98,7 @@ func TestModuleFlagOffClosesOnlyItsOwnRoutes(t *testing.T) {
 		hub.SetFeatureGate(gate)
 		mux := http.NewServeMux()
 		router := memberRouter{mux: mux, hub: hub}
-		router.HandleFunc("GET /api/jobs/market/pulse", stub)
+		router.HandleFunc("GET /api/jobs/offers", stub)
 		router.HandleFunc("POST /api/jobs/ai-apply/runs", stub)
 		router.HandleFunc("GET /api/jobs/geo/search", stub)
 		router.HandleFunc("/api/mcp", stub)
@@ -109,7 +108,7 @@ func TestModuleFlagOffClosesOnlyItsOwnRoutes(t *testing.T) {
 		return res
 	}
 	marketOff := jobcontract.StaticGate{jobcontract.FlagJobs: true, jobcontract.FlagJobsCustomers: true, jobcontract.FlagJobsMarket: false}
-	if res := serve(marketOff, http.MethodGet, "/api/jobs/market/pulse"); res.Code != http.StatusServiceUnavailable || res.Header().Get("Retry-After") == "" {
+	if res := serve(marketOff, http.MethodGet, "/api/jobs/offers"); res.Code != http.StatusServiceUnavailable || res.Header().Get("Retry-After") == "" {
 		t.Fatalf("market with jobs_market off = %d, want 503 with Retry-After", res.Code)
 	}
 	for _, route := range []struct{ method, path string }{
@@ -131,7 +130,7 @@ func TestModuleFlagOffClosesOnlyItsOwnRoutes(t *testing.T) {
 	if res := serve(connectorsOff, http.MethodPost, "/api/mcp"); res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("MCP with jobs_connectors off = %d, want 503", res.Code)
 	}
-	if res := serve(jobcontract.StaticGate{jobcontract.FlagJobs: false}, http.MethodGet, "/api/jobs/market/pulse"); res.Code != http.StatusServiceUnavailable {
+	if res := serve(jobcontract.StaticGate{jobcontract.FlagJobs: false}, http.MethodGet, "/api/jobs/offers"); res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("market with jobs off = %d, want 503", res.Code)
 	}
 }

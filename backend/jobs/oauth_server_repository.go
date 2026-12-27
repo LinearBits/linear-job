@@ -3,10 +3,11 @@ package jobs
 import (
 	"context"
 	"errors"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/jackc/pgx/v5"
 	"strings"
 	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/jackc/pgx/v5"
 )
 
 func (r *Repository) CreateOAuthClient(ctx context.Context, c OAuthClient) error {

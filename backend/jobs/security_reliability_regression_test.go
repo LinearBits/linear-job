@@ -19,11 +19,10 @@ import (
 
 type idorTestStore struct {
 	*fakeFeatureStore
-	jobsByID    map[string]*JobDetail
-	matchByID   map[string]JobMatchData
-	visibleIDs  map[string]bool
-	priors      []priorSubmittedRow
-	bookmarksIn []string
+	jobsByID   map[string]*JobDetail
+	matchByID  map[string]JobMatchData
+	visibleIDs map[string]bool
+	priors     []priorSubmittedRow
 }
 
 func (s *idorTestStore) GetJob(_ context.Context, id string) (*JobDetail, error) {

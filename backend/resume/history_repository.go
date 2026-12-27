@@ -3,6 +3,7 @@ package resume
 import (
 	"context"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -16,7 +17,7 @@ func (r *Repository) pinSnapshot(ctx context.Context, rid, uid pgtype.UUID, exce
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs.resume_pins:' || $1::text, 0))`, rid); err != nil {
 		return err
 	}

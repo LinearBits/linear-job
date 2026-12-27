@@ -3,6 +3,8 @@ package jobs
 import (
 	"context"
 	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Close only reminders in the queue's 24-hour window. A later reminder on
@@ -12,7 +14,7 @@ func (r *Repository) UpdateContactFollowUp(ctx context.Context, in ContactTouchI
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	outreach := in.Channel != ""
 	tag, err := tx.Exec(ctx, `
 update jobs.jobtrace_contacts

@@ -198,10 +198,6 @@ func (h *Hub) OwnsJob(ctx context.Context, ownerID, jobID string) (bool, error) 
 	return LinkOwnership{DB: h.db}.OwnsJob(ctx, ownerID, jobID)
 }
 
-// SetEmbeddingClient satisfies jobcontract.Runtime; server-side catalog
-// embeddings have been retired in favor of client-side fit scoring.
-func (h *Hub) SetEmbeddingClient(_ jobcontract.Embedder) {}
-
 // SetFeatureGate wires the release-flag gate.
 func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
 	h.flags = flags

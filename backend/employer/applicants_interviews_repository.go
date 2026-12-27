@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -68,7 +69,7 @@ func (r *Repository) CreateInterview(ctx context.Context, organizationID, submis
 	if err != nil {
 		return EmployerInterview{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var candidateID, privateID, catalogJobID, postingID, jobTitle, currentStage string
 	err = tx.QueryRow(ctx, `
 		select s.candidate_profile_id::text, coalesce(s.private_application_id::text, ''),
@@ -181,7 +182,7 @@ func (r *Repository) UpdateInterview(
 	if err != nil {
 		return EmployerInterview{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var submissionStage string
 	err = tx.QueryRow(ctx, `
 		select stage

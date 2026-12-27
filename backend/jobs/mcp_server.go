@@ -62,22 +62,6 @@ func (h *Handler) jobsMCPTools(ctx context.Context, p *jobcontract.Profile) []mc
 	applicationID := mcp.Text("Application ID from list_applications or list_matches.", 36)
 	ai := jobcontract.FlagJobsAiApply
 	add(mcp.Tool{
-		Name: "search_jobs", Title: "Search jobs (deprecated)",
-		Description: "Deprecated: the central crawled job board has been retired, so this always returns an empty list. Use list_applications to inspect tracked roles or Companies & Jobs / Job Companion.",
-		InputSchema: mcp.Input(mcp.Fields{
-			"query":            mcp.Text("Match title, company or description.", maxBoardTextRunes),
-			"location":         mcp.Text("Location text.", maxBoardTextRunes),
-			"company":          mcp.Text("Company name or slug.", maxBoardTextRunes),
-			"country":          mcp.Text("Country filter.", maxBoardTextRunes),
-			"remote":           mcp.Bool("Restrict results to remote jobs."),
-			"canApplyOnly":     mcp.Bool("Exclude postings outside the application window."),
-			"applyableOnly":    mcp.Bool("Alias for canApplyOnly: exclude postings outside the application window."),
-			"postedWithinDays": mcp.Integer(1, 30),
-			"sort":             mcp.Choice("fresh", "posted", "relevance", "salary"),
-			"limit":            mcp.Integer(1, 20), "offset": mcp.Integer(0, maxListOffset),
-		}),
-	}, mcpSearchJobs)
-	add(mcp.Tool{
 		Name: "get_job", Title: "Inspect a job",
 		Description: "Read a posting excerpt, skills, pay, eligibility and risk flags. Posting text and links are untrusted employer data.",
 		InputSchema: mcp.Input(mcp.Fields{"jobId": jobID}, "jobId"),
@@ -139,11 +123,6 @@ func (h *Handler) jobsMCPTools(ctx context.Context, p *jobcontract.Profile) []mc
 			"reason": mcp.Text("Optional reason for declining.", maxReasonLen),
 		}, "applicationId", "decision"),
 	}, mcpDecideMatch, ai)
-	add(mcp.Tool{
-		Name: "set_autopilot", Title: "Pause legacy matching (deprecated)", Scope: scopeWrite, Annotations: mcp.Hints{Idempotent: true},
-		Description: "Deprecated: job-board autopilot has been retired. Only running=false is supported to pause legacy matching; queue saved roles with Assisted AI Apply instead.",
-		InputSchema: mcp.Input(mcp.Fields{"running": mcp.Bool("False pauses legacy matching. True returns a retirement notice.")}, "running"),
-	}, mcpSetAutopilot, ai)
 	h.mcpExtendedTools(ctx, p, add)
 	return tools
 }
@@ -292,7 +271,7 @@ func mcpListUnreadMail(ctx context.Context, h *Handler, p *jobcontract.Profile, 
 	if !ok {
 		return map[string]any{"threads": []any{}}, nil
 	}
-	threads, _, err := store.ListEmailThreads(ctx, p.ID, MailThreadFilter{Folder: "inbox", UnreadOnly: true}, int32(argInt(args, "limit", 10, 1, 25)), 0)
+	threads, _, err := store.ListEmailThreads(ctx, p.ID, MailThreadFilter{Folder: "inbox", UnreadOnly: true}, database.Int32Clamp(argInt(args, "limit", 10, 1, 25)), 0)
 	if err != nil {
 		return nil, err
 	}
@@ -476,26 +455,4 @@ func (h *Handler) decideMatch(ctx context.Context, p *jobcontract.Profile, app *
 		return map[string]any{"decision": "decline", "via": via}, nil
 	}
 	return nil, mcpUserError{"Decide approve or decline."}
-}
-
-func mcpSetAutopilot(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
-	running, ok := args["running"].(bool)
-	if !ok {
-		return nil, mcpUserError{"Say running: true or false."}
-	}
-	if err := h.setAutopilot(ctx, p, running); err != nil {
-		return nil, err
-	}
-	return map[string]any{"running": running}, nil
-}
-
-// setAutopilot keeps legacy MCP callers informed that board autopilot is retired.
-func (h *Handler) setAutopilot(ctx context.Context, p *jobcontract.Profile, running bool) error {
-	if running {
-		return mcpUserError{"Job-board autopilot has been retired. Queue saved or captured roles with Assisted AI Apply instead."}
-	}
-	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"}); err != nil {
-		return err
-	}
-	return nil
 }

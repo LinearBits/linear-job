@@ -7,20 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"errors"
+
 	"github.com/LinearBits/linear-job/eligibility"
 )
-
-func TestMCPSearchJobsReportsZeroCrawlRetirement(t *testing.T) {
-	h := &Handler{}
-	out, err := mcpSearchJobs(t.Context(), h, proProfile(), map[string]any{"query": "go", "limit": 5.0})
-	if err != nil {
-		t.Fatal(err)
-	}
-	page := out.(map[string]any)
-	if page["total"] != int64(0) || len(page["jobs"].([]map[string]any)) != 0 || page["note"] == "" {
-		t.Fatalf("unexpected zero-crawl search response: %+v", page)
-	}
-}
 
 func TestMCPGetJobEnforcesRequestedAndCanonicalOwner(t *testing.T) {
 	store := &idorTestStore{
@@ -33,7 +23,7 @@ func TestMCPGetJobEnforcesRequestedAndCanonicalOwner(t *testing.T) {
 	checkHidden := func() {
 		t.Helper()
 		out, err := mcpGetJob(t.Context(), h, proProfile(), args)
-		if out != nil || err != (mcpUserError{"No such job."}) {
+		if out != nil || !errors.Is(err, mcpUserError{"No such job."}) {
 			t.Fatalf("expected indistinguishable missing job, got %+v %v", out, err)
 		}
 	}

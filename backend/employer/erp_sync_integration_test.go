@@ -118,7 +118,7 @@ func TestERPReconcileHiresChecksApplicantsBeyondTheFirstBatch(t *testing.T) {
 	}
 	erp := &hiresERP{company: link.CompanyID}
 	sync := &ERPSync{repo: repo, erp: erp}
-	moved, err := sync.reconcileHires(ctx, link)
+	moved, _, err := sync.reconcileHiresOutcome(ctx, link)
 	if err != nil || moved != 1 {
 		t.Fatalf("reconciled %d applicants: %v", moved, err)
 	}
@@ -136,7 +136,7 @@ func TestERPReconcileHiresRequiresCompanyReadback(t *testing.T) {
 		t.Fatal(err)
 	}
 	sync := &ERPSync{repo: repo, erp: &recordingERP{available: true}}
-	if moved, err := sync.reconcileHires(ctx, link); moved != 0 || !errors.Is(err, errERPCompanyHireUnavailable) {
+	if moved, _, err := sync.reconcileHiresOutcome(ctx, link); moved != 0 || !errors.Is(err, errERPCompanyHireUnavailable) {
 		t.Fatalf("legacy ERP hire reconcile = %d, %v", moved, err)
 	}
 	requireHiringApplicantStage(t, ctx, pool, "offer")
@@ -154,7 +154,7 @@ func TestERPReconcileHiresIgnoresReadbackAfterRelinking(t *testing.T) {
 		return err
 	}}
 	sync := &ERPSync{repo: repo, erp: erp}
-	if moved, err := sync.reconcileHires(ctx, link); moved != 0 || err != nil {
+	if moved, _, err := sync.reconcileHiresOutcome(ctx, link); moved != 0 || err != nil {
 		t.Fatalf("stale ERP hire reconcile = %d, %v", moved, err)
 	}
 	requireHiringApplicantStage(t, ctx, pool, "offer")

@@ -9,6 +9,8 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // The DOCX layout reader resolves each paragraph's effective formatting the
@@ -292,7 +294,7 @@ func parseParaProps(dec *xml.Decoder) docxParaProps {
 }
 
 func readDOCXZipFile(f *zip.File, name string, limit int64) ([]byte, error) {
-	if f.UncompressedSize64 > uint64(limit) {
+	if database.Uint64LimitCheck(f.UncompressedSize64, limit) {
 		return nil, fmt.Errorf("%s is larger than %d bytes", name, limit)
 	}
 	rc, err := f.Open()

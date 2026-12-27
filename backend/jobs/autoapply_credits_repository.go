@@ -34,7 +34,7 @@ type applyCreditCapacity struct {
 func (r *Repository) lockApplyCredits(ctx context.Context, tx pgx.Tx, profileID pgtype.UUID, req applyCreditRequest) (applyCreditCapacity, error) {
 	q := r.db.Q.WithTx(tx)
 	if err := q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{
-		Column1: profileID, Balance: int32(req.initialGrant),
+		Column1: profileID, Balance: database.Int32Clamp(req.initialGrant),
 	}); err != nil {
 		return applyCreditCapacity{}, err
 	}
@@ -60,14 +60,14 @@ func (r *Repository) readCreditSnapshot(ctx context.Context, profileID string, a
 	if err != nil {
 		return creditSnapshot{}, err
 	}
-	if err := r.db.Q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: int32(initialGrant)}); err != nil {
+	if err := r.db.Q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: database.Int32Clamp(initialGrant)}); err != nil {
 		return creditSnapshot{}, err
 	}
 	tx, err := r.db.Pool().BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 	if err != nil {
 		return creditSnapshot{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	q := r.db.Q.WithTx(tx)
 	balance, err := q.GetJobtraceCreditBalance(ctx, pid)
 	if err != nil {
@@ -86,7 +86,7 @@ func (r *Repository) GetCreditBalance(ctx context.Context, profileID string, ini
 	if err != nil {
 		return 0, err
 	}
-	if err := r.db.Q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: int32(initialGrant)}); err != nil {
+	if err := r.db.Q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: database.Int32Clamp(initialGrant)}); err != nil {
 		return 0, err
 	}
 	balance, err := r.db.Q.GetJobtraceCreditBalance(ctx, pid)
@@ -112,14 +112,14 @@ func (r *Repository) AdjustCredits(ctx context.Context, profileID string, delta 
 	if err != nil {
 		return 0, false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 
-	if err := qtx.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: int32(initialGrant)}); err != nil {
+	if err := qtx.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: database.Int32Clamp(initialGrant)}); err != nil {
 		return 0, false, err
 	}
 	newBalance, err := qtx.AdjustJobtraceCreditBalance(ctx, postgres.AdjustJobtraceCreditBalanceParams{
-		Delta:     int32(delta),
+		Delta:     database.Int32Clamp(delta),
 		ProfileID: pid,
 	})
 	if database.IsNoRows(err) {
@@ -137,7 +137,7 @@ func (r *Repository) AdjustCredits(ctx context.Context, profileID string, delta 
 	}
 	if err := qtx.InsertJobtraceCreditLedger(ctx, postgres.InsertJobtraceCreditLedgerParams{
 		Column1: pid,
-		Delta:   int32(delta),
+		Delta:   database.Int32Clamp(delta),
 		Reason:  reason,
 		RefID:   refID,
 	}); err != nil {
@@ -179,7 +179,7 @@ func (r *Repository) GrantMonthlyCredits(ctx context.Context, profileID string, 
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 
 	if err := qtx.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: 0}); err != nil {
@@ -403,7 +403,7 @@ func (r *Repository) ListNotifications(ctx context.Context, profileID string, fi
 		filter.Offset = 1<<31 - 1
 	}
 	rows, err := r.db.Q.ListJobtraceNotifications(ctx, postgres.ListJobtraceNotificationsParams{
-		ProfileID: pid, PageLimit: int32(filter.Limit + 1), PageOffset: int32(filter.Offset),
+		ProfileID: pid, PageLimit: database.Int32Clamp(filter.Limit + 1), PageOffset: database.Int32Clamp(filter.Offset),
 		SearchQuery: filter.Search, UpdatesOnly: filter.UpdatesOnly,
 	})
 	if err != nil {

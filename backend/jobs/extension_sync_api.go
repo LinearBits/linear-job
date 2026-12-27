@@ -253,7 +253,10 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	existing := &ExtensionCaptureRecord{ApplicationID: attachID}
 	if attachID == "" {
 		var err error
-		if existing, err = store.FindExtensionCapture(ctx, profileID, lookup); err != nil || existing == nil {
+		if existing, err = store.FindExtensionCapture(ctx, profileID, lookup); err != nil {
+			return "", edits, err
+		}
+		if existing == nil {
 			return "", edits, nil
 		}
 	}

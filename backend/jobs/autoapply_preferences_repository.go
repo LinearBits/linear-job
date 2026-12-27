@@ -78,8 +78,8 @@ func (r *Repository) writeApplyPreferences(ctx context.Context, tx pgx.Tx, pid p
 		Titles:            nonNilSlice(in.Titles),
 		Locations:         nonNilSlice(in.Locations),
 		RemotePref:        in.RemotePref,
-		MatchFloor:        int32(in.MatchFloor),
-		DailyCap:          int32(in.DailyCap),
+		MatchFloor:        database.Int32Clamp(in.MatchFloor),
+		DailyCap:          database.Int32Clamp(in.DailyCap),
 		Sources:           nonNilSlice(in.Sources),
 		ExcludedCompanies: nonNilSlice(in.ExcludedCompanies),
 		AutopilotEnabled:  in.AutopilotEnabled,
@@ -104,7 +104,7 @@ func (r *Repository) ListAutopilotPreferences(ctx context.Context, cursor string
 	}
 	rows, err := r.db.Q.ListJobtraceAutopilotProfiles(ctx, postgres.ListJobtraceAutopilotProfilesParams{
 		Cursor: after,
-		Lim:    int32(limit),
+		Lim:    database.Int32Clamp(limit),
 	})
 	if err != nil {
 		return nil, err
@@ -211,8 +211,8 @@ func (r *Repository) ListDeclinedJobs(ctx context.Context, profileID string, lim
 	}
 	rows, err := r.db.Q.ListJobtraceDeclinedJobs(ctx, postgres.ListJobtraceDeclinedJobsParams{
 		ProfileID: pid,
-		Off:       int32(offset),
-		Lim:       int32(limit),
+		Off:       database.Int32Clamp(offset),
+		Lim:       database.Int32Clamp(limit),
 	})
 	if err != nil {
 		return nil, 0, err

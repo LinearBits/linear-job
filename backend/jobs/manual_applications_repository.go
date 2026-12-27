@@ -47,10 +47,10 @@ func (r *Repository) CreateManualApplication(ctx context.Context, profileID stri
 	}
 	var compMin, compMax pgtype.Int4
 	if in.CompMin != nil {
-		compMin = pgtype.Int4{Int32: int32(*in.CompMin), Valid: true}
+		compMin = pgtype.Int4{Int32: database.Int32Clamp(*in.CompMin), Valid: true}
 	}
 	if in.CompMax != nil {
-		compMax = pgtype.Int4{Int32: int32(*in.CompMax), Valid: true}
+		compMax = pgtype.Int4{Int32: database.Int32Clamp(*in.CompMax), Valid: true}
 	}
 	var id string
 	err = r.db.Pool().QueryRow(ctx, `

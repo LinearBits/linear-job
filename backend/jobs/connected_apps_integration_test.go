@@ -161,7 +161,7 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), "get_preferences") || strings.Contains(rec.Body.String(), "save_job") {
 		t.Fatalf("read-only tools = %s", rec.Body)
 	}
-	rec = mcp(tokens.AccessToken, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_autopilot","arguments":{"running":false}}}`)
+	rec = mcp(tokens.AccessToken, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"update_application_note","arguments":{"applicationId":"00000000-0000-0000-0000-000000000000","note":"hi"}}}`)
 	if !strings.Contains(rec.Body.String(), `"isError":true`) || !strings.Contains(rec.Body.String(), "can only read") {
 		t.Fatalf("write with read scope = %s", rec.Body)
 	}
@@ -179,9 +179,9 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 	if rec = mcp(writer.AccessToken, `{"jsonrpc":"2.0","id":5,"method":"tools/list"}`); !strings.Contains(rec.Body.String(), "save_job") {
 		t.Fatalf("write tools = %s", rec.Body)
 	}
-	rec = mcp(writer.AccessToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"set_autopilot","arguments":{"running":false}}}`)
-	if !strings.Contains(rec.Body.String(), `"isError":false`) {
-		t.Fatalf("set_autopilot = %s", rec.Body)
+	rec = mcp(writer.AccessToken, `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"update_application_note","arguments":{"applicationId":"00000000-0000-0000-0000-000000000000","note":"hi"}}}`)
+	if strings.Contains(rec.Body.String(), "can only read") {
+		t.Fatalf("write scope rejected update_application_note = %s", rec.Body)
 	}
 
 	// Refresh rotates; replaying the old refresh token revokes the app.

@@ -80,7 +80,7 @@ func (r *Repository) setApplyInbox(ctx context.Context, profileID pgtype.UUID, l
 	if err != nil {
 		return ApplicantProfile{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var oldAddress string
 	if err = tx.QueryRow(ctx, `select coalesce(apply_inbox_address,'') from jobs.jobtrace_applicant_profile where profile_id=$1 for update`, profileID).Scan(&oldAddress); err != nil {
 		return ApplicantProfile{}, err
@@ -114,7 +114,7 @@ func (r *Repository) allocateApplyInbox(ctx context.Context, profileID string, p
 	if err != nil {
 		return ApplicantProfile{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 	var oldLocal, oldAddress string
 	err = tx.QueryRow(ctx, `select coalesce(apply_inbox_local_part,''), coalesce(apply_inbox_address,'') from jobs.jobtrace_applicant_profile where profile_id=$1 for update`, pid).Scan(&oldLocal, &oldAddress)
 	if err != nil {

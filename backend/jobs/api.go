@@ -20,17 +20,6 @@ import (
 const defaultLimit = 30
 const maxLimit = 100
 
-// Typeahead bounds. Below minSuggestQueryLen a prefix matches so much of the
-// catalog that the list is noise, so the endpoint answers empty instead.
-const minSuggestQueryLen = 2
-const defaultSuggestLimit = 8
-const maxSuggestLimit = 12
-
-// defaultMatchFloor is the score at or above which a job counts as a "match"
-// when the caller names no floor of its own. Mirrors the autopilot preference
-// default so the tile and the auto-apply deck agree on what a match is.
-const defaultMatchFloor = 60
-
 // Store is the data-access interface for the jobs domain.
 type Store interface {
 	GetJob(ctx context.Context, id string) (*JobDetail, error)

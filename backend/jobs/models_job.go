@@ -8,7 +8,6 @@ import (
 	"unicode"
 
 	"github.com/LinearBits/linear-job/eligibility"
-	"github.com/LinearBits/linear-job/internal/applymail"
 )
 
 // Company is an ATS board registry entry.
@@ -283,25 +282,13 @@ type JobFilter struct {
 	RadiusKm float64
 	// Remote roles stay included for the location's country / worldwide unless
 	// explicitly disabled or filtered to hybrid / on-site.
-	IncludeRemote   *bool
-	locationCountry string
+	IncludeRemote *bool
 	// MutedBy is the signed-in viewer whose jobtrace_mutes hide jobs.
 	// ViewerProfileID scopes owner-private extension-clipped jobs (often same viewer).
 	MutedBy         string
 	ViewerProfileID string
 	Limit           int32
 	Offset          int32
-
-	priorityAlertSearchID string
-	priorityAlertSources  []string
-	prioritySeenBefore    time.Time
-}
-
-func (f JobFilter) effectivePostedWithinParam() int32 {
-	if f.PostedWithinHours > 0 {
-		return -f.PostedWithinHours
-	}
-	return f.PostedWithinDays
 }
 
 func (f JobFilter) effectiveIncludeRemote() bool {
@@ -341,75 +328,6 @@ func locationNamesRemote(location string) bool {
 		}
 	}
 	return false
-}
-
-// Stats is the snapshot count response.
-type Stats struct {
-	NewToday     int `json:"newToday"`
-	UpdatedToday int `json:"updatedToday"`
-	ActiveTotal  int `json:"activeTotal"`
-	HighGhost    int `json:"highGhost"`
-}
-
-// Application is a per-profile pipeline entry for a tracked job.
-// JobTitle/JobCompany are snapshots taken at create; Job is the live join.
-type Application struct {
-	// previousStatus is the stage an update moved the application from, read
-	// under the row lock; empty when the update did not touch the stage.
-	previousStatus      string
-	CaptureSource       string          `json:"captureSource,omitempty"`
-	ForwardedEmail      json.RawMessage `json:"forwardedEmail,omitempty"`
-	PipelineActivityAt  *time.Time      `json:"pipelineActivityAt,omitempty"`
-	ID                  string          `json:"id"`
-	JobID               string          `json:"jobId"`
-	Status              string          `json:"status"`
-	Notes               string          `json:"notes"`
-	ResumeID            *string         `json:"resumeId"`
-	ResumeVariantID     *string         `json:"resumeVariantId"`
-	CoverLetterID       *string         `json:"coverLetterId"`
-	KitReady            bool            `json:"kitReady"`
-	ApplyMethod         string          `json:"applyMethod"`
-	AnswersSnapshot     json.RawMessage `json:"answersSnapshot,omitempty"`
-	SourceURL           string          `json:"sourceUrl,omitempty"`
-	CanonicalURL        string          `json:"canonicalUrl,omitempty"`
-	ATSProvider         string          `json:"atsProvider,omitempty"`
-	ExternalJobID       string          `json:"externalJobId,omitempty"`
-	CapturedLocation    string          `json:"capturedLocation,omitempty"`
-	CapturedDescription string          `json:"capturedDescription,omitempty"`
-	JobTitle            string          `json:"jobTitle"`
-	JobCompany          string          `json:"jobCompany"`
-	Job                 *JobSummary     `json:"job"`
-	EmploymentType      string          `json:"employmentType,omitempty"`
-	ContractType        string          `json:"contractType,omitempty"`
-	WorkMode            string          `json:"workMode,omitempty"`
-	CompMin             *int            `json:"compMin,omitempty"`
-	CompMax             *int            `json:"compMax,omitempty"`
-	CompCurrency        string          `json:"compCurrency,omitempty"`
-	CompUnit            string          `json:"compUnit,omitempty"`
-	Priority            string          `json:"priority,omitempty"`
-	LeadSource          string          `json:"leadSource,omitempty"`
-	Tags                []string        `json:"tags,omitempty"`
-	NextFollowUpAt      *time.Time      `json:"nextFollowUpAt,omitempty"`
-	NextAction          string          `json:"nextAction,omitempty"`
-	SnoozedUntil        *time.Time      `json:"snoozedUntil,omitempty"`
-	AppliedAt           *time.Time      `json:"appliedAt"`
-	CreatedAt           time.Time       `json:"createdAt"`
-	UpdatedAt           time.Time       `json:"updatedAt"`
-
-	// CompanyWebsite, ApplyURL and PostedAt come from the capture, or from the
-	// live job when the capture has none. Fit is nil when there is no résumé or
-	// job description to compare.
-	CompanyWebsite string          `json:"companyWebsite,omitempty"`
-	ApplyURL       string          `json:"applyUrl,omitempty"`
-	PostedAt       *time.Time      `json:"postedAt,omitempty"`
-	Fit            *ApplicationFit `json:"fit,omitempty"`
-	// SeenOn lists the other websites this job was found on; SourceURL is the first.
-	SeenOn         []JobSighting `json:"seenOn,omitempty"`
-	jobDescription string
-
-	// DetailOmitted marks a `view=summary` row whose captured posting or saved
-	// answers were left out; read the single application for them.
-	DetailOmitted bool `json:"detailOmitted,omitempty"`
 }
 
 // JobMatchData is the job text bundle the match scorer consumes.
@@ -469,16 +387,6 @@ type SemanticBulletMatch struct {
 	Similarity    float64 `json:"similarity"`
 }
 
-// fillEmptyLists turns nil lists into [] so a persisted score (which stores
-// only some lists) has the same JSON shape as a freshly computed one.
-func (m *MatchResult) fillEmptyLists() {
-	for _, list := range []*[]string{&m.MatchedSkills, &m.MatchedRoleTerms, &m.MissingSkills, &m.ResumeOnlySkills, &m.Recommendations} {
-		if *list == nil {
-			*list = []string{}
-		}
-	}
-}
-
 // ResumeJobMatch is one catalog match for GET /api/jobs/matches.
 type ResumeJobMatch struct {
 	Job   JobSummary  `json:"job"`
@@ -490,152 +398,6 @@ type ResumeMatchesPage struct {
 	ResumeID string           `json:"resumeId"`
 	Scoring  string           `json:"scoring"` // "ready" | "pending"
 	Matches  []ResumeJobMatch `json:"matches"`
-}
-
-// ApplicantProfile is the per-profile autofill vault: contact, work
-// authorization, EEO (voluntary), and links used to assemble application kits.
-type ApplicantProfile struct {
-	ProfileID         string          `json:"profileId"`
-	FullName          string          `json:"fullName"`
-	Email             string          `json:"email"`
-	Phone             string          `json:"phone"`
-	Location          string          `json:"location"`
-	Address           string          `json:"address"`
-	WorkAuthorized    *bool           `json:"workAuthorized"`
-	NeedsSponsorship  *bool           `json:"needsSponsorship"`
-	WillingToRelocate *bool           `json:"willingToRelocate"`
-	SalaryExpectation string          `json:"salaryExpectation"`
-	LinkedInURL       string          `json:"linkedinUrl"`
-	GitHubURL         string          `json:"githubUrl"`
-	PortfolioURL      string          `json:"portfolioUrl"`
-	Gender            string          `json:"gender"`
-	VeteranStatus     string          `json:"veteranStatus"`
-	DisabilityStatus  string          `json:"disabilityStatus"`
-	Extra             json.RawMessage `json:"extra,omitempty"`
-	// Migration 405. Dates are YYYY-MM-DD or ""; nil numbers and booleans are
-	// "not given". Self-identification fields are only ever the candidate's
-	// own words or a "prefer not to say".
-	EmploymentStatus    string   `json:"employmentStatus"`
-	StartMode           string   `json:"startMode"`
-	StartDate           string   `json:"startDate"`
-	DateOfBirth         string   `json:"dateOfBirth"`
-	AddressLine2        string   `json:"addressLine2"`
-	City                string   `json:"city"`
-	Region              string   `json:"region"`
-	PostalCode          string   `json:"postalCode"`
-	Country             string   `json:"country"`
-	Nationality         string   `json:"nationality"`
-	RaceEthnicity       string   `json:"raceEthnicity"`
-	SexualOrientation   string   `json:"sexualOrientation"`
-	Transgender         string   `json:"transgender"`
-	AuthorizedCountries []string `json:"authorizedCountries"`
-	SecurityClearance   string   `json:"securityClearance"`
-	DriversLicense      *bool    `json:"driversLicense"`
-	CompCurrency        string   `json:"compCurrency"`
-	CurrentSalary       *int     `json:"currentSalary"`
-	ExpectedBonus       *int     `json:"expectedBonus"`
-	WantsEquity         *bool    `json:"wantsEquity"`
-	GPA                 *float64 `json:"gpa"`
-	GPAScale            *float64 `json:"gpaScale"`
-	// Vault fields stored as keys of Extra (vaultExtraKeys).
-	FirstName      string                 `json:"firstName"`
-	LastName       string                 `json:"lastName"`
-	PreferredName  string                 `json:"preferredName"`
-	NoticePeriod   string                 `json:"noticePeriod"`
-	Languages      []ProfileLanguage      `json:"languages"`
-	Certifications []ProfileCertification `json:"certifications"`
-	// HasPhoto is read-only: the photo itself has its own endpoint.
-	HasPhoto            bool      `json:"hasPhoto"`
-	ApplyInboxLocalPart string    `json:"applyInboxLocalPart,omitempty"`
-	ApplyInboxAddress   string    `json:"applyInboxAddress,omitempty"`
-	ApplyInboxEnabled   bool      `json:"applyInboxEnabled"`
-	CreatedAt           time.Time `json:"createdAt"`
-	UpdatedAt           time.Time `json:"updatedAt"`
-}
-
-// EmailThread is one apply-mail conversation.
-type EmailThread = applymail.EmailThread
-
-// EmailMessage is one inbound or outbound message in a thread.
-type EmailMessage = applymail.EmailMessage
-
-// InterviewEvent is a candidate-visible interview from apply mail or a
-// first-party employer submission.
-type InterviewEvent = applymail.InterviewEvent
-
-// InterviewEventInput is the classifier output plus the owning mail context.
-type InterviewEventInput = applymail.InterviewEventInput
-
-// Answer is a reusable answer to a common screening question.
-type Answer struct {
-	ID        string    `json:"id"`
-	Category  string    `json:"category"`
-	Question  string    `json:"question"`
-	Answer    string    `json:"answer"`
-	IsDefault bool      `json:"isDefault"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
-}
-
-type AnswersPage struct {
-	Answers []Answer            `json:"answers"`
-	Totals  map[string]int      `json:"totals"`
-	Stats   *AnswerLibraryStats `json:"stats,omitempty"`
-}
-
-type AnswerLibraryStats struct {
-	CoveredCategories int `json:"coveredCategories"`
-	DefaultCount      int `json:"defaultCount"`
-}
-
-// CoverLetter is a generated or hand-written letter, optionally tied to a job.
-type CoverLetter struct {
-	ID         string    `json:"id"`
-	JobID      *string   `json:"jobId,omitempty"`
-	Title      string    `json:"title"`
-	JobTitle   string    `json:"jobTitle,omitempty"`
-	JobCompany string    `json:"jobCompany,omitempty"`
-	Body       string    `json:"body"`
-	Tone       string    `json:"tone"`
-	Source     string    `json:"source"`
-	Model      string    `json:"model,omitempty"`
-	CreatedAt  time.Time `json:"createdAt"`
-	UpdatedAt  time.Time `json:"updatedAt"`
-}
-
-// ApplyPreferences drives the Quick Review deck and the autopilot worker.
-type ApplyPreferences struct {
-	Titles            []string `json:"titles"`
-	Locations         []string `json:"locations"`
-	RemotePref        string   `json:"remotePref"`
-	MatchFloor        int      `json:"matchFloor"`
-	DailyCap          int      `json:"dailyCap"`
-	Sources           []string `json:"sources"`
-	ExcludedCompanies []string `json:"excludedCompanies"`
-	AutopilotEnabled  bool     `json:"autopilotEnabled"`
-	// Migration 405. Each filter passes a job that does not state the fact.
-	ExperienceLevels []string       `json:"experienceLevels"`
-	JobTypes         []string       `json:"jobTypes"`
-	ContractTypes    []string       `json:"contractTypes"`
-	Industries       []string       `json:"industries"`
-	LocationPrefs    []LocationPref `json:"locationPrefs"`
-	RadiusKm         *int           `json:"radiusKm"`
-	MinSalary        *int           `json:"minSalary"`
-	MinHourlyRate    *int           `json:"minHourlyRate"`
-	SalaryCurrency   string         `json:"salaryCurrency"`
-	WeeklyGoal       int            `json:"weeklyGoal"`
-	UpdatedAt        time.Time      `json:"updatedAt"`
-}
-
-// LocationPref is one place the candidate wants to work and the work modes
-// wanted there (remote, hybrid, on_site; none means any). Lat/Lng come from
-// the geo search when the place was picked from it; RadiusKm reaches out from
-// them.
-type LocationPref struct {
-	Name  string   `json:"name"`
-	Modes []string `json:"modes"`
-	Lat   *float64 `json:"lat,omitempty"`
-	Lng   *float64 `json:"lng,omitempty"`
 }
 
 // ReviewCard is one job-hunt review-deck entry: the job, its match, and an
@@ -656,41 +418,4 @@ type ReviewRank struct {
 	Fit          int     `json:"fit"`          // 0..100 match score (dominant)
 	Freshness    float64 `json:"freshness"`    // 0..15, decays to 0 over 14 days
 	GhostPenalty float64 `json:"ghostPenalty"` // 0..20
-}
-
-// Notification is one inbox entry.
-type Notification struct {
-	ID            int64      `json:"id"`
-	Kind          string     `json:"kind"`
-	Title         string     `json:"title"`
-	Body          string     `json:"body"`
-	JobID         *string    `json:"jobId,omitempty"`
-	ApplicationID *string    `json:"applicationId,omitempty"`
-	ReadAt        *time.Time `json:"readAt,omitempty"`
-	CreatedAt     time.Time  `json:"createdAt"`
-}
-
-type NotificationsPage struct {
-	Notifications []Notification `json:"notifications"`
-	Unread        int            `json:"unread"`
-	UnreadUpdates int            `json:"unreadUpdates"`
-	HasMore       bool           `json:"hasMore"`
-	Limit         int            `json:"limit"`
-	Offset        int            `json:"offset"`
-}
-
-type NotificationFilter struct {
-	Limit       int
-	Offset      int
-	Search      string
-	UpdatesOnly bool
-}
-
-// CreditLedgerEntry is one append-only credit balance adjustment.
-type CreditLedgerEntry struct {
-	ID        int64     `json:"id"`
-	Delta     int       `json:"delta"`
-	Reason    string    `json:"reason"`
-	RefID     string    `json:"refId,omitempty"`
-	CreatedAt time.Time `json:"createdAt"`
 }

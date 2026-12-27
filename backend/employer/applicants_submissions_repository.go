@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-job/eligibility"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/jackc/pgx/v5"
 )
@@ -35,7 +36,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	if err != nil {
 		return ApplyResult{}, err
 	}
-	defer tx.Rollback(ctx)
+	defer database.RollbackTx(ctx, tx)
 
 	var locked ApplyTarget
 	var applicationRoute string

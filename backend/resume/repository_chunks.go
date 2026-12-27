@@ -44,9 +44,9 @@ func insertResumeChunks(
 	batch := &pgx.Batch{}
 	for i, chunk := range chunks {
 		batch.Queue(insertResumeChunkSQL,
-			resumeID, int32(i), chunk.Section, chunk.SourcePath, chunk.Content,
-			int32(chunk.TokenCount), chunk.ContentHash, normalizedChunkEmbedding(chunk.Embedding),
-			chunk.EmbeddingModel, int32(chunk.EmbeddingDimensions()))
+			resumeID, database.Int32Clamp(i), chunk.Section, chunk.SourcePath, chunk.Content,
+			database.Int32Clamp(chunk.TokenCount), chunk.ContentHash, normalizedChunkEmbedding(chunk.Embedding),
+			chunk.EmbeddingModel, database.Int32Clamp(chunk.EmbeddingDimensions()))
 	}
 	// The results must be closed before the caller commits: pgx keeps the
 	// connection busy until Close returns.
@@ -122,12 +122,12 @@ func (r *Repository) BeginResumeProcessing(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 	rows, err := qtx.BeginResumeProcessing(ctx, postgres.BeginResumeProcessingParams{
 		ID:                     resumeID,
 		OwnerProfileID:         ownerUUID,
-		ExpectedMappingVersion: int32(expectedVersion),
+		ExpectedMappingVersion: database.Int32Clamp(expectedVersion),
 	})
 	if err != nil {
 		return nil, false, err
@@ -170,7 +170,7 @@ func (r *Repository) CompleteResumeProcessing(
 	if err != nil {
 		return nil, false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 	rows, err := qtx.CompleteResumeProcessing(ctx, postgres.CompleteResumeProcessingParams{
 		RawText:                rawText,
@@ -181,7 +181,7 @@ func (r *Repository) CompleteResumeProcessing(
 		ParseDiagnostics:       encodeParseDiagnostics(diagnostics),
 		ID:                     resumeID,
 		OwnerProfileID:         ownerUUID,
-		ExpectedMappingVersion: int32(expectedVersion),
+		ExpectedMappingVersion: database.Int32Clamp(expectedVersion),
 	})
 	if err != nil {
 		return nil, false, err
@@ -257,7 +257,7 @@ func (r *Repository) SyncResumeChunks(
 	if err != nil {
 		return err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	qtx := r.db.Q.WithTx(tx)
 	chunks, err = preserveResumeChunkEmbeddings(ctx, qtx, rid, chunks)
 	if err != nil {
@@ -298,13 +298,13 @@ func (r *Repository) IndexResumeChunks(
 	if err != nil {
 		return false, err
 	}
-	defer tx.Rollback(ctx) //nolint:errcheck
+	defer database.RollbackTx(ctx, tx)
 	var locked int
 	err = tx.QueryRow(ctx, `
 		select 1 from jobs.resumes
 		where id = $1 and owner_profile_id = $2 and mapping_version = $3
 		  and deleted_at is null
-		for update`, rid, owner, int32(expectedVersion)).Scan(&locked)
+		for update`, rid, owner, database.Int32Clamp(expectedVersion)).Scan(&locked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, nil
 	}

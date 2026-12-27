@@ -42,8 +42,6 @@ var jobsModuleRoutes = []struct {
 	{"/api/jobs/resume-intel", jobcontract.FlagJobsResumes},
 
 	{"/api/jobs/ai-apply", jobcontract.FlagJobsAiApply},
-	{"/api/jobs/autopilot", jobcontract.FlagJobsAiApply},
-	{"/api/jobs/review", jobcontract.FlagJobsAiApply},
 	{"/api/jobs/apply-preferences", jobcontract.FlagJobsAiApply},
 	{"/api/jobs/email-apply-operations", jobcontract.FlagJobsAiApply},
 
@@ -57,8 +55,6 @@ var jobsModuleRoutes = []struct {
 	{"/api/jobs/prep", jobcontract.FlagJobsInterviews},
 	{"/api/jobs/interviews", jobcontract.FlagJobsInterviews},
 
-	{"/api/jobs/market", jobcontract.FlagJobsMarket},
-	{"/api/jobs/salary-insights", jobcontract.FlagJobsMarket},
 	{"/api/jobs/comp", jobcontract.FlagJobsMarket},
 	{"/api/jobs/offers", jobcontract.FlagJobsMarket},
 

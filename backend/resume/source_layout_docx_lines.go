@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type docxParaBuild struct {
@@ -130,7 +132,9 @@ func readDOCXLayoutDoc(data []byte) (*layoutDoc, error) {
 					char, _ := xmlAttr(t, "char")
 					font, _ := xmlAttr(t, "font")
 					if code, err := strconv.ParseUint(char, 16, 32); err == nil {
-						p.cur.text.WriteString(symbolGlyph(string(rune(code)), font))
+						if r, ok := database.RuneFromUint64(code); ok {
+							p.cur.text.WriteString(symbolGlyph(string(r), font))
+						}
 					}
 				}
 			case "sectPr":

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func TestBuildResumeDocx(t *testing.T) {
 		dec := xml.NewDecoder(strings.NewReader(content))
 		for {
 			_, err := dec.Token()
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				break
 			}
 			if err != nil {
@@ -304,7 +305,7 @@ func TestBuildResumeDocxStripsXMLIllegalControlChars(t *testing.T) {
 	dec := xml.NewDecoder(strings.NewReader(doc))
 	for {
 		_, err := dec.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

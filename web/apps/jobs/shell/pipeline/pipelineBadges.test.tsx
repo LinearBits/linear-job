@@ -11,7 +11,8 @@ const api = vi.hoisted(() => ({
   getCandidateInboxActivity: vi.fn(),
   fetchApplicationCounts: vi.fn(),
   subscribeApplications: vi.fn(
-    (_listener: (message: { kind: string; change: { source: string } }) => void) => () => {},
+    (_listener: (message: { kind: string; change: { source: string; status?: string } }) => void) =>
+      () => {},
   ),
   subscribe: vi.fn(
     (_options: { onEvent: (event: { id?: number; scope?: string }) => void }) => () => {},
@@ -34,7 +35,8 @@ vi.mock('@jobs/shell/jobs/data/applicationReads', () => ({
 vi.mock('@jobs/platform/api/notificationApi', () => ({
   subscribeNotificationEvents: api.subscribe,
 }));
-vi.mock('./applications/applicationEvents', () => ({
+vi.mock('./applications/applicationEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./applications/applicationEvents')>()),
   subscribeApplicationEvents: api.subscribeApplications,
 }));
 
@@ -177,7 +179,8 @@ describe('pipeline badges', () => {
   it('refreshes the count when a run replaces or clears an alert before notification delivery', async () => {
     api.getCandidateInboxActivity
       .mockResolvedValueOnce(inbox(1, 10))
-      .mockResolvedValueOnce(inbox(2, 11));
+      .mockResolvedValueOnce(inbox(2, 11))
+      .mockResolvedValueOnce(inbox(0, 10));
     render(<Badges />);
     await waitFor(() => expect(screen.getByText('active:7 unread:1')).toBeTruthy());
     const onChange = api.subscribeApplications.mock.calls[0]![0];
@@ -185,6 +188,8 @@ describe('pipeline badges', () => {
     onChange({ kind: 'change', change: { source: 'ai-apply' } });
     await waitFor(() => expect(screen.getByText('active:7 unread:2')).toBeTruthy());
     expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(2);
+    onChange({ kind: 'change', change: { source: 'web', status: '' } });
+    await waitFor(() => expect(screen.getByText('active:7 unread:0')).toBeTruthy());
   });
 
   it('discards old-account badge responses when the signed-in account changes', async () => {

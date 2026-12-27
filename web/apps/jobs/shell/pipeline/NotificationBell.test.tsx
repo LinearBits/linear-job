@@ -18,7 +18,11 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => api);
 vi.mock('@jobs/shell/pipeline', () => ({ useInboxUnread: () => badges.unread }));
 vi.mock('./pipelineBadges', () => ({ publishInboxUnread: badges.publishInboxUnread }));
 
-const stream = vi.hoisted(() => ({ subscribe: vi.fn() }));
+const stream = vi.hoisted(() => ({ subscribe: vi.fn(), applications: vi.fn() }));
+vi.mock('./applications/applicationEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./applications/applicationEvents')>()),
+  subscribeApplicationEvents: stream.applications,
+}));
 vi.mock('@jobs/platform/api/notificationApi', () => ({
   subscribeNotificationEvents: stream.subscribe,
 }));
@@ -72,6 +76,7 @@ describe('NotificationBell', () => {
     api.markAllInboxRead.mockResolvedValue(undefined);
     api.markInboxRead.mockResolvedValue(undefined);
     stream.subscribe.mockReturnValue(() => {});
+    stream.applications.mockReturnValue(() => {});
     api.getCandidateInboxUnread.mockResolvedValue(0);
   });
   afterEach(() => cleanup());
@@ -183,6 +188,34 @@ describe('NotificationBell', () => {
     expect(applied.textContent).not.toContain('ai-apply-run:');
     fireEvent.click(applied);
     await waitFor(() => expect(api.markInboxRead).toHaveBeenCalledWith(6));
+  });
+
+  it('removes deleted run alerts from an open bell and preserves a read Applied link', async () => {
+    const keep = {
+      ...n(8, 'ai_apply', 'Applied: Engineer', 2, true),
+      body: 'ai-apply-run:kept\nApplied.',
+    };
+    const failed = {
+      ...n(9, 'ai_apply', 'AI Apply could not apply: Analyst', 1),
+      body: 'ai-apply-run:gone\nRetry.',
+    };
+    api.listInbox.mockResolvedValueOnce({ notifications: [failed, keep] });
+    renderBell();
+    fireEvent.click(screen.getByRole('button', { name: 'Jobs notifications, 3 unread' }));
+    await screen.findByRole('link', { name: /could not apply: Analyst/ });
+    api.listInbox.mockResolvedValueOnce({ notifications: [keep] });
+    stream.applications.mock.calls[0]![0]({
+      kind: 'change',
+      change: { source: 'web', status: '' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: /could not apply: Analyst/ })).toBeNull(),
+    );
+    const link = screen.getByRole('link', { name: /Applied: Engineer/ });
+    expect(link.getAttribute('href')).toBe('/jobs/apply/ai?run=kept&view=activity');
+    expect(link.textContent).not.toContain('Unread');
+    fireEvent.click(link);
+    expect(api.markInboxRead).not.toHaveBeenCalled();
   });
 
   it('offers a retry when the notifications do not load', async () => {

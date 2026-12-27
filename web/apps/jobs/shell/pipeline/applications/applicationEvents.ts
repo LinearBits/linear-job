@@ -18,6 +18,13 @@ export type ApplicationEventsMessage =
 
 type Listener = (message: ApplicationEventsMessage) => void;
 
+export function affectsApplicationAlerts(event: ApplicationEventsMessage): boolean {
+  // A deletion event carries the application ID and an empty status.
+  return (
+    event.kind === 'resync' || event.change.source === 'ai-apply' || event.change.status === ''
+  );
+}
+
 const EVENTS_PATH = '/api/jobs/events';
 /** The server replays the last 2 minutes of events to a stream that resumes with Last-Event-ID. */
 export const REPLAY_WINDOW_MS = 2 * 60_000;

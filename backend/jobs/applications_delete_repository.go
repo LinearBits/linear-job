@@ -84,6 +84,12 @@ func (r *Repository) deleteApplicationIf(ctx context.Context, id, profileID stri
 			return false, err
 		}
 	}
+	// The application foreign key clears application_id on deletion, so remove
+	// the run alerts while the owner and application are still linked.
+	if _, err := tx.Exec(ctx, `delete from jobs.jobtrace_notifications
+		where profile_id=$1 and application_id=$2 and kind='ai_apply'`, pid, uid); err != nil {
+		return false, err
+	}
 	n, err := postgres.New(tx).DeleteJobtraceApplication(ctx, postgres.DeleteJobtraceApplicationParams{ID: uid, ProfileID: pid})
 	if err != nil {
 		return false, err

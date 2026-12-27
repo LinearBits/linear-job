@@ -184,6 +184,7 @@ func (r *Repository) NotificationReplayStart(ctx context.Context, profileID, org
 		  coalesce((
 		    select id from jobs.jobtrace_notifications
 		    where profile_id=$1::uuid
+		      and not (kind='ai_apply' and application_id is null and body like 'ai-apply-run:%')
 		    order by id desc offset $3 limit 1), 0),
 		  coalesce((
 		    select id from jobs.employer_notifications
@@ -209,6 +210,7 @@ func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, orga
 		select id, kind, title, body, created_at
 		from jobs.jobtrace_notifications
 		where profile_id=$1::uuid and id > $2
+		  and not (kind='ai_apply' and application_id is null and body like 'ai-apply-run:%')
 		order by id limit $3`, profileID, candidateAfter, notificationPageSize)
 	if err != nil {
 		return nil, candidateAfter, employerAfter, err

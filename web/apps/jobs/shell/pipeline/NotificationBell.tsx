@@ -18,6 +18,10 @@ import { usePrivateReminders } from '@jobs/shell/privateWorkspace/PrivateReminde
 import { publishInboxUnread } from './pipelineBadges';
 import { aiApplyNotificationHref, displayNotificationBody } from './notificationLinks';
 import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
+import {
+  affectsApplicationAlerts,
+  subscribeApplicationEvents,
+} from './applications/applicationEvents';
 
 /** One bell row: every notification of a kind, newest first. */
 export interface NotificationGroup {
@@ -121,15 +125,21 @@ function useJobsAlerts(active: boolean) {
     if (!active) return;
     load();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = subscribeNotificationEvents({
+    const scheduleLoad = () => {
+      clearTimeout(timer);
+      timer = setTimeout(load, 250);
+    };
+    const stopNotifications = subscribeNotificationEvents({
       onEvent: (event) => {
-        if (event.kind && event.kind !== 'ai_apply') return;
-        clearTimeout(timer);
-        timer = setTimeout(load, 250);
+        if (!event.kind || event.kind === 'ai_apply') scheduleLoad();
       },
     });
+    const stopApplications = subscribeApplicationEvents((event) => {
+      if (affectsApplicationAlerts(event)) scheduleLoad();
+    });
     return () => {
-      stop();
+      stopNotifications();
+      stopApplications();
       clearTimeout(timer);
       requestVersion.current++;
     };

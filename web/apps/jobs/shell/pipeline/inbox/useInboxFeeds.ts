@@ -186,6 +186,7 @@ export function useInboxFeeds({
     return () => clearTimeout(t);
   }, [q]);
 
+  const shownFolderRef = useRef(effectiveFolder);
   const mailQuery = useQuery(
     {
       queryKey: [
@@ -226,6 +227,13 @@ export function useInboxFeeds({
       setLoading(false);
       return;
     }
+    // Never show one folder's rows under another folder's name: Trash offers "Delete forever".
+    if (mailQuery.isPending && shownFolderRef.current !== effectiveFolder) {
+      setThreads([]);
+      setTotal(0);
+      mailLoadedRef.current = false;
+    }
+    shownFolderRef.current = effectiveFolder;
     if (!mailLoadedRef.current && mailQuery.isFetching) setLoading(true);
     if (mailQuery.isSuccess) {
       const res = mailQuery.data;
@@ -255,7 +263,9 @@ export function useInboxFeeds({
     mailQuery.error,
     mailQuery.isError,
     mailQuery.isFetching,
+    mailQuery.isPending,
     mailQuery.isSuccess,
+    effectiveFolder,
     openRef,
     openSourceRef,
     refreshOpenMailRef,

@@ -1,7 +1,7 @@
 import type { RefObject } from 'react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { SALARY_CURRENCIES } from '@jobs/shell/salaries/salaryInsightsApi';
+import { SALARY_CURRENCIES } from '@jobs/shell/salaries/salaryCurrencies';
 import type {
   EmployerJob,
   EmployerJobInput,

@@ -35,9 +35,9 @@ const under = (base: string) => (pathname: string) =>
 
 /**
  * Every key binding in Jobs, grouped by the page that owns it. Each entry
- * mirrors a real listener (JobsBoard, JobDetailDrawer, ApplicationsPage,
- * ApplicationCard, ReviewDeck, AIApplyDeckView, useResumeShortcuts,
- * EmployerWorkspace/EmployerCandidates); change both together.
+ * mirrors a real listener (JobDetailDrawer, AIApplyApplyTab, ApplicationsPage,
+ * ApplicationCard, useResumeShortcuts, EmployerWorkspace/EmployerCandidates);
+ * change both together.
  */
 const JOBS_SHORTCUT_GROUPS: readonly JobsShortcutGroup[] = [
   {
@@ -51,22 +51,6 @@ const JOBS_SHORTCUT_GROUPS: readonly JobsShortcutGroup[] = [
     ],
   },
   {
-    id: 'search',
-    title: 'Find jobs',
-    matches: under(JOBS_PATHS.search),
-    shortcuts: [
-      { label: 'Focus the search box', chords: [['/']] },
-      { label: 'Next job', chords: [['j'], ['↓']] },
-      { label: 'Previous job', chords: [['k'], ['↑']] },
-      { label: 'Open the focused job', chords: [['Enter']] },
-      { label: 'Save or unsave the focused job', chords: [['s']] },
-      { label: 'Add the focused job to compare', chords: [['c']] },
-      { label: 'Hide the focused job', chords: [['h']] },
-      { label: 'Preview pane (wide screens)', chords: [['p']] },
-      { label: 'Close compare or clear the selection', chords: [['Esc']] },
-    ],
-  },
-  {
     id: 'job',
     title: 'Job details',
     matches: under(JOBS_PATHS.search),
@@ -74,7 +58,7 @@ const JOBS_SHORTCUT_GROUPS: readonly JobsShortcutGroup[] = [
       { label: 'Previous job', chords: [['←'], ['k']] },
       { label: 'Next job', chords: [['→'], ['j']] },
       { label: 'Save the job', chords: [['s']] },
-      { label: 'Hide the job', chords: [['h']] },
+      { label: 'Not interested', chords: [['h']] },
       { label: 'This dialog’s shortcuts', chords: [['?']] },
     ],
   },
@@ -83,11 +67,9 @@ const JOBS_SHORTCUT_GROUPS: readonly JobsShortcutGroup[] = [
     title: 'AI Apply',
     matches: under(JOBS_PATHS.applyAI),
     shortcuts: [
-      { label: 'Approve the top match', chords: [['→']] },
-      { label: 'Decline the top match', chords: [['←']] },
-      { label: 'Skip it for later', chords: [['s']] },
-      { label: 'Open the top match', chords: [['Enter'], ['o']] },
-      { label: 'Previous / next run (Apply)', chords: [['←'], ['→']], join: '/' },
+      { label: 'Next / previous run in the queue', chords: [['j'], ['k']], join: '/' },
+      { label: 'Select or deselect the focused run', chords: [['x']] },
+      { label: 'Switch between Queue and Companies', chords: [['d']] },
     ],
   },
   {

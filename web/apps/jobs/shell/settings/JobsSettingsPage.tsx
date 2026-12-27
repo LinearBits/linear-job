@@ -11,7 +11,10 @@ import { SearchSettingsPage } from './pages/SearchSettingsPage';
 import { PipelineInboxSettingsPage } from './pages/PipelineInboxSettingsPage';
 import { NotificationsSettingsPage } from './pages/NotificationsSettingsPage';
 import { DisplayPreferencesPage } from './pages/DisplayPreferencesPage';
-import { DataPrivacySettingsPage } from './pages/DataPrivacySettingsPage';
+
+const DataPrivacySettingsPage = lazy(() =>
+  import('./pages/DataPrivacySettingsPage').then((m) => ({ default: m.DataPrivacySettingsPage })),
+);
 
 const GettingStartedSettingsPage = lazy(() =>
   import('./pages/GettingStartedSettingsPage').then((m) => ({
@@ -86,7 +89,14 @@ export function JobsSettingsPage() {
         }
       />
       <Route path={P.preferences} element={<DisplayPreferencesPage />} />
-      <Route path={P.data} element={<DataPrivacySettingsPage />} />
+      <Route
+        path={P.data}
+        element={
+          <LazySlot>
+            <DataPrivacySettingsPage />
+          </LazySlot>
+        }
+      />
       <Route path="*" element={<Navigate to={jobsSettingsPath('')} replace />} />
     </>
   );

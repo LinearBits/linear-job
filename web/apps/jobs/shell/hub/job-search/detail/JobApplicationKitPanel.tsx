@@ -310,15 +310,6 @@ export function JobApplicationKitPanel({
               !requiredScreeningComplete ||
               !firstPartyConsent
             }
-            title={
-              !hasFirstPartyResume
-                ? 'Select or link a résumé before submitting'
-                : !requiredScreeningComplete
-                  ? 'Answer every required employer question'
-                  : !firstPartyConsent
-                    ? 'Review and accept the sharing consent'
-                    : undefined
-            }
             className={PRIMARY_BTN}
           >
             {applying && (
@@ -506,7 +497,20 @@ export function JobApplicationKitPanel({
       )}
       <p className="mt-2 text-[length:var(--fs-xs)] leading-relaxed text-ink3">
         {firstPartyJob ? (
-          'Direct submission is free. Nothing is sent until you press Submit application, and duplicate clicks reuse the same submission key.'
+          !hasFirstPartyResume ? (
+            <>
+              Add a résumé before you submit.{' '}
+              <Link to={JOBS_PATHS.resumes} className="font-medium text-accent hover:underline">
+                Go to Résumés
+              </Link>
+            </>
+          ) : !requiredScreeningComplete ? (
+            'Answer every required question to submit.'
+          ) : !firstPartyConsent ? (
+            'Tick the consent box to submit.'
+          ) : (
+            'Applying is free. Nothing is sent until you press Submit application.'
+          )
         ) : (
           <>
             Assisted Apply opens the employer form and records the application for free. You finish

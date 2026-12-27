@@ -862,20 +862,22 @@ describe('JobDetailDrawer kit builder picker', () => {
     });
 
     render(
-      <JobDetailDrawer
-        jobId="j1"
-        summary={internalJob}
-        match={null}
-        application={application()}
-        activeResumeId={null}
-        canWrite={true}
-        onClose={vi.fn()}
-        onSave={vi.fn()}
-        onMove={vi.fn()}
-        onLinkVariant={vi.fn()}
-        onPrepareInterview={vi.fn()}
-        onOpenResumes={vi.fn()}
-      />,
+      <MemoryRouter>
+        <JobDetailDrawer
+          jobId="j1"
+          summary={internalJob}
+          match={null}
+          application={application()}
+          activeResumeId={null}
+          canWrite={true}
+          onClose={vi.fn()}
+          onSave={vi.fn()}
+          onMove={vi.fn()}
+          onLinkVariant={vi.fn()}
+          onPrepareInterview={vi.fn()}
+          onOpenResumes={vi.fn()}
+        />
+      </MemoryRouter>,
     );
 
     await screen.findByText('Review and submit your application');
@@ -886,7 +888,8 @@ describe('JobDetailDrawer kit builder picker', () => {
     );
     const submit = screen.getByRole('button', { name: 'Submit application' });
     expect((submit as HTMLButtonElement).disabled).toBe(true);
-    expect(submit.getAttribute('title')).toMatch(/Select or link a résumé/);
+    expect(screen.getByText(/Add a résumé before you submit/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Go to Résumés' })).toBeTruthy();
   });
 
   it('labels posting confidence as the inverse of ghost risk', async () => {
@@ -1366,7 +1369,7 @@ describe('JobDetailDrawer result browsing', () => {
       onNotInterested: vi.fn(),
       ...overrides,
     };
-    render(<JobDetailDrawer {...props} />);
+    render(<JobDetailDrawer {...props} />, { wrapper: MemoryRouter });
     return props;
   }
 

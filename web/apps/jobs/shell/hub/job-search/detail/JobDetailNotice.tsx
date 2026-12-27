@@ -19,7 +19,7 @@ export function JobDetailNotice({
     <Notice
       badge={
         notice.kind === 'ok'
-          ? 'Saved'
+          ? 'Done'
           : notice.kind === 'mail-setup'
             ? 'Setup'
             : notice.kind === 'todo'

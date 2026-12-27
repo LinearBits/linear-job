@@ -97,25 +97,6 @@ func (r *Repository) writeApplyPreferences(ctx context.Context, tx pgx.Tx, pid p
 	return out, nil
 }
 
-func (r *Repository) ListAutopilotPreferences(ctx context.Context, cursor string, limit int) ([]string, error) {
-	after, err := keysetCursorUUID(cursor)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := r.db.Q.ListJobtraceAutopilotProfiles(ctx, postgres.ListJobtraceAutopilotProfilesParams{
-		Cursor: after,
-		Lim:    database.Int32Clamp(limit),
-	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, len(rows))
-	for i, row := range rows {
-		out[i] = database.PgUUIDString(row.ProfileID)
-	}
-	return out, nil
-}
-
 func nonNilSlice(s []string) []string {
 	if s == nil {
 		return []string{}

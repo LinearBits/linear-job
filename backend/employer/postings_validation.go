@@ -9,7 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-job/internal/postingtext"
-	"github.com/LinearBits/linear-job/internal/roles"
 )
 
 func normalizePostingInput(in PostingInput) PostingInput {
@@ -186,9 +185,6 @@ func validatePostingInput(in PostingInput, publishing bool) error {
 			return postingProblem("Add a location before publishing, even for remote roles.")
 		case utf8.RuneCountInString(in.Description) < 40:
 			return postingProblem("Write a description of at least 40 characters before publishing.")
-		}
-		if postingtext.ITOnly() && !roles.IsIT(in.Title, in.Department) {
-			return ErrNotTechRole
 		}
 	}
 	return nil

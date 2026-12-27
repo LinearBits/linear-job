@@ -69,7 +69,7 @@ func TestConnectorRoutesAreTheUnauthenticatedOnes(t *testing.T) {
 			t.Errorf("%q not a connector route", pattern)
 		}
 	}
-	for _, pattern := range []string{"POST /api/jobs/oauth/authorize", "GET /api/jobs/connected-apps", "POST /api/jobs/telegram/link-code"} {
+	for _, pattern := range []string{"POST /api/mcp/oauth/authorize", "GET /api/mcp/connected-apps", "POST /api/jobs/telegram/link-code"} {
 		if IsConnectorRoute(pattern) {
 			t.Errorf("%q must keep the session guard", pattern)
 		}

@@ -75,13 +75,6 @@ vi.mock('./studio/useStudioServices', async (importOriginal) => {
   };
 });
 
-// The live preview decorates entities with market intel; these tests cover the
-// editor, so both lookups answer "unavailable".
-vi.mock('./intel/intelApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./intel/intelApi')>()),
-  batchResumeIntel: async () => null,
-}));
-
 // The practice bridge reaches into Learn's catalog and stores; its own suite
 // covers it, so here it only has to prove the editor mounts it on its tab.
 vi.mock('./prepare/PrepareWithLinearBits', () => ({

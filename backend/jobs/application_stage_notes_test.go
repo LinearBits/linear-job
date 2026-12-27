@@ -66,9 +66,6 @@ func (s *eventRecordingExtensionStore) InsertApplicationEvent(_ context.Context,
 	s.events = append(s.events, ev)
 	return ev, nil
 }
-func (s *eventRecordingExtensionStore) QuerySalaryBenchmarks(context.Context, string, string, string, string, int) (CompBenchmarkDTO, error) {
-	return CompBenchmarkDTO{}, nil
-}
 func (s *eventRecordingExtensionStore) ListApplicationEvents(context.Context, string, string) ([]ApplicationEventDTO, error) {
 	return s.events, nil
 }

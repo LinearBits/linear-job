@@ -181,9 +181,5 @@ func TestResolveAIClientProviderAndLegacyFallback(t *testing.T) {
 // Legacy OpenAI keys remain available until a provider selection is saved.
 // Callers outside this package use it to share the same routing rules.
 func ResolveAIClient(ctx context.Context, profiles AIKeyStore, fallback *resumeopenai.Client, profileID string) (*resumeopenai.Client, error) {
-	mode := ModeUser
-	if _, ok := profiles.(platformAISettingsLookupStore); !ok {
-		mode = ModeBackground
-	}
-	return ResolveAIFeatureClient(ctx, profiles, fallback, profileID, FeatureResume, mode)
+	return ResolveAIFeatureClient(ctx, profiles, fallback, profileID, FeatureResume)
 }

@@ -159,13 +159,6 @@ func TestLocationRemoteScopes(t *testing.T) {
 			t.Errorf("locationNamesWorldRegion(%q) = %v, want %v", in, got, want)
 		}
 	}
-	// A world region never lets every remote job worldwide ride along.
-	if (JobFilter{Location: "Remote - APAC"}).includeRemoteFor("") {
-		t.Error("Remote - APAC should not ride along remote jobs")
-	}
-	if !(JobFilter{Location: "Austin, TX"}).includeRemoteFor("United States") {
-		t.Error("Austin, TX should keep eligible US remote roles")
-	}
 }
 
 // locationFilterPattern turns the free-text location filter into a

@@ -51,7 +51,7 @@ func TestCatalogCoversJobsMailOwners(t *testing.T) {
 		"linear-job/backend/notify/worker.go":            true,
 		"linear-job/backend/internal/jobmail/jobmail.go": true,
 	}
-	methods := map[string]bool{"SendNotification": true, "SendFrom": true, "SendPlain": true, "SendPlainReplyTo": true, "SendRaw": true, "SendTemplate": true, "SendPasswordReset": true, "SendAccountActivation": true, "SendCompInvitation": true, "SendCompGranted": true, "SendSavedSearchDigest": true, "SendVerificationCode": true, "SendPlatformReport": true}
+	methods := map[string]bool{"SendNotification": true, "SendFrom": true, "SendPlain": true, "SendPlainReplyTo": true, "SendRaw": true, "SendTemplate": true, "SendPasswordReset": true, "SendAccountActivation": true, "SendCompInvitation": true, "SendCompGranted": true, "SendVerificationCode": true, "SendPlatformReport": true}
 	const backend = "../.."
 	err := filepath.WalkDir(backend, func(path string, d fs.DirEntry, walkErr error) error {
 		if walkErr != nil {

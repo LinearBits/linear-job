@@ -1,5 +1,5 @@
 import type { ApplicationCapture } from './applicationCapture';
-import type { BoardEligibility, MatchCoverage, MatchScorerVersion } from './boardRankingTypes';
+import type { MatchScorerVersion } from './boardRankingTypes';
 import type { ApplicationLeadFields } from './applicationLeadTypes';
 import type { RoleCategory } from './roleTaxonomy';
 
@@ -15,7 +15,7 @@ export type {
   ProfileLanguage,
 } from './applicantProfileTypes';
 export type { ApplyPreferences, LocationPref, RemotePref, WorkMode } from './applyPreferencesTypes';
-export type { BoardEligibility, MatchCoverage, MatchScorerVersion } from './boardRankingTypes';
+export type { MatchScorerVersion } from './boardRankingTypes';
 export type {
   Answer,
   AnswerCategory,
@@ -28,28 +28,6 @@ export type {
   MailFolder,
   ReviewDecisionKind,
 } from './messagingTypes';
-
-/** Public employer profile for the company popover (board → canonical). */
-export interface CompanyProfile {
-  id: string;
-  boardId: string;
-  slug: string;
-  name: string;
-  logoUrl: string;
-  websiteUrl: string;
-  careersUrl: string;
-  linkedinUrl: string;
-  shortDescription: string;
-  industry: string;
-  employeeRange: string;
-  hqCity: string;
-  hqRegion: string;
-  hqCountry: string;
-  domain: string;
-  enrichmentStatus: string;
-  activeJobCount: number;
-  resolved: boolean;
-}
 
 export interface JobEvent {
   id: number;
@@ -168,8 +146,6 @@ export interface JobDetail extends JobSummary {
   compSource?: 'posting' | 'extension' | string;
   /** Known boards and aggregators where this job was found. */
   sources?: JobSourceListing[] | undefined;
-  /** Statistical market salary benchmark percentiles. */
-  salaryBenchmark?: SalaryBenchmark | undefined;
   /**
    * The source may not be republished: `description` is an excerpt and the
    * full posting lives at `linkOutUrl`.
@@ -187,159 +163,6 @@ interface JobSourceListing {
   isDirectAts: boolean;
   firstSeenAt: string;
   lastSeenAt: string;
-}
-
-interface SalaryBenchmark {
-  p25?: number;
-  median?: number;
-  p75?: number;
-  currency?: string;
-  sampleCount: number;
-  verdict?: 'top_percentile' | 'above_median' | 'at_market' | 'below_median' | string;
-}
-
-/** Per-option tallies for filter sidebar facets (filter-aware / disjunctive). */
-type JobFacetCounts = {
-  sources?: Record<string, number>;
-  departments?: Record<string, number>;
-  workModes?: Record<string, number>;
-  employmentTypes?: Record<string, number>;
-  contractTypes?: Record<string, number>;
-  seniorities?: Record<string, number>;
-  salaryCurrencies?: Record<string, number>;
-  benefits?: Record<string, number>;
-  industries?: Record<string, number>;
-  companySizes?: Record<string, number>;
-  applicationChannels?: Record<string, number>;
-  payTransparency?: Record<string, number>;
-};
-
-export interface JobsPage {
-  jobs: JobSummary[];
-  total: number;
-  limit: number;
-  offset: number;
-  facets?: {
-    sources: string[];
-    departments: string[];
-    workModes: string[];
-    employmentTypes: string[];
-    contractTypes?: string[];
-    seniorities: string[];
-    salaryCurrencies: string[];
-    benefits: string[];
-    industries: string[];
-    companySizes: string[];
-    applicationChannels: string[];
-    payTransparency?: string[];
-    counts?: JobFacetCounts;
-  };
-  /** Keyset cursor for the next page; absent on the last page. */
-  nextCursor?: string;
-  matchCoverage?: MatchCoverage;
-  eligibility?: BoardEligibility;
-  /** Postings per role category for the current filters minus `role`. */
-  roleCounts?: Partial<Record<RoleCategory, number>>;
-  error?: string;
-  preview?: boolean;
-}
-
-export interface JobSearchQuery {
-  q?: string;
-  /**
-   * Server-side tech role filter: postings in any of these categories. Sent as
-   * `role=a,b`; saved searches store it under this name.
-   */
-  roles?: RoleCategory[];
-  /** Canonical country derived from the posting's free-text location. */
-  country?: string;
-  company?: string;
-  remote?: 'true' | 'false' | '';
-  status?: 'active' | 'gone' | 'unverified' | '';
-  source?: string;
-  location?: string;
-  department?: string;
-  workMode?: 'remote' | 'hybrid' | 'on_site' | '';
-  employmentType?: string;
-  employmentTypes?: string[];
-  contractTypes?: string[];
-  payPeriod?: 'year' | 'hour' | '';
-  payUnit?: 'hour' | 'day' | 'week' | 'month' | 'year' | '';
-  seniority?: string;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  /** 'not_false' hides roles known not to sponsor; unset follows the vault. */
-  sponsorship?: 'true' | 'false' | 'not_false' | 'any' | '';
-  /** Unset: the vault's eligibility defaults apply; false turns them off. */
-  eligibleOnly?: boolean;
-  excludeClearance?: boolean;
-  payTransparency?: 'disclosed' | '';
-  benefits?: string[];
-  industry?: string;
-  companySize?: string;
-  applicationChannel?: 'internal' | 'email' | 'external' | '';
-  postedWithinDays?: 1 | 3 | 7 | 14 | 30;
-  postedWithinHours?: 1 | 2 | 4 | 12 | 24;
-  excludedCompanies?: string[];
-  excludedSkills?: string[];
-  changedWithinDays?: 1 | 3 | 7 | 30;
-  ghostRisk?: 'fresh' | 'aging' | 'stale' | '';
-  sort?: 'relevance' | 'fresh' | 'ghost' | 'company' | 'posted' | 'salary' | 'match' | 'distance';
-  /**
-   * Resume whose persisted scores back `matchFloor` and `sort: 'match'`. The
-   * server owner-checks it, so sending it makes the otherwise-public browse
-   * read require a session — only send one the signed-in user owns.
-   */
-  resumeId?: string;
-  /** 0-100. Rejected by the server unless `resumeId` is sent alongside it. */
-  matchFloor?: number;
-  /**
-   * Keeps jobs carrying at least one of these skills. The server normalizes
-   * each token to the canonical lexicon form, so 'golang' and 'Go' both match
-   * jobs stored as 'go'.
-   */
-  skills?: string[];
-  /** Nearby origin + radius (km). Ungeocoded rows may still match `location` text. */
-  lat?: number;
-  lng?: number;
-  radiusKm?: number;
-  /** Include remote roles eligible for the chosen location/country (default true unless non-remote workMode is active). */
-  includeRemote?: boolean | undefined;
-  limit?: number;
-  offset?: number;
-  /** A page's nextCursor; takes precedence over offset. */
-  cursor?: string;
-}
-
-/**
- * One typeahead row from GET /api/jobs/suggest. `kind` decides how a pick is
- * applied: a company filters the board by `companySlug`, a title or skill
- * becomes the free-text query.
- */
-export interface JobSearchSuggestion {
-  kind: 'company' | 'title' | 'skill';
-  label: string;
-  companySlug?: string;
-}
-
-export interface JobSearchSuggestions {
-  suggestions: JobSearchSuggestion[];
-}
-
-/** GET /api/jobs/match-count — board-wide, not a tally of a loaded page. */
-export interface JobMatchCount {
-  resumeId: string;
-  minScore: number;
-  count: number;
-}
-
-export interface JobStats {
-  preview?: true;
-  newToday: number;
-  updatedToday: number;
-  activeTotal: number;
-  highGhost: number;
 }
 
 export type FetchJobReason = 'not_found' | 'network' | 'server';
@@ -459,21 +282,4 @@ export interface JobMatch {
 
 export type MatchMap = Record<string, JobMatch>;
 
-/** GET /api/jobs/matches — catalog-ranked hybrid matches for ResumeLab. */
-export interface ResumeJobMatchRow {
-  job: JobSummary;
-  match: JobMatch;
-}
-
-export interface ResumeMatchesPage {
-  resumeId: string;
-  scoring: 'ready' | 'pending';
-  matches: ResumeJobMatchRow[];
-}
-
 export type JobsResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
-
-export interface ReviewCard {
-  job: JobSummary;
-  match: JobMatch;
-}

@@ -107,10 +107,6 @@ unless you set `RESUME_PARSER_API_URL`.
 [linear-browser-extension](https://github.com/LinearBits/linear-browser-extension) and connect it
 from **Settings → Connections**.
 
-**Sample data.** `VITE_JOBS_DEMO_DATA=1` returns sample postings from the catalog client in
-development. The job board that listed them is no longer mounted, so add an application by hand on
-**Find jobs** to fill the pipeline.
-
 ## Injecting Jobs into LinearBits
 
 You need this section only when you change how the two repositories connect or build the server

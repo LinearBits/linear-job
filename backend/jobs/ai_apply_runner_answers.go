@@ -258,7 +258,7 @@ func (h *Handler) aiApplyAIClient(ctx context.Context, p *jobcontract.Profile) *
 	if p == nil {
 		return nil
 	}
-	ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureApply, ModeUser)
+	ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureApply)
 	if err != nil || ai == nil || !ai.Enabled() {
 		return nil
 	}

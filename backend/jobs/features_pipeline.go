@@ -5,25 +5,6 @@ import (
 	"time"
 )
 
-// CompBenchmarkDTO holds compensation benchmark percentiles (used by the Offer
-// & Comp Lab and negotiation plans; populated from static official benchmarks
-// or user-supplied figures rather than crawled job postings).
-type CompBenchmarkDTO struct {
-	RoleCategory      string `json:"roleCategory,omitempty"`
-	Country           string `json:"country,omitempty"`
-	Seniority         string `json:"seniority,omitempty"`
-	Currency          string `json:"currency"`
-	SampleSize        int    `json:"sampleSize"`
-	Min               int    `json:"min"`
-	P25               int    `json:"p25"`
-	P50               int    `json:"p50"`
-	P75               int    `json:"p75"`
-	P90               int    `json:"p90"`
-	Max               int    `json:"max"`
-	OfferedAnnual     int    `json:"offeredAnnual,omitempty"`
-	OfferedPercentile *int   `json:"offeredPercentile,omitempty"`
-}
-
 // ApplicationEventDTO represents a timeline stage change, note, or reminder.
 type ApplicationEventDTO struct {
 	ID            string     `json:"id"`
@@ -61,10 +42,6 @@ type StaleApplicationNudgeDTO struct {
 	SuggestedNote string    `json:"suggestedNote"`
 }
 
-type salaryBenchmarkStore interface {
-	QuerySalaryBenchmarks(ctx context.Context, roleCategory, country, seniority, currency string, offered int) (CompBenchmarkDTO, error)
-}
-
 type featurePipelineStore interface {
 	InsertApplicationEvent(ctx context.Context, applicationID, profileID, kind, fromStatus, toStatus, note string, dueAt *time.Time) (ApplicationEventDTO, error)
 	ListApplicationEvents(ctx context.Context, applicationID, profileID string) ([]ApplicationEventDTO, error)
@@ -78,16 +55,4 @@ func (h *Handler) pipelineStore() (featurePipelineStore, bool) {
 		return s, true
 	}
 	return nil, false
-}
-
-// QuerySalaryBenchmarks returns an empty benchmark struct now that crawled
-// salary aggregations are retired in favor of static official CDN benchmarks.
-func (r *Repository) QuerySalaryBenchmarks(_ context.Context, roleCategory, country, seniority, currency string, offered int) (CompBenchmarkDTO, error) {
-	return CompBenchmarkDTO{
-		RoleCategory:  roleCategory,
-		Country:       country,
-		Seniority:     seniority,
-		Currency:      currency,
-		OfferedAnnual: offered,
-	}, nil
 }

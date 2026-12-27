@@ -174,22 +174,6 @@ on conflict (profile_id) do update
       updated_at         = now()
 returning profile_id, titles, locations, remote_pref, match_floor, daily_cap, sources, excluded_companies, autopilot_enabled, created_at, updated_at;
 
--- name: ListJobtraceAutopilotProfiles :many
--- Profiles with recommendation-queue refresh enabled. The worker only saves
--- private review candidates; it never submits or emails applications. Request
--- handlers remain the source of truth for submission entitlements and credits.
--- Keyset-paginated by profile_id, capped per pass so the query stays bounded as
--- the autopilot-enabled set grows; the caller resumes from the last profile_id
--- it saw, cycling back to the start once a pass returns fewer than the cap.
--- There's no processing-touched timestamp on this row to self-cursor by (unlike
--- the poll loop's last_polled_at), so the sweep uses the primary key instead.
-select pr.profile_id, pr.titles, pr.locations, pr.remote_pref, pr.match_floor, pr.daily_cap, pr.sources, pr.excluded_companies, pr.autopilot_enabled, pr.created_at, pr.updated_at
-from jobs.jobtrace_apply_preferences pr
-where pr.autopilot_enabled = true
-  and pr.profile_id > sqlc.arg(cursor)::uuid
-order by pr.profile_id asc
-limit sqlc.arg(lim)::int;
-
 -- name: UpsertJobtraceReviewDecision :one
 insert into jobs.jobtrace_review_decisions (profile_id, job_id, decision, reason, snooze_until)
 values (sqlc.arg(profile_id)::uuid, sqlc.arg(job_id)::uuid, sqlc.arg(decision), sqlc.arg(reason), sqlc.narg(snooze_until)::timestamptz)

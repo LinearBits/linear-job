@@ -39,7 +39,6 @@ var jobsModuleRoutes = []struct {
 }{
 	{"/api/resumes", jobcontract.FlagJobsResumes},
 	{"/api/public/resumes", jobcontract.FlagJobsResumes},
-	{"/api/jobs/resume-intel", jobcontract.FlagJobsResumes},
 
 	{"/api/jobs/ai-apply", jobcontract.FlagJobsAiApply},
 	{"/api/jobs/apply-preferences", jobcontract.FlagJobsAiApply},
@@ -55,7 +54,6 @@ var jobsModuleRoutes = []struct {
 	{"/api/jobs/prep", jobcontract.FlagJobsInterviews},
 	{"/api/jobs/interviews", jobcontract.FlagJobsInterviews},
 
-	{"/api/jobs/comp", jobcontract.FlagJobsMarket},
 	{"/api/jobs/offers", jobcontract.FlagJobsMarket},
 
 	{"/api/jobs/answers", jobcontract.FlagJobsWritingKit},
@@ -71,8 +69,6 @@ var jobsModuleRoutes = []struct {
 	{"/api/mcp", jobcontract.FlagJobsConnectors},
 	{"/api/oauth", jobcontract.FlagJobsConnectors},
 	{"/.well-known/oauth-", jobcontract.FlagJobsConnectors},
-	{"/api/jobs/oauth", jobcontract.FlagJobsConnectors},
-	{"/api/jobs/connected-apps", jobcontract.FlagJobsConnectors},
 	{"/api/jobs/telegram", jobcontract.FlagJobsConnectors},
 	{"/api/telegram", jobcontract.FlagJobsConnectors},
 }
@@ -85,7 +81,6 @@ var jobsModuleRoutePatterns = []struct {
 	pattern string
 	key     jobcontract.FeatureFlagKey
 }{
-	{"/api/jobs/resumes/{id}/matches", jobcontract.FlagJobsResumes},
 	{"/api/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/applications/{applicationId}/messages/reply", jobcontract.FlagJobsHiring},
@@ -201,7 +196,6 @@ var (
 		"/api/resumes/{id}/export-to-storage":                                  privateMailRefusal,
 		"/api/resumes/{id}/variants/{variantID}/export":                        privateMailRefusal,
 		"/api/resumes/{id}/variants/{variantID}/export-to-storage":             privateMailRefusal,
-		"POST /api/jobs/resumes/{id}/matches":                                  ownSessionRefusal,
 		"/api/jobs/{id}/apply":                                                 ownSessionRefusal,
 		"/api/jobs/jobs/{id}/apply":                                            ownSessionRefusal,
 		"PUT /api/jobs/employer/{orgId}/erp-link":                              ownSessionRefusal,

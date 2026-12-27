@@ -28,7 +28,7 @@ import (
 // Public clients only: dynamic registration (RFC 7591) without a secret,
 // authorization code with PKCE S256, and rotating refresh tokens. The consent
 // page is the web app's /jobs/connect, which posts the candidate's approval to
-// /api/jobs/oauth/authorize with their session.
+// /api/mcp/oauth/authorize with their session.
 
 const (
 	scopeRead       = "jobs:read"

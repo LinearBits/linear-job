@@ -239,12 +239,12 @@ type aiSpecificProviderLookup interface {
 	GetAIProviderForProfile(ctx context.Context, profileID, provider string) (jobcontract.AIProviderCredential, bool, error)
 }
 
-func (h *Handler) resolveAIFeatureClient(ctx context.Context, profileID, feature, mode string) (*resumeopenai.Client, error) {
-	return jobcontract.ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, feature, mode)
+func (h *Handler) resolveAIFeatureClient(ctx context.Context, profileID, feature string) (*resumeopenai.Client, error) {
+	return jobcontract.ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, feature)
 }
 
 func (h *Handler) resolveAIClient(ctx context.Context, profileID string) (*resumeopenai.Client, error) {
-	return h.resolveAIFeatureClient(ctx, profileID, jobcontract.FeatureResume, jobcontract.ModeUser)
+	return h.resolveAIFeatureClient(ctx, profileID, jobcontract.FeatureResume)
 }
 
 func (h *Handler) loadEmbeddedChunks(ctx context.Context, res *Resume) []ResumeChunk {

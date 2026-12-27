@@ -1,9 +1,8 @@
 import { useCallback } from 'react';
-import type { ResumeJobMatchRow } from '@jobs/shell/jobs/data/jobsApi';
 
 type Ranking = {
-  phase: 'idle' | 'dirty' | 'loading' | 'ready' | 'connect' | 'error';
-  rows: ResumeJobMatchRow[];
+  phase: 'idle' | 'dirty' | 'ready';
+  rows: readonly never[];
   message?: string;
 };
 export type StudioMatches = Ranking & { rank: () => void };

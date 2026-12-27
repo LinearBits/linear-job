@@ -10,57 +10,6 @@ import (
 	"github.com/LinearBits/linear-job/eligibility"
 )
 
-// Company is an ATS board registry entry.
-type Company struct {
-	LastListingComplete  *bool      `json:"lastListingComplete,omitempty"`
-	ID                   string     `json:"id"`
-	Name                 string     `json:"name"`
-	Slug                 string     `json:"slug"`
-	ATSProvider          string     `json:"atsProvider"`
-	BoardToken           string     `json:"boardToken"`
-	CareersURL           string     `json:"careersUrl,omitempty"`
-	PollEnabled          bool       `json:"pollEnabled"`
-	AutoCreated          bool       `json:"autoCreated"`
-	LogoURL              string     `json:"logoUrl"`
-	ActiveJobCount       int        `json:"activeJobCount"`
-	LastUpdatedJobsCount int        `json:"lastUpdatedJobsCount,omitempty"`
-	LastPolledAt         *time.Time `json:"lastPolledAt,omitempty"`
-	LastPollStatus       string     `json:"-"`
-	LastError            string     `json:"-"`
-	ConsecutiveFailures  int        `json:"-"`
-	CreatedAt            time.Time  `json:"createdAt"`
-}
-
-// CompanyUpdate is an operator edit of one ATS board; nil keeps the value.
-type CompanyUpdate struct {
-	Name        *string
-	ATSProvider *string
-	BoardToken  *string
-	PollEnabled *bool
-}
-
-// CompanyProfile is the public employer popover payload (canonical + board).
-type CompanyProfile struct {
-	ID               string `json:"id"`
-	BoardID          string `json:"boardId"`
-	Slug             string `json:"slug"`
-	Name             string `json:"name"`
-	LogoURL          string `json:"logoUrl"`
-	WebsiteURL       string `json:"websiteUrl"`
-	CareersURL       string `json:"careersUrl"`
-	LinkedinURL      string `json:"linkedinUrl"`
-	ShortDescription string `json:"shortDescription"`
-	Industry         string `json:"industry"`
-	EmployeeRange    string `json:"employeeRange"`
-	HQCity           string `json:"hqCity"`
-	HQRegion         string `json:"hqRegion"`
-	HQCountry        string `json:"hqCountry"`
-	Domain           string `json:"domain"`
-	EnrichmentStatus string `json:"enrichmentStatus"`
-	ActiveJobCount   int    `json:"activeJobCount"`
-	Resolved         bool   `json:"resolved"`
-}
-
 // JobSummary is a lightweight row for browse views.
 type JobSummary struct {
 	ApplicationEligibility *eligibility.Result `json:"applicationEligibility,omitempty"`
@@ -115,7 +64,7 @@ type JobSummary struct {
 	LastSeenAt    time.Time  `json:"lastSeenAt"`
 	LastChangedAt time.Time  `json:"lastChangedAt"`
 	DisappearedAt *time.Time `json:"disappearedAt,omitempty"`
-	// MatchScore/MatchVerdict carry the stored score against JobFilter.ResumeID.
+	// MatchScore/MatchVerdict carry the stored score against the selected résumé.
 	// Nil/empty means "not scored against this résumé yet" — which is not the
 	// same as scoring zero, so the score stays a pointer.
 	MatchScore   *int   `json:"matchScore,omitempty"`
@@ -148,8 +97,6 @@ type JobDetail struct {
 	CompSource string `json:"compSource,omitempty"`
 	// Sources carries the known boards and aggregators where this job was found.
 	Sources []JobSourceListing `json:"sources,omitempty"`
-	// SalaryBenchmark provides market percentile context against similar roles.
-	SalaryBenchmark *SalaryBenchmark `json:"salaryBenchmark,omitempty"`
 	// OwnerProfileID restricts personal extension-clipped rows to their creator.
 	OwnerProfileID string `json:"-"`
 	// LinkOut marks a posting whose source may not be republished: Description
@@ -172,16 +119,6 @@ type JobSourceListing struct {
 	IsDirectATS bool      `json:"isDirectAts"`
 	FirstSeenAt time.Time `json:"firstSeenAt"`
 	LastSeenAt  time.Time `json:"lastSeenAt"`
-}
-
-// SalaryBenchmark provides statistical market context for a job based on its role category, country, and seniority.
-type SalaryBenchmark struct {
-	P25         *int   `json:"p25,omitempty"`
-	Median      *int   `json:"median,omitempty"`
-	P75         *int   `json:"p75,omitempty"`
-	Currency    string `json:"currency,omitempty"`
-	SampleCount int    `json:"sampleCount"`
-	Verdict     string `json:"verdict,omitempty"` // "top_percentile" | "above_median" | "at_market" | "below_median"
 }
 
 // RequirementVerdict is one stated requirement and whether the résumé evidences
@@ -209,112 +146,6 @@ type JobEvent struct {
 	Kind       string         `json:"kind"`
 	OccurredAt time.Time      `json:"occurredAt"`
 	Payload    map[string]any `json:"payload,omitempty"`
-}
-
-// JobsPage is a paginated response for the browse endpoint.
-type JobsPage struct {
-	Jobs   []JobSummary `json:"jobs"`
-	Total  int64        `json:"total"`
-	Limit  int          `json:"limit"`
-	Offset int          `json:"offset"`
-	Facets *JobFacets   `json:"facets,omitempty"`
-	// RoleCounts tallies the visible jobs per IT role category under every
-	// filter but role, on every page.
-	RoleCounts map[string]int `json:"roleCounts"`
-}
-
-// JobFilter holds filter parameters for the list endpoint.
-type JobFilter struct {
-	// SkipAggregates is for internal scans; Total becomes a next-page sentinel.
-	SkipAggregates bool
-	// CountOnly keeps the real Total but skips role counts and facets, for a
-	// caller that shows only jobs and a total.
-	CountOnly          bool
-	SeenAfter          *time.Time
-	SeenAfterID        string
-	Q                  string
-	Country            string
-	Company            string
-	Remote             string // '' = all, 'true' = remote, 'false' = on-site
-	Status             string // '' = all, 'active', 'gone'
-	Source             string
-	Location           string
-	Department         string
-	WorkMode           string
-	EmploymentType     string
-	ContractTypes      []string
-	PayUnit            string
-	Seniority          string
-	SalaryMin          int32
-	SalaryMax          int32
-	SalaryCurrency     string
-	Sponsorship        string
-	Benefits           []string
-	Industry           string
-	CompanySize        string
-	ApplicationChannel string
-	PostedWithinDays   int32
-	PostedWithinHours  int32
-	ExcludedCompanies  []string
-	ExcludedSkills     []string
-	// Roles keeps jobs in any of these IT role categories (nil = all).
-	Roles             []string
-	ChangedWithinDays int32
-	GhostRisk         string // '' = all, 'fresh', 'aging', 'stale'
-	Sort              string // 'fresh', 'ghost', 'company', 'posted', 'match', 'distance', 'relevance', 'salary'
-	// ResumeID decorates every row with that résumé's stored match score and is
-	// what MatchFloor filters and sort='match' orders on. '' = no résumé, which
-	// leaves MatchScore nil on every row and disables both.
-	ResumeID string
-	// MatchFloor drops rows scoring below it against ResumeID (0 = no floor).
-	// Meaningless without ResumeID: with no résumé nothing is scored, so any
-	// floor above 0 would match nothing.
-	MatchFloor int32
-	// Skills keeps jobs carrying at least one of these canonical lexicon tokens
-	// (nil = all). Must be normalizeSkillToken'd by the caller: the column
-	// stores canonical forms ("golang" is stored as "go").
-	Skills []string
-	// Nearby origin + radius (km). RadiusKm <= 0 disables geo filter. When set with a
-	// location string, ungeocoded rows may still match that city text. When set,
-	// remote jobs are kept alongside on-site roles within the circle.
-	Lat      float64
-	Lng      float64
-	RadiusKm float64
-	// Remote roles stay included for the location's country / worldwide unless
-	// explicitly disabled or filtered to hybrid / on-site.
-	IncludeRemote *bool
-	// MutedBy is the signed-in viewer whose jobtrace_mutes hide jobs.
-	// ViewerProfileID scopes owner-private extension-clipped jobs (often same viewer).
-	MutedBy         string
-	ViewerProfileID string
-	Limit           int32
-	Offset          int32
-}
-
-func (f JobFilter) effectiveIncludeRemote() bool {
-	if f.Remote == "false" || f.WorkMode == "on_site" || f.WorkMode == "hybrid" {
-		return false
-	}
-	if f.IncludeRemote != nil {
-		return *f.IncludeRemote
-	}
-	return true
-}
-
-// includeRemoteFor is effectiveIncludeRemote once the location filter is
-// resolved: remote roles ride along only when the location names a country to
-// scope them to. A location whose country cannot be resolved (a bare
-// "London") would otherwise pull in every remote job in the catalog.
-func (f JobFilter) includeRemoteFor(locCountry string) bool {
-	if !f.effectiveIncludeRemote() {
-		return false
-	}
-	// A multi-country area ("EMEA") already matches its remote roles by name
-	// and country; riding along would pull in every remote job worldwide.
-	if locationNamesWorldRegion(f.Location) {
-		return false
-	}
-	return locCountry != "" || locationNamesRemote(f.Location) || (f.RadiusKm <= 0 && strings.TrimSpace(f.Location) == "")
 }
 
 // remoteLocationWords are location entries that ask for remote work itself
@@ -385,37 +216,4 @@ type SemanticBulletMatch struct {
 	MatchedBullet string  `json:"matchedBullet"`
 	Section       string  `json:"section,omitempty"`
 	Similarity    float64 `json:"similarity"`
-}
-
-// ResumeJobMatch is one catalog match for GET /api/jobs/matches.
-type ResumeJobMatch struct {
-	Job   JobSummary  `json:"job"`
-	Match MatchResult `json:"match"`
-}
-
-// ResumeMatchesPage is the catalog-ranked match list for ResumeLab.
-type ResumeMatchesPage struct {
-	ResumeID string           `json:"resumeId"`
-	Scoring  string           `json:"scoring"` // "ready" | "pending"
-	Matches  []ResumeJobMatch `json:"matches"`
-}
-
-// ReviewCard is one job-hunt review-deck entry: the job, its match, and an
-// LLM (or deterministic) "why this might be a good fit" narrative.
-type ReviewCard struct {
-	Job   JobSummary  `json:"job"`
-	Match MatchResult `json:"match"`
-	// Rank exposes the blended ordering signal so the UI can explain why a card
-	// sits where it does ("ranked up: posted 2 hours ago").
-	Rank ReviewRank `json:"rank"`
-}
-
-// ReviewRank is the freshness-weighted review ordering, decomposed. Score stays
-// dominant; freshness breaks ties within a band and ghost risk demotes stale
-// postings.
-type ReviewRank struct {
-	Score        float64 `json:"score"`        // fit + freshness - ghost
-	Fit          int     `json:"fit"`          // 0..100 match score (dominant)
-	Freshness    float64 `json:"freshness"`    // 0..15, decays to 0 over 14 days
-	GhostPenalty float64 `json:"ghostPenalty"` // 0..20
 }

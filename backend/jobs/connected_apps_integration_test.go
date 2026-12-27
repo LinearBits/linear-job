@@ -86,7 +86,7 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 	if rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &client) != nil || !strings.HasPrefix(client.ClientID, "lbc_") {
 		t.Fatalf("register = %d %s", rec.Code, rec.Body)
 	}
-	if rec = do(jsonReq(http.MethodGet, "/api/jobs/oauth/clients/"+client.ClientID, "")); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Test Assistant") {
+	if rec = do(jsonReq(http.MethodGet, "/api/mcp/oauth/clients/"+client.ClientID, "")); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Test Assistant") {
 		t.Fatalf("client info = %d %s", rec.Code, rec.Body)
 	}
 
@@ -95,7 +95,7 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 			"clientId": client.ClientID, "redirectUri": redirectURI, "codeChallenge": pkcePair(verifier),
 			"codeChallengeMethod": method, "scope": scope, "state": "xyz",
 		})
-		return do(jsonReq(http.MethodPost, "/api/jobs/oauth/authorize", string(body)))
+		return do(jsonReq(http.MethodPost, "/api/mcp/oauth/authorize", string(body)))
 	}
 	codeFrom := func(rec *httptest.ResponseRecorder) string {
 		t.Helper()
@@ -222,11 +222,11 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 	fresh := exchange(codeFrom(authorize(verifier, "", redirect, "S256")), verifier)
 	var again issuedTokens
 	_ = json.Unmarshal(fresh.Body.Bytes(), &again)
-	rec = do(jsonReq(http.MethodGet, "/api/jobs/connected-apps", ""))
+	rec = do(jsonReq(http.MethodGet, "/api/mcp/connected-apps", ""))
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Test Assistant") || !strings.Contains(rec.Body.String(), "/api/mcp") {
 		t.Fatalf("connected apps = %d %s", rec.Code, rec.Body)
 	}
-	if rec = do(jsonReq(http.MethodDelete, "/api/jobs/connected-apps/"+client.ClientID, "")); rec.Code != http.StatusNoContent && rec.Code != http.StatusOK {
+	if rec = do(jsonReq(http.MethodDelete, "/api/mcp/connected-apps/"+client.ClientID, "")); rec.Code != http.StatusNoContent && rec.Code != http.StatusOK {
 		t.Fatalf("disconnect = %d %s", rec.Code, rec.Body)
 	}
 	if rec = mcp(again.AccessToken, `{"jsonrpc":"2.0","id":9,"method":"ping"}`); rec.Code != http.StatusUnauthorized {

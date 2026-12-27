@@ -129,9 +129,6 @@ const (
 	FeatureResume  = "resume"
 	FeatureWriting = "writing"
 	FeatureApply   = "apply"
-
-	ModeUser       = "user"
-	ModeBackground = "background"
 )
 
 type extensionResumeUploader interface {
@@ -150,7 +147,6 @@ type Handler struct {
 	mail                *mail.Service
 	engine              jobcontract.EntitlementEngine
 	applyInboxMXHealthy func(context.Context, string) bool
-	padml               titleRolePredictor
 	atsHealthCache      *ttlCache[[]ATSProviderHealth]
 	auditor             AdminAuditor
 	connectorAudience   func(context.Context, *jobcontract.Profile) bool
@@ -214,22 +210,20 @@ func NewHandler(repo Store, auth jobcontract.Authenticator, resumes ResumeSource
 	return h
 }
 
-// ResolveAIFeatureClient resolves the AI client for a given feature ('resume', 'writing', 'apply')
-// and mode ('user' or 'background'). Members bring their own key in both modes;
-// only staff (owner and admins) fall back to the platform client.
+// ResolveAIFeatureClient resolves the AI client for a given feature ('resume', 'writing', 'apply').
+// Members bring their own key; only staff (owner and admins) fall back to the platform client.
 func ResolveAIFeatureClient(
 	ctx context.Context,
 	profiles any,
 	fallback *resumeopenai.Client,
 	profileID string,
 	feature string,
-	mode string,
 ) (*resumeopenai.Client, error) {
-	return jobcontract.ResolveAIFeatureClient(ctx, profiles, fallback, profileID, feature, mode)
+	return jobcontract.ResolveAIFeatureClient(ctx, profiles, fallback, profileID, feature)
 }
 
-func (h *Handler) resolveAIFeatureClient(ctx context.Context, profileID, feature, mode string) (*resumeopenai.Client, error) {
-	return ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, feature, mode)
+func (h *Handler) resolveAIFeatureClient(ctx context.Context, profileID, feature string) (*resumeopenai.Client, error) {
+	return ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, feature)
 }
 
 // Register mounts the jobs product routes, including its scoped extension API.
@@ -329,11 +323,11 @@ func (h *Handler) Register(mux access.Router) {
 		mux.HandleFunc(routeOAuthRegister, h.handleOAuthRegister)
 		mux.HandleFunc(routeOAuthToken, h.handleOAuthToken)
 		mux.HandleFunc(routeOAuthRevoke, h.handleOAuthRevoke)
-		mux.HandleFunc("GET /api/jobs/oauth/clients/{id}", h.handleOAuthClientInfo)
-		mux.HandleFunc("POST /api/jobs/oauth/authorize", h.handleOAuthAuthorize)
+		mux.HandleFunc("GET /api/mcp/oauth/clients/{id}", h.handleOAuthClientInfo)
+		mux.HandleFunc("POST /api/mcp/oauth/authorize", h.handleOAuthAuthorize)
 		mux.HandleFunc(routeMCP, h.handleMCP)
-		mux.HandleFunc("GET /api/jobs/connected-apps", h.handleListConnectedApps)
-		mux.HandleFunc("DELETE /api/jobs/connected-apps/{id}", h.handleRevokeConnectedApp)
+		mux.HandleFunc("GET /api/mcp/connected-apps", h.handleListConnectedApps)
+		mux.HandleFunc("DELETE /api/mcp/connected-apps/{id}", h.handleRevokeConnectedApp)
 	}
 	mux.HandleFunc("GET /api/jobs/setup-status", h.handleSetupStatus)
 	mux.HandleFunc("GET /api/jobs/telegram", h.handleGetTelegram)

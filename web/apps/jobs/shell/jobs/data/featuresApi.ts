@@ -1,7 +1,6 @@
 import { platformFetch, platformFetchResult } from '@jobs/platform/api/platformClient';
 import type {
   ApplicationEventItem,
-  CountryFacetItem,
   DueReminderItem,
   InterviewPrepNoteRecord,
   JobOfferRecord,
@@ -53,9 +52,6 @@ export type {
   AnswerAuditIssue,
   AnswerAuditReport,
   ApplicationEventItem,
-  CareerLaunchpadResponse,
-  CompBenchmarkResult,
-  CountryFacetItem,
   DueReminderItem,
   ExtractedMailActions,
   InterviewLoopApp,
@@ -63,7 +59,6 @@ export type {
   JobOfferRecord,
   JobSignalsBreakdown,
   JobSourceSighting,
-  JobSponsorshipAnalysis,
   NegotiationPlan,
   NetworkContactOverview,
   NetworkFilter,
@@ -76,14 +71,6 @@ export type {
   StaleApplicationNudge,
   WeeklyCareerReport,
 } from './featuresTypes';
-
-export async function listCountryFacets(status = 'active'): Promise<CountryFacetItem[]> {
-  const qs = status ? `?status=${encodeURIComponent(status)}` : '';
-  const res = await platformFetch<{ countries: CountryFacetItem[] }>(
-    `/api/jobs/facets/countries${qs}`,
-  );
-  return res?.countries ?? [];
-}
 
 /** One application's logged events; rejects when the read fails, so callers can offer a retry. */
 export async function listApplicationTimeline(appId: string): Promise<ApplicationEventItem[]> {

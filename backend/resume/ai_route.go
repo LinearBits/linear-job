@@ -159,7 +159,7 @@ func (h *Handler) resolveAIClientWithOverride(ctx context.Context, profileID, pr
 		}
 		return nil, fmt.Errorf("%w: %s", errAIProviderNotConfigured, providerOverride)
 	}
-	client, err := h.resolveAIFeatureClient(ctx, profileID, entitlement.FeatureResume, entitlement.ModeUser)
+	client, err := h.resolveAIFeatureClient(ctx, profileID, entitlement.FeatureResume)
 	if err != nil || client == nil {
 		return client, err
 	}

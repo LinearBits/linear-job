@@ -27,7 +27,7 @@ func (h *Handler) requireAIResumeAccess(ctx context.Context, p *jobcontract.Prof
 	if access.Has(ctx, h.engine, p, jobcontract.FlagAIResume) {
 		return 0, ""
 	}
-	if client, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume, jobcontract.ModeUser); err == nil && client != nil && client.IsPersonal() {
+	if client, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume); err == nil && client != nil && client.IsPersonal() {
 		return 0, ""
 	}
 	code, msg := access.Require(ctx, h.engine, p, jobcontract.FlagAIResume)
@@ -47,7 +47,7 @@ func (h *Handler) aiResumeEnabled(ctx context.Context, p *jobcontract.Profile) b
 	if access.Has(ctx, h.engine, p, jobcontract.FlagAIResume) {
 		return true
 	}
-	if client, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume, jobcontract.ModeUser); err == nil && client != nil && client.IsPersonal() {
+	if client, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume); err == nil && client != nil && client.IsPersonal() {
 		return true
 	}
 	return false

@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { MapPinIcon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { LocationPref, WorkMode } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import type { GeoSearchResult } from '@jobs/shell/hub/shared/geoApi';
 import { APPLY_INPUT, APPLY_LABEL } from '../applyUi';
 
 export const MAX_PLACES = 10;
@@ -14,13 +13,8 @@ const MODE_LABELS: { mode: WorkMode; label: string }[] = [
   { mode: 'on_site', label: 'On-site' },
 ];
 
-function placeLabel(result: GeoSearchResult): string {
-  return [result.name, result.admin1].filter(Boolean).join(', ');
-}
-
 /**
- * Up to ten places, each with the work modes wanted there. A place picked from
- * the suggestions carries coordinates, so the radius reaches out from it.
+ * Up to ten places, each with the work modes wanted there.
  */
 export function PlacesEditor({
   places,
@@ -34,26 +28,13 @@ export function PlacesEditor({
   onRadiusChange: (next: number | null) => void;
 }) {
   const inputId = useId();
-  const listId = useId();
   const radiusId = useId();
   const [draft, setDraft] = useState('');
-  const [highlight, setHighlight] = useState(-1);
   const [notice, setNotice] = useState('');
-  const blurTimer = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const noticeId = useId();
   const full = places.length >= MAX_PLACES;
   const anyPinned = places.some((p) => p.lat != null && p.lng != null);
-
-  // Place autocomplete is disabled in Zero-Crawl mode (no geocoder proxy).
-  const suggestions: GeoSearchResult[] = [];
-
-  useEffect(
-    () => () => {
-      if (blurTimer.current) window.clearTimeout(blurTimer.current);
-    },
-    [],
-  );
 
   const add = (place: LocationPref) => {
     const name = place.name.trim();
@@ -67,11 +48,7 @@ export function PlacesEditor({
     onPlacesChange([...places, { ...place, name }]);
     setNotice('');
     setDraft('');
-    setHighlight(-1);
   };
-
-  const pick = (result: GeoSearchResult) =>
-    add({ name: placeLabel(result), modes: [], lat: result.latitude, lng: result.longitude });
 
   const toggleMode = (index: number, mode: WorkMode) => {
     onPlacesChange(
@@ -87,8 +64,6 @@ export function PlacesEditor({
       ),
     );
   };
-
-  const open = suggestions.length > 0 && draft.trim().length >= 2;
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -159,28 +134,14 @@ export function PlacesEditor({
           placeholder={full ? 'Ten places is the limit' : 'Add a city, state or country'}
           disabled={full}
           value={draft}
-          role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          {...(open && highlight >= 0 ? { 'aria-activedescendant': `${listId}-${highlight}` } : {})}
           onChange={(e) => {
             setDraft(e.target.value);
-            setHighlight(-1);
             setNotice('');
           }}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowDown' && open) {
+            if (e.key === 'Enter') {
               e.preventDefault();
-              setHighlight((h) => Math.min(suggestions.length - 1, h + 1));
-            } else if (e.key === 'ArrowUp' && open) {
-              e.preventDefault();
-              setHighlight((h) => Math.max(-1, h - 1));
-            } else if (e.key === 'Enter') {
-              e.preventDefault();
-              const chosen = open && highlight >= 0 ? suggestions[highlight] : undefined;
-              if (chosen) pick(chosen);
-              else add({ name: draft, modes: [] });
+              add({ name: draft, modes: [] });
             }
           }}
         />
@@ -194,35 +155,6 @@ export function PlacesEditor({
           <PlusIcon className="size-3.5" aria-hidden />
           Add
         </button>
-        {open ? (
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label="Suggested places"
-            className="absolute left-0 right-16 top-full z-20 mt-1 overflow-hidden rounded-lg border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
-          >
-            {suggestions.map((result, i) => (
-              <li
-                key={result.id}
-                id={`${listId}-${i}`}
-                role="option"
-                aria-selected={i === highlight}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pick(result);
-                }}
-                className={cn(
-                  'cursor-pointer px-3 py-1.5 text-[length:var(--fs-xs)] text-ink',
-                  i === highlight
-                    ? 'bg-[var(--jobs-muted-fill)]'
-                    : 'hover:bg-[var(--jobs-muted-fill)]',
-                )}
-              >
-                {placeLabel(result)}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
 
       <p

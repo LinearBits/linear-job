@@ -1,8 +1,3 @@
-export interface CountryFacetItem {
-  country: string;
-  count: number;
-}
-
 export interface JobSourceSighting {
   id: number;
   canonicalJobId: string;
@@ -37,40 +32,6 @@ export interface JobSignalsBreakdown {
   status: string;
   recommendation: string;
   factors: JobSignalFactor[];
-}
-
-export interface CompBenchmarkResult {
-  roleCategory?: string;
-  country?: string;
-  seniority?: string;
-  currency: string;
-  sampleSize: number;
-  min: number;
-  p25: number;
-  p50: number;
-  p75: number;
-  p90: number;
-  max: number;
-  offeredAnnual?: number;
-  offeredPercentile?: number;
-}
-
-interface SponsorshipFlag {
-  code: string;
-  label: string;
-  sentiment: 'positive' | 'restrictive' | 'neutral';
-  explanation: string;
-}
-
-export interface JobSponsorshipAnalysis {
-  jobId: string;
-  status: 'yes' | 'no' | 'unspecified';
-  details?: string;
-  summary: string;
-  flags: SponsorshipFlag[];
-  usCitizenRequired: boolean;
-  clearanceRequired: boolean;
-  visaSupport: boolean;
 }
 
 export interface ApplicationEventItem {
@@ -397,25 +358,4 @@ export interface InterviewLoopApp {
   nextRoundAt?: string;
   recommendedProblems: RecommendedPracticeItem[];
   readinessSummary: string;
-}
-
-export interface CareerLaunchpadResponse {
-  marketSnapshot: {
-    matchingJobs: number;
-    sampleSize: number;
-    medianSalary?: number;
-    salaryCurrency: string;
-    topMarketSkills: { skill: string; jobCount: number; haveSkill: boolean }[];
-    missingSkills: string[];
-    hasPrimaryResume: boolean;
-    resumeId?: string;
-  };
-  studyPlan: {
-    trackKey: string;
-    title: string;
-    weeklyStudyGoalDays: number;
-    topics: string[];
-    problems: RecommendedPracticeItem[];
-  };
-  nextSteps: string[];
 }

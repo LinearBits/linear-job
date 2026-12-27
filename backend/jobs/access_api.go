@@ -55,7 +55,7 @@ func (h *Handler) featureAccess(ctx context.Context, p *jobcontract.Profile) map
 			continue
 		}
 		if flag == jobcontract.FlagAIResume {
-			if ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureResume, ModeUser); err == nil && ai != nil && ai.Enabled() && ai.IsPersonal() {
+			if ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureResume); err == nil && ai != nil && ai.Enabled() && ai.IsPersonal() {
 				features[flag] = FeatureAccess{Allowed: true, State: featureGranted}
 				continue
 			}

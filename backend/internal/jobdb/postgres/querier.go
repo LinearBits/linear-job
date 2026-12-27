@@ -136,15 +136,6 @@ type Querier interface {
 	ListInterviewPrepNotes(ctx context.Context, arg ListInterviewPrepNotesParams) ([]ListInterviewPrepNotesRow, error)
 	ListJobOffers(ctx context.Context, profileID pgtype.UUID) ([]ListJobOffersRow, error)
 	ListJobtraceAnswers(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceAnswersRow, error)
-	// Profiles with recommendation-queue refresh enabled. The worker only saves
-	// private review candidates; it never submits or emails applications. Request
-	// handlers remain the source of truth for submission entitlements and credits.
-	// Keyset-paginated by profile_id, capped per pass so the query stays bounded as
-	// the autopilot-enabled set grows; the caller resumes from the last profile_id
-	// it saw, cycling back to the start once a pass returns fewer than the cap.
-	// There's no processing-touched timestamp on this row to self-cursor by (unlike
-	// the poll loop's last_polled_at), so the sweep uses the primary key instead.
-	ListJobtraceAutopilotProfiles(ctx context.Context, arg ListJobtraceAutopilotProfilesParams) ([]ListJobtraceAutopilotProfilesRow, error)
 	ListJobtraceCoverLetters(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceCoverLettersRow, error)
 	ListJobtraceCreditLedger(ctx context.Context, dollar_1 pgtype.UUID) ([]JobtraceCreditLedger, error)
 	// The decline list, so a decline can be reviewed and undone instead of being

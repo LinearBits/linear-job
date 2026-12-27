@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"encoding/json"
-	"io"
 	"net/http"
 	"strings"
 
@@ -37,8 +36,8 @@ func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
 		// Best-effort and Pro/BYOK-gated; the deterministic score is the fallback.
 		Semantic bool `json:"semantic"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxATSScoreBody)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxATSScoreBody)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err)
 		return
 	}
 	if len(body.Mapping) == 0 {

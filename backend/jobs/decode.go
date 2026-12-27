@@ -37,15 +37,21 @@ func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) boo
 		return true
 	}
 	err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes), dst)
-	switch {
-	case err == nil, errors.Is(err, io.EOF):
+	if err == nil || errors.Is(err, io.EOF) {
 		return true
-	case errors.As(err, new(*http.MaxBytesError)):
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
-	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 	}
+	writeJSONBodyErr(w, err)
 	return false
+}
+
+// writeJSONBodyErr answers a body that would not decode: 413 when it ran past
+// its http.MaxBytesReader, 400 otherwise.
+func writeJSONBodyErr(w http.ResponseWriter, err error) {
+	if errors.As(err, new(*http.MaxBytesError)) {
+		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		return
+	}
+	httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 }
 
 // decodeJSONBody decodes r.Body into dst with a hard size bound. On failure it
@@ -53,12 +59,7 @@ func decodeOptionalJSONBody(w http.ResponseWriter, r *http.Request, dst any) boo
 // otherwise) and returns false, so callers can simply return.
 func decodeJSONBody(w http.ResponseWriter, r *http.Request, dst any) bool {
 	if err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, maxJSONBodyBytes), dst); err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
-			return false
-		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		writeJSONBodyErr(w, err)
 		return false
 	}
 	return true

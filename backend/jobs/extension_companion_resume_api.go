@@ -3,7 +3,6 @@ package jobs
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -130,8 +129,8 @@ func (h *Handler) handleExtensionATSScore(w http.ResponseWriter, r *http.Request
 		JobDescription string `json:"jobDescription"`
 		Description    string `json:"description"`
 	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxATSScoreBody)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxATSScoreBody)).Decode(&body); err != nil {
+		writeJSONBodyErr(w, err)
 		return
 	}
 	jd := clampChars(firstNonBlank(body.JobDescription, body.Description), maxJDChars)

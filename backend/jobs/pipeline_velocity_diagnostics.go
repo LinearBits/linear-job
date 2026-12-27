@@ -118,7 +118,10 @@ func populateFunnelBreakdowns(
 		if report.LeadSourceConversion[i].InterviewRate != report.LeadSourceConversion[j].InterviewRate {
 			return report.LeadSourceConversion[i].InterviewRate > report.LeadSourceConversion[j].InterviewRate
 		}
-		return report.LeadSourceConversion[i].Submitted > report.LeadSourceConversion[j].Submitted
+		if report.LeadSourceConversion[i].Submitted != report.LeadSourceConversion[j].Submitted {
+			return report.LeadSourceConversion[i].Submitted > report.LeadSourceConversion[j].Submitted
+		}
+		return report.LeadSourceConversion[i].LeadSource < report.LeadSourceConversion[j].LeadSource
 	})
 
 	report.DiagnosticTips = buildFunnelDiagnosticTips(*report, withOutreachSub, withOutreachIV, noOutreachSub, noOutreachIV, savedCount)

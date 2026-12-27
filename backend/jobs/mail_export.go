@@ -26,6 +26,10 @@ type MailExportRow struct {
 	Body        string
 }
 
+// csvUTF8Mark opens a CSV download so Excel reads it as UTF-8; without it
+// "São Paulo" opens as "SÃ£o Paulo".
+const csvUTF8Mark = "\ufeff"
+
 // mailExportStore is optional so handler fakes need not implement it.
 type mailExportStore interface {
 	EachMailForExport(ctx context.Context, profileID string, fn func(MailExportRow) error) error
@@ -50,6 +54,7 @@ func (h *Handler) handleExportMail(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 		w.Header().Set("Content-Disposition", `attachment; filename="apply-inbox.csv"`)
 		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte(csvUTF8Mark))
 		cw = csv.NewWriter(w)
 		_ = cw.Write([]string{"Received", "Direction", "From", "To", "Subject", "Category", "Tag", "Archived", "Application", "Body"})
 		started = true

@@ -62,7 +62,7 @@ func TestExportMailStreamsRows(t *testing.T) {
 	if ct := w.Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/csv") {
 		t.Fatalf("content-type %q", ct)
 	}
-	records, err := csv.NewReader(strings.NewReader(w.Body.String())).ReadAll()
+	records, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(w.Body.String(), csvUTF8Mark))).ReadAll()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +86,7 @@ func TestExportMailStreamsRows(t *testing.T) {
 	// An empty inbox still gets a header row; a failure before any row is a 500.
 	w = httptest.NewRecorder()
 	flagHandler(&exportStore{}).handleExportMail(w, httptest.NewRequest(http.MethodGet, "/api/jobs/mail/export", nil))
-	if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), "Received,") {
+	if w.Code != http.StatusOK || !strings.HasPrefix(w.Body.String(), csvUTF8Mark+"Received,") {
 		t.Fatalf("empty export: %d %q", w.Code, w.Body.String())
 	}
 	w = httptest.NewRecorder()

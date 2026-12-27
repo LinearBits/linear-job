@@ -47,6 +47,7 @@ func TestPipelinePolicyAndReviewValidation(t *testing.T) {
 		{"POST", "/api/jobs/applications/00000000-0000-0000-0000-000000000002/review", `{"title":"Engineer","company":"","status":"saved"}`, 400},
 		{"POST", "/api/jobs/applications/00000000-0000-0000-0000-000000000002/review", `{"title":"Engineer","company":"Example","status":"tentative"}`, 400},
 		{"POST", "/api/jobs/applications/00000000-0000-0000-0000-000000000002/review", `{"title":"Engineer","company":"Example","status":"saved"}`, 200},
+		{"POST", "/api/jobs/applications/00000000-0000-0000-0000-000000000002/review", `{"title":"\u0000","company":"Example","status":"saved"}`, 400},
 		{"POST", "/api/jobs/applications/00000000-0000-0000-0000-000000000002/review", `{"title":"Engineer","company":"Example","status":"applied","appliedAt":"2026-11-01T12:00:00Z"}`, 200},
 	}
 	for _, tt := range tests {

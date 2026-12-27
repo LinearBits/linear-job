@@ -223,6 +223,16 @@ func TestStripTagsSkipsScriptStyleAndSeparatesBlocks(t *testing.T) {
 	}
 }
 
+func TestInboundBodyTextFallsBackFromABlankTextPart(t *testing.T) {
+	got := inboundBodyText(&sharedmail.ReceivedEmail{Text: " \r\n\n", HTML: "<p>Can you talk Tuesday?</p>"})
+	if strings.TrimSpace(got) != "Can you talk Tuesday?" {
+		t.Fatalf("a blank text part hid the message: %q", got)
+	}
+	if got := inboundBodyText(&sharedmail.ReceivedEmail{Text: "Plain", HTML: "<p>Rich</p>"}); got != "Plain" {
+		t.Fatalf("text part not used: %q", got)
+	}
+}
+
 func TestHTMLOnlyForwardKeepsOriginalHeaders(t *testing.T) {
 	raw := `<div>---------- Forwarded message ---------</div><div><b>From:</b> Jane &lt;jane@example.test&gt;</div><div><b>Subject:</b> Engineer at Example</div><div><b>Date:</b> 2026-11-17</div><p>Please reply.</p>`
 	body := stripTags(mailTextBlockBreakRe.ReplaceAllString(raw, "\n"))

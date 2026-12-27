@@ -278,6 +278,9 @@ func TestFeaturesPipelineTimelineRemindersAndExport(t *testing.T) {
 		t.Fatalf("export csv: %d %s", csvRec.Code, csvRec.Body.String())
 	}
 	csvBody := csvRec.Body.String()
+	if !strings.HasPrefix(csvBody, csvUTF8Mark+"ID,") {
+		t.Fatalf("CSV export has no UTF-8 mark: %.20q", csvBody)
+	}
 	if !strings.Contains(csvBody, "'=CMD") || !strings.Contains(csvBody, "'+SUM") || !strings.Contains(csvBody, "'@evil") {
 		t.Fatalf("CSV formula injection prefixes missing: %s", csvBody)
 	}

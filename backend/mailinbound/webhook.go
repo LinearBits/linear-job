@@ -339,6 +339,15 @@ func tooLargeReceivedStub(id, from, subject string, to []string, raw json.RawMes
 	}
 }
 
+// inboundBodyText is the mail's text part, or its HTML as text. Some senders
+// attach a text part holding only blank lines, which would show as no message.
+func inboundBodyText(received *sharedmail.ReceivedEmail) string {
+	if strings.TrimSpace(received.Text) != "" {
+		return received.Text
+	}
+	return stripTags(mailTextBlockBreakRe.ReplaceAllString(received.HTML, "\n"))
+}
+
 // deliverInbound stores one received email in one candidate's inbox, labels
 // it, settles its personal copy and notifies. Idempotent per profile and
 // provider id, so a provider retry is safe. On failure it returns the status
@@ -347,10 +356,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	var err error
 	fromAddr := normalizeAddress(received.From)
 	subject := applymail.OneLineHeader(received.Subject)
-	bodyText := received.Text
-	if bodyText == "" {
-		bodyText = stripTags(mailTextBlockBreakRe.ReplaceAllString(received.HTML, "\n"))
-	}
+	bodyText := inboundBodyText(received)
 
 	// Correlate by the message-ids this reply quotes before falling back to the
 	// counterpart heuristic: a shared no-reply@ sender (Greenhouse, Lever) is

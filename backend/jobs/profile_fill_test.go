@@ -253,7 +253,7 @@ func TestAcceptOfferPausesAutopilotWithATargetedWrite(t *testing.T) {
 func TestExtensionCaptureKeepsTheLinkedResumeUnlessChosen(t *testing.T) {
 	t.Parallel()
 	const (
-		token    = "ljx_resume_choice"
+		token    = "ljx_resume_choice" //nolint:gosec // G101: a made-up test token
 		resumeA  = "aaaaaaaa-0000-4000-8000-00000000000a"
 		resumeB  = "bbbbbbbb-0000-4000-8000-00000000000b"
 		variantB = "cccccccc-0000-4000-8000-00000000000c"
@@ -296,7 +296,7 @@ func TestExtensionCaptureKeepsTheLinkedResumeUnlessChosen(t *testing.T) {
 func TestImportAndQueueKeepsTheLinkedResumeUnlessChosen(t *testing.T) {
 	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	const (
-		token   = "ljx_resume_import"
+		token   = "ljx_resume_import" //nolint:gosec // G101: a made-up test token
 		appID   = "cccccccc-cccc-4ccc-8ccc-ccccccccccc1"
 		jobURL  = "https://jobs.lever.co/acme/abc"
 		resumeA = "aaaaaaaa-0000-4000-8000-00000000000a"

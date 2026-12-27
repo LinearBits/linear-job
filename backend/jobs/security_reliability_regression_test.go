@@ -411,6 +411,8 @@ func (s *queueMaxSpyStore) ReserveAIApplyRun(_ context.Context, in AIApplyRunInp
 }
 
 func TestF061QueueAIApplyPassesQueueMaxToAtomicReservation(t *testing.T) {
+	invalidateAIApplyPacing()
+	t.Cleanup(invalidateAIApplyPacing)
 	app := &Application{
 		ID: "77777777-7777-4777-8777-777777777777", Status: "saved",
 		JobTitle: "Staff Go Engineer", JobCompany: "Acme",

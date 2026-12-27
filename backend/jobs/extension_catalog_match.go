@@ -310,3 +310,16 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }
+
+// extensionExternalJobID is the posting id a capture may be matched by. Older
+// extensions send a path word such as "career" for these two providers, which
+// every role of the employer would share.
+func extensionExternalJobID(ats, id string) string {
+	switch {
+	case ats == "generic":
+		return ""
+	case (ats == "successfactors" || ats == "ziprecruiter") && !strings.ContainsAny(id, "0123456789"):
+		return ""
+	}
+	return id
+}

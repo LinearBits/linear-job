@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // cutLabelMin: older extensions report at most 80 characters of a question,
@@ -21,32 +19,6 @@ const cutLabelMin = 70
 // aiApplyAnswerStore is optional so handler fakes need not implement it.
 type aiApplyAnswerStore interface {
 	AnswerAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (bool, error)
-}
-
-// AnswerAIApplyRun stores the approved answers of a run that waits on a
-// question. False when it no longer does.
-func (r *Repository) AnswerAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (bool, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return false, err
-	}
-	rid, err := database.ParseUUID(runID)
-	if err != nil {
-		return false, err
-	}
-	payload, err := json.Marshal(answers)
-	if err != nil {
-		return false, err
-	}
-	tag, err := r.db.Pool().Exec(ctx, `
-update jobs.jobtrace_ai_apply_runs
-   set approved = true, approved_answers = $3::jsonb, updated_at = now()
- where profile_id = $1 and id = $2 and status = 'needs_user' and reason like 'unknown-field:%'`,
-		pid, rid, payload)
-	if err != nil {
-		return false, err
-	}
-	return tag.RowsAffected() == 1, nil
 }
 
 // askedQuestion finds the recorded question a reported label names: the same

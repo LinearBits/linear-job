@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The résumé template catalog: twenty designs described as data. The
+// The résumé template catalog: every design described as data. The
 // canonical file is web/apps/jobs/shell/resumes/templates/catalog.json
 // (the live page and the browser PDF read it); template_catalog.json here is
 // its byte-identical copy, and resolveTemplateDesign mirrors the studio's

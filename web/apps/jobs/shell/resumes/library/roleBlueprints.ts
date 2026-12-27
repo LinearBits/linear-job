@@ -1,32 +1,14 @@
-import type { ResumeBullet, ResumeMapping, ResumeSkill } from '../data/resumesApi';
-
 import backendArt from './art/backend.webp';
 import staffArt from './art/staff.webp';
 import llmArt from './art/llm.webp';
 import productArt from './art/product-fullstack.webp';
 
-export interface RoleBlueprint {
-  art: string;
-  id: 'backend' | 'staff' | 'llm' | 'product-fullstack';
-  label: string;
-  title: string;
-  blurb: string;
-  mapping: ResumeMapping;
-}
+import { MORE_ROLE_BLUEPRINTS } from './moreRoleBlueprints';
+import { bl, sk, type RoleBlueprint } from './roleBlueprint';
 
-const sk = (name: string, category: string): ResumeSkill => ({
-  name,
-  category,
-  tags: [],
-  weight: 1,
-});
+export type { RoleBlueprint } from './roleBlueprint';
 
-const bl = (text: string): ResumeBullet => ({
-  text,
-  tags: [],
-});
-
-export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
+const DRAWN_ROLES: readonly (RoleBlueprint & { art: string })[] = [
   {
     id: 'backend',
     art: backendArt,
@@ -54,9 +36,9 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       ],
       experience: [
         {
-          company: 'Acme Cloud',
+          company: '[Company]',
           role: 'Senior Software Engineer',
-          start: 'Jan 2023',
+          start: '[Month Year]',
           end: 'Present',
           bullets: [
             bl(
@@ -71,10 +53,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       projects: [],
       education: [
         {
-          school: 'University Name',
-          degree: 'B.S. in Computer Science',
+          school: '[University]',
+          degree: '[B.S. in Computer Science]',
           start: '',
-          end: '2020',
+          end: '[Year]',
           details: '',
         },
       ],
@@ -107,9 +89,9 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       ],
       experience: [
         {
-          company: 'Scale Corp',
+          company: '[Company]',
           role: 'Staff Software Engineer',
-          start: 'Mar 2022',
+          start: '[Month Year]',
           end: 'Present',
           bullets: [
             bl(
@@ -124,10 +106,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       projects: [],
       education: [
         {
-          school: 'University Name',
-          degree: 'M.S. in Computer Science',
+          school: '[University]',
+          degree: '[M.S. in Computer Science]',
           start: '',
-          end: '2017',
+          end: '[Year]',
           details: '',
         },
       ],
@@ -161,9 +143,9 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       ],
       experience: [
         {
-          company: 'Vector Labs',
+          company: '[Company]',
           role: 'LLM Engineer',
-          start: 'Jun 2022',
+          start: '[Month Year]',
           end: 'Present',
           bullets: [
             bl(
@@ -178,10 +160,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       projects: [],
       education: [
         {
-          school: 'University Name',
-          degree: 'B.S. in Computer Science',
+          school: '[University]',
+          degree: '[B.S. in Computer Science]',
           start: '',
-          end: '2021',
+          end: '[Year]',
           details: '',
         },
       ],
@@ -214,9 +196,9 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       ],
       experience: [
         {
-          company: 'Studio App',
+          company: '[Company]',
           role: 'Senior Product Engineer',
-          start: 'Feb 2022',
+          start: '[Month Year]',
           end: 'Present',
           bullets: [
             bl(
@@ -228,10 +210,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
       projects: [],
       education: [
         {
-          school: 'University Name',
-          degree: 'B.S. in Software Engineering',
+          school: '[University]',
+          degree: '[B.S. in Software Engineering]',
           start: '',
-          end: '2020',
+          end: '[Year]',
           details: '',
         },
       ],
@@ -240,11 +222,13 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
   },
 ];
 
-/** Match a starter's design. Other documents keep a stable cover as the library is sorted. */
+export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [...DRAWN_ROLES, ...MORE_ROLE_BLUEPRINTS];
+
+/** Match a drawn starter's design. Other documents keep a stable cover as the library is sorted. */
 export function resumeCover(id: string, templateId?: string): string {
-  const starter = ROLE_BLUEPRINTS.find((role) => role.mapping.templateId === templateId);
-  if (starter) return starter.art;
+  const drawn = DRAWN_ROLES.find((role) => role.mapping.templateId === templateId);
+  if (drawn) return drawn.art;
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return ROLE_BLUEPRINTS[hash % ROLE_BLUEPRINTS.length]!.art;
+  return DRAWN_ROLES[hash % DRAWN_ROLES.length]!.art;
 }

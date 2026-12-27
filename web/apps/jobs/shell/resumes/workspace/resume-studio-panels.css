@@ -262,7 +262,7 @@
   background: var(--jobs-muted-fill);
   padding: 0 0.5rem;
   color: var(--text-2);
-  font-size: var(--fs-2xs, 0.6875rem);
+  font-size: var(--fs-xs, 0.75rem);
   font-weight: 500;
   transition:
     background-color 0.12s ease,
@@ -317,7 +317,7 @@
 .jobs-app .resume-template-tile[data-compact] {
   gap: 0;
   padding: 0.3125rem;
-  font-size: var(--fs-2xs, 0.6875rem);
+  font-size: var(--fs-xs, 0.75rem);
 }
 .jobs-app .resume-template-tile[data-compact] .resume-template-tile__thumb {
   margin-bottom: 0.25rem;

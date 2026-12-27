@@ -1,7 +1,9 @@
 import { PlusIcon, Trash2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
+import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { BulletImprover } from './BulletImprover';
+import { BULLET_CATEGORIES, BULLET_MAX_LENGTH, BULLET_TEMPLATES } from './customize/resumeSnippets';
 import { certList } from './data/resumesApi';
 import { SectionHead, TagListInput } from './ResumeEditorFormParts';
 import {
@@ -19,6 +21,41 @@ const REMOVE_TEXT_CLS =
   'resume-editor-remove rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[11px] text-ink3 hover:text-bad hover:border-bad/40';
 const ADD_BULLET_CLS =
   'resume-editor-add inline-flex items-center gap-1 self-start rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink';
+
+/** Ready bullets for a role or a project. The one you pick is added as a new bullet. */
+function BulletLibrary({ onAdd }: { onAdd: (text: string) => void }) {
+  return (
+    <TextTemplateTools
+      only="templates"
+      surface="resume-bullets"
+      templates={BULLET_TEMPLATES}
+      categories={BULLET_CATEGORIES}
+      noun="bullet"
+      value=""
+      onChange={onAdd}
+      maxLength={BULLET_MAX_LENGTH}
+      label="Add from a template"
+      editorPlaceholder="Cut {{what}} from {{before}} to {{after}} by {{how}}."
+    />
+  );
+}
+
+/** Keeps a good bullet for the next résumé. */
+function KeepBullet({ text }: { text: string }) {
+  return (
+    <TextTemplateTools
+      only="save"
+      iconOnly
+      surface="resume-bullets"
+      templates={BULLET_TEMPLATES}
+      categories={BULLET_CATEGORIES}
+      noun="bullet"
+      value={text}
+      onChange={() => undefined}
+      maxLength={BULLET_MAX_LENGTH}
+    />
+  );
+}
 
 export function ExperienceSection({ state }: { state: ResumeEditorState }) {
   const {
@@ -69,7 +106,7 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                   value={exp.role}
                   onChange={(e) => updateExp(ei, { role: e.target.value })}
                   disabled={readOnly}
-                  placeholder="Role"
+                  placeholder="Backend Engineer"
                   aria-label="Role"
                   className={cn(inputCls, chromeText.sm)}
                 />
@@ -78,7 +115,7 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                   value={exp.company}
                   onChange={(e) => updateExp(ei, { company: e.target.value })}
                   disabled={readOnly}
-                  placeholder="Company"
+                  placeholder="Northwind"
                   aria-label="Company"
                   className={cn(inputCls, chromeText.sm)}
                 />
@@ -87,7 +124,7 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                   value={exp.start}
                   onChange={(e) => updateExp(ei, { start: e.target.value })}
                   disabled={readOnly}
-                  placeholder="Start (e.g. 2021)"
+                  placeholder="Mar 2021"
                   aria-label="Start"
                   className={cn(inputCls, chromeText.sm)}
                 />
@@ -96,7 +133,7 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                   value={exp.end}
                   onChange={(e) => updateExp(ei, { end: e.target.value })}
                   disabled={readOnly}
-                  placeholder="End (or Present)"
+                  placeholder="Present"
                   aria-label="End"
                   className={cn(inputCls, chromeText.sm)}
                 />
@@ -123,7 +160,7 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                       onChange={(e) => updateExpBullet(ei, bi, e.target.value, b.tags)}
                       disabled={readOnly}
                       rows={2}
-                      placeholder="Bullet"
+                      placeholder="Cut report time from 3 days to 2 hours by loading only what changed."
                       aria-label={`Experience bullet ${bi + 1} for ${exp.role || exp.company || 'role'}`}
                       className={cn('flex-1 resize-y', inputCls, chromeText.sm)}
                     />
@@ -137,15 +174,18 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                         className={cn(inputCls, chromeText.sm)}
                       />
                       {!readOnly && (
-                        <button
-                          tabIndex={0}
-                          type="button"
-                          onClick={() => removeExpBullet(ei, bi)}
-                          className={REMOVE_TEXT_CLS}
-                          aria-label={`Remove experience bullet ${bi + 1}`}
-                        >
-                          Remove
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            tabIndex={0}
+                            type="button"
+                            onClick={() => removeExpBullet(ei, bi)}
+                            className={REMOVE_TEXT_CLS}
+                            aria-label={`Remove experience bullet ${bi + 1}`}
+                          >
+                            Remove
+                          </button>
+                          <KeepBullet text={b.text} />
+                        </div>
                       )}
                     </div>
                   </div>
@@ -164,14 +204,17 @@ export function ExperienceSection({ state }: { state: ResumeEditorState }) {
                 </div>
               ))}
               {!readOnly && (
-                <button
-                  tabIndex={0}
-                  type="button"
-                  onClick={() => addExpBullet(ei)}
-                  className={ADD_BULLET_CLS}
-                >
-                  <PlusIcon className="h-3 w-3" aria-hidden /> Add bullet
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    onClick={() => addExpBullet(ei)}
+                    className={ADD_BULLET_CLS}
+                  >
+                    <PlusIcon className="h-3 w-3" aria-hidden /> Add bullet
+                  </button>
+                  <BulletLibrary onAdd={(text) => addExpBullet(ei, text)} />
+                </div>
               )}
             </div>
           </div>
@@ -277,7 +320,7 @@ export function ProjectsSection({ state }: { state: ResumeEditorState }) {
                     onChange={(e) => updateProjectBullet(pi, bi, e.target.value, b.tags)}
                     disabled={readOnly}
                     rows={2}
-                    placeholder="Bullet"
+                    placeholder="Cut report time from 3 days to 2 hours by loading only what changed."
                     aria-label={`Project bullet ${bi + 1} for ${p.name || 'project'}`}
                     className={cn('flex-1 resize-y', inputCls, chromeText.sm)}
                   />
@@ -291,15 +334,18 @@ export function ProjectsSection({ state }: { state: ResumeEditorState }) {
                       className={cn(inputCls, chromeText.sm)}
                     />
                     {!readOnly && (
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        onClick={() => removeProjectBullet(pi, bi)}
-                        className={REMOVE_TEXT_CLS}
-                        aria-label={`Remove project bullet ${bi + 1}`}
-                      >
-                        Remove
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          tabIndex={0}
+                          type="button"
+                          onClick={() => removeProjectBullet(pi, bi)}
+                          className={REMOVE_TEXT_CLS}
+                          aria-label={`Remove project bullet ${bi + 1}`}
+                        >
+                          Remove
+                        </button>
+                        <KeepBullet text={b.text} />
+                      </div>
                     )}
                   </div>
                 </div>
@@ -316,14 +362,17 @@ export function ProjectsSection({ state }: { state: ResumeEditorState }) {
               </div>
             ))}
             {!readOnly && (
-              <button
-                tabIndex={0}
-                type="button"
-                onClick={() => addProjectBullet(pi)}
-                className={ADD_BULLET_CLS}
-              >
-                <PlusIcon className="h-3 w-3" aria-hidden /> Add bullet
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  tabIndex={0}
+                  type="button"
+                  onClick={() => addProjectBullet(pi)}
+                  className={ADD_BULLET_CLS}
+                >
+                  <PlusIcon className="h-3 w-3" aria-hidden /> Add bullet
+                </button>
+                <BulletLibrary onAdd={(text) => addProjectBullet(pi, text)} />
+              </div>
             )}
           </div>
         </div>

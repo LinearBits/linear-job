@@ -513,7 +513,7 @@ describe('ResumesPage', () => {
     fireEvent.keyDown(within(preview).getByRole('button', { name: 'Next starter' }), {
       key: 'ArrowLeft',
     });
-    expect(screen.getByRole('dialog', { name: 'Full-Stack / Product' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Government IT' })).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.activeElement).toBe(trigger);
     expect(mockCreateResumeFromMapping).not.toHaveBeenCalled();

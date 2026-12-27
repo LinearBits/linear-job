@@ -54,7 +54,15 @@ const FIELD =
 type PrepPatch = Pick<
   InterviewPrepNoteRecord,
   'roundName' | 'roundType' | 'outcome' | 'questionsAsked' | 'notes'
-> & { rating?: number };
+> & { rating?: number; scheduledAt?: string | null };
+
+function toDateTimeLocalInput(iso?: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 
 function labelOptions(labels: Record<string, string>) {
   return Object.entries(labels).map(([value, label]) => (
@@ -84,10 +92,12 @@ function PrepRoundForm({
     note?.outcome ?? 'upcoming',
   );
   const [rating, setRating] = useState(note?.rating ? String(note.rating) : '');
+  const initialScheduledAt = toDateTimeLocalInput(note?.scheduledAt);
+  const [scheduledAt, setScheduledAt] = useState(initialScheduledAt);
   const [questions, setQuestions] = useState(note?.questionsAsked ?? '');
   const [notes, setNotes] = useState(note?.notes ?? '');
-  const edited = useEdited(roundName, roundType, outcome, rating, questions, notes);
-  useUnsavedGuard(note ? edited : Boolean(roundName || questions || notes));
+  const edited = useEdited(roundName, roundType, outcome, rating, scheduledAt, questions, notes);
+  useUnsavedGuard(note ? edited : Boolean(roundName || scheduledAt || questions || notes));
   const label = (text: string) => (note ? `Edit ${text.toLowerCase()}` : text);
 
   return (
@@ -106,6 +116,9 @@ function PrepRoundForm({
           notes: notes.trim(),
           // The API only takes 1-5, so a debrief saved without one keeps none.
           ...(parsedRating > 0 ? { rating: parsedRating } : {}),
+          ...(scheduledAt !== initialScheduledAt
+            ? { scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null }
+            : {}),
         });
       }}
     >
@@ -162,6 +175,28 @@ function PrepRoundForm({
           }}
         />
       )}
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
+          <span>Scheduled</span>
+          <input
+            type="datetime-local"
+            value={scheduledAt}
+            onChange={(event) => setScheduledAt(event.target.value)}
+            aria-label={label('Scheduled time')}
+            className={cn(FIELD, 'tabular-nums')}
+          />
+        </label>
+        {scheduledAt ? (
+          <Button
+            type="button"
+            size="xs"
+            variant="quiet"
+            onClick={() => setScheduledAt('')}
+          >
+            Clear date
+          </Button>
+        ) : null}
+      </div>
       <input
         type="text"
         value={questions}
@@ -254,6 +289,11 @@ function PrepNoteRow({
           </span>
         )}
       </div>
+      {note.scheduledAt && (
+        <p className="mt-0.5 text-[length:var(--fs-xs)] tabular-nums text-ink3">
+          {new Date(note.scheduledAt).toLocaleString()}
+        </p>
+      )}
       {note.questionsAsked && <p className="mt-0.5 text-ink2">Q: {note.questionsAsked}</p>}
       {note.notes && (
         <p className="mt-0.5 whitespace-pre-line break-words text-ink3">{note.notes}</p>

@@ -338,13 +338,22 @@ export function IdentityCard({
           aria-label="Application kit"
           className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2"
         >
-          <Link to={JOBS_PATHS.resumes} className="hover:text-ink hover:underline">
+          <Link
+            to={JOBS_PATHS.resumes}
+            className="jobs-touch-link hover:text-ink hover:underline"
+          >
             Résumés
           </Link>
-          <Link to={JOBS_PATHS.applyCoverLetters} className="hover:text-ink hover:underline">
+          <Link
+            to={JOBS_PATHS.applyCoverLetters}
+            className="jobs-touch-link hover:text-ink hover:underline"
+          >
             Cover letters
           </Link>
-          <Link to={APPLY_CARDS.answers.to} className="hover:text-ink hover:underline">
+          <Link
+            to={APPLY_CARDS.answers.to}
+            className="jobs-touch-link hover:text-ink hover:underline"
+          >
             Answers
           </Link>
         </nav>

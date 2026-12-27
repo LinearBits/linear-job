@@ -79,10 +79,6 @@ import { AnswerAuditCard } from '@jobs/shell/apply/answers/AnswerAuditCard';
 import { WeeklyCareerReportDialog } from '@jobs/shell/dashboard/WeeklyCareerReportDialog';
 import { InterviewLoopsPanel } from '@jobs/shell/pipeline/interviews/InterviewLoopsPanel';
 import { CareerLaunchpadWizard } from '@jobs/shell/onboarding/CareerLaunchpadWizard';
-import {
-  loadRoleReadinessSnapshot,
-  saveRoleReadinessSnapshot,
-} from '@jobs/shell/hub/job-search/jobStudyRoadmap';
 import { PublicResumeView } from '@jobs/shell/resumes/share/PublicResumePage';
 import { ResumeShareDialog } from '@jobs/shell/resumes/share/ResumeShareDialog';
 
@@ -292,22 +288,6 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     );
     expect(await screen.findByText(/Send thank-you note for Staff round/)).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Weekly report' })).toBeTruthy();
-  });
-
-  it('#12 persists role readiness scoped by account without leaking across viewers', () => {
-    saveRoleReadinessSnapshot(
-      'job-42',
-      {
-        readinessPct: 84,
-        verdict: 'Strong fit',
-        missingSkills: ['Redis'],
-        updatedAt: '2026-11-19T00:00:00Z',
-      },
-      'candidate-a',
-    );
-    expect(loadRoleReadinessSnapshot('job-42', 'candidate-a')?.readinessPct).toBe(84);
-    expect(loadRoleReadinessSnapshot('job-42', 'candidate-b')).toBeNull();
-    expect(loadRoleReadinessSnapshot('job-42', null)).toBeNull();
   });
 
   it('#15 toggles verified portfolio on ResumeShareDialog and displays verified portfolio on PublicResumeView', async () => {

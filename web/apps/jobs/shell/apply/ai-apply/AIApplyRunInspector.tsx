@@ -309,7 +309,7 @@ export function AIApplyRunInspector({
             {showTitle ? (
               <h3 className="text-[length:var(--fs-sm)] font-semibold leading-5 tracking-[-0.01em] text-ink">
                 {run.jobId ? (
-                  <Link to={searchJobPath(run.jobId)} className="hover:underline">
+                  <Link to={searchJobPath(run.jobId)} className="jobs-touch-link hover:underline">
                     {run.jobTitle || 'Untitled role'}
                   </Link>
                 ) : (

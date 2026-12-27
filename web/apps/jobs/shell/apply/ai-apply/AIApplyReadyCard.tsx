@@ -490,7 +490,10 @@ export function AIApplyReadyCard({
           ) : (
             <>
               No saved jobs waiting. Save roles from{' '}
-              <Link to={JOBS_PATHS.search} className="font-medium text-ink2 hover:underline">
+              <Link
+                to={JOBS_PATHS.search}
+                className="jobs-touch-link font-medium text-ink2 hover:underline"
+              >
                 Find jobs
               </Link>
               .

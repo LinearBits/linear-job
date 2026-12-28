@@ -235,6 +235,25 @@ describe('OfferComparison', () => {
     expect(screen.getAllByRole('textbox', { name: /^Offer \d name$/ })).toHaveLength(2);
   });
 
+  it('stacks the guest sheet caption above the undo toolbar at phone widths', () => {
+    render(<OfferComparison currency="USD" bare />);
+    fireEvent.click(screen.getByRole('button', { name: /Try sample/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const undo = screen.getByRole('button', { name: 'Undo clear' });
+    const caption = screen.getByText(/First-year and annualized total pay/);
+    // The DOM test environment has no layout engine. Check the mobile-first
+    // layout and its wider breakpoint on the actual sheet header.
+    const header = caption.parentElement!;
+    expect(header.contains(undo)).toBe(true);
+    expect(header.classList.contains('flex-col')).toBe(true);
+    expect(header.classList.contains('sm:flex-row')).toBe(true);
+    fireEvent.click(undo);
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+      'value',
+      'Offer A',
+    );
+  });
+
   it('loads sample offers and duplicates an offer column', () => {
     render(<OfferComparison currency="USD" />);
     fireEvent.click(screen.getByRole('button', { name: /Try sample/i }));

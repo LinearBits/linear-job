@@ -576,8 +576,10 @@ export function OfferComparison({
   if (bare) {
     return (
       <section aria-label="Compare offers" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 flex-1 text-[length:var(--fs-xs,0.75rem)] text-ink3">{caption}</p>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <p className="min-w-0 text-[length:var(--fs-xs,0.75rem)] text-ink3 sm:flex-[1_1_18rem]">
+            {caption}
+          </p>
           {toolbar}
         </div>
         {content}

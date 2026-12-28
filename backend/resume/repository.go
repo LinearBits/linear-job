@@ -65,18 +65,8 @@ func (r *Repository) SetLearningEvidenceReader(l jobcontract.LearningEvidenceRea
 	}
 }
 
-func resumeSourceLimit(ctx context.Context, q postgres.DBTX, ownerID pgtype.UUID) (int, error) {
-	var limit int
-	err := q.QueryRow(ctx, `select jobs.resume_source_limit($1)`, ownerID).Scan(&limit)
-	return limit, err
-}
-
-func (r *Repository) ResumeSourceLimit(ctx context.Context, ownerID string) (int, error) {
-	uid, err := database.ParseUUID(ownerID)
-	if err != nil {
-		return 0, err
-	}
-	return resumeSourceLimit(ctx, r.db.Pool(), uid)
+func (r *Repository) ResumeSourceLimit(ctx context.Context, _ string) (int, error) {
+	return sourceLimitFromContext(ctx), nil
 }
 
 func (r *Repository) ListResumes(ctx context.Context, ownerID string) ([]ResumeSummary, error) {

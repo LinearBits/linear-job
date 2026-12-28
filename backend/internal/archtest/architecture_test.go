@@ -44,9 +44,10 @@ func backendRoot(t *testing.T) string {
 // only listed lower packages within modulePrefix.
 var allowedInternalDeps = map[string][]string{
 	".": {
-		"access", "eligibility", "employer", "internal/jobdb", "internal/privateworkspace",
+		"access", "db/migrations", "eligibility", "employer", "internal/jobdb", "internal/privateworkspace",
 		"jobs", "mailinbound", "notify", "privacy", "resume",
 	},
+	"db/migrations":             {},
 	"access":                    {},
 	"access/accesstest":         {},
 	"eligibility":               {},
@@ -63,7 +64,7 @@ var allowedInternalDeps = map[string][]string{
 	"internal/resumefocus":      {},
 	"internal/resumedates":      {},
 	"internal/jobdb/postgres":   {},
-	"internal/jobdb":            {"internal/jobdb/postgres"},
+	"internal/jobdb":            {"db/migrations", "internal/jobdb/postgres"},
 	"notify":                    {"access", "internal/jobdb", "internal/jobmail"},
 	"employer":                  {"access", "eligibility", "internal/applymail", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
 	"resume":                    {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},

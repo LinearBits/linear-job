@@ -12,6 +12,37 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
+// enqueueEmailForward queues a personal copy of an inbound message to the
+// member's account email (replacing the cross-schema DB trigger that queried
+// identity.users).
+func (r *Repository) enqueueEmailForward(ctx context.Context, q postgres.DBTX, messageID int64, profileID, fromAddress, direction string) error {
+	if direction != "inbound" || r.profileLookup == nil {
+		return nil
+	}
+	prof, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil || prof == nil || prof.IsAnonymous {
+		return err
+	}
+	toAddr := strings.ToLower(strings.TrimSpace(prof.Email))
+	if toAddr == "" || toAddr == strings.ToLower(strings.TrimSpace(fromAddress)) {
+		return nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `
+insert into jobs.jobtrace_email_forward_outbox (message_id, profile_id, to_address, next_attempt_at)
+select $1, $2, $3, now() + interval '2 minutes'
+where not exists (
+  select 1
+  from jobs.jobtrace_applicant_profile a
+  where lower(trim(a.apply_inbox_address)) = $3
+)
+on conflict (message_id) do nothing`, messageID, pid, toAddr)
+	return err
+}
+
 const emailForwardLease = 2 * time.Minute
 
 // EmailForward is one leased personal-email delivery. The message body is read

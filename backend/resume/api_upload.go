@@ -142,7 +142,8 @@ func (h *Handler) readResumeUpload(w http.ResponseWriter, r *http.Request, previ
 }
 
 func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile, preview bool) {
-	ctx := r.Context()
+	ctx := WithSourceLimit(r.Context(), sourceLimitForProfile(p))
+	r = r.WithContext(ctx)
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return
@@ -212,6 +213,7 @@ func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, code, msg)
 		return
 	}
+	r = r.WithContext(WithSourceLimit(r.Context(), sourceLimitForProfile(p)))
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return

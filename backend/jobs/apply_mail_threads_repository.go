@@ -328,6 +328,9 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if err != nil {
 		return EmailMessage{}, err
 	}
+	if err := r.enqueueEmailForward(ctx, r.db.Pool(), msgRow.ID, profileID, from, direction); err != nil {
+		return EmailMessage{}, err
+	}
 	// A forwarded copy is a record of a forward, not conversation: it must not
 	// bump the thread up the list or reset how long it has waited for a reply.
 	if !isForwardedCopy(raw) {
@@ -502,9 +505,21 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 			return EmailThread{}, EmailMessage{}, fmt.Errorf("stored message thread lookup failed: %w", gerr)
 		}
 		thread = *existing
-	} else if tx != nil {
-		if err := tx.Commit(ctx); err != nil {
+	} else {
+		var q postgres.DBTX = r.db.Pool()
+		if tx != nil {
+			q = tx
+		}
+		if err := r.enqueueEmailForward(ctx, q, msgRow.ID, profileID, from, direction); err != nil {
+			if tx != nil {
+				_ = tx.Rollback(ctx)
+			}
 			return EmailThread{}, EmailMessage{}, err
+		}
+		if tx != nil {
+			if err := tx.Commit(ctx); err != nil {
+				return EmailThread{}, EmailMessage{}, err
+			}
 		}
 	}
 	msg := EmailMessage{

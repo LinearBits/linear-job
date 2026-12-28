@@ -147,7 +147,7 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
-	res, err := store.RestoreResume(ctx, r.PathValue("id"), p.ID, restorableAfter(time.Now()))
+	res, err := store.RestoreResume(WithSourceLimit(ctx, sourceLimitForProfile(p)), r.PathValue("id"), p.ID, restorableAfter(time.Now()))
 	if errors.Is(err, ErrResumeLimitReached) {
 		limit, limitErr := h.sourceLimit(ctx, p.ID)
 		if limitErr != nil {

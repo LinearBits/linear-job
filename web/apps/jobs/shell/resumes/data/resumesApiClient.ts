@@ -124,15 +124,19 @@ export function caughtRequestError(err: unknown): string {
  */
 export function responseError(
   status: number,
-  body: { detail?: unknown; error?: unknown; title?: unknown; code?: string },
+  body: { detail?: unknown; error?: unknown; title?: unknown; code?: string } | null | undefined,
   fallback: string,
 ): string {
-  const raw = [body.detail, body.error, body.title].find(
+  const rec = body && typeof body === 'object' ? body : {};
+  const raw = [rec.detail, rec.error, rec.title].find(
     (v): v is string => typeof v === 'string' && v.trim() !== '',
   );
   const message = raw ? raw.trim() : '';
   if (status >= 500 && !message) return RESUME_SERVER_ERROR;
-  if (status === 500 && !body.code) return RESUME_SERVER_ERROR;
+  if (status === 502 || status === 504) return RESUME_SERVER_ERROR;
+  if (status === 500 && (typeof rec.code !== 'string' || !rec.code || rec.code === 'internal_error')) {
+    return RESUME_SERVER_ERROR;
+  }
   return message || fallback;
 }
 
@@ -147,9 +151,18 @@ export async function resumesFetch<T>(
       headers,
       credentials: 'include',
     });
-    const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+    const parsed = await res.json().catch(() => ({}));
+    const body = (parsed && typeof parsed === 'object' ? parsed : {}) as T & {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
+      code?: string;
+    };
     if (!res.ok) {
-      noteJobsAccessResponse(res.status, body.error);
+      const msg = [body.detail, body.error, body.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      noteJobsAccessResponse(res.status, msg?.trim());
       return {
         ok: false,
         error: responseError(res.status, body, `Request failed (${res.status})`),

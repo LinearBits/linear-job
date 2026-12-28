@@ -88,8 +88,21 @@ async function postJson<T>(
       credentials: 'include',
       signal: signal ?? null,
     });
-    const data = (await res.json().catch(() => ({}))) as T & { error?: string };
-    if (!res.ok) return { ok: false, error: data.error ?? `Request failed (${res.status})` };
+    const parsed = await res.json().catch(() => ({}));
+    const data = (parsed && typeof parsed === 'object' ? parsed : {}) as T & {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
+    };
+    if (!res.ok) {
+      if (res.status >= 500 && res.status !== 501 && res.status !== 503) {
+        return { ok: false, error: `Request failed (${res.status})` };
+      }
+      const msg = [data.detail, data.error, data.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      return { ok: false, error: msg?.trim() ?? `Request failed (${res.status})` };
+    }
     return { ok: true, data };
   } catch (error) {
     if (signal?.aborted) return { ok: false, error: 'aborted' };

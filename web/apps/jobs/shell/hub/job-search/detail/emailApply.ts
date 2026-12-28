@@ -17,7 +17,7 @@ type Body = Record<string, unknown>;
 
 const isBody = (value: unknown): value is Body =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
-const text = (value: unknown) => (typeof value === 'string' ? value : '');
+const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 const balance = (body: Body) =>
   typeof body.creditsBalance === 'number' ? body.creditsBalance : null;
 
@@ -44,7 +44,7 @@ export async function applyByEmail(applicationId: string): Promise<EmailApplyOut
     const hold = isBody(body.hold) ? body.hold : {};
     return {
       status: 'held',
-      message: text(body.error) || text(body.message),
+      message: text(body.detail) || text(body.error) || text(body.message),
       until: text(hold.until) || null,
     };
   }

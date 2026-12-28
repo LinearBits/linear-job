@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
+	"github.com/LinearBits/linear-bits/shared/planaccess"
 )
 
 type impersonationCtxKey struct{}
@@ -127,6 +128,14 @@ func (c *corePorts) ProfileFromRequest(ctx context.Context, r *http.Request) (*j
 	if status != 0 || ident == nil {
 		return nil, status, msg
 	}
+	if ident.IsImpersonating {
+		if !isReadMethod(r.Method) || hasWebSocketUpgrade(r) {
+			return nil, http.StatusForbidden, "read-only while impersonating"
+		}
+		if impersonationSecretsPath(r.URL.Path) {
+			return nil, http.StatusForbidden, "hidden while impersonating"
+		}
+	}
 	p, err := c.client.ProfileByID(ctx, ident.ProfileID)
 	if err != nil {
 		return nil, http.StatusBadGateway, "profile service unavailable"
@@ -193,8 +202,14 @@ func (c *corePorts) MonthlyApplyCredits(_ context.Context, _ jobcontract.Resolve
 	return 0
 }
 
-func (c *corePorts) GrantedByAnyPlan(_ context.Context, _ string) bool {
-	return false
+func (c *corePorts) GrantedByAnyPlan(ctx context.Context, flag string) bool {
+	granted, err := c.client.GrantedByAnyPlan(ctx, flag)
+	if err != nil {
+		// Fail open on transient lookup errors so a valid Core 402 paywall is
+		// not silently rewritten to 403 ("not included in any plan yet").
+		return true
+	}
+	return granted
 }
 
 func (c *corePorts) AllowanceFor(ctx context.Context, opts jobcontract.ResolveOptions, meterKey string, now time.Time) (jobcontract.Allowance, bool, error) {
@@ -209,10 +224,53 @@ func (c *corePorts) Refund(ctx context.Context, profileID, meterKey string, amou
 	return c.client.Refund(ctx, profileID, meterKey, amount, reason, refID)
 }
 
-func (c *corePorts) LimitReachedBody(a jobcontract.Allowance, feature string) map[string]any {
-	return map[string]any{
-		"error":     "limit_reached",
-		"feature":   feature,
-		"allowance": a.Body(),
+func isReadMethod(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+}
+
+func hasWebSocketUpgrade(r *http.Request) bool {
+	for _, val := range r.Header.Values("Upgrade") {
+		for _, tok := range strings.Split(val, ",") {
+			if strings.EqualFold(strings.TrimSpace(tok), "websocket") {
+				return true
+			}
+		}
 	}
+	return false
+}
+
+func impersonationSecretsPath(path string) bool {
+	switch {
+	case strings.HasPrefix(path, "/api/jobs/private-workspace"),
+		strings.HasPrefix(path, "/api/jobs/ai-apply/credentials/password"),
+		strings.HasPrefix(path, "/api/mcp/connected-apps"),
+		strings.HasPrefix(path, "/api/mcp/oauth/"),
+		strings.HasPrefix(path, "/api/oauth/"),
+		strings.HasPrefix(path, "/api/mcp/"),
+		strings.Contains(path, "/reveal/"):
+		return true
+	case strings.HasPrefix(path, "/api/jobs/ai-apply/accounts/") && strings.HasSuffix(path, "/password"):
+		return true
+	}
+	return false
+}
+
+func (c *corePorts) LimitReachedBody(a jobcontract.Allowance, feature string) map[string]any {
+	body := map[string]any{
+		"error":     "usage limit reached",
+		"reason":    "usage_limit_reached",
+		"key":       a.Key,
+		"limit":     a.Limit,
+		"remaining": 0,
+		"period":    a.Period,
+		// Core's exact upgrade plan metadata is not yet exposed over HTTP.
+		"min_plan": planaccess.PlanPro,
+	}
+	if feature != "" {
+		body["feature"] = feature
+	}
+	if a.ResetsAt != nil {
+		body["resets_at"] = *a.ResetsAt
+	}
+	return body
 }

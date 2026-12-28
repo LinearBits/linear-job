@@ -76,6 +76,8 @@ type StandaloneConfig struct {
 	ResendFromEmail          string
 	ResendWebhookSecret      string
 	ApplyInboxDomain         string
+	TrustProxyHeaders        bool
+	AllowedOrigins           []string
 }
 
 // LoadStandalone reads standalone Linear Jobs server/migration configuration.
@@ -91,6 +93,12 @@ func LoadStandalone() StandaloneConfig {
 	audience := strings.TrimSpace(os.Getenv("SERVICE_AUTH_AUDIENCE"))
 	if audience == "" {
 		audience = "linear-core"
+	}
+	var allowedOrigins []string
+	for _, raw := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
+		if o := strings.TrimRight(strings.TrimSpace(raw), "/"); o != "" {
+			allowedOrigins = append(allowedOrigins, strings.ToLower(o))
+		}
 	}
 	return StandaloneConfig{
 		DatabaseURL:              strings.TrimSpace(os.Getenv("DATABASE_URL")),
@@ -108,5 +116,16 @@ func LoadStandalone() StandaloneConfig {
 		ResendFromEmail:          strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
 		ResendWebhookSecret:      strings.TrimSpace(os.Getenv("RESEND_WEBHOOK_SECRET")),
 		ApplyInboxDomain:         strings.TrimSpace(os.Getenv("APPLY_INBOX_DOMAIN")),
+		TrustProxyHeaders:        parseBoolEnv(os.Getenv("TRUST_PROXY_HEADERS")),
+		AllowedOrigins:           allowedOrigins,
+	}
+}
+
+func parseBoolEnv(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes":
+		return true
+	default:
+		return false
 	}
 }

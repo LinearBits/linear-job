@@ -115,7 +115,7 @@ func run() error {
 	}
 
 	hub := jobhub.New(deps, jobcontract.Config{HostManagedMCP: false})
-	handler := buildHTTPHandler(hub, pool)
+	handler := buildHTTPHandlerWithOptions(hub, pool, cfg.TrustProxyHeaders, cfg.AllowedOrigins)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -167,6 +167,10 @@ func run() error {
 }
 
 func buildHTTPHandler(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handler {
+	return buildHTTPHandlerWithOptions(hub, pool, false, nil)
+}
+
+func buildHTTPHandlerWithOptions(hub *jobhub.Hub, pool *pgxpool.Pool, trustProxyHeaders bool, allowedOrigins []string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		httputil.WriteJSON(w, http.StatusOK, map[string]string{
@@ -194,15 +198,76 @@ func buildHTTPHandler(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handler {
 		hub.Register(mux)
 	}
 	limiter := ratelimit.NewKeyed(globalRateBurst, globalRateWindow)
-	return logging.RequestIDMiddleware(true)(
-		scopeMiddleware(
-			impersonationMiddleware(
-				recoverMiddleware(
-					rateLimitMiddleware(limiter, mux),
+	return logging.RequestIDMiddleware(trustProxyHeaders)(
+		securityHeadersMiddleware(trustProxyHeaders,
+			originGuardMiddleware(allowedOrigins,
+				scopeMiddleware(
+					impersonationMiddleware(
+						recoverMiddleware(
+							rateLimitMiddleware(limiter, mux),
+						),
+					),
 				),
 			),
 		),
 	)
+}
+
+func securityHeadersMiddleware(trustForwardedProto bool, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS != nil || (trustForwardedProto && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")) {
+			w.Header().Set("Strict-Transport-Security", "max-age=63072000; includeSubDomains; preload")
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		next.ServeHTTP(w, r)
+	})
+}
+
+func originGuardMiddleware(allowedOrigins []string, next http.Handler) http.Handler {
+	if len(allowedOrigins) == 0 {
+		return next
+	}
+	allowed := make(map[string]struct{}, len(allowedOrigins))
+	for _, o := range allowedOrigins {
+		allowed[strings.TrimRight(strings.ToLower(strings.TrimSpace(o)), "/")] = struct{}{}
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		origins := r.Header.Values("Origin")
+		if len(origins) > 1 {
+			w.Header().Add("Vary", "Origin")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "origin_not_allowed", "origin not allowed")
+			return
+		}
+		trimmedOrigin := ""
+		if len(origins) == 1 {
+			trimmedOrigin = strings.TrimSpace(origins[0])
+		}
+		normalized := strings.TrimRight(strings.ToLower(trimmedOrigin), "/")
+		if normalized != "" {
+			if _, ok := allowed[normalized]; !ok {
+				w.Header().Add("Vary", "Origin")
+				httputil.WriteErrForRequest(w, r, http.StatusForbidden, "origin_not_allowed", "origin not allowed")
+				return
+			}
+			w.Header().Set("Access-Control-Allow-Origin", trimmedOrigin)
+			w.Header().Set("Access-Control-Allow-Credentials", "true")
+			w.Header().Add("Vary", "Origin")
+		}
+		if r.Method == http.MethodOptions && normalized != "" {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version")
+			w.Header().Set("Access-Control-Max-Age", "600")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func impersonationMiddleware(next http.Handler) http.Handler {
@@ -303,5 +368,5 @@ func newLogger(format, level string) *slog.Logger {
 	if format == "text" {
 		base = slog.NewTextHandler(os.Stdout, opts)
 	}
-	return slog.New(logging.NewContextAttrsHandler(logging.NewRedactingHandler(base)))
+	return slog.New(logging.NewRedactingHandler(logging.NewContextAttrsHandler(base)))
 }

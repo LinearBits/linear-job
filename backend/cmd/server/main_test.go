@@ -166,7 +166,7 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 	}
 	ports := newCorePorts(client)
 	hub := jobhub.New(jobcontract.Deps{Auth: ports, Profiles: ports, Entitlements: ports}, jobcontract.Config{})
-	handler := buildHTTPHandler(hub, nil)
+	handler := buildHTTPHandlerWithOptions(hub, nil, true, nil)
 
 	// Unauthenticated request fails with 401.
 	reqNoCookie := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)
@@ -190,5 +190,73 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 	}
 	if got := recImp.Header().Get(logging.RequestIDHeader); got != "edge-req-99" {
 		t.Fatalf("X-Request-ID = %q, want edge-req-99", got)
+	}
+
+	// Impersonated POST / WebSocket / secret-path requests are globally blocked even outside memberOnlyPatterns.
+	reqImpPost := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good; imp=1"), http.MethodPost, "/api/jobs/applications", nil)
+	reqImpPost.Header.Set("Cookie", "lb_session=good; imp=1")
+	if _, status, msg := ports.ProfileFromRequest(reqImpPost.Context(), reqImpPost); status != http.StatusForbidden || msg != "read-only while impersonating" {
+		t.Fatalf("impersonated POST = (%d, %q), want 403 read-only", status, msg)
+	}
+	reqImpWS := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good; imp=1"), http.MethodGet, "/api/jobs/notifications/stream", nil)
+	reqImpWS.Header.Set("Cookie", "lb_session=good; imp=1")
+	reqImpWS.Header.Set("Upgrade", "websocket")
+	if _, status, msg := ports.ProfileFromRequest(reqImpWS.Context(), reqImpWS); status != http.StatusForbidden || msg != "read-only while impersonating" {
+		t.Fatalf("impersonated WS = (%d, %q), want 403 read-only", status, msg)
+	}
+	reqImpSecret := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good; imp=1"), http.MethodGet, "/api/jobs/private-workspace", nil)
+	reqImpSecret.Header.Set("Cookie", "lb_session=good; imp=1")
+	if _, status, msg := ports.ProfileFromRequest(reqImpSecret.Context(), reqImpSecret); status != http.StatusForbidden || msg != "hidden while impersonating" {
+		t.Fatalf("impersonated secret path = (%d, %q), want 403 hidden", status, msg)
+	}
+
+	// LimitReachedBody matches embedded entitlementkit.LimitReachedBody shape.
+	body := ports.LimitReachedBody(jobcontract.Allowance{Key: "tracked_jobs", Limit: 5, Period: "day"}, "tracked_jobs")
+	if body["reason"] != "usage_limit_reached" || body["key"] != "tracked_jobs" || body["limit"] != 5 || body["min_plan"] != "pro" {
+		t.Fatalf("LimitReachedBody = %+v", body)
+	}
+
+	// Untrusted default handler ignores caller-supplied X-Request-ID.
+	untrusted := buildHTTPHandler(nil, nil)
+	reqSpoof := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/healthz", nil)
+	reqSpoof.Header.Set(logging.RequestIDHeader, "spoofed-id")
+	recSpoof := httptest.NewRecorder()
+	untrusted.ServeHTTP(recSpoof, reqSpoof)
+	if got := recSpoof.Header().Get(logging.RequestIDHeader); got == "spoofed-id" || got == "" {
+		t.Fatalf("default handler trusted spoofed X-Request-ID: %q", got)
+	}
+
+	// CORS preflight OPTIONS, credentialed GET, and duplicate Origin rejection.
+	corsHandler := buildHTTPHandlerWithOptions(hub, nil, false, []string{"https://app.example.com"})
+	reqPre := httptest.NewRequestWithContext(context.Background(), http.MethodOptions, "/api/jobs/mail/threads", nil)
+	reqPre.Header.Set("Origin", " https://app.example.com ")
+	recPre := httptest.NewRecorder()
+	corsHandler.ServeHTTP(recPre, reqPre)
+	if recPre.Code != http.StatusNoContent || recPre.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || recPre.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatalf("CORS preflight = %d %v", recPre.Code, recPre.Header())
+	}
+	reqGet := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)
+	reqGet.Header.Set("Origin", "https://app.example.com")
+	recGet := httptest.NewRecorder()
+	corsHandler.ServeHTTP(recGet, reqGet)
+	if recGet.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || recGet.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatalf("CORS GET missing allow headers: %v", recGet.Header())
+	}
+	reqDup := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)
+	reqDup.Header.Add("Origin", "https://app.example.com")
+	reqDup.Header.Add("Origin", "https://evil.example.com")
+	recDup := httptest.NewRecorder()
+	corsHandler.ServeHTTP(recDup, reqDup)
+	if recDup.Code != http.StatusForbidden {
+		t.Fatalf("duplicate Origin status = %d, want 403", recDup.Code)
+	}
+
+	// Multi-value Upgrade header blocks impersonated WebSocket upgrade.
+	reqMultiWS := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good; imp=1"), http.MethodGet, "/api/jobs/notifications/stream", nil)
+	reqMultiWS.Header.Set("Cookie", "lb_session=good; imp=1")
+	reqMultiWS.Header.Add("Upgrade", "h2c")
+	reqMultiWS.Header.Add("Upgrade", "websocket")
+	if _, status, msg := ports.ProfileFromRequest(reqMultiWS.Context(), reqMultiWS); status != http.StatusForbidden || msg != "read-only while impersonating" {
+		t.Fatalf("multi-value Upgrade impersonated WS = (%d, %q), want 403 read-only", status, msg)
 	}
 }

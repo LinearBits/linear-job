@@ -310,7 +310,20 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if to == nil {
 		to = []string{}
 	}
-	msgRow, err := r.db.Q.InsertJobtraceEmailMessage(ctx, postgres.InsertJobtraceEmailMessageParams{
+	var forwardEmail string
+	if direction == "inbound" {
+		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
+		if err != nil {
+			return EmailMessage{}, err
+		}
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return EmailMessage{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := r.db.Q.WithTx(tx)
+	msgRow, err := q.InsertJobtraceEmailMessage(ctx, postgres.InsertJobtraceEmailMessageParams{
 		ThreadID:    tid,
 		ProfileID:   pid,
 		Direction:   direction,
@@ -325,20 +338,18 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if err != nil {
 		return EmailMessage{}, err
 	}
-	var forwardEmail string
-	if direction == "inbound" {
-		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
-		if err != nil {
-			return EmailMessage{}, err
-		}
-	}
-	if err := r.enqueueEmailForward(ctx, r.db.Pool(), msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
+	if err := r.enqueueEmailForward(ctx, tx, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
 		return EmailMessage{}, err
 	}
 	// A forwarded copy is a record of a forward, not conversation: it must not
 	// bump the thread up the list or reset how long it has waited for a reply.
 	if !isForwardedCopy(raw) {
-		_ = r.db.Q.TouchJobtraceEmailThread(ctx, tid)
+		if err := q.TouchJobtraceEmailThread(ctx, tid); err != nil {
+			return EmailMessage{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return EmailMessage{}, err
 	}
 	return EmailMessage{
 		ID:          msgRow.ID,

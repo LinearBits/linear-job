@@ -58,12 +58,18 @@ async function postParseProposal(
           : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
       },
     );
-    const payload = (await res.json().catch(() => ({}))) as Resume & {
-      error?: string;
+    const parsed = await res.json().catch(() => ({}));
+    const payload = (parsed && typeof parsed === 'object' ? parsed : {}) as Resume & {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
       code?: string;
     };
     if (!res.ok) {
-      noteJobsAccessResponse(res.status, payload.error);
+      const msg = [payload.detail, payload.error, payload.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      noteJobsAccessResponse(res.status, msg?.trim());
       return {
         ok: false,
         error: responseError(res.status, payload, `Request failed (${res.status})`),

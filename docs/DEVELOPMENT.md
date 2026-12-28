@@ -41,7 +41,7 @@ workspace/
 | Dependency | Where it comes from |
 | --- | --- |
 | Go contract | `github.com/LinearBits/linear-bits/shared/jobcontract`, resolved by the `replace` line in `backend/go.mod` to `../../linear-bits/backend/shared` |
-| Database schema | SQL migrations in `../linear-bits/backend/db/migrations/`, starting with `006_jobs_and_resumes.sql` |
+| Database schema | Co-located SQL migrations in `backend/db/migrations/jobs/` (composed into Core's tree during unified migration runs, and with `shared/migrate/basebootstrap` standalone) |
 | Web host seams | `@/*`, `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk` from the host's npm workspace |
 | Web architecture gate | `runSuiteArchGate` from `../linear-bits/packages/arch-tools` |
 
@@ -233,9 +233,9 @@ caller in production Go code. Delete an unused query and run `make sqlc-generate
 
 ## Database and SQL changes
 
-The host owns the `jobs` schema. To change it:
+Linear Jobs owns the `jobs` schema via migrations in this repository. To change it:
 
-1. Add a timestamped migration in `../linear-bits/backend/db/migrations/`, following the host's
+1. Add a timestamped migration in `backend/db/migrations/jobs/`, following the host's
    [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).
 2. If the queries here need the new columns, add the file to the `schema` list in `backend/sqlc.yaml`.
    The list is explicit, so sqlc does not see a migration you leave out.

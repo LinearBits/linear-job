@@ -44,8 +44,16 @@ export async function fetchResumeSource(
       ...(signal ? { signal } : {}),
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      noteJobsAccessResponse(res.status, body.error);
+      const parsed = await res.json().catch(() => ({}));
+      const body = (parsed && typeof parsed === 'object' ? parsed : {}) as {
+        detail?: unknown;
+        error?: unknown;
+        title?: unknown;
+      };
+      const msg = [body.detail, body.error, body.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      noteJobsAccessResponse(res.status, msg?.trim());
       return {
         ok: false,
         error: responseError(res.status, body, `Download failed (${res.status})`),
@@ -345,8 +353,16 @@ async function downloadExport(
       credentials: 'include',
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      return { ok: false, error: responseError(res.status, body, `Export failed (${res.status})`) };
+      const parsed = await res.json().catch(() => null);
+      const body = (parsed && typeof parsed === 'object' ? parsed : {}) as {
+        detail?: unknown;
+        error?: unknown;
+        title?: unknown;
+        code?: string;
+      };
+      const error = responseError(res.status, body, `Export failed (${res.status})`);
+      noteJobsAccessResponse(res.status, error);
+      return { ok: false, error };
     }
     triggerDownload(await res.blob(), `${exportFileStem(filename, format)}.${format}`);
     return { ok: true };

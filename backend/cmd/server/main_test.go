@@ -68,6 +68,19 @@ func TestCorePortsAuthProfileAndEntitlementRoundTrip(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(jobcontract.Profile{ID: "prof-42", Email: "ada@example.com"})
 	})
+	coreMux.HandleFunc("POST /api/internal/v1/entitlements/limit-reached-body", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error":     "usage limit reached",
+			"reason":    "usage_limit_reached",
+			"key":       "tracked_jobs",
+			"limit":     5,
+			"remaining": 0,
+			"period":    "day",
+			"min_plan":  "pro",
+			"feature":   "tracked_jobs",
+		})
+	})
 	coreMux.HandleFunc("POST /api/internal/v1/entitlements/require", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"status": http.StatusOK, "message": ""})
@@ -151,6 +164,19 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(jobcontract.Profile{ID: "prof-42", Email: "ada@example.com"})
 	})
+	coreMux.HandleFunc("POST /api/internal/v1/entitlements/limit-reached-body", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error":     "usage limit reached",
+			"reason":    "usage_limit_reached",
+			"key":       "tracked_jobs",
+			"limit":     5,
+			"remaining": 0,
+			"period":    "day",
+			"min_plan":  "pro",
+			"feature":   "tracked_jobs",
+		})
+	})
 	srv := httptest.NewServer(serviceauth.Middleware(verifier, func(w http.ResponseWriter, _ *http.Request, _ error) {
 		w.WriteHeader(http.StatusUnauthorized)
 	})(coreMux))
@@ -212,7 +238,7 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 
 	// LimitReachedBody matches embedded entitlementkit.LimitReachedBody shape.
 	body := ports.LimitReachedBody(jobcontract.Allowance{Key: "tracked_jobs", Limit: 5, Period: "day"}, "tracked_jobs")
-	if body["reason"] != "usage_limit_reached" || body["key"] != "tracked_jobs" || body["limit"] != 5 || body["min_plan"] != "pro" {
+	if body["reason"] != "usage_limit_reached" || body["key"] != "tracked_jobs" || body["limit"] != float64(5) || body["min_plan"] != "pro" {
 		t.Fatalf("LimitReachedBody = %+v", body)
 	}
 
@@ -232,7 +258,7 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 	reqPre.Header.Set("Origin", " https://app.example.com ")
 	recPre := httptest.NewRecorder()
 	corsHandler.ServeHTTP(recPre, reqPre)
-	if recPre.Code != http.StatusNoContent || recPre.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || recPre.Header().Get("Access-Control-Allow-Credentials") != "true" {
+	if recPre.Code != http.StatusNoContent || recPre.Header().Get("Access-Control-Allow-Origin") != "https://app.example.com" || recPre.Header().Get("Access-Control-Allow-Credentials") != "true" || !strings.Contains(recPre.Header().Get("Access-Control-Allow-Headers"), "X-Companion-Build") {
 		t.Fatalf("CORS preflight = %d %v", recPre.Code, recPre.Header())
 	}
 	reqGet := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)

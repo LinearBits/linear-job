@@ -20,7 +20,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	return migrate.Tree(fsys).Migrate(ctx, pool, migrate.Approval{})
+	return migrate.Tree(fsys).Migrate(ctx, pool, migrate.ApprovalFromEnv())
 }
 
 func resolveMigrateFS(dir string) (fs.FS, error) {

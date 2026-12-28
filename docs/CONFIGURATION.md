@@ -1,9 +1,6 @@
 # Configuration
 
-Linear Jobs has no configuration file of its own. The API runs inside the
-[LinearBits](https://github.com/LinearBits/linear-bits) server, so you set these variables in the
-host's environment, usually `../linear-bits/backend/.env` on a development machine. The web app is
-built by the host's Vite project and reads `VITE_*` variables from there.
+Linear Jobs can run embedded inside the [LinearBits](https://github.com/LinearBits/linear-bits) server (setting variables in the host's environment, usually `../linear-bits/backend/.env` in dev) or standalone via `backend/cmd/server` and `backend/cmd/migrate` (see [Standalone server](#standalone-server) and `backend/.env.example`). The web app is built by the host's Vite project and reads `VITE_*` variables from there.
 
 This page lists names, defaults and purposes. Never commit values. Keep keys and passwords in the
 server's environment or secret store, and out of `VITE_*` variables, which end up in the browser.
@@ -147,6 +144,24 @@ designated owner or admin. If any required value is missing, the workspace stays
 | `WORK_SEARCH_FORMS_DIR` | unset | Folder with the blank PDFs for [work-search form tests](DEVELOPMENT.md#work-search-form-tests) |
 | `UPDATE_STORE_ACCESS_BASELINE`, `UPDATE_CORE_PUBLIC_TABLES_BASELINE` | off | `1` rewrites an architecture baseline after you lower its count. See [Architecture checks](DEVELOPMENT.md#architecture-checks) |
 | `BILLING_DEV_UNLOCK`, `DEV_UNLOCK_ALL` | off | Host switches that unlock paid features. `BILLING_DEV_UNLOCK` accepts `1` or `true`, and `DEV_UNLOCK_ALL` also accepts `yes`. Both are ignored outside a development server |
+
+## Standalone server
+
+When running `backend/cmd/server` (`jobs-server`) and `backend/cmd/migrate` (`jobs-migrate`) independently from Core Platform (see `backend/.env.example` and `backend/Dockerfile`), set:
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `8082` | HTTP listen port |
+| `DATABASE_URL` | required | Dedicated PostgreSQL 18 DSN (`jobs,public` search path) |
+| `MIGRATIONS_DIR` | embedded | Optional override for SQL migration files |
+| `MIGRATIONS_APPROVED_THROUGH` | unset | Production migration approval ceiling enforced by `jobs-migrate` |
+| `CORE_API_URL` / `CORE_PLATFORM_URL` | required | Core Platform private-network origin (`CORE_API_URL` takes precedence) |
+| `INTERNAL_SERVICE_JWT_SECRET` | required | Shared HS256 secret (min 16 bytes) matching Core Platform |
+| `SERVICE_AUTH_ISSUER` | `linear-jobs` | Service JWT issuer claim |
+| `SERVICE_AUTH_AUDIENCE` | `linear-core` | Service JWT audience claim |
+| `TRUST_PROXY_HEADERS` | `false` | Accepts `1`/`true`/`yes`; enables forwarded `X-Request-ID` and HTTPS HSTS behind a controlled proxy |
+| `ALLOWED_ORIGINS` | unset | Comma-separated allowed browser origins for CORS/preflight |
+| `LOG_FORMAT` / `LOG_LEVEL` | `json` / `info` | Structured logging format and minimum level |
 
 ## Settings operators change in the app
 

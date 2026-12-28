@@ -9,7 +9,6 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
-	"github.com/LinearBits/linear-bits/shared/planaccess"
 )
 
 type impersonationCtxKey struct{}
@@ -194,12 +193,20 @@ func (c *corePorts) Require(ctx context.Context, opts jobcontract.ResolveOptions
 	return status, msg
 }
 
-func (c *corePorts) MeterLimit(_ context.Context, _ jobcontract.ResolveOptions, _ string) int {
-	return 0
+func (c *corePorts) MeterLimit(ctx context.Context, opts jobcontract.ResolveOptions, meterKey string) int {
+	limit, err := c.client.MeterLimit(ctx, opts, meterKey)
+	if err != nil {
+		return 0
+	}
+	return limit
 }
 
-func (c *corePorts) MonthlyApplyCredits(_ context.Context, _ jobcontract.ResolveOptions) int {
-	return 0
+func (c *corePorts) MonthlyApplyCredits(ctx context.Context, opts jobcontract.ResolveOptions) int {
+	credits, err := c.client.MonthlyApplyCredits(ctx, opts)
+	if err != nil {
+		return 0
+	}
+	return credits
 }
 
 func (c *corePorts) GrantedByAnyPlan(ctx context.Context, flag string) bool {
@@ -256,6 +263,11 @@ func impersonationSecretsPath(path string) bool {
 }
 
 func (c *corePorts) LimitReachedBody(a jobcontract.Allowance, feature string) map[string]any {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if body, err := c.client.LimitReachedBody(ctx, a, feature); err == nil && len(body) > 0 {
+		return body
+	}
 	body := map[string]any{
 		"error":     "usage limit reached",
 		"reason":    "usage_limit_reached",
@@ -263,8 +275,6 @@ func (c *corePorts) LimitReachedBody(a jobcontract.Allowance, feature string) ma
 		"limit":     a.Limit,
 		"remaining": 0,
 		"period":    a.Period,
-		// Core's exact upgrade plan metadata is not yet exposed over HTTP.
-		"min_plan": planaccess.PlanPro,
 	}
 	if feature != "" {
 		body["feature"] = feature

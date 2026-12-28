@@ -68,5 +68,5 @@ func newLogger(format, level string) *slog.Logger {
 	if format == "text" {
 		base = slog.NewTextHandler(os.Stdout, opts)
 	}
-	return slog.New(logging.NewContextAttrsHandler(logging.NewRedactingHandler(base)))
+	return slog.New(logging.NewRedactingHandler(logging.NewContextAttrsHandler(base)))
 }

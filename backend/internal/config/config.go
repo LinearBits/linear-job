@@ -71,11 +71,11 @@ type StandaloneConfig struct {
 	LogLevel                 string
 	OpenAIAPIKey             string
 	OpenAIModel              string
-	OpenAIBaseURL            string
 	ResendAPIKey             string
-	ResendFromEmail          string
+	SMTPFrom                 string
 	ResendWebhookSecret      string
-	ApplyInboxDomain         string
+	ApplyMailDomain          string
+	CareersMailDomain        string
 	TrustProxyHeaders        bool
 	AllowedOrigins           []string
 }
@@ -85,6 +85,18 @@ func LoadStandalone() StandaloneConfig {
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8082"
+	}
+	coreURL := strings.TrimSpace(os.Getenv("CORE_API_URL"))
+	if coreURL == "" {
+		coreURL = strings.TrimSpace(os.Getenv("CORE_PLATFORM_URL"))
+	}
+	smtpFrom := strings.TrimSpace(os.Getenv("SMTP_FROM"))
+	if smtpFrom == "" {
+		smtpFrom = strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL"))
+	}
+	applyDomain := strings.TrimSpace(os.Getenv("APPLY_MAIL_DOMAIN"))
+	if applyDomain == "" {
+		applyDomain = strings.TrimSpace(os.Getenv("APPLY_INBOX_DOMAIN"))
 	}
 	issuer := strings.TrimSpace(os.Getenv("SERVICE_AUTH_ISSUER"))
 	if issuer == "" {
@@ -103,7 +115,7 @@ func LoadStandalone() StandaloneConfig {
 	return StandaloneConfig{
 		DatabaseURL:              strings.TrimSpace(os.Getenv("DATABASE_URL")),
 		Port:                     port,
-		CoreAPIURL:               strings.TrimRight(strings.TrimSpace(os.Getenv("CORE_API_URL")), "/"),
+		CoreAPIURL:               strings.TrimRight(coreURL, "/"),
 		InternalServiceJWTSecret: strings.TrimSpace(os.Getenv("INTERNAL_SERVICE_JWT_SECRET")),
 		ServiceAuthIssuer:        issuer,
 		ServiceAuthAudience:      audience,
@@ -111,11 +123,11 @@ func LoadStandalone() StandaloneConfig {
 		LogLevel:                 strings.TrimSpace(os.Getenv("LOG_LEVEL")),
 		OpenAIAPIKey:             strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
 		OpenAIModel:              strings.TrimSpace(os.Getenv("OPENAI_MODEL")),
-		OpenAIBaseURL:            strings.TrimSpace(os.Getenv("OPENAI_BASE_URL")),
 		ResendAPIKey:             strings.TrimSpace(os.Getenv("RESEND_API_KEY")),
-		ResendFromEmail:          strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL")),
+		SMTPFrom:                 smtpFrom,
 		ResendWebhookSecret:      strings.TrimSpace(os.Getenv("RESEND_WEBHOOK_SECRET")),
-		ApplyInboxDomain:         strings.TrimSpace(os.Getenv("APPLY_INBOX_DOMAIN")),
+		ApplyMailDomain:          applyDomain,
+		CareersMailDomain:        strings.TrimSpace(os.Getenv("CAREERS_MAIL_DOMAIN")),
 		TrustProxyHeaders:        parseBoolEnv(os.Getenv("TRUST_PROXY_HEADERS")),
 		AllowedOrigins:           allowedOrigins,
 	}

@@ -360,8 +360,11 @@ async function downloadExport(
         title?: unknown;
         code?: string;
       };
+      const rawMsg = [body.detail, body.error, body.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      noteJobsAccessResponse(res.status, rawMsg?.trim());
       const error = responseError(res.status, body, `Export failed (${res.status})`);
-      noteJobsAccessResponse(res.status, error);
       return { ok: false, error };
     }
     triggerDownload(await res.blob(), `${exportFileStem(filename, format)}.${format}`);

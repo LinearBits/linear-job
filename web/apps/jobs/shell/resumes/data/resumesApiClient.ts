@@ -151,7 +151,8 @@ export async function resumesFetch<T>(
       headers,
       credentials: 'include',
     });
-    const parsed = await res.json().catch(() => ({}));
+    if (res.status === 204) return { ok: true, data: null as T };
+    const parsed = await res.json().catch(() => null);
     const body = (parsed && typeof parsed === 'object' ? parsed : {}) as T & {
       detail?: unknown;
       error?: unknown;
@@ -170,7 +171,6 @@ export async function resumesFetch<T>(
         status: res.status,
       };
     }
-    if (res.status === 204) return { ok: true, data: null as T };
     return { ok: true, data: body as T };
   } catch (err) {
     return { ok: false, error: caughtRequestError(err) };

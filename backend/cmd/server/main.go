@@ -60,6 +60,9 @@ func run() error {
 	if cfg.DatabaseURL == "" {
 		return errors.New("DATABASE_URL is required")
 	}
+	if cfg.CoreAPIURL == "" || cfg.InternalServiceJWTSecret == "" {
+		return errors.New("CORE_API_URL (or CORE_PLATFORM_URL) and INTERNAL_SERVICE_JWT_SECRET are required")
+	}
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("parse DATABASE_URL: %w", err)
@@ -75,30 +78,35 @@ func run() error {
 	}
 	defer pool.Close()
 
-	deps := jobcontract.Deps{Pool: pool}
-	if cfg.CoreAPIURL != "" && cfg.InternalServiceJWTSecret != "" {
-		signer, signErr := serviceauth.NewSigner(cfg.InternalServiceJWTSecret, cfg.ServiceAuthIssuer, 0)
-		if signErr != nil {
-			return fmt.Errorf("configure serviceauth signer: %w", signErr)
-		}
-		client, clientErr := httpport.NewClient(httpport.Config{
-			BaseURL:  cfg.CoreAPIURL,
-			Signer:   signer,
-			Audience: cfg.ServiceAuthAudience,
-		})
-		if clientErr != nil {
-			return fmt.Errorf("configure core httpport client: %w", clientErr)
-		}
-		ports := newCorePorts(client)
-		deps.Auth = ports
-		deps.Profiles = ports
-		deps.ProfileLookupPort = client
-		deps.UserFileStorePort = client
-		deps.LearningEvidence = client
-		deps.TechSkills = client
-		deps.Entitlements = ports
-	} else {
-		slog.WarnContext(ctx, "CORE_API_URL or INTERNAL_SERVICE_JWT_SECRET not set; running without Core Platform ports")
+	pingCtx, cancelPing := context.WithTimeout(ctx, 5*time.Second)
+	if err := pool.Ping(pingCtx); err != nil {
+		cancelPing()
+		return fmt.Errorf("ping jobs database: %w", err)
+	}
+	cancelPing()
+
+	signer, signErr := serviceauth.NewSigner(cfg.InternalServiceJWTSecret, cfg.ServiceAuthIssuer, 0)
+	if signErr != nil {
+		return fmt.Errorf("configure serviceauth signer: %w", signErr)
+	}
+	client, clientErr := httpport.NewClient(httpport.Config{
+		BaseURL:  cfg.CoreAPIURL,
+		Signer:   signer,
+		Audience: cfg.ServiceAuthAudience,
+	})
+	if clientErr != nil {
+		return fmt.Errorf("configure core httpport client: %w", clientErr)
+	}
+	ports := newCorePorts(client)
+	deps := jobcontract.Deps{
+		Pool:              pool,
+		Auth:              ports,
+		Profiles:          ports,
+		ProfileLookupPort: client,
+		UserFileStorePort: client,
+		LearningEvidence:  client,
+		TechSkills:        client,
+		Entitlements:      ports,
 	}
 	if cfg.OpenAIAPIKey != "" {
 		// NewServerClientWithModel delegates to NewClientWithKey, which reads
@@ -106,11 +114,12 @@ func run() error {
 		deps.AI = llm.NewServerClientWithModel(cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	}
 	if cfg.ResendAPIKey != "" {
-		sender := mail.NewResendSender(cfg.ResendAPIKey, cfg.ResendFromEmail)
+		sender := mail.NewResendSender(cfg.ResendAPIKey, cfg.SMTPFrom)
 		deps.Mail = mail.NewService(sender, mail.Config{
-			From:                cfg.ResendFromEmail,
+			From:                cfg.SMTPFrom,
 			ResendWebhookSecret: cfg.ResendWebhookSecret,
-			ApplyMailDomain:     cfg.ApplyInboxDomain,
+			ApplyMailDomain:     cfg.ApplyMailDomain,
+			CareersMailDomain:   cfg.CareersMailDomain,
 		})
 	}
 
@@ -122,6 +131,7 @@ func run() error {
 		Handler:           handler,
 		ReadHeaderTimeout: defaultReadHeaderTimeout,
 		ReadTimeout:       defaultReadTimeout,
+		MaxHeaderBytes:    1 << 20,
 		// WriteTimeout is intentionally omitted so SSE streams
 		// (/api/jobs/notifications/stream, /api/employer/notifications/stream)
 		// are not killed every 60s.
@@ -156,13 +166,23 @@ func run() error {
 		slog.InfoContext(ctx, "jobs server shutting down")
 	}
 
+	cancelWorkers()
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), defaultShutdownTimeout)
 	defer cancelShutdown()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		slog.WarnContext(shutdownCtx, "http shutdown error", logging.ErrorAttr(err))
+		_ = srv.Close()
 	}
-	cancelWorkers()
-	workerWG.Wait()
+	workersDone := make(chan struct{})
+	safe.GoFunc("jobs.workers_wait", func() {
+		workerWG.Wait()
+		close(workersDone)
+	})
+	select {
+	case <-workersDone:
+	case <-shutdownCtx.Done():
+		slog.WarnContext(shutdownCtx, "jobs workers did not stop before shutdown timeout")
+	}
 	return runErr
 }
 
@@ -198,13 +218,14 @@ func buildHTTPHandlerWithOptions(hub *jobhub.Hub, pool *pgxpool.Pool, trustProxy
 		hub.Register(mux)
 	}
 	limiter := ratelimit.NewKeyed(globalRateBurst, globalRateWindow)
+	ipResolver := clientip.ResolverFromEnv()
 	return logging.RequestIDMiddleware(trustProxyHeaders)(
 		securityHeadersMiddleware(trustProxyHeaders,
 			originGuardMiddleware(allowedOrigins,
 				scopeMiddleware(
 					impersonationMiddleware(
 						recoverMiddleware(
-							rateLimitMiddleware(limiter, mux),
+							rateLimitMiddleware(limiter, ipResolver, mux),
 						),
 					),
 				),
@@ -261,7 +282,7 @@ func originGuardMiddleware(allowedOrigins []string, next http.Handler) http.Hand
 		}
 		if r.Method == http.MethodOptions && normalized != "" {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version, X-Companion-Build")
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -314,13 +335,13 @@ func scopeMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-func rateLimitMiddleware(limiter *ratelimit.Keyed, next http.Handler) http.Handler {
+func rateLimitMiddleware(limiter *ratelimit.Keyed, resolver clientip.Resolver, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if !limiter.Allow(clientip.LimitKey(r)) {
+		if !limiter.Allow(resolver.LimitKey(r)) {
 			httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "rate_limited", "too many requests")
 			return
 		}

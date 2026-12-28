@@ -22,17 +22,17 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before you change behavior and
 
 ## How the repositories fit together
 
-This repository has no server binary and no web build of its own. The
-[LinearBits](https://github.com/LinearBits/linear-bits) host compiles both halves:
+Linear Jobs runs both embedded inside the [LinearBits](https://github.com/LinearBits/linear-bits) host and standalone via `backend/cmd/server` and `backend/cmd/migrate` (`backend/Dockerfile`):
 
-- The host's Go server links `backend/` when you build it with `-tags jobs_embedded`.
-- The host's Vite project imports `web/` through the aliases `@jobs/*` and `@jobs-platform/*`.
+- Embedded: the host's Go server links `backend/` when built with `-tags jobs_embedded`.
+- Standalone: `jobs-server` serves `/api/jobs/*`, `/api/employer/*`, `/healthz`, and `/readyz` against its own Postgres database and Core's `/api/internal/v1/*` HTTP API (run `jobs-migrate` as a pre-deploy step).
+- Web: the host's Vite project imports `web/` through the aliases `@jobs/*` and `@jobs-platform/*`.
 
 Relative paths tie the checkouts together, so the directory names and their position matter:
 
 ```text
 workspace/
-├── linear-bits/               host: server, web build, database migrations
+├── linear-bits/               host: Core API, web build, shared contracts
 ├── linear-erp/                needed for the full server build
 ├── linear-job/                this repository
 └── linear-browser-extension/  optional: Job Companion and the AI Apply worker

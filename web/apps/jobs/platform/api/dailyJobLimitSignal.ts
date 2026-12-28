@@ -48,10 +48,16 @@ function emit(next: DailyJobLimit | null): void {
 /** Broadcasts the refusal when a response is the daily job limit's 402. */
 export function noteDailyJobLimitResponse(status: number, body: unknown): void {
   if (status !== 402 || !body || typeof body !== 'object') return;
-  const { key, error, min_plan, resets_at } = body as Record<string, unknown>;
-  if (key !== DAILY_JOBS_METER || typeof error !== 'string') return;
+  const { key, detail, error, min_plan, resets_at } = body as Record<string, unknown>;
+  const message =
+    typeof detail === 'string' && detail.trim() !== ''
+      ? detail
+      : typeof error === 'string' && error.trim() !== ''
+        ? error
+        : null;
+  if (key !== DAILY_JOBS_METER || message === null) return;
   emit({
-    message: error,
+    message,
     upgradable: typeof min_plan === 'string' && min_plan !== '',
     resetsAt: typeof resets_at === 'string' ? resets_at : null,
   });

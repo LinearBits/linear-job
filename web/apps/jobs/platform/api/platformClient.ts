@@ -61,6 +61,16 @@ function sendsJson(body: BodyInit | null | undefined): boolean {
   );
 }
 
+type JobsErrorBody = { detail?: unknown; error?: unknown; title?: unknown };
+
+function problemMessage(body: JobsErrorBody | null): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  for (const candidate of [body.detail, body.error, body.title]) {
+    if (typeof candidate === 'string' && candidate.trim() !== '') return candidate;
+  }
+  return undefined;
+}
+
 /**
  * Sends one request. A caller-initiated abort rethrows so callers can tell
  * cancellation apart from failure; every other failure resolves to `ok: false`.
@@ -86,9 +96,10 @@ export async function platformFetchResult<T>(
     });
     if (res.status === 204) return { ok: true, status: 204, data: null };
     if (!res.ok) {
-      const body = await readJsonBody<{ error?: string }>(res);
+      const body = await readJsonBody<JobsErrorBody>(res);
+      const message = problemMessage(body);
       if (res.status === 401 && credentials !== 'omit') publishSessionUnauthorized(path);
-      noteJobsAccessResponse(res.status, body?.error);
+      noteJobsAccessResponse(res.status, message);
       noteDailyJobLimitResponse(res.status, body);
       onErrorBody?.(body);
       return {
@@ -96,7 +107,7 @@ export async function platformFetchResult<T>(
         status: res.status,
         error: isServerFailureStatus(res.status)
           ? SERVER_ERROR_MESSAGE
-          : (body?.error ?? `Request failed (${res.status})`),
+          : (message ?? `Request failed (${res.status})`),
       };
     }
     return { ok: true, status: res.status, data: await readJsonBody<T>(res) };

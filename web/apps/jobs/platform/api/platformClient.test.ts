@@ -221,4 +221,34 @@ describe('jobs platformClient', () => {
     expect(error).toBeInstanceOf(ApiRequestError);
     expect(error).toMatchObject({ message: 'Forbidden', status: 403 });
   });
+
+  it('reads detail-only RFC 7807 Problem responses and admin-preview refusals', async () => {
+    const dispatched: boolean[] = [];
+    const onAccess = (event: Event) => dispatched.push(Boolean((event as CustomEvent).detail));
+    const hasWindow = typeof window !== 'undefined';
+    if (hasWindow) window.addEventListener('linear-jobs:access-denied', onAccess);
+    try {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue(
+          response(403, {
+            type: 'https://linearbits.com/errors/forbidden',
+            title: 'Forbidden',
+            status: 403,
+            detail: 'Jobs is in admin preview',
+            code: 'forbidden',
+          }),
+        ),
+      );
+
+      await expect(apiRequest('/api/jobs/x')).resolves.toEqual({
+        ok: false,
+        status: 403,
+        error: 'Jobs is in admin preview',
+      });
+      if (hasWindow) expect(dispatched).toEqual([true]);
+    } finally {
+      if (hasWindow) window.removeEventListener('linear-jobs:access-denied', onAccess);
+    }
+  });
 });

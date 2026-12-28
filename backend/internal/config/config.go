@@ -91,13 +91,7 @@ func LoadStandalone() StandaloneConfig {
 		coreURL = strings.TrimSpace(os.Getenv("CORE_PLATFORM_URL"))
 	}
 	smtpFrom := strings.TrimSpace(os.Getenv("SMTP_FROM"))
-	if smtpFrom == "" {
-		smtpFrom = strings.TrimSpace(os.Getenv("RESEND_FROM_EMAIL"))
-	}
 	applyDomain := strings.TrimSpace(os.Getenv("APPLY_MAIL_DOMAIN"))
-	if applyDomain == "" {
-		applyDomain = strings.TrimSpace(os.Getenv("APPLY_INBOX_DOMAIN"))
-	}
 	issuer := strings.TrimSpace(os.Getenv("SERVICE_AUTH_ISSUER"))
 	if issuer == "" {
 		issuer = "linear-jobs"

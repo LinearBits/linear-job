@@ -149,12 +149,12 @@ func (c *corePorts) ProfileByID(ctx context.Context, id string) (*jobcontract.Pr
 	return c.client.ProfileByID(ctx, id)
 }
 
-func (c *corePorts) GetPlatformAISettings(context.Context) (jobcontract.PlatformAISettings, error) {
-	return jobcontract.PlatformAISettings{}, nil
+func (c *corePorts) GetPlatformAISettings(ctx context.Context) (jobcontract.PlatformAISettings, error) {
+	return c.client.GetPlatformAISettings(ctx)
 }
 
-func (c *corePorts) RecordAIUsageEvent(context.Context, jobcontract.AIUsageEvent) error {
-	return nil
+func (c *corePorts) RecordAIUsageEvent(ctx context.Context, event jobcontract.AIUsageEvent) error {
+	return c.client.RecordAIUsageEvent(ctx, event)
 }
 
 func (c *corePorts) GetAIProviderForProfile(context.Context, string, string) (jobcontract.AIProviderCredential, bool, error) {
@@ -177,8 +177,8 @@ func (c *corePorts) GetOpenAIKeyForProfile(context.Context, string) (string, boo
 	return "", false, nil
 }
 
-func (c *corePorts) IsAIPlatformEligible(context.Context, string) (bool, error) {
-	return false, nil
+func (c *corePorts) IsAIPlatformEligible(ctx context.Context, profileID string) (bool, error) {
+	return c.client.IsAIPlatformEligible(ctx, profileID)
 }
 
 func (c *corePorts) UploadToActiveStorage(context.Context, string, string, string, []byte) (jobcontract.StorageUploadResult, error) {

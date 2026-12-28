@@ -1,3 +1,4 @@
+import { readProblemMessage } from '@linearbits/shared/api/request';
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { noteJobsAccessResponse } from '@jobs/platform/api/jobsAccessSignal';
 import type { PlatformResult } from '@/platform/api/platformClient';
@@ -160,10 +161,7 @@ export async function resumesFetch<T>(
       code?: string;
     };
     if (!res.ok) {
-      const msg = [body.detail, body.error, body.title].find(
-        (v): v is string => typeof v === 'string' && v.trim() !== '',
-      );
-      noteJobsAccessResponse(res.status, msg?.trim());
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
       return {
         ok: false,
         error: responseError(res.status, body, `Request failed (${res.status})`),

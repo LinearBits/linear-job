@@ -1,4 +1,5 @@
 import { escapeRegExp } from '@linearbits/shared/escapeRegExp';
+import { readProblemMessage } from '@linearbits/shared/api/request';
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { noteJobsAccessResponse } from '@jobs/platform/api/jobsAccessSignal';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
@@ -50,10 +51,7 @@ export async function fetchResumeSource(
         error?: unknown;
         title?: unknown;
       };
-      const msg = [body.detail, body.error, body.title].find(
-        (v): v is string => typeof v === 'string' && v.trim() !== '',
-      );
-      noteJobsAccessResponse(res.status, msg?.trim());
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
       return {
         ok: false,
         error: responseError(res.status, body, `Download failed (${res.status})`),
@@ -360,10 +358,7 @@ async function downloadExport(
         title?: unknown;
         code?: string;
       };
-      const rawMsg = [body.detail, body.error, body.title].find(
-        (v): v is string => typeof v === 'string' && v.trim() !== '',
-      );
-      noteJobsAccessResponse(res.status, rawMsg?.trim());
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
       const error = responseError(res.status, body, `Export failed (${res.status})`);
       return { ok: false, error };
     }

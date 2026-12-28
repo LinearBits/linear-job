@@ -4,11 +4,41 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
 )
+
+type impersonationCtxKey struct{}
+
+// requestAuthState caches the per-request Core session lookup so
+// IsImpersonating (evaluated inside Hub.memberOnlyGuard before the handler
+// runs) and ProfileFromRequest share one ResolveSession HTTP call and never
+// observe a stale false flag in standalone mode.
+type requestAuthState struct {
+	mu              sync.Mutex
+	cookie          string
+	sessionResolved bool
+	ident           *httpport.SessionIdentity
+	sessionStatus   int
+	sessionMsg      string
+}
+
+func withRequestAuthState(ctx context.Context, cookie string) context.Context {
+	return context.WithValue(ctx, impersonationCtxKey{}, &requestAuthState{
+		cookie: strings.TrimSpace(cookie),
+	})
+}
+
+func authStateFromContext(ctx context.Context) *requestAuthState {
+	if ctx == nil {
+		return nil
+	}
+	st, _ := ctx.Value(impersonationCtxKey{}).(*requestAuthState)
+	return st
+}
 
 // corePorts adapts a Core Platform HTTP port client to the jobcontract host
 // interfaces required by jobhub.New in standalone mode.
@@ -21,13 +51,66 @@ func newCorePorts(client *httpport.Client) *corePorts {
 }
 
 var (
-	_ jobcontract.Authenticator     = (*corePorts)(nil)
+	_ jobcontract.HubAuthenticator  = (*corePorts)(nil)
 	_ jobcontract.ProfileStore      = (*corePorts)(nil)
 	_ jobcontract.EntitlementEngine = (*corePorts)(nil)
 )
 
+func (c *corePorts) resolveSessionCached(ctx context.Context, st *requestAuthState, cookie string) (*httpport.SessionIdentity, int, string) {
+	if st != nil {
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		if st.sessionResolved && st.cookie == cookie {
+			return st.ident, st.sessionStatus, st.sessionMsg
+		}
+	}
+	ident, status, msg, err := c.client.ResolveSession(ctx, cookie)
+	if err != nil {
+		ident, status, msg = nil, http.StatusBadGateway, "authentication service unavailable"
+	} else if status != 0 || ident == nil || ident.ProfileID == "" {
+		if status == 0 {
+			status = http.StatusUnauthorized
+			msg = "unauthorized"
+		}
+		ident = nil
+	}
+	if st != nil {
+		st.cookie = cookie
+		st.sessionResolved = true
+		st.ident = ident
+		st.sessionStatus = status
+		st.sessionMsg = msg
+	}
+	return ident, status, msg
+}
+
+// IsImpersonating reports whether the current request's Core session is a
+// staff impersonation session. When invoked by memberOnlyGuard before the
+// handler calls ProfileFromRequest, it lazily resolves and caches the Core
+// session for requests that carry a Cookie header.
+func (c *corePorts) IsImpersonating(ctx context.Context) bool {
+	st := authStateFromContext(ctx)
+	if st == nil {
+		return false
+	}
+	st.mu.Lock()
+	resolved := st.sessionResolved
+	cookie := st.cookie
+	imp := st.ident != nil && st.ident.IsImpersonating
+	st.mu.Unlock()
+	if resolved {
+		return imp
+	}
+	if cookie == "" || c == nil || c.client == nil {
+		return false
+	}
+	ident, status, _ := c.resolveSessionCached(ctx, st, cookie)
+	return status == 0 && ident != nil && ident.IsImpersonating
+}
+
 // ProfileFromRequest forwards the caller's Cookie header to Core Platform and
 // fetches the authenticated profile snapshot over serviceauth-signed HTTP.
+// Returns status 0 on success (matching jobcontract.Authenticator).
 func (c *corePorts) ProfileFromRequest(ctx context.Context, r *http.Request) (*jobcontract.Profile, int, string) {
 	if c == nil || c.client == nil || r == nil {
 		return nil, http.StatusUnauthorized, "unauthorized"
@@ -36,21 +119,22 @@ func (c *corePorts) ProfileFromRequest(ctx context.Context, r *http.Request) (*j
 	if cookie == "" {
 		return nil, http.StatusUnauthorized, "unauthorized"
 	}
-	profileID, err := c.client.ResolveSessionProfileID(ctx, cookie)
-	if err != nil {
-		return nil, http.StatusBadGateway, "authentication service unavailable"
+	st := authStateFromContext(ctx)
+	if st == nil {
+		st = authStateFromContext(r.Context())
 	}
-	if profileID == "" {
-		return nil, http.StatusUnauthorized, "unauthorized"
+	ident, status, msg := c.resolveSessionCached(ctx, st, cookie)
+	if status != 0 || ident == nil {
+		return nil, status, msg
 	}
-	p, err := c.client.ProfileByID(ctx, profileID)
+	p, err := c.client.ProfileByID(ctx, ident.ProfileID)
 	if err != nil {
 		return nil, http.StatusBadGateway, "profile service unavailable"
 	}
 	if p == nil {
 		return nil, http.StatusUnauthorized, "unauthorized"
 	}
-	return p, http.StatusOK, ""
+	return p, 0, ""
 }
 
 func (c *corePorts) ProfileByID(ctx context.Context, id string) (*jobcontract.Profile, error) {
@@ -110,7 +194,7 @@ func (c *corePorts) MonthlyApplyCredits(_ context.Context, _ jobcontract.Resolve
 }
 
 func (c *corePorts) GrantedByAnyPlan(_ context.Context, _ string) bool {
-	return true
+	return false
 }
 
 func (c *corePorts) AllowanceFor(ctx context.Context, opts jobcontract.ResolveOptions, meterKey string, now time.Time) (jobcontract.Allowance, bool, error) {

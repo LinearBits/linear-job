@@ -2,6 +2,7 @@ package resume
 
 import (
 	"context"
+	"strconv"
 
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -33,7 +34,7 @@ func sourceLimitFromContext(ctx context.Context) int {
 
 func resumeSourceLimit(ctx context.Context, q postgres.DBTX, _ pgtype.UUID) (int, error) {
 	limit := sourceLimitFromContext(ctx)
-	if _, err := q.Exec(ctx, `select set_config('linearbits.resume_source_limit', $1::text, true)`, limit); err != nil {
+	if _, err := q.Exec(ctx, `select set_config('linearbits.resume_source_limit', $1::text, true)`, strconv.Itoa(limit)); err != nil {
 		return 0, err
 	}
 	return limit, nil

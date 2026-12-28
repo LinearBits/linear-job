@@ -3,12 +3,17 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime/debug"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -31,7 +36,6 @@ import (
 const (
 	defaultReadHeaderTimeout = 10 * time.Second
 	defaultReadTimeout       = 30 * time.Second
-	defaultWriteTimeout      = 60 * time.Second
 	defaultIdleTimeout       = 120 * time.Second
 	defaultShutdownTimeout   = 20 * time.Second
 	globalRateBurst          = 120
@@ -39,6 +43,13 @@ const (
 )
 
 func main() {
+	if err := run(); err != nil {
+		slog.Error("jobs server exited with error", logging.ErrorAttr(err))
+		os.Exit(1)
+	}
+}
+
+func run() error {
 	cfg := config.LoadStandalone()
 	logger := newLogger(cfg.LogFormat, cfg.LogLevel)
 	slog.SetDefault(logger)
@@ -47,13 +58,11 @@ func main() {
 	defer stop()
 
 	if cfg.DatabaseURL == "" {
-		slog.ErrorContext(ctx, "DATABASE_URL is required")
-		os.Exit(1)
+		return errors.New("DATABASE_URL is required")
 	}
 	poolCfg, err := pgxpool.ParseConfig(cfg.DatabaseURL)
 	if err != nil {
-		slog.ErrorContext(ctx, "parse DATABASE_URL failed", logging.ErrorAttr(err))
-		os.Exit(1)
+		return fmt.Errorf("parse DATABASE_URL: %w", err)
 	}
 	if poolCfg.ConnConfig.RuntimeParams == nil {
 		poolCfg.ConnConfig.RuntimeParams = map[string]string{}
@@ -62,8 +71,7 @@ func main() {
 
 	pool, err := pgxpool.NewWithConfig(ctx, poolCfg)
 	if err != nil {
-		slog.ErrorContext(ctx, "connect jobs database failed", logging.ErrorAttr(err))
-		os.Exit(1)
+		return fmt.Errorf("connect jobs database: %w", err)
 	}
 	defer pool.Close()
 
@@ -71,8 +79,7 @@ func main() {
 	if cfg.CoreAPIURL != "" && cfg.InternalServiceJWTSecret != "" {
 		signer, signErr := serviceauth.NewSigner(cfg.InternalServiceJWTSecret, cfg.ServiceAuthIssuer, 0)
 		if signErr != nil {
-			slog.ErrorContext(ctx, "configure serviceauth signer failed", logging.ErrorAttr(signErr))
-			os.Exit(1)
+			return fmt.Errorf("configure serviceauth signer: %w", signErr)
 		}
 		client, clientErr := httpport.NewClient(httpport.Config{
 			BaseURL:  cfg.CoreAPIURL,
@@ -80,8 +87,7 @@ func main() {
 			Audience: cfg.ServiceAuthAudience,
 		})
 		if clientErr != nil {
-			slog.ErrorContext(ctx, "configure core httpport client failed", logging.ErrorAttr(clientErr))
-			os.Exit(1)
+			return fmt.Errorf("configure core httpport client: %w", clientErr)
 		}
 		ports := newCorePorts(client)
 		deps.Auth = ports
@@ -95,6 +101,8 @@ func main() {
 		slog.WarnContext(ctx, "CORE_API_URL or INTERNAL_SERVICE_JWT_SECRET not set; running without Core Platform ports")
 	}
 	if cfg.OpenAIAPIKey != "" {
+		// NewServerClientWithModel delegates to NewClientWithKey, which reads
+		// OPENAI_BASE_URL via shared/config.LoadOpenAI().
 		deps.AI = llm.NewServerClientWithModel(cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	}
 	if cfg.ResendAPIKey != "" {
@@ -114,8 +122,10 @@ func main() {
 		Handler:           handler,
 		ReadHeaderTimeout: defaultReadHeaderTimeout,
 		ReadTimeout:       defaultReadTimeout,
-		WriteTimeout:      defaultWriteTimeout,
-		IdleTimeout:       defaultIdleTimeout,
+		// WriteTimeout is intentionally omitted so SSE streams
+		// (/api/jobs/notifications/stream, /api/employer/notifications/stream)
+		// are not killed every 60s.
+		IdleTimeout: defaultIdleTimeout,
 	}
 
 	workerCtx, cancelWorkers := context.WithCancel(ctx)
@@ -136,10 +146,11 @@ func main() {
 		close(errCh)
 	})
 
+	var runErr error
 	select {
 	case serveErr := <-errCh:
 		if serveErr != nil {
-			slog.ErrorContext(ctx, "jobs server failed", logging.ErrorAttr(serveErr))
+			runErr = fmt.Errorf("jobs server failed: %w", serveErr)
 		}
 	case <-ctx.Done():
 		slog.InfoContext(ctx, "jobs server shutting down")
@@ -152,6 +163,7 @@ func main() {
 	}
 	cancelWorkers()
 	workerWG.Wait()
+	return runErr
 }
 
 func buildHTTPHandler(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handler {
@@ -182,14 +194,53 @@ func buildHTTPHandler(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handler {
 		hub.Register(mux)
 	}
 	limiter := ratelimit.NewKeyed(globalRateBurst, globalRateWindow)
-	return logging.RequestIDMiddleware(false)(
+	return logging.RequestIDMiddleware(true)(
 		scopeMiddleware(
-			recoverMiddleware(
-				rateLimitMiddleware(limiter, mux),
+			impersonationMiddleware(
+				recoverMiddleware(
+					rateLimitMiddleware(limiter, mux),
+				),
 			),
 		),
 	)
 }
+
+func impersonationMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(withRequestAuthState(r.Context(), r.Header.Get("Cookie"))))
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	wrote bool
+}
+
+func (s *statusWriter) WriteHeader(code int) {
+	s.wrote = true
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusWriter) Write(p []byte) (int, error) {
+	s.wrote = true
+	return s.ResponseWriter.Write(p)
+}
+
+func (s *statusWriter) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (s *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	h, ok := s.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("response writer does not support hijacking")
+	}
+	return h.Hijack()
+}
+
+func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 func scopeMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -214,24 +265,35 @@ func rateLimitMiddleware(limiter *ratelimit.Keyed, next http.Handler) http.Handl
 
 func recoverMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sw := &statusWriter{ResponseWriter: w}
 		defer func() {
 			if rec := recover(); rec != nil {
-				slog.ErrorContext(r.Context(), "jobs http handler panic", "panic", rec, "path", r.URL.Path)
-				httputil.WriteErrForRequest(w, r, http.StatusInternalServerError, "internal_error", "internal server error")
+				if rec == http.ErrAbortHandler { //nolint:errorlint // sentinel compare on recover()
+					panic(rec)
+				}
+				slog.ErrorContext(r.Context(), "jobs http handler panic",
+					"panic", rec,
+					"path", r.URL.Path,
+					"stack", string(debug.Stack()),
+				)
+				if sw.wrote {
+					panic(http.ErrAbortHandler)
+				}
+				httputil.WriteErrForRequest(sw, r, http.StatusInternalServerError, "internal_error", "internal server error")
 			}
 		}()
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(sw, r)
 	})
 }
 
 func newLogger(format, level string) *slog.Logger {
 	var lvl slog.Level
-	switch level {
-	case "debug", "DEBUG":
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "debug":
 		lvl = slog.LevelDebug
-	case "warn", "WARN":
+	case "warn", "warning":
 		lvl = slog.LevelWarn
-	case "error", "ERROR":
+	case "error":
 		lvl = slog.LevelError
 	default:
 		lvl = slog.LevelInfo

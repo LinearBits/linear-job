@@ -2,15 +2,12 @@ package jobs
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	netmail "net/mail"
 	"regexp"
 	"strings"
-	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
@@ -328,7 +325,14 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if err != nil {
 		return EmailMessage{}, err
 	}
-	if err := r.enqueueEmailForward(ctx, r.db.Pool(), msgRow.ID, profileID, from, direction); err != nil {
+	var forwardEmail string
+	if direction == "inbound" {
+		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
+		if err != nil {
+			return EmailMessage{}, err
+		}
+	}
+	if err := r.enqueueEmailForward(ctx, r.db.Pool(), msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
 		return EmailMessage{}, err
 	}
 	// A forwarded copy is a record of a forward, not conversation: it must not
@@ -424,6 +428,13 @@ order by last_message_at desc limit 1`, pid, counterpart, appUUID, jobUUID))
 			return EmailThread{}, EmailMessage{}, err
 		}
 	}
+	var forwardEmail string
+	if direction == "inbound" {
+		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
+		if err != nil {
+			return EmailThread{}, EmailMessage{}, err
+		}
+	}
 	queries := r.db.Q
 	var tx pgx.Tx
 	if thread.ID == "" {
@@ -510,7 +521,7 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 		if tx != nil {
 			q = tx
 		}
-		if err := r.enqueueEmailForward(ctx, q, msgRow.ID, profileID, from, direction); err != nil {
+		if err := r.enqueueEmailForward(ctx, q, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
 			if tx != nil {
 				_ = tx.Rollback(ctx)
 			}
@@ -535,61 +546,4 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 		ReceivedAt:  database.PgTimestamptzTime(msgRow.ReceivedAt),
 	}
 	return thread, msg, nil
-}
-
-func emailThreadFromRow(id, applicationID, jobID, subject, counterpart string, last, created pgtype.Timestamptz) EmailThread {
-	return EmailThread{
-		ID:            id,
-		ApplicationID: applicationID,
-		JobID:         jobID,
-		Subject:       subject,
-		Counterpart:   counterpart,
-		LastMessageAt: database.PgTimestamptzTime(last),
-		CreatedAt:     database.PgTimestamptzTime(created),
-	}
-}
-
-func pgReadAt(t pgtype.Timestamptz) *time.Time {
-	if !t.Valid {
-		return nil
-	}
-	v := t.Time
-	return &v
-}
-
-func newApplyInboxLocalPart(name, email string) (string, error) {
-	stem := applyInboxNameStem(name)
-	if stem == "" {
-		local, _, _ := strings.Cut(email, "@")
-		local, _, _ = strings.Cut(local, "+")
-		stem = applyInboxNameStem(local)
-	}
-	if stem == "" {
-		stem = "applicant"
-	}
-	var b [4]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	return stem + "." + hex.EncodeToString(b[:]), nil
-}
-
-func applyInboxNameStem(value string) string {
-	var out strings.Builder
-	separator := false
-	for _, r := range strings.ToLower(strings.TrimSpace(value)) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-			if separator && out.Len() > 0 && out.Len() < 23 {
-				out.WriteByte('.')
-			}
-			separator = false
-			if out.Len() >= 24 {
-				break
-			}
-			out.WriteRune(r)
-		} else {
-			separator = true
-		}
-	}
-	return out.String()
 }

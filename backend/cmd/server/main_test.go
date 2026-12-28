@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
 	"github.com/LinearBits/linear-bits/shared/logging"
 	"github.com/LinearBits/linear-bits/shared/serviceauth"
+	jobhub "github.com/LinearBits/linear-job"
 )
 
 func TestHealthzAndReadyzWithoutDB(t *testing.T) {
@@ -61,7 +62,7 @@ func TestCorePortsAuthProfileAndEntitlementRoundTrip(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"ProfileID": "prof-42"})
+		_ = json.NewEncoder(w).Encode(map[string]any{"profile_id": "prof-42", "is_impersonating": strings.Contains(req.Cookie, "imp=1")})
 	})
 	coreMux.HandleFunc("GET /api/internal/v1/profiles/prof-42", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -94,16 +95,26 @@ func TestCorePortsAuthProfileAndEntitlementRoundTrip(t *testing.T) {
 	}
 	ports := newCorePorts(client)
 
-	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/applications", nil)
+	req := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good"), http.MethodGet, "/api/jobs/applications", nil)
 	req.Header.Set("Cookie", "lb_session=good")
-	p, status, msg := ports.ProfileFromRequest(context.Background(), req)
-	if status != http.StatusOK || p == nil || p.ID != "prof-42" || msg != "" {
-		t.Fatalf("ProfileFromRequest = (%+v, %d, %q), want prof-42/200", p, status, msg)
+	p, status, msg := ports.ProfileFromRequest(req.Context(), req)
+	if status != 0 || p == nil || p.ID != "prof-42" || msg != "" {
+		t.Fatalf("ProfileFromRequest = (%+v, %d, %q), want prof-42/0", p, status, msg)
+	}
+	if ports.IsImpersonating(req.Context()) {
+		t.Fatalf("expected non-impersonating session")
 	}
 
-	reqBad := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/applications", nil)
+	reqImp := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=good; imp=1"), http.MethodGet, "/api/jobs/applications", nil)
+	reqImp.Header.Set("Cookie", "lb_session=good; imp=1")
+	p, status, msg = ports.ProfileFromRequest(reqImp.Context(), reqImp)
+	if status != 0 || p == nil || !ports.IsImpersonating(reqImp.Context()) || msg != "" {
+		t.Fatalf("impersonating ProfileFromRequest = (%+v, %d, %q, imp=%v)", p, status, msg, ports.IsImpersonating(reqImp.Context()))
+	}
+
+	reqBad := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=bad"), http.MethodGet, "/api/jobs/applications", nil)
 	reqBad.Header.Set("Cookie", "lb_session=bad")
-	p, status, _ = ports.ProfileFromRequest(context.Background(), reqBad)
+	p, status, _ = ports.ProfileFromRequest(reqBad.Context(), reqBad)
 	if status != http.StatusUnauthorized || p != nil {
 		t.Fatalf("bad cookie = (%+v, %d), want nil/401", p, status)
 	}
@@ -111,5 +122,73 @@ func TestCorePortsAuthProfileAndEntitlementRoundTrip(t *testing.T) {
 	entStatus, entMsg := ports.Require(context.Background(), jobcontract.ResolveOptions{ProfileID: "prof-42"}, jobcontract.FlagAutoApply)
 	if entStatus != http.StatusOK || entMsg != "" {
 		t.Fatalf("Require = (%d, %q), want (200, \"\")", entStatus, entMsg)
+	}
+}
+
+func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
+	const secret = "test-internal-service-jwt-secret-0123456789"
+	verifier, err := serviceauth.NewVerifier(secret, "linear-core", []string{"linear-jobs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	coreMux := http.NewServeMux()
+	coreMux.HandleFunc("POST /api/internal/v1/auth/resolve-session", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Cookie string `json:"cookie"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if !strings.Contains(req.Cookie, "lb_session=good") {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"profile_id":       "prof-42",
+			"is_impersonating": strings.Contains(req.Cookie, "imp=1"),
+		})
+	})
+	coreMux.HandleFunc("GET /api/internal/v1/profiles/prof-42", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(jobcontract.Profile{ID: "prof-42", Email: "ada@example.com"})
+	})
+	srv := httptest.NewServer(serviceauth.Middleware(verifier, func(w http.ResponseWriter, _ *http.Request, _ error) {
+		w.WriteHeader(http.StatusUnauthorized)
+	})(coreMux))
+	defer srv.Close()
+
+	signer, err := serviceauth.NewSigner(secret, "linear-jobs", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := httpport.NewClient(httpport.Config{BaseURL: srv.URL, Signer: signer, Audience: "linear-core"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ports := newCorePorts(client)
+	hub := jobhub.New(jobcontract.Deps{Auth: ports, Profiles: ports, Entitlements: ports}, jobcontract.Config{})
+	handler := buildHTTPHandler(hub, nil)
+
+	// Unauthenticated request fails with 401.
+	reqNoCookie := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)
+	recNoCookie := httptest.NewRecorder()
+	handler.ServeHTTP(recNoCookie, reqNoCookie)
+	if recNoCookie.Code != http.StatusUnauthorized {
+		t.Fatalf("no cookie status = %d, want 401", recNoCookie.Code)
+	}
+
+	// Impersonated session resolves with status 0 and triggers memberOnlyGuard -> 403.
+	reqImp := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/mail/threads", nil)
+	reqImp.Header.Set("Cookie", "lb_session=good; imp=1")
+	reqImp.Header.Set(logging.RequestIDHeader, "edge-req-99")
+	recImp := httptest.NewRecorder()
+	handler.ServeHTTP(recImp, reqImp)
+	if recImp.Code != http.StatusForbidden {
+		t.Fatalf("impersonated mail status = %d, want 403 (body=%s)", recImp.Code, recImp.Body.String())
+	}
+	if !strings.Contains(recImp.Body.String(), "impersonating") {
+		t.Fatalf("impersonated mail body = %s, want impersonating refusal", recImp.Body.String())
+	}
+	if got := recImp.Header().Get(logging.RequestIDHeader); got != "edge-req-99" {
+		t.Fatalf("X-Request-ID = %q, want edge-req-99", got)
 	}
 }

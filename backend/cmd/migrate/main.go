@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/logging"
@@ -52,12 +53,12 @@ func main() {
 
 func newLogger(format, level string) *slog.Logger {
 	var lvl slog.Level
-	switch level {
-	case "debug", "DEBUG":
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "debug":
 		lvl = slog.LevelDebug
-	case "warn", "WARN":
+	case "warn", "warning":
 		lvl = slog.LevelWarn
-	case "error", "ERROR":
+	case "error":
 		lvl = slog.LevelError
 	default:
 		lvl = slog.LevelInfo

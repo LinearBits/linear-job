@@ -283,11 +283,15 @@ func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner st
 			return
 		}
 		if errors.Is(err, ErrResumeRetainedLimitReached) {
-			httputil.WriteJSON(w, http.StatusConflict, map[string]any{"error": "You have reached the 64 retained-résumé limit. Files in trash count until their recovery period ends.", "code": "resume_retained_limit_reached", "limit": MaxRetainedResumes})
+			p := httputil.NewProblem(r, http.StatusConflict, "resume_retained_limit_reached", "You have reached the 64 retained-résumé limit. Files in trash count until their recovery period ends.")
+			p.Details = map[string]any{"limit": MaxRetainedResumes}
+			httputil.WriteProblem(w, r, p)
 			return
 		}
 		if errors.Is(err, ErrResumeStorageLimitReached) {
-			httputil.WriteJSON(w, http.StatusConflict, map[string]any{"error": "Your retained résumé files have reached the 512 MiB storage limit. Files in trash count until their recovery period ends.", "code": "resume_storage_limit_reached", "byteLimit": MaxRetainedResumeBytes})
+			p := httputil.NewProblem(r, http.StatusConflict, "resume_storage_limit_reached", "Your retained résumé files have reached the 512 MiB storage limit. Files in trash count until their recovery period ends.")
+			p.Details = map[string]any{"byteLimit": MaxRetainedResumeBytes}
+			httputil.WriteProblem(w, r, p)
 			return
 		}
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")

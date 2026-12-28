@@ -124,10 +124,13 @@ export function caughtRequestError(err: unknown): string {
  */
 export function responseError(
   status: number,
-  body: { error?: string; code?: string },
+  body: { detail?: unknown; error?: unknown; title?: unknown; code?: string },
   fallback: string,
 ): string {
-  const message = typeof body.error === 'string' ? body.error.trim() : '';
+  const raw = [body.detail, body.error, body.title].find(
+    (v): v is string => typeof v === 'string' && v.trim() !== '',
+  );
+  const message = raw ? raw.trim() : '';
   if (status >= 500 && !message) return RESUME_SERVER_ERROR;
   if (status === 500 && !body.code) return RESUME_SERVER_ERROR;
   return message || fallback;

@@ -18,22 +18,12 @@ import (
 
 const (
 	maxListOffset          = 10_000
-	maxBoardTextRunes      = 200
 	maxDirectoryQueryLen   = 120
 	maxCatalogPostFieldLen = 500
 	annualWorkHours        = 2080
 )
 
 var catalogPostFields = []string{"author", "authorUrl", "headline", "publishedAt", "text", "url"}
-
-// titleRolePredictor is the slice of padml.Client kept for optional role classification.
-type titleRolePredictor interface {
-	Available() bool
-	PredictRoles(ctx context.Context, title, department, description string) (string, float64, error)
-}
-
-// SetPadML wires the optional role-label predictor.
-func (h *Handler) SetPadML(p titleRolePredictor) { h.padml = p }
 
 type handlerBackgroundTasks struct {
 	mu      sync.Mutex

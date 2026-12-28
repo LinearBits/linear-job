@@ -147,7 +147,7 @@ func (h *Handler) indexSavedMapping(
 	mapping json.RawMessage,
 	rawText string,
 ) {
-	aiClient, err := h.resolveAIFeatureClient(ctx, ownerID, profile.FeatureResume, profile.ModeBackground)
+	aiClient, err := h.resolveAIFeatureClient(ctx, ownerID, profile.FeatureResume)
 	if err != nil {
 		slog.Warn("resume: resolve AI provider for indexing", "resume_id", resumeID, "err", err)
 		return
@@ -245,7 +245,7 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	var aiClient *resumeopenai.Client
 	var aiErr error
 	if job.useAI {
-		aiClient, aiErr = h.resolveAIFeatureClient(ctx, job.ownerID, profile.FeatureResume, profile.ModeBackground)
+		aiClient, aiErr = h.resolveAIFeatureClient(ctx, job.ownerID, profile.FeatureResume)
 	}
 	if aiErr == nil && aiClient != nil && aiClient.Enabled() {
 		read, err := h.readResume(ctx, job.ownerID, aiClient, job.rawText, true)

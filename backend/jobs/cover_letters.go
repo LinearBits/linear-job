@@ -45,7 +45,7 @@ func normalizeTone(s string) string {
 }
 
 func (h *Handler) resolveCoverLetterAI(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile) (*resumeopenai.Client, bool) {
-	ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureWriting, ModeUser)
+	ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureWriting)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return nil, false

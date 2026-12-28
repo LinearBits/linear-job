@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Application, InterviewEvent } from '@jobs/lib/types/jobTypes';
-import type { SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
 import {
   nextActions,
   resumeReadiness,
-  savedSearchPath,
   stagesFromApplications,
   stagesFromCounts,
-  summarizeSavedSearches,
   upcomingInterviews,
   weeklyApplied,
   type HomeActionInput,
@@ -48,28 +45,8 @@ function interview(patch: Partial<InterviewEvent>): InterviewEvent {
   };
 }
 
-function savedSearch(patch: Partial<SavedSearch>): SavedSearch {
-  return {
-    id: 's1',
-    name: 'Go backend',
-    filter: {},
-    matchFloor: 0,
-    channels: ['in_app'],
-    cadence: 'daily',
-    timezone: 'UTC',
-    dailyCap: 10,
-    cursorAt: '2026-11-01T00:00:00Z',
-    active: true,
-    hitCount: 0,
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-01T00:00:00Z',
-    ...patch,
-  };
-}
-
 const BASE: HomeActionInput = {
   stages: null,
-  savedSearches: null,
   interviews: null,
   unread: 0,
   now: NOW,
@@ -121,28 +98,6 @@ describe('pipeline stages', () => {
         appliedLast30: 0,
       }).closed,
     ).toBe(4);
-  });
-});
-
-describe('saved searches', () => {
-  it('lists active searches with alert hits, latest alert first', () => {
-    const latest = summarizeSavedSearches([
-      savedSearch({ id: 'old', hitCount: 20, lastAlertAt: '2026-10-01T00:00:00Z' }),
-      savedSearch({ id: 'new', hitCount: 2, lastAlertAt: '2026-11-09T00:00:00Z' }),
-    ]);
-    expect(latest.withHits.map((search) => search.id)).toEqual(['new', 'old']);
-  });
-
-  it('lists active searches with hits, most hits first when none alerted', () => {
-    const summary = summarizeSavedSearches([
-      savedSearch({ id: 'a', hitCount: 2 }),
-      savedSearch({ id: 'b', hitCount: 9 }),
-      savedSearch({ id: 'c', hitCount: 0 }),
-      savedSearch({ id: 'd', hitCount: 5, active: false }),
-    ]);
-    expect(summary.total).toBe(3);
-    expect(summary.withHits.map((search) => search.id)).toEqual(['b', 'a']);
-    expect(savedSearchPath('s 1')).toBe('/jobs/search?savedSearch=s%201');
   });
 });
 
@@ -213,20 +168,9 @@ describe('nextActions', () => {
       ...BASE,
       interviews: [interview({ id: 'interview-1', startsAt: '2026-11-11T09:00:00Z' })],
       unread: 3,
-      savedSearches: {
-        total: 1,
-        withHits: [
-          { id: 's1', name: 'Go backend', hitCount: 4, lastAlertAt: '2026-11-09T12:00:00Z' },
-        ],
-      },
     });
-    expect(actions.map((action) => action.id)).toEqual([
-      'interview-soon:interview-1',
-      'unread',
-      'alert-matches',
-    ]);
+    expect(actions.map((action) => action.id)).toEqual(['interview-soon:interview-1', 'unread']);
     expect(actions[0]).toMatchObject({ to: '/jobs/pipeline/interviews/mock' });
-    expect(actions[2]).toMatchObject({ to: '/jobs/search?savedSearch=s1' });
   });
 
   it('does not recommend practice for an interview that has already passed', () => {
@@ -248,7 +192,6 @@ describe('nextActions', () => {
           appliedLast7: null,
           appliedLast30: null,
         },
-        savedSearches: { total: 0, withHits: [] },
       },
       5,
     );
@@ -257,17 +200,6 @@ describe('nextActions', () => {
       title: 'Apply to 3 saved roles',
       to: '/jobs/pipeline?stage=saved',
     });
-  });
-
-  it('raises only a recent alert, never an old cumulative hit count', () => {
-    const stale = nextActions({
-      ...BASE,
-      savedSearches: {
-        total: 1,
-        withHits: [{ id: 's1', name: 'Go', hitCount: 40, lastAlertAt: '2026-10-01T00:00:00Z' }],
-      },
-    });
-    expect(stale).toEqual([]);
   });
 
   it('nudges about sent mail waiting on replies after unread mail, opening the Awaiting folder', () => {
@@ -281,10 +213,6 @@ describe('nextActions', () => {
       title: 'Waiting on 1 reply',
     });
     expect(nextActions({ ...BASE, awaitingReplies: 0 })).toEqual([]);
-  });
-
-  it('leaves setup prompts to the cards instead of repeating them', () => {
-    expect(nextActions({ ...BASE, savedSearches: { total: 0, withHits: [] } })).toEqual([]);
   });
 
   it('has nothing to suggest when everything is done', () => {

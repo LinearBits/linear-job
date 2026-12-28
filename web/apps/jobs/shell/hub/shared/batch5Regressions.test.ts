@@ -1,12 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { formatHubDate } from '@jobs/lib/format/formatDate';
 import { htmlToPlainText } from '@jobs/shell/jobs/data/jobDigest';
 import { sanitizePdfText } from '@jobs/shell/hub/workSearch/formAdapter';
 import { csvCell } from '@jobs/shell/employer/employerIntelligence';
-import { deleteSavedSearch } from '@jobs/shell/jobs/data/jobsApi';
 
 describe('Batch 5 frontend bug regressions', () => {
   it('formatHubDate guards empty and invalid timestamps', () => {
@@ -38,16 +37,5 @@ describe('Batch 5 frontend bug regressions', () => {
     expect(csvCell('  -1+1')).toBe('"\'  -1+1"');
     expect(csvCell('@IMPORT')).toBe('"\'@IMPORT"');
     expect(csvCell('Jane "Ace" Doe')).toBe('"Jane ""Ace"" Doe"');
-  });
-
-  it('deleteSavedSearch short-circuits guest local-* IDs without network calls', async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
-    try {
-      await expect(deleteSavedSearch('local-123')).resolves.toBe(false);
-      expect(fetchSpy).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });

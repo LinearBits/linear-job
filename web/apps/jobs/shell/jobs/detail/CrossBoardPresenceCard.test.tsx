@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
 import type { JobSourceSighting } from '@jobs/shell/jobs/data/featuresApi';
-import { PayVsMarket, PostingBoards } from './CrossBoardPresenceCard';
+import { PostingBoards } from './CrossBoardPresenceCard';
 import { JobSignalsCard } from './JobSignalsCard';
 
 function mockJob(overrides: Partial<JobDetail> = {}): JobDetail {
@@ -56,14 +56,6 @@ function mockJob(overrides: Partial<JobDetail> = {}): JobDetail {
         lastSeenAt: '2026-11-18T10:00:00Z',
       },
     ],
-    salaryBenchmark: {
-      p25: 160000,
-      median: 185000,
-      p75: 215000,
-      currency: 'USD',
-      sampleCount: 1420,
-      verdict: 'top_percentile',
-    },
     ...overrides,
   };
 }
@@ -134,84 +126,8 @@ describe('PostingBoards', () => {
   });
 });
 
-describe('PayVsMarket', () => {
-  it('renders the market band and verdict when a benchmark is available', () => {
-    inRouter(<PayVsMarket job={mockJob()} />);
-
-    expect(screen.getByText('Pay vs market')).toBeDefined();
-    expect(screen.getByText('Top 25% pay')).toBeDefined();
-    expect(screen.getByText('1,420 similar roles')).toBeDefined();
-    expect(screen.getByRole('button', { name: 'Pay percentiles' })).toBeDefined();
-  });
-
-  it('returns null when no benchmark is present', () => {
-    const bareJob = mockJob();
-    delete bareJob.salaryBenchmark;
-    const { container } = inRouter(<PayVsMarket job={bareJob} />);
-    expect(container.firstChild).toBeNull();
-  });
-
-  it('plots the role pin, % delta vs. median, and switches pay period to Hourly', () => {
-    inRouter(<PayVsMarket job={mockJob({ salaryMin: 200000, salaryMax: 220000 })} />);
-
-    expect(screen.getByTestId('salary-benchmark-pin')).toBeTruthy();
-    expect(screen.getByText('+14% vs. median')).toBeTruthy();
-    expect(screen.getByText('Above median')).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Hourly' }));
-    expect(screen.getByText(/This role offers \$101\/hr/)).toBeTruthy();
-  });
-
-  it('never calls a role top-25% when every comparable role pays the same', () => {
-    inRouter(
-      <PayVsMarket
-        job={mockJob({
-          salaryMin: 1_040_000,
-          salaryMax: 1_040_000,
-          salaryBenchmark: {
-            p25: 1_040_000,
-            median: 1_040_000,
-            p75: 1_040_000,
-            currency: 'USD',
-            sampleCount: 5,
-            verdict: 'top_percentile',
-          },
-        })}
-      />,
-    );
-    expect(screen.queryByText('Top 25% pay')).toBeNull();
-    expect(screen.getByText('At market rate')).toBeTruthy();
-    expect(screen.queryByTestId('salary-benchmark-pin')).toBeNull();
-  });
-
-  it('falls back to country percentiles and says which share of listings the pay beats', () => {
-    const job = mockJob({ salaryMin: 90_000, salaryCurrency: 'EUR' });
-    delete job.salaryBenchmark;
-    inRouter(
-      <PayVsMarket
-        job={job}
-        compBenchmark={{
-          country: 'Germany',
-          currency: 'EUR',
-          sampleSize: 10,
-          min: 60_000,
-          p25: 75_000,
-          p50: 90_000,
-          p75: 100_000,
-          p90: 110_000,
-          max: 120_000,
-          offeredPercentile: 80,
-        }}
-      />,
-    );
-    expect(screen.getByText('10 similar roles')).toBeTruthy();
-    expect(
-      screen.getByText('This role’s minimum pay is at or above 80% of comparable listings.'),
-    ).toBeTruthy();
-  });
-});
-
 describe('JobSignalsCard', () => {
-  it('combines confidence, pay, boards and visa in one card', () => {
+  it('combines confidence and boards in one card', () => {
     inRouter(
       <JobSignalsCard
         job={mockJob({ ghostScore: 20 })}
@@ -230,24 +146,12 @@ describe('JobSignalsCard', () => {
           recommendation: 'Strong active signal — apply soon.',
           factors: [],
         }}
-        sponsorship={{
-          jobId: 'job-1',
-          status: 'yes',
-          summary: 'Visa support offered.',
-          flags: [],
-          usCitizenRequired: false,
-          clearanceRequired: false,
-          visaSupport: true,
-        }}
       />,
     );
     const card = screen.getByRole('region', { name: 'Posting signals' });
     expect(card.textContent).toContain('Posting confidence');
     expect(card.textContent).toContain('80%');
     expect(card.textContent).toContain('Strong active signal — apply soon.');
-    expect(card.textContent).toContain('Pay vs market');
     expect(card.textContent).toContain('Found on 3 boards');
-    expect(card.textContent).toContain('Visa sponsorship');
-    expect(card.textContent).toContain('Offered');
   });
 });

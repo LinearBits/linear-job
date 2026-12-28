@@ -6,14 +6,10 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangleIcon,
   ArrowRightIcon,
-  BanknoteIcon,
   BookOpenIcon,
-  Building2Icon,
-  CalendarPlusIcon,
   CheckIcon,
   CheckCircle2Icon,
   FileTextIcon,
-  FlameIcon,
   ListChecksIcon,
   MessageSquareIcon,
   PlusIcon,
@@ -32,7 +28,6 @@ import {
 } from '@/shell/resume-insight/TermInsightCard';
 import { termInsight } from '@/shell/resume-insight/termInsight';
 import type { TermFinder } from '@/shell/resume-insight/terms';
-import { SkillChip } from '@jobs/shell/hub/shared/hubUi';
 import {
   skillDedupKey,
   skillEntryFor,
@@ -42,15 +37,7 @@ import {
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
 import { searchPath } from '@jobs/jobsPaths';
-import { useSkillIntel } from './intelCache';
-import {
-  IntelSectionLabel,
-  IntelSkeleton,
-  IntelSampleJobRow,
-  IntelStatTile,
-  formatCompRange,
-  intelCtaClass,
-} from './intelUi';
+import { IntelSectionLabel, intelCtaClass } from './intelUi';
 
 type Tab = 'overview' | 'interview' | 'writing' | 'stack';
 
@@ -60,82 +47,6 @@ const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
   { id: 'writing', label: 'Writing it', icon: FileTextIcon },
   { id: 'stack', label: 'Stack', icon: SparklesIcon },
 ];
-
-function SkillMarket({ skill, country }: { skill: string; country: string }) {
-  const entry = useSkillIntel(skill, country);
-  if (entry.status === 'loading') return <IntelSkeleton />;
-  if (entry.status === 'unavailable') {
-    return (
-      <p className="text-[length:var(--fs-2xs)] text-ink3">
-        Live job-board demand data is disabled in Zero-Crawl mode.
-      </p>
-    );
-  }
-  return (
-    <>
-      <div className="grid grid-cols-2 gap-1.5">
-        <IntelStatTile
-          icon={FlameIcon}
-          label="Open roles"
-          value={entry.data.activeJobs.toLocaleString()}
-        />
-        <IntelStatTile
-          icon={CalendarPlusIcon}
-          label="New this month"
-          value={entry.data.newJobs30d.toLocaleString()}
-        />
-        <IntelStatTile
-          icon={Building2Icon}
-          label="Companies"
-          value={entry.data.companyCount.toLocaleString()}
-        />
-        <IntelStatTile
-          icon={BanknoteIcon}
-          label="Typical pay"
-          value={formatCompRange(entry.data.comp) ?? '—'}
-        />
-      </div>
-
-      {(entry.data.topCompanies.length > 0 || entry.data.coSkills.length > 0) && (
-        <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
-          {entry.data.topCompanies.length > 0 && (
-            <div className="min-w-0 space-y-1">
-              <IntelSectionLabel icon={Building2Icon} title="Hiring most" />
-              {entry.data.topCompanies.map((c) => (
-                <p
-                  key={c.id}
-                  className="flex items-center justify-between gap-1 rounded-md px-1.5 py-0.5 text-[length:var(--fs-2xs)] text-ink2"
-                >
-                  <span className="truncate">{c.name}</span>
-                  <span className="shrink-0 tabular-nums text-ink3">{c.jobCount}</span>
-                </p>
-              ))}
-            </div>
-          )}
-          {entry.data.coSkills.length > 0 && (
-            <div className="min-w-0 space-y-1">
-              <IntelSectionLabel icon={FlameIcon} title="Paired with" />
-              <div className="flex flex-wrap gap-1">
-                {entry.data.coSkills.slice(0, 6).map((s) => (
-                  <SkillChip key={s.skill} name={s.skill} />
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {entry.data.sampleJobs.length > 0 && (
-        <div className="space-y-1">
-          <IntelSectionLabel icon={ArrowRightIcon} title="Open now" />
-          {entry.data.sampleJobs.slice(0, 3).map((job) => (
-            <IntelSampleJobRow key={job.id} job={job} />
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
 
 function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSignals']> }) {
   return (
@@ -295,13 +206,11 @@ export function SkillIntelCard({
   skillKey,
   finder,
   mapping,
-  country = '',
   onAddSkill,
 }: {
   skillKey: string;
   finder: TermFinder;
   mapping: ResumeMapping;
-  country?: string | undefined;
   onAddSkill?: ((skillName: string) => void) | undefined;
 }) {
   const [pivotedKey, setPivotedKey] = useState<string | null>(null);
@@ -383,7 +292,6 @@ export function SkillIntelCard({
           <>
             <TermAbout insight={insight} />
             <TermUsage insight={insight} />
-            <SkillMarket skill={key} country={country} />
           </>
         ) : null}
         {tab === 'interview' ? (

@@ -28,7 +28,6 @@ import type {
 } from '@jobs/shell/jobs/data/jobsApi';
 import { departmentLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { WORK_MODE_LABELS, type JobWorkMode } from '@jobs/shell/jobs/data/jobLocation';
-import { CompanyHoverTrigger } from '@jobs/shell/jobs/company/CompanyPopover';
 import { APPLICATION_STATUSES, statusLabel } from '../../applications/pipelineMeta';
 import { MenuItem, MoreMenu } from '../../shared/JobsCondense';
 import { isPlainPrimaryClick } from '../../shared/companionCapabilities';
@@ -136,32 +135,18 @@ export function JobDetailHeader({
     >
       <div className="flex items-start gap-3">
         <div className="shrink-0 max-sm:hidden">
-          <CompanyHoverTrigger
-            companyId={job.companyId}
-            companySlug={job.companySlug}
+          <CompanyAvatar
             name={job.companyName}
             logoUrl={job.companyLogoUrl}
-          >
-            <CompanyAvatar
-              name={job.companyName}
-              logoUrl={job.companyLogoUrl}
-              slug={job.companySlug}
-              className="h-10 w-10 rounded-lg"
-              initialsClassName="text-sm"
-            />
-          </CompanyHoverTrigger>
+            slug={job.companySlug}
+            className="h-10 w-10 rounded-lg"
+            initialsClassName="text-sm"
+          />
         </div>
         <div className="min-w-0 flex-1">
-          <CompanyHoverTrigger
-            companyId={job.companyId}
-            companySlug={job.companySlug}
-            name={job.companyName}
-            logoUrl={job.companyLogoUrl}
-          >
-            <span className="text-[length:var(--fs-xs)] font-medium text-ink2">
-              {job.companyName}
-            </span>
-          </CompanyHoverTrigger>
+          <span className="text-[length:var(--fs-xs)] font-medium text-ink2">
+            {job.companyName}
+          </span>
           <h2
             id={headingId}
             className="text-lg font-semibold leading-snug tracking-[-0.015em] text-ink sm:text-xl"

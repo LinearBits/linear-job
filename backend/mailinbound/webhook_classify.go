@@ -40,7 +40,7 @@ var rfc3339InMail = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}
 
 func (h *Handler) classify(ctx context.Context, profileID, subject, from, bodyText string) emailClassification {
 	fallback := deterministicClassification(subject, bodyText)
-	client, err := jobcontract.ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, jobcontract.FeatureApply, jobcontract.ModeBackground)
+	client, err := jobcontract.ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, jobcontract.FeatureApply)
 	if err != nil {
 		slog.Warn("mailinbound: ai key lookup failed", "error", err)
 		return fallback

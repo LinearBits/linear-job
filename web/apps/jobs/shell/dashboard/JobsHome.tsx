@@ -225,7 +225,6 @@ function JobsHomeContent() {
     canPractice: gate(['jobs_interviews']),
     hasInbox: gate(['jobs_inbox']),
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
-    savedSearches: null,
     interviews: interviews.status === 'ready' ? upcoming : null,
     unread,
     awaitingReplies: mail.status === 'ready' ? mail.data : 0,

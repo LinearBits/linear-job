@@ -11,7 +11,6 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/internal/postingtext"
 )
 
 type candidateReplyAuth struct {
@@ -417,34 +416,7 @@ func TestCandidateReplyHandlerRejectsInvalidApplicationAndMissingIdempotency(t *
 	}
 }
 
-func TestPublishingRequiresATechTitleWhileTheFocusIsOn(t *testing.T) {
-	t.Cleanup(func() { postingtext.SetITOnly(false) })
-	posting := normalizePostingInput(PostingInput{
-		Title:              "Registered Nurse",
-		Location:           "Chicago, IL",
-		WorkMode:           "on_site",
-		EmploymentType:     "full_time",
-		Description:        "Care for patients on a busy medical-surgical unit with a supportive team.",
-		ScreeningQuestions: json.RawMessage(`[]`),
-		ApplicationRoute:   "internal",
-	})
-	postingtext.SetITOnly(true)
-	if err := validatePostingInput(posting, false); err != nil {
-		t.Fatalf("draft save = %v, want drafts to stay editable", err)
-	}
-	err := validatePostingInput(posting, true)
-	if !errors.Is(err, ErrNotTechRole) {
-		t.Fatalf("publish non-tech = %v, want ErrNotTechRole", err)
-	}
-	res := httptest.NewRecorder()
-	writeRepositoryError(res, err)
-	if res.Code != http.StatusUnprocessableEntity || !strings.Contains(res.Body.String(), "technology roles only") {
-		t.Fatalf("status = %d body = %s, want 422 naming the reason", res.Code, res.Body.String())
-	}
-	postingtext.SetITOnly(false)
-	if err := validatePostingInput(posting, true); err != nil {
-		t.Fatalf("publish with the focus off = %v", err)
-	}
+func TestInternalApplyPath(t *testing.T) {
 	if got := InternalApplyPath("abc"); got != "/jobs/search?job=abc" {
 		t.Fatalf("internal apply path = %q", got)
 	}

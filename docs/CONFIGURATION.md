@@ -137,7 +137,6 @@ designated owner or admin. If any required value is missing, the workspace stays
 | `LINEARBITS_REQUIRE_JOBS_SOURCE` | off | `1` makes a host web build fail when this repository is not beside it |
 | `VITE_JOB_EXTENSION_CHROME_URL`, `VITE_JOB_EXTENSION_EDGE_URL`, `VITE_JOB_EXTENSION_FIREFOX_URL`, `VITE_JOB_EXTENSION_SAFARI_URL` | unset | Job Companion store links, used when the operator settings have none |
 | `VITE_ANALYSIS_DEBUG` | on in development | Shows résumé analysis details. Set `false` to hide them. Production builds never show them |
-| `VITE_JOBS_DEMO_DATA` | off | `1` returns sample postings from the catalog client in `web/apps/jobs/shell/jobs/data/jobsApi.ts`, in development only. The job board that listed them is no longer mounted, so it changes little on screen |
 
 ## Tests and tools
 

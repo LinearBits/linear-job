@@ -15,7 +15,6 @@ import {
   getPipelineNudges,
   listApplicationReminders,
   listApplicationTimeline,
-  listCountryFacets,
   listInterviewPrepNotes,
   listJobOffers,
   updateInterviewPrepNote,
@@ -53,11 +52,8 @@ describe('featuresApi & expanded source labels', () => {
     expect(sourceLabel('fourdayweek')).toBe('4 Day Week');
   });
 
-  it('queries live discovery and funnel endpoints cleanly', async () => {
+  it('queries live funnel endpoint cleanly', async () => {
     mockPlatformFetch.mockResolvedValue({});
-    await listCountryFacets('active');
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/facets/countries?status=active');
-
     await getAnalyticsFunnel(30);
     expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/analytics/funnel?days=30');
   });

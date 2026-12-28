@@ -1,7 +1,7 @@
 import type { Application, ApplicationStatus, InterviewEvent } from '@jobs/lib/types/jobTypes';
-import type { ApplicationCounts, SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
+import type { ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
-import { inboxPath, inboxThreadPath, JOBS_PATHS, searchPath } from '@jobs/jobsPaths';
+import { inboxPath, inboxThreadPath, JOBS_PATHS } from '@jobs/jobsPaths';
 
 const DAY_MS = 86_400_000;
 
@@ -136,38 +136,9 @@ export function weeklyApplied(
   return buckets;
 }
 
-interface SavedSearchHit {
-  id: string;
-  name: string;
-  /** Every role this search has alerted on so far (not just unseen ones). */
-  hitCount: number;
-  lastAlertAt?: string | undefined;
-}
-
-export interface SavedSearchSummary {
-  /** Active saved searches. */
-  total: number;
-  /** Searches whose alerts have found roles, latest alert first, then most hits. */
-  withHits: readonly SavedSearchHit[];
-}
-
 function timeOr(iso: string | undefined, fallback: number): number {
   const value = iso ? Date.parse(iso) : Number.NaN;
   return Number.isFinite(value) ? value : fallback;
-}
-
-export function summarizeSavedSearches(searches: readonly SavedSearch[]): SavedSearchSummary {
-  const active = searches.filter((search) => search.active);
-  const withHits = active
-    .filter((search) => search.hitCount > 0)
-    .sort((a, b) => timeOr(b.lastAlertAt, 0) - timeOr(a.lastAlertAt, 0) || b.hitCount - a.hitCount)
-    .map(({ id, name, hitCount, lastAlertAt }) => ({ id, name, hitCount, lastAlertAt }));
-  return { total: active.length, withHits };
-}
-
-/** The job search a saved search opens (its alert link does the same). */
-export function savedSearchPath(id: string): string {
-  return searchPath(`?savedSearch=${encodeURIComponent(id)}`);
 }
 
 /** Open interview events that still sit ahead of `now`, soonest first. */
@@ -219,7 +190,6 @@ export interface HomeActionInput {
   canPractice?: boolean;
   hasInbox?: boolean;
   stages: StageBreakdown | null;
-  savedSearches: SavedSearchSummary | null;
   interviews: readonly InterviewEvent[] | null;
   unread: number;
   /** Threads where the candidate wrote last and has had no reply (0 when unknown or private). */
@@ -227,14 +197,11 @@ export interface HomeActionInput {
   now: number;
 }
 
-/** An alert counts as news on Home for this long after it fired. */
-const FRESH_ALERT_MS = 7 * DAY_MS;
-
 /**
  * The few things most worth doing next, most urgent first: an interview in
  * the next two days, a request waiting on a reply, unread replies, sent mail
- * still waiting on an answer, a fresh saved-search alert, and saved roles
- * waiting to be applied to. Follow-ups have their own card.
+ * still waiting on an answer, and saved roles waiting to be applied to.
+ * Follow-ups have their own card.
  */
 export function nextActions(
   input: HomeActionInput,
@@ -297,18 +264,6 @@ export function nextActions(
       detail: 'You wrote last on these threads. A short, polite nudge often gets an answer.',
       cta: 'Review sent mail',
       to: inboxPath({ folder: 'awaiting' }),
-    });
-  }
-  const topSearch = input.savedSearches?.withHits.find(
-    (search) => input.now - timeOr(search.lastAlertAt, Number.NEGATIVE_INFINITY) < FRESH_ALERT_MS,
-  );
-  if (topSearch) {
-    actions.push({
-      id: 'alert-matches',
-      title: `New alert for “${topSearch.name}”`,
-      detail: `${topSearch.hitCount} ${topSearch.hitCount === 1 ? 'role' : 'roles'} matched this search so far.`,
-      cta: 'Review roles',
-      to: savedSearchPath(topSearch.id),
     });
   }
   if (input.stages && input.stages.stages.in_progress > 0) {

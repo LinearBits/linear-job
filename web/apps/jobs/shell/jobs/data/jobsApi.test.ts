@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SERVER_ERROR_MESSAGE } from '@linearbits/shared/api/request';
 
 const { mockPlatformFetch, mockPlatformFetchResult, realClient } = vi.hoisted(() => ({
@@ -28,19 +28,15 @@ vi.mock('@linearbits/shared/api/config', async (importOriginal) => ({
 
 import {
   applyToPlatformJob,
-  buildJobSearchQuery,
   createApplication,
   deleteApplication,
   deleteApplicationResult,
   fetchApplicationsPage,
   fetchJob,
   getApplication,
-  getJobStats,
   listApplicationsStrict,
   listContacts,
   listFollowUps,
-  listJobs,
-  matchJobs,
 } from './jobsApi';
 
 it('lets contact screens distinguish an unavailable list from an empty list', async () => {
@@ -124,102 +120,6 @@ describe('jobsApi application pages', () => {
     expect(mockPlatformFetchResult).toHaveBeenCalledWith(
       '/api/jobs/applications?view=summary&limit=100&offset=0&status=saved&q=older+role',
     );
-  });
-});
-
-/** The querystring listJobs actually put on the wire. */
-function requestedQuery(): URLSearchParams {
-  const path = mockPlatformFetchResult.mock.calls[0]?.[0] as string;
-  return new URLSearchParams(path.slice(path.indexOf('?')));
-}
-
-describe('jobsApi resume-scoped browsing', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPlatformFetchResult.mockResolvedValue({
-      ok: true,
-      data: { jobs: [], total: 0, limit: 30, offset: 0 },
-    });
-  });
-
-  it('sends the fit floor to the server so it filters the board, not the page', async () => {
-    await listJobs({
-      country: 'United States',
-      resumeId: 'r-1',
-      matchFloor: 60,
-      sort: 'match',
-      status: 'active',
-    });
-    const q = requestedQuery();
-
-    expect(q.get('country')).toBe('United States');
-    expect(q.get('resumeId')).toBe('r-1');
-    expect(q.get('matchFloor')).toBe('60');
-    expect(q.get('sort')).toBe('match');
-    // Session cookie required for requireOwnedResume — never auth:false here.
-    expect(mockPlatformFetchResult.mock.calls[0]?.[1]).toEqual({});
-  });
-
-  it('sends the tech role filter as one server-side role list', async () => {
-    await listJobs({ roles: ['backend', 'qa'], status: 'active' });
-
-    expect(requestedQuery().get('role')).toBe('backend,qa');
-  });
-
-  it('sends the session cookie on plain catalog browse — the catalog answers only the Jobs audience', async () => {
-    await listJobs({ status: 'active' });
-
-    expect(mockPlatformFetchResult.mock.calls[0]?.[1]).toEqual({});
-  });
-
-  it('serializes advanced filters and exclusions into the shared catalog contract', async () => {
-    await listJobs({
-      workMode: 'hybrid',
-      employmentType: 'full_time',
-      seniority: 'senior',
-      salaryMin: 120000,
-      salaryMax: 180000,
-      salaryCurrency: 'USD',
-      sponsorship: 'true',
-      benefits: ['health', '401k'],
-      industry: 'software',
-      companySize: '51-200',
-      applicationChannel: 'internal',
-      postedWithinDays: 7,
-      excludedCompanies: ['Acme'],
-      excludedSkills: ['PHP'],
-      sort: 'salary',
-    });
-    const q = requestedQuery();
-
-    expect(q.get('workMode')).toBe('hybrid');
-    expect(q.get('employmentType')).toBe('full_time');
-    expect(q.get('salaryMin')).toBe('120000');
-    expect(q.get('salaryMax')).toBe('180000');
-    expect(q.get('benefits')).toBe('health,401k');
-    expect(q.get('excludeCompanies')).toBe('Acme');
-    expect(q.get('excludeSkills')).toBe('PHP');
-    expect(q.get('sort')).toBe('salary');
-  });
-
-  it('never sends a floor without a resume — the server rejects that pair', async () => {
-    await listJobs({ matchFloor: 60, status: 'active' });
-
-    expect(requestedQuery().has('matchFloor')).toBe(false);
-  });
-
-  it('preserves an explicit zero floor when a résumé is scoped', async () => {
-    await listJobs({ resumeId: 'r-1', matchFloor: 0, status: 'active' });
-
-    expect(requestedQuery().get('matchFloor')).toBe('0');
-  });
-
-  it('omits both when no resume is scoped, keeping the browse read public', async () => {
-    await listJobs({ status: 'active' });
-    const q = requestedQuery();
-
-    expect(q.has('resumeId')).toBe(false);
-    expect(q.has('matchFloor')).toBe(false);
   });
 });
 
@@ -344,138 +244,22 @@ describe('first-party application client', () => {
   });
 });
 
-describe('jobsApi local browsing fallback', () => {
-  beforeEach(() => {
-    vi.stubEnv('VITE_JOBS_DEMO_DATA', '1');
-    vi.clearAllMocks();
-    mockPlatformFetch.mockResolvedValue(null);
-    mockPlatformFetchResult.mockResolvedValue({ ok: true, data: null });
-  });
-  afterEach(() => vi.unstubAllEnvs());
-
-  it('shows an empty real catalog and rejects sample detail links when demo data is off', async () => {
-    vi.stubEnv('VITE_JOBS_DEMO_DATA', '');
-    const page = { jobs: [], total: 0, limit: 30, offset: 0 };
-    const stats = { activeTotal: 0, newToday: 0, updatedToday: 0, highGhost: 0 };
-    mockPlatformFetchResult.mockResolvedValueOnce({ ok: true, data: page });
-    mockPlatformFetch.mockResolvedValueOnce(stats);
-
-    await expect(listJobs()).resolves.toEqual(page);
-    await expect(getJobStats()).resolves.toEqual(stats);
-    await expect(fetchJob('local-stripe-backend')).resolves.toEqual({
-      ok: false,
-      reason: 'not_found',
-    });
-  });
-
-  it('keeps the public job board populated when the local API is unavailable', async () => {
-    const page = await listJobs({ status: 'active', limit: 3 });
-
-    expect(page.jobs).toHaveLength(3);
-    expect(page.total).toBeGreaterThan(page.jobs.length);
-    expect(page.jobs.every((job) => job.source === 'local')).toBe(true);
-    expect(page.error).toBeUndefined();
-    expect(page.preview).toBe(true);
-  });
-
-  it('filters the sample listings when the API reports an empty catalog', async () => {
-    mockPlatformFetchResult.mockResolvedValueOnce({
-      ok: true,
-      data: { jobs: [], total: 0, limit: 30, offset: 0 },
-    });
-    mockPlatformFetch.mockResolvedValueOnce({
-      activeTotal: 0,
-      newToday: 0,
-      updatedToday: 0,
-      highGhost: 0,
-    });
-
-    await expect(listJobs({ q: 'stripe', status: 'active' })).resolves.toMatchObject({
-      jobs: [{ id: 'local-stripe-backend' }],
-      total: 1,
-      preview: true,
-    });
-  });
-
-  it('preserves zero search results when the real catalog has active jobs', async () => {
-    const page = { jobs: [], total: 0, limit: 30, offset: 0 };
-    mockPlatformFetchResult.mockResolvedValueOnce({ ok: true, data: page });
-    mockPlatformFetch.mockResolvedValueOnce({
-      activeTotal: 42,
-      newToday: 0,
-      updatedToday: 0,
-      highGhost: 0,
-    });
-
-    await expect(listJobs({ q: 'stripe', status: 'active' })).resolves.toBe(page);
-  });
-
-  it('applies the global country to local preview jobs', async () => {
-    const page = await listJobs({ country: 'United States', status: 'active' });
-
-    expect(page.jobs.length).toBeGreaterThan(0);
-    expect(page.jobs.every((job) => /US$|, [A-Z]{2}$/.test(job.location))).toBe(true);
-  });
-
-  it('keeps local pagination offsets disjoint and reports the unpaged total', async () => {
-    const first = await listJobs({ status: 'active', limit: 5, offset: 0 });
-    const second = await listJobs({ status: 'active', limit: 5, offset: 5 });
-
-    expect(first.total).toBe(12);
-    expect(second.total).toBe(first.total);
-    expect(first.jobs).toHaveLength(5);
-    expect(second.jobs).toHaveLength(5);
-    expect(first.jobs.map((job) => job.id)).not.toEqual(second.jobs.map((job) => job.id));
-    expect(new Set([...first.jobs, ...second.jobs].map((job) => job.id)).size).toBe(10);
-  });
-
-  it('applies skill and résumé-score filters instead of returning unrelated preview rows', async () => {
-    const skillPage = await listJobs({ skills: ['TypeScript'], status: 'active' });
-    const scoredPage = await listJobs({ resumeId: 'resume-1', matchFloor: 50, status: 'active' });
-
-    expect(skillPage.total).toBeGreaterThan(0);
-    expect(skillPage.total).toBeLessThan(12);
-    expect(scoredPage).toMatchObject({ jobs: [], total: 0, preview: true });
-  });
-
-  it('provides local stats and details without a session', async () => {
-    await expect(getJobStats()).resolves.toMatchObject({ activeTotal: 12, preview: true });
-    const detail = await fetchJob('local-stripe-backend');
-
-    expect(detail.ok).toBe(true);
-    if (detail.ok) {
-      expect(detail.job.description).toContain('preview posting');
-    }
-    expect(mockPlatformFetch).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('jobsApi local-id guards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
 
-  it('never POSTs applications or matches for guest local-* ids', async () => {
+  it('never requests postings or POSTs applications for guest local-* ids', async () => {
+    await expect(fetchJob('local-stripe-backend')).resolves.toEqual({
+      ok: false,
+      reason: 'not_found',
+    });
     await expect(createApplication('local-stripe-backend')).resolves.toEqual({
       ok: false,
       status: 404,
       error: 'not found',
     });
-    await expect(matchJobs('local-resume-1', ['job-1'])).resolves.toBeNull();
     expect(mockPlatformFetch).not.toHaveBeenCalled();
-  });
-
-  it('strips a guest resumeId from catalog browse instead of scoping the board', async () => {
-    mockPlatformFetchResult.mockResolvedValue({
-      ok: true,
-      data: { jobs: [], total: 0, limit: 30, offset: 0 },
-    });
-    await listJobs({ resumeId: 'local-resume-1', matchFloor: 60, status: 'active' });
-    const path = mockPlatformFetchResult.mock.calls[0]?.[0] as string;
-    const q = new URLSearchParams(path.slice(path.indexOf('?')));
-    expect(q.get('resumeId')).toBeNull();
-    expect(q.get('matchFloor')).toBeNull();
-    expect(mockPlatformFetchResult.mock.calls[0]?.[1]).toEqual({});
   });
 });
 
@@ -498,45 +282,6 @@ describe('jobsApi application creation', () => {
       });
     } finally {
       vi.unstubAllGlobals();
-    }
-  });
-});
-
-describe('jobsApi board query params', () => {
-  it('sends comma-bearing names whole and salary bounds whole and ordered', () => {
-    const params = new URLSearchParams(
-      buildJobSearchQuery({
-        excludedCompanies: ['acme', 'toast, inc.'],
-        benefits: ['equity', '€1,000 referral bonus'],
-        salaryMin: 150000.6,
-        salaryMax: 100000,
-      }),
-    );
-    expect(params.get('excludeCompanies')).toBe('acme');
-    expect(params.getAll('excludeCompany')).toEqual(['toast, inc.']);
-    expect(params.get('benefits')).toBe('equity');
-    expect(params.getAll('benefit')).toEqual(['€1,000 referral bonus']);
-    expect(params.get('salaryMin')).toBe('100000');
-    expect(params.get('salaryMax')).toBe('150000');
-  });
-});
-
-describe('jobsApi production catalog failures', () => {
-  it('preserves server failures instead of misreporting a network outage', async () => {
-    vi.stubEnv('DEV', false);
-    vi.stubEnv('VITE_JOBS_DEMO_DATA', '1');
-    mockPlatformFetchResult.mockResolvedValueOnce({
-      ok: false,
-      status: 503,
-      error: 'Server temporarily unavailable',
-    });
-    try {
-      await expect(listJobs({ q: 'Java', postedWithinDays: 14 })).rejects.toMatchObject({
-        status: 503,
-        message: 'Server temporarily unavailable',
-      });
-    } finally {
-      vi.unstubAllEnvs();
     }
   });
 });

@@ -2,13 +2,9 @@
  * @vitest-environment happy-dom
  */
 import { useState } from 'react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { LocationPref } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-
-const geo = vi.hoisted(() => ({ fetchGeoSearch: vi.fn() }));
-vi.mock('@jobs/shell/hub/shared/geoApi', () => geo);
-
 import { MAX_PLACES, PlacesEditor } from './PlacesEditor';
 
 let latest: { places: LocationPref[]; radius: number | null } = { places: [], radius: null };
@@ -28,20 +24,13 @@ function Harness({ initial = [] as LocationPref[] }) {
 }
 
 describe('PlacesEditor', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    geo.fetchGeoSearch.mockResolvedValue({
-      results: [{ id: 1, name: 'Austin', admin1: 'Texas', latitude: 30.27, longitude: -97.74 }],
-    });
-  });
   afterEach(() => {
-    vi.useRealTimers();
     cleanup();
   });
 
   it('adds a typed place, toggles its modes and removes it', () => {
     render(<Harness />);
-    const input = screen.getByRole('combobox', { name: 'Add a place' });
+    const input = screen.getByLabelText('Add a place');
     fireEvent.change(input, { target: { value: 'Boston' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(latest.places).toEqual([{ name: 'Boston', modes: [] }]);
@@ -64,14 +53,8 @@ describe('PlacesEditor', () => {
     expect(screen.getByRole('status').textContent).toBe('Boston removed.');
   });
 
-  it('does not call the retired geocoder and keeps radius copy accurate for saved coordinates', async () => {
+  it('keeps radius copy accurate for saved coordinates', () => {
     render(<Harness initial={[{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]} />);
-    const input = screen.getByRole('combobox', { name: 'Add a place' });
-    fireEvent.change(input, { target: { value: 'Aus' } });
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(300);
-    });
-    expect(geo.fetchGeoSearch).not.toHaveBeenCalled();
     expect(screen.getByText('of a saved place with coordinates.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Also within'), { target: { value: '50' } });
@@ -84,8 +67,6 @@ describe('PlacesEditor', () => {
       modes: [],
     }));
     render(<Harness initial={initial} />);
-    expect(
-      (screen.getByRole('combobox', { name: 'Add a place' }) as HTMLInputElement).disabled,
-    ).toBe(true);
+    expect((screen.getByLabelText('Add a place') as HTMLInputElement).disabled).toBe(true);
   });
 });

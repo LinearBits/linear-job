@@ -382,7 +382,7 @@ func writeRepositoryError(w http.ResponseWriter, err error) {
 		errors.Is(err, ErrIdempotencyConflict), errors.Is(err, ErrJobNotAccepting),
 		errors.Is(err, ErrStalePosting):
 		httputil.WriteErr(w, http.StatusConflict, err.Error())
-	case errors.Is(err, ErrNotTechRole), errors.Is(err, ErrCandidateEmailRequired):
+	case errors.Is(err, ErrCandidateEmailRequired):
 		httputil.WriteErr(w, http.StatusUnprocessableEntity, err.Error())
 	case errors.Is(err, ErrInvalidPosting), errors.Is(err, ErrInvalidResume),
 		errors.Is(err, ErrInvalidInterview),

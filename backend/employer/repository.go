@@ -34,10 +34,6 @@ var (
 	// ErrAlreadyVerified: claiming the domain the company is already verified for
 	// would only take its live roles down until it is verified again.
 	ErrAlreadyVerified = errors.New("your company is already verified for this domain")
-	// ErrNotTechRole rejects publishing a title the role classifier does not
-	// read as a technology role while the IT-only focus is on.
-	ErrNotTechRole = errors.New("LinearBits Jobs lists technology roles only: the title must name a software, " +
-		"web, mobile, data, AI/ML, DevOps/cloud, security, QA, IT, architecture or engineering-leadership role")
 )
 
 type ResumeSource interface {

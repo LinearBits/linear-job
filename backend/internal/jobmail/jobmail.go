@@ -1,12 +1,10 @@
 // Package jobmail owns what Jobs puts in the host's mail: the event banners
-// of Jobs notifications, the plain candidate letter, the saved-search digest
-// send, and the catalog entries that tell operators what Jobs sends. The
-// host's shared/mail keeps the rendering kit and the templates themselves.
+// of Jobs notifications, the plain candidate letter, and the catalog entries
+// that tell operators what Jobs sends. The host's shared/mail keeps the
+// rendering kit and the templates themselves.
 package jobmail
 
 import (
-	"context"
-	"fmt"
 	"html"
 	"strings"
 
@@ -33,19 +31,4 @@ func NotificationHero(event string) string {
 	default:
 		return mail.HeroJobs
 	}
-}
-
-// SendSavedSearchDigest sends one batched digest for a saved search — never
-// one email per job.
-func SendSavedSearchDigest(ctx context.Context, svc *mail.Service, to string, data mail.SavedSearchDigestData) error {
-	n := len(data.Jobs)
-	subject := fmt.Sprintf("%d new match%s for \"%s\"", n, plural(n), data.SearchName)
-	return svc.SendTemplate(ctx, to, subject, mail.TemplateSavedSearchDigest, data)
-}
-
-func plural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "es"
 }

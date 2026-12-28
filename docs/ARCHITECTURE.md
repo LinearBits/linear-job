@@ -1879,9 +1879,9 @@ tokens last one hour, and refresh tokens last 30 days and rotate on use. All are
 hashes (`../linear-bits/backend/internal/domains/enterprise/mcp/`).
 
 The host's consent page is `/connect`
-(`../linear-bits/web/src/surfaces/account/connect/ConnectAppPage.tsx`). The older `/jobs/connect`
-page and the **AI assistants** list in Jobs settings keep working, because the host also answers
-`/api/jobs/oauth/*` and `/api/jobs/connected-apps`.
+(`../linear-bits/web/src/surfaces/account/connect/ConnectAppPage.tsx`). Both `/jobs/connect`
+and the **AI assistants** list in Jobs settings call the canonical `/api/mcp/oauth/*` and
+`/api/mcp/connected-apps*` routes.
 
 ### Telegram
 

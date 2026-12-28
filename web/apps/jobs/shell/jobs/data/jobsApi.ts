@@ -1,8 +1,4 @@
-import {
-  ApiRequestError,
-  platformFetch,
-  platformFetchResult,
-} from '@jobs/platform/api/platformClient';
+import { platformFetch, platformFetchResult } from '@jobs/platform/api/platformClient';
 import type {
   Application,
   ApplicationPatch,
@@ -11,45 +7,29 @@ import type {
   FetchJobReason,
   FetchJobResult,
   JobDetail,
-  JobSearchQuery,
   JobMatch,
-  JobSearchSuggestion,
   JobScreeningQuestion,
-  JobStats,
-  JobsPage,
   JobSummary,
   JobsResult,
   MatchMap,
-  ResumeJobMatchRow,
 } from '@jobs/lib/types/jobTypes';
 import { isLocalId } from '@jobs/lib/persistence/localId';
-import { localJobDetail, localJobsPage, LOCAL_JOB_STATS } from './jobsLocal';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import {
   APPLICATION_ROWS,
   type ApplicationCounts,
   type ApplicationsPage,
 } from './applicationReads';
-import { buildJobSearchQuery } from './jobSearchQuery';
 import { jobsRequest, type JobsRequestError } from './jobsRequest';
 
-export { buildJobSearchQuery } from './jobSearchQuery';
 export {
   createContact,
   createContactTouch,
-  createSavedSearch,
   deleteContact,
-  deleteSavedSearch,
   listContacts,
   listFollowUps,
-  listSavedSearches,
-  listSavedSearchSettings,
-  listSavedSearchesStrict,
-  matchJobs,
-  previewSavedSearch,
   setApplicationContact,
   updateContact,
-  updateSavedSearch,
 } from './contactsAndSavedSearchesApi';
 export type {
   ContactLeadStatus,
@@ -57,10 +37,6 @@ export type {
   ContactTouch,
   FollowUp,
   JobContact,
-  SavedSearch,
-  SavedSearchCadence,
-  SavedSearchInput,
-  SavedSearchPreview,
 } from './contactsAndSavedSearchesApi';
 
 export type {
@@ -73,70 +49,18 @@ export type {
   FetchJobReason,
   FetchJobResult,
   JobDetail,
-  JobSearchQuery,
   JobMatch,
-  JobSearchSuggestion,
   JobScreeningQuestion,
-  JobStats,
-  JobsPage,
   JobSummary,
   JobsResult,
   MatchMap,
-  ResumeJobMatchRow,
 };
-
-function demoJobsEnabled(): boolean {
-  return import.meta.env.DEV && import.meta.env.VITE_JOBS_DEMO_DATA === '1';
-}
-
-const JOB_STATS_PATH = '/api/jobs/stats';
-
-export async function listJobs(
-  filter: JobSearchQuery = {},
-  opts: { signal?: AbortSignal } = {},
-): Promise<JobsPage> {
-  // Credentialed even for plain browsing: the catalog answers only the module's
-  // audience, and a cloud résumé scope needs the session cookie besides.
-  const requestOptions = opts.signal ? { signal: opts.signal } : {};
-  const outcome = await platformFetchResult<JobsPage>(
-    `/api/jobs/jobs${buildJobSearchQuery(filter)}`,
-    requestOptions,
-  );
-  opts.signal?.throwIfAborted();
-
-  const demoEnabled = demoJobsEnabled();
-  if (!outcome.ok && !demoEnabled) {
-    throw new ApiRequestError(outcome.error, outcome.status);
-  }
-  const result = outcome.ok ? outcome.data : null;
-  if (demoEnabled) {
-    if (!result) return localJobsPage(filter);
-    if (result.total === 0) {
-      // Check the whole board before substituting sample results for an empty search.
-      const stats = await platformFetch<JobStats>(JOB_STATS_PATH, requestOptions);
-      opts.signal?.throwIfAborted();
-      if (stats?.activeTotal === 0) return localJobsPage(filter);
-    }
-  }
-  if (result) return result;
-  return {
-    jobs: [],
-    total: 0,
-    limit: filter.limit ?? 30,
-    offset: filter.offset ?? 0,
-    error: 'Couldn’t load jobs. Check your connection and try again.',
-  };
-}
 
 export function jobSummaryAsDetail(summary: JobSummary): JobDetail {
   return { ...summary, description: '', contentHash: '', events: [] };
 }
 
 export async function fetchJob(id: string): Promise<FetchJobResult> {
-  if (demoJobsEnabled()) {
-    const local = localJobDetail(id);
-    if (local) return { ok: true, job: local };
-  }
   // Demo / guest ids are never cloud UUIDs — skip the API (would 404/500).
   if (isLocalId(id)) return { ok: false, reason: 'not_found' };
   const res = await jobsRequest<JobDetail>(`/api/jobs/postings/${encodeURIComponent(id)}`);
@@ -144,12 +68,6 @@ export async function fetchJob(id: string): Promise<FetchJobResult> {
   if (res.status === 404) return { ok: false, reason: 'not_found' };
   if (res.status === 0) return { ok: false, reason: 'network' };
   return { ok: false, reason: 'server' };
-}
-
-export async function getJobStats(): Promise<JobStats | null> {
-  const result = await platformFetch<JobStats>(JOB_STATS_PATH);
-  if (!demoJobsEnabled() || (result && result.activeTotal > 0)) return result;
-  return LOCAL_JOB_STATS;
 }
 
 export async function listApplications(opts?: {

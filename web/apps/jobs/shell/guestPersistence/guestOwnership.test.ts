@@ -15,18 +15,12 @@ const api = {
   listResumesResult: vi.fn(),
   createAnswer: vi.fn(),
   createCoverLetter: vi.fn(),
-  getJobsSettings: vi.fn(),
-  removeJobsSavedSearches: vi.fn(),
-  listSavedSearchSettings: vi.fn(),
-  createSavedSearch: vi.fn(),
 };
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   listApplicationsStrict: (...args: unknown[]) => api.listApplications(...args),
   createApplication: (...args: unknown[]) => api.createApplication(...args),
   updateApplication: (...args: unknown[]) => api.updateApplication(...args),
-  listSavedSearchSettings: (...args: unknown[]) => api.listSavedSearchSettings(...args),
-  createSavedSearch: (...args: unknown[]) => api.createSavedSearch(...args),
 }));
 vi.mock('@jobs/store/guestPersistence/resumeFiles', () => ({
   getGuestResumeFile: () => api.getGuestResumeFile(),
@@ -45,10 +39,6 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
 }));
 vi.mock('@jobs/shell/pipeline/applications/applicationsByUrlApi', () => ({
   upsertApplicationByUrl: vi.fn(),
-}));
-vi.mock('@jobs/platform/api/jobsSettingsApi', () => ({
-  getJobsSettings: (...args: unknown[]) => api.getJobsSettings(...args),
-  removeJobsSavedSearches: (...args: unknown[]) => api.removeJobsSavedSearches(...args),
 }));
 
 const blob = (items: unknown[]) => JSON.stringify({ schemaVersion: 1, items });
@@ -158,35 +148,6 @@ const search = (id: string) => ({
   createdAt: at,
 });
 
-type Row = { id: string; name: string };
-
-/**
- * Each account's saved searches, the table the panel, dashboard and alerts
- * read, and the presets older clients left in its `jobs.savedSearches` settings.
- */
-function accountSearches(
-  tables: Record<string, Row[]>,
-  presets: Record<string, Row[]>,
-  who: () => string,
-) {
-  api.listSavedSearchSettings.mockImplementation(async () => ({
-    savedSearches: [...(tables[who()] ?? [])],
-    priorityAlertsAvailable: false,
-  }));
-  api.createSavedSearch.mockImplementation(async (input: { name: string }) => {
-    const row = { ...input, id: `srv-${input.name}` };
-    (tables[who()] ??= []).push(row);
-    return { ok: true, data: row };
-  });
-  api.getJobsSettings.mockImplementation(async () => ({ savedSearches: presets[who()] ?? [] }));
-  api.removeJobsSavedSearches.mockImplementation(async (ids: ReadonlySet<string>) => {
-    presets[who()] = (presets[who()] ?? []).filter((row) => !ids.has(row.id));
-    return true;
-  });
-}
-
-const names = (rows: Row[] | undefined) => (rows ?? []).map((row) => row.name).sort();
-
 function everythingFails(): void {
   api.listApplications.mockResolvedValue({ applications: [] });
   api.createApplication.mockResolvedValue({ ok: false, error: 'offline' });
@@ -221,19 +182,12 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
   beforeEach(() => {
     localStorage.clear();
     for (const fn of Object.values(api)) fn.mockReset();
-    api.getJobsSettings.mockResolvedValue({ savedSearches: [] });
-    api.removeJobsSavedSearches.mockResolvedValue(true);
-    api.listSavedSearchSettings.mockResolvedValue({ savedSearches: [] });
-    api.createSavedSearch.mockResolvedValue({ ok: false, status: 503, error: 'offline' });
   });
 
   it('stamps the records before the pass waits on the network, so a concurrent pass for another account leaves them alone', async () => {
     seedGuestDevice();
     const m = await loadModules();
     m.persistLocalSavedSearches([search('guest-1')]);
-    let who = 'profile-a';
-    const tables: Record<string, Row[]> = {};
-    accountSearches(tables, {}, () => who);
     let releaseA!: (page: { applications: [] }) => void;
     api.listApplications.mockReturnValueOnce(
       new Promise((resolve) => {
@@ -250,22 +204,17 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
 
     everythingSaves();
     api.createCoverLetter.mockResolvedValue({});
-    who = 'profile-b';
     await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
     expect(api.createApplication).not.toHaveBeenCalled();
     expect(api.uploadResume).not.toHaveBeenCalled();
     expect(api.createResumeFromMapping).not.toHaveBeenCalled();
     expect(api.createCoverLetter).not.toHaveBeenCalled();
     expect(api.createAnswer).not.toHaveBeenCalled();
-    expect(api.createSavedSearch).not.toHaveBeenCalled();
     expect(m.loadLocalSavedSearches('profile-a').map((s) => s.id)).toEqual(['guest-1']);
-    who = 'profile-a';
 
     releaseA({ applications: [] });
     void passA;
     await vi.waitFor(() => expect(api.createApplication).toHaveBeenCalledWith('job-1', 'saved'));
-    expect(api.createSavedSearch).not.toHaveBeenCalled();
-    expect(tables['profile-b']).toBeUndefined();
   });
 
   it("keeps another account's résumé upload on record so its next pass does not upload a second copy", async () => {
@@ -310,21 +259,16 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     expect(localStorage.getItem('jobs.resume.draft.v1.local-resume-1')).toBeNull();
   });
 
-  it('skips uploading saved searches to the retired /api/jobs/saved-searches endpoint while keeping local ownership', async () => {
+  it('skips uploading saved searches while keeping local ownership', async () => {
     seedGuestDevice();
     const m = await loadModules();
     everythingSaves();
     m.persistLocalSavedSearches([search('guest-1')]);
-    const tables: Record<string, Row[]> = { 'profile-a': [{ id: 'a-1', name: 'Search a-1' }] };
-    const presets: Record<string, Row[]> = { 'profile-a': [search('old-1')] };
-    accountSearches(tables, presets, () => 'profile-a');
 
     const forA = await m.migrateGuestData({ canResumes: true, userId: 'profile-a' });
     expect(forA.savedSearches).toBe(0);
-    expect(api.createSavedSearch).not.toHaveBeenCalled();
     expect(m.loadLocalSavedSearches()).toEqual([]);
     expect(m.loadLocalSavedSearches('profile-a').map((s) => s.id)).toEqual(['guest-1']);
-    expect(names(tables['profile-a'])).toEqual(['Search a-1']);
   });
 
   it('is hidden from the next guest, never migrated into another account, and still migrated by its owner', async () => {

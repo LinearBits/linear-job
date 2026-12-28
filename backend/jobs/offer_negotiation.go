@@ -56,7 +56,7 @@ func buildNegotiationPlan(in struct {
 	CompetingOfferAnnual int
 	TargetAnnual         int
 	SenderName           string
-}, loadMarket func(int) CompBenchmarkDTO) NegotiationPlan {
+}) NegotiationPlan {
 	vest := in.EquityVestYears
 	if vest <= 0 {
 		vest = 4
@@ -82,16 +82,6 @@ func buildNegotiationPlan(in struct {
 		Scripts:             []NegotiationScript{},
 	}
 
-	var p50, p75, p90 int
-	market := loadMarket(dto.RecurringTotalComp)
-	if market.SampleSize >= 4 {
-		p50, p75, p90 = market.P50, market.P75, market.P90
-		plan.MarketP50 = p50
-		plan.MarketP75 = p75
-		plan.MarketP90 = p90
-		plan.OfferedPercentile = market.OfferedPercentile
-	}
-
 	anchorBase := float64(dto.RecurringTotalComp)
 	if anchorBase <= 0 {
 		anchorBase = float64(dto.BaseSalary)
@@ -100,10 +90,6 @@ func buildNegotiationPlan(in struct {
 	plan.RecommendedCounter = roundToNearest500(anchorBase * 1.12)
 	plan.StretchCounter = roundToNearest500(anchorBase * 1.18)
 
-	if p75 > plan.RecommendedCounter {
-		plan.RecommendedCounter = roundToNearest500(float64(p75))
-		plan.Rationale = append(plan.Rationale, fmt.Sprintf("Market P75 sits at %s %d; anchoring near P75 keeps your ask market-grounded.", dto.Currency, p75))
-	}
 	if in.CompetingOfferAnnual > plan.RecommendedCounter {
 		plan.RecommendedCounter = roundToNearest500(float64(in.CompetingOfferAnnual) * 1.04)
 		plan.StretchCounter = max(plan.StretchCounter, roundToNearest500(float64(in.CompetingOfferAnnual)*1.08))
@@ -226,15 +212,6 @@ func (h *Handler) handleNegotiationPlan(w http.ResponseWriter, r *http.Request) 
 	if cur == "" {
 		cur = "USD"
 	}
-	loadMarket := func(offered int) CompBenchmarkDTO {
-		if benchStore, ok := h.repo.(salaryBenchmarkStore); ok {
-			benchmark, err := benchStore.QuerySalaryBenchmarks(ctx, strings.TrimSpace(body.RoleCategory), normalizeGlobalCountry(body.Country), strings.TrimSpace(body.Seniority), cur, offered)
-			if err == nil {
-				return benchmark
-			}
-		}
-		return CompBenchmarkDTO{}
-	}
 	senderName := strings.TrimSpace(p.DisplayName)
 	if prof, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil && prof != nil && strings.TrimSpace(prof.FullName) != "" {
 		senderName = prof.FullName
@@ -267,6 +244,6 @@ func (h *Handler) handleNegotiationPlan(w http.ResponseWriter, r *http.Request) 
 		CompetingOfferAnnual: body.CompetingOfferAnnual,
 		TargetAnnual:         body.TargetAnnual,
 		SenderName:           senderName,
-	}, loadMarket)
+	})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"plan": plan})
 }

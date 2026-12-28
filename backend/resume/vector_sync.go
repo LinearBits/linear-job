@@ -74,7 +74,7 @@ func (h *Handler) allowVectorSync(profileID string, now time.Time) bool {
 }
 
 func (h *Handler) embedResumeChunksAuthorized(ctx context.Context, p *jobcontract.Profile, resumeID string, chunks []ResumeChunk) []ResumeChunk {
-	ai, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume, jobcontract.ModeBackground)
+	ai, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume)
 	if err != nil || ai == nil || !ai.Enabled() {
 		return chunks
 	}

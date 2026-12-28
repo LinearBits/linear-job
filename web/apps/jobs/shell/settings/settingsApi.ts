@@ -10,15 +10,15 @@ export interface ConnectedApp {
 
 export async function listConnectedApps(): Promise<{ apps: ConnectedApp[]; mcpUrl: string }> {
   const res = await apiRequestOrThrow<{ apps?: ConnectedApp[]; mcpUrl?: string }>(
-    '/api/jobs/connected-apps',
+    '/api/mcp/connected-apps',
   );
   return { apps: res?.apps ?? [], mcpUrl: res?.mcpUrl ?? '' };
 }
 
 export async function disconnectApp(clientId: string): Promise<void> {
   const url = clientId.includes('/')
-    ? `/api/jobs/connected-apps?client_id=${encodeURIComponent(clientId)}`
-    : `/api/jobs/connected-apps/${encodeURIComponent(clientId)}`;
+    ? `/api/mcp/connected-apps?client_id=${encodeURIComponent(clientId)}`
+    : `/api/mcp/connected-apps/${encodeURIComponent(clientId)}`;
   await apiRequestOrThrow(url, {
     method: 'DELETE',
   });
@@ -75,8 +75,8 @@ export interface OAuthClientInfo {
 
 export async function getOAuthClient(clientId: string): Promise<OAuthClientInfo> {
   const url = clientId.includes('/')
-    ? `/api/jobs/oauth/client?client_id=${encodeURIComponent(clientId)}`
-    : `/api/jobs/oauth/clients/${encodeURIComponent(clientId)}`;
+    ? `/api/mcp/oauth/client?client_id=${encodeURIComponent(clientId)}`
+    : `/api/mcp/oauth/clients/${encodeURIComponent(clientId)}`;
   const res = await apiRequestOrThrow<{ client: OAuthClientInfo }>(url);
   return res.client;
 }
@@ -90,7 +90,7 @@ export async function approveOAuth(input: {
   state: string;
   resource?: string;
 }): Promise<string> {
-  const res = await apiRequestOrThrow<{ redirect: string }>('/api/jobs/oauth/authorize', {
+  const res = await apiRequestOrThrow<{ redirect: string }>('/api/mcp/oauth/authorize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),

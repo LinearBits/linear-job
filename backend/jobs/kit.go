@@ -16,7 +16,7 @@ import (
 // resolveAllowedAI selects a personal client or an entitled platform client in
 // one credential lookup. Callers can keep their non-AI fallback when it returns nil.
 func (h *Handler) resolveAllowedAI(ctx context.Context, p *jobcontract.Profile) (*resumeopenai.Client, error) {
-	ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureWriting, ModeUser)
+	ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureWriting)
 	if err != nil || ai == nil || !ai.Enabled() {
 		return nil, err
 	}

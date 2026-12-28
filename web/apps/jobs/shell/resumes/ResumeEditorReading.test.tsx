@@ -39,10 +39,6 @@ vi.mock('./useAiResumeAccess', () => ({
   }),
 }));
 vi.mock('@jobs/store/guestPersistence', () => ({ isGuestResumeId: () => false }));
-vi.mock('./intel/intelApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('./intel/intelApi')>()),
-  batchResumeIntel: async () => null,
-}));
 vi.mock('./prepare/PrepareWithLinearBits', () => ({
   PrepareWithLinearBitsPanel: () => <p>Prepare</p>,
 }));

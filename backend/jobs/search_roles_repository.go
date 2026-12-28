@@ -200,7 +200,7 @@ func (r *Repository) DeleteSearchRole(ctx context.Context, profileID, roleID str
 		return false, err
 	}
 	if _, err := database.ParseUUID(roleID); err != nil {
-		return false, nil
+		return false, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
 delete from jobs.jobtrace_search_roles where profile_id = $1 and id = $2::uuid and not is_default`, pid, roleID)

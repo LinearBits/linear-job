@@ -205,7 +205,7 @@ func (r *Repository) RevokeOtherExtensionDevices(ctx context.Context, profileID,
 	}
 	kid, err := database.ParseUUID(keepID)
 	if err != nil {
-		return 0, false, nil
+		return 0, false, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	var found bool
 	var revoked int

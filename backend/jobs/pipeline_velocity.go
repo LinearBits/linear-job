@@ -446,7 +446,7 @@ func (h *Handler) handlePipelineVelocity(w http.ResponseWriter, r *http.Request)
 	store := h.storesView().pipelineVelocityStore
 	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	days := 90
@@ -459,7 +459,7 @@ func (h *Handler) handlePipelineVelocity(w http.ResponseWriter, r *http.Request)
 	since := now.Add(-time.Duration(days) * 24 * time.Hour)
 	apps, transitions, err := store.QueryPipelineVelocityData(r.Context(), p.ID, since)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "velocity query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "velocity query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, computePipelineVelocityReport(apps, transitions, days, now))

@@ -77,7 +77,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.aiApplyStore(w)
@@ -292,7 +292,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 
 	credits, err := h.profileCredits(ctx, p)
 	if err != nil {
-		slog.Warn("jobs: preflight credit balance failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: preflight credit balance failed", "profile", p.ID, "error", err)
 	}
 	creditsBalance := credits.available()
 	creditsNeeded := 1
@@ -395,7 +395,7 @@ func (h *Handler) preflightCreditsHeld(ctx context.Context, store aiApplyStore, 
 	}
 	open, err := store.ListOpenAIApplyApplications(ctx, profileID)
 	if err != nil {
-		slog.Warn("jobs: preflight open runs lookup failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: preflight open runs lookup failed", "profile", profileID, "error", err)
 		return 0
 	}
 	targets := make(map[string]bool, len(applicationIDs))

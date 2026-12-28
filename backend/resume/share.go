@@ -148,11 +148,11 @@ func (h *Handler) shareStore(w http.ResponseWriter) (shareStore, bool) {
 func (h *Handler) handleGetResumeShare(w http.ResponseWriter, r *http.Request) {
 	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.shareStore(w)
@@ -161,11 +161,11 @@ func (h *Handler) handleGetResumeShare(w http.ResponseWriter, r *http.Request) {
 	}
 	share, found, err := store.GetResumeShare(r.Context(), r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if ps, ok := h.repo.(verifiedPortfolioStore); ok {
@@ -179,11 +179,11 @@ func (h *Handler) handleGetResumeShare(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.shareStore(w)
@@ -197,24 +197,24 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		IncludeVerifiedCredentials *bool `json:"includeVerifiedCredentials"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*1024)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return
 	}
 	// A public link keeps serving the member's résumé after an impersonation
 	// ends, so an operator acting as them may switch it off but not on.
 	if (body.Enabled || (body.IncludeVerifiedCredentials != nil && *body.IncludeVerifiedCredentials)) && h.impersonating(r) {
-		httputil.WriteErr(w, http.StatusForbidden, "share links are turned on from the member's own session, not while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "share links are turned on from the member's own session, not while impersonating")
 		return
 	}
 	name := ""
 	if body.Enabled {
 		resume, err := h.repo.GetResumeForOwner(r.Context(), r.PathValue("id"), p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if resume == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		if name = sharedName(resume.Mapping); name == "" {
@@ -227,23 +227,23 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 	}
 	slug, err := newShareSlug(name)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not make a link")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not make a link")
 		return
 	}
 	share, found, err := store.SetResumeShare(r.Context(), r.PathValue("id"), p.ID, body.Enabled, slug, body.Rotate)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if ps, ok := h.repo.(verifiedPortfolioStore); ok {
 		if body.IncludeVerifiedCredentials != nil {
 			saved, perr := ps.SetResumeShareCredentialsPref(r.Context(), r.PathValue("id"), p.ID, *body.IncludeVerifiedCredentials)
 			if perr != nil {
-				httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "could not save credential sharing preference")
+				httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "could not save credential sharing preference")
 				return
 			}
 			share.IncludeVerifiedCredentials = saved
@@ -286,7 +286,7 @@ func firstShareView(cache *ttlcache.TTLCache[string, struct{}], slug, addr strin
 func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 	slug := strings.ToLower(strings.TrimSpace(r.PathValue("slug")))
 	if !validShareSlug(slug) {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	store, ok := h.shareStore(w)
@@ -295,18 +295,18 @@ func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 	}
 	shared, err := store.GetSharedResume(r.Context(), slug)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if shared == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if entitled, err := h.shareOwnerEntitled(r.Context(), shared.OwnerID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	} else if !entitled {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if ps, ok := h.repo.(verifiedPortfolioStore); ok {
@@ -314,7 +314,7 @@ func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 		// owner chose to show.
 		portfolio, err := ps.GetVerifiedResumePortfolioBySlug(r.Context(), slug)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		shared.VerifiedPortfolio = portfolio
@@ -322,7 +322,7 @@ func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Query().Get("preview") != "1" && firstShareView(h.shareViewCache(), slug, clientip.LimitKey(r), time.Now()) {
 		// A lost view count must not cost the visitor the résumé.
 		if err := store.CountResumeShareView(r.Context(), slug); err != nil {
-			slog.Warn("resume: share view count failed", "error", err)
+			slog.WarnContext(r.Context(), "resume: share view count failed", "error", err)
 		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -412,50 +412,50 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
 		Language string `json:"language"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4*1024)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return
 	}
 	language, ok := translateLanguages[strings.ToLower(strings.TrimSpace(body.Language))]
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "pick a supported language")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "pick a supported language")
 		return
 	}
 	resume, err := h.repo.GetResume(ctx, r.PathValue("id"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	mapping := bytes.TrimSpace(resume.Mapping)
 	if len(mapping) == 0 || string(mapping) == "null" || string(mapping) == "{}" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 		return
 	}
 	if len(mapping) > maxTranslateMappingBytes {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "this résumé is too long to translate in one go; shorten it first")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "this résumé is too long to translate in one go; shorten it first")
 		return
 	}
 	ai, err := h.resolveAIClient(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 	start := time.Now()
@@ -463,12 +463,12 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 	h.recordResumeAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "translation failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	var check Mapping
 	if json.Unmarshal(translated, &check) != nil || (check.Summary == "" && len(check.Experience) == 0 && len(check.Skills) == 0) {
-		httputil.WriteErr(w, http.StatusBadGateway, "the translation came back empty; try again")
+		httputil.WriteErrForRequest(w, r, http.StatusBadGateway, "", "the translation came back empty; try again")
 		return
 	}
 	// Only the content went out: the template, design, section titles and
@@ -493,7 +493,7 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"variant": variant, "language": language})

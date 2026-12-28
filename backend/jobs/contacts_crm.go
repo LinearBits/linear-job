@@ -294,12 +294,12 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 	ctx := r.Context()
 	cStore, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	limit, offset, err := parseContactPage(r)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	filter := strings.TrimSpace(r.URL.Query().Get("filter"))
@@ -307,24 +307,24 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 		filter = ""
 	}
 	if filter != "" && filter != "warm" && filter != "needs_outreach" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid filter")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid filter")
 		return
 	}
 	search := clampLen(r.URL.Query().Get("q"), maxDirectoryQueryLen)
 	contacts, truncated, err := networkContacts(ctx, cStore, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contacts query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contacts query failed")
 		return
 	}
 	touches := map[string]contactTouchAgg{}
 	openApps := []NetworkApplicationMatch{}
-	if crmStore := h.storesView().networkCrmStore; crmStore != nil {		// Without these every contact would read as never written to.
+	if crmStore := h.storesView().networkCrmStore; crmStore != nil { // Without these every contact would read as never written to.
 		if touches, err = crmStore.ListContactTouchSummary(ctx, profileID); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact history query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact history query failed")
 			return
 		}
 		if openApps, err = crmStore.ListOpenApplicationsForNetwork(ctx, profileID); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "applications query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "applications query failed")
 			return
 		}
 	}
@@ -387,21 +387,21 @@ func (h *Handler) executeQuickContactOutreach(w http.ResponseWriter, r *http.Req
 	ctx := r.Context()
 	cStore, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	contactID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(contactID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid contact id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid contact id")
 		return
 	}
 	contact, err := cStore.GetContact(ctx, contactID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact query failed")
 		return
 	}
 	if contact == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 		return
 	}
 	var body struct {
@@ -419,22 +419,22 @@ func (h *Handler) executeQuickContactOutreach(w http.ResponseWriter, r *http.Req
 	}
 	summary := strings.TrimSpace(body.Summary)
 	if summary == "" || utf8.RuneCountInString(summary) > 1000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "summary must be 1-1000 characters")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "summary must be 1-1000 characters")
 		return
 	}
 	appID := strings.TrimSpace(body.ApplicationID)
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 		app, err := h.repo.GetApplication(ctx, appID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
@@ -453,17 +453,18 @@ func (h *Handler) executeQuickContactOutreach(w http.ResponseWriter, r *http.Req
 		FollowUpAt:    followUpAt,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to record outreach")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to record outreach")
 		return
 	}
-	if leadStore := h.storesView().contactLeadFieldsStore; leadStore != nil {		if err := leadStore.markContactReachedOut(ctx, contactID, profileID, followUpAt != nil, followUpAt); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to record outreach")
+	if leadStore := h.storesView().contactLeadFieldsStore; leadStore != nil {
+		if err := leadStore.markContactReachedOut(ctx, contactID, profileID, followUpAt != nil, followUpAt); err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to record outreach")
 			return
 		}
 	}
 	if appID != "" {
 		if _, err := cStore.AttachContact(ctx, profileID, appID, contactID); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to record outreach")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to record outreach")
 			return
 		}
 		h.recordApplicationStageEvent(ctx, appID, profileID, "outreach", "", "", "Outreach to "+contact.FullName+" ("+ch+"): "+clampLen(summary, 180))

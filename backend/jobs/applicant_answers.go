@@ -24,12 +24,12 @@ func (h *Handler) handleListAnswers(w http.ResponseWriter, r *http.Request) {
 	if query.Has("limit") || query.Has("offset") || query.Has("q") || query.Has("category") || query.Has("favorites") {
 		limit, offset, search, parseErr := parseLibraryPage(r, 10)
 		if parseErr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, parseErr.Error())
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", parseErr.Error())
 			return
 		}
 		category := strings.TrimSpace(query.Get("category"))
 		if category != "" && !answerCategories[category] {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid category")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid category")
 			return
 		}
 		var favoriteIDs []string
@@ -39,13 +39,13 @@ func (h *Handler) handleListAnswers(w http.ResponseWriter, r *http.Request) {
 				favoriteIDs = strings.Split(raw, ",")
 			}
 			if len(favoriteIDs) > 200 {
-				httputil.WriteErr(w, http.StatusBadRequest, "too many favorite answers")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "too many favorite answers")
 				return
 			}
 		}
 		page, err := h.repo.PageAnswers(r.Context(), p.ID, category, search, limit, offset, favoriteIDs)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, page)
@@ -53,7 +53,7 @@ func (h *Handler) handleListAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	answers, err := h.repo.ListAnswers(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": answers})
@@ -117,12 +117,12 @@ func (h *Handler) handleCreateAnswer(w http.ResponseWriter, r *http.Request) {
 	body.Question = strings.TrimSpace(body.Question)
 	body.Answer = strings.TrimSpace(body.Answer)
 	if msg := answerTextProblem(body.Question, body.Answer); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	answer, err := h.repo.CreateAnswer(ctx, p.ID, normalizeAnswerCategory(body.Category), body.Question, body.Answer, body.IsDefault)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"answer": answer})
@@ -136,7 +136,7 @@ func (h *Handler) handleUpdateAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid answer id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid answer id")
 		return
 	}
 	var body struct {
@@ -153,7 +153,7 @@ func (h *Handler) handleUpdateAnswer(w http.ResponseWriter, r *http.Request) {
 	if body.Category != nil {
 		c := strings.ToLower(strings.TrimSpace(*body.Category))
 		if !answerCategories[c] {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid category")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid category")
 			return
 		}
 		body.Category = &c
@@ -161,7 +161,7 @@ func (h *Handler) handleUpdateAnswer(w http.ResponseWriter, r *http.Request) {
 	if body.Question != nil {
 		q := strings.TrimSpace(*body.Question)
 		if msg := answerQuestionProblem(q); msg != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, msg)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return
 		}
 		body.Question = &q
@@ -169,18 +169,18 @@ func (h *Handler) handleUpdateAnswer(w http.ResponseWriter, r *http.Request) {
 	if body.Answer != nil {
 		a := strings.TrimSpace(*body.Answer)
 		if msg := answerBodyProblem(a); msg != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, msg)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return
 		}
 		body.Answer = &a
 	}
 	answer, err := h.repo.UpdateAnswer(ctx, id, p.ID, body.Category, body.Question, body.Answer, body.IsDefault)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if answer == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answer": answer})
@@ -193,16 +193,16 @@ func (h *Handler) handleDeleteAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid answer id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid answer id")
 		return
 	}
 	deleted, err := h.repo.DeleteAnswer(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -225,18 +225,18 @@ func (h *Handler) handleSuggestAnswer(w http.ResponseWriter, r *http.Request) {
 	}
 	body.Question = clampLen(strings.TrimSpace(body.Question), maxLongFieldLen)
 	if body.Question == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "question required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "question required")
 		return
 	}
 	if body.JobID != "" {
 		if _, err := database.ParseUUID(body.JobID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid jobId")
 			return
 		}
 	}
 	if body.ResumeID != "" {
 		if _, err := database.ParseUUID(body.ResumeID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 			return
 		}
 	}
@@ -262,7 +262,7 @@ func (h *Handler) handleSuggestAnswer(w http.ResponseWriter, r *http.Request) {
 	if body.JobID != "" {
 		jobs, err := h.listJobsForMatch(ctx, []string{body.JobID}, p.ID)
 		if err != nil {
-			slog.Warn("jobs: suggest-answer job lookup failed", "jobId", body.JobID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: suggest-answer job lookup failed", "jobId", body.JobID, "error", err)
 		} else if len(jobs) > 0 {
 			jobCtx = jobs[0]
 		}
@@ -277,7 +277,7 @@ func (h *Handler) handleSuggestAnswer(w http.ResponseWriter, r *http.Request) {
 		}
 		if resumeID != "" {
 			if mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, p.ID); err != nil {
-				slog.Warn("jobs: suggest-answer resume lookup failed", "resumeId", resumeID, "error", err)
+				slog.WarnContext(r.Context(), "jobs: suggest-answer resume lookup failed", "resumeId", resumeID, "error", err)
 			} else if found {
 				resumeSummary = string(mapping)
 			}
@@ -287,11 +287,11 @@ func (h *Handler) handleSuggestAnswer(w http.ResponseWriter, r *http.Request) {
 	// Resolve the selected account once; an unentitled platform client falls back to a template.
 	ai, err := h.resolveAllowedAI(ctx, p)
 	if err != nil {
-		slog.Warn("jobs: suggest-answer AI client resolution failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: suggest-answer AI client resolution failed", "profile", p.ID, "error", err)
 	}
 	if ai != nil {
 		if draft, err := jobai.AnswerScreeningQuestion(ctx, ai, body.Question, jobCtx.Title, jobCtx.CompanyName, jobCtx.Description, resumeSummary); err != nil {
-			slog.Warn("jobs: suggest-answer AI call failed", "profile", p.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: suggest-answer AI call failed", "profile", p.ID, "error", err)
 		} else if strings.TrimSpace(draft) != "" && !hasUnresolvedTemplateFields(draft) {
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"answer": draft, "source": "ai"})
 			return

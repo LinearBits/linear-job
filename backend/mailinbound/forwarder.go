@@ -40,7 +40,7 @@ func (h *Handler) RunForwardWorker(ctx context.Context, enabled access.Switch) {
 		return
 	}
 	telemetry.Event(ctx, "worker.mail_forward.lifecycle", "state", "started")
-	slog.Info("mailinbound: personal forward worker started")
+	slog.InfoContext(ctx, "mailinbound: personal forward worker started")
 	if enabled.On(ctx) {
 		h.runForwardPass(ctx)
 	}
@@ -50,7 +50,7 @@ func (h *Handler) RunForwardWorker(ctx context.Context, enabled access.Switch) {
 		select {
 		case <-ctx.Done():
 			telemetry.Event(ctx, "worker.mail_forward.lifecycle", "state", "stopped")
-			slog.Info("mailinbound: personal forward worker stopped")
+			slog.InfoContext(ctx, "mailinbound: personal forward worker stopped")
 			return
 		case <-ticker.C:
 			if enabled.On(ctx) {
@@ -89,7 +89,7 @@ func runEmailForwardPass(ctx context.Context, store emailForwardStore, sender em
 		if err != nil {
 			failures++
 			telemetry.Failure(ctx, "mail.forward.delivery", err, "stage", "claim")
-			slog.Warn("mailinbound: forward claim failed", "error", err)
+			slog.WarnContext(ctx, "mailinbound: forward claim failed", "error", err)
 			return
 		}
 		if item == nil {
@@ -106,7 +106,7 @@ func runEmailForwardPass(ctx context.Context, store emailForwardStore, sender em
 					"stage", "delivery_mark",
 					"messageId", item.MessageID,
 				)
-				slog.Warn("mailinbound: forward delivery mark failed", "messageId", item.MessageID, "error", markErr)
+				slog.WarnContext(ctx, "mailinbound: forward delivery mark failed", "messageId", item.MessageID, "error", markErr)
 			} else {
 				delivered++
 				telemetry.Event(
@@ -127,7 +127,7 @@ func runEmailForwardPass(ctx context.Context, store emailForwardStore, sender em
 			next = time.Date(9999, 1, 1, 0, 0, 0, 0, time.UTC)
 		}
 		if ok, retryErr := store.RescheduleEmailForward(ctx, *item, next, err.Error()); retryErr != nil || !ok {
-			slog.Warn("mailinbound: forward retry schedule failed", "messageId", item.MessageID, "error", retryErr)
+			slog.WarnContext(ctx, "mailinbound: forward retry schedule failed", "messageId", item.MessageID, "error", retryErr)
 			continue
 		}
 		outcome := "retry_scheduled"
@@ -141,7 +141,7 @@ func runEmailForwardPass(ctx context.Context, store emailForwardStore, sender em
 			"messageId", item.MessageID,
 			"attempt", item.Attempts,
 		)
-		slog.Warn("mailinbound: personal forward failed", "messageId", item.MessageID, "attempt", item.Attempts, "outcome", outcome, "error", err)
+		slog.WarnContext(ctx, "mailinbound: personal forward failed", "messageId", item.MessageID, "attempt", item.Attempts, "outcome", outcome, "error", err)
 	}
 }
 

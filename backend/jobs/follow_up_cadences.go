@@ -401,7 +401,8 @@ func (h *Handler) buildFollowUpQueueFrom(ctx context.Context, profileID, senderN
 	}
 	now := time.Now().UTC()
 	var contactRows []followUpContactRow
-	if cs := h.storesView().followUpContactStore; cs != nil {		contactRows, err = cs.ListDueFollowUpContactRows(ctx, profileID, now.Add(24*time.Hour))
+	if cs := h.storesView().followUpContactStore; cs != nil {
+		contactRows, err = cs.ListDueFollowUpContactRows(ctx, profileID, now.Add(24*time.Hour))
 		if err != nil {
 			return nil, fmt.Errorf("load contact follow-ups: %w", err)
 		}
@@ -415,12 +416,13 @@ func (h *Handler) handleListFollowUpQueue(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	if h.storesView().followUpQueueStore == nil {		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+	if h.storesView().followUpQueueStore == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	items, err := h.buildFollowUpQueueForProfile(ctx, p.ID, p.DisplayName)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-up queue query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "follow-up queue query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"items": items})

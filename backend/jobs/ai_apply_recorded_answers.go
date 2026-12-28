@@ -58,10 +58,10 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 	saved := true
 	if err := ls.RecordRunAnswers(ctx, profileID, run.ID, rows); err != nil {
 		saved = false
-		slog.Warn("jobs: AI Apply answer record failed", "profile", profileID, "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply answer record failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 	if err := ls.RecordAnswerRequests(ctx, profileID, run.ID, run.JobTitle, run.JobCompany, unanswered); err != nil {
-		slog.Warn("jobs: AI Apply unanswered-question record failed", "profile", profileID, "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply unanswered-question record failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 	return saved
 }

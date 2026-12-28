@@ -70,22 +70,22 @@ func (h *Handler) handleGetMailThread(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	thread, err := h.repo.GetEmailThread(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	// The thread carries its folder flags and label; one in Trash opens too.
 	if thread == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	messages, err := h.repo.ListEmailMessages(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"thread": thread, "messages": messages})

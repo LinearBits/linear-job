@@ -88,7 +88,7 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 	}
 	uid, err := database.ParseUUID(profileID)
 	if err != nil {
-		return []CareerSearchHit{}, nil
+		return []CareerSearchHit{}, nil //nolint:nilerr // malformed UUID returns empty search results
 	}
 	q := strings.TrimSpace(query)
 	if len(q) < 2 {

@@ -33,17 +33,17 @@ func (h *Handler) handleAutoApplyAdminStats(w http.ResponseWriter, r *http.Reque
 	store := h.storesView().autoApplyAdminStatsStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	if isDBChecked(h.repo) && !storeHasDB(h.repo) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 
 	stats, err := store.GetAutoApplyAdminStats(r.Context())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, stats)

@@ -41,16 +41,16 @@ const (
 func (h *Handler) runnerFinishRun(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string) (*AIApplyRun, bool) {
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid run id")
 		return nil, false
 	}
 	run, err := store.GetAIApplyRun(r.Context(), profileID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "run query failed")
 		return nil, false
 	}
 	if run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return nil, false
 	}
 	return run, true
@@ -98,7 +98,7 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 	}
 	requeued, err := store.RequeueInterruptedAIApplyRun(ctx, profileID, run.ID, runnerID)
 	if err != nil {
-		slog.Warn("jobs: AI Apply interrupted requeue failed", "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply interrupted requeue failed", "run", run.ID, "error", err)
 		return nil
 	}
 	return requeued

@@ -16,11 +16,11 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -31,27 +31,27 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 		Model      string `json:"model"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16*1024)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return
 	}
 
 	resume, err := h.repo.GetResumeForOwner(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	trimmedMapping := bytes.TrimSpace(resume.Mapping)
 	if len(trimmedMapping) == 0 || string(trimmedMapping) == "null" || string(trimmedMapping) == "{}" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 		return
 	}
 	// The whole résumé goes into one prompt.
 	if len(trimmedMapping) > maxTranslateMappingBytes {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "this résumé is too long to analyze in one go; shorten it first")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "this résumé is too long to analyze in one go; shorten it first")
 		return
 	}
 
@@ -61,7 +61,7 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 
@@ -70,7 +70,7 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 	h.recordResumeAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, errMsg := resumeopenai.ErrorResponse(err, "semantic inference failed")
-		httputil.LogAndWriteErr(w, err, status, errMsg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, errMsg)
 		return
 	}
 

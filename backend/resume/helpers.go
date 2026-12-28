@@ -10,12 +10,12 @@ import (
 
 // writeJSONBodyErr answers a body that would not decode: 413 when it ran past
 // its http.MaxBytesReader, 400 with msg otherwise.
-func writeJSONBodyErr(w http.ResponseWriter, err error, msg string) {
+func writeJSONBodyErr(w http.ResponseWriter, r *http.Request, err error, msg string) {
 	if errors.As(err, new(*http.MaxBytesError)) {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "request_too_large", "request too large")
 		return
 	}
-	httputil.WriteErr(w, http.StatusBadRequest, msg)
+	httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_json", msg)
 }
 
 func optionalBool(v *bool) pgtype.Bool {

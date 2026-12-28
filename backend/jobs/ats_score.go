@@ -37,23 +37,23 @@ func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
 		Semantic bool `json:"semantic"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxATSScoreBody)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err)
+		writeJSONBodyErr(w, r, err)
 		return
 	}
 	if len(body.Mapping) == 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "mapping required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "mapping required")
 		return
 	}
 	// The scorer reads only object fields; reject a non-object mapping up front so
 	// a stray array/scalar can't silently score as an empty résumé.
 	var obj map[string]any
 	if err := json.Unmarshal(body.Mapping, &obj); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping")
 		return
 	}
 	jd := strings.TrimSpace(body.JobDescription)
 	if jd == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "jobDescription required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "jobDescription required")
 		return
 	}
 	jd = clampChars(jd, maxJDChars)

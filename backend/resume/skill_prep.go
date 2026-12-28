@@ -131,15 +131,15 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	resumeID := strings.TrimSpace(r.PathValue("id"))
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -153,26 +153,26 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 
 	res, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if res == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	owns := res.OwnerProfileID == p.ID
 	if !owns && !res.IsPublic {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if body.UseAI && !owns {
-		httputil.WriteErr(w, http.StatusForbidden, "ai skill prep requires resume ownership")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "ai skill prep requires resume ownership")
 		return
 	}
 
@@ -184,7 +184,7 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	}
 	if owns && len(body.Mapping) > 0 {
 		if !validResumeMapping(body.Mapping) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping")
 			return
 		}
 		mapping = body.Mapping
@@ -199,10 +199,10 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	})
 	if err != nil {
 		if errors.Is(err, techskills.ErrTooManyPrepSkills) {
-			httputil.WriteErr(w, http.StatusBadRequest, "at most 60 skills are allowed")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "at most 60 skills are allowed")
 			return
 		}
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "skill prep failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "skill prep failed")
 		return
 	}
 

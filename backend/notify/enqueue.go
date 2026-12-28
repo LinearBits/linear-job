@@ -91,7 +91,7 @@ func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookupPor
 	}
 	parsed, err := mail.ParseAddress(toAddress)
 	if err != nil || !strings.EqualFold(parsed.Address, toAddress) {
-		return false, nil
+		return false, nil //nolint:nilerr // unsendable address skips enqueue without failing caller
 	}
 
 	preference, err := resolveDeliveryPreference(ctx, db, params)

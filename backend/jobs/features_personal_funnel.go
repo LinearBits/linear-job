@@ -43,13 +43,13 @@ func (h *Handler) handleAnalyticsFunnel(w http.ResponseWriter, r *http.Request) 
 	store := h.storesView().searchFunnelStore
 	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	days := parseBoundedInt(r.URL.Query().Get("days"), 60, 7, 365)
 	funnel, err := store.QuerySearchFunnel(r.Context(), p.ID, days)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"funnel": finalizeFunnelRates(funnel)})

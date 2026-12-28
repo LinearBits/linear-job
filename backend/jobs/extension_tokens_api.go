@@ -83,7 +83,7 @@ func (h *Handler) handleRevokeCurrentExtensionToken(w http.ResponseWriter, r *ht
 		return
 	}
 	if _, err := store.RevokeExtensionDevice(r.Context(), conn.ProfileID, conn.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "disconnect failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "disconnect failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -107,7 +107,7 @@ func (h *Handler) handleRotateExtensionToken(w http.ResponseWriter, r *http.Requ
 	}
 	token, prefix, err := newExtensionToken()
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token rotation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token rotation failed")
 		return
 	}
 	device, err := store.RotateExtensionToken(r.Context(), conn.ProfileID, conn.ID, extensionTokenHash(token), prefix,
@@ -120,7 +120,7 @@ func (h *Handler) handleRotateExtensionToken(w http.ResponseWriter, r *http.Requ
 		writeConnectionError(w, "connection_revoked", "extension connection revoked")
 		return
 	case err != nil:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token rotation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token rotation failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -145,20 +145,20 @@ func (h *Handler) handleRevokeOtherExtensionTokens(w http.ResponseWriter, r *htt
 		KeepID string `json:"keepId"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	if _, err := database.ParseUUID(strings.TrimSpace(body.KeepID)); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid keepId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid keepId")
 		return
 	}
 	revoked, found, err := store.RevokeOtherExtensionDevices(r.Context(), p.ID, strings.TrimSpace(body.KeepID))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "revoke failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "revoke failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "connection not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "connection not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]int{"revoked": revoked})
@@ -183,24 +183,24 @@ func (h *Handler) handleCreateExtensionPairingCode(w http.ResponseWriter, r *htt
 		AIApply bool   `json:"aiApply"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	if !allowOAuthEndpoint("extension-pairing-mint", p.ID, pairingMintLimit, pairingLimitWindow, time.Now()) {
 		w.Header().Set("Retry-After", "60")
-		httputil.WriteErr(w, http.StatusTooManyRequests, "too many pairing codes; try again in a minute")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many pairing codes; try again in a minute")
 		return
 	}
 	code, err := newPairingCode()
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "pairing code creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "pairing code creation failed")
 		return
 	}
 	expiresAt := time.Now().UTC().Add(pairingCodeTTL)
 	scopes := h.extensionTokenScopes(r.Context(), p, body.AIApply)
 	name := clampLen(pgtext.Text(strings.TrimSpace(body.Name)), 80)
 	if err := store.CreateExtensionPairingCode(r.Context(), p.ID, pairingCodeHash(code), name, scopes, expiresAt); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "pairing code creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "pairing code creation failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -215,7 +215,7 @@ func (h *Handler) handleRedeemExtensionPairingCode(w http.ResponseWriter, r *htt
 	limiter := h.pairingRedeemLimiter()
 	if !limiter.allow(pairingLimitKey(r), time.Now()) {
 		w.Header().Set("Retry-After", "60")
-		httputil.WriteErr(w, http.StatusTooManyRequests, "too many pairing attempts; try again in a minute")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many pairing attempts; try again in a minute")
 		return
 	}
 	store, ok := h.connectionStore(w)
@@ -227,7 +227,7 @@ func (h *Handler) handleRedeemExtensionPairingCode(w http.ResponseWriter, r *htt
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	code, valid := normalizePairingCode(body.Code)
@@ -238,14 +238,14 @@ func (h *Handler) handleRedeemExtensionPairingCode(w http.ResponseWriter, r *htt
 	}
 	token, prefix, err := newExtensionToken()
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token creation failed")
 		return
 	}
 	name := clampLen(pgtext.Text(strings.TrimSpace(body.Name)), 80)
 	device, profileID, redeemed, err := store.RedeemExtensionPairingCode(r.Context(), pairingCodeHash(code), name,
 		extensionTokenHash(token), prefix, extensionClientOf(r), time.Now().UTC().Add(extensionTokenLifetime))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token creation failed")
 		return
 	}
 	if !redeemed {
@@ -320,7 +320,7 @@ func (h *Handler) notifyExtensionConnected(profileID string, device ExtensionDev
 			return
 		}
 		if err := mailer.SendNotification(ctx, strings.TrimSpace(p.Email), extensionConnectedMail(mailer.AppBaseURL(), device)); err != nil {
-			slog.Warn("jobs: new extension device email failed", "device", device.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: new extension device email failed", "device", device.ID, "error", err)
 		}
 	})
 }

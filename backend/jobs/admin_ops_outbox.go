@@ -31,24 +31,24 @@ func (h *Handler) handleAdminOutboxList(w http.ResponseWriter, r *http.Request) 
 	}
 	limit, offset, ok := adminPage(r)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid limit/offset")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid limit/offset")
 		return
 	}
 	kind := strings.TrimSpace(r.URL.Query().Get("kind"))
 	switch kind {
 	case outboxNotification, outboxForward, outboxEmailApply:
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be notification, forward or email_apply")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "kind must be notification, forward or email_apply")
 		return
 	}
 	state := strings.TrimSpace(r.URL.Query().Get("state"))
 	if !validAdminOutboxState(state) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid outbox state filter")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid outbox state filter")
 		return
 	}
 	items, total, err := store.ListOutboxDeadLettersByState(r.Context(), kind, state, limit, offset)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"kind": kind, "items": items, "total": total, "limit": limit, "offset": offset})
@@ -79,21 +79,21 @@ func (h *Handler) handleAdminOutboxRetry(w http.ResponseWriter, r *http.Request)
 	}
 	kind := r.PathValue("kind")
 	if kind == outboxEmailApply {
-		httputil.WriteErr(w, http.StatusConflict,
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "",
 			"an email apply in review may already have been sent: resolve it with POST /api/jobs/email-apply-operations/{id}/resolve")
 		return
 	}
 	if kind != outboxNotification && kind != outboxForward {
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be notification or forward")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "kind must be notification or forward")
 		return
 	}
 	err := store.RetryOutboxItem(r.Context(), kind, r.PathValue("id"))
 	if status, msg, handled := outboxRetryErrorStatus(err); handled {
-		httputil.WriteErr(w, status, msg)
+		httputil.WriteErrForRequest(w, r, status, "", msg)
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "retry failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "retry failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})

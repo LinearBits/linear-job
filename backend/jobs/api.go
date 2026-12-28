@@ -118,10 +118,6 @@ type AIKeyStore interface {
 	GetOpenAIKeyForProfile(ctx context.Context, profileID string) (string, bool, error)
 }
 
-type platformAISettingsLookupStore interface {
-	GetPlatformAISettings(ctx context.Context) (jobcontract.PlatformAISettings, error)
-}
-
 type aiUsageRecorder interface {
 	RecordAIUsageEvent(ctx context.Context, event jobcontract.AIUsageEvent) error
 }

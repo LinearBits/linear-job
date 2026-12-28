@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-job/access"
+	"github.com/LinearBits/linear-job/internal/config"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -154,7 +154,7 @@ func (h *Handler) handleGetTelegram(w http.ResponseWriter, r *http.Request) {
 	}
 	link, err := store.GetTelegramLink(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if link == nil {
@@ -185,7 +185,7 @@ func (h *Handler) handleTelegramLinkCode(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if state, ok := h.auth.(impersonationState); ok && state.IsImpersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "link Telegram from your own account, not while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "link Telegram from your own account, not while impersonating")
 		return
 	}
 	bot, store, ok := h.telegramParts(w)
@@ -193,17 +193,17 @@ func (h *Handler) handleTelegramLinkCode(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if bot == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "Telegram is not set up on this server")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Telegram is not set up on this server")
 		return
 	}
 	code, err := newTelegramCode()
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not make a code")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not make a code")
 		return
 	}
 	expires := time.Now().Add(telegramCodeTTL)
 	if err := store.SetTelegramLinkCode(r.Context(), p.ID, hashSecret(code), expires); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	out := map[string]any{"code": code, "expiresAt": expires.UTC(), "expiresInSeconds": int(telegramCodeTTL.Seconds())}
@@ -230,16 +230,16 @@ func (h *Handler) handlePatchTelegram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.SummaryHour != nil && (*body.SummaryHour < 0 || *body.SummaryHour > 23) {
-		httputil.WriteErr(w, http.StatusBadRequest, "pick an hour from 0 to 23")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "pick an hour from 0 to 23")
 		return
 	}
 	if err := store.UpdateTelegramSettings(r.Context(), p.ID, body.DailySummary, body.SummaryHour); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	link, err := store.GetTelegramLink(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"link": link})
@@ -255,7 +255,7 @@ func (h *Handler) handleDeleteTelegram(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := store.DeleteTelegramLink(r.Context(), p.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -288,7 +288,7 @@ func (h *Handler) handleTelegramWebhook(w http.ResponseWriter, r *http.Request) 
 	ok := store != nil
 	if bot == nil || !ok || bot.secret == "" ||
 		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Telegram-Bot-Api-Secret-Token")), []byte(bot.secret)) != 1 {
-		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "unauthorized")
 		return
 	}
 	var update tgUpdate
@@ -310,7 +310,7 @@ func (h *Handler) handleTelegramWebhook(w http.ResponseWriter, r *http.Request) 
 func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store telegramStore, chatID int64, chatType, text string) {
 	reply := func(msg string) {
 		if err := bot.send(ctx, chatID, msg, nil); err != nil {
-			slog.Warn("jobs: telegram reply failed", "error", err)
+			slog.WarnContext(ctx, "jobs: telegram reply failed", "error", err)
 		}
 	}
 	if chatType != "" && chatType != "private" {
@@ -328,7 +328,7 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 		}
 		profileID, linked, err := store.LinkTelegramChat(ctx, hashSecret(code), chatID)
 		if err != nil {
-			slog.Warn("jobs: telegram link failed", "error", err)
+			slog.WarnContext(ctx, "jobs: telegram link failed", "error", err)
 			reply(telegramRetryLater)
 			return
 		}
@@ -349,7 +349,7 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 	case "/summary":
 		profileID, found, err := store.ProfileForTelegramChat(ctx, chatID)
 		if err != nil {
-			slog.Warn("jobs: telegram chat lookup failed", "error", err)
+			slog.WarnContext(ctx, "jobs: telegram chat lookup failed", "error", err)
 			reply(telegramRetryLater)
 			return
 		}
@@ -362,12 +362,12 @@ func (h *Handler) telegramMessage(ctx context.Context, bot *telegramBot, store t
 			return
 		}
 		if err := h.sendTelegramSummary(ctx, bot, profileID, chatID); err != nil {
-			slog.Warn("jobs: telegram summary failed", "error", err)
+			slog.WarnContext(ctx, "jobs: telegram summary failed", "error", err)
 			reply(telegramRetryLater)
 		}
 	case "/stop":
 		if err := store.UnlinkTelegramChat(ctx, chatID); err != nil {
-			slog.Warn("jobs: telegram unlink failed", "error", err)
+			slog.WarnContext(ctx, "jobs: telegram unlink failed", "error", err)
 			reply("This chat could not be unlinked. Send /stop again in a moment, or disconnect it in LinearBits Jobs › Settings › Telegram.")
 			return
 		}
@@ -389,7 +389,7 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 	}
 	profileID, found, err := store.ProfileForTelegramChat(ctx, chatID)
 	if err != nil {
-		slog.Warn("jobs: telegram chat lookup failed", "error", err)
+		slog.WarnContext(ctx, "jobs: telegram chat lookup failed", "error", err)
 		return telegramRetryLater
 	}
 	if !found {
@@ -401,7 +401,7 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 	}
 	app, err := h.repo.GetApplication(ctx, appID, profileID)
 	if err != nil {
-		slog.Warn("jobs: telegram match lookup failed", "error", err)
+		slog.WarnContext(ctx, "jobs: telegram match lookup failed", "error", err)
 		return telegramRetryLater
 	}
 	if app == nil {
@@ -416,7 +416,7 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 		if errors.As(err, &userErr) {
 			return clampLen(userErr.msg, 190)
 		}
-		slog.Warn("jobs: telegram decision failed", "error", err)
+		slog.WarnContext(ctx, "jobs: telegram decision failed", "error", err)
 		return "Something went wrong. Try again in the app."
 	}
 	if decision == "approve" {
@@ -518,7 +518,7 @@ func StartTelegramWorker(ctx context.Context, h *Handler, enabled access.Switch)
 func RunTelegramSummaries(ctx context.Context, h *Handler, bot *telegramBot, store telegramStore, now time.Time) {
 	due, err := store.ClaimTelegramSummaries(ctx, now.Hour(), now)
 	if err != nil {
-		slog.Warn("jobs: telegram summaries claim failed", "error", err)
+		slog.WarnContext(ctx, "jobs: telegram summaries claim failed", "error", err)
 		return
 	}
 	h.processClaimedTelegramSummaries(ctx, bot, store, due, now)

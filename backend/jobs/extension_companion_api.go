@@ -92,7 +92,7 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 	}
 	if variantID != "" {
 		if _, err := database.ParseUUID(variantID); err != nil {
-			return "", nil, false, nil
+			return "", nil, false, nil //nolint:nilerr // malformed UUID treated as missing variant
 		}
 		if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, variantID, profileID); perr != nil {
 			return "", nil, false, perr
@@ -121,7 +121,7 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 		}
 		resumeID = latestID
 	} else if _, err := database.ParseUUID(resumeID); err != nil {
-		return "", nil, false, nil
+		return "", nil, false, nil //nolint:nilerr // malformed UUID treated as missing resume
 	}
 	mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, profileID)
 	return resumeID, mapping, found, err
@@ -146,23 +146,23 @@ func (h *Handler) handleExtensionListApplications(w http.ResponseWriter, r *http
 		statusFilter = ""
 	}
 	if statusFilter != "" && !applicationStatuses[statusFilter] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 	searchQuery := strings.ToLower(clampLen(strings.TrimSpace(query.Get("q")), maxDirectoryQueryLen))
 	page, err := h.repo.ListApplications(r.Context(), profileID, limit, 0, statusFilter, searchQuery)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	counts, err := h.repo.ApplicationStats(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	interviews, err := h.repo.ListInterviewEvents(r.Context(), profileID, false)
 	if err != nil {
-		slog.Warn("jobs: extension interview events lookup failed", "profile", profileID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: extension interview events lookup failed", "profile", profileID, "error", err)
 		interviews = []InterviewEvent{}
 	}
 	if interviews == nil {
@@ -191,7 +191,7 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 	profileID, writer := conn.ProfileID, extensionWriter(conn)
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	var body extensionPatchApplicationBody
@@ -204,13 +204,13 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 	}
 	upd := ApplicationUpdate{ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	if body.Status != nil {
 		st := strings.ToLower(strings.TrimSpace(*body.Status))
 		if !applicationStatuses[st] {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 			return
 		}
 		upd.Status = &st
@@ -224,26 +224,26 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		if string(body.ResumeID) != "null" {
 			var rid string
 			if err := json.Unmarshal(body.ResumeID, &rid); err != nil {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 				return
 			}
 			rid = strings.TrimSpace(rid)
 			if rid != "" {
 				if _, err := database.ParseUUID(rid); err != nil {
-					httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+					httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 					return
 				}
 				if h.resumes == nil {
-					httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+					httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 					return
 				}
 				_, found, err := h.resumes.ResumeMappingForOwner(r.Context(), rid, profileID)
 				if err != nil {
-					httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume lookup failed")
+					httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "resume lookup failed")
 					return
 				}
 				if !found {
-					httputil.WriteErr(w, http.StatusNotFound, "resume not found")
+					httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume not found")
 					return
 				}
 				upd.ResumeID = &rid
@@ -255,52 +255,52 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		if string(body.ResumeVariantID) != "null" {
 			var vid string
 			if err := json.Unmarshal(body.ResumeVariantID, &vid); err != nil {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeVariantId")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeVariantId")
 				return
 			}
 			vid = strings.TrimSpace(vid)
 			if vid != "" {
 				if _, err := database.ParseUUID(vid); err != nil {
-					httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeVariantId")
+					httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeVariantId")
 					return
 				}
 				if h.resumes == nil {
-					httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+					httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 					return
 				}
 				targetResumeID := ""
 				if upd.SetResume {
 					if upd.ResumeID == nil {
-						httputil.WriteErr(w, http.StatusBadRequest, "resumeVariantId requires a matching resumeId")
+						httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resumeVariantId requires a matching resumeId")
 						return
 					}
 					targetResumeID = *upd.ResumeID
 				} else if existing, gerr := h.repo.GetApplication(r.Context(), id, profileID); gerr != nil {
-					httputil.LogAndWriteErr(w, gerr, http.StatusInternalServerError, "application lookup failed")
+					httputil.LogAndWriteErrForRequest(w, r, gerr, http.StatusInternalServerError, "application lookup failed")
 					return
 				} else if existing != nil && existing.ResumeID != nil {
 					targetResumeID = strings.TrimSpace(*existing.ResumeID)
 				}
 				if parentID, checked, parentFound, perr := h.variantParentResumeID(r.Context(), vid, profileID); perr != nil {
-					httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "resume variant lookup failed")
+					httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "resume variant lookup failed")
 					return
 				} else if checked {
 					if !parentFound {
-						httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+						httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume variant not found")
 						return
 					}
 					if targetResumeID != "" && parentID != targetResumeID {
-						httputil.WriteErr(w, http.StatusBadRequest, "resumeVariantId does not belong to resumeId")
+						httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resumeVariantId does not belong to resumeId")
 						return
 					}
 				} else {
 					owned, err := h.resumes.ResumeVariantOwnedBy(r.Context(), vid, profileID)
 					if err != nil {
-						httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume variant lookup failed")
+						httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "resume variant lookup failed")
 						return
 					}
 					if !owned {
-						httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+						httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume variant not found")
 						return
 					}
 				}
@@ -317,7 +317,7 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	h.recordApplicationWriter(r.Context(), writer, updated.ID)
@@ -360,7 +360,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 		Share bool             `json:"share"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	if len(body.Items) == 0 && len(body.URLs) > 0 {
@@ -422,7 +422,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 	}); ok {
 		resolved, err := batchStore.LookupExtensionBatchStatuses(r.Context(), profileID, lookups)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "batch lookup failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "batch lookup failed")
 			return
 		}
 		for _, i := range validIdx {
@@ -463,7 +463,7 @@ func (h *Handler) handleExtensionListResumes(w http.ResponseWriter, r *http.Requ
 	if cat, ok := h.resumes.(extensionResumeCatalogSource); ok {
 		raw, err := cat.ExtensionResumeCatalog(r.Context(), profileID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume catalog query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "resume catalog query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -505,7 +505,7 @@ func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.
 func (h *Handler) setActiveResumeForProfile(w http.ResponseWriter, r *http.Request, profileID string) {
 	ctx := r.Context()
 	if h.resumes == nil || h.repo == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume service unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume service unavailable")
 		return
 	}
 	var body struct {
@@ -518,45 +518,45 @@ func (h *Handler) setActiveResumeForProfile(w http.ResponseWriter, r *http.Reque
 	resumeID := strings.TrimSpace(body.ResumeID)
 	variantID := strings.TrimSpace(body.VariantID)
 	if resumeID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resumeId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resumeId required")
 		return
 	}
 	if _, err := database.ParseUUID(resumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 		return
 	}
 	if _, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, profileID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "resume lookup failed")
 		return
 	} else if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume not found")
 		return
 	}
 	if variantID != "" {
 		if _, err := database.ParseUUID(variantID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid variantId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid variantId")
 			return
 		}
 		if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, variantID, profileID); perr != nil {
-			httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "variant lookup failed")
+			httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "variant lookup failed")
 			return
 		} else if checked {
 			if !parentFound {
-				httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume variant not found")
 				return
 			}
 			if parentID != resumeID {
-				httputil.WriteErr(w, http.StatusBadRequest, "variantId does not belong to resumeId")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "variantId does not belong to resumeId")
 				return
 			}
 		} else {
 			owned, err := h.resumes.ResumeVariantOwnedBy(ctx, variantID, profileID)
 			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "variant lookup failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "variant lookup failed")
 				return
 			}
 			if !owned {
-				httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume variant not found")
 				return
 			}
 		}
@@ -567,7 +567,7 @@ func (h *Handler) setActiveResumeForProfile(w http.ResponseWriter, r *http.Reque
 		set["activeResumeVariantId"], remove = variantID, nil
 	}
 	if err := h.setApplicantProfileExtra(ctx, profileID, set, remove); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	resp := map[string]any{

@@ -66,7 +66,7 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 	ctx := r.Context()
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return true
 	}
 	learning, hasLearning := h.learningStore()
@@ -76,7 +76,7 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 	}
 	pending, err := h.answersForReview(ctx, learning, profileID, run, includeLetter)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return true
 	}
 	if len(pending) == 0 {
@@ -84,11 +84,11 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 	}
 	held, err := h.stopRunForReview(ctx, store, profileID, run, runnerID, pending)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "review hold failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "review hold failed")
 		return true
 	}
 	if held == nil {
-		httputil.WriteErr(w, http.StatusConflict, "this run is no longer running")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is no longer running")
 		return true
 	}
 	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
@@ -215,13 +215,13 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	reviews := h.storesView().aiApplyReviewStore
 	ok = reviews != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "AI Apply is unavailable")
 		return
 	}
 	var body struct {
@@ -236,7 +236,7 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 	}
 	answers, missing, problem := approvedAnswers(body.Answers, run.ReviewAnswers)
 	if problem != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, problem)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 		return
 	}
 	if len(missing) > 0 {
@@ -250,7 +250,7 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 	}
 	approved, err := reviews.ApproveAIApplyRun(ctx, p.ID, run.ID, mergeApprovedAnswers(run, answers))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "approve failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "approve failed")
 		return
 	}
 	if !approved {
@@ -261,16 +261,16 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 	updated, err := store.RequeueAIApplyRun(ctx, p.ID, run.ID, false)
 	switch {
 	case errors.Is(err, errAIApplyQueueCapacity):
-		httputil.WriteErr(w, http.StatusConflict, noApplicationCreditsMessage)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", noApplicationCreditsMessage)
 		return
 	case errors.Is(err, errAIApplyPossibleSubmit), errors.Is(err, errAIApplyRunOpen):
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	case err != nil:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "requeue failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "requeue failed")
 		return
 	case updated == nil:
-		httputil.WriteErr(w, http.StatusConflict, "this application is no longer waiting to be sent")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this application is no longer waiting to be sent")
 		return
 	}
 	h.PublishApplicationChange(ctx, p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
@@ -292,7 +292,7 @@ func (h *Handler) learnApprovedAnswers(ctx context.Context, profileID, runID str
 	}
 	recorded, err := learning.ListRunAnswers(ctx, profileID, runID)
 	if err != nil {
-		slog.Warn("jobs: AI Apply approved answers not learned", "run", runID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply approved answers not learned", "run", runID, "error", err)
 		return
 	}
 	byKey := map[string]RunAnswer{}
@@ -309,7 +309,7 @@ func (h *Handler) learnApprovedAnswers(ctx context.Context, profileID, runID str
 			review, corrected = "corrected", a.Answer
 		}
 		if _, err := learning.ReviewRunAnswers(ctx, profileID, runID, row.Key, review, corrected); err != nil {
-			slog.Warn("jobs: AI Apply approved answer not learned", "run", runID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply approved answer not learned", "run", runID, "error", err)
 		}
 	}
 }

@@ -262,7 +262,7 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 			preferred, err = h.allTargetTitles(ctx, p.ID, prefs)
 		}
 		if err != nil {
-			slog.Warn("jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
 			return
 		}
 		if mapping := h.resumeMappingFor(ctx, p.ID, resumeID); len(mapping) > 0 {
@@ -270,7 +270,7 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 		}
 	}
 	if err := ls.ReplaceRejectionHits(ctx, p.ID, job.ID, rejectionHitsFor(job, missing, preferred, reason)); err != nil {
-		slog.Warn("jobs: decline learning failed", "profile", p.ID, "job", job.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: decline learning failed", "profile", p.ID, "job", job.ID, "error", err)
 	}
 }
 
@@ -419,11 +419,11 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 	if app.ResumeVariantID == nil || *app.ResumeVariantID == "" {
 		variantID, tailored, _, _, err := h.createTailoredVariant(ctx, p.ID, resumeID, mapping, job, "Auto-tailored")
 		if err != nil {
-			slog.Warn("jobs: AI Apply auto-tailor failed", "profile", p.ID, "application", app.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply auto-tailor failed", "profile", p.ID, "application", app.ID, "error", err)
 		} else if variantID != "" {
 			vid := variantID
 			if _, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{SetResumeVariant: true, ResumeVariantID: &vid}); err != nil {
-				slog.Warn("jobs: AI Apply auto-tailor attach failed", "profile", p.ID, "application", app.ID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply auto-tailor attach failed", "profile", p.ID, "application", app.ID, "error", err)
 			} else {
 				app.ResumeVariantID = &vid
 				letterMapping = tailored
@@ -467,7 +467,7 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 			h.noteAIUsage(draftCtx, p.ID, ai, start, err)
 			if err != nil || strings.TrimSpace(text) == "" || hasUnresolvedTemplateFields(text) {
 				if err != nil {
-					slog.Warn("jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
+					slog.WarnContext(ctx, "jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
 				}
 				return
 			}
@@ -477,11 +477,11 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 			}
 			letter, err := h.repo.CreateCoverLetter(draftCtx, p.ID, jobRef, company+" — "+title, title, company, text, "professional", "ai", ai.Provider()+"/"+ai.Model())
 			if err != nil {
-				slog.Warn("jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
 				return
 			}
 			if err := attacher.AttachCoverLetterIfMissing(draftCtx, p.ID, appID, letter.ID); err != nil {
-				slog.Warn("jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
 			}
 		},
 	)

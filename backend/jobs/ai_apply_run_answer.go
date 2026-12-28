@@ -88,14 +88,14 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	learning, hasLearning := h.learningStore()
 	store := h.storesView().aiApplyAnswerStore
 	hasStore := store != nil
 	if !hasLearning || !hasStore {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "AI Apply is unavailable")
 		return
 	}
 	var body struct {
@@ -110,20 +110,20 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 	q := aiQuestion{Label: clampLen(strings.TrimSpace(body.Question), maxLongFieldLen)}
 	answer := strings.TrimSpace(body.Answer)
 	if normalizeQuestion(q.Label) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "This question has no text to answer. Finish it in the employer tab.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "This question has no text to answer. Finish it in the employer tab.")
 		return
 	}
 	if msg := answerBodyProblem(answer); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	body.Category = strings.TrimSpace(body.Category)
 	if body.Category != "" && !answerCategories[body.Category] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid category")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid category")
 		return
 	}
 	if signatureRe.MatchString(q.Label) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Only you can sign. Finish this one in the employer tab.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Only you can sign. Finish this one in the employer tab.")
 		return
 	}
 	if run.Status != aiRunNeedsUser || !strings.HasPrefix(run.Reason, unknownFieldPrefix) {
@@ -137,26 +137,26 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if aiApplyStepsHavePossibleSubmit(run.Steps) {
-		httputil.WriteErr(w, http.StatusConflict, "check the employer site and confirmation email before retrying")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "check the employer site and confirmation email before retrying")
 		return
 	}
 	rows, err := learning.ListRunAnswers(ctx, p.ID, run.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	row := askedQuestion(rows, q.Label)
 	if row != nil {
 		q = aiQuestion{Label: row.Label, Type: row.FieldType, Options: row.Options}
 		if msg := fieldAnswerProblem(q, answer); msg != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, msg)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return
 		}
 	}
 	typed := firstNonBlank(fieldAnswer(q, answer), answer)
 	stored, err := store.AnswerAIApplyRun(ctx, p.ID, run.ID, mergeApprovedAnswers(run, []ReviewedAnswer{{Question: q.Label, Answer: typed}}))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answer save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answer save failed")
 		return
 	}
 	if !stored {
@@ -165,12 +165,12 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 	}
 	if row != nil {
 		if _, err := learning.ReviewRunAnswers(ctx, p.ID, run.ID, row.Key, "corrected", typed); err != nil {
-			slog.Warn("jobs: AI Apply typed answer not recorded", "run", run.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: AI Apply typed answer not recorded", "run", run.ID, "error", err)
 		}
 	}
 	if body.SaveToLibrary {
 		if err := h.saveRunAnswerToLibrary(ctx, p.ID, run, learning, q, body.Category, answer); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError,
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError,
 				"Your answer is kept for this application, but it could not be saved to your library. Try again.")
 			return
 		}
@@ -193,7 +193,7 @@ func (h *Handler) saveRunAnswerToLibrary(ctx context.Context, profileID string, 
 		return err
 	}
 	if _, err := learning.DismissAnswerRequest(ctx, profileID, answerRequestKey(q.Label)); err != nil {
-		slog.Warn("jobs: clearing answered request failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: clearing answered request failed", "profile", profileID, "error", err)
 	}
 	return nil
 }

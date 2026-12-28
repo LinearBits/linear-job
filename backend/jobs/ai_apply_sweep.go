@@ -59,11 +59,11 @@ func (h *Handler) sweepAIApplyRuns(ctx context.Context, store aiApplySweepStore)
 	defer cancel()
 	released, err := store.ReleaseAllExpiredAIApplyRuns(ctx)
 	if err != nil {
-		slog.Warn("jobs: AI Apply lease sweep failed", "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply lease sweep failed", "error", err)
 	}
 	expired, err := store.ExpireWaitingAIApplyRuns(ctx)
 	if err != nil {
-		slog.Warn("jobs: AI Apply needs-user expiry failed", "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply needs-user expiry failed", "error", err)
 	}
 	// The runs have already moved, so the candidate hears about them even when
 	// this pass is out of time or the server is shutting down.

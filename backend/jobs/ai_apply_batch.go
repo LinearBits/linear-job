@@ -71,21 +71,21 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
 	if action != "cancel" && action != "retry" && action != "prioritize" {
-		httputil.WriteErr(w, http.StatusBadRequest, "action must be cancel, retry, or prioritize")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "action must be cancel, retry, or prioritize")
 		return
 	}
 	if action != "cancel" {
 		if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-			httputil.WriteErr(w, code, msg)
+			httputil.WriteErrForRequest(w, r, code, "", msg)
 			return
 		}
 	}
 	if len(body.RunIDs) == 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "runIds required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "runIds required")
 		return
 	}
 	if len(body.RunIDs) > aiApplyBatchActionMax {
-		httputil.WriteErr(w, http.StatusBadRequest, "at most 50 runs can be updated at once")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "at most 50 runs can be updated at once")
 		return
 	}
 	uniqueIDs := make([]string, 0, len(body.RunIDs))
@@ -96,20 +96,20 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 			continue
 		}
 		if _, err := database.ParseUUID(id); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid run id")
 			return
 		}
 		seen[id] = true
 		uniqueIDs = append(uniqueIDs, id)
 	}
 	if len(uniqueIDs) == 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "runIds required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "runIds required")
 		return
 	}
 
 	if action == "retry" {
 		if _, err := h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p)); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credit balance unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
 			return
 		}
 		if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {

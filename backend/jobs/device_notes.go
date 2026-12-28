@@ -81,7 +81,7 @@ func (h *Handler) deviceNotesStore(w http.ResponseWriter) (deviceNotesStore, boo
 // own hands; an operator may read them, never rewrite them.
 func (h *Handler) refuseNoteWriteWhileImpersonating(w http.ResponseWriter, r *http.Request) bool {
 	if h.impersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "Notes cannot be changed while impersonating a member.")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "Notes cannot be changed while impersonating a member.")
 		return true
 	}
 	return false
@@ -116,7 +116,7 @@ func (h *Handler) handleGetRoleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	jobID := roleNoteJobID(r)
 	if jobID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid job id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid job id")
 		return
 	}
 	store, ok := h.deviceNotesStore(w)
@@ -125,7 +125,7 @@ func (h *Handler) handleGetRoleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	note, err := store.GetRoleNote(r.Context(), p.ID, jobID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"note": note})
@@ -140,7 +140,7 @@ func (h *Handler) handlePutRoleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	jobID := roleNoteJobID(r)
 	if jobID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid job id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid job id")
 		return
 	}
 	store, ok := h.deviceNotesStore(w)
@@ -155,12 +155,12 @@ func (h *Handler) handlePutRoleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	text, fits := noteText(body.Text, maxRoleNoteChars)
 	if !fits {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the role note to 4,000 characters.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the role note to 4,000 characters.")
 		return
 	}
 	if strings.TrimSpace(text) == "" {
 		if err := store.DeleteRoleNote(r.Context(), p.ID, jobID); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"note": nil})
@@ -172,7 +172,7 @@ func (h *Handler) handlePutRoleNote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"note": note})
@@ -189,7 +189,7 @@ func (h *Handler) handleGetInterviewPad(w http.ResponseWriter, r *http.Request) 
 	}
 	pad, err := store.GetInterviewPad(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"pad": pad})
@@ -210,12 +210,12 @@ func (h *Handler) handlePutInterviewPad(w http.ResponseWriter, r *http.Request) 
 	}
 	pad, problem := parseInterviewPad(body)
 	if problem != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, problem)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 		return
 	}
 	saved, err := store.PutInterviewPad(r.Context(), p.ID, pad)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"pad": saved})

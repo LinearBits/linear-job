@@ -149,7 +149,7 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, err := h.profileByID(ctx, grant.ProfileID)
 	if err != nil || p == nil || p.ID != grant.ProfileID || !h.connectorAllowed(ctx, p) {
-		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "unauthorized")
 		return
 	}
 	contrib := h.MCPContribution(ctx, p)
@@ -346,7 +346,8 @@ var errMatchNotWaiting = mcpUserError{"That match is not waiting for a decision 
 // weeks that AI Apply never ran for; an approved match (queued, running or
 // finished run) is no longer one.
 func (h *Handler) waitingMatches(ctx context.Context, profileID string) ([]Application, error) {
-	if store := h.storesView().waitingMatchesLister; store != nil {		return store.ListWaitingMatches(ctx, profileID)
+	if store := h.storesView().waitingMatchesLister; store != nil {
+		return store.ListWaitingMatches(ctx, profileID)
 	}
 	page, err := h.repo.ListApplications(ctx, profileID, 100, 0, "saved", "")
 	if err != nil {

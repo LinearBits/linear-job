@@ -73,7 +73,7 @@ func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID str
 	}
 	if (update.SetResume || update.SetResumeVariant) && resumeSelectionChanges(ctx, h.repo, appID, profileID, update) {
 		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, update); err != nil {
-			slog.Warn("jobs: extension import résumé selection failed", "application", appID, "error", err)
+			slog.WarnContext(ctx, "jobs: extension import résumé selection failed", "application", appID, "error", err)
 			return strings.TrimSpace(derefOr(currentResumeID, "")), false
 		}
 		wrote = true
@@ -130,11 +130,11 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	p, err := h.profileByID(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "profile lookup failed")
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -167,10 +167,10 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request body too large")
+			httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "request body too large")
 			return
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	// Page text can carry a NUL, which the text and jsonb columns refuse.
@@ -181,12 +181,12 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	body.URL = strings.TrimSpace(body.URL)
 	if len(body.URL) > maxExtensionURLLength {
-		httputil.WriteErr(w, http.StatusBadRequest, "url is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "url is too long")
 		return
 	}
 	canonicalURL, err := canonicalizeExtensionURL(body.URL)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid http(s) url required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid http(s) url required")
 		return
 	}
 	parsed, _ := url.Parse(canonicalURL)
@@ -208,7 +208,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	body.ExternalJobID = extensionExternalJobID(body.ATS, body.ExternalJobID)
 	detection, ok := extensionDetection(body.Detection)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid detection payload")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid detection payload")
 		return
 	}
 	body.Detection = detection
@@ -265,7 +265,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		Status: "saved", Notes: body.Notes, ClientEventID: body.ClientEventID, ObservedUpdatedAt: body.ObservedUpdatedAt,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "import failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "import failed")
 		return
 	}
 	record, created, err := extStore.UpsertExtensionCapture(ctx, profileID, capture)
@@ -273,18 +273,18 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "import failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "import failed")
 		return
 	}
 	if edits.pending {
 		if _, err := h.repo.UpdateApplication(ctx, record.ApplicationID, profileID, edits.update); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save notes")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not save notes")
 			return
 		}
 	}
 	app, err := h.repo.GetApplication(ctx, record.ApplicationID, profileID)
 	if err != nil || app == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application lookup failed")
 		return
 	}
 	if created {
@@ -309,7 +309,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	run, runCreated, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, aiStore, p, app.ID, "manual", &grant,
 		aiApplyQueueOptions{ConfirmNotSubmitted: body.ConfirmNotSubmitted})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not queue AI Apply")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not queue AI Apply")
 		return
 	}
 

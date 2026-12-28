@@ -58,7 +58,7 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 	lookup.describe(in.Title, in.Company, in.Location)
 	record, err := finder.FindExtensionCapture(r.Context(), profileID, lookup)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return true
 	}
 	if record == nil || (separate && record.MatchedBy == matchedBySameJob) {
@@ -66,7 +66,7 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 	}
 	app, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return true
 	}
 	if app == nil {
@@ -87,17 +87,17 @@ func (h *Handler) undoExtensionCapture(w http.ResponseWriter, r *http.Request, i
 	store := h.storesView().captureUndoStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	deleted, err := store.UndoExtensionCapture(r.Context(), id, profileID, undoCaptureWindow)
 	switch {
 	case errors.Is(err, errCaptureInUse), errors.Is(err, errApplicationDeliveryActive):
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 	case err != nil:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 	case !deleted:
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 	default:
 		h.returnDailyJob(r.Context(), profileID, id)
 		h.applicationDeleted(r.Context(), id, profileID)

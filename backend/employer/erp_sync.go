@@ -109,7 +109,7 @@ func (s *ERPSync) submissionChanged(submissionID string) {
 			return
 		}
 		if err := s.SyncSubmission(ctx, submissionID); err != nil {
-			slog.Warn("jobs: erp mirror of applicant failed; the reconcile will retry",
+			slog.WarnContext(ctx, "jobs: erp mirror of applicant failed; the reconcile will retry",
 				"submission_id", submissionID, "error", err)
 		}
 	})
@@ -180,7 +180,7 @@ func (s *ERPSync) markHiredOutcome(ctx context.Context, link ERPLink, submission
 	}
 	changed, err := s.repo.updateApplicantStage(ctx, link.OrganizationID, submissionID, "", "hired", &link)
 	if errors.Is(err, ErrInvalidTransition) {
-		slog.Warn("jobs: the ERP hired an applicant Jobs has closed; left as is",
+		slog.WarnContext(ctx, "jobs: the ERP hired an applicant Jobs has closed; left as is",
 			"organization_id", link.OrganizationID, "submission_id", submissionID, "stage", stage)
 		return false, true, nil
 	}
@@ -211,7 +211,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	for _, posting := range postings {
 		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
 			recordSyncFailure(&report, err)
-			slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
+			slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 				"posting_id", posting.ID, "error", err)
 			continue
 		}
@@ -248,7 +248,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 			}
 			if perr != nil {
 				recordSyncFailure(&report, perr)
-				slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
+				slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 					"posting_id", sub.PostingID, "error", perr)
 				continue
 			}
@@ -258,7 +258,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 		mirroredSub, err := s.mirrorApplicantReport(ctx, link, sub)
 		if err != nil {
 			recordSyncFailure(&report, err)
-			slog.Warn("jobs: erp mirror of applicant failed", "organization_id", link.OrganizationID,
+			slog.WarnContext(ctx, "jobs: erp mirror of applicant failed", "organization_id", link.OrganizationID,
 				"submission_id", sub.ID, "error", err)
 			continue
 		}
@@ -275,7 +275,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	report.SkippedClosedHires += skippedClosed
 	if err != nil {
 		recordSyncFailure(&report, err)
-		slog.Warn("jobs: erp hire reconcile failed", "organization_id", link.OrganizationID, "error", err)
+		slog.WarnContext(ctx, "jobs: erp hire reconcile failed", "organization_id", link.OrganizationID, "error", err)
 	}
 	report.MorePending = len(postings) >= erpSyncBatch || len(submissions) >= erpSyncBatch
 	watermark := erpSyncWatermark(started, since, postings, submissions)
@@ -358,7 +358,7 @@ func (s *ERPSync) Reconcile(ctx context.Context) {
 	}
 	links, err := s.repo.ListERPLinks(ctx)
 	if err != nil {
-		slog.Warn("jobs: erp reconcile could not list links", "error", err)
+		slog.WarnContext(ctx, "jobs: erp reconcile could not list links", "error", err)
 		return
 	}
 	for _, link := range links {
@@ -366,7 +366,7 @@ func (s *ERPSync) Reconcile(ctx context.Context) {
 			return
 		}
 		if _, err := s.SyncOrganization(ctx, link, false); err != nil {
-			slog.Warn("jobs: erp reconcile of organization failed", "organization_id", link.OrganizationID, "error", err)
+			slog.WarnContext(ctx, "jobs: erp reconcile of organization failed", "organization_id", link.OrganizationID, "error", err)
 		}
 	}
 }
@@ -398,7 +398,7 @@ func (s *ERPSync) reconcileOnce(ctx context.Context) {
 		return
 	}
 	if _, err := s.repo.withERPReconcileLock(ctx, erpReconcileLockKey, s.Reconcile); err != nil {
-		slog.Warn("jobs: erp reconcile could not acquire a connection", "error", err)
+		slog.WarnContext(ctx, "jobs: erp reconcile could not acquire a connection", "error", err)
 	}
 }
 
@@ -415,13 +415,13 @@ func (s *ERPSync) HandleERPEvent(ctx context.Context, eventType, tenantID, entit
 	linked, err := s.repo.linksForTenant(ctx, tenantID)
 	if err != nil || len(linked) == 0 {
 		if err != nil {
-			slog.Warn("jobs: erp event link lookup failed", "error", err)
+			slog.WarnContext(ctx, "jobs: erp event link lookup failed", "error", err)
 		}
 		return
 	}
 	submissionID, companyID, hired, err := hiring.CompanyApplicationForEvent(ctx, tenantID, entityID)
 	if err != nil {
-		slog.Warn("jobs: erp event lookup failed; the reconcile will retry", "error", err)
+		slog.WarnContext(ctx, "jobs: erp event lookup failed; the reconcile will retry", "error", err)
 		return
 	}
 	if !hired || companyID == "" || !validUUID(submissionID) {
@@ -430,12 +430,12 @@ func (s *ERPSync) HandleERPEvent(ctx context.Context, eventType, tenantID, entit
 	sub, link, err := s.repo.erpSyncSubmissionByID(ctx, submissionID)
 	if err != nil || link == nil || link.TenantID != tenantID || link.CompanyID != companyID {
 		if err != nil && !errors.Is(err, ErrNotFound) {
-			slog.Warn("jobs: erp hire lookup failed; the reconcile will retry", "error", err)
+			slog.WarnContext(ctx, "jobs: erp hire lookup failed; the reconcile will retry", "error", err)
 		}
 		return
 	}
 	if _, err := s.markHired(ctx, *link, sub.ID, sub.Stage); err != nil {
-		slog.Warn("jobs: erp hire could not move the applicant; the reconcile will retry",
+		slog.WarnContext(ctx, "jobs: erp hire could not move the applicant; the reconcile will retry",
 			"submission_id", sub.ID, "error", err)
 	}
 }

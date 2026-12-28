@@ -67,7 +67,7 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 	jobID := strings.TrimSpace(body.JobID)
 	appID := strings.TrimSpace(body.ApplicationID)
 	if jobID == "" && appID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "jobId or applicationId is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "jobId or applicationId is required")
 		return
 	}
 
@@ -107,7 +107,7 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if job == nil && app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "job or application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job or application not found")
 		return
 	}
 

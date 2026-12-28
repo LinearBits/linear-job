@@ -379,12 +379,14 @@ func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, tz st
 			loaded = defaultApplyPreferences()
 		}
 		prefs = loaded
-		if statsStore := h.storesView().dailyPlanStatsStore; statsStore != nil && (!isDBChecked(h.repo) || storeHasDB(h.repo)) {			if loaded, serr := statsStore.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
+		if statsStore := h.storesView().dailyPlanStatsStore; statsStore != nil && (!isDBChecked(h.repo) || storeHasDB(h.repo)) {
+			if loaded, serr := statsStore.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
 				stats = loaded
 			}
 		}
 	}, func() {
-		if store := h.storesView().followUpCountStore; store != nil {			if count, cerr := store.CountDueFollowUps(ctx, profileID, now); cerr == nil {
+		if store := h.storesView().followUpCountStore; store != nil {
+			if count, cerr := store.CountDueFollowUps(ctx, profileID, now); cerr == nil {
 				followUpsCount = count
 			}
 		}
@@ -407,7 +409,7 @@ func (h *Handler) handleDailyBattlePlan(w http.ResponseWriter, r *http.Request) 
 	}
 	plan, err := h.buildDailyPlanForProfile(r.Context(), p.ID, planTimezone(r))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "daily plan failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "daily plan failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, plan)
@@ -420,7 +422,7 @@ func (h *Handler) handleExtensionDailyBattlePlan(w http.ResponseWriter, r *http.
 	}
 	plan, err := h.buildDailyPlanForProfile(r.Context(), profileID, planTimezone(r))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "daily plan failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "daily plan failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, plan)

@@ -161,7 +161,7 @@ func (h *Handler) enqueueResumeProcessing(store resumeIngestionStore, job resume
 	return h.processor.submit(func(ctx context.Context) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				slog.Error("resume: processing panic", "resume_id", job.resumeID, "panic", recovered)
+				slog.ErrorContext(ctx, "resume: processing panic", "resume_id", job.resumeID, "panic", recovered)
 				h.recoverInterruptedResumeProcessing(store, job)
 			}
 		}()
@@ -193,7 +193,7 @@ func (h *Handler) indexSavedMapping(
 ) {
 	aiClient, err := h.resolveAIFeatureClient(ctx, ownerID, profile.FeatureResume)
 	if err != nil {
-		slog.Warn("resume: resolve AI provider for indexing", "resume_id", resumeID, "err", err)
+		slog.WarnContext(ctx, "resume: resolve AI provider for indexing", "resume_id", resumeID, "err", err)
 		return
 	}
 	if aiClient == nil || !aiClient.Enabled() {
@@ -202,11 +202,11 @@ func (h *Handler) indexSavedMapping(
 	chunks := embedResumeChunks(ctx, aiClient, BuildResumeChunks(mapping, rawText), resumeID)
 	current, err := store.IndexResumeChunks(ctx, resumeID, ownerID, version, chunks)
 	if err != nil {
-		slog.Error("resume: persist mapping index", "resume_id", resumeID, "err", err)
+		slog.ErrorContext(ctx, "resume: persist mapping index", "resume_id", resumeID, "err", err)
 		return
 	}
 	if !current {
-		slog.Debug("resume: ignored stale mapping index", "resume_id", resumeID, "mapping_version", version)
+		slog.DebugContext(ctx, "resume: ignored stale mapping index", "resume_id", resumeID, "mapping_version", version)
 		return
 	}
 	// Board match scores read the embeddings: rescore once they land.
@@ -269,11 +269,11 @@ func (h *Handler) recoverStaleResumeProcessing(
 		recoveryCtx, now.Add(-resumeProcessingLease),
 	)
 	if err != nil {
-		slog.Error("resume: recover stale processing leases", "err", err)
+		slog.ErrorContext(ctx, "resume: recover stale processing leases", "err", err)
 		return
 	}
 	if recovered > 0 {
-		slog.Warn("resume: recovered interrupted processing leases", "count", recovered)
+		slog.WarnContext(ctx, "resume: recovered interrupted processing leases", "count", recovered)
 	}
 }
 
@@ -281,10 +281,10 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	if lease, ok := store.(resumeProcessingLeaseStore); ok {
 		current, err := lease.RenewResumeProcessingLease(ctx, job.resumeID, job.ownerID)
 		if err != nil {
-			slog.Warn("resume: renew processing lease", "resume_id", job.resumeID, "err", err)
+			slog.WarnContext(ctx, "resume: renew processing lease", "resume_id", job.resumeID, "err", err)
 		} else if !current {
 			// Recovered (or deleted) while queued: no completion could land.
-			slog.Info("resume: queued processing no longer current", "resume_id", job.resumeID)
+			slog.InfoContext(ctx, "resume: queued processing no longer current", "resume_id", job.resumeID)
 			return
 		}
 	}
@@ -304,7 +304,7 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	if aiErr == nil && aiClient != nil && aiClient.Enabled() {
 		read, err := h.readResume(ctx, job.ownerID, aiClient, job.rawText, true)
 		if errors.Is(err, resumeread.ErrUnreadable) {
-			slog.Warn("resume: AI parse returned unusable resume sections", "resume_id", job.resumeID)
+			slog.WarnContext(ctx, "resume: AI parse returned unusable resume sections", "resume_id", job.resumeID)
 			h.settleUnreadResumeJob(ctx, store, job, fallbackMode, parseErrAIReadFailed, fallbackChunks)
 			return
 		}
@@ -326,7 +326,7 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	}
 
 	if aiErr != nil {
-		slog.Warn("resume: AI parsing failed", "resume_id", job.resumeID, "err", aiErr)
+		slog.WarnContext(ctx, "resume: AI parsing failed", "resume_id", job.resumeID, "err", aiErr)
 		h.settleUnreadResumeJob(ctx, store, job, fallbackMode,
 			"The source is safe, but AI parsing failed. Check your AI provider key or retry.", fallbackChunks)
 		return
@@ -382,7 +382,7 @@ func embedResumeChunksWithErr(ctx context.Context, aiClient interface {
 	defer cancel()
 	vectors, err := aiClient.Embed(embedCtx, inputs)
 	if err != nil {
-		slog.Debug("resume: embeddings unavailable; local semantic chunks retained", "resume_id", resumeID, "err", err)
+		slog.DebugContext(ctx, "resume: embeddings unavailable; local semantic chunks retained", "resume_id", resumeID, "err", err)
 		return EnsureLocalChunkEmbeddings(chunks), err
 	}
 	return EnsureLocalChunkEmbeddings(ApplyResumeEmbeddings(chunks, vectors, aiClient.EmbeddingModel())), nil
@@ -410,7 +410,7 @@ func (h *Handler) completeResumeJob(
 		parseStatus, parseMode, parseError, diagnostics, chunks,
 	)
 	if err != nil {
-		slog.Error("resume: persist background processing", "resume_id", job.resumeID, "err", err)
+		slog.ErrorContext(ctx, "resume: persist background processing", "resume_id", job.resumeID, "err", err)
 		h.recoverInterruptedResumeProcessing(store, job)
 		return
 	}
@@ -419,10 +419,10 @@ func (h *Handler) completeResumeJob(
 		// run still has to leave "processing" with its message.
 		if settler, ok := store.(resumeProcessingSettler); ok {
 			if _, err := settler.SettleResumeProcessing(ctx, job.resumeID, job.ownerID, parseStatus, parseError); err != nil {
-				slog.Error("resume: settle background processing", "resume_id", job.resumeID, "err", err)
+				slog.ErrorContext(ctx, "resume: settle background processing", "resume_id", job.resumeID, "err", err)
 			}
 		}
-		slog.Debug("resume: kept the edited mapping over a stale background result", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
+		slog.DebugContext(ctx, "resume: kept the edited mapping over a stale background result", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
 		return
 	}
 	// Board match scores are derived from the mapping — invalidate + rescore
@@ -473,11 +473,11 @@ func (h *Handler) finishUnqueuedResumeProcessing(
 		diagnostics, chunks,
 	)
 	if err != nil {
-		slog.Error("resume: recover saturated processing queue", "resume_id", job.resumeID, "err", err)
+		slog.ErrorContext(ctx, "resume: recover saturated processing queue", "resume_id", job.resumeID, "err", err)
 		return nil
 	}
 	if !current {
-		slog.Debug("resume: ignored stale queue recovery", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
+		slog.DebugContext(ctx, "resume: ignored stale queue recovery", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
 		return nil
 	}
 	h.notifyMappingChanged(ctx, job.resumeID, job.ownerID, job.mapping)

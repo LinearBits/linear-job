@@ -30,13 +30,13 @@ func (h *Handler) purgeOrphanedOriginals(ctx context.Context, store originalClea
 	var removed atomic.Int64
 	defer func() {
 		if n := removed.Load(); n > 0 {
-			slog.Info("resume: removed orphaned stored originals", "count", n)
+			slog.InfoContext(ctx, "resume: removed orphaned stored originals", "count", n)
 		}
 	}()
 	for ctx.Err() == nil {
 		files, err := store.OrphanedOriginalFilesAfter(ctx, before, after, originalCleanupBatch)
 		if err != nil {
-			slog.Error("resume: list orphaned stored originals", "err", err)
+			slog.ErrorContext(ctx, "resume: list orphaned stored originals", "err", err)
 			return
 		}
 		if len(files) == 0 {
@@ -58,7 +58,7 @@ func (h *Handler) purgeOrphanedOriginals(ctx context.Context, store originalClea
 				defer stop()
 				ok, err := store.PurgeOrphanedOriginal(attempt, file.ID, before, h.files.Delete)
 				if err != nil {
-					slog.Warn("resume: orphan cleanup deferred", "file", file.ID, "err", err)
+					slog.WarnContext(ctx, "resume: orphan cleanup deferred", "file", file.ID, "err", err)
 				} else if ok {
 					removed.Add(1)
 				}

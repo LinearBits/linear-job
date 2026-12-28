@@ -72,22 +72,22 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	appID := r.PathValue("id")
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	lifecycle := h.storesView().offerLifecycleStore
 	ok = lifecycle != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application lookup failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	var body struct {
@@ -103,11 +103,11 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	if raw := strings.TrimSpace(body.AcceptedAt); raw != "" {
 		parsed, perr := time.Parse(time.RFC3339, raw)
 		if perr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "acceptedAt must be an RFC 3339 time")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "acceptedAt must be an RFC 3339 time")
 			return
 		}
 		if !plausiblePastDate(parsed) {
-			httputil.WriteErr(w, http.StatusBadRequest, "acceptedAt must be a past date")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "acceptedAt must be a past date")
 			return
 		}
 		acceptedAt = parsed.UTC()
@@ -125,13 +125,13 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	accepted, err := lifecycle.AcceptOffer(ctx, p.ID, appID, acceptedAt, cleanNotes, body.WithdrawOtherOpen)
 	switch {
 	case errors.Is(err, errOfferMissing):
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	case errors.Is(err, errOfferNotAcceptable):
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	case err != nil:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to accept offer")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to accept offer")
 		return
 	}
 	h.recordApplicationStageEvent(ctx, appID, p.ID, "milestone", accepted.PreviousStatus, "accepted", "Accepted offer")
@@ -146,7 +146,8 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	aiPaused := false
 	canceledRuns := 0
 	if pauseAI {
-		if store := h.storesView().aiApplyStore; store != nil {			if settings, serr := store.GetAIApplySettings(ctx, p.ID); serr == nil && settings.Enabled {
+		if store := h.storesView().aiApplyStore; store != nil {
+			if settings, serr := store.GetAIApplySettings(ctx, p.ID); serr == nil && settings.Enabled {
 				settings.Enabled = false
 				if _, uerr := store.UpsertAIApplySettings(ctx, p.ID, settings); uerr == nil {
 					aiPaused = true
@@ -157,14 +158,14 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 			if n, cerr := credStore.CancelOpenAIApplyRuns(ctx, p.ID, "Offer accepted"); cerr == nil {
 				canceledRuns = n
 			} else {
-				slog.Warn("jobs: accept-offer cancel open runs failed", "profile", p.ID, "error", cerr)
+				slog.WarnContext(r.Context(), "jobs: accept-offer cancel open runs failed", "profile", p.ID, "error", cerr)
 			}
 		}
 		if prefs, perr := h.repo.GetApplyPreferences(ctx, p.ID); perr != nil {
-			slog.Warn("jobs: accept-offer load preferences failed", "profile", p.ID, "error", perr)
+			slog.WarnContext(r.Context(), "jobs: accept-offer load preferences failed", "profile", p.ID, "error", perr)
 		} else if prefs.AutopilotEnabled {
 			if _, perr := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"}); perr != nil {
-				slog.Warn("jobs: accept-offer pause autopilot failed", "profile", p.ID, "error", perr)
+				slog.WarnContext(r.Context(), "jobs: accept-offer pause autopilot failed", "profile", p.ID, "error", perr)
 			}
 		}
 	}
@@ -194,8 +195,9 @@ func (h *Handler) recordApplicationStageEventsBatch(ctx context.Context, appIDs 
 	if len(appIDs) == 0 || strings.TrimSpace(profileID) == "" {
 		return
 	}
-	if batchStore := h.storesView().batchApplicationEventsStore; batchStore != nil {		if err := batchStore.InsertApplicationEventsBatch(ctx, appIDs, profileID, kind, fromStatus, toStatus, note); err != nil {
-			slog.Debug("jobs: batch record application timeline events failed", "count", len(appIDs), "error", err)
+	if batchStore := h.storesView().batchApplicationEventsStore; batchStore != nil {
+		if err := batchStore.InsertApplicationEventsBatch(ctx, appIDs, profileID, kind, fromStatus, toStatus, note); err != nil {
+			slog.DebugContext(ctx, "jobs: batch record application timeline events failed", "count", len(appIDs), "error", err)
 		}
 		return
 	}
@@ -218,7 +220,7 @@ func (h *Handler) handleResumeApplicationStats(w http.ResponseWriter, r *http.Re
 	}
 	stats, err := lifecycle.ListResumeApplicationStats(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume stats failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "resume stats failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"stats": stats})
@@ -238,16 +240,16 @@ func (h *Handler) handleApplicationPortal(w http.ResponseWriter, r *http.Request
 	}
 	appID := r.PathValue("id")
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application lookup failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 

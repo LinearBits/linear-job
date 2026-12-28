@@ -105,6 +105,6 @@ func deleteApplicantPhotoObject(ctx context.Context, store jobcontract.FileStore
 	delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), applicantPhotoDeleteTimeout)
 	defer cancel()
 	if err := store.Delete(delCtx, key); err != nil && !errors.Is(err, jobcontract.ErrFileNotFound) {
-		slog.Warn("jobs: failed to delete applicant photo object", "key", key, "error", err)
+		slog.WarnContext(ctx, "jobs: failed to delete applicant photo object", "key", key, "error", err)
 	}
 }

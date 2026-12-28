@@ -25,7 +25,7 @@ func (h *Handler) handleGetApplicantProfile(w http.ResponseWriter, r *http.Reque
 	if state, ok := h.auth.(impersonationState); ok && state.IsImpersonating(r.Context()) {
 		profile, err := h.repo.GetApplicantProfile(r.Context(), p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"profile": redactForImpersonation(profile)})
@@ -33,10 +33,10 @@ func (h *Handler) handleGetApplicantProfile(w http.ResponseWriter, r *http.Reque
 	}
 	provisioned, err := h.ensureApplyInbox(r.Context(), p.ID)
 	if err != nil {
-		slog.Warn("jobs: applicant profile apply inbox provisioning failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: applicant profile apply inbox provisioning failed", "profile", p.ID, "error", err)
 		profile, getErr := h.repo.GetApplicantProfile(r.Context(), p.ID)
 		if getErr != nil {
-			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, getErr, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"profile": profile})
@@ -58,7 +58,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	var body ApplicantProfile
 	var sent map[string]json.RawMessage
 	if json.Unmarshal(raw, &sent) != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	delete(sent, "createdAt")
@@ -70,7 +70,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 		}
 		var amount *float64
 		if err := json.Unmarshal(value, &amount); err != nil || (amount != nil && (*amount < 0 || *amount > maxSalaryValue)) {
-			httputil.WriteErr(w, http.StatusBadRequest, "Enter a pay amount between 0 and 10,000,000.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter a pay amount between 0 and 10,000,000.")
 			return
 		}
 		if amount != nil {
@@ -79,16 +79,16 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	}
 	normalized, _ := json.Marshal(sent)
 	if json.Unmarshal(normalized, &body) != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	if !validProfileExtra(body.Extra) {
-		httputil.WriteErr(w, http.StatusBadRequest, "extra must be an object")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "extra must be an object")
 		return
 	}
 	stored, err := h.repo.GetApplicantProfile(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if missingAny(sent, profileExtraKeys) {
@@ -97,7 +97,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	keepExtensionExtra(&body, stored)
 	keepVaultExtra(&body, stored)
 	if msg := normalizeVaultFields(&body); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	storedStartDate := ""
@@ -105,7 +105,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 		storedStartDate = stored.StartDate
 	}
 	if err := normalizeProfileFieldsKeeping(&body, time.Now().UTC(), storedStartDate); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	body.Email = clampLen(strings.TrimSpace(body.Email), maxShortFieldLen)
@@ -118,7 +118,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	body.GitHubURL = strings.TrimSpace(body.GitHubURL)
 	body.PortfolioURL = strings.TrimSpace(body.PortfolioURL)
 	if msg := checkProfileContact(&body, stored); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	body.Gender = clampLen(strings.TrimSpace(body.Gender), maxShortFieldLen)
@@ -126,7 +126,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	body.DisabilityStatus = clampLen(strings.TrimSpace(body.DisabilityStatus), maxShortFieldLen)
 	saved, err := h.patchApplicantProfile(ctx, p.ID, body, profileWriteFields(sent))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"profile": saved})
@@ -193,24 +193,24 @@ func (h *Handler) handleImportApplicantProfile(w http.ResponseWriter, r *http.Re
 	}
 	body.ResumeID = strings.TrimSpace(body.ResumeID)
 	if body.ResumeID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resumeId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resumeId required")
 		return
 	}
 	if _, err := database.ParseUUID(body.ResumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 		return
 	}
 	if h.resumes == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 		return
 	}
 	mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, body.ResumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume not found")
 		return
 	}
 	includeAnswers := true
@@ -227,7 +227,7 @@ func (h *Handler) handleImportApplicantProfile(w http.ResponseWriter, r *http.Re
 		Force:              true,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{

@@ -183,7 +183,7 @@ func (h *Handler) EnrichFromResumeMapping(
 	if opts.IncludeAnswers {
 		existingAnswers, listErr := h.repo.ListAnswers(ctx, profileID)
 		if listErr != nil {
-			slog.Warn("jobs: resume enrichment list answers failed", "profile", profileID, "error", listErr)
+			slog.WarnContext(ctx, "jobs: resume enrichment list answers failed", "profile", profileID, "error", listErr)
 		} else {
 			seenQuestions := make(map[string]bool, len(existingAnswers))
 			validExistingIDs := make(map[string]bool, len(existingAnswers))
@@ -209,7 +209,7 @@ func (h *Handler) EnrichFromResumeMapping(
 				}
 				created, cErr := h.repo.CreateAnswer(ctx, profileID, seed.Category, seed.Question, seed.Answer, seed.IsDefault)
 				if cErr != nil {
-					slog.Warn("jobs: resume enrichment create answer failed", "profile", profileID, "question", seed.Question, "error", cErr)
+					slog.WarnContext(ctx, "jobs: resume enrichment create answer failed", "profile", profileID, "question", seed.Question, "error", cErr)
 					continue
 				}
 				seenQuestions[key] = true
@@ -248,7 +248,7 @@ func (h *Handler) EnrichFromResumeMapping(
 		if len(groups) > 0 {
 			filled, pErr := h.fillApplyPreferences(ctx, profileID, prefs, groups)
 			if pErr != nil {
-				slog.Warn("jobs: resume enrichment save preferences failed", "profile", profileID, "error", pErr)
+				slog.WarnContext(ctx, "jobs: resume enrichment save preferences failed", "profile", profileID, "error", pErr)
 			}
 			for _, name := range filled {
 				if name == "locationPrefs" {
@@ -458,33 +458,33 @@ func (h *Handler) handleEnrichAnswersFromResume(w http.ResponseWriter, r *http.R
 		}
 	}
 	if h.resumes == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 		return
 	}
 	resumeID := strings.TrimSpace(body.ResumeID)
 	if resumeID == "" {
 		latestID, found, err := h.resumes.LatestResumeIDForOwner(ctx, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !found || latestID == "" {
-			httputil.WriteErr(w, http.StatusNotFound, "Upload a résumé first to auto-fill your answers.")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "Upload a résumé first to auto-fill your answers.")
 			return
 		}
 		resumeID = latestID
 	} else if _, err := database.ParseUUID(resumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 		return
 	}
 
 	mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume not found")
 		return
 	}
 
@@ -494,7 +494,7 @@ func (h *Handler) handleEnrichAnswersFromResume(w http.ResponseWriter, r *http.R
 		Force:              true,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "enrichment failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "enrichment failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -555,7 +555,7 @@ func (h *Handler) handleGetEnrichmentSummary(w http.ResponseWriter, r *http.Requ
 	}
 	vault, err := h.repo.GetApplicantProfile(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if vault == nil {

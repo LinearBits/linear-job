@@ -168,7 +168,7 @@ func (r *Repository) CreateContact(ctx context.Context, in ContactInput) (Contac
 func (r *Repository) GetContact(ctx context.Context, id, profileID string) (*Contact, error) {
 	cid, err := database.ParseUUID(id)
 	if err != nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -322,7 +322,7 @@ limit $6`, pid, companyUID, appUID, companyPat, qPat, limit)
 func (r *Repository) UpdateContact(ctx context.Context, in ContactInput) (*Contact, error) {
 	cid, err := database.ParseUUID(in.ID)
 	if err != nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	pid, err := database.ParseUUID(in.ProfileID)
 	if err != nil {
@@ -363,7 +363,7 @@ func (r *Repository) UpdateContact(ctx context.Context, in ContactInput) (*Conta
 func (r *Repository) DeleteContact(ctx context.Context, id, profileID string) (bool, error) {
 	cid, err := database.ParseUUID(id)
 	if err != nil {
-		return false, nil
+		return false, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {

@@ -29,7 +29,7 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 		titles := prefs.Titles
 		if len(titles) == 0 {
 			if titles, err = h.allTargetTitles(ctx, p.ID, prefs); err != nil {
-				slog.Warn("jobs: setup status role titles unavailable", "profile", p.ID, "error", err)
+				slog.WarnContext(ctx, "jobs: setup status role titles unavailable", "profile", p.ID, "error", err)
 			}
 		}
 		status["preferences"] = len(titles) > 0
@@ -42,13 +42,15 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 		status["vault"], status["vaultMissing"] = len(missing) == 0, missing
 	}
 	status["companion"] = h.companionPaired(ctx, p.ID, time.Now())
-	if store := h.storesView().aiApplyStore; store != nil {		if settings, err := store.GetAIApplySettings(ctx, p.ID); err == nil {
+	if store := h.storesView().aiApplyStore; store != nil {
+		if settings, err := store.GetAIApplySettings(ctx, p.ID); err == nil {
 			status["aiApply"] = settings.Enabled
 			status["matching"] = settings.Enabled && entitled
 			status["aiApplyMode"] = settings.Mode
 		}
 	}
-	if store := h.storesView().kitStore; store != nil {		if kits, err := store.ListKits(ctx, p.ID, 1); err == nil {
+	if store := h.storesView().kitStore; store != nil {
+		if kits, err := store.ListKits(ctx, p.ID, 1); err == nil {
 			status["kit"] = len(kits) > 0
 		}
 	}

@@ -23,7 +23,7 @@ func (h *Handler) mailFlagAction(w http.ResponseWriter, r *http.Request) (string
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return "", "", nil, false
 	}
 	store := h.storesView().mailFlagStore
@@ -86,12 +86,12 @@ func (h *Handler) handleSnoozeMailThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if body.Until == nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "until required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "until required")
 		return
 	}
 	until, msg := parseSnoozeUntil(*body.Until, time.Now())
 	if msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	updated, err := store.SetEmailThreadSnoozed(r.Context(), profileID, threadID, until)
@@ -106,11 +106,11 @@ func (h *Handler) handleUnreadMailThread(w http.ResponseWriter, r *http.Request)
 	}
 	found, updated, err := store.MarkEmailThreadUnread(r.Context(), profileID, threadID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"updated": updated})
@@ -124,11 +124,11 @@ func (h *Handler) handlePurgeMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	purged, err := store.PurgeEmailThread(r.Context(), profileID, threadID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !purged {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found in trash")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found in trash")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -149,7 +149,7 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if len(body.IDs) > maxMailBulkIDs {
-		httputil.WriteErr(w, http.StatusBadRequest, "at most 200 threads at once")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "at most 200 threads at once")
 		return
 	}
 	ids := make([]string, 0, len(body.IDs))
@@ -157,7 +157,7 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 	for _, raw := range body.IDs {
 		id := strings.ToLower(strings.TrimSpace(raw))
 		if _, err := database.ParseUUID(id); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 			return
 		}
 		if !seen[id] {
@@ -167,14 +167,14 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
 	if !knownMailBulkAction(action) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown action")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown action")
 		return
 	}
 	label := ""
 	if action == "label" {
 		label = strings.ToLower(strings.TrimSpace(body.Label))
 		if label != "" && !knownMailLabel(label) {
-			httputil.WriteErr(w, http.StatusBadRequest, "unknown label")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown label")
 			return
 		}
 	}
@@ -190,7 +190,7 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 	}
 	updated, err := store.BulkUpdateEmailThreads(r.Context(), p.ID, ids, action, label)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"updated": updated})
@@ -210,7 +210,7 @@ func (h *Handler) handleMailCounts(w http.ResponseWriter, r *http.Request) {
 	}
 	counts, err := store.CountMailFolders(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, counts)
@@ -230,14 +230,14 @@ func (h *Handler) handleMailApplications(w http.ResponseWriter, r *http.Request)
 			continue
 		}
 		if _, err := database.ParseUUID(id); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 		seen[id] = true
 		ids = append(ids, id)
 	}
 	if len(ids) > maxMailSummaryIDs {
-		httputil.WriteErr(w, http.StatusBadRequest, "at most 500 applications at once")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "at most 500 applications at once")
 		return
 	}
 	store := h.storesView().mailSummaryStore
@@ -248,7 +248,7 @@ func (h *Handler) handleMailApplications(w http.ResponseWriter, r *http.Request)
 	}
 	summaries, err := store.SummarizeApplicationMail(r.Context(), p.ID, ids)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"applications": summaries})
@@ -267,7 +267,7 @@ func (h *Handler) handleGetMailSignature(w http.ResponseWriter, r *http.Request)
 	}
 	sig, err := store.GetMailSignature(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"signature": sig})
@@ -287,7 +287,7 @@ func (h *Handler) handlePutMailSignature(w http.ResponseWriter, r *http.Request)
 	}
 	sig := strings.TrimSpace(body.Signature)
 	if utf8.RuneCountInString(sig) > maxMailSignatureRunes {
-		httputil.WriteErr(w, http.StatusBadRequest, "signature must be at most 1000 characters")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "signature must be at most 1000 characters")
 		return
 	}
 	store := h.storesView().mailSignatureStore
@@ -298,7 +298,7 @@ func (h *Handler) handlePutMailSignature(w http.ResponseWriter, r *http.Request)
 	}
 	saved, err := store.PutMailSignature(r.Context(), p.ID, sig)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"signature": saved})

@@ -37,16 +37,16 @@ func (h *Handler) aiApplyRunFromPath(w http.ResponseWriter, r *http.Request) (*j
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid run id")
 		return nil, nil, nil, false
 	}
 	run, err := store.GetAIApplyRun(r.Context(), p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "run query failed")
 		return nil, nil, nil, false
 	}
 	if run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return nil, nil, nil, false
 	}
 	return p, store, run, true

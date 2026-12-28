@@ -40,16 +40,16 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 
@@ -62,27 +62,27 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(body.AnswerIDs) > maxKitAnswerIDs {
-		httputil.WriteErr(w, http.StatusBadRequest, "too many answerIds")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "too many answerIds")
 		return
 	}
 
 	var attachVariantID *string
 	if body.ResumeVariantID != "" {
 		if _, err := database.ParseUUID(body.ResumeVariantID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeVariantId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeVariantId")
 			return
 		}
 		if h.resumes == nil {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 			return
 		}
 		owned, err := h.resumes.ResumeVariantOwnedBy(ctx, body.ResumeVariantID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !owned {
-			httputil.WriteErr(w, http.StatusBadRequest, "resume variant not found")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume variant not found")
 			return
 		}
 		variantID := body.ResumeVariantID
@@ -92,16 +92,16 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 	var coverLetterID *string
 	if body.CoverLetterID != "" {
 		if _, err := database.ParseUUID(body.CoverLetterID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid coverLetterId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid coverLetterId")
 			return
 		}
 		letter, err := h.repo.GetCoverLetter(ctx, body.CoverLetterID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if letter == nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "cover letter not found")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "cover letter not found")
 			return
 		}
 		coverLetterID = &body.CoverLetterID
@@ -109,14 +109,14 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 
 	for _, aid := range body.AnswerIDs {
 		if _, err := database.ParseUUID(aid); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid answerId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid answerId")
 			return
 		}
 	}
 
 	answers, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	wanted := make(map[string]bool, len(body.AnswerIDs))
@@ -136,33 +136,33 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 	}
 	snapshotJSON, err := json.Marshal(snapshot)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "encode failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "encode failed")
 		return
 	}
 
 	if attachVariantID != nil {
 		updated, err := h.repo.UpdateApplication(ctx, id, p.ID, ApplicationUpdate{SetResumeVariant: true, ResumeVariantID: attachVariantID})
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 			return
 		}
 		if updated == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 	}
 
 	if saved, err := h.repo.SetApplicationKit(ctx, id, p.ID, coverLetterID, snapshotJSON); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "kit save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "kit save failed")
 		return
 	} else if !saved {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 
 	app, err = h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil || app == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
@@ -182,16 +182,16 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	// Idempotency: only a 'saved' application can be submitted. A re-submit,
@@ -202,21 +202,19 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if reason, err := h.applicationEligibilityReason(ctx, app.JobID, p.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not verify job availability")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not verify job availability")
 		return
 	} else if reason != "" {
-		httputil.WriteErr(w, http.StatusConflict, reason)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", reason)
 		return
 	}
 	if !app.KitReady {
-		httputil.WriteErr(w, http.StatusBadRequest, "build an application kit before applying")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "build an application kit before applying")
 		return
 	}
 	readiness := h.applicationKitReadiness(ctx, p.ID, app)
 	if !readiness.Complete() {
-		httputil.WriteErr(
-			w,
-			http.StatusBadRequest,
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "",
 			"application kit is incomplete: "+strings.Join(readiness.MissingLabels(), ", "),
 		)
 		return
@@ -228,12 +226,12 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 	// Only the caller who wins the status change sends an inbox notification.
 	claimed, err := h.repo.SubmitApplication(ctx, id, p.ID, "assisted")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "submit failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "submit failed")
 		return
 	}
 	app, err = h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil || app == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !claimed {
@@ -249,7 +247,7 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 		notifJobID = &app.JobID
 	}
 	if _, err := h.repo.CreateNotification(ctx, p.ID, "applied", title, body, notifJobID, &app.ID); err != nil {
-		slog.Warn("jobs: submit notification failed", "profile", p.ID, "application", id, "error", err)
+		slog.WarnContext(r.Context(), "jobs: submit notification failed", "profile", p.ID, "application", id, "error", err)
 	}
 
 	h.writeAssistedSubmitResult(ctx, w, p, app)

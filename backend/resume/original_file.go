@@ -113,7 +113,7 @@ func (h *Handler) storeOriginalFile(ctx context.Context, ownerID, resumeID, file
 	digest := hex.EncodeToString(sum[:])
 	key := originalFileKey(ownerID, resumeID, digest, filename, contentType)
 	if _, err := store.Upload(ctx, key, bytes.NewReader(data), contentType); err != nil {
-		slog.Warn("resume: original file not stored; the database copy serves it",
+		slog.WarnContext(ctx, "resume: original file not stored; the database copy serves it",
 			"resume", resumeID, "error", err)
 		return
 	}
@@ -123,7 +123,7 @@ func (h *Handler) storeOriginalFile(ctx context.Context, ownerID, resumeID, file
 	})
 	if err != nil || !found {
 		if err != nil {
-			slog.Warn("resume: original file stored but not indexed; removing it",
+			slog.WarnContext(ctx, "resume: original file stored but not indexed; removing it",
 				"resume", resumeID, "error", err)
 		}
 		deleteStoredObject(ctx, store, key)
@@ -148,7 +148,7 @@ func (h *Handler) serveStoredOriginal(w http.ResponseWriter, r *http.Request, re
 	ctx := r.Context()
 	file, err := repo.ResumeOriginalFileForOwner(ctx, resumeID, ownerID)
 	if err != nil {
-		slog.Warn("resume: stored original lookup failed; serving the database copy",
+		slog.WarnContext(r.Context(), "resume: stored original lookup failed; serving the database copy",
 			"resume", resumeID, "error", err)
 		return false
 	}
@@ -157,12 +157,12 @@ func (h *Handler) serveStoredOriginal(w http.ResponseWriter, r *http.Request, re
 	}
 	data, err := readVerifiedOriginal(ctx, store, file, resumeID, ownerID)
 	if err != nil {
-		slog.Warn("resume: stored original verification failed; serving the database copy", "resume", resumeID, "error", err)
+		slog.WarnContext(r.Context(), "resume: stored original verification failed; serving the database copy", "resume", resumeID, "error", err)
 		return false
 	}
 	writeResumeSourceHeaders(w, file.FileName, file.ContentType)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = w.Write(data) //nolint:gosec // G705: binary attachment download with explicit Content-Type and nosniff.
 	return true
 }
 
@@ -193,7 +193,7 @@ func (h *Handler) PurgeStoredFiles(ctx context.Context, ownerID string) {
 	defer cancel()
 	keys, err := repo.UserFileKeysForOwner(ctx, ownerID)
 	if err != nil {
-		slog.Warn("resume: stored files not listed for erasure", "profile", ownerID, "error", err)
+		slog.WarnContext(ctx, "resume: stored files not listed for erasure", "profile", ownerID, "error", err)
 		return
 	}
 	var left []string
@@ -218,13 +218,13 @@ func (h *Handler) PurgeStoredFiles(ctx context.Context, ownerID string) {
 		}
 	}
 	if len(still) > 0 {
-		slog.Error("resume: stored files left in media storage after erasure", "profile", ownerID, "count", len(still), "keys", still)
+		slog.ErrorContext(ctx, "resume: stored files left in media storage after erasure", "profile", ownerID, "count", len(still), "keys", still)
 	}
 }
 
 func deleteStoredObject(ctx context.Context, store FileStore, key string) bool {
 	if err := store.Delete(ctx, key); err != nil && !errors.Is(err, storage.ErrFileNotFound) {
-		slog.Warn("resume: stored object not deleted", "error", err)
+		slog.WarnContext(ctx, "resume: stored object not deleted", "error", err)
 		return false
 	}
 	return true

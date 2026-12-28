@@ -38,7 +38,7 @@ func (r *Repository) attachTopSources(ctx context.Context, jobs []*JobSummary) {
 		where s.canonical_job_id = any($1::uuid[]) and j.owner_profile_id is null and not j.hidden
 		order by s.first_seen_at asc`, ids)
 	if err != nil {
-		slog.Warn("jobs: attach top sources query failed", "error", err)
+		slog.WarnContext(ctx, "jobs: attach top sources query failed", "error", err)
 		return
 	}
 	defer rows.Close()
@@ -46,7 +46,7 @@ func (r *Repository) attachTopSources(ctx context.Context, jobs []*JobSummary) {
 	for rows.Next() {
 		var canonicalID, source string
 		if err := rows.Scan(&canonicalID, &source); err != nil {
-			slog.Warn("jobs: scan top source row failed", "error", err)
+			slog.WarnContext(ctx, "jobs: scan top source row failed", "error", err)
 			continue
 		}
 		job := byID[canonicalID]
@@ -66,7 +66,7 @@ func (r *Repository) attachTopSources(ctx context.Context, jobs []*JobSummary) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		slog.Warn("jobs: iterate top sources rows failed", "error", err)
+		slog.WarnContext(ctx, "jobs: iterate top sources rows failed", "error", err)
 	}
 }
 
@@ -88,7 +88,7 @@ func (r *Repository) attachDetailSources(ctx context.Context, detail *JobDetail)
 			  and j.owner_profile_id is null and not j.hidden
 			order by s.first_seen_at asc`, detail.ID)
 		if err != nil {
-			slog.Warn("jobs: attach detail sources query failed", "error", err)
+			slog.WarnContext(ctx, "jobs: attach detail sources query failed", "error", err)
 		} else {
 			defer rows.Close()
 			for rows.Next() {
@@ -97,7 +97,7 @@ func (r *Repository) attachDetailSources(ctx context.Context, detail *JobDetail)
 					firstSeen, lastSeen                  time.Time
 				)
 				if err := rows.Scan(&source, &companyName, &extID, &applyURL, &firstSeen, &lastSeen); err != nil {
-					slog.Warn("jobs: scan detail source row failed", "error", err)
+					slog.WarnContext(ctx, "jobs: scan detail source row failed", "error", err)
 					continue
 				}
 				key := strings.ToLower(source) + "|" + applyURL
@@ -115,7 +115,7 @@ func (r *Repository) attachDetailSources(ctx context.Context, detail *JobDetail)
 				})
 			}
 			if err := rows.Err(); err != nil {
-				slog.Warn("jobs: iterate detail sources rows failed", "error", err)
+				slog.WarnContext(ctx, "jobs: iterate detail sources rows failed", "error", err)
 			}
 		}
 	}

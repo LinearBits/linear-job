@@ -65,7 +65,7 @@ func (h *Handler) provisionApplyIdentities(ctx context.Context) int {
 	}
 	candidates, err := lister.ListProfilesMissingApplyIdentity(ctx, applyIdentityBatchLimit)
 	if err != nil {
-		slog.Warn("jobs: apply identity scan failed", "error", err)
+		slog.WarnContext(ctx, "jobs: apply identity scan failed", "error", err)
 		return 0
 	}
 	done := 0
@@ -75,17 +75,17 @@ func (h *Handler) provisionApplyIdentities(ctx context.Context) int {
 		}
 		vault, err := h.ensureApplyInbox(ctx, c.ProfileID)
 		if err != nil {
-			slog.Warn("jobs: apply identity inbox failed", "profile", c.ProfileID, "error", err)
+			slog.WarnContext(ctx, "jobs: apply identity inbox failed", "profile", c.ProfileID, "error", err)
 			continue
 		}
 		if _, err := h.aiApplySiteUsername(ctx, store, c.ProfileID, firstNonBlank(vault.FullName, c.DisplayName)); err != nil {
-			slog.Warn("jobs: apply identity username failed", "profile", c.ProfileID, "error", err)
+			slog.WarnContext(ctx, "jobs: apply identity username failed", "profile", c.ProfileID, "error", err)
 			continue
 		}
 		done++
 	}
 	if done > 0 {
-		slog.Info("jobs: apply identities provisioned", "count", done, "scanned", len(candidates))
+		slog.InfoContext(ctx, "jobs: apply identities provisioned", "count", done, "scanned", len(candidates))
 	}
 	return done
 }

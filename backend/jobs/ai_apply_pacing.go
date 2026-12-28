@@ -306,7 +306,7 @@ func (h *Handler) aiApplyPacing(ctx context.Context) (AIApplyPacingConfig, aiApp
 		}
 	}
 	if load.err != nil {
-		slog.Warn("jobs: AI Apply pacing read failed; using the last known limits", "error", load.err)
+		slog.WarnContext(ctx, "jobs: AI Apply pacing read failed; using the last known limits", "error", load.err)
 		return pc.lastKnown(), store, true
 	}
 	return load.cfg, store, true

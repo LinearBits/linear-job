@@ -15,7 +15,7 @@ func (h *Handler) quotesCandidateMail(ctx context.Context, profileID, threadID s
 	}
 	ok, err := h.repo.QuotesOutboundMessage(ctx, profileID, threadID, quoted)
 	if err != nil {
-		slog.Warn("mailinbound: outbound reference check failed", "thread", threadID, "error", err)
+		slog.WarnContext(ctx, "mailinbound: outbound reference check failed", "thread", threadID, "error", err)
 		return false
 	}
 	return ok
@@ -44,7 +44,7 @@ func (h *Handler) fromCandidate(ctx context.Context, profileID, from string) boo
 	}
 	ok, err := h.repo.IsCandidateAddress(ctx, profileID, from)
 	if err != nil {
-		slog.Warn("mailinbound: forward sender check failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "mailinbound: forward sender check failed", "profile", profileID, "error", err)
 		return false
 	}
 	return ok

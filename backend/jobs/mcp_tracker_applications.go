@@ -101,7 +101,8 @@ func mcpCreateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 		AppliedAt:      appliedAt,
 	}
 	separate, _ := args["separate"].(bool)
-	if finder := h.storesView().trackedJobFinder; finder != nil {		lookup := ExtensionCaptureLookup{SourceURL: in.URL, CanonicalURL: in.URL}
+	if finder := h.storesView().trackedJobFinder; finder != nil {
+		lookup := ExtensionCaptureLookup{SourceURL: in.URL, CanonicalURL: in.URL}
 		lookup.describe(in.Title, in.Company, in.Location)
 		record, err := finder.FindExtensionCapture(ctx, p.ID, lookup)
 		if err != nil {

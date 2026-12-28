@@ -45,9 +45,9 @@ func (h *Handler) writeApplicationUpdateError(w http.ResponseWriter, r *http.Req
 	case errors.Is(err, errApplicationVersionConflict):
 		h.writeApplicationConflict(w, r.Context(), id, profileID)
 	case errors.Is(err, errApplicationResumeSelection):
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 	default:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 	}
 	return true
 }

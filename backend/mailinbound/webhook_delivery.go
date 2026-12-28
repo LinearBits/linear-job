@@ -47,6 +47,6 @@ func (h *Handler) forwardIfWanted(ctx context.Context, profile *applymail.InboxP
 	}
 	forward := !ownPersonalCopy(subject) && h.repo.ShouldForwardLabel(ctx, profile.ProfileID, label)
 	if err := h.repo.SettleEmailForward(ctx, messageID, profile.ProfileID, forward); err != nil {
-		slog.Warn("mailinbound: forward settle failed", "message", messageID, "profile", profile.ProfileID, "error", err)
+		slog.WarnContext(ctx, "mailinbound: forward settle failed", "message", messageID, "profile", profile.ProfileID, "error", err)
 	}
 }

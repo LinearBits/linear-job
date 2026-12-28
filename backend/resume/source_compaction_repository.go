@@ -153,13 +153,13 @@ func (r *Repository) compactOriginalBatch(ctx context.Context, after string) (st
 		}
 		if !item.linked {
 			if err := r.backfillUnlinkedOriginal(ctx, item.id, item.owner); err != nil {
-				slog.Warn("resume: unlinked original backfill deferred", "resume", item.id, "error", err)
+				slog.WarnContext(ctx, "resume: unlinked original backfill deferred", "resume", item.id, "error", err)
 				after = item.id
 				continue
 			}
 		}
 		if _, err := r.ReleaseResumeDatabaseCopy(ctx, item.id, item.owner); err != nil {
-			slog.Warn("resume: original compaction deferred", "resume", item.id, "error", err)
+			slog.WarnContext(ctx, "resume: original compaction deferred", "resume", item.id, "error", err)
 		}
 		after = item.id
 	}

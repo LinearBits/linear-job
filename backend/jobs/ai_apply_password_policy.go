@@ -207,7 +207,7 @@ func (h *Handler) takePasswordReveal(w http.ResponseWriter, r *http.Request, pro
 	}
 	auditPasswordReveal(r.Context(), profileID, "", false, "rate-limited")
 	w.Header().Set("Retry-After", strconv.Itoa(max(1, int(wait.Seconds()))))
-	httputil.WriteErr(w, http.StatusTooManyRequests, "Too many password reveals. Try again later.")
+	httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "Too many password reveals. Try again later.")
 	return false
 }
 

@@ -42,7 +42,7 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 		VariantID     string `json:"variantId"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	title := clampLen(strings.TrimSpace(body.Title), maxTitleLen)
@@ -52,7 +52,7 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	jd := strings.TrimSpace(body.Description)
 
 	if pageURL == "" && (title == "" || company == "") && jd == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "url, description, or title and company required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "url, description, or title and company required")
 		return
 	}
 
@@ -113,7 +113,8 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if company != "" {
-		if cStore := h.storesView().extensionCompanyContactsStore; cStore != nil {			if contacts, total, cerr := cStore.ListWarmContactsAtCompany(r.Context(), profileID, company, 3); cerr == nil {
+		if cStore := h.storesView().extensionCompanyContactsStore; cStore != nil {
+			if contacts, total, cerr := cStore.ListWarmContactsAtCompany(r.Context(), profileID, company, 3); cerr == nil {
 				resp["warmContactsCount"] = total
 				if contacts != nil {
 					resp["warmContacts"] = contacts
@@ -123,12 +124,14 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	}
 
 	cooldownDays := defaultReapplyCooldownDays
-	if aiStore := h.storesView().aiApplyStore; aiStore != nil {		if settings, err := aiStore.GetAIApplySettings(r.Context(), profileID); err == nil {
+	if aiStore := h.storesView().aiApplyStore; aiStore != nil {
+		if settings, err := aiStore.GetAIApplySettings(r.Context(), profileID); err == nil {
 			cooldownDays = settings.ReapplyCooldownDays
 		}
 	}
 	if cooldownDays > 0 {
-		if histStore := h.storesView().reapplyHistoryStore; histStore != nil {			now := time.Now().UTC()
+		if histStore := h.storesView().reapplyHistoryStore; histStore != nil {
+			now := time.Now().UTC()
 			if priors, perr := histStore.ListRecentSubmittedApplications(r.Context(), profileID, now.Add(-time.Duration(cooldownDays)*24*time.Hour)); perr == nil {
 				canon := firstNonBlank(applyURL, pageURL)
 				if conflict := detectReapplyConflict(reapplyTarget{

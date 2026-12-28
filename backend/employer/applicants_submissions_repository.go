@@ -212,7 +212,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	key, sha, uploaded, upErr := uploadSubmissionResumeObject(ctx, r.files, target.OrganizationID, filename, contentType, resumeFile)
 	resumeFileSHA256 = sha
 	if upErr != nil {
-		slog.Warn("employer: submission resume bucket upload failed; falling back to database copy",
+		slog.WarnContext(ctx, "employer: submission resume bucket upload failed; falling back to database copy",
 			"organization", target.OrganizationID, "error", upErr)
 	} else if uploaded {
 		resumeStorageKey = &key

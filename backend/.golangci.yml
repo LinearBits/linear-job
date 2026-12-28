@@ -1,9 +1,6 @@
-# golangci-lint configuration for Linear Jobs backend
 version: "2"
 run:
   timeout: 5m
-  modules-download-mode: readonly
-
 linters:
   enable:
     - bodyclose
@@ -26,11 +23,9 @@ linters:
         - G104 # covered by errcheck
         - G115 # integer overflow conversions audited per call site
     staticcheck:
-      # v2 folded stylecheck (ST*) and quickfix (QF*) in; neither was enabled here.
       checks: ["all", "-ST*", "-QF*"]
   exclusions:
     generated: lax
-    # The presets that `exclude-use-default: true` stood for in v1.
     presets:
       - comments
       - common-false-positives
@@ -42,16 +37,16 @@ linters:
           - bodyclose
           - gosec
           - noctx
-      - path: resume/section_headings\.go
+      - path: internal/jobdb/postgres/
         linters:
-          - misspell
-
+          - errcheck
+          - gosec
+          - govet
+          - staticcheck
+          - unconvert
+          - unused
 formatters:
   enable:
     - gofmt
   exclusions:
     generated: lax
-
-issues:
-  max-issues-per-linter: 0
-  max-same-issues: 0

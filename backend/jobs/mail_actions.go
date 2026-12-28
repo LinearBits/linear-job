@@ -50,7 +50,7 @@ func (h *Handler) mailThreadAction(w http.ResponseWriter, r *http.Request) (stri
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return "", "", nil, false
 	}
 	return p.ID, id, store, true
@@ -120,7 +120,7 @@ func (h *Handler) handleLabelMailThread(w http.ResponseWriter, r *http.Request) 
 	store := h.storesView().mailThreadTagStore
 	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	var body struct {
@@ -131,21 +131,21 @@ func (h *Handler) handleLabelMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	label := strings.ToLower(strings.TrimSpace(body.Label))
 	if label != "" && !knownMailLabel(label) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown label")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown label")
 		return
 	}
 	updated, err := store.SetEmailThreadLabel(r.Context(), profileID, threadID, label)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !updated {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	effective, source, err := store.EmailThreadLabel(r.Context(), profileID, threadID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"label": effective, "labelSource": source})
@@ -167,26 +167,26 @@ func (h *Handler) handleLinkMailThread(w http.ResponseWriter, r *http.Request) {
 	body.ApplicationID = strings.TrimSpace(body.ApplicationID)
 	if body.ApplicationID != "" {
 		if _, err := database.ParseUUID(body.ApplicationID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 	}
 	updated, err := store.LinkEmailThreadApplication(r.Context(), profileID, threadID, body.ApplicationID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !updated {
-		httputil.WriteErr(w, http.StatusNotFound, "thread or application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread or application not found")
 		return
 	}
 	thread, err := h.repo.GetEmailThread(r.Context(), threadID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if thread == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"thread": thread})
@@ -238,7 +238,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	}
 	messageID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil || messageID <= 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid message id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid message id")
 		return
 	}
 	var body struct {
@@ -252,20 +252,20 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	// address cannot relay mail to third parties.
 	addr, err := netmail.ParseAddress(strings.TrimSpace(p.Email))
 	if err != nil || addr.Address == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "Add an email address to your account to forward mail to it.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Add an email address to your account to forward mail to it.")
 		return
 	}
 	if to := strings.TrimSpace(body.To); to != "" && !strings.EqualFold(to, addr.Address) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Mail forwards only to your account email.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Mail forwards only to your account email.")
 		return
 	}
 	note := strings.TrimSpace(body.Note)
 	if tooLong(note, maxForwardNoteLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the note to 4,000 characters or fewer.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the note to 4,000 characters or fewer.")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(note) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(note))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(note))
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
@@ -274,11 +274,11 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	}
 	original, err := store.GetEmailMessage(ctx, p.ID, messageID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if original == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "message not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "message not found")
 		return
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
@@ -287,11 +287,11 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "enable your apply inbox before forwarding")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "enable your apply inbox before forwarding")
 		return
 	}
 	if !h.currentApplyInboxHealth(ctx, vault, p.Email).Active {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
@@ -311,7 +311,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		// Nothing went out: give back the send allowOutboundMail reserved.
 		h.releaseOutboundMail(ctx, p.ID, mailSlot)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "send failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "send failed")
 		return
 	}
 	providerID := ""
@@ -323,7 +323,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		vault.ApplyInboxAddress, []string{addr.Address}, text, "", raw)
 	if err != nil {
 		// The mail is already out; failing the request would invite a resend.
-		slog.Warn("jobs: store forwarded message failed", "thread", original.ThreadID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: store forwarded message failed", "thread", original.ThreadID, "error", err)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"message": stored})
 }
@@ -339,7 +339,7 @@ func (h *Handler) handleGetMailForwarding(w http.ResponseWriter, r *http.Request
 	}
 	settings, err := store.GetMailForwardSettings(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"forwarding": settings, "labels": MailLabels})
@@ -362,7 +362,7 @@ func (h *Handler) handlePutMailForwarding(w http.ResponseWriter, r *http.Request
 	for _, l := range body.Labels {
 		l = strings.TrimSpace(l)
 		if !knownMailLabel(l) {
-			httputil.WriteErr(w, http.StatusBadRequest, "unknown category: "+l)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown category: "+l)
 			return
 		}
 		if !containsFold(labels, l) {
@@ -372,7 +372,7 @@ func (h *Handler) handlePutMailForwarding(w http.ResponseWriter, r *http.Request
 	body.Labels = labels
 	saved, err := store.PutMailForwardSettings(r.Context(), p.ID, body)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"forwarding": saved, "labels": MailLabels})

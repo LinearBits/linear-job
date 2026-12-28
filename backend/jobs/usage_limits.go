@@ -78,6 +78,6 @@ func (h *Handler) releaseUsage(ctx context.Context, profileID string, slot usage
 		return
 	}
 	if err := store.ReleaseUsage(context.WithoutCancel(ctx), profileID, slot.id); err != nil {
-		slog.Warn("jobs: usage release failed", "profile", profileID, "usage", slot.id, "error", err)
+		slog.WarnContext(ctx, "jobs: usage release failed", "profile", profileID, "usage", slot.id, "error", err)
 	}
 }

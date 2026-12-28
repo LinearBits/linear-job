@@ -39,7 +39,7 @@ func (h *Handler) handleGetApplicantPhoto(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if state, ok := h.auth.(impersonationState); ok && state.IsImpersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "hidden while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "hidden while impersonating")
 		return
 	}
 	store, ok := h.photoStore(w)
@@ -48,11 +48,11 @@ func (h *Handler) handleGetApplicantPhoto(w http.ResponseWriter, r *http.Request
 	}
 	contentType, data, found, err := store.GetApplicantPhoto(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "no photo")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no photo")
 		return
 	}
 	writePhoto(w, contentType, data)
@@ -70,20 +70,20 @@ func (h *Handler) handlePutApplicantPhoto(w http.ResponseWriter, r *http.Request
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxApplicantPhotoBytes))
 	var tooLarge *http.MaxBytesError
 	if errors.As(err, &tooLarge) {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "Use an image of 2 MB or less.")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "Use an image of 2 MB or less.")
 		return
 	}
 	if err != nil || len(data) == 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick a photo to upload.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick a photo to upload.")
 		return
 	}
 	contentType, ok := sniffPhotoType(data)
 	if !ok {
-		httputil.WriteErr(w, http.StatusUnsupportedMediaType, "Use a JPEG, PNG or WebP image.")
+		httputil.WriteErrForRequest(w, r, http.StatusUnsupportedMediaType, "", "Use a JPEG, PNG or WebP image.")
 		return
 	}
 	if err := store.PutApplicantPhoto(r.Context(), p.ID, contentType, data); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"hasPhoto": true, "contentType": contentType})
@@ -99,7 +99,7 @@ func (h *Handler) handleDeleteApplicantPhoto(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if err := store.DeleteApplicantPhoto(r.Context(), p.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -125,11 +125,11 @@ func (h *Handler) handleRunnerPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	contentType, data, found, err := store.GetApplicantPhoto(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "no photo on record")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no photo on record")
 		return
 	}
 	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote("Photo."+photoExtensions[contentType]))

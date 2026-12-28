@@ -39,12 +39,12 @@ func (h *Handler) handleAdminGetAIApplyPacing(w http.ResponseWriter, r *http.Req
 	}
 	cfg, err := repo.LoadAIApplyPacing(r.Context())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "pacing query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "pacing query failed")
 		return
 	}
 	cooldowns, err := repo.ListAIApplySiteCooldowns(r.Context(), 100)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cooldown query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -113,11 +113,11 @@ func (h *Handler) handleAdminPutAIApplyPacing(w http.ResponseWriter, r *http.Req
 		body.Modes[mode] = l
 	}
 	if err := validateAIApplyPacing(body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	if err := repo.SaveAIApplyPacing(r.Context(), body); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "pacing save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "pacing save failed")
 		return
 	}
 	h.invalidateAIApplyPacing()
@@ -140,16 +140,16 @@ func (h *Handler) handleAdminClearAIApplyCooldown(w http.ResponseWriter, r *http
 	}
 	key := strings.TrimSpace(body.SiteKey)
 	if key == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "siteKey required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "siteKey required")
 		return
 	}
 	found, err := repo.ClearAIApplySiteCooldown(r.Context(), key)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown clear failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cooldown clear failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "site not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "site not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"cleared": key})

@@ -144,21 +144,21 @@ func (h *Handler) handleGetMailExtractedActions(w http.ResponseWriter, r *http.R
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	thread, err := h.repo.GetEmailThread(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "thread query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "thread query failed")
 		return
 	}
 	if thread == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	messages, err := h.repo.ListEmailMessages(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "messages query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "messages query failed")
 		return
 	}
 	body := ""
@@ -190,25 +190,25 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	thread, err := h.repo.GetEmailThread(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "thread query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "thread query failed")
 		return
 	}
 	if thread == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	messages, err := h.repo.ListEmailMessages(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "messages query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "messages query failed")
 		return
 	}
 	if strings.TrimSpace(thread.ApplicationID) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "link this email thread to an application first")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "link this email thread to an application first")
 		return
 	}
 	var body struct {
@@ -225,11 +225,11 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 
 	app, err := h.repo.GetApplication(ctx, thread.ApplicationID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "linked application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "linked application not found")
 		return
 	}
 
@@ -246,7 +246,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 	case "schedule_interview":
 		offersStore, ok := h.offersPrepStore()
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "database unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database unavailable")
 			return
 		}
 		roundName := clampLen(strings.TrimSpace(body.RoundName), 120)
@@ -266,7 +266,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 		}
 		created, err := offersStore.CreateInterviewPrepNote(ctx, p.ID, app.ID, roundName, roundType, thread.Counterpart, "", noteText, "upcoming", nil, nil)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not create interview round")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not create interview round")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusCreated, map[string]any{"created": "interview_round", "prepNote": created})
@@ -274,7 +274,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 	case "add_deadline_reminder":
 		pipeStore, ok := h.pipelineStore()
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "database unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database unavailable")
 			return
 		}
 		dueDays := body.DueDays
@@ -292,7 +292,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 		}
 		ev, err := pipeStore.InsertApplicationEvent(ctx, app.ID, p.ID, "reminder", app.Status, app.Status, noteText, &dueAt)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not create reminder")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not create reminder")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusCreated, map[string]any{"created": "reminder", "reminder": ev})
@@ -300,7 +300,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 	case "log_offer":
 		offersStore, ok := h.offersPrepStore()
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "database unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database unavailable")
 			return
 		}
 		base := 0
@@ -310,7 +310,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 			base = *extracted.EstimatedBase
 		}
 		if base < 0 || base > 10_000_000 {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid baseSalary")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid baseSalary")
 			return
 		}
 		notes := strings.TrimSpace(body.Note)
@@ -341,12 +341,12 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 			Notes:           &notes,
 		})
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not create offer")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not create offer")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusCreated, map[string]any{"created": "offer", "offer": computeTotalComp(offer)})
 
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "action must be schedule_interview, add_deadline_reminder, or log_offer")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "action must be schedule_interview, add_deadline_reminder, or log_offer")
 	}
 }

@@ -10,10 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-bits/shared/safe"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -200,30 +199,6 @@ func optUUIDParam(s string) (pgtype.UUID, error) {
 		return pgtype.UUID{}, nil
 	}
 	return database.ParseUUID(s)
-}
-
-func keysetCursorUUID(cursor string) (pgtype.UUID, error) {
-	if strings.TrimSpace(cursor) == "" {
-		return pgtype.UUID{Valid: true}, nil
-	}
-	return database.ParseUUID(cursor)
-}
-
-func normalizeGlobalCountry(raw string) string {
-	c := strings.Join(strings.Fields(raw), " ")
-	switch strings.ToLower(c) {
-	case "", "all", "global", "worldwide":
-		return ""
-	}
-	if name := resolveCountryName(c); name != "" {
-		return name
-	}
-	if len(c) == 2 {
-		if name := jobparse.CountryNameForCode(c); name != "" {
-			return name
-		}
-	}
-	return c
 }
 
 func jobWorkMode(job JobSummary) string {

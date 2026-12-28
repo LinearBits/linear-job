@@ -242,7 +242,7 @@ func (h *Handler) handleWeeklyCareerReport(w http.ResponseWriter, r *http.Reques
 	}
 	report, err := store.QueryWeeklyCareerReport(ctx, p.ID, since, now, days)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "weekly report query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "weekly report query failed")
 		return
 	}
 
@@ -253,7 +253,7 @@ func (h *Handler) handleWeeklyCareerReport(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	highPriorityFollowUps := 0
-	if fq := h.storesView().followUpQueueStore; fq != nil {		// Count what the outreach queue itself shows as priority 1: a bare
+	if fq := h.storesView().followUpQueueStore; fq != nil { // Count what the outreach queue itself shows as priority 1: a bare
 		// "past round" test counted rounds of any age and ones the user just
 		// followed up on, which the queue (7-day window, 5-day suppression)
 		// never lists, so the report promised items that were not there.

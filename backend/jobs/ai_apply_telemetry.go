@@ -65,12 +65,12 @@ func (h *Handler) handleAIApplyATSHealth(w http.ResponseWriter, r *http.Request)
 		return store.QueryATSProviderHealth(ctx)
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "ats health query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "ats health query failed")
 		return
 	}
 	cooldowns, err := store.QuerySiteCooldowns(ctx, p.ID, p.CanManageJobSources())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "ats health query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "ats health query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -96,7 +96,7 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -115,7 +115,8 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 	stillMissing := []string{}
 
 	cooldownDays := defaultReapplyCooldownDays
-	if aiStore := h.storesView().aiApplyStore; aiStore != nil {		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
+	if aiStore := h.storesView().aiApplyStore; aiStore != nil {
+		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
 			cooldownDays = settings.ReapplyCooldownDays
 		}
 	}
@@ -123,10 +124,11 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 	// The recent submissions every application is checked against, read once.
 	now := time.Now().UTC()
 	var priors []priorSubmittedRow
-	if histStore := h.storesView().reapplyHistoryStore; histStore != nil && cooldownDays > 0 {		var err error
+	if histStore := h.storesView().reapplyHistoryStore; histStore != nil && cooldownDays > 0 {
+		var err error
 		priors, err = histStore.ListRecentSubmittedApplications(ctx, p.ID, now.Add(-time.Duration(cooldownDays)*24*time.Hour))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "cooldown check unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "cooldown check unavailable")
 			return
 		}
 	}
@@ -143,7 +145,7 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 		var err error
 		apps, err = h.repo.ListApplicationsByIDs(ctx, p.ID, validAppIDs)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application lookup failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application lookup failed")
 			return
 		}
 	}

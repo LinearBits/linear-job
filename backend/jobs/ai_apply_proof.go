@@ -165,7 +165,7 @@ func (h *Handler) persistRunSubmissionProof(ctx context.Context, store aiApplySt
 	record, _, _ := h.buildSubmissionProofRecord(ctx, profileID, run, confirmationURL, confirmationSnippet)
 	if ps, ok := store.(aiApplyProofStore); ok {
 		if err := ps.SaveAIApplySubmissionProof(ctx, profileID, run.ID, record); err != nil {
-			slog.Warn("jobs: saving AI Apply submission proof failed", "profile", profileID, "run", run.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: saving AI Apply submission proof failed", "profile", profileID, "run", run.ID, "error", err)
 			return run
 		}
 		if refreshed, err := store.GetAIApplyRun(ctx, profileID, run.ID); err == nil && refreshed != nil {
@@ -195,17 +195,17 @@ func (h *Handler) handleAIApplySubmissionProof(w http.ResponseWriter, r *http.Re
 
 	runID := r.PathValue("id")
 	if runID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "missing run ID")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "missing run ID")
 		return
 	}
 
 	run, err := store.GetAIApplyRun(ctx, p.ID, runID)
 	if err != nil || run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "run not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "run not found")
 		return
 	}
 	if run.Status != aiRunSubmitted {
-		httputil.WriteErr(w, http.StatusConflict, "submission proof is only available for submitted runs")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "submission proof is only available for submitted runs")
 		return
 	}
 

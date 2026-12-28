@@ -32,7 +32,7 @@ func (h *Handler) compactOriginal(ctx context.Context, resumeID, ownerID string)
 		return
 	}
 	if _, err := repo.ReleaseResumeDatabaseCopy(ctx, resumeID, ownerID); err != nil {
-		slog.Warn("resume: original verification failed; retained database bytes", "resume", resumeID, "error", err)
+		slog.WarnContext(ctx, "resume: original verification failed; retained database bytes", "resume", resumeID, "error", err)
 	}
 }
 
@@ -55,7 +55,7 @@ func (h *Handler) startOriginalCompaction(ctx context.Context) {
 		next, err := repo.compactOriginalBatch(pass, after)
 		after = next
 		if err != nil {
-			slog.Warn("resume: original compaction pass failed", "error", err)
+			slog.WarnContext(ctx, "resume: original compaction pass failed", "error", err)
 		}
 	}
 	safe.Go(ctx, "resume.source_compaction", func(ctx context.Context) {

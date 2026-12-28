@@ -42,7 +42,7 @@ func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
 	}
 	runs, err := store.ClaimNeedsYouDigests(ctx, needsYouDigestAccounts)
 	if err != nil {
-		slog.Warn("jobs: AI Apply needs-you digest claim failed", "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply needs-you digest claim failed", "error", err)
 		return
 	}
 	// Claiming marks the runs announced, so the digests go out even when the
@@ -63,7 +63,8 @@ func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
 func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs []needsYouRun) {
 	profileID := runs[0].ProfileID
 	subject, body := needsYouDigestText(runs)
-	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {		if _, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
+	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {
+		if _, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
 			ProfileID: profileID,
 			Workspace: notify.WorkspaceCandidate,
 			Event:     needsYouEvent,
@@ -71,7 +72,7 @@ func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs
 			Subject:   subject,
 			Body:      body,
 		}); err != nil {
-			slog.Warn("jobs: AI Apply needs-you email failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply needs-you email failed", "profile", profileID, "error", err)
 		}
 	}
 	links := h.storesView().telegramLinkReader
@@ -84,7 +85,7 @@ func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs
 		return
 	}
 	if err := bot.send(ctx, link.chatID, subject+"\n\n"+body, nil); err != nil {
-		slog.Warn("jobs: AI Apply needs-you Telegram message failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply needs-you Telegram message failed", "profile", profileID, "error", err)
 	}
 }
 

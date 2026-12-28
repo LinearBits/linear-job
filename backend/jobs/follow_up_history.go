@@ -85,13 +85,14 @@ func parseFollowUpHistoryLimit(r *http.Request, fallback int) int {
 
 func (h *Handler) writeFollowUpHistory(w http.ResponseWriter, r *http.Request, profileID, displayName string) {
 	ctx := r.Context()
-	if h.storesView().followUpQueueStore == nil {		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+	if h.storesView().followUpQueueStore == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	histStore := h.storesView().followUpHistoryStore
 	ok := histStore != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "follow-up history unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "follow-up history unavailable")
 		return
 	}
 
@@ -121,7 +122,7 @@ func (h *Handler) writeFollowUpHistory(w http.ResponseWriter, r *http.Request, p
 		}
 	})
 	if err := errors.Join(dueErr, err); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-ups query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "follow-ups query failed")
 		return
 	}
 	upcoming := buildUpcomingFollowUps(appRows, contactRows, senderName, now)

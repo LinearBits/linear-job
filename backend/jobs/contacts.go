@@ -69,7 +69,7 @@ func contactListFilters(w http.ResponseWriter, r *http.Request) (companyID, appl
 			continue
 		}
 		if _, err := database.ParseUUID(f.value); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid "+f.name)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid "+f.name)
 			return "", "", false
 		}
 	}
@@ -83,7 +83,7 @@ func (h *Handler) handleListContacts(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	companyID, applicationID, ok := contactListFilters(w, r)
@@ -92,7 +92,7 @@ func (h *Handler) handleListContacts(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, offset, err := parseContactPage(r)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	var (
@@ -109,7 +109,7 @@ func (h *Handler) handleListContacts(w http.ResponseWriter, r *http.Request) {
 		list = pageSlice(list, limit, offset)
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if list == nil {
@@ -198,7 +198,7 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	var body contactBody
@@ -207,13 +207,13 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 	}
 	body.FullName = clampLen(strings.TrimSpace(body.FullName), maxTitleLen)
 	if body.FullName == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "fullName is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "fullName is required")
 		return
 	}
 	email := clampLen(strings.TrimSpace(body.Email), maxShortFieldLen)
 	linkedin, ok := validateContactLinkedInURL(body.LinkedInURL)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid linkedinUrl: must be an http or https URL")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid linkedinUrl: must be an http or https URL")
 		return
 	}
 
@@ -221,7 +221,7 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 	if email != "" || linkedin != "" {
 		dup, err := store.FindContactDuplicate(r.Context(), p.ID, email, linkedin)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if dup != nil {
@@ -236,11 +236,11 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 
 	setFollowUp, followUpAt, ferr := parseNullableTimestamp(body.NextFollowUpAt)
 	if ferr != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid nextFollowUpAt")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid nextFollowUpAt")
 		return
 	}
 	if strings.TrimSpace(body.LeadStatus) != "" && !validLeadStatus(body.LeadStatus) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid leadStatus")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid leadStatus")
 		return
 	}
 	contact, err := store.CreateContact(r.Context(), ContactInput{
@@ -261,11 +261,11 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 		Tags:              normalizeLeadTags(body.Tags),
 	})
 	if database.IsForeignKeyViolation(err) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown companyId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown companyId")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"contact": contact})
@@ -294,16 +294,16 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	existing, err := store.GetContact(r.Context(), r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if existing == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 		return
 	}
 	var body contactPatchBody
@@ -331,7 +331,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	if body.FullName != nil {
 		name := clampLen(strings.TrimSpace(*body.FullName), maxTitleLen)
 		if name == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "fullName cannot be empty")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "fullName cannot be empty")
 			return
 		}
 		in.FullName = name
@@ -345,7 +345,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	if body.LinkedInURL != nil {
 		linkedin, ok := validateContactLinkedInURL(*body.LinkedInURL)
 		if !ok {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid linkedinUrl: must be an http or https URL")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid linkedinUrl: must be an http or https URL")
 			return
 		}
 		in.LinkedInURL = linkedin
@@ -358,7 +358,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.LeadStatus != nil {
 		if !validLeadStatus(*body.LeadStatus) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid leadStatus")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid leadStatus")
 			return
 		}
 		in.LeadStatus = normalizeLeadStatus(*body.LeadStatus)
@@ -366,7 +366,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	if body.NextFollowUpAt != nil {
 		setFollowUp, followUpAt, ferr := parseNullableTimestamp(body.NextFollowUpAt)
 		if ferr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid nextFollowUpAt")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid nextFollowUpAt")
 			return
 		}
 		in.SetNextFollowUpAt = setFollowUp
@@ -381,15 +381,15 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 	}
 	updated, err := store.UpdateContact(r.Context(), in)
 	if database.IsForeignKeyViolation(err) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown companyId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown companyId")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"contact": updated})
@@ -402,16 +402,16 @@ func (h *Handler) handleDeleteContact(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	deleted, err := store.DeleteContact(r.Context(), r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"deleted": true})
@@ -424,7 +424,7 @@ func (h *Handler) handleApplicationContacts(w http.ResponseWriter, r *http.Reque
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	applicationID := r.PathValue("id")
@@ -437,25 +437,25 @@ func (h *Handler) handleApplicationContacts(w http.ResponseWriter, r *http.Reque
 	}
 	body.ContactID = strings.TrimSpace(body.ContactID)
 	if body.ContactID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "contactId is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "contactId is required")
 		return
 	}
 	if _, err := database.ParseUUID(applicationID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 		return
 	}
 	if _, err := database.ParseUUID(body.ContactID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid contactId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid contactId")
 		return
 	}
 	if body.Action == "detach" {
 		removed, err := store.DetachContact(r.Context(), p.ID, applicationID, body.ContactID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "detach failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "detach failed")
 			return
 		}
 		if !removed {
-			httputil.WriteErr(w, http.StatusNotFound, "attachment not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "attachment not found")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"detached": true})
@@ -463,11 +463,11 @@ func (h *Handler) handleApplicationContacts(w http.ResponseWriter, r *http.Reque
 	}
 	attached, err := store.AttachContact(r.Context(), p.ID, applicationID, body.ContactID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "attach failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "attach failed")
 		return
 	}
 	if !attached {
-		httputil.WriteErr(w, http.StatusNotFound, "application or contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application or contact not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"attached": true})
@@ -480,7 +480,7 @@ func (h *Handler) handleCreateContactTouch(w http.ResponseWriter, r *http.Reques
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	contactID := r.PathValue("id")
@@ -505,7 +505,7 @@ func (h *Handler) handleCreateContactTouch(w http.ResponseWriter, r *http.Reques
 	appID := strings.TrimSpace(body.ApplicationID)
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 	}
@@ -519,11 +519,11 @@ func (h *Handler) handleCreateContactTouch(w http.ResponseWriter, r *http.Reques
 		FollowUpAt:    body.FollowUpAt,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "log failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "log failed")
 		return
 	}
 	if touch == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "contact or application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact or application not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"touch": touch})
@@ -536,7 +536,7 @@ func (h *Handler) handleListFollowUps(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	// One application's card asks for everything scheduled against it, upcoming
@@ -545,7 +545,7 @@ func (h *Handler) handleListFollowUps(w http.ResponseWriter, r *http.Request) {
 	var err error
 	if appID := strings.TrimSpace(r.URL.Query().Get("applicationId")); appID != "" {
 		if _, perr := database.ParseUUID(appID); perr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 		list, err = store.ListApplicationFollowUps(r.Context(), p.ID, appID)
@@ -553,7 +553,7 @@ func (h *Handler) handleListFollowUps(w http.ResponseWriter, r *http.Request) {
 		list, err = store.ListDueFollowUps(r.Context(), p.ID, time.Now().UTC())
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if list == nil {

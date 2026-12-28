@@ -403,12 +403,12 @@ func (h *Handler) handleListInterviewLoops(w http.ResponseWriter, r *http.Reques
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	notes, err := store.ListInterviewPrepNotes(ctx, p.ID, "")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "prep notes lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "prep notes lookup failed")
 		return
 	}
 	h.hydratePrepNoteSlice(ctx, p.ID, notes)
@@ -419,7 +419,7 @@ func (h *Handler) handleListInterviewLoops(w http.ResponseWriter, r *http.Reques
 	}
 	apps, err := h.interviewLoopApplications(ctx, p.ID, notes, events)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "applications lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "applications lookup failed")
 		return
 	}
 	loops := buildInterviewLoops(apps, notes, events, time.Now().UTC())
@@ -440,21 +440,21 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 
@@ -558,13 +558,14 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	var note InterviewPrepNoteDTO
-	if atomicStore := h.storesView().interviewDebriefStore; atomicStore != nil {		note, err = atomicStore.CreateInterviewPrepNoteWithExtras(
+	if atomicStore := h.storesView().interviewDebriefStore; atomicStore != nil {
+		note, err = atomicStore.CreateInterviewPrepNoteWithExtras(
 			ctx, p.ID, appID, roundName, roundType,
 			"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
 			checklist, recIDs,
 		)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save session debrief")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not save session debrief")
 			return
 		}
 	} else {
@@ -573,14 +574,14 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 			"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
 		)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save session debrief")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not save session debrief")
 			return
 		}
 		if err := h.applyInterviewPrepExtras(ctx, p.ID, &note, checklist, nil, false, recIDs); err != nil {
 			if _, delErr := store.DeleteInterviewPrepNote(context.WithoutCancel(ctx), note.ID, p.ID); delErr != nil {
-				slog.Warn("jobs: failed to roll back orphaned session debrief", "noteId", note.ID, "error", delErr)
+				slog.WarnContext(r.Context(), "jobs: failed to roll back orphaned session debrief", "noteId", note.ID, "error", delErr)
 			}
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save interview checklist")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not save interview checklist")
 			return
 		}
 	}

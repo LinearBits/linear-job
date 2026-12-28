@@ -109,7 +109,7 @@ func (h *Handler) serveRoleFastTrackPlaybook(w http.ResponseWriter, r *http.Requ
 	}
 
 	if req.Title == "" && req.Company == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "title or company is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "title or company is required")
 		return
 	}
 	if req.EmploymentType == "" {

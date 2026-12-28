@@ -17,20 +17,20 @@ func (h *Handler) handleGetResumeSourceLayout(w http.ResponseWriter, r *http.Req
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	filename, contentType, data, found, err := h.resumeSourceBytes(ctx, r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if len(data) > maxSourceLayoutBytes {
@@ -41,14 +41,14 @@ func (h *Handler) handleGetResumeSourceLayout(w http.ResponseWriter, r *http.Req
 	}
 	layout, err := AnalyzeSourceLayout(filename, contentType, data)
 	if err != nil {
-		slog.Debug("resume: source layout unreadable", "resume", r.PathValue("id"), "err", err)
+		slog.DebugContext(r.Context(), "resume: source layout unreadable", "resume", r.PathValue("id"), "err", err)
 		httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]string{
 			"error": "We couldn’t read this file’s layout.", "code": "layout_unreadable",
 		})
 		return
 	}
 	if layout == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "no layout for this file type")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no layout for this file type")
 		return
 	}
 	w.Header().Set("Cache-Control", "private, no-store")

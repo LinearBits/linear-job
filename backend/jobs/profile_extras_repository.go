@@ -175,7 +175,7 @@ where profile_id = $1`, pid).Scan(&contentType, &storageKey, &digest, &byteSize,
 			return contentType, loaded, true, nil
 		}
 		if len(data) > 0 {
-			slog.Warn("jobs: applicant photo bucket read failed; falling back to legacy DB bytes",
+			slog.WarnContext(ctx, "jobs: applicant photo bucket read failed; falling back to legacy DB bytes",
 				"profile", profileID, "error", loadErr)
 			return contentType, data, true, nil
 		}

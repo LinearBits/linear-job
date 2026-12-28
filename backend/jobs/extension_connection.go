@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 const (
@@ -201,7 +201,7 @@ func (h *Handler) authenticateExtensionConnection(w http.ResponseWriter, r *http
 		}
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "authentication failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "authentication failed")
 		return extensionConnection{}, false
 	}
 	switch state {

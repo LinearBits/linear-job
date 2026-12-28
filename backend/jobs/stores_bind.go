@@ -4,112 +4,112 @@ package jobs
 // once at construction (or lazily on first access for struct-literal handlers
 // in unit tests) so request handlers never perform runtime h.repo.(...) assertions.
 type handlerStores struct {
-	adminOpsStore adminOpsStore
-	aiApplyAnalyticsStore aiApplyAnalyticsStore
-	aiApplyAnswerStore aiApplyAnswerStore
-	aiApplyClaimPriorStore aiApplyClaimPriorStore
-	aiApplyCredentialsStore aiApplyCredentialsStore
-	aiApplyEmailCancelStore aiApplyEmailCancelStore
-	aiApplyEmailPacingStore aiApplyEmailPacingStore
+	adminOpsStore                  adminOpsStore
+	aiApplyAnalyticsStore          aiApplyAnalyticsStore
+	aiApplyAnswerStore             aiApplyAnswerStore
+	aiApplyClaimPriorStore         aiApplyClaimPriorStore
+	aiApplyCredentialsStore        aiApplyCredentialsStore
+	aiApplyEmailCancelStore        aiApplyEmailCancelStore
+	aiApplyEmailPacingStore        aiApplyEmailPacingStore
 	aiApplyInterruptedRequeueStore aiApplyInterruptedRequeueStore
-	aiApplyLearningStore aiApplyLearningStore
-	aiApplyNeedsYouStore aiApplyNeedsYouStore
-	aiApplyPacingAdminStore aiApplyPacingAdminStore
-	aiApplyPacingStore aiApplyPacingStore
-	aiApplyPriorityStore aiApplyPriorityStore
-	aiApplyQueueHoldStore aiApplyQueueHoldStore
-	aiApplyRanStore aiApplyRanStore
-	aiApplyReadinessRequestsStore aiApplyReadinessRequestsStore
-	aiApplyReviewStore aiApplyReviewStore
-	aiApplyScreenshotStore aiApplyScreenshotStore
-	aiApplyStartsPruner aiApplyStartsPruner
-	aiApplyStore aiApplyStore
-	aiApplySweepStore aiApplySweepStore
-	applicantPhotoPurger applicantPhotoPurger
-	applicantPhotoStore applicantPhotoStore
-	applicationDatedCreator applicationDatedCreator
-	applicationFollowUpWriter applicationFollowUpWriter
-	applicationForJobReader applicationForJobReader
-	applicationLeadDefaultsStore applicationLeadDefaultsStore
-	applyIdentityStore applyIdentityStore
-	atsTelemetryStore atsTelemetryStore
-	autoApplyAdminStatsStore autoApplyAdminStatsStore
-	batchApplicationEventsStore batchApplicationEventsStore
-	bounceSuppressionStore bounceSuppressionStore
-	captureUndoStore captureUndoStore
-	companyOpeningsStore companyOpeningsStore
-	contactFollowUpWriter contactFollowUpWriter
-	contactLeadFieldsStore contactLeadFieldsStore
-	contactStore contactStore
-	coverLetterAttacher coverLetterAttacher
-	creditSnapshotReader creditSnapshotReader
-	dailyPlanStatsStore dailyPlanStatsStore
-	deviceNotesStore deviceNotesStore
-	emailApplySendGuardStore emailApplySendGuardStore
-	emailThreadLister emailThreadLister
-	expiredRecordsPruner expiredRecordsPruner
-	extensionAttributionStore extensionAttributionStore
-	extensionCatalogMatcher extensionCatalogMatcher
-	extensionCompanyContactsStore extensionCompanyContactsStore
-	extensionConnectionStore extensionConnectionStore
-	extensionDataStore extensionDataStore
-	extensionRelatedAppsStore extensionRelatedAppsStore
-	featureOffersPrepStore featureOffersPrepStore
-	featurePipelineStore featurePipelineStore
-	fileStoreSetter fileStoreSetter
-	followUpContactStore followUpContactStore
-	followUpCountStore followUpCountStore
-	followUpHistoryStore followUpHistoryStore
-	followUpQueueStore followUpQueueStore
-	inProgressReminderStore inProgressReminderStore
-	interviewDebriefStore interviewDebriefStore
-	interviewEventReopener interviewEventReopener
+	aiApplyLearningStore           aiApplyLearningStore
+	aiApplyNeedsYouStore           aiApplyNeedsYouStore
+	aiApplyPacingAdminStore        aiApplyPacingAdminStore
+	aiApplyPacingStore             aiApplyPacingStore
+	aiApplyPriorityStore           aiApplyPriorityStore
+	aiApplyQueueHoldStore          aiApplyQueueHoldStore
+	aiApplyRanStore                aiApplyRanStore
+	aiApplyReadinessRequestsStore  aiApplyReadinessRequestsStore
+	aiApplyReviewStore             aiApplyReviewStore
+	aiApplyScreenshotStore         aiApplyScreenshotStore
+	aiApplyStartsPruner            aiApplyStartsPruner
+	aiApplyStore                   aiApplyStore
+	aiApplySweepStore              aiApplySweepStore
+	applicantPhotoPurger           applicantPhotoPurger
+	applicantPhotoStore            applicantPhotoStore
+	applicationDatedCreator        applicationDatedCreator
+	applicationFollowUpWriter      applicationFollowUpWriter
+	applicationForJobReader        applicationForJobReader
+	applicationLeadDefaultsStore   applicationLeadDefaultsStore
+	applyIdentityStore             applyIdentityStore
+	atsTelemetryStore              atsTelemetryStore
+	autoApplyAdminStatsStore       autoApplyAdminStatsStore
+	batchApplicationEventsStore    batchApplicationEventsStore
+	bounceSuppressionStore         bounceSuppressionStore
+	captureUndoStore               captureUndoStore
+	companyOpeningsStore           companyOpeningsStore
+	contactFollowUpWriter          contactFollowUpWriter
+	contactLeadFieldsStore         contactLeadFieldsStore
+	contactStore                   contactStore
+	coverLetterAttacher            coverLetterAttacher
+	creditSnapshotReader           creditSnapshotReader
+	dailyPlanStatsStore            dailyPlanStatsStore
+	deviceNotesStore               deviceNotesStore
+	emailApplySendGuardStore       emailApplySendGuardStore
+	emailThreadLister              emailThreadLister
+	expiredRecordsPruner           expiredRecordsPruner
+	extensionAttributionStore      extensionAttributionStore
+	extensionCatalogMatcher        extensionCatalogMatcher
+	extensionCompanyContactsStore  extensionCompanyContactsStore
+	extensionConnectionStore       extensionConnectionStore
+	extensionDataStore             extensionDataStore
+	extensionRelatedAppsStore      extensionRelatedAppsStore
+	featureOffersPrepStore         featureOffersPrepStore
+	featurePipelineStore           featurePipelineStore
+	fileStoreSetter                fileStoreSetter
+	followUpContactStore           followUpContactStore
+	followUpCountStore             followUpCountStore
+	followUpHistoryStore           followUpHistoryStore
+	followUpQueueStore             followUpQueueStore
+	inProgressReminderStore        inProgressReminderStore
+	interviewDebriefStore          interviewDebriefStore
+	interviewEventReopener         interviewEventReopener
 	interviewLoopApplicationsStore interviewLoopApplicationsStore
-	interviewPrepExtrasStore interviewPrepExtrasStore
+	interviewPrepExtrasStore       interviewPrepExtrasStore
 	interviewReminderDeliveryStore interviewReminderDeliveryStore
-	jobTargetStore jobTargetStore
-	jobTrackedStore jobTrackedStore
-	jobVisibilityStore jobVisibilityStore
-	jobsForMatchByOwnerStore jobsForMatchByOwnerStore
-	kitStore kitStore
-	mailExportStore mailExportStore
-	mailFlagStore mailFlagStore
-	mailReplyIDStore mailReplyIDStore
-	mailReplyTargetStore mailReplyTargetStore
-	mailSenderTrustStore mailSenderTrustStore
-	mailSignatureStore mailSignatureStore
-	mailSummaryStore mailSummaryStore
-	mailThreadStore mailThreadStore
-	mailThreadTagStore mailThreadTagStore
-	manualApplicationStore manualApplicationStore
-	mockInterviewStore mockInterviewStore
-	networkCrmStore networkCrmStore
-	notificationEmailEnqueuer notificationEmailEnqueuer
-	oauthStore oauthStore
-	offerLifecycleStore offerLifecycleStore
-	onboardingDeviceStore onboardingDeviceStore
-	outboundMailCounter outboundMailCounter
-	pipelinePolicyStore pipelinePolicyStore
-	pipelineVelocityStore pipelineVelocityStore
-	preferenceEditStore preferenceEditStore
-	profileFillStore profileFillStore
-	profilePatchStore profilePatchStore
-	reapplyHistoryStore reapplyHistoryStore
-	roleStore roleStore
-	savedSameJobStore savedSameJobStore
-	searchFunnelStore searchFunnelStore
-	sentDatesStore sentDatesStore
-	telegramLinkReader telegramLinkReader
-	telegramStore telegramStore
-	trackedApplicationAdvancer trackedApplicationAdvancer
-	trackedJobFinder trackedJobFinder
-	unansweredApplicationsCloser unansweredApplicationsCloser
-	usageReleaser usageReleaser
-	usageStore usageStore
-	waitingMatchesLister waitingMatchesLister
-	weeklyReportStore weeklyReportStore
-	withdrawalContactStore withdrawalContactStore
-	workSearchStore workSearchStore
+	jobTargetStore                 jobTargetStore
+	jobTrackedStore                jobTrackedStore
+	jobVisibilityStore             jobVisibilityStore
+	jobsForMatchByOwnerStore       jobsForMatchByOwnerStore
+	kitStore                       kitStore
+	mailExportStore                mailExportStore
+	mailFlagStore                  mailFlagStore
+	mailReplyIDStore               mailReplyIDStore
+	mailReplyTargetStore           mailReplyTargetStore
+	mailSenderTrustStore           mailSenderTrustStore
+	mailSignatureStore             mailSignatureStore
+	mailSummaryStore               mailSummaryStore
+	mailThreadStore                mailThreadStore
+	mailThreadTagStore             mailThreadTagStore
+	manualApplicationStore         manualApplicationStore
+	mockInterviewStore             mockInterviewStore
+	networkCrmStore                networkCrmStore
+	notificationEmailEnqueuer      notificationEmailEnqueuer
+	oauthStore                     oauthStore
+	offerLifecycleStore            offerLifecycleStore
+	onboardingDeviceStore          onboardingDeviceStore
+	outboundMailCounter            outboundMailCounter
+	pipelinePolicyStore            pipelinePolicyStore
+	pipelineVelocityStore          pipelineVelocityStore
+	preferenceEditStore            preferenceEditStore
+	profileFillStore               profileFillStore
+	profilePatchStore              profilePatchStore
+	reapplyHistoryStore            reapplyHistoryStore
+	roleStore                      roleStore
+	savedSameJobStore              savedSameJobStore
+	searchFunnelStore              searchFunnelStore
+	sentDatesStore                 sentDatesStore
+	telegramLinkReader             telegramLinkReader
+	telegramStore                  telegramStore
+	trackedApplicationAdvancer     trackedApplicationAdvancer
+	trackedJobFinder               trackedJobFinder
+	unansweredApplicationsCloser   unansweredApplicationsCloser
+	usageReleaser                  usageReleaser
+	usageStore                     usageStore
+	waitingMatchesLister           waitingMatchesLister
+	weeklyReportStore              weeklyReportStore
+	withdrawalContactStore         withdrawalContactStore
+	workSearchStore                workSearchStore
 }
 
 func newHandlerStores(repo Store) *handlerStores {
@@ -454,110 +454,110 @@ func (h *Handler) storesView() *handlerStores {
 
 // Compile-time checks ensure *Repository satisfies every domain store capability.
 var (
-	_ adminOpsStore = (*Repository)(nil)
-	_ aiApplyAnalyticsStore = (*Repository)(nil)
-	_ aiApplyAnswerStore = (*Repository)(nil)
-	_ aiApplyClaimPriorStore = (*Repository)(nil)
-	_ aiApplyCredentialsStore = (*Repository)(nil)
-	_ aiApplyEmailCancelStore = (*Repository)(nil)
-	_ aiApplyEmailPacingStore = (*Repository)(nil)
+	_ adminOpsStore                  = (*Repository)(nil)
+	_ aiApplyAnalyticsStore          = (*Repository)(nil)
+	_ aiApplyAnswerStore             = (*Repository)(nil)
+	_ aiApplyClaimPriorStore         = (*Repository)(nil)
+	_ aiApplyCredentialsStore        = (*Repository)(nil)
+	_ aiApplyEmailCancelStore        = (*Repository)(nil)
+	_ aiApplyEmailPacingStore        = (*Repository)(nil)
 	_ aiApplyInterruptedRequeueStore = (*Repository)(nil)
-	_ aiApplyLearningStore = (*Repository)(nil)
-	_ aiApplyNeedsYouStore = (*Repository)(nil)
-	_ aiApplyPacingAdminStore = (*Repository)(nil)
-	_ aiApplyPacingStore = (*Repository)(nil)
-	_ aiApplyPriorityStore = (*Repository)(nil)
-	_ aiApplyQueueHoldStore = (*Repository)(nil)
-	_ aiApplyRanStore = (*Repository)(nil)
-	_ aiApplyReadinessRequestsStore = (*Repository)(nil)
-	_ aiApplyReviewStore = (*Repository)(nil)
-	_ aiApplyScreenshotStore = (*Repository)(nil)
-	_ aiApplyStartsPruner = (*Repository)(nil)
-	_ aiApplyStore = (*Repository)(nil)
-	_ aiApplySweepStore = (*Repository)(nil)
-	_ applicantPhotoPurger = (*Repository)(nil)
-	_ applicantPhotoStore = (*Repository)(nil)
-	_ applicationDatedCreator = (*Repository)(nil)
-	_ applicationFollowUpWriter = (*Repository)(nil)
-	_ applicationForJobReader = (*Repository)(nil)
-	_ applicationLeadDefaultsStore = (*Repository)(nil)
-	_ applyIdentityStore = (*Repository)(nil)
-	_ atsTelemetryStore = (*Repository)(nil)
-	_ autoApplyAdminStatsStore = (*Repository)(nil)
-	_ batchApplicationEventsStore = (*Repository)(nil)
-	_ bounceSuppressionStore = (*Repository)(nil)
-	_ captureUndoStore = (*Repository)(nil)
-	_ companyOpeningsStore = (*Repository)(nil)
-	_ contactFollowUpWriter = (*Repository)(nil)
-	_ contactLeadFieldsStore = (*Repository)(nil)
-	_ contactStore = (*Repository)(nil)
-	_ coverLetterAttacher = (*Repository)(nil)
-	_ creditSnapshotReader = (*Repository)(nil)
-	_ dailyPlanStatsStore = (*Repository)(nil)
-	_ deviceNotesStore = (*Repository)(nil)
-	_ emailApplySendGuardStore = (*Repository)(nil)
-	_ emailThreadLister = (*Repository)(nil)
-	_ expiredRecordsPruner = (*Repository)(nil)
-	_ extensionAttributionStore = (*Repository)(nil)
-	_ extensionCatalogMatcher = (*Repository)(nil)
-	_ extensionCompanyContactsStore = (*Repository)(nil)
-	_ extensionConnectionStore = (*Repository)(nil)
-	_ extensionDataStore = (*Repository)(nil)
-	_ extensionRelatedAppsStore = (*Repository)(nil)
-	_ featureOffersPrepStore = (*Repository)(nil)
-	_ featurePipelineStore = (*Repository)(nil)
-	_ fileStoreSetter = (*Repository)(nil)
-	_ followUpContactStore = (*Repository)(nil)
-	_ followUpCountStore = (*Repository)(nil)
-	_ followUpHistoryStore = (*Repository)(nil)
-	_ followUpQueueStore = (*Repository)(nil)
-	_ inProgressReminderStore = (*Repository)(nil)
-	_ interviewDebriefStore = (*Repository)(nil)
-	_ interviewEventReopener = (*Repository)(nil)
+	_ aiApplyLearningStore           = (*Repository)(nil)
+	_ aiApplyNeedsYouStore           = (*Repository)(nil)
+	_ aiApplyPacingAdminStore        = (*Repository)(nil)
+	_ aiApplyPacingStore             = (*Repository)(nil)
+	_ aiApplyPriorityStore           = (*Repository)(nil)
+	_ aiApplyQueueHoldStore          = (*Repository)(nil)
+	_ aiApplyRanStore                = (*Repository)(nil)
+	_ aiApplyReadinessRequestsStore  = (*Repository)(nil)
+	_ aiApplyReviewStore             = (*Repository)(nil)
+	_ aiApplyScreenshotStore         = (*Repository)(nil)
+	_ aiApplyStartsPruner            = (*Repository)(nil)
+	_ aiApplyStore                   = (*Repository)(nil)
+	_ aiApplySweepStore              = (*Repository)(nil)
+	_ applicantPhotoPurger           = (*Repository)(nil)
+	_ applicantPhotoStore            = (*Repository)(nil)
+	_ applicationDatedCreator        = (*Repository)(nil)
+	_ applicationFollowUpWriter      = (*Repository)(nil)
+	_ applicationForJobReader        = (*Repository)(nil)
+	_ applicationLeadDefaultsStore   = (*Repository)(nil)
+	_ applyIdentityStore             = (*Repository)(nil)
+	_ atsTelemetryStore              = (*Repository)(nil)
+	_ autoApplyAdminStatsStore       = (*Repository)(nil)
+	_ batchApplicationEventsStore    = (*Repository)(nil)
+	_ bounceSuppressionStore         = (*Repository)(nil)
+	_ captureUndoStore               = (*Repository)(nil)
+	_ companyOpeningsStore           = (*Repository)(nil)
+	_ contactFollowUpWriter          = (*Repository)(nil)
+	_ contactLeadFieldsStore         = (*Repository)(nil)
+	_ contactStore                   = (*Repository)(nil)
+	_ coverLetterAttacher            = (*Repository)(nil)
+	_ creditSnapshotReader           = (*Repository)(nil)
+	_ dailyPlanStatsStore            = (*Repository)(nil)
+	_ deviceNotesStore               = (*Repository)(nil)
+	_ emailApplySendGuardStore       = (*Repository)(nil)
+	_ emailThreadLister              = (*Repository)(nil)
+	_ expiredRecordsPruner           = (*Repository)(nil)
+	_ extensionAttributionStore      = (*Repository)(nil)
+	_ extensionCatalogMatcher        = (*Repository)(nil)
+	_ extensionCompanyContactsStore  = (*Repository)(nil)
+	_ extensionConnectionStore       = (*Repository)(nil)
+	_ extensionDataStore             = (*Repository)(nil)
+	_ extensionRelatedAppsStore      = (*Repository)(nil)
+	_ featureOffersPrepStore         = (*Repository)(nil)
+	_ featurePipelineStore           = (*Repository)(nil)
+	_ fileStoreSetter                = (*Repository)(nil)
+	_ followUpContactStore           = (*Repository)(nil)
+	_ followUpCountStore             = (*Repository)(nil)
+	_ followUpHistoryStore           = (*Repository)(nil)
+	_ followUpQueueStore             = (*Repository)(nil)
+	_ inProgressReminderStore        = (*Repository)(nil)
+	_ interviewDebriefStore          = (*Repository)(nil)
+	_ interviewEventReopener         = (*Repository)(nil)
 	_ interviewLoopApplicationsStore = (*Repository)(nil)
-	_ interviewPrepExtrasStore = (*Repository)(nil)
+	_ interviewPrepExtrasStore       = (*Repository)(nil)
 	_ interviewReminderDeliveryStore = (*Repository)(nil)
-	_ jobTargetStore = (*Repository)(nil)
-	_ jobTrackedStore = (*Repository)(nil)
-	_ jobVisibilityStore = (*Repository)(nil)
-	_ jobsForMatchByOwnerStore = (*Repository)(nil)
-	_ kitStore = (*Repository)(nil)
-	_ mailExportStore = (*Repository)(nil)
-	_ mailFlagStore = (*Repository)(nil)
-	_ mailReplyIDStore = (*Repository)(nil)
-	_ mailReplyTargetStore = (*Repository)(nil)
-	_ mailSenderTrustStore = (*Repository)(nil)
-	_ mailSignatureStore = (*Repository)(nil)
-	_ mailSummaryStore = (*Repository)(nil)
-	_ mailThreadStore = (*Repository)(nil)
-	_ mailThreadTagStore = (*Repository)(nil)
-	_ manualApplicationStore = (*Repository)(nil)
-	_ mockInterviewStore = (*Repository)(nil)
-	_ networkCrmStore = (*Repository)(nil)
-	_ notificationEmailEnqueuer = (*Repository)(nil)
-	_ oauthStore = (*Repository)(nil)
-	_ offerLifecycleStore = (*Repository)(nil)
-	_ onboardingDeviceStore = (*Repository)(nil)
-	_ outboundMailCounter = (*Repository)(nil)
-	_ pipelinePolicyStore = (*Repository)(nil)
-	_ pipelineVelocityStore = (*Repository)(nil)
-	_ preferenceEditStore = (*Repository)(nil)
-	_ profileFillStore = (*Repository)(nil)
-	_ profilePatchStore = (*Repository)(nil)
-	_ reapplyHistoryStore = (*Repository)(nil)
-	_ roleStore = (*Repository)(nil)
-	_ savedSameJobStore = (*Repository)(nil)
-	_ searchFunnelStore = (*Repository)(nil)
-	_ sentDatesStore = (*Repository)(nil)
-	_ telegramLinkReader = (*Repository)(nil)
-	_ telegramStore = (*Repository)(nil)
-	_ trackedApplicationAdvancer = (*Repository)(nil)
-	_ trackedJobFinder = (*Repository)(nil)
-	_ unansweredApplicationsCloser = (*Repository)(nil)
-	_ usageReleaser = (*Repository)(nil)
-	_ usageStore = (*Repository)(nil)
-	_ waitingMatchesLister = (*Repository)(nil)
-	_ weeklyReportStore = (*Repository)(nil)
-	_ withdrawalContactStore = (*Repository)(nil)
-	_ workSearchStore = (*Repository)(nil)
+	_ jobTargetStore                 = (*Repository)(nil)
+	_ jobTrackedStore                = (*Repository)(nil)
+	_ jobVisibilityStore             = (*Repository)(nil)
+	_ jobsForMatchByOwnerStore       = (*Repository)(nil)
+	_ kitStore                       = (*Repository)(nil)
+	_ mailExportStore                = (*Repository)(nil)
+	_ mailFlagStore                  = (*Repository)(nil)
+	_ mailReplyIDStore               = (*Repository)(nil)
+	_ mailReplyTargetStore           = (*Repository)(nil)
+	_ mailSenderTrustStore           = (*Repository)(nil)
+	_ mailSignatureStore             = (*Repository)(nil)
+	_ mailSummaryStore               = (*Repository)(nil)
+	_ mailThreadStore                = (*Repository)(nil)
+	_ mailThreadTagStore             = (*Repository)(nil)
+	_ manualApplicationStore         = (*Repository)(nil)
+	_ mockInterviewStore             = (*Repository)(nil)
+	_ networkCrmStore                = (*Repository)(nil)
+	_ notificationEmailEnqueuer      = (*Repository)(nil)
+	_ oauthStore                     = (*Repository)(nil)
+	_ offerLifecycleStore            = (*Repository)(nil)
+	_ onboardingDeviceStore          = (*Repository)(nil)
+	_ outboundMailCounter            = (*Repository)(nil)
+	_ pipelinePolicyStore            = (*Repository)(nil)
+	_ pipelineVelocityStore          = (*Repository)(nil)
+	_ preferenceEditStore            = (*Repository)(nil)
+	_ profileFillStore               = (*Repository)(nil)
+	_ profilePatchStore              = (*Repository)(nil)
+	_ reapplyHistoryStore            = (*Repository)(nil)
+	_ roleStore                      = (*Repository)(nil)
+	_ savedSameJobStore              = (*Repository)(nil)
+	_ searchFunnelStore              = (*Repository)(nil)
+	_ sentDatesStore                 = (*Repository)(nil)
+	_ telegramLinkReader             = (*Repository)(nil)
+	_ telegramStore                  = (*Repository)(nil)
+	_ trackedApplicationAdvancer     = (*Repository)(nil)
+	_ trackedJobFinder               = (*Repository)(nil)
+	_ unansweredApplicationsCloser   = (*Repository)(nil)
+	_ usageReleaser                  = (*Repository)(nil)
+	_ usageStore                     = (*Repository)(nil)
+	_ waitingMatchesLister           = (*Repository)(nil)
+	_ weeklyReportStore              = (*Repository)(nil)
+	_ withdrawalContactStore         = (*Repository)(nil)
+	_ workSearchStore                = (*Repository)(nil)
 )

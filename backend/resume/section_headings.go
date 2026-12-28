@@ -51,7 +51,7 @@ var localizedSectionHeaders = map[string]sectionKind{
 	"resumen": sectionSummary, "perfil": sectionSummary, "perfil profesional": sectionSummary, "sobre mí": sectionSummary,
 	"profil": sectionSummary, "profil professionnel": sectionSummary, "à propos": sectionSummary,
 	"zusammenfassung": sectionSummary, "kurzprofil": sectionSummary, "über mich": sectionSummary,
-	"resumo": sectionSummary, "resumo profissional": sectionSummary, "sobre mim": sectionSummary,
+	"resumo": sectionSummary, "resumo profissional": sectionSummary, "sobre mim": sectionSummary, //nolint:misspell // Portuguese heading
 	"profilo": sectionSummary, "profilo professionale": sectionSummary, "sommario": sectionSummary,
 	"profiel": sectionSummary, "samenvatting": sectionSummary, "over mij": sectionSummary,
 	"الملخص": sectionSummary, "نبذة": sectionSummary, "نبذة عني": sectionSummary, "الملف الشخصي": sectionSummary,
@@ -60,14 +60,14 @@ var localizedSectionHeaders = map[string]sectionKind{
 	"compétences": sectionSkills, "compétences techniques": sectionSkills,
 	"kenntnisse": sectionSkills, "fähigkeiten": sectionSkills, "fachkenntnisse": sectionSkills, "kompetenzen": sectionSkills,
 	"competências": sectionSkills,
-	"competenze":   sectionSkills, "competenze tecniche": sectionSkills,
+	"competenze":   sectionSkills, "competenze tecniche": sectionSkills, //nolint:misspell // Italian heading
 	"vaardigheden": sectionSkills, "competenties": sectionSkills,
 	"المهارات": sectionSkills, "المهارات التقنية": sectionSkills,
 
 	"experiencia": sectionExp, "experiencia laboral": sectionExp, "experiencia profesional": sectionExp,
 	"expérience": sectionExp, "expériences": sectionExp, "expérience professionnelle": sectionExp, "expériences professionnelles": sectionExp,
 	"berufserfahrung": sectionExp, "erfahrung": sectionExp, "berufliche erfahrung": sectionExp, "werdegang": sectionExp, "beruflicher werdegang": sectionExp,
-	"experiência": sectionExp, "experiência profissional": sectionExp,
+	"experiência": sectionExp, "experiência profissional": sectionExp, //nolint:misspell // Portuguese heading
 	"esperienza": sectionExp, "esperienze": sectionExp, "esperienza professionale": sectionExp, "esperienze lavorative": sectionExp, "esperienza lavorativa": sectionExp,
 	"werkervaring": sectionExp, "ervaring": sectionExp, "professionele ervaring": sectionExp,
 	"الخبرة": sectionExp, "الخبرات": sectionExp, "الخبرة العملية": sectionExp, "الخبرات العملية": sectionExp, "الخبرة المهنية": sectionExp,
@@ -83,6 +83,6 @@ var localizedSectionHeaders = map[string]sectionKind{
 	"opleiding": sectionEdu, "opleidingen": sectionEdu,
 	"التعليم": sectionEdu, "المؤهلات العلمية": sectionEdu, "المؤهلات": sectionEdu,
 
-	"certificaciones": sectionCerts, "certificats": sectionCerts, "zertifikate": sectionCerts, "zertifizierungen": sectionCerts,
+	"certificaciones": sectionCerts, "certificats": sectionCerts, "zertifikate": sectionCerts, "zertifizierungen": sectionCerts, //nolint:misspell // French heading
 	"certificações": sectionCerts, "certificazioni": sectionCerts, "certificaten": sectionCerts, "الشهادات": sectionCerts,
 }

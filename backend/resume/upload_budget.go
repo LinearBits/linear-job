@@ -31,12 +31,12 @@ func (h *Handler) admitUploadProcessing(w http.ResponseWriter, r *http.Request, 
 		return true
 	}
 	if owner == "" {
-		httputil.WriteErr(w, http.StatusUnauthorized, "Sign in to process a document.")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "Sign in to process a document.")
 		return false
 	}
 	accepted, err := store.ReserveUploadProcessing(r.Context(), owner, int64(size))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "Document processing is temporarily unavailable.")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "Document processing is temporarily unavailable.")
 		return false
 	}
 	if !accepted {

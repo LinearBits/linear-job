@@ -27,11 +27,11 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -40,16 +40,16 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	if len(body.Presentation) > 0 && string(body.Presentation) != "null" && !isJSONObject(body.Presentation) {
-		httputil.WriteErr(w, http.StatusBadRequest, "presentation must be a JSON object")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "presentation must be a JSON object")
 		return
 	}
 	body.TemplateID = strings.TrimSpace(body.TemplateID)
 	if body.TemplateID == "" && (len(body.Presentation) == 0 || string(body.Presentation) == "null") {
-		httputil.WriteErr(w, http.StatusBadRequest, "templateId or presentation required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "templateId or presentation required")
 		return
 	}
 
@@ -58,25 +58,25 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 		// Fallback for minimal fake stores in tests.
 		existing, err := h.repo.GetResume(ctx, resumeID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if existing == nil || existing.OwnerProfileID != p.ID {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		updatedMapping, err := applyPresentationToMapping(existing.Mapping, body.TemplateID, body.Presentation)
 		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid presentation")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid presentation")
 			return
 		}
 		updated, found, err := h.repo.UpdateResume(ctx, resumeID, p.ID, nil, sanitizeMappingSourceStyle(updatedMapping), nil, nil)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 			return
 		}
 		if !found || updated == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, updated)
@@ -84,11 +84,11 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 	}
 	updated, found, err := store.UpdateResumePresentation(ctx, resumeID, p.ID, body.TemplateID, sanitizePresentationJSON(body.Presentation))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !found || updated == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, updated)
@@ -103,16 +103,16 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 	variantID := r.PathValue("variantID")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.repo.(resumeVariantTemplateUpdater)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "variant template updates unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "variant template updates unavailable")
 		return
 	}
 	var body struct {
@@ -122,7 +122,7 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	templateID := strings.TrimSpace(body.TemplateID)
@@ -133,21 +133,21 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 	} else {
 		hasPres := len(presentation) > 0 && string(presentation) != "null"
 		if hasPres && !isJSONObject(presentation) {
-			httputil.WriteErr(w, http.StatusBadRequest, "presentation must be a JSON object")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "presentation must be a JSON object")
 			return
 		}
 		if templateID == "" && !hasPres {
-			httputil.WriteErr(w, http.StatusBadRequest, "templateId, presentation, or inheritTemplate: true is required")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "templateId, presentation, or inheritTemplate: true is required")
 			return
 		}
 	}
 	variant, found, err := store.UpdateResumeVariantTemplate(ctx, resumeID, variantID, p.ID, templateID, sanitizePresentationJSON(presentation))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update variant template failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update variant template failed")
 		return
 	}
 	if !found || variant == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, variant)

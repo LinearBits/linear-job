@@ -353,14 +353,14 @@ func (h *Hub) Register(mux httproute.Router) {
 		// The member preview guard also admits extension tokens. This surface
 		// always checks the designated administrator's session, even in preview.
 		released := h.releaseGuard(next)
-		return func(w http.ResponseWriter, r *http.Request) {
+		return withJobsScope(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			released(w, r)
-		}
+		})
 	})
 	h.mailIn.Register(guardedRouter{mux: mux, guard: h.releaseGuard})
 }
@@ -373,7 +373,7 @@ type publicRouter struct {
 }
 
 func (p publicRouter) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
-	p.mux.HandleFunc(pattern, p.hub.releaseGuard(p.hub.moduleGuard(pattern, handler)))
+	p.mux.HandleFunc(pattern, withJobsScope(p.hub.releaseGuard(p.hub.moduleGuard(pattern, handler))))
 }
 
 func (p publicRouter) Handle(pattern string, handler http.Handler) {

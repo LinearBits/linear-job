@@ -40,7 +40,7 @@ func (h *Handler) applicationFitMatcher(ctx context.Context, profileID string) *
 	}
 	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
 	if err != nil {
-		slog.Warn("jobs: application fit résumé lookup", "err", err)
+		slog.WarnContext(ctx, "jobs: application fit résumé lookup", "err", err)
 		return nil
 	}
 	if !found {

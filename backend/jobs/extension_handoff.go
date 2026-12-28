@@ -49,7 +49,7 @@ func (h *Handler) recordApplicationWriter(ctx context.Context, writer applicatio
 		return
 	}
 	if err := store.RecordExtensionApplicationWrite(ctx, writer.ProfileID, applicationID, writer.TokenID); err != nil {
-		slog.Warn("jobs: record extension application writer failed", "application", applicationID, "error", err)
+		slog.WarnContext(ctx, "jobs: record extension application writer failed", "application", applicationID, "error", err)
 	}
 }
 
@@ -63,6 +63,6 @@ func (h *Handler) recordWriterStageEvent(ctx context.Context, writer application
 		return
 	}
 	if err := store.InsertExtensionApplicationEvent(ctx, applicationID, writer.ProfileID, writer.TokenID, "stage_change", fromStatus, toStatus, note); err != nil {
-		slog.Debug("jobs: record extension timeline event failed", "application", applicationID, "error", err)
+		slog.DebugContext(ctx, "jobs: record extension timeline event failed", "application", applicationID, "error", err)
 	}
 }

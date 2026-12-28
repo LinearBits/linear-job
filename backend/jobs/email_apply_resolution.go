@@ -33,31 +33,31 @@ func (h *Handler) handleListEmailApplyReviews(w http.ResponseWriter, r *http.Req
 	}
 	limit, err := emailApplyReviewLimit(r.URL.Query().Get("limit"))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	beforeAtText := r.URL.Query().Get("beforeAt")
 	beforeID := r.URL.Query().Get("beforeId")
 	if (beforeAtText == "") != (beforeID == "") {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid email review cursor")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid email review cursor")
 		return
 	}
 	var beforeAt *time.Time
 	if beforeAtText != "" {
 		parsed, err := time.Parse(time.RFC3339Nano, beforeAtText)
 		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid email review cursor")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid email review cursor")
 			return
 		}
 		if _, err := database.ParseUUID(beforeID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid email review cursor")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid email review cursor")
 			return
 		}
 		beforeAt = &parsed
 	}
 	reviews, err := h.repo.ListEmailApplyReviews(r.Context(), p.ID, beforeAt, beforeID, limit+1)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "email reviews query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "email reviews query failed")
 		return
 	}
 	hasMore := len(reviews) > limit
@@ -75,7 +75,7 @@ func (h *Handler) handleResolveEmailApply(w http.ResponseWriter, r *http.Request
 	}
 	operationID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(operationID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid operation id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid operation id")
 		return
 	}
 	var body struct {
@@ -89,11 +89,11 @@ func (h *Handler) handleResolveEmailApply(w http.ResponseWriter, r *http.Request
 	body.Resolution = strings.TrimSpace(body.Resolution)
 	body.Note = strings.TrimSpace(body.Note)
 	if body.Resolution != EmailApplyConfirmedSent && body.Resolution != EmailApplyConfirmedNotSent {
-		httputil.WriteErr(w, http.StatusBadRequest, "resolution must be confirmed_sent or confirmed_not_sent")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resolution must be confirmed_sent or confirmed_not_sent")
 		return
 	}
 	if body.Note == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resolution note is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resolution note is required")
 		return
 	}
 	result, err := h.repo.ResolveEmailApply(r.Context(), EmailApplyResolutionInput{
@@ -103,13 +103,13 @@ func (h *Handler) handleResolveEmailApply(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrEmailApplyResolutionNotFound):
-			httputil.WriteErr(w, http.StatusNotFound, "email apply operation not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "email apply operation not found")
 		case errors.Is(err, ErrEmailApplyResolutionForbidden):
-			httputil.WriteErr(w, http.StatusForbidden, "email apply operation is not owned by this profile")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "email apply operation is not owned by this profile")
 		case errors.Is(err, ErrEmailApplyResolutionConflict):
-			httputil.WriteErr(w, http.StatusConflict, err.Error())
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		default:
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not resolve email apply operation")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not resolve email apply operation")
 		}
 		return
 	}

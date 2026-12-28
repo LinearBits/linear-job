@@ -98,7 +98,7 @@ func (h *Handler) handleUpdatePosting(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if patch.ExpectedVersion == nil || *patch.ExpectedVersion < 1 {
-		httputil.WriteErr(w, http.StatusBadRequest, "expectedVersion is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "expectedVersion is required")
 		return
 	}
 	current, err := h.repo.GetPosting(r.Context(), r.PathValue("orgId"), r.PathValue("postingId"))
@@ -108,7 +108,7 @@ func (h *Handler) handleUpdatePosting(w http.ResponseWriter, r *http.Request) {
 	}
 	input, err := mergePostingPatch(current, patch)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "Salary must be a whole number.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Salary must be a whole number.")
 		return
 	}
 	posting, err := h.repo.UpdatePosting(
@@ -129,7 +129,7 @@ func (h *Handler) handlePostingAction(w http.ResponseWriter, r *http.Request) {
 	default:
 		// Not a lifecycle action at all: the route does not exist, rather than a
 		// refused transition.
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	mode := accessPublish

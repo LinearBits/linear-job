@@ -21,12 +21,12 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 	}
 	query, err := normalizeMessageThreadSearch(r.URL.Query().Get("q"))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "search query is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "search query is too long")
 		return
 	}
 	unreadOnly, err := parseOptionalBool(r.URL.Query().Get("unreadOnly"))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid unreadOnly")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid unreadOnly")
 		return
 	}
 	limit, offset := pagination(r)
@@ -87,11 +87,11 @@ func (h *Handler) handleReply(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Body == "" || utf8.RuneCountInString(body.Body) > 20000 ||
 		body.IdempotencyKey == "" || len(body.IdempotencyKey) > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid message and idempotency key required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid message and idempotency key required")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(body.Body) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(body.Body))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(body.Body))
 		return
 	}
 	target, created, err := h.repo.CreateReply(
@@ -131,7 +131,7 @@ func (h *Handler) handleListCandidateMessageThreads(w http.ResponseWriter, r *ht
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if utf8.RuneCountInString(query) > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "search query is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "search query is too long")
 		return
 	}
 	limit, offset := pagination(r)
@@ -150,7 +150,7 @@ func (h *Handler) handleGetCandidateMessageThread(w http.ResponseWriter, r *http
 	}
 	threadID := strings.TrimSpace(r.PathValue("threadId"))
 	if !validUUID(threadID) {
-		httputil.WriteErr(w, http.StatusNotFound, "message thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "message thread not found")
 		return
 	}
 	thread, err := h.repo.GetCandidateMessageThread(r.Context(), p.ID, threadID)
@@ -168,7 +168,7 @@ func (h *Handler) handleReadCandidateMessageThread(w http.ResponseWriter, r *htt
 	}
 	threadID := strings.TrimSpace(r.PathValue("threadId"))
 	if !validUUID(threadID) {
-		httputil.WriteErr(w, http.StatusNotFound, "message thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "message thread not found")
 		return
 	}
 	updated, err := h.repo.MarkCandidateMessageThreadRead(r.Context(), p.ID, threadID)
@@ -186,7 +186,7 @@ func (h *Handler) handleCandidateReply(w http.ResponseWriter, r *http.Request) {
 	}
 	applicationID := strings.TrimSpace(r.PathValue("applicationId"))
 	if !validUUID(applicationID) {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	var input struct {
@@ -203,11 +203,11 @@ func (h *Handler) handleCandidateReply(w http.ResponseWriter, r *http.Request) {
 	}
 	if input.Body == "" || utf8.RuneCountInString(input.Body) > 20000 ||
 		input.IdempotencyKey == "" || len(input.IdempotencyKey) > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid message and idempotency key required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid message and idempotency key required")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(input.Body) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(input.Body))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(input.Body))
 		return
 	}
 	result, err := h.repo.CreateCandidateReply(
@@ -265,21 +265,21 @@ func (h *Handler) preferences(w http.ResponseWriter, r *http.Request, profileID,
 		return
 	}
 	if len(body.Preferences) == 0 || len(body.Preferences) > 50 {
-		httputil.WriteErr(w, http.StatusBadRequest, "preferences required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "preferences required")
 		return
 	}
 	for i := range body.Preferences {
 		body.Preferences[i] = normalizePreference(body.Preferences[i])
 		if !validPreference(body.Preferences[i]) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid notification preference")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid notification preference")
 			return
 		}
 		if !knownPreferenceEvent(workspace, body.Preferences[i].Event) {
-			httputil.WriteErr(w, http.StatusBadRequest, "unknown notification event: "+body.Preferences[i].Event)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown notification event: "+body.Preferences[i].Event)
 			return
 		}
 		if !notificationPreferenceProviderAvailable(body.Preferences[i]) {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "browser push provider unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "browser push provider unavailable")
 			return
 		}
 	}
@@ -363,7 +363,7 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 				"organizationId", organizationID,
 				"profileId", p.ID,
 			)
-			httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "organization not found")
 			return
 		}
 		if err != nil {
@@ -380,18 +380,18 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 				"profileId", p.ID,
 				"surface", "notification_stream",
 			)
-			httputil.WriteErr(w, http.StatusForbidden, "insufficient organization role")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "insufficient organization role")
 			return
 		}
 		if !a.Verified() {
-			httputil.WriteErr(w, http.StatusForbidden, "verified organization required")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "verified organization required")
 			return
 		}
 	}
 	releaseStream, acquired := h.acquireNotificationStream(p.ID)
 	if !acquired {
 		w.Header().Set("Retry-After", "10")
-		httputil.WriteErr(w, http.StatusTooManyRequests, "too many concurrent notification streams")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many concurrent notification streams")
 		return
 	}
 	defer releaseStream()

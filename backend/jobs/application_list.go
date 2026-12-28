@@ -54,18 +54,18 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 	}
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	if status != "" && !applicationStatuses[status] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
 	if utf8.RuneCountInString(search) > 120 {
-		httputil.WriteErr(w, http.StatusBadRequest, "search is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "search is too long")
 		return
 	}
 	if view == applicationViewCounts {
 		counts, err := h.repo.ApplicationStats(ctx, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, applicationsResponse{
@@ -89,7 +89,7 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 		}
 	})
 	if err := errors.Join(pageErr, countErr); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	scoreApplications(matcher, appPointers(page.Applications))
@@ -115,7 +115,7 @@ func applicationView(w http.ResponseWriter, r *http.Request) (string, bool) {
 	case "", applicationViewSummary, applicationViewCounts:
 		return view, true
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid view")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid view")
 		return "", false
 	}
 }
@@ -146,7 +146,7 @@ func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request
 	for _, raw := range strings.Split(r.URL.Query().Get("applicationIds"), ",") {
 		uid, ok := database.ResourceUUID(strings.TrimSpace(raw))
 		if !ok {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 		id := uid.String()
@@ -154,7 +154,7 @@ func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		if len(ids) >= maxLimit {
-			httputil.WriteErr(w, http.StatusBadRequest, "too many application ids")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "too many application ids")
 			return
 		}
 		ids = append(ids, id)
@@ -162,7 +162,7 @@ func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request
 	}
 	apps, err := h.repo.ListApplicationsByIDs(r.Context(), profileID, ids)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	h.attachApplicationFits(r.Context(), profileID, appPointers(apps))
@@ -190,17 +190,17 @@ func (h *Handler) listApplicationsByJob(w http.ResponseWriter, r *http.Request, 
 		jobIDs = append(jobIDs, id)
 	}
 	if len(jobIDs) > matchJobIDsCap {
-		httputil.WriteErr(w, http.StatusBadRequest, "too many job ids")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "too many job ids")
 		return
 	}
 	apps, err := h.repo.ListApplicationsByJobIDs(ctx, profileID, jobIDs)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	counts, err := h.repo.ApplicationStats(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if view == applicationViewSummary {
@@ -239,7 +239,7 @@ func (h *Handler) handleListSentDates(w http.ResponseWriter, r *http.Request) {
 	}
 	since, err := time.Parse(time.RFC3339, r.URL.Query().Get("since"))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "since must be an RFC 3339 time")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "since must be an RFC 3339 time")
 		return
 	}
 	if oldest := time.Now().Add(-sentDatesWindow); since.Before(oldest) {
@@ -248,12 +248,12 @@ func (h *Handler) handleListSentDates(w http.ResponseWriter, r *http.Request) {
 	store := h.storesView().sentDatesStore
 	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	dates, err := store.ListSentDates(r.Context(), p.ID, since)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, sentDatesResponse{SentDates: dates})

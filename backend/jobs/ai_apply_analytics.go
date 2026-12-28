@@ -106,7 +106,7 @@ func (h *Handler) handleAIApplyAnalytics(w http.ResponseWriter, r *http.Request)
 	}
 	window, days, valid := parseAIApplyAnalyticsWindow(r.URL.Query().Get("window"))
 	if !valid {
-		httputil.WriteErr(w, http.StatusBadRequest, "window must be 7d, 30d, or all")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "window must be 7d, 30d, or all")
 		return
 	}
 	store := h.storesView().aiApplyAnalyticsStore
@@ -118,7 +118,7 @@ func (h *Handler) handleAIApplyAnalytics(w http.ResponseWriter, r *http.Request)
 	}
 	stats, err := store.QueryAIApplyAnalytics(r.Context(), p.ID, days)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "analytics query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "analytics query failed")
 		return
 	}
 	if stats == nil {

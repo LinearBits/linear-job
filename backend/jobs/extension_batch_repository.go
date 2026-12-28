@@ -386,7 +386,7 @@ returning id`,
 		desc, skills, roleCat, dedupeFP, canonApplyURL,
 		srcPrio, spons, sponsDetails, workMode, empType, seniority, pid, restrictions,
 	).Scan(&jobID); err != nil {
-		slog.Warn("jobs: extension job promote failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension job promote failed", "error", err)
 		return
 	}
 
@@ -403,15 +403,15 @@ returning id`,
 		ExternalID:     extID,
 		ApplyUrl:       jobparse.SanitizeText(applyURL),
 	}); err != nil {
-		slog.Warn("jobs: extension job source sighting upsert failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension job source sighting upsert failed", "error", err)
 		return
 	}
 
 	if _, err := tx.Exec(ctx, `update jobs.jobtrace_applications set job_id = $2::uuid where id = $1::uuid and job_id is null`, appUID, jobID); err != nil {
-		slog.Warn("jobs: extension job link application failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension job link application failed", "error", err)
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
-		slog.Warn("jobs: extension job promote commit failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension job promote commit failed", "error", err)
 	}
 }

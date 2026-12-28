@@ -21,9 +21,9 @@ func lateSubmitFallback(store aiApplyStore, run *AIApplyRun, runnerID string) ai
 func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, confirmation, confirmationURL, confirmationSnippet string, late bool) (*AIApplyRun, error) {
 	// A run that crosses into a new calendar month spends that month's grant.
 	if p, err := h.profileByID(ctx, profileID); err != nil {
-		slog.Warn("jobs: AI Apply profile lookup failed before submit", "profile", profileID, "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply profile lookup failed before submit", "profile", profileID, "run", run.ID, "error", err)
 	} else if err := h.ensureMonthlyCredits(ctx, p, h.monthlyApplyCredits(ctx, p)); err != nil {
-		slog.Warn("jobs: AI Apply monthly grant failed before submit", "profile", profileID, "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply monthly grant failed before submit", "profile", profileID, "run", run.ID, "error", err)
 	}
 	// The submit and its credit charge commit together (see
 	// SubmitRunnerAIApplyRun), so an apply can never go out unpaid because a
@@ -48,7 +48,7 @@ func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, pr
 	if claimed && !updated.CreditCharged {
 		// Only reachable when the balance was spent outside the run's
 		// reservation; the employer already has the application.
-		slog.Warn("jobs: AI Apply submit found no credit to spend", "profile", profileID, "run", run.ID)
+		slog.WarnContext(ctx, "jobs: AI Apply submit found no credit to spend", "profile", profileID, "run", run.ID)
 	}
 	// Proof and notification must not die with the runner's request.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)

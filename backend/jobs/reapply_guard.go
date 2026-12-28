@@ -258,7 +258,8 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		return
 	}
 	cooldownDays := defaultReapplyCooldownDays
-	if aiStore := h.storesView().aiApplyStore; aiStore != nil {		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
+	if aiStore := h.storesView().aiApplyStore; aiStore != nil {
+		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
 			cooldownDays = settings.ReapplyCooldownDays
 		}
 	}
@@ -271,7 +272,7 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	}
 	history, err := h.submittedHistory(ctx, p.ID, cooldownDays, time.Now().UTC())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cooldown check failed")
 		return
 	}
 
@@ -283,7 +284,7 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	history = history.indexed()
 	targets, err := h.loadJobTargets(ctx, body.JobIDs, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cooldown check failed")
 		return
 	}
 	for _, jobID := range body.JobIDs {
@@ -304,7 +305,7 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	}
 	apps, err := h.applicationsByID(ctx, p.ID, body.ApplicationIDs)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cooldown check failed")
 		return
 	}
 	for _, appID := range body.ApplicationIDs {

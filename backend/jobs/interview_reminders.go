@@ -90,7 +90,7 @@ func (h *Handler) RunInterviewReminderWorker(ctx context.Context, enabled access
 			maxLead = lead
 		}
 	}
-	slog.Info("jobs: interview reminder worker started", "leads_min", leads)
+	slog.InfoContext(ctx, "jobs: interview reminder worker started", "leads_min", leads)
 	if enabled.On(ctx) {
 		h.runInterviewReminderPass(ctx, time.Now().UTC(), leads, maxLead)
 	}
@@ -99,7 +99,7 @@ func (h *Handler) RunInterviewReminderWorker(ctx context.Context, enabled access
 	for {
 		select {
 		case <-ctx.Done():
-			slog.Info("jobs: interview reminder worker stopped")
+			slog.InfoContext(ctx, "jobs: interview reminder worker stopped")
 			return
 		case now := <-ticker.C:
 			if enabled.On(ctx) {
@@ -113,12 +113,12 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 	deliveryStore := h.storesView().interviewReminderDeliveryStore
 	ok := deliveryStore != nil
 	if !ok {
-		slog.Error("jobs: interview reminder delivery ledger unavailable")
+		slog.ErrorContext(ctx, "jobs: interview reminder delivery ledger unavailable")
 		return
 	}
 	upcoming, err := h.repo.ListUpcomingInterviewEvents(ctx, now.Add(time.Duration(maxLead)*time.Minute))
 	if err != nil {
-		slog.Warn("jobs: interview reminder query failed", "error", err)
+		slog.WarnContext(ctx, "jobs: interview reminder query failed", "error", err)
 	} else {
 		for _, event := range upcoming {
 			for _, lead := range leads {
@@ -128,7 +128,7 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 				key := fmt.Sprintf("scheduled_%d", lead)
 				leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, key)
 				if err != nil {
-					slog.Warn("jobs: interview reminder claim failed", "event", event.ID, "error", err)
+					slog.WarnContext(ctx, "jobs: interview reminder claim failed", "event", event.ID, "error", err)
 					continue
 				}
 				if claimed {
@@ -140,13 +140,13 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 
 	actions, err := h.repo.ListStaleInterviewActions(ctx, now.Add(-interviewActionFollowupAge))
 	if err != nil {
-		slog.Warn("jobs: interview action reminder query failed", "error", err)
+		slog.WarnContext(ctx, "jobs: interview action reminder query failed", "error", err)
 		return
 	}
 	for _, event := range actions {
 		leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, interviewActionReminderKey)
 		if err != nil {
-			slog.Warn("jobs: interview action reminder claim failed", "event", event.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: interview action reminder claim failed", "event", event.ID, "error", err)
 			continue
 		}
 		if claimed {
@@ -182,12 +182,12 @@ func (h *Handler) finishInterviewReminder(ctx context.Context, store interviewRe
 			)
 		}
 		if cerr != nil {
-			slog.Warn("jobs: interview reminder completion failed", "event", event.ID, "error", cerr)
+			slog.WarnContext(ctx, "jobs: interview reminder completion failed", "event", event.ID, "error", cerr)
 		}
 		return
 	}
 	if err := store.ReleaseInterviewReminder(ctx, event.ID, reminderKey, leaseToken, result.failureText()); err != nil {
-		slog.Warn("jobs: interview reminder release failed", "event", event.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: interview reminder release failed", "event", event.ID, "error", err)
 	}
 }
 
@@ -207,7 +207,7 @@ func (h *Handler) deliverInterviewReminder(ctx context.Context, event InterviewE
 	}
 	if _, err := h.repo.CreateNotification(ctx, event.ProfileID, "interview_reminder", title, body, jobID, applicationID); err != nil {
 		result.failures = append(result.failures, "in-app: "+err.Error())
-		slog.Warn("jobs: interview in-app reminder failed", "event", event.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: interview in-app reminder failed", "event", event.ID, "error", err)
 	} else {
 		result.inAppDelivered = true
 	}
@@ -233,7 +233,7 @@ func (h *Handler) deliverInterviewReminder(ctx context.Context, event InterviewE
 	})
 	if err != nil {
 		result.failures = append(result.failures, "email queue: "+err.Error())
-		slog.Warn("jobs: interview email reminder enqueue failed", "event", event.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: interview email reminder enqueue failed", "event", event.ID, "error", err)
 	} else {
 		result.emailQueued = queued
 	}

@@ -20,12 +20,12 @@ func (ws *Workspace) draft(open bool) http.HandlerFunc {
 		admin := ws.administrator(r)
 		id := r.PathValue("id")
 		if admin == "" || !workspaceID.MatchString(id) {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 		if contentType != "application/json" {
-			httputil.WriteErr(w, http.StatusUnsupportedMediaType, "expected JSON")
+			httputil.WriteErrForRequest(w, r, http.StatusUnsupportedMediaType, "", "expected JSON")
 			return
 		}
 		var request struct {
@@ -35,7 +35,7 @@ func (ws *Workspace) draft(open bool) http.HandlerFunc {
 		// Leave space for the base64 envelope and authentication tag.
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2*MaxTrackerChanges))
 		if err != nil || json.Unmarshal(body, &request) != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid tracker draft")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid tracker draft")
 			return
 		}
 		size := len(request.Sealed) - ws.drafts.Overhead()
@@ -43,17 +43,17 @@ func (ws *Workspace) draft(open bool) http.HandlerFunc {
 		validChanges := len(request.Sealed) == 0 && len(request.Changes) > 0 &&
 			len(request.Changes) <= MaxTrackerChanges && request.Changes[0] == '['
 		if (open && !validEnvelope) || (!open && !validChanges) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid tracker draft")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid tracker draft")
 			return
 		}
 		_, index, ok := ws.readIndex(r.Context())
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "private workspace unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "private workspace unavailable")
 			return
 		}
 		file, found := index[id]
 		if !found || file.Role != "tracker" {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		// Both archive identifiers have fixed lengths. Even a different
@@ -62,13 +62,13 @@ func (ws *Workspace) draft(open bool) http.HandlerFunc {
 		if open {
 			changes, err := ws.drafts.Open(nil, nil, request.Sealed, aad)
 			if err != nil {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid tracker draft")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid tracker draft")
 				return
 			}
 			httputil.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"changes": changes})
 			return
 		}
-		sealed := ws.drafts.Seal(nil, nil, request.Changes, aad)
+		sealed := ws.drafts.Seal(nil, nil, request.Changes, aad) //nolint:gosec // G407: NewGCMWithRandomNonce generates a random nonce when nil.
 		httputil.WriteJSON(w, http.StatusOK, map[string][]byte{"sealed": sealed})
 	}
 }

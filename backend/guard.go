@@ -9,6 +9,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/logging"
 	"github.com/LinearBits/linear-job/jobs"
 	"github.com/LinearBits/linear-job/resume"
 )
@@ -21,7 +22,13 @@ type guardedRouter struct {
 }
 
 func (g guardedRouter) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
-	g.mux.HandleFunc(pattern, g.guard(handler))
+	g.mux.HandleFunc(pattern, withJobsScope(g.guard(handler)))
+}
+
+func withJobsScope(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		next(w, r.WithContext(logging.WithScope(r.Context(), logging.ScopeJobs)))
+	}
 }
 
 func (g guardedRouter) Handle(pattern string, handler http.Handler) {
@@ -140,7 +147,7 @@ func (h *Hub) moduleGuard(pattern string, next http.HandlerFunc) http.HandlerFun
 		for _, key := range keys {
 			if !jobcontract.FlagEnabled(r.Context(), h.flags, key) {
 				w.Header().Set("Retry-After", "60")
-				httputil.WriteErr(w, http.StatusServiceUnavailable, "feature temporarily unavailable")
+				httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "feature temporarily unavailable")
 				return
 			}
 		}
@@ -164,7 +171,7 @@ func (m memberRouter) HandleFunc(pattern string, handler func(http.ResponseWrite
 	if jobs.IsConnectorRoute(pattern) || resume.IsPublicRoute(pattern) {
 		guard = m.hub.releaseGuard
 	}
-	m.mux.HandleFunc(pattern, guard(m.hub.moduleGuard(pattern, m.hub.memberOnlyGuard(pattern, handler))))
+	m.mux.HandleFunc(pattern, withJobsScope(guard(m.hub.moduleGuard(pattern, m.hub.memberOnlyGuard(pattern, handler)))))
 }
 
 // Impersonation is for support and debugging. It never reads or answers the
@@ -241,7 +248,7 @@ func (h *Hub) memberOnlyGuard(pattern string, next http.HandlerFunc) http.Handle
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		if h.auth.IsImpersonating(r.Context()) {
-			httputil.WriteErr(w, http.StatusForbidden, refusal)
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", refusal)
 			return
 		}
 		next(w, r)
@@ -268,7 +275,7 @@ func (h *Hub) releaseGuard(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !jobcontract.FlagEnabled(r.Context(), h.flags, jobcontract.FlagJobs) {
 			w.Header().Set("Retry-After", "60")
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "feature temporarily unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "feature temporarily unavailable")
 			return
 		}
 		next(w, r)
@@ -278,7 +285,7 @@ func (h *Hub) releaseGuard(next http.HandlerFunc) http.HandlerFunc {
 func (h *Hub) memberGuard(next http.HandlerFunc) http.HandlerFunc {
 	return h.releaseGuard(func(w http.ResponseWriter, r *http.Request) {
 		if !jobcontract.FlagEnabled(r.Context(), h.flags, jobcontract.FlagJobsCustomers) && !h.previewAudience(r) {
-			httputil.WriteErr(w, http.StatusForbidden, adminPreviewMessage)
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", adminPreviewMessage)
 			return
 		}
 		next(w, r)

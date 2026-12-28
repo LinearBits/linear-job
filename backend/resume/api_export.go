@@ -29,7 +29,7 @@ func (h *Handler) handleExportResume(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
@@ -37,16 +37,16 @@ func (h *Handler) handleExportResume(w http.ResponseWriter, r *http.Request) {
 		format = "docx"
 	}
 	if format != "docx" && format != "pdf" {
-		httputil.WriteErr(w, http.StatusBadRequest, "unsupported format (docx or pdf)")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unsupported format (docx or pdf)")
 		return
 	}
 	resume, err := h.repo.GetResume(ctx, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || (resume.OwnerProfileID != p.ID && !resume.IsPublic) {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	mapping := resume.Mapping
@@ -55,25 +55,25 @@ func (h *Handler) handleExportResume(w http.ResponseWriter, r *http.Request) {
 	}
 	data, contentType, err := renderResumeDocument(mapping, format)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, format+" export failed")
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", exportDisposition(resume.Title, format))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = w.Write(data) //nolint:gosec // G705: binary attachment download with explicit Content-Type and nosniff.
 }
 
 func (h *Handler) handleExportResumeToStorage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	format, redactContact, ok := storageExportOptions(w, r)
@@ -82,11 +82,11 @@ func (h *Handler) handleExportResumeToStorage(w http.ResponseWriter, r *http.Req
 	}
 	resume, err := h.repo.GetResumeForOwner(ctx, r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	mapping := resume.Mapping
@@ -95,7 +95,7 @@ func (h *Handler) handleExportResumeToStorage(w http.ResponseWriter, r *http.Req
 	}
 	data, contentType, err := renderResumeDocument(mapping, format)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, format+" export failed")
 		return
 	}
 	h.writeStorageExport(w, r, p.ID, sanitizeExportFilename(resume.Title)+"."+format, contentType, data)
@@ -109,11 +109,11 @@ func (h *Handler) handleExportVariant(w http.ResponseWriter, r *http.Request) {
 	variantID := r.PathValue("variantID")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
@@ -121,16 +121,16 @@ func (h *Handler) handleExportVariant(w http.ResponseWriter, r *http.Request) {
 		format = "docx"
 	}
 	if format != "docx" && format != "pdf" {
-		httputil.WriteErr(w, http.StatusBadRequest, "unsupported format (docx or pdf)")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unsupported format (docx or pdf)")
 		return
 	}
 	variant, err := h.repo.GetResumeVariantExport(ctx, variantID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if variant == nil || variant.ResumeID != r.PathValue("id") {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if wantsRedact(r) {
@@ -140,25 +140,25 @@ func (h *Handler) handleExportVariant(w http.ResponseWriter, r *http.Request) {
 	}
 	data, contentType, err := renderVariantDocument(variant, format)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, format+" export failed")
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Disposition", exportDisposition(variantExportTitle(variant), format))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = w.Write(data) //nolint:gosec // G705: binary attachment download with explicit Content-Type and nosniff.
 }
 
 func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	format, redactContact, ok := storageExportOptions(w, r)
@@ -167,11 +167,11 @@ func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Re
 	}
 	variant, err := h.repo.GetResumeVariantExport(ctx, r.PathValue("variantID"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if variant == nil || variant.ResumeID != r.PathValue("id") {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if redactContact {
@@ -181,7 +181,7 @@ func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Re
 	}
 	data, contentType, err := renderVariantDocument(variant, format)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, format+" export failed")
 		return
 	}
 	h.writeStorageExport(w, r, p.ID, variantExportFilename(variant, format), contentType, data)
@@ -196,13 +196,13 @@ func storageExportOptions(w http.ResponseWriter, r *http.Request) (string, bool,
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(&body)
 	if err != nil && !errors.Is(err, io.EOF) {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return "", false, false
 	}
 	if err == nil {
 		var trailing any
 		if trailingErr := decoder.Decode(&trailing); !errors.Is(trailingErr, io.EOF) {
-			writeJSONBodyErr(w, trailingErr, "invalid json")
+			writeJSONBodyErr(w, r, trailingErr, "invalid json")
 			return "", false, false
 		}
 	}
@@ -211,7 +211,7 @@ func storageExportOptions(w http.ResponseWriter, r *http.Request) (string, bool,
 		format = "docx"
 	}
 	if format != "docx" && format != "pdf" {
-		httputil.WriteErr(w, http.StatusBadRequest, "unsupported format (docx or pdf)")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unsupported format (docx or pdf)")
 		return "", false, false
 	}
 	return format, body.RedactContact, true
@@ -220,28 +220,28 @@ func storageExportOptions(w http.ResponseWriter, r *http.Request) (string, bool,
 func (h *Handler) writeStorageExport(w http.ResponseWriter, r *http.Request, profileID, filename, contentType string, data []byte) {
 	uploader, ok := h.profiles.(storageUploader)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "storage export unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "storage export unavailable")
 		return
 	}
 	result, err := uploader.UploadToActiveStorage(r.Context(), profileID, filename, contentType, data)
 	if err != nil {
 		switch {
 		case errors.Is(err, profile.ErrStorageNotConfigured):
-			httputil.WriteErr(w, http.StatusConflict, "active storage connection required")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "active storage connection required")
 		case errors.Is(err, profile.ErrStorageAuthorizationRequired):
-			httputil.WriteErr(w, http.StatusConflict, "storage authorization must be reconnected")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "storage authorization must be reconnected")
 		case errors.Is(err, profile.ErrStorageProviderUnavailable):
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "storage provider unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "storage provider unavailable")
 		case errors.Is(err, profile.ErrStorageUploadInvalid):
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid storage export")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid storage export")
 		case errors.Is(err, profile.ErrStorageUploadConflict):
-			httputil.WriteErr(w, http.StatusConflict, "storage connection changed; retry export")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "storage connection changed; retry export")
 		case errors.Is(err, context.DeadlineExceeded):
-			httputil.WriteErr(w, http.StatusGatewayTimeout, "storage upload timed out")
+			httputil.WriteErrForRequest(w, r, http.StatusGatewayTimeout, "", "storage upload timed out")
 		case errors.Is(err, profile.ErrStorageUploadFailed):
-			httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "storage upload failed", "profile_id", profileID)
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "storage upload failed", "profile_id", profileID)
 		default:
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "storage export failed", "profile_id", profileID)
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "storage export failed", "profile_id", profileID)
 		}
 		return
 	}
@@ -365,12 +365,12 @@ func (h *Handler) handleListVariants(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	list, err := h.repo.ListResumeVariants(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, list)
@@ -381,22 +381,22 @@ func (h *Handler) handleDeleteVariant(w http.ResponseWriter, r *http.Request) {
 	variantID := r.PathValue("variantID")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	// Scoped by the résumé in the path too: a variant id under another of the
 	// owner's résumés is not this route's resource and 404s.
 	ok, err := h.repo.DeleteResumeVariant(ctx, r.PathValue("id"), variantID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})

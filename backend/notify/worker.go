@@ -81,7 +81,7 @@ func (w *Worker) Run(ctx context.Context, enabled access.Switch) {
 		return
 	}
 	telemetry.Event(ctx, "worker.notification_email.lifecycle", "state", "started")
-	slog.Info("notificationemail: worker started")
+	slog.InfoContext(ctx, "notificationemail: worker started")
 	if enabled.On(ctx) {
 		w.runPass(ctx)
 	}
@@ -91,7 +91,7 @@ func (w *Worker) Run(ctx context.Context, enabled access.Switch) {
 		select {
 		case <-ctx.Done():
 			telemetry.Event(ctx, "worker.notification_email.lifecycle", "state", "stopped")
-			slog.Info("notificationemail: worker stopped")
+			slog.InfoContext(ctx, "notificationemail: worker stopped")
 			return
 		case <-ticker.C:
 			if enabled.On(ctx) {

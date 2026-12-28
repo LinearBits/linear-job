@@ -26,7 +26,7 @@ func (h *Handler) threadsSenderVerified(ctx context.Context, profileID string, t
 	}
 	verified, err := store.ThreadsSenderVerified(ctx, profileID, ids)
 	if err != nil {
-		slog.Warn("jobs: thread sender verdicts failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: thread sender verdicts failed", "profile", profileID, "error", err)
 		return map[string]bool{}
 	}
 	return verified

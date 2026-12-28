@@ -35,7 +35,8 @@ func (h *Handler) listJobsForMatch(ctx context.Context, ids []string, profileID 
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	if store := h.storesView().jobsForMatchByOwnerStore; store != nil {		return store.ListJobsForMatchForOwner(ctx, ids, profileID)
+	if store := h.storesView().jobsForMatchByOwnerStore; store != nil {
+		return store.ListJobsForMatchForOwner(ctx, ids, profileID)
 	}
 	jobs, err := h.repo.ListJobsForMatch(ctx, ids)
 	if err != nil {

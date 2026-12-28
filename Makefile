@@ -1,13 +1,16 @@
 .DEFAULT_GOAL := help
-.PHONY: help backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+.PHONY: help backend-vet backend-lint backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
 
 help:
-	@echo "make backend-vet | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | arch | check | sqlc-generate"
+	@echo "make backend-vet | backend-lint | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | arch | check | sqlc-generate"
 
 GO ?= go
 
 backend-vet:
 	GOWORK=off $(GO) -C backend vet ./...
+
+backend-lint:
+	cd backend && GOWORK=off golangci-lint run ./...
 
 backend-arch:
 	GOWORK=off $(GO) -C backend test ./internal/archtest -count=1

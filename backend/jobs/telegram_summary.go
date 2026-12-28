@@ -26,7 +26,7 @@ func releaseTelegramClaims(ctx context.Context, store telegramStore, claims []te
 	defer cancel()
 	for _, d := range claims {
 		if err := store.ReleaseTelegramSummary(releaseCtx, d, now); err != nil {
-			slog.Warn("jobs: telegram summary retry could not be scheduled", "profile", d.ProfileID, "error", err)
+			slog.WarnContext(ctx, "jobs: telegram summary retry could not be scheduled", "profile", d.ProfileID, "error", err)
 		}
 	}
 }
@@ -45,7 +45,7 @@ func (h *Handler) processClaimedTelegramSummaries(
 		}
 		p, err := h.profileByID(ctx, d.ProfileID)
 		if err != nil {
-			slog.Warn("jobs: telegram summary profile lookup failed", "profile", d.ProfileID, "error", err)
+			slog.WarnContext(ctx, "jobs: telegram summary profile lookup failed", "profile", d.ProfileID, "error", err)
 			if ctx.Err() != nil {
 				releaseTelegramClaims(ctx, store, due[i:], now)
 				return
@@ -57,7 +57,7 @@ func (h *Handler) processClaimedTelegramSummaries(
 			continue
 		}
 		if err := h.sendTelegramSummary(ctx, bot, d.ProfileID, d.ChatID); err != nil {
-			slog.Warn("jobs: telegram summary failed", "profile", d.ProfileID, "error", err)
+			slog.WarnContext(ctx, "jobs: telegram summary failed", "profile", d.ProfileID, "error", err)
 			if !isPermanentTelegramDeliveryError(err) {
 				if ctx.Err() != nil {
 					releaseTelegramClaims(ctx, store, due[i:], now)

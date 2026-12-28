@@ -94,7 +94,8 @@ func aiApplyScreenshotKey(profileID, runID string, shot AIApplyScreenshot) strin
 func (h *Handler) SetFileStore(store jobcontract.FileStore) {
 	if h != nil {
 		h.files = store
-		if repo := h.storesView().fileStoreSetter; repo != nil {			repo.SetFileStore(store)
+		if repo := h.storesView().fileStoreSetter; repo != nil {
+			repo.SetFileStore(store)
 		}
 	}
 }
@@ -105,7 +106,8 @@ func (h *Handler) PurgeApplicantPhoto(ctx context.Context, profileID string) {
 	if h == nil {
 		return
 	}
-	if repo := h.storesView().applicantPhotoPurger; repo != nil {		repo.PurgeApplicantPhotoObject(ctx, profileID)
+	if repo := h.storesView().applicantPhotoPurger; repo != nil {
+		repo.PurgeApplicantPhotoObject(ctx, profileID)
 	}
 }
 
@@ -137,69 +139,69 @@ func (h *Handler) handleRunnerProofScreenshot(w http.ResponseWriter, r *http.Req
 	shots := h.storesView().aiApplyScreenshotStore
 	ok = shots != nil
 	if !ok || h.files == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "screenshot storage is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "screenshot storage is unavailable")
 		return
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid run id")
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, aiApplyScreenshotMaxBytes+64<<10)
 	if err := r.ParseMultipartForm(aiApplyScreenshotMaxBytes + 64<<10); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "screenshot is larger than 1.5 MB")
+			httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "screenshot is larger than 1.5 MB")
 			return
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "send the screenshot as multipart form field image")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "send the screenshot as multipart form field image")
 		return
 	}
 	defer func() { _ = r.MultipartForm.RemoveAll() }()
 	kind := strings.TrimSpace(r.FormValue("kind"))
 	if kind != "review" && kind != "confirmation" {
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be review or confirmation")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "kind must be review or confirmation")
 		return
 	}
 	file, _, err := r.FormFile("image")
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "image required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "image required")
 		return
 	}
 	data, err := io.ReadAll(io.LimitReader(file, aiApplyScreenshotMaxBytes+1))
 	_ = file.Close()
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "image could not be read")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "image could not be read")
 		return
 	}
 	if len(data) > aiApplyScreenshotMaxBytes {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "screenshot is larger than 1.5 MB")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "screenshot is larger than 1.5 MB")
 		return
 	}
 	contentType := http.DetectContentType(data)
 	if contentType != "image/png" && contentType != "image/jpeg" {
-		httputil.WriteErr(w, http.StatusUnsupportedMediaType, "screenshot must be a PNG or JPEG image")
+		httputil.WriteErrForRequest(w, r, http.StatusUnsupportedMediaType, "", "screenshot must be a PNG or JPEG image")
 		return
 	}
 	run, err := store.GetAIApplyRun(ctx, profileID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "run query failed")
 		return
 	}
 	if run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	runnerID := firstNonBlank(strings.TrimSpace(r.FormValue("runnerId")), strings.TrimSpace(r.Header.Get("X-AI-Apply-Runner-Id")))
 	if !runnerMayAttachScreenshot(run, runnerID, time.Now()) {
-		httputil.WriteErr(w, http.StatusConflict, "this run no longer takes screenshots from this runner")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run no longer takes screenshots from this runner")
 		return
 	}
 	sum := sha256.Sum256(data)
 	digest := hex.EncodeToString(sum[:])
 	shot := AIApplyScreenshot{ID: kind + "-" + digest[:24], Kind: kind, ContentType: contentType, Size: len(data), SHA256: digest, CapturedAt: time.Now().UTC()}
 	if existing, err := shots.AIApplyScreenshot(ctx, profileID, run.ID, shot.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "screenshot query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "screenshot query failed")
 		return
 	} else if existing != nil {
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"screenshot": existing})
@@ -207,20 +209,20 @@ func (h *Handler) handleRunnerProofScreenshot(w http.ResponseWriter, r *http.Req
 	}
 	key := aiApplyScreenshotKey(profileID, run.ID, shot)
 	if err := shots.RecordAIApplyScreenshotObject(ctx, profileID, run.ID, key); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "screenshot save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "screenshot save failed")
 		return
 	}
 	if _, err := h.files.Upload(ctx, key, bytes.NewReader(data), contentType); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "screenshot upload failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "screenshot upload failed")
 		return
 	}
 	listed, err := shots.AppendAIApplyScreenshot(ctx, profileID, run.ID, runnerID, shot)
 	if err != nil || !listed {
 		h.deleteAIApplyScreenshotObjects(context.WithoutCancel(ctx), shots, profileID, []string{key})
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "screenshot save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "screenshot save failed")
 		} else {
-			httputil.WriteErr(w, http.StatusConflict, "this run takes no more screenshots")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run takes no more screenshots")
 		}
 		return
 	}
@@ -237,25 +239,25 @@ func (h *Handler) handleAIApplyScreenshot(w http.ResponseWriter, r *http.Request
 	shots := h.storesView().aiApplyScreenshotStore
 	ok = shots != nil
 	if !ok || h.files == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "screenshot storage is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "screenshot storage is unavailable")
 		return
 	}
 	shot, err := shots.AIApplyScreenshot(r.Context(), p.ID, run.ID, r.PathValue("shotId"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "screenshot query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "screenshot query failed")
 		return
 	}
 	if shot == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	body, err := h.files.Download(r.Context(), aiApplyScreenshotKey(p.ID, run.ID, *shot))
 	if errors.Is(err, jobcontract.ErrFileNotFound) {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "screenshot download failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "screenshot download failed")
 		return
 	}
 	defer body.Close()
@@ -308,7 +310,7 @@ func (h *Handler) purgeAIApplyScreenshots(ctx context.Context, profileID string,
 	}
 	keys, err := list(ctx, profileID)
 	if err != nil {
-		slog.Warn("jobs: AI Apply screenshots not listed for deletion", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply screenshots not listed for deletion", "profile", profileID, "error", err)
 		return
 	}
 	h.deleteAIApplyScreenshotObjects(ctx, shots, profileID, keys)
@@ -318,7 +320,7 @@ func (h *Handler) deleteAIApplyScreenshotObjects(ctx context.Context, shots aiAp
 	gone := make([]string, 0, len(keys))
 	for _, key := range keys {
 		if err := h.files.Delete(ctx, key); err != nil && !errors.Is(err, jobcontract.ErrFileNotFound) {
-			slog.Error("jobs: AI Apply screenshot not deleted; it stays listed for the next pass", "key", key, "error", err)
+			slog.ErrorContext(ctx, "jobs: AI Apply screenshot not deleted; it stays listed for the next pass", "key", key, "error", err)
 			continue
 		}
 		gone = append(gone, key)
@@ -327,6 +329,6 @@ func (h *Handler) deleteAIApplyScreenshotObjects(ctx context.Context, shots aiAp
 		return
 	}
 	if err := shots.ForgetAIApplyScreenshotObjects(ctx, profileID, gone); err != nil {
-		slog.Warn("jobs: deleted AI Apply screenshots still listed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: deleted AI Apply screenshots still listed", "profile", profileID, "error", err)
 	}
 }

@@ -156,17 +156,17 @@ func (h *Handler) handleGetApplicationOffer(w http.ResponseWriter, r *http.Reque
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	offers, err := store.ListJobOffers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "offer lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "offer lookup failed")
 		return
 	}
 	for _, o := range offers {
@@ -205,7 +205,7 @@ func (h *Handler) handleNegotiationPlan(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if body.BaseSalary <= 0 || body.BaseSalary > 10_000_000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "baseSalary must be between 1 and 10,000,000")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "baseSalary must be between 1 and 10,000,000")
 		return
 	}
 	cur := strings.ToUpper(strings.TrimSpace(body.Currency))

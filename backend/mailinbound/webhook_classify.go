@@ -42,7 +42,7 @@ func (h *Handler) classify(ctx context.Context, profileID, subject, from, bodyTe
 	fallback := deterministicClassification(subject, bodyText)
 	client, err := jobcontract.ResolveAIFeatureClient(ctx, h.profiles, h.ai, profileID, jobcontract.FeatureApply)
 	if err != nil {
-		slog.Warn("mailinbound: ai key lookup failed", "error", err)
+		slog.WarnContext(ctx, "mailinbound: ai key lookup failed", "error", err)
 		return fallback
 	}
 	if client == nil {
@@ -59,12 +59,12 @@ func (h *Handler) classify(ctx context.Context, profileID, subject, from, bodyTe
 	defer cancel()
 	raw, err := jobai.ClassifyInboundEmail(ctx, client, subject, from, bodyText)
 	if err != nil {
-		slog.Warn("mailinbound: classify failed", "error", err)
+		slog.WarnContext(ctx, "mailinbound: classify failed", "error", err)
 		return fallback
 	}
 	var out emailClassification
 	if err := json.Unmarshal(raw, &out); err != nil {
-		slog.Warn("mailinbound: classify response unreadable", "error", err)
+		slog.WarnContext(ctx, "mailinbound: classify response unreadable", "error", err)
 		return fallback
 	}
 	out.Label = strings.TrimSpace(out.Label)

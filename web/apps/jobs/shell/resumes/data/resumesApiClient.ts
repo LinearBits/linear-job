@@ -135,7 +135,10 @@ export function responseError(
   const message = raw ? raw.trim() : '';
   if (status >= 500 && !message) return RESUME_SERVER_ERROR;
   if (status === 502 || status === 504) return RESUME_SERVER_ERROR;
-  if (status === 500 && (typeof rec.code !== 'string' || !rec.code || rec.code === 'internal_error')) {
+  if (
+    status === 500 &&
+    (typeof rec.code !== 'string' || !rec.code || rec.code === 'internal_error')
+  ) {
     return RESUME_SERVER_ERROR;
   }
   return message || fallback;

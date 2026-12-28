@@ -26,6 +26,9 @@ jobs:
           fi
           if [ -z "$revision" ]; then
             revision=$(git ls-remote "$repo" refs/heads/main | cut -f1)
+            if ! curl --fail --silent --show-error --output /dev/null "https://raw.githubusercontent.com/LinearBits/linear-bits/$revision/backend/shared/serviceauth/serviceauth.go"; then
+              revision=$(git ls-remote "$repo" refs/heads/release/2026-12-28-platform | cut -f1)
+            fi
           fi
           test -n "$revision"
           echo "revision=$revision" >> "$GITHUB_OUTPUT"

@@ -64,7 +64,7 @@ type Worker struct {
 	sender Sender
 }
 
-func NewWorker(pool *pgxpool.Pool, sender Sender, profiles jobcontract.ProfileLookup) *Worker {
+func NewWorker(pool *pgxpool.Pool, sender Sender, profiles jobcontract.ProfileLookupPort) *Worker {
 	if pool == nil || sender == nil {
 		return nil
 	}
@@ -81,7 +81,7 @@ func (w *Worker) Run(ctx context.Context, enabled access.Switch) {
 		return
 	}
 	telemetry.Event(ctx, "worker.notification_email.lifecycle", "state", "started")
-	slog.Info("notificationemail: worker started")
+	slog.InfoContext(ctx, "notificationemail: worker started")
 	if enabled.On(ctx) {
 		w.runPass(ctx)
 	}
@@ -91,7 +91,7 @@ func (w *Worker) Run(ctx context.Context, enabled access.Switch) {
 		select {
 		case <-ctx.Done():
 			telemetry.Event(ctx, "worker.notification_email.lifecycle", "state", "stopped")
-			slog.Info("notificationemail: worker stopped")
+			slog.InfoContext(ctx, "notificationemail: worker stopped")
 			return
 		case <-ticker.C:
 			if enabled.On(ctx) {
@@ -237,7 +237,7 @@ func runDeliveryPass(
 
 type postgresStore struct {
 	pool     *pgxpool.Pool
-	profiles jobcontract.ProfileLookup
+	profiles jobcontract.ProfileLookupPort
 }
 
 func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, error) {

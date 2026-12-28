@@ -130,12 +130,12 @@ func (h *Handler) proposeResumeJob(
 		ctx, job.resumeID, job.ownerID, job.rawText, parseStatus, parseError, proposal,
 	)
 	if err != nil {
-		slog.Error("resume: persist parse proposal", "resume_id", job.resumeID, "err", err)
+		slog.ErrorContext(ctx, "resume: persist parse proposal", "resume_id", job.resumeID, "err", err)
 		h.recoverInterruptedResumeProcessing(store, job)
 		return
 	}
 	if !current {
-		slog.Debug("resume: ignored stale parse proposal", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
+		slog.DebugContext(ctx, "resume: ignored stale parse proposal", "resume_id", job.resumeID, "mapping_version", job.expectedVersion)
 	}
 }
 
@@ -143,16 +143,16 @@ func (h *Handler) handleAcceptParseProposal(w http.ResponseWriter, r *http.Reque
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.repo.(resumeProposalStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "resume review unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "resume review unavailable")
 		return
 	}
 	var body struct {
@@ -162,31 +162,31 @@ func (h *Handler) handleAcceptParseProposal(w http.ResponseWriter, r *http.Reque
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	if body.ExpectedVersion == nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "expectedVersion is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "expectedVersion is required")
 		return
 	}
 	safeMapping, ok := storableResumeMapping(body.Mapping)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping")
 		return
 	}
 	resume, err := h.repo.GetResumeForOwner(ctx, r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	proposal := resume.ParseProposal
 	if proposal == nil || resume.MappingVersion != *body.ExpectedVersion || resume.ParseStatus == "processing" ||
 		!sameProposal(proposal, body.ProposalCreatedAt) {
-		httputil.WriteErr(w, http.StatusConflict, "resume changed; reload and review again")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "resume changed; reload and review again")
 		return
 	}
 	mapping := presentationForAcceptedReading(resume.Mapping, sanitizeMappingSourceStyle(safeMapping))
@@ -202,11 +202,11 @@ func (h *Handler) handleAcceptParseProposal(w http.ResponseWriter, r *http.Reque
 		mapping, acceptedParseMode(proposal.ParseMode), &accepted,
 	)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !current || updated == nil {
-		httputil.WriteErr(w, http.StatusConflict, "resume changed; reload and review again")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "resume changed; reload and review again")
 		return
 	}
 	h.notifyMappingChanged(ctx, updated.ID, p.ID, updated.Mapping)
@@ -267,16 +267,16 @@ func (h *Handler) handleDismissParseProposal(w http.ResponseWriter, r *http.Requ
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.repo.(resumeProposalStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "resume review unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "resume review unavailable")
 		return
 	}
 	var body struct {
@@ -284,28 +284,28 @@ func (h *Handler) handleDismissParseProposal(w http.ResponseWriter, r *http.Requ
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	updated, found, err := store.DismissResumeParseProposal(ctx, r.PathValue("id"), p.ID, body.ProposalCreatedAt)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !found {
 		current, getErr := h.repo.GetResumeForOwner(ctx, r.PathValue("id"), p.ID)
 		if getErr != nil {
-			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, getErr, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if current == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		// A different reading arrived after the one the owner reviewed: it must
 		// not be dropped unseen.
 		if current.ParseProposal != nil {
-			httputil.WriteErr(w, http.StatusConflict, "a new reading is waiting; review it first")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "a new reading is waiting; review it first")
 			return
 		}
 		// Already dismissed or accepted elsewhere: a double click or a second tab

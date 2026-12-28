@@ -33,7 +33,8 @@ type aiApplyCredentialsStore interface {
 }
 
 func (h *Handler) aiApplyCredentialsStore() (aiApplyCredentialsStore, bool) {
-	store, ok := h.repo.(aiApplyCredentialsStore)
+	store := h.storesView().aiApplyCredentialsStore
+	ok := store != nil
 	return store, ok
 }
 
@@ -117,7 +118,7 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	}
 	credStore, ok := h.aiApplyCredentialsStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "credential storage unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "credential storage unavailable")
 		return
 	}
 	var body struct {
@@ -129,14 +130,14 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if body.Username == nil && body.Password == nil && !body.ClearPassword {
-		httputil.WriteErr(w, http.StatusBadRequest, "provide username, password, or clearPassword")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "provide username, password, or clearPassword")
 		return
 	}
 	var cleanUsername *string
 	if body.Username != nil {
 		u, valid := validateSiteUsername(*body.Username)
 		if !valid {
-			httputil.WriteErr(w, http.StatusBadRequest, "username must be 3–80 non-space characters")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "username must be 3–80 non-space characters")
 			return
 		}
 		cleanUsername = &u
@@ -145,22 +146,22 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	if body.Password != nil && !body.ClearPassword {
 		pw := *body.Password
 		if problem := sharedPasswordProblem(pw); problem != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, problem)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 			return
 		}
 		if !sharedcrypto.SecretsEncryptionConfigured() {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "secure storage unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "secure storage unavailable")
 			return
 		}
 		enc, err := sharedcrypto.EncryptSecretScoped(pw, AIApplySitePasswordScope(p.ID))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "secure storage unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "secure storage unavailable")
 			return
 		}
 		passwordEnc = enc
 	}
 	if err := credStore.UpsertAIApplyCredentials(ctx, p.ID, cleanUsername, passwordEnc, body.ClearPassword); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credentials save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credentials save failed")
 		return
 	}
 	vault, err := h.ensureApplyInbox(ctx, p.ID)
@@ -170,7 +171,7 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	}
 	rec, err := credStore.GetAIApplyCredentials(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credentials query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credentials query failed")
 		return
 	}
 	username := rec.Username
@@ -202,18 +203,18 @@ func (h *Handler) handleRevealAIApplyDefaultPassword(w http.ResponseWriter, r *h
 	if !ok {
 		return
 	}
-	if h.refuseWhileImpersonating(w, r) || !takePasswordReveal(w, r, p.ID) {
+	if h.refuseWhileImpersonating(w, r) || !h.takePasswordReveal(w, r, p.ID) {
 		return
 	}
 	plain, found, err := h.defaultSitePassword(ctx, p.ID)
 	if err != nil {
 		auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, false, "unavailable")
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "password unavailable")
 		return
 	}
 	if !found {
 		auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, false, "not-found")
-		httputil.WriteErr(w, http.StatusNotFound, "no shared portal password configured")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no shared portal password configured")
 		return
 	}
 	auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, true, "")
@@ -280,50 +281,50 @@ func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Req
 		siteKey = aiApplySiteKey(loginURL, ats)
 	}
 	if siteKey == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "provide a valid portal loginUrl or siteKey")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "provide a valid portal loginUrl or siteKey")
 		return
 	}
 	if strings.EqualFold(siteKey, aiApplySharedPasswordSiteKey) {
-		httputil.WriteErr(w, http.StatusBadRequest, "reserved siteKey")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "reserved siteKey")
 		return
 	}
 	if !validSiteAccountKey(siteKey) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid siteKey format")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid siteKey format")
 		return
 	}
 	username := clampLen(strings.TrimSpace(body.Username), 160)
 	if username == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "username or email required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "username or email required")
 		return
 	}
 	if !sharedcrypto.SecretsEncryptionConfigured() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "secure storage unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "secure storage unavailable")
 		return
 	}
 	password := body.Password
 	if password == "" && body.UseSharedPassword {
 		sharedPlain, found, derr := h.defaultSitePassword(ctx, profileID)
 		if derr != nil {
-			httputil.LogAndWriteErr(w, derr, http.StatusInternalServerError, "shared password unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, derr, http.StatusInternalServerError, "shared password unavailable")
 			return
 		}
 		if !found || sharedPlain == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "no shared portal password configured")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "no shared portal password configured")
 			return
 		}
 		if problem := sharedPasswordProblem(sharedPlain); problem != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, problem)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 			return
 		}
 		password = sharedPlain
 	}
 	if utf8.RuneCountInString(password) < 6 || len(password) > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "password must be 6–200 characters")
 		return
 	}
 	enc, err := sharedcrypto.EncryptSecretScoped(password, AIApplySiteAccountScope(profileID, siteKey))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "secure storage unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "secure storage unavailable")
 		return
 	}
 	siteLabel := clampLen(strings.TrimSpace(body.SiteLabel), 200)
@@ -336,7 +337,7 @@ func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Req
 	}
 	if loginEmail == "" {
 		if vault, verr := h.ensureApplyInbox(ctx, profileID); verr != nil {
-			slog.Warn("jobs: apply inbox lookup failed while creating site account", "profile", profileID, "error", verr)
+			slog.WarnContext(r.Context(), "jobs: apply inbox lookup failed while creating site account", "profile", profileID, "error", verr)
 		} else {
 			loginEmail = vault.ApplyInboxAddress
 		}
@@ -352,7 +353,7 @@ func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Req
 		CreatedBy:   "user",
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "account save failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

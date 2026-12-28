@@ -94,7 +94,7 @@ type Handler struct {
 // NewHandler wires Resend inbound processing onto an InboundStore.
 // profiles/ai are optional: without them inbound mail is stored unlabeled.
 func NewHandler(mailSvc *sharedmail.Service, repo InboundStore, profiles AIKeyStore, ai *resumeopenai.Client) *Handler {
-	if repo != nil && reflect.ValueOf(repo).Kind() == reflect.Ptr && reflect.ValueOf(repo).IsNil() {
+	if repo != nil && reflect.ValueOf(repo).Kind() == reflect.Pointer && reflect.ValueOf(repo).IsNil() {
 		repo = nil
 	}
 	h := &Handler{mail: mailSvc, repo: repo, profiles: profiles, ai: ai}
@@ -115,19 +115,19 @@ func (h *Handler) Register(mux access.Router) {
 
 func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	if h == nil || (h.repo == nil && (h.eventProcessed == nil || h.recordWebhookEvent == nil)) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "inbound mail not configured")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "inbound mail not configured")
 		return
 	}
 	const maxWebhookBytes = 1 << 20
 	payload, err := io.ReadAll(io.LimitReader(r.Body, maxWebhookBytes+1))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "could not read body")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "could not read body")
 		return
 	}
 	if len(payload) > maxWebhookBytes {
 		// A truncated body would only fail the signature check; say why.
 		telemetry.Event(r.Context(), "webhook.inbound_mail", "outcome", "failure", "stage", "read", "reason", "payload_too_large")
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "webhook payload too large")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "webhook payload too large")
 		return
 	}
 	secret := ""
@@ -145,13 +145,13 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			"stage", "configuration",
 			"reason", "signing_secret_missing",
 		)
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "inbound mail webhook not configured")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "inbound mail webhook not configured")
 		return
 	}
 	if err := sharedmail.VerifyResendWebhook(secret, r.Header, payload); err != nil {
 		telemetry.Failure(r.Context(), "webhook.inbound_mail", err, "stage", "signature")
-		slog.Warn("mailinbound: signature failed", "error", err)
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid signature")
+		slog.WarnContext(r.Context(), "mailinbound: signature failed", "error", err)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid signature")
 		return
 	}
 
@@ -160,7 +160,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		Data json.RawMessage `json:"data"`
 	}
 	if err := json.Unmarshal(payload, &envelope); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	// The type and email id key the idempotency row (a text column).
@@ -187,7 +187,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		eventID = r.Header.Get("svix-id")
 	}
 	if eventID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "missing email id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "missing email id")
 		return
 	}
 
@@ -199,7 +199,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	processed, err := h.eventProcessed(r.Context(), dedupeID)
 	if err != nil {
 		telemetry.Failure(r.Context(), "webhook.inbound_mail", err, "stage", "idempotency_lookup")
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "webhook processing failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "webhook processing failed")
 		return
 	}
 	if processed {
@@ -209,7 +209,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			"eventType", eventType,
 			"duplicate", true,
 		)
-		slog.Info("mailinbound: duplicate webhook ignored", "eventId", eventID, "type", eventType)
+		slog.InfoContext(r.Context(), "mailinbound: duplicate webhook ignored", "eventId", eventID, "type", eventType)
 		w.WriteHeader(http.StatusOK)
 		return
 	}
@@ -218,9 +218,9 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			reason := strings.TrimSpace(firstNonEmpty(data.Bounce.Message, data.Reason, defaultReason))
 			if store, ok := h.repo.(outboundDeliveryTelemetryStore); ok && strings.TrimSpace(data.EmailID) != "" {
 				if recErr := store.RecordOutboundEmailDeliveryStatus(r.Context(), data.EmailID, deliveryStatus, reason, data.To); recErr != nil {
-					slog.Warn("mailinbound: record delivery telemetry failed", "eventType", eventType, "emailId", data.EmailID, "error", recErr)
+					slog.WarnContext(r.Context(), "mailinbound: record delivery telemetry failed", "eventType", eventType, "emailId", data.EmailID, "error", recErr)
 					telemetry.Failure(r.Context(), "webhook.outbound_delivery", recErr, "eventType", eventType)
-					httputil.WriteErr(w, http.StatusInternalServerError, "webhook processing failed")
+					httputil.WriteErrForRequest(w, r, http.StatusInternalServerError, "", "webhook processing failed")
 					return
 				}
 			}
@@ -230,11 +230,11 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if strings.TrimSpace(data.EmailID) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "missing received email id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "missing received email id")
 		return
 	}
 	if h.fetchReceived == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "received email fetch not configured")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "received email fetch not configured")
 		return
 	}
 	received, err := h.fetchReceived(r.Context(), data.EmailID)
@@ -246,11 +246,11 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		telemetry.Failure(r.Context(), "webhook.inbound_mail", err, "stage", "provider_fetch", "eventType", eventType)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "received email fetch failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "received email fetch failed")
 		return
 	}
 	if received == nil {
-		httputil.WriteErr(w, http.StatusBadGateway, "received email fetch failed")
+		httputil.WriteErrForRequest(w, r, http.StatusBadGateway, "", "received email fetch failed")
 		return
 	}
 
@@ -270,12 +270,12 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(locals) > maxInboundWebhookRecipients {
-		slog.Warn("mailinbound: capping excessive recipient fan-out", "count", len(locals), "cap", maxInboundWebhookRecipients)
+		slog.WarnContext(r.Context(), "mailinbound: capping excessive recipient fan-out", "count", len(locals), "cap", maxInboundWebhookRecipients)
 		locals = locals[:maxInboundWebhookRecipients]
 	}
 
 	if len(locals) == 0 {
-		slog.Warn("mailinbound: no recipient on configured apply domain", "to", routeAddrs)
+		slog.WarnContext(r.Context(), "mailinbound: no recipient on configured apply domain", "to", routeAddrs)
 		h.commitAndOK(r.Context(), w, eventID, eventType)
 		return
 	}
@@ -284,7 +284,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	baseProviderID := firstNonEmpty(received.ID, received.MessageID, eventID)
 	seenProfiles := make(map[string]bool)
 	if h.repo == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "inbound mail not configured")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "inbound mail not configured")
 		return
 	}
 	reqCtx := context.WithValue(r.Context(), classifyDeadlineKey{}, time.Now().Add(classifyTimeout))
@@ -296,11 +296,11 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			deliver = h.holdInbound
 		}
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "lookup failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "lookup failed")
 			return
 		}
 		if profile == nil || !profile.ApplyInboxEnabled {
-			slog.Info("mailinbound: no enabled inbox for local-part", "local", local)
+			slog.InfoContext(r.Context(), "mailinbound: no enabled inbox for local-part", "local", local)
 			continue
 		}
 		if seenProfiles[profile.ProfileID] {
@@ -312,7 +312,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			providerID = baseProviderID + "#" + local
 		}
 		if code, msg, derr := deliver(reqCtx, profile, received, providerID, eventType); derr != nil {
-			httputil.LogAndWriteErr(w, derr, code, msg)
+			httputil.LogAndWriteErrForRequest(w, r, derr, code, msg)
 			return
 		}
 	}
@@ -391,13 +391,13 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	} else {
 		quoted := referencedMessageIDs(received.RawJSON)
 		if own, oerr := h.repo.OutboundThreadByMessageIDs(ctx, profile.ProfileID, quoted); oerr != nil {
-			slog.Warn("mailinbound: outbound reference lookup failed", "error", oerr)
+			slog.WarnContext(ctx, "mailinbound: outbound reference lookup failed", "error", oerr)
 		} else if own != nil {
 			thread, trustedThread = *own, true
 		}
 		if thread.ID == "" {
 			if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
-				slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
+				slog.WarnContext(ctx, "mailinbound: message-id correlation failed", "error", ferr)
 			} else if known != nil {
 				thread = *known
 			}
@@ -406,7 +406,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		// prefixes aside) is the same conversation.
 		if thread.ID == "" {
 			if known, serr := h.repo.FindEmailThreadBySubject(ctx, profile.ProfileID, fromAddr, subject); serr != nil {
-				slog.Warn("mailinbound: subject correlation failed", "error", serr)
+				slog.WarnContext(ctx, "mailinbound: subject correlation failed", "error", serr)
 			} else if known != nil {
 				thread = *known
 			}
@@ -454,7 +454,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	// New mail brings an archived or deleted thread back to the inbox.
 	if h.repo != nil && thread.ID != "" {
 		if rerr := h.repo.ReviveEmailThread(ctx, profile.ProfileID, thread.ID); rerr != nil {
-			slog.Warn("mailinbound: thread revive failed", "thread", thread.ID, "error", rerr)
+			slog.WarnContext(ctx, "mailinbound: thread revive failed", "thread", thread.ID, "error", rerr)
 		}
 	}
 
@@ -467,7 +467,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	isForward := parsedForward || strings.HasPrefix(strings.ToLower(subject), "fw:") || strings.HasPrefix(strings.ToLower(subject), "fwd:") || strings.Contains(strings.ToLower(bodyText), "forwarded message")
 	if !flood && parsedForward && senderVerified && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
 		if id, importErr := h.repo.ImportForwardedApplication(ctx, profile.ProfileID, thread.ID, msg.ID, forwarded); importErr != nil {
-			slog.Warn("mailinbound: forward import failed", "message", msg.ID, "error", importErr)
+			slog.WarnContext(ctx, "mailinbound: forward import failed", "message", msg.ID, "error", importErr)
 		} else {
 			thread.ApplicationID = id
 		}
@@ -475,13 +475,13 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 
 	var classification emailClassification
 	if flood {
-		slog.Warn("mailinbound: hourly inbound cap reached; storing without labeling", "profile", profile.ProfileID)
+		slog.WarnContext(ctx, "mailinbound: hourly inbound cap reached; storing without labeling", "profile", profile.ProfileID)
 	} else {
 		classification = h.classify(ctx, profile.ProfileID, subject, fromAddr, bodyText)
 	}
 	if !flood && !isForward && trustedThread && classification.Confidence >= 55 {
 		if activityErr := h.repo.RecordRecruiterActivity(ctx, profile.ProfileID, thread.ApplicationID, classification.Label, msg.ReceivedAt); activityErr != nil {
-			slog.Warn("mailinbound: application activity failed", "message", msg.ID, "error", activityErr)
+			slog.WarnContext(ctx, "mailinbound: application activity failed", "message", msg.ID, "error", activityErr)
 		}
 	}
 	label := classification.Label
@@ -492,13 +492,13 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	if !isForward && trustedThread && classification.Confidence >= 60 {
 		if status := applicationStatusForMailLabel(label); status != "" && thread.ApplicationID != "" {
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
-				slog.Warn("mailinbound: application transition failed", "message", msg.ID, "error", err)
+				slog.WarnContext(ctx, "mailinbound: application transition failed", "message", msg.ID, "error", err)
 			}
 		}
 	}
 	if label != "" {
 		if _, err := h.repo.SetEmailMessageLabel(ctx, msg.ID, profile.ProfileID, label); err != nil {
-			slog.Warn("mailinbound: label persist failed", "message", msg.ID, "error", err)
+			slog.WarnContext(ctx, "mailinbound: label persist failed", "message", msg.ID, "error", err)
 			label = ""
 		}
 	}
@@ -507,7 +507,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		// Past the cap the personal copy goes too: forwarding a flood would
 		// relay it from the platform's domain and spend the shared send cap.
 		if err := h.repo.SettleEmailForward(ctx, msg.ID, profile.ProfileID, false); err != nil {
-			slog.Warn("mailinbound: flood forward drop failed", "message", msg.ID, "profile", profile.ProfileID, "error", err)
+			slog.WarnContext(ctx, "mailinbound: flood forward drop failed", "message", msg.ID, "profile", profile.ProfileID, "error", err)
 		}
 	} else {
 		h.forwardIfWanted(ctx, profile, msg.ID, label, subject)
@@ -554,7 +554,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			ActionURL:       actionURL,
 		})
 		if eventErr != nil {
-			slog.Warn("mailinbound: interview event creation failed", "message", msg.ID, "error", eventErr)
+			slog.WarnContext(ctx, "mailinbound: interview event creation failed", "message", msg.ID, "error", eventErr)
 		} else {
 			interviewEvent = &event
 		}
@@ -589,7 +589,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		return 0, "", nil
 	}
 	if err := h.repo.CreateInboundNotification(ctx, profile.ProfileID, kind, title, body, jobID, appID); err != nil {
-		slog.Warn("mailinbound: notification failed", "error", err)
+		slog.WarnContext(ctx, "mailinbound: notification failed", "error", err)
 	}
 	return 0, "", nil
 }

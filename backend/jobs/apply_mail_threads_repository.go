@@ -2,15 +2,12 @@ package jobs
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	netmail "net/mail"
 	"regexp"
 	"strings"
-	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
@@ -313,7 +310,20 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if to == nil {
 		to = []string{}
 	}
-	msgRow, err := r.db.Q.InsertJobtraceEmailMessage(ctx, postgres.InsertJobtraceEmailMessageParams{
+	var forwardEmail string
+	if direction == "inbound" {
+		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
+		if err != nil {
+			return EmailMessage{}, err
+		}
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return EmailMessage{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	q := r.db.Q.WithTx(tx)
+	msgRow, err := q.InsertJobtraceEmailMessage(ctx, postgres.InsertJobtraceEmailMessageParams{
 		ThreadID:    tid,
 		ProfileID:   pid,
 		Direction:   direction,
@@ -328,10 +338,18 @@ func (r *Repository) AppendEmailMessageToThread(ctx context.Context, threadID, p
 	if err != nil {
 		return EmailMessage{}, err
 	}
+	if err := r.enqueueEmailForward(ctx, tx, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
+		return EmailMessage{}, err
+	}
 	// A forwarded copy is a record of a forward, not conversation: it must not
 	// bump the thread up the list or reset how long it has waited for a reply.
 	if !isForwardedCopy(raw) {
-		_ = r.db.Q.TouchJobtraceEmailThread(ctx, tid)
+		if err := q.TouchJobtraceEmailThread(ctx, tid); err != nil {
+			return EmailMessage{}, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return EmailMessage{}, err
 	}
 	return EmailMessage{
 		ID:          msgRow.ID,
@@ -421,6 +439,13 @@ order by last_message_at desc limit 1`, pid, counterpart, appUUID, jobUUID))
 			return EmailThread{}, EmailMessage{}, err
 		}
 	}
+	var forwardEmail string
+	if direction == "inbound" {
+		forwardEmail, err = r.verifiedForwardEmail(ctx, profileID)
+		if err != nil {
+			return EmailThread{}, EmailMessage{}, err
+		}
+	}
 	queries := r.db.Q
 	var tx pgx.Tx
 	if thread.ID == "" {
@@ -502,9 +527,21 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 			return EmailThread{}, EmailMessage{}, fmt.Errorf("stored message thread lookup failed: %w", gerr)
 		}
 		thread = *existing
-	} else if tx != nil {
-		if err := tx.Commit(ctx); err != nil {
+	} else {
+		var q postgres.DBTX = r.db.Pool()
+		if tx != nil {
+			q = tx
+		}
+		if err := r.enqueueEmailForward(ctx, q, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
+			if tx != nil {
+				_ = tx.Rollback(ctx)
+			}
 			return EmailThread{}, EmailMessage{}, err
+		}
+		if tx != nil {
+			if err := tx.Commit(ctx); err != nil {
+				return EmailThread{}, EmailMessage{}, err
+			}
 		}
 	}
 	msg := EmailMessage{
@@ -520,61 +557,4 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 		ReceivedAt:  database.PgTimestamptzTime(msgRow.ReceivedAt),
 	}
 	return thread, msg, nil
-}
-
-func emailThreadFromRow(id, applicationID, jobID, subject, counterpart string, last, created pgtype.Timestamptz) EmailThread {
-	return EmailThread{
-		ID:            id,
-		ApplicationID: applicationID,
-		JobID:         jobID,
-		Subject:       subject,
-		Counterpart:   counterpart,
-		LastMessageAt: database.PgTimestamptzTime(last),
-		CreatedAt:     database.PgTimestamptzTime(created),
-	}
-}
-
-func pgReadAt(t pgtype.Timestamptz) *time.Time {
-	if !t.Valid {
-		return nil
-	}
-	v := t.Time
-	return &v
-}
-
-func newApplyInboxLocalPart(name, email string) (string, error) {
-	stem := applyInboxNameStem(name)
-	if stem == "" {
-		local, _, _ := strings.Cut(email, "@")
-		local, _, _ = strings.Cut(local, "+")
-		stem = applyInboxNameStem(local)
-	}
-	if stem == "" {
-		stem = "applicant"
-	}
-	var b [4]byte
-	if _, err := rand.Read(b[:]); err != nil {
-		return "", err
-	}
-	return stem + "." + hex.EncodeToString(b[:]), nil
-}
-
-func applyInboxNameStem(value string) string {
-	var out strings.Builder
-	separator := false
-	for _, r := range strings.ToLower(strings.TrimSpace(value)) {
-		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
-			if separator && out.Len() > 0 && out.Len() < 23 {
-				out.WriteByte('.')
-			}
-			separator = false
-			if out.Len() >= 24 {
-				break
-			}
-			out.WriteRune(r)
-		} else {
-			separator = true
-		}
-	}
-	return out.String()
 }

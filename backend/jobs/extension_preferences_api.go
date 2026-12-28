@@ -21,7 +21,7 @@ func (h *Handler) handleExtensionPatchExcludedCompanies(w http.ResponseWriter, r
 		return
 	}
 	if h.repo == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "preferences unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "preferences unavailable")
 		return
 	}
 	var body struct {
@@ -40,11 +40,11 @@ func (h *Handler) handleExtensionPatchExcludedCompanies(w http.ResponseWriter, r
 		return changed, nil
 	})
 	if errors.Is(err, errTooManyExcludedCompanies) {
-		httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf("You can skip up to %d companies. Remove one first.", maxPrefArrayItems))
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", fmt.Sprintf("You can skip up to %d companies. Remove one first.", maxPrefArrayItems))
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save skipped companies")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to save skipped companies")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"excludedCompanies": nonNilSlice(saved.ExcludedCompanies)})

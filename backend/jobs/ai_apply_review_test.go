@@ -238,8 +238,6 @@ func TestApproveRefusesAnIncompleteOrInvalidApproval(t *testing.T) {
 }
 
 func TestApproveIsRefusedWhileImpersonating(t *testing.T) {
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	store := heldForReview("ljx_approve_impersonated")
 	p := proProfile()
 	h := newTestHandler(store, impersonatingConnectionAuth{fakeAuth{p: p}}, nil, aiApplyProfiles{p: p}, nil, nil)

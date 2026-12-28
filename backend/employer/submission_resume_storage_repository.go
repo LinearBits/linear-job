@@ -35,7 +35,7 @@ func (r *Repository) ApplicantResume(ctx context.Context, organizationID, submis
 			return filename, contentType, loaded, nil
 		}
 		if len(data) > 0 {
-			slog.Warn("employer: submission resume bucket read failed; falling back to legacy DB bytes",
+			slog.WarnContext(ctx, "employer: submission resume bucket read failed; falling back to legacy DB bytes",
 				"submission", submissionID, "error", loadErr)
 			return filename, contentType, data, nil
 		}
@@ -63,7 +63,7 @@ where candidate_profile_id = $1::uuid
   and resume_storage_key is not null
   and resume_storage_key <> ''`, profileID)
 	if err != nil {
-		slog.Warn("employer: list submitted resumes for profile purge failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "employer: list submitted resumes for profile purge failed", "profile", profileID, "error", err)
 		return
 	}
 	defer rows.Close()
@@ -75,7 +75,7 @@ where candidate_profile_id = $1::uuid
 		}
 	}
 	if err := rows.Err(); err != nil {
-		slog.Warn("employer: iterate submitted resumes for profile purge failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "employer: iterate submitted resumes for profile purge failed", "profile", profileID, "error", err)
 	}
 	for _, key := range keys {
 		deleteSubmissionResumeObject(ctx, r.files, key)

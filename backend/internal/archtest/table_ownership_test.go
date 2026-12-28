@@ -18,9 +18,9 @@ var (
 // jobs.* table references in sqlc queries point to tables created inside
 // linear-bits/backend/db/migrations.
 func TestTableOwnership_JobsQueriesUseOwnedSchema(t *testing.T) {
-	migrationsDir := filepath.Join("..", "..", "..", "..", "linear-bits", "backend", "db", "migrations")
+	migrationsDir := filepath.Join("..", "..", "db", "migrations")
 	if _, err := os.Stat(migrationsDir); err != nil {
-		t.Skipf("host migrations directory unavailable (%v)", err)
+		t.Fatalf("jobs migrations directory unavailable (%v)", err)
 	}
 
 	owned := map[string]bool{}

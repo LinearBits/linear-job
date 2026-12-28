@@ -124,7 +124,7 @@ func aiApplySkipCopy(reason string) string {
 func (h *Handler) closeJobBoardRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID string) {
 	closed, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, aiApplySkipJobBoard, "", false, []string{aiRunRunning}, runnerID)
 	if err != nil {
-		slog.Warn("jobs: AI Apply job-board run close failed", "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply job-board run close failed", "run", run.ID, "error", err)
 	}
 	h.releaseRunStart(ctx, profileID, run)
 	if closed == nil || closed.Status != aiRunCanceled {

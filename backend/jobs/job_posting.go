@@ -14,26 +14,26 @@ func (h *Handler) handleGetPosting(w http.ResponseWriter, r *http.Request) {
 	if p, code, msg := h.auth.ProfileFromRequest(r.Context(), r); code == 0 && p != nil {
 		viewer = p.ID
 	} else if code != 0 && code != http.StatusUnauthorized {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	id := r.PathValue("id")
 	visible, err := h.jobVisibleTo(r.Context(), id, viewer)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "load failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "load failed")
 		return
 	}
 	if !visible {
-		httputil.WriteErr(w, http.StatusNotFound, "posting not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "posting not found")
 		return
 	}
 	job, err := h.repo.GetJob(r.Context(), id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "load failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "load failed")
 		return
 	}
 	if job == nil || (job.OwnerProfileID != "" && job.OwnerProfileID != viewer) {
-		httputil.WriteErr(w, http.StatusNotFound, "posting not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "posting not found")
 		return
 	}
 	eligibility := job.applicationEligibility()

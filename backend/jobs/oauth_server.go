@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 // OAuth for the LinearBits MCP endpoint, hosted by the embedded Jobs connector.
@@ -127,7 +127,8 @@ type oauthStore interface {
 }
 
 func (h *Handler) oauth() (oauthStore, bool) {
-	store, ok := h.repo.(oauthStore)
+	store := h.storesView().oauthStore
+	ok := store != nil
 	return store, ok
 }
 
@@ -146,7 +147,7 @@ func randomToken(prefix string) (string, error) {
 
 // apiBaseURL is where this API is reached from outside.
 func apiBaseURL(r *http.Request) string {
-	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"); v != "" {
+	if v := config.APIPublicURL(); v != "" {
 		return v
 	}
 	scheme := "https"
@@ -161,7 +162,7 @@ func apiBaseURL(r *http.Request) string {
 
 // appBaseURL is where the web app (and its consent page) lives.
 func appBaseURL(r *http.Request) string {
-	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL")), "/"); v != "" {
+	if v := config.AppURL(); v != "" {
 		return v
 	}
 	return apiBaseURL(r)
@@ -274,12 +275,12 @@ func (h *Handler) handleOAuthRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	clientID, err := randomToken("lbc_")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "registration failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "registration failed")
 		return
 	}
 	client := OAuthClient{ClientID: clientID, ClientName: name, RedirectURIs: body.RedirectURIs}
 	if err := store.CreateOAuthClient(r.Context(), client); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "registration failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "registration failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -302,16 +303,16 @@ func (h *Handler) handleOAuthClientInfo(w http.ResponseWriter, r *http.Request) 
 	}
 	store, ok := h.oauth()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "connected apps are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "connected apps are not available")
 		return
 	}
 	client, err := store.GetOAuthClient(r.Context(), r.PathValue("id"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if client == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "unknown app")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "unknown app")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -362,12 +363,12 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if state, ok := h.auth.(impersonationState); ok && state.IsImpersonating(ctx) {
-		httputil.WriteErr(w, http.StatusForbidden, "connect apps from your own account, not while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "connect apps from your own account, not while impersonating")
 		return
 	}
 	store, ok := h.oauth()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "connected apps are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "connected apps are not available")
 		return
 	}
 	var body struct {
@@ -384,35 +385,35 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	}
 	client, err := store.GetOAuthClient(ctx, body.ClientID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if client == nil || !matchesRegisteredRedirectURI(client.RedirectURIs, body.RedirectURI) {
 		// Never redirect to an unregistered address.
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown app or redirect address")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown app or redirect address")
 		return
 	}
 	if body.CodeChallengeMethod != "S256" || !pkceRe.MatchString(body.CodeChallenge) {
-		httputil.WriteErr(w, http.StatusBadRequest, "the app must use PKCE with S256")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "the app must use PKCE with S256")
 		return
 	}
 	if body.Resource != "" && strings.TrimRight(strings.TrimSpace(body.Resource), "/") != apiBaseURL(r)+"/api/mcp" {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown resource")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown resource")
 		return
 	}
 	scope, valid := normalizeScopes(body.Scope, h.mcpScopes(ctx, p))
 	if !valid {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown scope")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown scope")
 		return
 	}
 	code, err := randomToken("lbo_")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not approve")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not approve")
 		return
 	}
 	if err := store.CreateOAuthCode(ctx, hashSecret(code), client.ClientID, p.ID, body.RedirectURI, body.CodeChallenge, scope,
 		time.Now().Add(oauthCodeTTL)); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not approve")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not approve")
 		return
 	}
 	target, _ := url.Parse(body.RedirectURI)
@@ -495,7 +496,7 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	case "authorization_code":
 		gotClient, profileID, redirectURI, challenge, scope, found, err := store.TakeOAuthCode(ctx, hashSecret(r.PostForm.Get("code")))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token failed")
 			return
 		}
 		if !found || gotClient != clientID || redirectURI != r.PostForm.Get("redirect_uri") ||
@@ -505,7 +506,7 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 		}
 		tokens, err := h.issueTokens(ctx, store, clientID, profileID, scope)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token failed")
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -513,19 +514,19 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	case "refresh_token":
 		access, err := randomToken(mcpTokenPrefix)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token failed")
 			return
 		}
 		refresh, err := randomToken("lbr_")
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token failed")
 			return
 		}
 		now := time.Now()
 		scope, rotated, _, err := store.RotateRefreshToken(ctx, hashSecret(r.PostForm.Get("refresh_token")), clientID,
 			hashSecret(access), hashSecret(refresh), now.Add(accessTokenTTL), now.Add(refreshTokenTTL))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token failed")
 			return
 		}
 		if !rotated {
@@ -562,7 +563,7 @@ func (h *Handler) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := revokeOAuthToken(r.Context(), store, token, clientID); err != nil {
-			slog.Error("jobs: OAuth revocation failed", "error", err)
+			slog.ErrorContext(r.Context(), "jobs: OAuth revocation failed", "error", err)
 			oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "the token was not revoked; try again")
 			return
 		}

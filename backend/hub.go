@@ -38,7 +38,7 @@ type Hub struct {
 	flags         jobcontract.FeatureGate
 	auth          jobcontract.HubAuthenticator
 	profiles      jobcontract.ProfileStore
-	profileLookup jobcontract.ProfileLookup
+	profileLookup jobcontract.ProfileLookupPort
 	db            *database.DB
 	ai            *resumeopenai.Client
 	mail          *mail.Service
@@ -58,12 +58,22 @@ func New(deps Deps, cfg Config) *Hub {
 	if deps.Pool != nil {
 		db = database.NewDB(deps.Pool)
 	}
+	var profileLookup jobcontract.ProfileLookupPort
+	if deps.ProfileLookup != nil {
+		profileLookup = deps.ProfileLookup
+	} else {
+		profileLookup = deps.ProfileLookupPort
+	}
 	jobsRepo := jobs.NewRepository(db)
-	jobsRepo.SetProfileLookup(deps.ProfileLookup)
+	jobsRepo.SetProfileLookupPort(profileLookup)
 	jobsRepo.SetLearningEvidenceReader(deps.LearningEvidence)
 	resumeRepo := resume.NewRepository(db)
-	resumeRepo.SetProfileLookup(deps.ProfileLookup)
-	resumeRepo.SetUserFileStore(deps.UserFiles)
+	resumeRepo.SetProfileLookupPort(profileLookup)
+	if deps.UserFiles != nil {
+		resumeRepo.SetUserFileStore(deps.UserFiles)
+	} else if deps.UserFileStorePort != nil {
+		resumeRepo.SetUserFileStorePort(deps.UserFileStorePort)
+	}
 	resumeRepo.SetLearningEvidenceReader(deps.LearningEvidence)
 
 	var hubAuth jobcontract.HubAuthenticator
@@ -108,7 +118,11 @@ func New(deps Deps, cfg Config) *Hub {
 
 	employerRepo := employer.NewRepository(db)
 	employerRepo.SetResumeSource(resumeRepo)
-	employerRepo.SetProfileLookup(deps.ProfileLookup)
+	if deps.ProfileLookup != nil {
+		employerRepo.SetProfileLookup(deps.ProfileLookup)
+	} else if deps.ProfileLookupPort != nil {
+		employerRepo.SetProfileLookupPort(deps.ProfileLookupPort)
+	}
 	employerHandler := employer.NewHandler(employerRepo, deps.Auth, deps.Mail)
 	employerHandler.SetResumeRenderer(resume.BuildResumePDF)
 	employerHandler.SetApplyLimit(jobsHandler.ApplyLimit)
@@ -116,7 +130,7 @@ func New(deps Deps, cfg Config) *Hub {
 	*hub = Hub{
 		auth:          hubAuth,
 		profiles:      deps.Profiles,
-		profileLookup: deps.ProfileLookup,
+		profileLookup: profileLookup,
 		db:            db,
 		ai:            deps.AI,
 		mail:          deps.Mail,
@@ -339,14 +353,14 @@ func (h *Hub) Register(mux httproute.Router) {
 		// The member preview guard also admits extension tokens. This surface
 		// always checks the designated administrator's session, even in preview.
 		released := h.releaseGuard(next)
-		return func(w http.ResponseWriter, r *http.Request) {
+		return withJobsScope(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "private, no-store")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 			w.Header().Set("Referrer-Policy", "no-referrer")
 			released(w, r)
-		}
+		})
 	})
 	h.mailIn.Register(guardedRouter{mux: mux, guard: h.releaseGuard})
 }
@@ -359,7 +373,7 @@ type publicRouter struct {
 }
 
 func (p publicRouter) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
-	p.mux.HandleFunc(pattern, p.hub.releaseGuard(p.hub.moduleGuard(pattern, handler)))
+	p.mux.HandleFunc(pattern, withJobsScope(p.hub.releaseGuard(p.hub.moduleGuard(pattern, handler))))
 }
 
 func (p publicRouter) Handle(pattern string, handler http.Handler) {
@@ -413,7 +427,7 @@ func (h *Hub) Workers() []Worker {
 		}},
 		{Name: "jobs-resume-recovery", Run: func(ctx context.Context) {
 			h.resumes.StartProcessingRecovery(ctx)
-			<-ctx.Done()
+			h.resumes.AwaitBackgroundTasks(ctx)
 		}},
 		{Name: "jobs-erp-sync", Run: func(ctx context.Context) {
 			h.employer.ERPSync().RunReconcileWorker(ctx, h.moduleActive(jobcontract.FlagJobsHiring))

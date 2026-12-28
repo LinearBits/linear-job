@@ -109,7 +109,7 @@ func (h *Handler) findSimilarCachedTailor(
 	}
 	entries, err := lister.ListRecentCustomizeAICache(ctx, resumeID, ownerID, 24)
 	if err != nil {
-		slog.Warn("resume: list customize AI cache for similarity reuse", "resume_id", resumeID, "err", err)
+		slog.WarnContext(ctx, "resume: list customize AI cache for similarity reuse", "resume_id", resumeID, "err", err)
 		return similarTailorHit{}, false
 	}
 	var best similarTailorHit

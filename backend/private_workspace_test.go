@@ -130,8 +130,14 @@ func TestPrivateWorkspaceRejectsBeforeAnyStorageRead(t *testing.T) {
 				}
 				for _, url := range []string{workspaceURL, testFileURL} {
 					res := workspaceRequest(t, mux, url, tc.headers, http.StatusNotFound)
-					if strings.TrimSpace(res.Body.String()) != `{"error":"not found"}` {
-						t.Fatal("denial disclosed information")
+					var prob struct {
+						Status int    `json:"status"`
+						Detail string `json:"detail"`
+						Error  string `json:"error"`
+						Code   string `json:"code"`
+					}
+					if err := json.Unmarshal(res.Body.Bytes(), &prob); err != nil || prob.Status != http.StatusNotFound || prob.Detail != "not found" || prob.Error != "not found" || prob.Code != "not_found" {
+						t.Fatalf("denial disclosed information: %s", res.Body.String())
 					}
 				}
 				for _, operation := range []string{"seal", "open"} {

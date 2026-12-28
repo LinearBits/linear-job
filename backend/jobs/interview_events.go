@@ -23,7 +23,7 @@ func (h *Handler) handleListInterviewEvents(w http.ResponseWriter, r *http.Reque
 	includeClosed := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("includeClosed")), "true")
 	events, err := h.repo.ListInterviewEvents(r.Context(), p.ID, includeClosed)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interviewEvents": events})
@@ -36,7 +36,7 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid interview event id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid interview event id")
 		return
 	}
 	var (
@@ -50,26 +50,27 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 		event, err = h.repo.SetInterviewEventStatus(r.Context(), id, p.ID, "dismissed")
 	case "reopen":
 		// Undo for the two above. Optional on the store so test fakes need not grow it.
-		reopener, ok := h.repo.(interviewEventReopener)
+		reopener := h.storesView().interviewEventReopener
+		ok := reopener != nil
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 			return
 		}
 		event, err = reopener.ReopenInterviewEvent(r.Context(), id, p.ID)
 	default:
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if errors.Is(err, ErrFirstPartyInterviewReadOnly) {
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if event == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interviewEvent": event})

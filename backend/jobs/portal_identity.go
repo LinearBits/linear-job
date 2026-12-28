@@ -18,9 +18,9 @@ import (
 func (h *Handler) buildPortalIdentity(ctx context.Context, profileID, displayName, accountEmail string) (ApplicantProfile, aiApplyIdentity) {
 	vault, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
-		slog.Warn("jobs: portal identity inbox unavailable", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: portal identity inbox unavailable", "profile", profileID, "error", err)
 		if existing, readErr := h.repo.GetApplicantProfile(ctx, profileID); readErr != nil {
-			slog.Warn("jobs: portal identity profile fallback failed", "profile", profileID, "error", readErr)
+			slog.WarnContext(ctx, "jobs: portal identity profile fallback failed", "profile", profileID, "error", readErr)
 		} else if existing != nil {
 			vault = *existing
 		}
@@ -30,7 +30,7 @@ func (h *Handler) buildPortalIdentity(ctx context.Context, profileID, displayNam
 	var passwordSetAt *time.Time
 	if credStore, ok := h.aiApplyCredentialsStore(); ok {
 		if rec, cerr := credStore.GetAIApplyCredentials(ctx, profileID); cerr != nil {
-			slog.Warn("jobs: portal identity credentials lookup failed", "profile", profileID, "error", cerr)
+			slog.WarnContext(ctx, "jobs: portal identity credentials lookup failed", "profile", profileID, "error", cerr)
 		} else {
 			siteUsername = rec.Username
 			hasCustomPassword = len(rec.PasswordEnc) > 0
@@ -39,9 +39,9 @@ func (h *Handler) buildPortalIdentity(ctx context.Context, profileID, displayNam
 		}
 	}
 	if siteUsername == "" {
-		if store, ok := h.repo.(aiApplyStore); ok {
+		if store := h.storesView().aiApplyStore; store != nil {
 			if generated, gerr := h.aiApplySiteUsername(ctx, store, profileID, firstNonBlank(vault.FullName, displayName)); gerr != nil {
-				slog.Warn("jobs: portal identity site username unavailable", "profile", profileID, "error", gerr)
+				slog.WarnContext(ctx, "jobs: portal identity site username unavailable", "profile", profileID, "error", gerr)
 			} else {
 				siteUsername = generated
 			}
@@ -109,25 +109,26 @@ func (h *Handler) findSiteAccountForPortal(ctx context.Context, profileID, siteK
 }
 
 func (h *Handler) findSiteAccountForPortalWithList(ctx context.Context, profileID, siteKey, appID, company string) (string, *SiteAccount, []SiteAccount, bool) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		return siteKey, nil, nil, false
 	}
 	var portalAccount *SiteAccount
 	if siteKey != "" {
 		if acct, aerr := store.GetSiteAccountByKey(ctx, profileID, siteKey); aerr != nil {
-			slog.Warn("jobs: site account lookup by key failed", "profile", profileID, "siteKey", siteKey, "error", aerr)
+			slog.WarnContext(ctx, "jobs: site account lookup by key failed", "profile", profileID, "siteKey", siteKey, "error", aerr)
 		} else if acct != nil {
 			portalAccount = acct
 		}
 	}
 	if portalAccount == nil && appID != "" {
 		if run, rerr := store.GetOpenAIApplyRunForApplication(ctx, profileID, appID); rerr != nil {
-			slog.Warn("jobs: open AI Apply run lookup failed", "profile", profileID, "application", appID, "error", rerr)
+			slog.WarnContext(ctx, "jobs: open AI Apply run lookup failed", "profile", profileID, "application", appID, "error", rerr)
 		} else if run != nil && run.SiteKey != "" {
 			siteKey = run.SiteKey
 			if acct, aerr := store.GetSiteAccountByKey(ctx, profileID, run.SiteKey); aerr != nil {
-				slog.Warn("jobs: site account lookup by run key failed", "profile", profileID, "siteKey", run.SiteKey, "error", aerr)
+				slog.WarnContext(ctx, "jobs: site account lookup by run key failed", "profile", profileID, "siteKey", run.SiteKey, "error", aerr)
 			} else if acct != nil {
 				portalAccount = acct
 			}
@@ -136,7 +137,7 @@ func (h *Handler) findSiteAccountForPortalWithList(ctx context.Context, profileI
 	if portalAccount == nil && strings.TrimSpace(company) != "" {
 		all, lerr := store.ListSiteAccounts(ctx, profileID)
 		if lerr != nil {
-			slog.Warn("jobs: site account list failed", "profile", profileID, "error", lerr)
+			slog.WarnContext(ctx, "jobs: site account list failed", "profile", profileID, "error", lerr)
 			return siteKey, nil, nil, false
 		}
 		if matched := matchSiteAccountByCompany(all, company); matched != nil {
@@ -169,7 +170,7 @@ func (h *Handler) handleGetPortalIdentity(w http.ResponseWriter, r *http.Request
 	_, identity := h.buildPortalIdentity(ctx, p.ID, p.DisplayName, p.Email)
 	accounts, err := store.ListSiteAccounts(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "accounts query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "accounts query failed")
 		return
 	}
 	if accounts == nil {

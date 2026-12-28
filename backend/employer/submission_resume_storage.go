@@ -124,6 +124,6 @@ func deleteSubmissionResumeObject(ctx context.Context, store jobcontract.FileSto
 	delCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), submissionResumeDeleteTimeout)
 	defer cancel()
 	if err := store.Delete(delCtx, key); err != nil && !errors.Is(err, jobcontract.ErrFileNotFound) {
-		slog.Warn("employer: failed to delete submission resume object", "key", key, "error", err)
+		slog.WarnContext(ctx, "employer: failed to delete submission resume object", "key", key, "error", err)
 	}
 }

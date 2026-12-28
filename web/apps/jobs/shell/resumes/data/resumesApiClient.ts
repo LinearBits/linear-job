@@ -1,3 +1,4 @@
+import { readProblemMessage } from '@linearbits/shared/api/request';
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { noteJobsAccessResponse } from '@jobs/platform/api/jobsAccessSignal';
 import type { PlatformResult } from '@/platform/api/platformClient';
@@ -124,12 +125,19 @@ export function caughtRequestError(err: unknown): string {
  */
 export function responseError(
   status: number,
-  body: { error?: string; code?: string },
+  body: { detail?: unknown; error?: unknown; title?: unknown; code?: string } | null | undefined,
   fallback: string,
 ): string {
-  const message = typeof body.error === 'string' ? body.error.trim() : '';
+  const rec = body && typeof body === 'object' ? body : {};
+  const raw = [rec.detail, rec.error, rec.title].find(
+    (v): v is string => typeof v === 'string' && v.trim() !== '',
+  );
+  const message = raw ? raw.trim() : '';
   if (status >= 500 && !message) return RESUME_SERVER_ERROR;
-  if (status === 500 && !body.code) return RESUME_SERVER_ERROR;
+  if (status === 502 || status === 504) return RESUME_SERVER_ERROR;
+  if (status === 500 && (typeof rec.code !== 'string' || !rec.code || rec.code === 'internal_error')) {
+    return RESUME_SERVER_ERROR;
+  }
   return message || fallback;
 }
 
@@ -144,9 +152,16 @@ export async function resumesFetch<T>(
       headers,
       credentials: 'include',
     });
-    const body = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string };
+    if (res.status === 204) return { ok: true, data: null as T };
+    const parsed = await res.json().catch(() => null);
+    const body = (parsed && typeof parsed === 'object' ? parsed : {}) as T & {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
+      code?: string;
+    };
     if (!res.ok) {
-      noteJobsAccessResponse(res.status, body.error);
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
       return {
         ok: false,
         error: responseError(res.status, body, `Request failed (${res.status})`),
@@ -154,7 +169,6 @@ export async function resumesFetch<T>(
         status: res.status,
       };
     }
-    if (res.status === 204) return { ok: true, data: null as T };
     return { ok: true, data: body as T };
   } catch (err) {
     return { ok: false, error: caughtRequestError(err) };

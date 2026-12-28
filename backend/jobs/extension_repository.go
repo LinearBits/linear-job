@@ -189,7 +189,7 @@ func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash s
 // authenticateExtensionToken resolves an active token, verifies its account is
 // not suspended via profileLookup, and records use at most every five minutes
 // so parallel calls from one token do not serialize on that row's lock.
-func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, profiles jobcontract.ProfileLookup, tokenHash string) (string, []string, bool, error) {
+func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, profiles jobcontract.ProfileLookupPort, tokenHash string) (string, []string, bool, error) {
 	if profiles == nil {
 		return "", nil, false, errors.New("profile lookup is required")
 	}

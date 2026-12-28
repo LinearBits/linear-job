@@ -54,18 +54,18 @@ func (h *Handler) runEmailApplyPass(ctx context.Context, now func() time.Time) {
 	for i := 0; i < emailApplyBatchLimit; i++ {
 		op, err := h.repo.ClaimEmailApply(ctx)
 		if err != nil {
-			slog.Warn("jobs: email apply claim failed", "error", err)
+			slog.WarnContext(ctx, "jobs: email apply claim failed", "error", err)
 			return
 		}
 		if op == nil {
 			return
 		}
 		if op.State == "needs_review" {
-			slog.Error("jobs: email apply automatic retry window expired", "operation", op.ID, "application", op.ApplicationID)
+			slog.ErrorContext(ctx, "jobs: email apply automatic retry window expired", "operation", op.ID, "application", op.ApplicationID)
 			continue
 		}
 		if err := h.deliverEmailApplyOperation(ctx, *op, now); err != nil {
-			slog.Warn("jobs: email apply delivery pending", "operation", op.ID, "application", op.ApplicationID, "error", err)
+			slog.WarnContext(ctx, "jobs: email apply delivery pending", "operation", op.ID, "application", op.ApplicationID, "error", err)
 		}
 	}
 }
@@ -80,7 +80,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		if availabilityReason != "" {
 			reason = availabilityReason
 		}
-		if guard, ok := h.repo.(emailApplySendGuardStore); ok {
+		if guard := h.storesView().emailApplySendGuardStore; guard != nil {
 			guardReason, err := guard.EmailApplySendReviewReason(ctx, op)
 			if err != nil {
 				return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
@@ -174,7 +174,7 @@ func emailApplyContentReviewReason(op EmailApplyOperation) string {
 func (h *Handler) rescheduleEmailApply(ctx context.Context, op EmailApplyOperation, now func() time.Time, deliveryErr error) {
 	next := now().UTC().Add(emailApplyRetryDelay(op.Attempts))
 	if ok, err := h.repo.RescheduleEmailApply(ctx, op, next, deliveryErr.Error()); err != nil || !ok {
-		slog.Warn("jobs: email apply reschedule failed", "operation", op.ID, "application", op.ApplicationID, "error", err)
+		slog.WarnContext(ctx, "jobs: email apply reschedule failed", "operation", op.ID, "application", op.ApplicationID, "error", err)
 	}
 }
 

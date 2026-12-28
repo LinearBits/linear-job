@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -29,7 +28,7 @@ func (h *Handler) handleExtensionCredentials(w http.ResponseWriter, r *http.Requ
 	}
 	displayName, accountEmail := "", ""
 	if p, err := h.profileByID(ctx, profileID); err != nil {
-		slog.Warn("jobs: extension credentials profile lookup failed", "profile", profileID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: extension credentials profile lookup failed", "profile", profileID, "error", err)
 	} else if p != nil {
 		displayName = p.DisplayName
 		accountEmail = p.Email
@@ -43,12 +42,12 @@ func (h *Handler) handleExtensionCredentials(w http.ResponseWriter, r *http.Requ
 	portalURL := rawURL
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 		app, aerr := h.repo.GetApplication(ctx, appID, profileID)
 		if aerr != nil {
-			httputil.LogAndWriteErr(w, aerr, http.StatusInternalServerError, "application lookup failed")
+			httputil.LogAndWriteErrForRequest(w, r, aerr, http.StatusInternalServerError, "application lookup failed")
 			return
 		}
 		if app != nil {
@@ -88,9 +87,9 @@ func (h *Handler) handleExtensionCredentials(w http.ResponseWriter, r *http.Requ
 	}
 	accountsCount := len(allAccounts)
 	if !listed {
-		if store, ok := h.repo.(aiApplyStore); ok {
+		if store := h.storesView().aiApplyStore; store != nil {
 			if all, err := store.ListSiteAccounts(ctx, profileID); err != nil {
-				slog.Warn("jobs: extension credentials site account count failed", "profile", profileID, "error", err)
+				slog.WarnContext(r.Context(), "jobs: extension credentials site account count failed", "profile", profileID, "error", err)
 			} else {
 				accountsCount = len(all)
 			}
@@ -129,7 +128,7 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 		return
 	}
 	if !sharedcrypto.SecretsEncryptionConfigured() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "secure storage unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "secure storage unavailable")
 		return
 	}
 	target := strings.ToLower(strings.TrimSpace(body.Target))
@@ -141,14 +140,14 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 		}
 	}
 	if target != "shared" && target != "account" {
-		httputil.WriteErr(w, http.StatusBadRequest, "target must be shared or account")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "target must be shared or account")
 		return
 	}
 
 	loadIdentity := func() aiApplyIdentity {
 		displayName, accountEmail := "", ""
 		if p, err := h.profileByID(ctx, profileID); err != nil {
-			slog.Warn("jobs: extension reveal profile lookup failed", "profile", profileID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: extension reveal profile lookup failed", "profile", profileID, "error", err)
 		} else if p != nil {
 			displayName = p.DisplayName
 			accountEmail = p.Email
@@ -158,18 +157,18 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 	}
 
 	if target == "shared" {
-		if !takePasswordReveal(w, r, profileID) {
+		if !h.takePasswordReveal(w, r, profileID) {
 			return
 		}
 		plain, found, err := h.defaultSitePassword(ctx, profileID)
 		if err != nil {
 			auditPasswordReveal(ctx, profileID, aiApplySharedPasswordSiteKey, false, "extension:unavailable")
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "password unavailable")
 			return
 		}
 		if !found {
 			auditPasswordReveal(ctx, profileID, aiApplySharedPasswordSiteKey, false, "extension:not-found")
-			httputil.WriteErr(w, http.StatusNotFound, "no shared portal password configured")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no shared portal password configured")
 			return
 		}
 		identity := loadIdentity()
@@ -189,25 +188,25 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 	}
 	accountID := strings.TrimSpace(body.AccountID)
 	if _, err := database.ParseUUID(accountID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid account id")
 		return
 	}
 	account, err := store.GetSiteAccount(ctx, profileID, accountID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "account query failed")
 		return
 	}
 	if account == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	if !takePasswordReveal(w, r, profileID) {
+	if !h.takePasswordReveal(w, r, profileID) {
 		return
 	}
 	plain, err := h.siteAccountPassword(profileID, account)
 	if err != nil {
 		auditPasswordReveal(ctx, profileID, account.SiteKey, false, "extension:unavailable")
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "password unavailable")
 		return
 	}
 	identity := loadIdentity()
@@ -245,9 +244,9 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 	}
 	address := ""
 	if provisioned, err := h.ensureApplyInbox(ctx, profileID); err != nil {
-		slog.Warn("jobs: extension inbox ensure failed", "profile", profileID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: extension inbox ensure failed", "profile", profileID, "error", err)
 		if existing, gerr := h.repo.GetApplicantProfile(ctx, profileID); gerr != nil {
-			slog.Warn("jobs: extension inbox fallback profile lookup failed", "profile", profileID, "error", gerr)
+			slog.WarnContext(r.Context(), "jobs: extension inbox fallback profile lookup failed", "profile", profileID, "error", gerr)
 		} else if existing != nil {
 			address = existing.ApplyInboxAddress
 		}
@@ -268,22 +267,20 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 		folder = "inbox"
 	}
 	if !knownMailFolder(folder) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown folder")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown folder")
 		return
 	}
 	applicationID := strings.TrimSpace(query.Get("application"))
 	if applicationID != "" {
 		if _, err := database.ParseUUID(applicationID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 	}
 	var threads []EmailThread
 	var total int
 	var err error
-	if store, ok := h.repo.(interface {
-		ListEmailThreads(ctx context.Context, profileID string, filter MailThreadFilter, limit, offset int32) ([]EmailThread, int, error)
-	}); ok {
+	if store := h.storesView().emailThreadLister; store != nil {
 		filter := MailThreadFilter{
 			Q:             q,
 			Folder:        folder,
@@ -296,7 +293,7 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 		threads, total, err = h.repo.SearchEmailThreads(ctx, profileID, q, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if threads == nil {
@@ -304,7 +301,7 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 	}
 	unread, uerr := h.repo.CountEmailUnread(ctx, profileID)
 	if uerr != nil {
-		slog.Warn("jobs: extension inbox unread count failed", "profile", profileID, "error", uerr)
+		slog.WarnContext(r.Context(), "jobs: extension inbox unread count failed", "profile", profileID, "error", uerr)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -328,21 +325,21 @@ func (h *Handler) handleExtensionGetInboxThread(w http.ResponseWriter, r *http.R
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	thread, err := h.repo.GetEmailThread(ctx, id, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if thread == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	messages, err := h.repo.ListEmailMessages(ctx, id, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	safeMessages := make([]EmailMessage, len(messages))
@@ -366,17 +363,17 @@ func (h *Handler) handleExtensionMarkInboxThreadRead(w http.ResponseWriter, r *h
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	updated, err := h.repo.MarkEmailThreadRead(ctx, id, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	unread, uerr := h.repo.CountEmailUnread(ctx, profileID)
 	if uerr != nil {
-		slog.Warn("jobs: extension inbox unread count failed", "profile", profileID, "error", uerr)
+		slog.WarnContext(r.Context(), "jobs: extension inbox unread count failed", "profile", profileID, "error", uerr)
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{

@@ -44,7 +44,7 @@ func (h *Handler) handleExtensionIntel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if company != "" {
-		if relStore, ok := h.repo.(extensionRelatedAppsStore); ok {
+		if relStore := h.storesView().extensionRelatedAppsStore; relStore != nil {
 			if related, err := relStore.ListRelatedApplicationsForCompany(r.Context(), profileID, company, 5); err == nil {
 				resp["relatedApplications"] = related
 			}
@@ -105,7 +105,7 @@ func (h *Handler) handleExtensionListContacts(w http.ResponseWriter, r *http.Req
 		}
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if list == nil {
@@ -157,7 +157,7 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 	}
 	store, ok := h.contactStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "contacts unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "contacts unavailable")
 		return
 	}
 	var body struct {
@@ -184,30 +184,30 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 	}
 	fullName := clampLen(strings.TrimSpace(body.FullName), maxTitleLen)
 	if fullName == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "fullName is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "fullName is required")
 		return
 	}
 	email := clampLen(strings.TrimSpace(body.Email), maxShortFieldLen)
 	linkedin, ok := validateContactLinkedInURL(body.LinkedInURL)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid linkedinUrl: must be an http or https URL")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid linkedinUrl: must be an http or https URL")
 		return
 	}
 	appID := strings.TrimSpace(body.ApplicationID)
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 		// Checked before anything is saved: a stale or foreign application
 		// used to leave a new contact behind with the 404.
 		app, err := h.repo.GetApplication(r.Context(), appID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
@@ -218,7 +218,7 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 	}
 	setFollowUp, followUpAt, fuErr := parseNullableTimestamp(rawFollowUp)
 	if fuErr != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid nextFollowUpAt")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid nextFollowUpAt")
 		return
 	}
 	if !setFollowUp && body.FollowUpDays > 0 && body.FollowUpDays <= 90 {
@@ -252,23 +252,23 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 			Notes:        clampLen(strings.TrimSpace(body.Notes), maxCoverLetterLen),
 		})
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact save failed")
 			return
 		}
 		contact = &created
 	}
-	if leadStore, ok := h.repo.(contactLeadFieldsStore); ok && contact != nil {
+	if leadStore := h.storesView().contactLeadFieldsStore; leadStore != nil && contact != nil {
 		leadStatus := strings.TrimSpace(body.LeadStatus)
 		touched := body.LogTouch || strings.TrimSpace(body.TouchSummary) != ""
 		if leadStatus != "" || setFollowUp || len(body.Tags) > 0 {
 			if err := leadStore.saveContactLeadFields(r.Context(), contact.ID, profileID, leadStatus, setFollowUp, followUpAt, len(body.Tags) > 0, body.Tags); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact save failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact save failed")
 				return
 			}
 		}
 		if leadStatus == "" && touched {
 			if err := leadStore.markContactReachedOut(r.Context(), contact.ID, profileID, false, nil); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact save failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact save failed")
 				return
 			}
 		}
@@ -279,11 +279,11 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 	if appID != "" && contact != nil {
 		attached, err := store.AttachContact(r.Context(), profileID, appID, contact.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact attach failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact attach failed")
 			return
 		}
 		if !attached {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
@@ -306,11 +306,11 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 			FollowUpAt:    followUpAt,
 		})
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact touch log failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "contact touch log failed")
 			return
 		}
 		if touch == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application or contact not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application or contact not found")
 			return
 		}
 	}
@@ -335,7 +335,7 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 	}
 	provisioned, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "career inbox provisioning is unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "career inbox provisioning is unavailable")
 		return
 	}
 
@@ -369,7 +369,7 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 			unverified = entry
 		}
 	}
-	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
+	if store := h.storesView().aiApplyStore; store != nil {
 		if mails, merr := store.RecentInboundApplyMail(ctx, profileID, cutoff, 10); merr == nil {
 			for _, m := range mails {
 				consider(m)
@@ -421,7 +421,7 @@ const inboxVerificationSourceLimit = 50
 // profile's recent AI Apply runs and applications.
 func (h *Handler) inboxVerificationDomains(ctx context.Context, profileID string) map[string]bool {
 	var sites []verificationSite
-	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
+	if store := h.storesView().aiApplyStore; store != nil {
 		if runs, err := store.ListAIApplyRuns(ctx, profileID, inboxVerificationSourceLimit); err == nil {
 			for _, run := range runs {
 				sites = append(sites, verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})

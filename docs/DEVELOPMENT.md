@@ -22,17 +22,17 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before you change behavior and
 
 ## How the repositories fit together
 
-This repository has no server binary and no web build of its own. The
-[LinearBits](https://github.com/LinearBits/linear-bits) host compiles both halves:
+Linear Jobs runs both embedded inside the [LinearBits](https://github.com/LinearBits/linear-bits) host and standalone via `backend/cmd/server` and `backend/cmd/migrate` (`backend/Dockerfile`):
 
-- The host's Go server links `backend/` when you build it with `-tags jobs_embedded`.
-- The host's Vite project imports `web/` through the aliases `@jobs/*` and `@jobs-platform/*`.
+- Embedded: the host's Go server links `backend/` when built with `-tags jobs_embedded`.
+- Standalone: `jobs-server` serves `/api/jobs/*`, `/api/employer/*`, `/healthz`, and `/readyz` against its own Postgres database and Core's `/api/internal/v1/*` HTTP API (run `jobs-migrate` as a pre-deploy step).
+- Web: the host's Vite project imports `web/` through the aliases `@jobs/*` and `@jobs-platform/*`.
 
 Relative paths tie the checkouts together, so the directory names and their position matter:
 
 ```text
 workspace/
-├── linear-bits/               host: server, web build, database migrations
+├── linear-bits/               host: Core API, web build, shared contracts
 ├── linear-erp/                needed for the full server build
 ├── linear-job/                this repository
 └── linear-browser-extension/  optional: Job Companion and the AI Apply worker
@@ -41,7 +41,7 @@ workspace/
 | Dependency | Where it comes from |
 | --- | --- |
 | Go contract | `github.com/LinearBits/linear-bits/shared/jobcontract`, resolved by the `replace` line in `backend/go.mod` to `../../linear-bits/backend/shared` |
-| Database schema | SQL migrations in `../linear-bits/backend/db/migrations/`, starting with `006_jobs_and_resumes.sql` |
+| Database schema | Co-located SQL migrations in `backend/db/migrations/jobs/` (composed into Core's tree during unified migration runs, and with `shared/migrate/basebootstrap` standalone) |
 | Web host seams | `@/*`, `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk` from the host's npm workspace |
 | Web architecture gate | `runSuiteArchGate` from `../linear-bits/packages/arch-tools` |
 
@@ -182,8 +182,11 @@ The last command runs the lint rules and fails when a count rises above
 `.github/oxlint-rule-baselines.json`. Formatting rules are in `.oxfmtrc.jsonc`.
 
 `jobLabels.test.ts` checks the source filters against the company source constraint in
-`../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql`. It needs the host checkout
+`backend/db/migrations/jobs/001_jobs_schema.sql` (registered into `shared/migrate` alongside the host's core migrations). It needs the host checkout
 even when you run the test on its own.
+
+Jobs supports a dedicated `JOBS_DATABASE_URL` pool, standalone `backend/cmd/server` and
+`backend/cmd/migrate` entry points, and `make backend-lint` (`golangci-lint`).
 
 ## Go tests
 
@@ -230,9 +233,9 @@ caller in production Go code. Delete an unused query and run `make sqlc-generate
 
 ## Database and SQL changes
 
-The host owns the `jobs` schema. To change it:
+Linear Jobs owns the `jobs` schema via migrations in this repository. To change it:
 
-1. Add a timestamped migration in `../linear-bits/backend/db/migrations/`, following the host's
+1. Add a timestamped migration in `backend/db/migrations/jobs/`, following the host's
    [database guide](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md).
 2. If the queries here need the new columns, add the file to the `schema` list in `backend/sqlc.yaml`.
    The list is explicit, so sqlc does not see a migration you leave out.

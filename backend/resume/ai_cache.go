@@ -116,7 +116,7 @@ func (h *Handler) cachedAIResponse(ctx context.Context, resumeID, ownerID, key s
 	}
 	response, hit, err := store.GetResumeAICache(ctx, resumeID, ownerID, key)
 	if err != nil {
-		slog.Warn("resume: read AI cache", "resume_id", resumeID, "err", err)
+		slog.WarnContext(ctx, "resume: read AI cache", "resume_id", resumeID, "err", err)
 		return nil, false
 	}
 	if !hit || !json.Valid(response) {
@@ -135,7 +135,7 @@ func (h *Handler) storeAIResponse(ctx context.Context, entry ResumeAICacheEntry)
 		return
 	}
 	if err := store.PutResumeAICache(ctx, entry); err != nil {
-		slog.Warn("resume: write AI cache", "resume_id", entry.ResumeID, "operation", entry.Operation, "err", err)
+		slog.WarnContext(ctx, "resume: write AI cache", "resume_id", entry.ResumeID, "operation", entry.Operation, "err", err)
 	}
 }
 
@@ -231,6 +231,6 @@ func (h *Handler) recordResumeAIUsageTokens(
 		ErrorMessage:     errMsg,
 	})
 	if recordErr != nil {
-		slog.Warn("resume: AI usage event was not recorded", "profile", profileID, "error", recordErr)
+		slog.WarnContext(ctx, "resume: AI usage event was not recorded", "profile", profileID, "error", recordErr)
 	}
 }

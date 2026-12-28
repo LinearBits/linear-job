@@ -79,7 +79,8 @@ func (h *Handler) registerWorkSearchRoutes(mux access.Router) {
 }
 
 func (h *Handler) workSearchStore(w http.ResponseWriter) (workSearchStore, bool) {
-	store, ok := h.repo.(workSearchStore)
+	store := h.storesView().workSearchStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -90,7 +91,7 @@ func (h *Handler) workSearchStore(w http.ResponseWriter) (workSearchStore, bool)
 // hands: it is filed with a state agency in their name.
 func (h *Handler) refuseWorkSearchWhileImpersonating(w http.ResponseWriter, r *http.Request) bool {
 	if h.impersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "Work-search changes are not available while impersonating a member.")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "Work-search changes are not available while impersonating a member.")
 		return true
 	}
 	return false
@@ -210,7 +211,7 @@ func (h *Handler) handleListWorkSearchActivities(w http.ResponseWriter, r *http.
 	}
 	list, err := store.ListWorkSearchActivities(r.Context(), p.ID, maxWorkSearchActivities)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -239,16 +240,16 @@ func (h *Handler) handlePutWorkSearchActivity(w http.ResponseWriter, r *http.Req
 	}
 	in, problem := parseWorkSearchActivity(r.PathValue("id"), body, time.Now(), false)
 	if problem != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, problem)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 		return
 	}
 	activity, created, err := store.PutWorkSearchActivity(r.Context(), p.ID, in, maxWorkSearchActivities)
 	if errors.Is(err, errWorkSearchFull) {
-		httputil.WriteErr(w, http.StatusConflict, workSearchFullMessage)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", workSearchFullMessage)
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	status := http.StatusOK
@@ -275,11 +276,11 @@ func (h *Handler) handleDeleteWorkSearchActivity(w http.ResponseWriter, r *http.
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if !workSearchClientID.MatchString(id) {
-		httputil.WriteErr(w, http.StatusBadRequest, "This activity has an id the work-search log does not use.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "This activity has an id the work-search log does not use.")
 		return
 	}
 	if _, err := store.DeleteWorkSearchActivity(r.Context(), p.ID, id); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -313,7 +314,7 @@ func (h *Handler) handleImportWorkSearchActivities(w http.ResponseWriter, r *htt
 		return
 	}
 	if len(body.Activities) > maxWorkSearchImportBatch {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("Upload at most %d activities at a time.", maxWorkSearchImportBatch))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("Upload at most %d activities at a time.", maxWorkSearchImportBatch))
 		return
 	}
 	now := time.Now()
@@ -329,7 +330,7 @@ func (h *Handler) handleImportWorkSearchActivities(w http.ResponseWriter, r *htt
 	}
 	outcome, err := store.ImportWorkSearchActivities(r.Context(), p.ID, valid, maxWorkSearchActivities)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "upload failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "upload failed")
 		return
 	}
 	for _, id := range outcome.Full {
@@ -337,7 +338,7 @@ func (h *Handler) handleImportWorkSearchActivities(w http.ResponseWriter, r *htt
 	}
 	list, err := store.ListWorkSearchActivities(r.Context(), p.ID, maxWorkSearchActivities)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{

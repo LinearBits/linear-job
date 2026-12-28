@@ -73,7 +73,7 @@ func (h *Handler) profileByID(ctx context.Context, id string) (*profile.Profile,
 // the member's own session.
 func (h *Handler) refuseWhileImpersonating(w http.ResponseWriter, r *http.Request) bool {
 	if h.impersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "AI Apply changes are not available while impersonating a member")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "AI Apply changes are not available while impersonating a member")
 		return true
 	}
 	return false
@@ -84,7 +84,7 @@ func (h *Handler) refuseWhileImpersonating(w http.ResponseWriter, r *http.Reques
 // assistant, Telegram). Those belong to the member's own session.
 func (h *Handler) refuseConnectionChangeWhileImpersonating(w http.ResponseWriter, r *http.Request) bool {
 	if h.impersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "change this from the member's own session, not while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "change this from the member's own session, not while impersonating")
 		return true
 	}
 	return false
@@ -96,7 +96,7 @@ func (h *Handler) refuseConnectionChangeWhileImpersonating(w http.ResponseWriter
 // would keep acting as the member, around every other impersonation check.
 func (h *Handler) refuseCredentialWhileImpersonating(w http.ResponseWriter, r *http.Request) bool {
 	if h.impersonating(r.Context()) {
-		httputil.WriteErr(w, http.StatusForbidden, "connect this from the member's own session, not while impersonating")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "connect this from the member's own session, not while impersonating")
 		return true
 	}
 	return false
@@ -108,7 +108,8 @@ func (h *Handler) impersonating(ctx context.Context) bool {
 }
 
 func (h *Handler) aiApplyStore(w http.ResponseWriter) (aiApplyStore, bool) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
 		return nil, false
@@ -207,16 +208,16 @@ func (h *Handler) handleAIApplyActivity(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, p.ID); err != nil {
-		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	runs, err := store.ListAIApplyRuns(r.Context(), p.ID, aiApplyListLimit)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "runs query failed")
 		return
 	}
 	counts, err := store.CountAIApplyRuns(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "runs query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -234,7 +235,7 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
 	if err != nil || limit < 1 || limit > aiApplyActivePageMax {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid active limit")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid active limit")
 		return
 	}
 	sinceText := strings.TrimSpace(r.URL.Query().Get("updatedSince"))
@@ -242,18 +243,18 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	if sinceText != "" {
 		since, err = time.Parse(time.RFC3339Nano, sinceText)
 		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid active cursor")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid active cursor")
 			return
 		}
 	}
 	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, p.ID); err != nil {
-		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	// The cursor is the database clock, read before the runs, so the next
 	// incremental read covers every write this response might have missed.
 	cursor, activeTotal, err := store.AIApplyActiveCursor(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "active runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "active runs query failed")
 		return
 	}
 	body := map[string]any{
@@ -264,7 +265,7 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	if sinceText == "" {
 		runs, err := store.ListAIApplyActiveRuns(r.Context(), p.ID, limit)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "active runs query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "active runs query failed")
 			return
 		}
 		body["runs"] = runs
@@ -275,7 +276,7 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	// A cursor the server did not just hand out (too old, or ahead of its
 	// clock) is refused; the client answers with a full reload.
 	if since.After(cursor.Add(aiApplyActiveCursorSkew)) || cursor.Sub(since) > aiApplyActiveCursorMaxAge {
-		httputil.WriteErr(w, http.StatusBadRequest, "expired active cursor")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "expired active cursor")
 		return
 	}
 	// Overlap the window: updated_at is a transaction start time, so a write
@@ -283,11 +284,11 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	runs, err := store.ListAIApplyActiveChanges(r.Context(), p.ID,
 		since.Add(-aiApplyActiveCursorOverlap), aiApplyActivePageMax+1)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "active runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "active runs query failed")
 		return
 	}
 	if len(runs) > aiApplyActivePageMax {
-		httputil.WriteErr(w, http.StatusConflict, "too many active changes; reload the queue")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "too many active changes; reload the queue")
 		return
 	}
 	body["runs"] = runs
@@ -306,7 +307,7 @@ func (h *Handler) handleAIApplyOpenApplications(w http.ResponseWriter, r *http.R
 	}
 	items, err := store.ListOpenAIApplyApplications(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "active applications query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "active applications query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -344,12 +345,12 @@ func (h *Handler) handleAIApplyHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	beforeAt, beforeID, err := aiApplyRunCursor(r, "beforeAt", "beforeId")
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	runs, err := store.ListAIApplyHistory(r.Context(), p.ID, beforeAt, beforeID, aiApplyHistoryPageLimit+1)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "history query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "history query failed")
 		return
 	}
 	hasMore := len(runs) > aiApplyHistoryPageLimit
@@ -383,7 +384,7 @@ func (h *Handler) handleAIApplySearch(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	pageLimit, err := aiApplySearchPageLimit(params.Get("limit"))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	search := AIApplyRunSearch{
@@ -394,19 +395,19 @@ func (h *Handler) handleAIApplySearch(w http.ResponseWriter, r *http.Request) {
 	}
 	queryLength := utf8.RuneCountInString(search.Query)
 	if !utf8.ValidString(search.Query) || queryLength > 120 || (queryLength > 0 && queryLength < 3) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid activity search")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid activity search")
 		return
 	}
 	switch search.Status {
 	case "", aiRunQueued, aiRunRunning, aiRunNeedsUser, aiRunSubmitted, aiRunFailed, aiRunCanceled:
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid activity status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid activity status")
 		return
 	}
 	switch search.Origin {
 	case "", "manual", "auto", "hybrid":
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid activity source")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid activity source")
 		return
 	}
 	switch params.Get("order") {
@@ -414,17 +415,17 @@ func (h *Handler) handleAIApplySearch(w http.ResponseWriter, r *http.Request) {
 	case "oldest":
 		search.OldestFirst = true
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid activity order")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid activity order")
 		return
 	}
 	search.BeforeAt, search.BeforeID, err = aiApplyRunCursor(r, "cursorAt", "cursorId")
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	runs, err := store.SearchAIApplyRuns(r.Context(), p.ID, search)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "activity search failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "activity search failed")
 		return
 	}
 	hasMore := len(runs) > pageLimit

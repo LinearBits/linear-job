@@ -45,14 +45,14 @@ func (h *Handler) handleGetCredits(w http.ResponseWriter, r *http.Request) {
 	if applicationID := r.URL.Query().Get("applicationId"); applicationID != "" {
 		var err error
 		if appID, err = database.ParseUUID(applicationID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 	}
 	allowance := h.monthlyApplyCredits(ctx, p)
 	snapshot, err := h.loadCreditSnapshot(ctx, p, appID, allowance)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	out := creditsResponse(snapshot.balance, allowance, memberLedger(snapshot.ledger))
@@ -78,7 +78,7 @@ func (h *Handler) profileCredits(ctx context.Context, p *profile.Profile) (credi
 }
 
 func (h *Handler) loadCreditSnapshot(ctx context.Context, p *profile.Profile, appID pgtype.UUID, allowance int) (creditSnapshot, error) {
-	if reader, ok := h.repo.(creditSnapshotReader); ok {
+	if reader := h.storesView().creditSnapshotReader; reader != nil {
 		if err := h.ensureMonthlyCredits(ctx, p, allowance); err != nil {
 			return creditSnapshot{}, err
 		}
@@ -173,19 +173,19 @@ func (h *Handler) handleListInbox(w http.ResponseWriter, r *http.Request) {
 	}
 	source := r.URL.Query().Get("source")
 	if source != "" && source != "updates" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid inbox source")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid inbox source")
 		return
 	}
 	search := strings.TrimSpace(r.URL.Query().Get("q"))
 	if utf8.RuneCountInString(search) > 120 {
-		httputil.WriteErr(w, http.StatusBadRequest, "search is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "search is too long")
 		return
 	}
 	page, err := h.repo.ListNotifications(r.Context(), p.ID, NotificationFilter{
 		Limit: limit, Offset: offset, Search: search, UpdatesOnly: source == "updates",
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, page)
@@ -198,16 +198,16 @@ func (h *Handler) handleMarkInboxRead(w http.ResponseWriter, r *http.Request) {
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid id")
 		return
 	}
 	updated, err := h.repo.MarkNotificationRead(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !updated {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
@@ -219,7 +219,7 @@ func (h *Handler) handleMarkAllInboxRead(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := h.repo.MarkAllNotificationsRead(r.Context(), p.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})

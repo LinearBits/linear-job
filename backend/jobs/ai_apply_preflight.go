@@ -45,7 +45,7 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 	// A failed lookup leaves its ids absent, which counts them as unavailable.
 	loadedApps, err := h.applicationsByID(ctx, profileID, firstDistinctIDs(appIDs, maxPreflightInspected, nil))
 	if err != nil {
-		slog.Warn("jobs: preflight application lookup failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: preflight application lookup failed", "profile", profileID, "error", err)
 	}
 	coveredJob := map[string]bool{}
 	for _, app := range loadedApps {
@@ -59,7 +59,7 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 	}
 	targets, err := h.loadJobTargets(ctx, targetIDs, profileID)
 	if err != nil {
-		slog.Warn("jobs: preflight job lookup failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: preflight job lookup failed", "profile", profileID, "error", err)
 	}
 
 	// Applications first: a job named both directly and through its
@@ -248,7 +248,8 @@ func (h *Handler) checkPreflightAnswers(ctx context.Context, profileID string) (
 // paired, and when one was last used.
 func (h *Handler) extensionRunner(ctx context.Context, profileID string) aiApplyRunner {
 	runner := aiApplyRunner{}
-	ext, ok := h.repo.(extensionDataStore)
+	ext := h.storesView().extensionDataStore
+	ok := ext != nil
 	if !ok {
 		return runner
 	}

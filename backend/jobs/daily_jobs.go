@@ -208,7 +208,7 @@ func (h *Handler) addCatalogJob(ctx context.Context, p *jobcontract.Profile, job
 	undo := func() {}
 	if h.engine != nil {
 		tracked := false
-		if store, ok := h.repo.(jobTrackedStore); ok {
+		if store := h.storesView().jobTrackedStore; store != nil {
 			var err error
 			if tracked, err = store.TracksJob(ctx, p.ID, jobID); err != nil {
 				return nil, false, err
@@ -252,9 +252,7 @@ func (h *Handler) ApplyLimit(ctx context.Context, p *jobcontract.Profile, jobID 
 		return nil, nil
 	}
 	var app *Application
-	if store, ok := h.repo.(interface {
-		ApplicationForJob(ctx context.Context, profileID, jobID string) (*Application, error)
-	}); ok {
+	if store := h.storesView().applicationForJobReader; store != nil {
 		var err error
 		if app, err = store.ApplicationForJob(ctx, p.ID, jobID); err != nil {
 			return nil, err

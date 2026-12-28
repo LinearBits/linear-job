@@ -22,7 +22,7 @@ func decodeOptionalAIBody(w http.ResponseWriter, r *http.Request, out any) bool 
 	}
 	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(out)
 	if err != nil && !errors.Is(err, io.EOF) {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return false
 	}
 	return true
@@ -93,11 +93,11 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -118,16 +118,16 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	trimmedMapping := bytes.TrimSpace(resume.Mapping)
 	if len(trimmedMapping) == 0 || string(trimmedMapping) == "null" || string(trimmedMapping) == "{}" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 		return
 	}
 
@@ -137,7 +137,7 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 
@@ -198,7 +198,7 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "polish resume failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	if !cached && promptCachedTokens > 0 {
@@ -208,7 +208,7 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 	polished = mergePresentationMetadata(resume.Mapping, polished)
 	changes, hasPlaceholders, err := DiffResumeMappings(resume.Mapping, polished)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "diff generation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "diff generation failed")
 		return
 	}
 
@@ -230,11 +230,11 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -251,31 +251,31 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		Fresh          bool   `json:"fresh"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return
 	}
 	instruction := strings.TrimSpace(body.Instruction)
 	if instruction == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "instruction required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "instruction required")
 		return
 	}
 	if len([]rune(instruction)) > 3000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "instruction exceeds 3000 characters")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "instruction exceeds 3000 characters")
 		return
 	}
 
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	trimmedMapping := bytes.TrimSpace(resume.Mapping)
 	if len(trimmedMapping) == 0 || string(trimmedMapping) == "null" || string(trimmedMapping) == "{}" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 		return
 	}
 
@@ -285,7 +285,7 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 
@@ -350,7 +350,7 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "edit resume failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	if !cached && promptCachedTokens > 0 {
@@ -360,7 +360,7 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 	edited = mergePresentationMetadata(resume.Mapping, edited)
 	changes, hasPlaceholders, err := DiffResumeMappings(resume.Mapping, edited)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "diff generation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "diff generation failed")
 		return
 	}
 
@@ -382,11 +382,11 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -413,16 +413,16 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	trimmedMapping := bytes.TrimSpace(resume.Mapping)
 	if len(trimmedMapping) == 0 || string(trimmedMapping) == "null" || string(trimmedMapping) == "{}" {
-		httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 		return
 	}
 
@@ -432,7 +432,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 
@@ -496,7 +496,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "redesign resume failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	if !cached && promptCachedTokens > 0 {
@@ -505,7 +505,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 
 	changes, hasPlaceholders, err := DiffResumeMappings(resume.Mapping, redesignedBytes)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "diff generation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "diff generation failed")
 		return
 	}
 

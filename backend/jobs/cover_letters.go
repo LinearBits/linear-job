@@ -47,12 +47,12 @@ func normalizeTone(s string) string {
 func (h *Handler) resolveCoverLetterAI(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile) (*resumeopenai.Client, bool) {
 	ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureWriting)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return nil, false
 	}
 	if ai == nil || ai == h.ai {
 		if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAIResume); code != 0 {
-			httputil.WriteErr(w, code, msg)
+			httputil.WriteErrForRequest(w, r, code, "", msg)
 			return nil, false
 		}
 	}
@@ -80,12 +80,12 @@ func (h *Handler) handleListCoverLetters(w http.ResponseWriter, r *http.Request)
 	if query.Has("limit") || query.Has("offset") || query.Has("q") {
 		limit, offset, search, parseErr := parseLibraryPage(r, 12)
 		if parseErr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, parseErr.Error())
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", parseErr.Error())
 			return
 		}
 		letters, err := h.repo.PageCoverLetters(r.Context(), p.ID, search, limit+1, offset)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		hasMore := len(letters) > limit
@@ -97,7 +97,7 @@ func (h *Handler) handleListCoverLetters(w http.ResponseWriter, r *http.Request)
 	}
 	letters, err := h.repo.ListCoverLetters(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"coverLetters": letters})
@@ -138,7 +138,7 @@ func (h *Handler) handleCreateCoverLetter(w http.ResponseWriter, r *http.Request
 	}
 	body.Body = strings.TrimSpace(body.Body)
 	if msg := coverLetterBodyProblem(body.Body); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	body.Title = clampLen(strings.TrimSpace(body.Title), maxTitleLen)
@@ -147,23 +147,23 @@ func (h *Handler) handleCreateCoverLetter(w http.ResponseWriter, r *http.Request
 	var jobID *string
 	if body.JobID = strings.TrimSpace(body.JobID); body.JobID != "" {
 		if _, err := database.ParseUUID(body.JobID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid jobId")
 			return
 		}
 		visible, err := h.jobVisibleTo(ctx, body.JobID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !visible {
-			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 			return
 		}
 		jobID = &body.JobID
 	}
 	letter, err := h.repo.CreateCoverLetter(ctx, p.ID, jobID, body.Title, body.JobTitle, body.JobCompany, body.Body, normalizeTone(body.Tone), "manual", "")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"coverLetter": letter})
@@ -198,11 +198,11 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	var ai *resumeopenai.Client
 	if body.Hosted {
 		if h.hostedCoverLetters == nil || !h.hostedCoverLetters.HostedDraftEligible(ctx, p) {
-			httputil.WriteErr(w, http.StatusNotFound, "hosted cover-letter drafts unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "hosted cover-letter drafts unavailable")
 			return
 		}
 		if body.Save || body.JobID == "" || strings.TrimSpace(body.JobDescription) != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "hosted cover-letter generation previews a draft for a selected job")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "hosted cover-letter generation previews a draft for a selected job")
 			return
 		}
 	} else {
@@ -214,46 +214,46 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	}
 	pasted := body.JobID == "" && strings.TrimSpace(body.JobDescription) != ""
 	if body.ResumeID == "" || (body.JobID == "" && !pasted) {
-		httputil.WriteErr(w, http.StatusBadRequest, "resumeId and a jobId or jobDescription required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resumeId and a jobId or jobDescription required")
 		return
 	}
 	if _, err := database.ParseUUID(body.ResumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 		return
 	}
 	if !pasted {
 		if _, err := database.ParseUUID(body.JobID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid jobId")
 			return
 		}
 	} else if msg := pastedJobProblem(body.JobDescription); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	if len([]rune(body.Instructions)) > maxKitInstructions {
-		httputil.WriteErr(w, http.StatusBadRequest, kitInstructionsTooLong)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", kitInstructionsTooLong)
 		return
 	}
 	var mapping json.RawMessage
 	if !body.Hosted {
 		if h.resumes == nil {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 			return
 		}
 		var found bool
 		var err error
 		mapping, found, err = h.resumes.ResumeMappingForOwner(ctx, body.ResumeID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !found {
-			httputil.WriteErr(w, http.StatusNotFound, "resume not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "resume not found")
 			return
 		}
 		if ai == nil || !ai.Enabled() {
-			slog.Info("jobs: cover letter generation unavailable — no AI client configured", "profile", p.ID)
-			httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+			slog.InfoContext(r.Context(), "jobs: cover letter generation unavailable — no AI client configured", "profile", p.ID)
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 			return
 		}
 	}
@@ -261,23 +261,23 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	if pasted {
 		header := h.pastedJobHeader(ctx, p, ai, body.JobDescription, body.JobTitle, body.Company)
 		if header.Title == "" || header.Company == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, kitHeaderMissing)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", kitHeaderMissing)
 			return
 		}
 		job = JobMatchData{Title: header.Title, CompanyName: header.Company, Description: strings.TrimSpace(body.JobDescription)}
 	} else {
 		visible, err := h.jobVisibleTo(ctx, body.JobID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		jobs, err := h.listJobsForMatch(ctx, []string{body.JobID}, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !visible || len(jobs) == 0 {
-			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 			return
 		}
 		job = jobs[0]
@@ -285,7 +285,7 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	tone := normalizeTone(body.Tone)
 	if body.Hosted {
 		if strings.TrimSpace(job.Description) == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "the selected job needs a description for a hosted draft")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "the selected job needs a description for a hosted draft")
 			return
 		}
 		text, allowance, err := h.hostedCoverLetters.GenerateHostedCoverLetterFields(ctx, p,
@@ -307,7 +307,7 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 	h.noteAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "cover letter generation failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 
@@ -322,7 +322,7 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 		}
 		letter, err := h.repo.CreateCoverLetter(ctx, p.ID, jobID, job.CompanyName+" — "+job.Title, job.Title, job.CompanyName, text, tone, "ai", ai.Provider()+"/"+ai.Model())
 		if err != nil {
-			slog.Error("jobs: generated cover letter not saved", "profile", p.ID, "error", err)
+			slog.ErrorContext(r.Context(), "jobs: generated cover letter not saved", "profile", p.ID, "error", err)
 			resp["unsavedReason"] = "The letter is written, but it could not be saved. Save it again."
 		} else {
 			resp["coverLetter"] = letter
@@ -367,26 +367,26 @@ func (h *Handler) handleRefineCoverLetter(w http.ResponseWriter, r *http.Request
 	text := strings.TrimSpace(body.Text)
 	instruction := strings.TrimSpace(body.Instruction)
 	if text == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "text required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "text required")
 		return
 	}
 	if instruction == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "instruction required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "instruction required")
 		return
 	}
 	// Cutting either would hand back a letter without its ending, or follow
 	// half an instruction.
 	if tooLong(text, maxCoverLetterLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the letter to 20,000 characters or fewer.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the letter to 20,000 characters or fewer.")
 		return
 	}
 	if tooLong(instruction, maxRefineInstructionLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the instruction to 400 characters or fewer.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the instruction to 400 characters or fewer.")
 		return
 	}
 
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 	tone := normalizeTone(body.Tone)
@@ -395,7 +395,7 @@ func (h *Handler) handleRefineCoverLetter(w http.ResponseWriter, r *http.Request
 	h.noteAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "cover letter refine failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -412,7 +412,7 @@ func (h *Handler) handleUpdateCoverLetter(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid cover letter id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid cover letter id")
 		return
 	}
 	var body struct {
@@ -430,7 +430,7 @@ func (h *Handler) handleUpdateCoverLetter(w http.ResponseWriter, r *http.Request
 	if body.Body != nil {
 		b := strings.TrimSpace(*body.Body)
 		if msg := coverLetterBodyProblem(b); msg != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, msg)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return
 		}
 		body.Body = &b
@@ -443,11 +443,11 @@ func (h *Handler) handleUpdateCoverLetter(w http.ResponseWriter, r *http.Request
 	}
 	letter, err := h.repo.UpdateCoverLetter(ctx, id, p.ID, body.Title, body.Body, body.Tone)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if letter == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"coverLetter": letter})
@@ -460,16 +460,16 @@ func (h *Handler) handleDeleteCoverLetter(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid cover letter id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid cover letter id")
 		return
 	}
 	deleted, err := h.repo.DeleteCoverLetter(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

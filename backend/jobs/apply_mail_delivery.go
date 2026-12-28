@@ -27,7 +27,7 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 		return
 	}
 	// A new send is paced like AI Apply; resuming one already prepared is not.
@@ -43,7 +43,7 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 		if employer := h.employerApplyEmail(ctx, current, applyURL); employer != "" {
 			hold, rel, perr := h.takeEmailSlot(ctx, p.ID, "manual", emailSiteKey(employer))
 			if perr != nil {
-				httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "pacing check failed")
+				httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "pacing check failed")
 				return
 			}
 			if hold != nil {
@@ -65,17 +65,17 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var unavailable *applicationUnavailableError
 		if errors.As(err, &unavailable) {
-			httputil.WriteErr(w, http.StatusConflict, unavailable.Error())
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", unavailable.Error())
 			return
 		}
 		var setup *emailApplySetupError
 		if errors.As(err, &setup) {
-			slog.Info("jobs: email apply refused", "application", id, "error", err)
-			httputil.WriteErr(w, http.StatusBadRequest, setup.Error())
+			slog.InfoContext(r.Context(), "jobs: email apply refused", "application", id, "error", err)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", setup.Error())
 			return
 		}
 		if errors.Is(err, errAIApplyRunOpen) {
-			httputil.WriteErr(w, http.StatusConflict, err.Error())
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 			return
 		}
 		if errors.Is(err, errEmailApplyPending) {
@@ -116,11 +116,11 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 			status, msg = http.StatusBadRequest, emailApplyBadRequestMessage(detail)
 		}
 		if status >= 500 {
-			httputil.LogAndWriteErr(w, err, status, msg)
+			httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 			return
 		}
-		slog.Info("jobs: email apply refused", "application", id, "status", status, "error", err)
-		httputil.WriteErr(w, status, msg)
+		slog.InfoContext(r.Context(), "jobs: email apply refused", "application", id, "status", status, "error", err)
+		httputil.WriteErrForRequest(w, r, status, "", msg)
 		return
 	}
 	telemetry.Event(
@@ -329,7 +329,7 @@ func (h *Handler) resolveResumeAttachment(ctx context.Context, profileID string,
 		}
 	}
 	if err != nil {
-		slog.Warn("jobs: résumé attachment lookup failed", "profile", profileID, "application", app.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: résumé attachment lookup failed", "profile", profileID, "application", app.ID, "error", err)
 		return nil
 	}
 	if !ok || len(data) == 0 || isResumePlaceholder(filename) {
@@ -372,7 +372,7 @@ func (h *Handler) resolveResumeAttachmentMeta(ctx context.Context, profileID str
 		}
 	}
 	if err != nil {
-		slog.Warn("jobs: résumé metadata lookup failed", "profile", profileID, "application", app.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: résumé metadata lookup failed", "profile", profileID, "application", app.ID, "error", err)
 		return "", "", false
 	}
 	if !ok || isResumePlaceholder(filename) {

@@ -50,7 +50,7 @@ func (h *Handler) recordApplicationStageEvent(ctx context.Context, appID, profil
 		return
 	}
 	if _, err := store.InsertApplicationEvent(ctx, appID, profileID, kind, fromStatus, toStatus, note, nil); err != nil {
-		slog.Warn("jobs: record application timeline event failed", "applicationId", appID, "error", err)
+		slog.WarnContext(ctx, "jobs: record application timeline event failed", "applicationId", appID, "error", err)
 	}
 }
 
@@ -61,17 +61,17 @@ func (h *Handler) handleListApplicationTimeline(w http.ResponseWriter, r *http.R
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	events, err := store.ListApplicationEvents(r.Context(), appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"events": events})
@@ -84,21 +84,21 @@ func (h *Handler) handleCreateApplicationTimelineEvent(w http.ResponseWriter, r 
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	app, err := h.repo.GetApplication(r.Context(), appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	var body struct {
@@ -116,17 +116,17 @@ func (h *Handler) handleCreateApplicationTimelineEvent(w http.ResponseWriter, r 
 	case "":
 		kind = "note"
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid event kind")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid event kind")
 		return
 	}
 	note := strings.TrimSpace(body.Note)
 	if note == "" || utf8.RuneCountInString(note) > 2000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "note must be 1-2000 characters")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "note must be 1-2000 characters")
 		return
 	}
 	ev, err := store.InsertApplicationEvent(r.Context(), appID, p.ID, kind, app.Status, app.Status, note, nil)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"event": ev})
@@ -141,12 +141,12 @@ func (h *Handler) handleListApplicationReminders(w http.ResponseWriter, r *http.
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	// The timeline keeps only the newest 100 events, which can crowd out
@@ -154,7 +154,7 @@ func (h *Handler) handleListApplicationReminders(w http.ResponseWriter, r *http.
 	if lister, ok := store.(applicationReminderLister); ok {
 		reminders, err := lister.ListApplicationReminders(r.Context(), appID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"reminders": reminders})
@@ -162,7 +162,7 @@ func (h *Handler) handleListApplicationReminders(w http.ResponseWriter, r *http.
 	}
 	all, err := store.ListApplicationEvents(r.Context(), appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	reminders := make([]ApplicationEventDTO, 0)
@@ -186,21 +186,21 @@ func (h *Handler) handleCreateApplicationReminder(w http.ResponseWriter, r *http
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	appID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(appID); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	app, err := h.repo.GetApplication(r.Context(), appID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	var body struct {
@@ -215,7 +215,7 @@ func (h *Handler) handleCreateApplicationReminder(w http.ResponseWriter, r *http
 		note = "Follow up on application"
 	}
 	if utf8.RuneCountInString(note) > 1000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "note too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "note too long")
 		return
 	}
 	var duePtr *time.Time
@@ -225,14 +225,14 @@ func (h *Handler) handleCreateApplicationReminder(w http.ResponseWriter, r *http
 			if d, derr := time.Parse("2006-01-02", strings.TrimSpace(body.DueAt)); derr == nil {
 				parsed = d.Add(9 * time.Hour)
 			} else {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid dueAt timestamp")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid dueAt timestamp")
 				return
 			}
 		}
 		// A reminder holds the application open against auto-close, so one
 		// set decades out would pin it forever.
 		if parsed.After(time.Now().Add(365 * 24 * time.Hour)) {
-			httputil.WriteErr(w, http.StatusBadRequest, "Set the reminder within the next year.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Set the reminder within the next year.")
 			return
 		}
 		duePtr = &parsed
@@ -242,7 +242,7 @@ func (h *Handler) handleCreateApplicationReminder(w http.ResponseWriter, r *http
 	}
 	ev, err := store.InsertApplicationEvent(r.Context(), appID, p.ID, "reminder", app.Status, app.Status, note, duePtr)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"reminder": ev})
@@ -255,21 +255,21 @@ func (h *Handler) handleCompleteReminder(w http.ResponseWriter, r *http.Request)
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	updated, err := store.CompleteApplicationReminder(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !updated {
-		httputil.WriteErr(w, http.StatusNotFound, "reminder not found or already completed")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "reminder not found or already completed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"completed": true})
@@ -282,17 +282,17 @@ func (h *Handler) handlePipelineNudges(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.pipelineStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	reminders, err := store.ListDueApplicationReminders(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	stale, err := store.ListStaleApplications(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -324,7 +324,7 @@ func (h *Handler) handleExportApplications(w http.ResponseWriter, r *http.Reques
 	}
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	if status != "" && !applicationStatuses[status] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
@@ -332,13 +332,13 @@ func (h *Handler) handleExportApplications(w http.ResponseWriter, r *http.Reques
 		format = "csv"
 	}
 	if format != "csv" && format != "json" {
-		httputil.WriteErr(w, http.StatusBadRequest, "format must be csv or json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "format must be csv or json")
 		return
 	}
 	const exportMaxRows = 10000
 	apps, err := h.repo.ExportApplications(r.Context(), p.ID, status, exportMaxRows)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "export failed")
 		return
 	}
 	if format == "json" {
@@ -348,7 +348,7 @@ func (h *Handler) handleExportApplications(w http.ResponseWriter, r *http.Reques
 			"applications": apps,
 		}, "", "  ")
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "marshal failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "marshal failed")
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")

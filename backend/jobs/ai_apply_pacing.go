@@ -225,7 +225,7 @@ type aiApplyClaimPacing struct {
 // concurrent misses share one in-flight read, and generation, bumped by every
 // invalidation, keeps a read that began before an admin save from being
 // cached after it.
-var pacingCache struct {
+type aiApplyPacingCache struct {
 	sync.Mutex
 	cfg        AIApplyPacingConfig
 	loaded     time.Time
@@ -234,6 +234,22 @@ var pacingCache struct {
 	// known says cfg was read at least once, so it can stand in for a failed
 	// read: the defaults would undo an admin pause.
 	known bool
+}
+
+func newAIApplyPacingCache() *aiApplyPacingCache {
+	return &aiApplyPacingCache{}
+}
+
+func (h *Handler) pacingCache() *aiApplyPacingCache {
+	if h == nil {
+		return newAIApplyPacingCache()
+	}
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
+	if h.pacing == nil {
+		h.pacing = newAIApplyPacingCache()
+	}
+	return h.pacing
 }
 
 // pacingLoad is one shared read of the configuration; done closes when cfg
@@ -250,55 +266,57 @@ const (
 	pacingLoadTimeout = 10 * time.Second
 )
 
-func invalidateAIApplyPacing() {
-	pacingCache.Lock()
-	pacingCache.loaded = time.Time{}
-	pacingCache.generation++
-	pacingCache.inflight = nil
-	pacingCache.Unlock()
+func (h *Handler) invalidateAIApplyPacing() {
+	pc := h.pacingCache()
+	pc.Lock()
+	pc.loaded = time.Time{}
+	pc.generation++
+	pc.inflight = nil
+	pc.Unlock()
 }
 
 // aiApplyPacing returns the pacing configuration and whether the store
 // enforces it.
 func (h *Handler) aiApplyPacing(ctx context.Context) (AIApplyPacingConfig, aiApplyPacingStore, bool) {
-	store, ok := h.repo.(aiApplyPacingStore)
-	if !ok {
+	store := h.storesView().aiApplyPacingStore
+	if store == nil {
 		return defaultAIApplyPacing(), nil, false
 	}
-	pacingCache.Lock()
-	if !pacingCache.loaded.IsZero() && time.Since(pacingCache.loaded) < pacingCacheTTL {
-		cfg := pacingCache.cfg
-		pacingCache.Unlock()
+	pc := h.pacingCache()
+	pc.Lock()
+	if !pc.loaded.IsZero() && time.Since(pc.loaded) < pacingCacheTTL {
+		cfg := pc.cfg
+		pc.Unlock()
 		return cfg, store, true
 	}
-	load := pacingCache.inflight
+	load := pc.inflight
 	if load == nil {
 		load = &pacingLoad{done: make(chan struct{})}
-		pacingCache.inflight = load
-		generation := pacingCache.generation
-		pacingCache.Unlock()
+		pc.inflight = load
+		generation := pc.generation
+		pc.Unlock()
 		// The read is shared, so it does not end with this caller's request.
-		loadAIApplyPacing(context.WithoutCancel(ctx), store, load, generation)
+		loadAIApplyPacing(context.WithoutCancel(ctx), pc, store, load, generation)
 	} else {
-		pacingCache.Unlock()
+		pc.Unlock()
 		select {
 		case <-load.done:
 		case <-ctx.Done():
-			return lastKnownAIApplyPacing(), store, true
+			return pc.lastKnown(), store, true
 		}
 	}
 	if load.err != nil {
-		slog.Warn("jobs: AI Apply pacing read failed; using the last known limits", "error", load.err)
-		return lastKnownAIApplyPacing(), store, true
+		slog.WarnContext(ctx, "jobs: AI Apply pacing read failed; using the last known limits", "error", load.err)
+		return pc.lastKnown(), store, true
 	}
 	return load.cfg, store, true
 }
 
-func lastKnownAIApplyPacing() AIApplyPacingConfig {
-	pacingCache.Lock()
-	defer pacingCache.Unlock()
-	if pacingCache.known {
-		return pacingCache.cfg
+func (pc *aiApplyPacingCache) lastKnown() AIApplyPacingConfig {
+	pc.Lock()
+	defer pc.Unlock()
+	if pc.known {
+		return pc.cfg
 	}
 	return defaultAIApplyPacing()
 }
@@ -308,19 +326,19 @@ var errPacingLoadAborted = errors.New("AI Apply pacing read did not finish")
 // loadAIApplyPacing runs one shared read and caches it unless the cache was
 // invalidated (generation moved on) while it ran. Waiters are released even
 // if the read panics.
-func loadAIApplyPacing(ctx context.Context, store aiApplyPacingStore, load *pacingLoad, generation uint64) {
+func loadAIApplyPacing(ctx context.Context, pc *aiApplyPacingCache, store aiApplyPacingStore, load *pacingLoad, generation uint64) {
 	load.err = errPacingLoadAborted
 	defer func() {
-		pacingCache.Lock()
-		if pacingCache.inflight == load {
-			pacingCache.inflight = nil
+		pc.Lock()
+		if pc.inflight == load {
+			pc.inflight = nil
 		}
-		if load.err == nil && pacingCache.generation == generation {
-			pacingCache.cfg = load.cfg
-			pacingCache.loaded = time.Now()
-			pacingCache.known = true
+		if load.err == nil && pc.generation == generation {
+			pc.cfg = load.cfg
+			pc.loaded = time.Now()
+			pc.known = true
 		}
-		pacingCache.Unlock()
+		pc.Unlock()
 		close(load.done)
 	}()
 	ctx, cancel := context.WithTimeout(ctx, pacingLoadTimeout)

@@ -10,7 +10,7 @@ import (
 // interviews, offers, contacts, and direct employer integrations).
 type Repository struct {
 	db            *database.DB
-	profileLookup jobcontract.ProfileLookup
+	profileLookup jobcontract.ProfileLookupPort
 	learning      jobcontract.LearningEvidenceReader
 	files         jobcontract.FileStore
 }
@@ -26,6 +26,12 @@ func (r *Repository) SetFileStore(store jobcontract.FileStore) {
 }
 
 func (r *Repository) SetProfileLookup(p jobcontract.ProfileLookup) {
+	if r != nil {
+		r.profileLookup = p
+	}
+}
+
+func (r *Repository) SetProfileLookupPort(p jobcontract.ProfileLookupPort) {
 	if r != nil {
 		r.profileLookup = p
 	}

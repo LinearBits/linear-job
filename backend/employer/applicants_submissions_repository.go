@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/eligibility"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
@@ -80,9 +81,19 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	if r.profileLookup == nil {
 		return ApplyResult{}, errors.New("profile lookup is required")
 	}
-	lockedCandidate, err := r.profileLookup.LockProfileSummaryTx(ctx, tx, candidateID)
-	if err != nil {
-		return ApplyResult{}, err
+	var (
+		lockedCandidate *jobcontract.ProfileSummary
+		lookupErr       error
+	)
+	if locker, ok := r.profileLookup.(interface {
+		LockProfileSummaryTx(context.Context, pgx.Tx, string) (*jobcontract.ProfileSummary, error)
+	}); ok {
+		lockedCandidate, lookupErr = locker.LockProfileSummaryTx(ctx, tx, candidateID)
+	} else {
+		lockedCandidate, lookupErr = r.profileLookup.ProfileSummaryByID(ctx, candidateID)
+	}
+	if lookupErr != nil {
+		return ApplyResult{}, lookupErr
 	}
 	if lockedCandidate == nil {
 		return ApplyResult{}, ErrNotFound
@@ -201,7 +212,7 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	key, sha, uploaded, upErr := uploadSubmissionResumeObject(ctx, r.files, target.OrganizationID, filename, contentType, resumeFile)
 	resumeFileSHA256 = sha
 	if upErr != nil {
-		slog.Warn("employer: submission resume bucket upload failed; falling back to database copy",
+		slog.WarnContext(ctx, "employer: submission resume bucket upload failed; falling back to database copy",
 			"organization", target.OrganizationID, "error", upErr)
 	} else if uploaded {
 		resumeStorageKey = &key

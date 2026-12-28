@@ -238,7 +238,7 @@ func (h *Handler) loadResumeRecommendSnapshot(ctx context.Context, profileID str
 func searchRolesOrNone(ctx context.Context, store roleStore, profileID string) []SearchRole {
 	roles, err := store.ListSearchRoles(ctx, profileID)
 	if err != nil {
-		slog.Warn("jobs: role searches not read for the résumé recommendation", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: role searches not read for the résumé recommendation", "profile", profileID, "error", err)
 		return nil
 	}
 	return roles
@@ -418,7 +418,7 @@ func (h *Handler) handleRecommendResumes(w http.ResponseWriter, r *http.Request)
 	}
 	job, ok := h.decodeRecommendJob(r.Context(), p.ID, r)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	result := h.recommendResumesForJob(r.Context(), p.ID, job)
@@ -432,7 +432,7 @@ func (h *Handler) handleExtensionRecommendResumes(w http.ResponseWriter, r *http
 	}
 	job, ok := h.decodeRecommendJob(r.Context(), profileID, r)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	result := h.recommendResumesForJob(r.Context(), profileID, job)

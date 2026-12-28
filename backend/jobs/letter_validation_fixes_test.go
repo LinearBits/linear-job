@@ -30,7 +30,7 @@ func TestSingleBracketPlaceholdersAreUnfinished(t *testing.T) {
 		"See my [Portfolio](https://example.com/me) for details.",
 		"Loop over items[i] and match a[href] selectors.",
 		"[x] Ships weekly",
-		"The memo said \"recieve\" [sic] twice.",
+		"The memo said \"recieve\" [sic] twice.", //nolint:misspell // intentional [sic] misspelling fixture
 		"I trimmed the intro [...] to fit.",
 		`<!--[if mso]><table><tr><td><![endif]--><p class="lb-p">Plain letter.</p><!--[if mso]></td></tr></table><![endif]-->`,
 		`<style>[data-ogsc] .lb-p{color:#fff}</style><p>Plain letter.</p>`,

@@ -145,7 +145,7 @@ func (ws *Workspace) SaveTrackerForAdmin(ctx context.Context, p *jobcontract.Pro
 	if err != nil || len(data) > MaxTrackerLimit {
 		return 0, ErrInvalid
 	}
-	next := ws.followUps.Seal(nil, nil, data, file.trackerAAD(p.ID, revision+1))
+	next := ws.followUps.Seal(nil, nil, data, file.trackerAAD(p.ID, revision+1)) //nolint:gosec // G407: NewGCMWithRandomNonce generates a random nonce when nil.
 	written, err := ws.tracker.Replace(ctx, p.ID, revision, next)
 	if err != nil {
 		return 0, ErrUnavailable

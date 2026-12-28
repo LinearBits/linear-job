@@ -28,7 +28,7 @@ func (h *Handler) handleListApplicants(w http.ResponseWriter, r *http.Request) {
 		Limit:      limit, Offset: offset,
 	}
 	if filter.Stage != "" && !validStages[filter.Stage] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid stage")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid stage")
 		return
 	}
 	page, err := h.repo.ListApplicants(r.Context(), r.PathValue("orgId"), filter)
@@ -70,7 +70,7 @@ func (h *Handler) handleApplicantStage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validStages[body.Stage] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid stage")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid stage")
 		return
 	}
 	applicant, err := h.repo.UpdateApplicantStage(
@@ -102,7 +102,7 @@ func (h *Handler) handleApplicantAssignment(w http.ResponseWriter, r *http.Reque
 	if body.AssigneeProfileID != nil {
 		assigneeID = strings.TrimSpace(*body.AssigneeProfileID)
 		if assigneeID != "" && !validUUID(assigneeID) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid assigneeProfileId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid assigneeProfileId")
 			return
 		}
 	}
@@ -158,7 +158,7 @@ func (h *Handler) handleInterviews(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.StartsAt == nil || body.EndsAt == nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "startsAt and endsAt required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "startsAt and endsAt required")
 		return
 	}
 	interview := EmployerInterview{
@@ -170,7 +170,7 @@ func (h *Handler) handleInterviews(w http.ResponseWriter, r *http.Request) {
 		if message == "" {
 			message = "invalid interview"
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, message)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", message)
 		return
 	}
 	created, err := h.repo.CreateInterview(r.Context(), organizationID, submissionID, p.ID, interview)
@@ -380,7 +380,7 @@ func (h *Handler) handleAddApplicantNote(w http.ResponseWriter, r *http.Request)
 	}
 	body.Body = strings.TrimSpace(body.Body)
 	if body.Body == "" || utf8.RuneCountInString(body.Body) > 10000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "A note needs 1 to 10,000 characters.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "A note needs 1 to 10,000 characters.")
 		return
 	}
 	note, err := h.repo.AddApplicantNote(
@@ -461,7 +461,7 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 	}
 	jobID := r.PathValue("id")
 	if !validUUID(jobID) {
-		httputil.WriteErr(w, http.StatusNotFound, "job not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 		return
 	}
 	var input ApplyInput
@@ -479,17 +479,17 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		input.ConsentVersion = "first-party-v1"
 	}
 	if !input.Consent {
-		httputil.WriteErr(w, http.StatusBadRequest, "application consent required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "application consent required")
 		return
 	}
 	if input.ResumeID == "" && input.ResumeVariantID == "" ||
 		input.ResumeID != "" && !validUUID(input.ResumeID) ||
 		input.ResumeVariantID != "" && !validUUID(input.ResumeVariantID) {
-		httputil.WriteErr(w, http.StatusBadRequest, "owned resume attachment required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "owned resume attachment required")
 		return
 	}
 	if len(input.CoverLetter) > 20000 || len(input.IdempotencyKey) > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "application is too large")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "application is too large")
 		return
 	}
 	if len(input.Answers) == 0 || string(input.Answers) == "null" {
@@ -497,7 +497,7 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 	}
 	var answers map[string]json.RawMessage
 	if err := json.Unmarshal(input.Answers, &answers); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "answers must be an object")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "answers must be an object")
 		return
 	}
 	target, err := h.repo.GetApplyTarget(r.Context(), jobID)
@@ -506,12 +506,12 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if target.Status != "published" || !isVerifiedStatus(target.VerificationStatus) {
-		httputil.WriteErr(w, http.StatusConflict, "job is not accepting applications")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "job is not accepting applications")
 		return
 	}
 	missing, err := validateScreeningAnswers(target.ScreeningQuestions, input.Answers)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid screening answers")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid screening answers")
 		return
 	}
 	if len(missing) > 0 {

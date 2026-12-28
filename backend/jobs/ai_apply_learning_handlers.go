@@ -24,13 +24,13 @@ func (h *Handler) handleAIApplyRunAnswers(w http.ResponseWriter, r *http.Request
 	}
 	ls, ok := h.learningStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	ctx := r.Context()
 	answers, err := ls.ListRunAnswers(ctx, p.ID, run.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	h.markReusableAnswers(ctx, p.ID, run, answers)
@@ -90,12 +90,12 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 		return
 	}
 	if code, msg := h.requireEntitlement(r.Context(), p, entitlement.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	ls, ok := h.learningStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	var body struct {
@@ -113,30 +113,30 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 	// answer keeps its review state and the library is not written.
 	if body.Key != "" && body.Answer != "" {
 		if msg := answerBodyProblem(body.Answer); msg != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, msg)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return
 		}
 	}
 	answers, err := ls.ListRunAnswers(ctx, p.ID, run.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	library, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	saved := 0
 	if body.Key == "" {
 		if _, err := ls.ReviewRunAnswers(ctx, p.ID, run.ID, "", "correct", ""); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "review save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "review save failed")
 			return
 		}
 		for _, a := range answers {
 			if a.Review == "" && libraryWorthy(a) {
 				if err := h.saveLibraryAnswer(ctx, p.ID, "", a.Label, a.Answer, library); err != nil {
-					slog.Warn("jobs: saving reviewed answer failed", "profile", p.ID, "error", err)
+					slog.WarnContext(r.Context(), "jobs: saving reviewed answer failed", "profile", p.ID, "error", err)
 					continue
 				}
 				saved++
@@ -151,7 +151,7 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 			}
 		}
 		if target == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "answer not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "answer not found")
 			return
 		}
 		review, corrected := "correct", ""
@@ -159,7 +159,7 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 			review, corrected = "corrected", body.Answer
 		}
 		if _, err := ls.ReviewRunAnswers(ctx, p.ID, run.ID, body.Key, review, corrected); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "review save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "review save failed")
 			return
 		}
 		toSave := ""
@@ -170,18 +170,18 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 		}
 		if toSave != "" && !signatureRe.MatchString(target.Label) && !certificationRe.MatchString(target.Label) {
 			if err := h.saveLibraryAnswer(ctx, p.ID, "", target.Label, toSave, library); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "library save failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "library save failed")
 				return
 			}
 			saved++
 			if _, err := ls.DismissAnswerRequest(ctx, p.ID, body.Key); err != nil {
-				slog.Warn("jobs: clearing answered request failed", "profile", p.ID, "error", err)
+				slog.WarnContext(r.Context(), "jobs: clearing answered request failed", "profile", p.ID, "error", err)
 			}
 		}
 	}
 	updated, err := ls.ListRunAnswers(ctx, p.ID, run.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	h.markReusableAnswers(ctx, p.ID, run, updated)
@@ -203,12 +203,12 @@ func (h *Handler) handleListAnswerRequests(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	library, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	requests, err := ls.ListAnswerRequests(ctx, p.ID, maxAnswerRequests, answeredRequestLabels(library)...)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"requests": requests, "total": len(requests)})
@@ -252,22 +252,22 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 	// an over-long or unfinished answer is refused rather than cut.
 	question := clampLen(strings.TrimSpace(body.Question), maxLongFieldLen)
 	if question == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "This question has no text to answer. Mark it not relevant instead.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "This question has no text to answer. Mark it not relevant instead.")
 		return
 	}
 	answer := strings.TrimSpace(body.Answer)
 	if msg := answerBodyProblem(answer); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	ctx := r.Context()
 	library, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if err := h.saveLibraryAnswer(ctx, p.ID, "", question, answer, library); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if ls, ok := h.learningStore(); ok {
@@ -276,7 +276,7 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 			key = answerRequestKey(question)
 		}
 		if _, err := ls.DismissAnswerRequest(ctx, p.ID, key); err != nil {
-			slog.Warn("jobs: clearing answered request failed", "profile", p.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: clearing answered request failed", "profile", p.ID, "error", err)
 		}
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -295,16 +295,16 @@ func (h *Handler) handleDismissAnswerRequest(w http.ResponseWriter, r *http.Requ
 	}
 	ls, ok := h.learningStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	dismissed, err := ls.DismissAnswerRequest(r.Context(), p.ID, strings.TrimSpace(body.Key))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !dismissed {
-		httputil.WriteErr(w, http.StatusNotFound, "question not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "question not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -322,7 +322,7 @@ func (h *Handler) handleListRejectionPatterns(w http.ResponseWriter, r *http.Req
 	}
 	patterns, err := ls.ListRejectionPatterns(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"patterns": patterns})
@@ -363,21 +363,21 @@ func (h *Handler) handleAddRejectionPattern(w http.ResponseWriter, r *http.Reque
 	kind := strings.TrimSpace(body.Kind)
 	norm, label, err := patternKey(kind, body.Label)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	ls, ok := h.learningStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	pattern, err := ls.UpsertManualRejectionPattern(r.Context(), p.ID, kind, norm, label)
 	if errors.Is(err, errRejectionPatternLimit) {
-		httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf("you can keep up to %d skip rules; remove one first", maxManualRejectionPatterns))
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", fmt.Sprintf("you can keep up to %d skip rules; remove one first", maxManualRejectionPatterns))
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"pattern": pattern})
@@ -396,21 +396,21 @@ func (h *Handler) handleRemoveRejectionPattern(w http.ResponseWriter, r *http.Re
 		return
 	}
 	if body.Kind != "title" && body.Kind != "skill" {
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be title or skill")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "kind must be title or skill")
 		return
 	}
 	ls, ok := h.learningStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	removed, err := ls.RemoveRejectionPattern(r.Context(), p.ID, body.Kind, strings.TrimSpace(body.Key))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !removed {
-		httputil.WriteErr(w, http.StatusNotFound, "pattern not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "pattern not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

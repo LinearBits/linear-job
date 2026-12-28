@@ -57,9 +57,10 @@ func (h *Handler) adminStore(w http.ResponseWriter, r *http.Request) (adminOpsSt
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return nil, false
 	}
-	store, ok := h.repo.(adminOpsStore)
+	store := h.storesView().adminOpsStore
+	ok := store != nil
 	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return nil, false
 	}
 	return store, true
@@ -126,7 +127,7 @@ func (h *Handler) handleAdminKPIs(w http.ResponseWriter, r *http.Request) {
 	}
 	kpis, err := store.AdminKPIs(r.Context())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, kpis)
@@ -158,13 +159,13 @@ func (h *Handler) handleAdminExtensionTokens(w http.ResponseWriter, r *http.Requ
 	}
 	limit, offset, ok := adminPage(r)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid limit/offset")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid limit/offset")
 		return
 	}
 	profileID := strings.TrimSpace(r.URL.Query().Get("profileId"))
 	if profileID != "" {
 		if _, err := database.ParseUUID(profileID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid profileId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid profileId")
 			return
 		}
 	}
@@ -172,7 +173,7 @@ func (h *Handler) handleAdminExtensionTokens(w http.ResponseWriter, r *http.Requ
 	q := clampLen(strings.TrimSpace(r.URL.Query().Get("q")), 120)
 	tokens, total, err := store.ListExtensionTokensForAdminFiltered(r.Context(), profileID, q, active, limit, offset)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"tokens": tokens, "total": total, "limit": limit, "offset": offset})
@@ -190,16 +191,16 @@ func (h *Handler) handleAdminRevokeExtensionToken(w http.ResponseWriter, r *http
 	}
 	id, valid := database.ResourceUUID(r.PathValue("id"))
 	if !valid {
-		httputil.WriteErr(w, http.StatusNotFound, "connection not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "connection not found")
 		return
 	}
 	revoked, err := store.RevokeExtensionTokenForAdmin(r.Context(), id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "revoke failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "revoke failed")
 		return
 	}
 	if !revoked {
-		httputil.WriteErr(w, http.StatusNotFound, "connection not found or already revoked")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "connection not found or already revoked")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -221,7 +222,7 @@ func (h *Handler) handleAdminEmployerVerifications(w http.ResponseWriter, r *htt
 	}
 	out, err := store.ListPendingEmployerVerifications(r.Context())
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"organizations": out})

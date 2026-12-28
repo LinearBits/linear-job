@@ -255,7 +255,7 @@ func (h *Handler) handleAuditAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	answers, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	var meta *ResumeEnrichmentMetadata

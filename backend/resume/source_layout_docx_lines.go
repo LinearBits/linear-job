@@ -54,7 +54,7 @@ func readDOCXLayoutDoc(data []byte) (*layoutDoc, error) {
 	doc.pages = []*layoutPage{page}
 	marginL, marginR := 1440, 1440
 
-	dec := xml.NewDecoder(bytes.NewReader(documentXML))
+	dec := xml.NewDecoder(bytes.NewReader(documentXML)) //nolint:gosec // G709: size-capped OOXML part from validated zip archive.
 	var stack []*docxParaBuild
 	tableDepth, cellIndex, rowCells, cellParas := 0, 0, 0, 0
 	paras := 0
@@ -258,7 +258,7 @@ func readDOCXLayoutDoc(data []byte) (*layoutDoc, error) {
 }
 
 func xmlElementText(data []byte, local string) string {
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(data)) //nolint:gosec // G709: size-capped OOXML part from validated zip archive.
 	for {
 		tok, err := dec.Token()
 		if err != nil {

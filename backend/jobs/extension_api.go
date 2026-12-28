@@ -34,7 +34,8 @@ type extensionDataStore interface {
 }
 
 func (h *Handler) extensionStore(w http.ResponseWriter) (extensionDataStore, bool) {
-	store, ok := h.repo.(extensionDataStore)
+	store := h.storesView().extensionDataStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "extension service unavailable")
 		return nil, false
@@ -129,19 +130,19 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 		Location      string `json:"location"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	sourceURL := strings.TrimSpace(body.URL)
 	canonicalURL, err := canonicalizeExtensionURL(sourceURL)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid http(s) url required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid http(s) url required")
 		return
 	}
 	atsProvider := normalizeExtensionATS(body.ATS)
 	externalJobID := strings.TrimSpace(body.ExternalJobID)
 	if len(externalJobID) > maxShortFieldLen {
-		httputil.WriteErr(w, http.StatusBadRequest, "externalJobId is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "externalJobId is too long")
 		return
 	}
 	externalJobID = extensionExternalJobID(atsProvider, externalJobID)
@@ -155,7 +156,7 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 	lookup.describe(body.Title, body.Company, body.Location)
 	record, err := store.FindExtensionCapture(r.Context(), profileID, lookup)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if record == nil {
@@ -168,7 +169,7 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 	}
 	application, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if application == nil {
@@ -215,12 +216,12 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	}
 	body.URL = strings.TrimSpace(body.URL)
 	if len(body.URL) > maxExtensionURLLength {
-		httputil.WriteErr(w, http.StatusBadRequest, "url is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "url is too long")
 		return
 	}
 	canonicalURL, err := canonicalizeExtensionURL(body.URL)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid http(s) url required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid http(s) url required")
 		return
 	}
 	parsed, _ := url.Parse(canonicalURL)
@@ -238,12 +239,12 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	body.Description = clampLen(jobparse.NormalizeDescription(body.Description), maxCoverLetterLen)
 	body.ClientEventID = strings.TrimSpace(body.ClientEventID)
 	if len(body.ClientEventID) > 120 {
-		httputil.WriteErr(w, http.StatusBadRequest, "clientEventId is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "clientEventId is too long")
 		return
 	}
 	body.ExternalJobID = strings.TrimSpace(body.ExternalJobID)
 	if len(body.ExternalJobID) > maxShortFieldLen {
-		httputil.WriteErr(w, http.StatusBadRequest, "externalJobId is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "externalJobId is too long")
 		return
 	}
 	body.ATS = normalizeExtensionATS(body.ATS)
@@ -253,12 +254,12 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		body.Status = "saved"
 	}
 	if body.Status != "saved" && body.Status != "in_progress" && body.Status != "applied" {
-		httputil.WriteErr(w, http.StatusBadRequest, "status must be saved, in_progress, or applied")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "status must be saved, in_progress, or applied")
 		return
 	}
 	detection, ok := extensionDetection(body.Detection)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid detection payload")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid detection payload")
 		return
 	}
 	body.Detection = detection
@@ -324,7 +325,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	possible := possibleDuplicate(r.Context(), store, profileID, capture.lookup())
@@ -333,21 +334,21 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	if errors.Is(err, errExtensionRefreshUntracked) {
-		httputil.WriteErr(w, http.StatusNotFound, "save this job before refreshing its details")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "save this job before refreshing its details")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	h.applyExtensionUpsertLeadFields(r.Context(), profileID, record.ApplicationID, body, edits)
 	application, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if application == nil {
-		httputil.WriteErr(w, http.StatusInternalServerError, "save failed")
+		httputil.WriteErrForRequest(w, r, http.StatusInternalServerError, "", "save failed")
 		return
 	}
 	h.recordApplicationWriter(r.Context(), writer, application.ID)

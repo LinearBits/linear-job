@@ -26,10 +26,14 @@ read [Configuration](CONFIGURATION.md).
 
 ## System overview
 
-Linear Jobs is a source module, not a separate service. The LinearBits host (`linear-bits`) compiles
-the Go backend into its API binary and bundles the React app into its web client. This repository
-owns the Jobs routes, workers, screens and rules. The host owns sign-in, the database and its
-migrations, billing, mail delivery, file storage and release flags.
+Linear Jobs can run embedded inside the LinearBits host (`linear-bits`) or standalone via
+`backend/cmd/server` and `backend/cmd/migrate`. When embedded, the host compiles the Go backend into
+its API binary and bundles the React app into its web client. This repository owns the Jobs routes,
+workers, screens, rules, and co-located `backend/db/migrations/jobs/` migrations. It supports a
+dedicated `JOBS_DATABASE_URL` pool, transport-agnostic ports over `shared/jobcontract/httpport`,
+unified top-level RFC 7807 `Problem` errors (`shared/httputil`), and structured logging
+(`shared/logging`, `ScopeJobs`). The host owns sign-in, core schemas, billing, mail delivery, file
+storage and release flags.
 
 ```mermaid
 flowchart LR
@@ -74,7 +78,7 @@ flowchart LR
 | Operator console    | `web/jobsPlatform/`                                     | Jobs tab of the host's admin console, imported as `@jobs-platform/*`                                                                                                |
 | Module manifests    | `web/modules/career/`                                   | `module.ts` files the host discovers at build time                                                                                                                  |
 | Host contract       | `../linear-bits/backend/shared/jobcontract/`            | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker`                                                                                     |
-| Database migrations | `../linear-bits/backend/db/migrations/`                 | The host creates and changes the `jobs` schema. This repository only queries it                                                                                     |
+| Database migrations | `backend/db/migrations/jobs/`                             | Co-located `jobs` schema migrations registered into `shared/migrate` alongside the host's core migrations                                                                           |
 | Job Companion       | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
 
 ### Request path

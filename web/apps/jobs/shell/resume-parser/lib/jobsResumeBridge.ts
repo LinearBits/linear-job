@@ -185,8 +185,18 @@ export async function saveParsedResumeToJobsLibrary(input: {
       },
     );
     if (!updateRes.ok) {
-      const payload = (await updateRes.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(payload?.error || `Failed to update résumé (${updateRes.status})`);
+      if (updateRes.status >= 500 && updateRes.status !== 501 && updateRes.status !== 503) {
+        throw new Error(`Failed to update résumé (${updateRes.status}). Please try again.`);
+      }
+      const payload = (await updateRes.json().catch(() => null)) as {
+        detail?: unknown;
+        error?: unknown;
+        title?: unknown;
+      } | null;
+      const msg = [payload?.detail, payload?.error, payload?.title].find(
+        (v): v is string => typeof v === 'string' && v.trim() !== '',
+      );
+      throw new Error(msg?.trim() || `Failed to update résumé (${updateRes.status})`);
     }
     return (await updateRes.json()) as Resume;
   }
@@ -200,8 +210,18 @@ export async function saveParsedResumeToJobsLibrary(input: {
     body: JSON.stringify({ title: cleanTitle, mapping, isPublic: false }),
   });
   if (!createRes.ok) {
-    const payload = (await createRes.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(payload?.error || `Failed to create résumé (${createRes.status})`);
+    if (createRes.status >= 500 && createRes.status !== 501 && createRes.status !== 503) {
+      throw new Error(`Failed to create résumé (${createRes.status}). Please try again.`);
+    }
+    const payload = (await createRes.json().catch(() => null)) as {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
+    } | null;
+    const msg = [payload?.detail, payload?.error, payload?.title].find(
+      (v): v is string => typeof v === 'string' && v.trim() !== '',
+    );
+    throw new Error(msg?.trim() || `Failed to create résumé (${createRes.status})`);
   }
   return (await createRes.json()) as Resume;
 }

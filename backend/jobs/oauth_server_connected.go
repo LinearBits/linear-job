@@ -11,7 +11,7 @@ func (h *Handler) bearerGrant(w http.ResponseWriter, r *http.Request) (*tokenGra
 	store, ok := h.oauth()
 	unauthorized := func(desc string) {
 		w.Header().Set("WWW-Authenticate", `Bearer resource_metadata="`+apiBaseURL(r)+`/.well-known/oauth-protected-resource", error="invalid_token", error_description="`+desc+`"`)
-		httputil.WriteErr(w, http.StatusUnauthorized, desc)
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", desc)
 	}
 	if !ok {
 		unauthorized("connected apps are not available")
@@ -24,7 +24,7 @@ func (h *Handler) bearerGrant(w http.ResponseWriter, r *http.Request) (*tokenGra
 	}
 	grant, err := store.LookupAccessToken(r.Context(), hashSecret(parts[1]))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token lookup failed")
 		return nil, false
 	}
 	if grant == nil {
@@ -47,7 +47,7 @@ func (h *Handler) handleListConnectedApps(w http.ResponseWriter, r *http.Request
 	}
 	apps, err := store.ListConnectedApps(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"apps": apps, "mcpUrl": apiBaseURL(r) + "/api/mcp"})
@@ -60,16 +60,16 @@ func (h *Handler) handleRevokeConnectedApp(w http.ResponseWriter, r *http.Reques
 	}
 	store, ok := h.oauth()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "connected apps are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "connected apps are not available")
 		return
 	}
 	revoked, err := store.RevokeConnectedApp(r.Context(), p.ID, r.PathValue("id"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "revoke failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "revoke failed")
 		return
 	}
 	if !revoked {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

@@ -15,7 +15,8 @@ type mailSenderTrustStore interface {
 // threadsSenderVerified is ThreadsSenderVerified that fails closed: a store
 // without it, or an error, reads as every sender unverified.
 func (h *Handler) threadsSenderVerified(ctx context.Context, profileID string, threads []EmailThread) map[string]bool {
-	store, ok := h.repo.(mailSenderTrustStore)
+	store := h.storesView().mailSenderTrustStore
+	ok := store != nil
 	if !ok || len(threads) == 0 {
 		return map[string]bool{}
 	}
@@ -25,7 +26,7 @@ func (h *Handler) threadsSenderVerified(ctx context.Context, profileID string, t
 	}
 	verified, err := store.ThreadsSenderVerified(ctx, profileID, ids)
 	if err != nil {
-		slog.Warn("jobs: thread sender verdicts failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: thread sender verdicts failed", "profile", profileID, "error", err)
 		return map[string]bool{}
 	}
 	return verified

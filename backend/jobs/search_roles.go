@@ -90,7 +90,8 @@ type roleStore interface {
 }
 
 func (h *Handler) roles() (roleStore, bool) {
-	store, ok := h.repo.(roleStore)
+	store := h.storesView().roleStore
+	ok := store != nil
 	return store, ok
 }
 
@@ -111,7 +112,7 @@ func (h *Handler) rolePreferences(ctx context.Context, profileID, roleID string)
 		return shared, nil, true, nil
 	}
 	if _, perr := database.ParseUUID(roleID); perr != nil {
-		return ApplyPreferences{}, nil, false, nil
+		return ApplyPreferences{}, nil, false, nil //nolint:nilerr // malformed UUID treated as not found
 	}
 	role, err = store.GetSearchRole(ctx, profileID, roleID)
 	if err != nil || role == nil {
@@ -246,7 +247,7 @@ func (h *Handler) handleListRoles(w http.ResponseWriter, r *http.Request) {
 	}
 	roles, err := h.listRolesWithDefault(r.Context(), store, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"roles": roles, "limit": maxSearchRoles})
@@ -268,21 +269,21 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 	}
 	name, problem := normalizeRoleName(body.Name)
 	if problem != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, problem)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 		return
 	}
 	roles, err := h.listRolesWithDefault(ctx, store, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if len(roles) >= maxSearchRoles {
-		httputil.WriteErr(w, http.StatusConflict, msgRoleLimit)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", msgRoleLimit)
 		return
 	}
 	for _, role := range roles {
 		if strings.EqualFold(role.Name, name) {
-			httputil.WriteErr(w, http.StatusConflict, msgRoleNameTaken)
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", msgRoleNameTaken)
 			return
 		}
 	}
@@ -295,7 +296,7 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if from == nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "That role search is gone. Pick another to copy from.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "That role search is gone. Pick another to copy from.")
 			return
 		}
 		var parts []string
@@ -311,7 +312,7 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 	}
 	applyCreateRoleOverrides(&targeting, body.Titles, body.JobTypes, body.ContractTypes, body.RemotePref, body.MinSalary, body.MinHourlyRate)
 	if targeting, err = normalizeTargeting(targeting); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	resumeID, ok := h.ownedResumeID(w, r, p.ID, body.ResumeID)
@@ -320,15 +321,15 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 	}
 	role, err := store.CreateSearchRole(ctx, p.ID, name, resumeID, targeting)
 	if errors.Is(err, errSearchRoleLimit) {
-		httputil.WriteErr(w, http.StatusConflict, msgRoleLimit)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", msgRoleLimit)
 		return
 	}
 	if errors.Is(err, errSearchRoleNameTaken) {
-		httputil.WriteErr(w, http.StatusConflict, msgRoleNameTaken)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", msgRoleNameTaken)
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"role": role})
@@ -341,14 +342,14 @@ func (h *Handler) ownedResumeID(w http.ResponseWriter, r *http.Request, profileI
 		return "", true
 	}
 	if _, err := database.ParseUUID(resumeID); err != nil || h.resumes == nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick one of your résumés.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick one of your résumés.")
 		return "", false
 	}
 	if _, found, err := h.resumes.ResumeMappingForOwner(r.Context(), resumeID, profileID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return "", false
 	} else if !found {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick one of your résumés.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick one of your résumés.")
 		return "", false
 	}
 	return resumeID, true
@@ -375,7 +376,7 @@ func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request) {
 	if body.Name != nil {
 		name, problem := normalizeRoleName(*body.Name)
 		if problem != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, problem)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", problem)
 			return
 		}
 		body.Name = &name
@@ -389,15 +390,15 @@ func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request) {
 	}
 	role, err := store.UpdateSearchRole(ctx, p.ID, r.PathValue("id"), body.Name, body.ResumeID, body.Paused, nil)
 	if errors.Is(err, errSearchRoleNameTaken) {
-		httputil.WriteErr(w, http.StatusConflict, msgRoleNameTaken)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", msgRoleNameTaken)
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if role == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "That role search is gone. Reopen the list to see your current ones.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "That role search is gone. Reopen the list to see your current ones.")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"role": role})
@@ -414,11 +415,11 @@ func (h *Handler) handleDeleteRole(w http.ResponseWriter, r *http.Request) {
 	}
 	deleted, err := store.DeleteSearchRole(r.Context(), p.ID, r.PathValue("id"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "That role search is already gone, or it is your main search, which always stays.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "That role search is already gone, or it is your main search, which always stays.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -431,7 +432,7 @@ func (h *Handler) tagApplicationRole(ctx context.Context, profileID, application
 	}
 	if store, ok := h.roles(); ok {
 		if err := store.SetApplicationRole(ctx, profileID, applicationID, role.ID); err != nil {
-			slog.Warn("jobs: role tag failed", "profile", profileID, "application", applicationID, "error", err)
+			slog.WarnContext(ctx, "jobs: role tag failed", "profile", profileID, "application", applicationID, "error", err)
 		}
 	}
 }

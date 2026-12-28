@@ -45,7 +45,7 @@ func (h *Handler) RunInProgressReminderWorker(ctx context.Context, enabled acces
 	if h == nil || h.repo == nil {
 		return
 	}
-	slog.Info("jobs: in-progress reminder worker started")
+	slog.InfoContext(ctx, "jobs: in-progress reminder worker started")
 	if enabled.On(ctx) {
 		h.runInProgressReminderPass(ctx, time.Now().UTC())
 	}
@@ -54,7 +54,7 @@ func (h *Handler) RunInProgressReminderWorker(ctx context.Context, enabled acces
 	for {
 		select {
 		case <-ctx.Done():
-			slog.Info("jobs: in-progress reminder worker stopped")
+			slog.InfoContext(ctx, "jobs: in-progress reminder worker stopped")
 			return
 		case now := <-ticker.C:
 			if enabled.On(ctx) {
@@ -65,7 +65,8 @@ func (h *Handler) RunInProgressReminderWorker(ctx context.Context, enabled acces
 }
 
 func (h *Handler) runInProgressReminderPass(ctx context.Context, now time.Time) {
-	store, ok := h.repo.(inProgressReminderStore)
+	store := h.storesView().inProgressReminderStore
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -78,7 +79,7 @@ func (h *Handler) runInProgressReminderPass(ctx context.Context, now time.Time) 
 		inProgressReminderBatchCap,
 	)
 	if err != nil {
-		slog.Warn("jobs: in-progress reminder claim failed", "error", err)
+		slog.WarnContext(ctx, "jobs: in-progress reminder claim failed", "error", err)
 		return
 	}
 	for start := 0; start < len(rows); {
@@ -105,12 +106,12 @@ func (h *Handler) deliverInProgressDigest(ctx context.Context, store inProgressR
 		appIDPtr = &appID
 	}
 	if _, err := h.repo.CreateNotification(ctx, profileID, inProgressReminderEvent, subject, body, nil, appIDPtr); err != nil {
-		slog.Warn("jobs: in-progress in-app notification failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: in-progress in-app notification failed", "profile", profileID, "error", err)
 	} else {
 		delivered = true
 	}
 
-	if enqueuer, ok := h.repo.(notificationEmailEnqueuer); ok {
+	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {
 		dayKey := now.UTC().Format("2006-01-02")
 		digestSubject := "Finish your in-progress applications in Linear Jobs"
 		queued, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
@@ -124,7 +125,7 @@ func (h *Handler) deliverInProgressDigest(ctx context.Context, store inProgressR
 			Body:          body,
 		})
 		if err != nil {
-			slog.Warn("jobs: in-progress email reminder enqueue failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: in-progress email reminder enqueue failed", "profile", profileID, "error", err)
 		} else if queued {
 			delivered = true
 		}
@@ -136,7 +137,7 @@ func (h *Handler) deliverInProgressDigest(ctx context.Context, store inProgressR
 			ids[i] = item.ApplicationID
 		}
 		if err := store.ReleaseInProgressReminderClaim(ctx, ids, items); err != nil {
-			slog.Warn("jobs: in-progress reminder release failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: in-progress reminder release failed", "profile", profileID, "error", err)
 		}
 	}
 }

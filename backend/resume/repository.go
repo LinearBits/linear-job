@@ -37,11 +37,25 @@ const MaxResumesPerOwner = 4
 
 var ErrResumeLimitReached = errors.New("resume limit reached")
 
+type userFilePort interface {
+	GetUserFileByIDAndOwner(ctx context.Context, fileID, ownerID string) (*jobcontract.UserFile, error)
+	DeleteUserFile(ctx context.Context, fileID, ownerID string) error
+	ListUserFileKeysByOwner(ctx context.Context, ownerID string) ([]string, error)
+	ListUserFilesByPurposeBefore(ctx context.Context, purpose string, before time.Time, afterID string, limit int) ([]jobcontract.UserFile, error)
+}
+
+type userFileTxStore interface {
+	UpsertResumeOriginalFileTx(ctx context.Context, tx pgx.Tx, file jobcontract.UserFile) (string, error)
+	GetUserFileByIDAndOwnerTx(ctx context.Context, tx pgx.Tx, fileID, ownerID string) (*jobcontract.UserFile, error)
+	DeleteUserFileTx(ctx context.Context, tx pgx.Tx, fileID, ownerID string) (storageKey string, deleted bool, err error)
+	LockAndPurgeUserFile(ctx context.Context, fileID, purpose string, before time.Time, checkAndRemove func(ctx context.Context, tx pgx.Tx, file jobcontract.UserFile) (bool, error)) (bool, error)
+}
+
 type Repository struct {
 	db            *database.DB
 	files         FileStore
-	profileLookup jobcontract.ProfileLookup
-	userFiles     jobcontract.UserFileStore
+	profileLookup jobcontract.ProfileLookupPort
+	userFiles     userFilePort
 	learning      jobcontract.LearningEvidenceReader
 }
 
@@ -53,7 +67,19 @@ func (r *Repository) SetProfileLookup(p jobcontract.ProfileLookup) {
 	}
 }
 
+func (r *Repository) SetProfileLookupPort(p jobcontract.ProfileLookupPort) {
+	if r != nil {
+		r.profileLookup = p
+	}
+}
+
 func (r *Repository) SetUserFileStore(s jobcontract.UserFileStore) {
+	if r != nil {
+		r.userFiles = s
+	}
+}
+
+func (r *Repository) SetUserFileStorePort(s jobcontract.UserFileStorePort) {
 	if r != nil {
 		r.userFiles = s
 	}
@@ -65,18 +91,8 @@ func (r *Repository) SetLearningEvidenceReader(l jobcontract.LearningEvidenceRea
 	}
 }
 
-func resumeSourceLimit(ctx context.Context, q postgres.DBTX, ownerID pgtype.UUID) (int, error) {
-	var limit int
-	err := q.QueryRow(ctx, `select jobs.resume_source_limit($1)`, ownerID).Scan(&limit)
-	return limit, err
-}
-
-func (r *Repository) ResumeSourceLimit(ctx context.Context, ownerID string) (int, error) {
-	uid, err := database.ParseUUID(ownerID)
-	if err != nil {
-		return 0, err
-	}
-	return resumeSourceLimit(ctx, r.db.Pool(), uid)
+func (r *Repository) ResumeSourceLimit(ctx context.Context, _ string) (int, error) {
+	return sourceLimitFromContext(ctx), nil
 }
 
 func (r *Repository) ListResumes(ctx context.Context, ownerID string) ([]ResumeSummary, error) {

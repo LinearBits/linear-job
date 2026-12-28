@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-bits/shared/safe"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -85,23 +85,23 @@ func (h *Handler) spawnBackgroundTask(
 	bg.wg.Add(1)
 	bg.mu.Unlock()
 
-	go func() {
+	safe.GoFunc("jobs.background_task", func() {
 		defer bg.wg.Done()
 		if onDone != nil {
 			defer onDone()
 		}
+		ctx, cancel := context.WithTimeout(base, timeout)
+		defer cancel()
 		defer func() {
 			if rec := recover(); rec != nil {
 				attrs := make([]any, 0, len(logAttrs)+2)
 				attrs = append(attrs, logAttrs...)
 				attrs = append(attrs, "panic", rec)
-				slog.Error(panicLabel, attrs...)
+				slog.ErrorContext(ctx, panicLabel, attrs...)
 			}
 		}()
-		ctx, cancel := context.WithTimeout(base, timeout)
-		defer cancel()
 		fn(ctx)
-	}()
+	})
 	return true
 }
 
@@ -199,30 +199,6 @@ func optUUIDParam(s string) (pgtype.UUID, error) {
 		return pgtype.UUID{}, nil
 	}
 	return database.ParseUUID(s)
-}
-
-func keysetCursorUUID(cursor string) (pgtype.UUID, error) {
-	if strings.TrimSpace(cursor) == "" {
-		return pgtype.UUID{Valid: true}, nil
-	}
-	return database.ParseUUID(cursor)
-}
-
-func normalizeGlobalCountry(raw string) string {
-	c := strings.Join(strings.Fields(raw), " ")
-	switch strings.ToLower(c) {
-	case "", "all", "global", "worldwide":
-		return ""
-	}
-	if name := resolveCountryName(c); name != "" {
-		return name
-	}
-	if len(c) == 2 {
-		if name := jobparse.CountryNameForCode(c); name != "" {
-			return name
-		}
-	}
-	return c
 }
 
 func jobWorkMode(job JobSummary) string {

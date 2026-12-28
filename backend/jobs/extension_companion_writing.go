@@ -21,7 +21,7 @@ func (h *Handler) handleExtensionListCoverLetters(w http.ResponseWriter, r *http
 	}
 	letters, err := h.repo.ListCoverLetters(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if letters == nil {
@@ -85,7 +85,7 @@ func (h *Handler) handleExtensionGenerateCoverLetter(w http.ResponseWriter, r *h
 		}
 	}
 	if title == "" && company == "" && strings.TrimSpace(body.CustomBody) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "jobTitle or company required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "jobTitle or company required")
 		return
 	}
 
@@ -130,7 +130,7 @@ func (h *Handler) handleExtensionGenerateCoverLetter(w http.ResponseWriter, r *h
 	}
 	if body.Save {
 		if hasUnresolvedTemplateFields(text) {
-			httputil.WriteErr(w, http.StatusUnprocessableEntity, "finish template fields before saving")
+			httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "", "finish template fields before saving")
 			return
 		}
 		docTitle := strings.TrimSpace(company + " — " + title)
@@ -145,7 +145,7 @@ func (h *Handler) handleExtensionGenerateCoverLetter(w http.ResponseWriter, r *h
 		}
 		letter, err := h.repo.CreateCoverLetter(ctx, profileID, jobIDPtr, clampLen(docTitle, maxTitleLen), title, company, text, tone, storedSource, modelName)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 			return
 		}
 		resp["coverLetter"] = letter
@@ -253,7 +253,7 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 	}
 	question := clampLen(strings.TrimSpace(body.Question), maxLongFieldLen)
 	if question == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "question required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "question required")
 		return
 	}
 	title := clampLen(firstNonBlank(body.JobTitle, body.Title), maxTitleLen)
@@ -403,16 +403,16 @@ func (h *Handler) handleExtensionCreateAnswer(w http.ResponseWriter, r *http.Req
 	question := clampLen(strings.TrimSpace(body.Question), maxLongFieldLen)
 	answerText := clampLen(strings.TrimSpace(body.Answer), maxLongFieldLen)
 	if question == "" || answerText == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "question and answer required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "question and answer required")
 		return
 	}
 	if hasUnresolvedTemplateFields(answerText) {
-		httputil.WriteErr(w, http.StatusBadRequest, "finish template fields before saving")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "finish template fields before saving")
 		return
 	}
 	created, err := h.repo.CreateAnswer(r.Context(), profileID, normalizeAnswerCategory(body.Category), question, answerText, body.IsDefault)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"answer": created})

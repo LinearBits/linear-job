@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 )
@@ -28,7 +29,12 @@ func (r *Repository) ReleaseResumeDatabaseCopy(ctx context.Context, resumeID, ow
 	}
 	defer database.RollbackTx(ctx, tx)
 
-	locked, err := r.userFiles.GetUserFileByIDAndOwnerTx(ctx, tx, file.ID, ownerID)
+	var locked *jobcontract.UserFile
+	if txStore, ok := r.userFiles.(userFileTxStore); ok {
+		locked, err = txStore.GetUserFileByIDAndOwnerTx(ctx, tx, file.ID, ownerID)
+	} else {
+		locked, err = r.userFiles.GetUserFileByIDAndOwner(ctx, file.ID, ownerID)
+	}
 	if err != nil || locked == nil {
 		return false, err
 	}
@@ -147,13 +153,13 @@ func (r *Repository) compactOriginalBatch(ctx context.Context, after string) (st
 		}
 		if !item.linked {
 			if err := r.backfillUnlinkedOriginal(ctx, item.id, item.owner); err != nil {
-				slog.Warn("resume: unlinked original backfill deferred", "resume", item.id, "error", err)
+				slog.WarnContext(ctx, "resume: unlinked original backfill deferred", "resume", item.id, "error", err)
 				after = item.id
 				continue
 			}
 		}
 		if _, err := r.ReleaseResumeDatabaseCopy(ctx, item.id, item.owner); err != nil {
-			slog.Warn("resume: original compaction deferred", "resume", item.id, "error", err)
+			slog.WarnContext(ctx, "resume: original compaction deferred", "resume", item.id, "error", err)
 		}
 		after = item.id
 	}

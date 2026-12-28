@@ -54,7 +54,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -73,11 +73,11 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 	body.JobIDs = uniqueAIApplyIDs(body.JobIDs)
 	body.ApplicationIDs = uniqueAIApplyIDs(body.ApplicationIDs)
 	if len(body.JobIDs)+len(body.ApplicationIDs) == 0 {
-		httputil.WriteErr(w, http.StatusBadRequest, "pick at least one job")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "pick at least one job")
 		return
 	}
 	if len(body.JobIDs)+len(body.ApplicationIDs) > aiApplyBatchLimit {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("queue at most %d jobs at a time", aiApplyBatchLimit))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("queue at most %d jobs at a time", aiApplyBatchLimit))
 		return
 	}
 	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
@@ -93,7 +93,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.releaseExpiredAIApplyRuns(ctx, store, p.ID); err != nil {
-		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	queued := []AIApplyRun{}
 	newlyQueuedIDs := []string{}
@@ -146,7 +146,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		}
 		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, opts)
 		if err != nil {
-			slog.Warn("jobs: AI Apply queue failed", "profile", p.ID, "application", appID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: AI Apply queue failed", "profile", p.ID, "application", appID, "error", err)
 			skipped = append(skipped, aiApplySkip{ID: appID, Reason: "could not queue"})
 			h.notifyRun(ctx, p.ID, &AIApplyRun{ApplicationID: appID}, "AI Apply could not queue: Saved application",
 				"Check the saved application before trying again.")
@@ -328,7 +328,7 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	applyURL, source := "", ""
 	if app.JobID != "" {
 		if job, jerr := h.repo.GetJob(ctx, app.JobID); jerr != nil {
-			slog.Warn("jobs: AI Apply job lookup failed", "job", app.JobID, "error", jerr)
+			slog.WarnContext(ctx, "jobs: AI Apply job lookup failed", "job", app.JobID, "error", jerr)
 		} else if job != nil {
 			applyURL, source = job.ApplyURL, job.Source
 		}
@@ -405,7 +405,7 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 			}
 			return skip(reason)
 		}
-		slog.Info("jobs: AI Apply email path unavailable, using the browser runner", "application", appID, "error", sendErr)
+		slog.InfoContext(ctx, "jobs: AI Apply email path unavailable, using the browser runner", "application", appID, "error", sendErr)
 	}
 
 	safe := safeApplyURL(applyURL)
@@ -455,15 +455,15 @@ func (h *Handler) handleCancelAIApplyRun(w http.ResponseWriter, r *http.Request)
 	}
 	updated, err := h.cancelAIApplyRun(r.Context(), store, p.ID, run)
 	if errors.Is(err, errEmailApplyDelivering) {
-		httputil.WriteErr(w, http.StatusConflict, emailApplyDeliveringMessage)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", emailApplyDeliveringMessage)
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cancel failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cancel failed")
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusConflict, "this run already finished")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run already finished")
 		return
 	}
 	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
@@ -476,7 +476,7 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -497,27 +497,27 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if needsOutcomeReview && !body.ConfirmNotSubmitted {
-		httputil.WriteErr(w, http.StatusConflict, "check the employer site and confirmation email before retrying")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "check the employer site and confirmation email before retrying")
 		return
 	}
 	app, err := h.repo.GetApplication(r.Context(), run.ApplicationID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil || app.Status != "saved" {
-		httputil.WriteErr(w, http.StatusConflict, "this application is no longer waiting to be sent")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this application is no longer waiting to be sent")
 		return
 	}
 	if reason, err := h.applicationEligibilityReason(r.Context(), app.JobID, p.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not verify job availability")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not verify job availability")
 		return
 	} else if reason != "" {
-		httputil.WriteErr(w, http.StatusConflict, reason)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", reason)
 		return
 	}
 	if _, err := h.creditBalance(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credit balance unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
 		return
 	}
 	if !ensureAIApplyEnabledOrErr(w, r.Context(), store, p.ID) {
@@ -525,23 +525,23 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 	}
 	updated, err := store.RequeueAIApplyRun(r.Context(), p.ID, run.ID, body.ConfirmNotSubmitted)
 	if errors.Is(err, errAIApplyPossibleSubmit) {
-		httputil.WriteErr(w, http.StatusConflict, "check the employer site and confirmation email before retrying")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "check the employer site and confirmation email before retrying")
 		return
 	}
 	if errors.Is(err, errAIApplyQueueCapacity) {
-		httputil.WriteErr(w, http.StatusConflict, noApplicationCreditsMessage)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", noApplicationCreditsMessage)
 		return
 	}
 	if errors.Is(err, errAIApplyRunOpen) {
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "retry failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "retry failed")
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusConflict, "only failed, canceled, or waiting runs can be retried")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "only failed, canceled, or waiting runs can be retried")
 		return
 	}
 	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
@@ -560,22 +560,22 @@ func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Reques
 	}
 	if run.Status != aiRunNeedsUser || run.Reason != "uncertain-submit" {
 		if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-			httputil.WriteErr(w, code, msg)
+			httputil.WriteErrForRequest(w, r, code, "", msg)
 			return
 		}
 	}
 	if aiApplyStepsHavePossibleSubmit(run.Steps) {
 		if err := h.ensureMonthlyCredits(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {
-			slog.Warn("jobs: AI Apply monthly grant failed before completion", "profile", p.ID, "run", run.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: AI Apply monthly grant failed before completion", "profile", p.ID, "run", run.ID, "error", err)
 		}
 	}
 	updated, err := store.CompleteAIApplyRun(r.Context(), p.ID, run.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "completion failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "completion failed")
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusConflict, "This run can no longer be marked finished. Check the application in your tracker instead.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "This run can no longer be marked finished. Check the application in your tracker instead.")
 		return
 	}
 	updated = h.persistRunSubmissionProof(r.Context(), store, p.ID, updated, updated.ApplyURL, firstNonBlank(updated.Confirmation, "Candidate-confirmed submission"))

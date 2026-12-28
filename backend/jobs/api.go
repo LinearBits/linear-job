@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"net/http"
@@ -117,10 +118,6 @@ type AIKeyStore interface {
 	GetOpenAIKeyForProfile(ctx context.Context, profileID string) (string, bool, error)
 }
 
-type platformAISettingsLookupStore interface {
-	GetPlatformAISettings(ctx context.Context) (jobcontract.PlatformAISettings, error)
-}
-
 type aiUsageRecorder interface {
 	RecordAIUsageEvent(ctx context.Context, event jobcontract.AIUsageEvent) error
 }
@@ -138,6 +135,7 @@ type extensionResumeUploader interface {
 // Handler holds the HTTP handlers for the jobs domain.
 type Handler struct {
 	repo                Store
+	stores              atomic.Pointer[handlerStores]
 	auth                jobcontract.Authenticator
 	resumes             ResumeSource
 	resumeUploader      extensionResumeUploader
@@ -157,10 +155,22 @@ type Handler struct {
 	hostManagedMCP      bool
 	boards              companyBoardReader
 
-	bgMu      sync.Mutex
-	bg        *handlerBackgroundTasks
-	ext       extensionRuntime
-	shareGate openingShareGate
+	bgMu            sync.Mutex
+	bg              *handlerBackgroundTasks
+	ext             extensionRuntime
+	shareGate       openingShareGate
+	enrichment      *resumeEnrichmentRegistry
+	autoTailor      *autoTailorGate
+	pacing          *aiApplyPacingCache
+	passwordReveals *passwordRevealLimiter
+}
+
+func (h *Handler) setRepo(repo Store) {
+	if h == nil {
+		return
+	}
+	h.repo = repo
+	h.stores.Store(newHandlerStores(repo))
 }
 
 func (h *Handler) SetResumeUploader(u extensionResumeUploader) {
@@ -206,7 +216,13 @@ func NewHandler(repo Store, auth jobcontract.Authenticator, resumes ResumeSource
 		atsHealthCache:      newTTLCache[[]ATSProviderHealth](atsHealthTTL, 1),
 		bg:                  newHandlerBackgroundTasks(),
 		boards:              careersite.NewReader(nil),
+		enrichment:          newResumeEnrichmentRegistry(),
+		autoTailor:          newAutoTailorGate(),
+		pacing:              newAIApplyPacingCache(),
+		passwordReveals:     newPasswordRevealLimiter(),
 	}
+	h.ext.pairingLimiter = newPairingRedeemLimiter(pairingRedeemLimit, pairingLimitWindow, pairingRedeemKeyCap, pairingRedeemFailureBudget)
+	h.stores.Store(newHandlerStores(repo))
 	return h
 }
 

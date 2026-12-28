@@ -38,7 +38,7 @@ func (h *Handler) PublishApplicationChange(ctx context.Context, profileID, appli
 	app, err := h.repo.GetApplication(ctx, applicationID, profileID)
 	if err != nil || app == nil {
 		if err != nil {
-			slog.Debug("jobs: application change not published", "application", applicationID, "error", err)
+			slog.DebugContext(ctx, "jobs: application change not published", "application", applicationID, "error", err)
 		}
 		return
 	}
@@ -84,18 +84,18 @@ func (h *Handler) handleApplicationEvents(w http.ResponseWriter, r *http.Request
 	}
 	if h.ext.events == nil {
 		w.Header().Set("Retry-After", "60")
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "live updates are unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "live updates are unavailable")
 		return
 	}
 	lastSeq, valid := lastApplicationEventSeq(r)
 	if !valid {
-		httputil.WriteErr(w, http.StatusBadRequest, "lastEventId must be a non-negative integer")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "lastEventId must be a non-negative integer")
 		return
 	}
 	events, replay, cancel, ok := h.ext.events.Subscribe(p.ID, lastSeq)
 	if !ok {
 		w.Header().Set("Retry-After", "10")
-		httputil.WriteErr(w, http.StatusTooManyRequests, "too many live update streams")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many live update streams")
 		return
 	}
 	defer cancel()

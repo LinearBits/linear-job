@@ -43,9 +43,10 @@ func (h *Handler) handleExportMail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(mailExportStore)
+	store := h.storesView().mailExportStore
+	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "mail export is not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "mail export is not available")
 		return
 	}
 	var cw *csv.Writer
@@ -78,12 +79,12 @@ func (h *Handler) handleExportMail(w http.ResponseWriter, r *http.Request) {
 		return cw.Error()
 	})
 	if err != nil && !started {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "export failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "export failed")
 		return
 	}
 	if err != nil {
 		// The header is out; a cut-short file is all that can be signalled now.
-		slog.Warn("jobs: mail export stopped mid-stream", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: mail export stopped mid-stream", "profile", p.ID, "error", err)
 		return
 	}
 	if !started {

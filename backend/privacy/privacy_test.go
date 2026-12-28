@@ -243,12 +243,11 @@ func TestApplicantProfileScrubClearsTheInboxAndEveryPersonalColumn(t *testing.T)
 }
 
 // Every column the schema gives the vault is cleared or knowingly kept, so a
-// new column cannot slip past erasure. Reads the host's migrations beside
-// this checkout, as the architecture tests do.
+// new column cannot slip past erasure. Reads the co-located jobs migrations.
 func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
-	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits", "backend", "db", "migrations", "*", "*.sql"))
+	migrations, _ := filepath.Glob(filepath.Join("..", "db", "migrations", "jobs", "*.sql"))
 	if len(migrations) == 0 {
-		t.Skip("linear-bits checkout not beside this repository")
+		t.Fatal("jobs migrations not found")
 	}
 	create := regexp.MustCompile(`(?is)create table jobs\.jobtrace_applicant_profile \((.*?)\n\);`)
 	addColumn := regexp.MustCompile(`(?i)alter table (?:only )?jobs\.jobtrace_applicant_profile\s+add column (?:if not exists )?([a-z_][a-z0-9_]*)`)

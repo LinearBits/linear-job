@@ -51,7 +51,7 @@ type featurePipelineStore interface {
 }
 
 func (h *Handler) pipelineStore() (featurePipelineStore, bool) {
-	if s, ok := h.repo.(featurePipelineStore); ok {
+	if s := h.storesView().featurePipelineStore; s != nil {
 		return s, true
 	}
 	return nil, false

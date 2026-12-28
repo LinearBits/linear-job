@@ -31,7 +31,7 @@ func (h *Handler) handleListOrganizations(w http.ResponseWriter, r *http.Request
 	}
 	organizations, err := h.repo.ListOrganizations(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"organizations": organizations})
@@ -44,11 +44,11 @@ func (h *Handler) handleGetOrganization(w http.ResponseWriter, r *http.Request) 
 	}
 	organization, found, err := h.memberOrganization(r.Context(), p.ID, r.PathValue("orgId"))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "organization not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"organization": organization})
@@ -90,15 +90,15 @@ func (h *Handler) handleCreateOrganization(w http.ResponseWriter, r *http.Reques
 	}
 	body.WebsiteURL = strings.TrimSpace(body.WebsiteURL)
 	if message := organizationNameProblem(body.Name); message != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, message)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", message)
 		return
 	}
 	if body.WebsiteURL != "" && !validHTTPURL(body.WebsiteURL) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Enter the full website address, starting with https://.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter the full website address, starting with https://.")
 		return
 	}
 	if explicitSlug && (len(body.Slug) < 2 || len(body.Slug) > maxOrganizationSlug) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Use 2 to 80 letters, numbers or dashes for the company address.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Use 2 to 80 letters, numbers or dashes for the company address.")
 		return
 	}
 	if len(body.Slug) < 2 {
@@ -129,15 +129,15 @@ func (h *Handler) handleCreateOrganization(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	if errors.Is(err, ErrOrganizationLimit) {
-		httputil.WriteErr(w, http.StatusConflict, "One account can create up to 10 companies. Ask the LinearBits team if you need more.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "One account can create up to 10 companies. Ask the LinearBits team if you need more.")
 		return
 	}
 	if IsConflict(err) {
-		httputil.WriteErr(w, http.StatusConflict, "That company address is taken. Choose another.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "That company address is taken. Choose another.")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"organization": organization})
@@ -155,7 +155,7 @@ func (h *Handler) handleUpdateOrganization(w http.ResponseWriter, r *http.Reques
 	if patch.Name != nil {
 		value := strings.TrimSpace(*patch.Name)
 		if message := organizationNameProblem(value); message != "" {
-			httputil.WriteErr(w, http.StatusBadRequest, message)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", message)
 			return
 		}
 		patch.Name = &value
@@ -163,7 +163,7 @@ func (h *Handler) handleUpdateOrganization(w http.ResponseWriter, r *http.Reques
 	if patch.WebsiteURL != nil {
 		value := strings.TrimSpace(*patch.WebsiteURL)
 		if value != "" && !validHTTPURL(value) {
-			httputil.WriteErr(w, http.StatusBadRequest, "Enter the full website address, starting with https://.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter the full website address, starting with https://.")
 			return
 		}
 		patch.WebsiteURL = &value
@@ -177,7 +177,7 @@ func (h *Handler) handleUpdateOrganization(w http.ResponseWriter, r *http.Reques
 	// client keeps the caller's role instead of reading an empty one.
 	organization, found, err := h.memberOrganization(r.Context(), p.ID, updated.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
@@ -199,12 +199,12 @@ func (h *Handler) handleCreateClaim(w http.ResponseWriter, r *http.Request) {
 	}
 	domain, ok := normalizeDomain(body.Domain)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "Enter your company domain, like acme.com.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter your company domain, like acme.com.")
 		return
 	}
 	random := make([]byte, 24)
 	if _, err := rand.Read(random); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "challenge generation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "challenge generation failed")
 		return
 	}
 	token := "linearbits-" + base64.RawURLEncoding.EncodeToString(random)
@@ -239,7 +239,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 	}
 	domain, err := h.repo.PendingClaimDomain(r.Context(), r.PathValue("orgId"))
 	if errors.Is(err, ErrNotFound) {
-		httputil.WriteErr(w, http.StatusConflict, "No domain claim is waiting for a DNS check. Claim your domain to get a TXT record.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "No domain claim is waiting for a DNS check. Claim your domain to get a TXT record.")
 		return
 	}
 	if err != nil {
@@ -248,7 +248,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 	}
 	records, err := h.lookupTXT(r.Context(), "_linearbits-verification."+domain)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusConflict, "We couldn’t find the verification TXT record yet. DNS changes can take up to an hour; try again later.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "We couldn’t find the verification TXT record yet. DNS changes can take up to an hour; try again later.")
 		return
 	}
 	for _, record := range records {
@@ -263,7 +263,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	httputil.WriteErr(w, http.StatusConflict, "The TXT record we found doesn’t match. Copy the value again, or claim the domain again for a new one.")
+	httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "The TXT record we found doesn’t match. Copy the value again, or claim the domain again for a new one.")
 }
 
 func (h *Handler) handleManualVerification(w http.ResponseWriter, r *http.Request) {
@@ -283,7 +283,7 @@ func (h *Handler) handleManualVerification(w http.ResponseWriter, r *http.Reques
 func (h *Handler) requestManualVerification(w http.ResponseWriter, r *http.Request, p *profile.Profile, rawDomain string) {
 	domain, ok := normalizeDomain(rawDomain)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "Enter your company domain, like acme.com.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter your company domain, like acme.com.")
 		return
 	}
 	if err := h.repo.RequestManualVerification(r.Context(), r.PathValue("orgId"), p.ID, domain); err != nil {
@@ -299,7 +299,7 @@ func (h *Handler) handleApproveManualVerification(w http.ResponseWriter, r *http
 		return
 	}
 	if !p.CanManageJobSources() {
-		httputil.WriteErr(w, http.StatusForbidden, "platform admin required")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "platform admin required")
 		return
 	}
 	if !requireUUID(w, r.PathValue("orgId"), "organization not found") {
@@ -361,16 +361,16 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 	if !validRoles[body.Role] || body.Role == RoleOwner ||
 		body.ProfileID == "" && !validEmail(body.Email) ||
 		body.ProfileID != "" && !validUUID(body.ProfileID) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Enter a valid work email and choose a role.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter a valid work email and choose a role.")
 		return
 	}
 	if !canInviteByProfileID(body.ProfileID, access) {
-		httputil.WriteErr(w, http.StatusForbidden, "Verify your company before inviting teammates by profile ID, or invite by work email.")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "Verify your company before inviting teammates by profile ID, or invite by work email.")
 		return
 	}
 	member, err := h.repo.AddMember(r.Context(), r.PathValue("orgId"), p.ID, body.ProfileID, body.Email, body.Role)
 	if IsConflict(err) {
-		httputil.WriteErr(w, http.StatusConflict, "This person is already on your hiring team.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "This person is already on your hiring team.")
 		return
 	}
 	if err != nil {
@@ -396,7 +396,7 @@ func (h *Handler) handleListInvitations(w http.ResponseWriter, r *http.Request) 
 	}
 	invitations, err := h.repo.ListInvitations(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"invitations": invitations})
@@ -413,19 +413,19 @@ func (h *Handler) handleAnswerInvitation(accept bool) http.HandlerFunc {
 		}
 		memberID := r.PathValue("memberId")
 		if !validUUID(memberID) {
-			httputil.WriteErr(w, http.StatusNotFound, "invitation not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "invitation not found")
 			return
 		}
 		member, err := h.repo.RespondToInvitation(r.Context(), p.ID, memberID, accept)
 		switch {
 		case errors.Is(err, ErrNotFound):
-			httputil.WriteErr(w, http.StatusNotFound, "invitation not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "invitation not found")
 			return
 		case errors.Is(err, ErrConflict):
-			httputil.WriteErr(w, http.StatusConflict, "You are already on this hiring team.")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "You are already on this hiring team.")
 			return
 		case err != nil:
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 			return
 		}
 		if !accept {
@@ -434,7 +434,7 @@ func (h *Handler) handleAnswerInvitation(accept bool) http.HandlerFunc {
 		}
 		organization, _, err := h.memberOrganization(r.Context(), p.ID, member.OrganizationID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member, "organization": organization})
@@ -448,7 +448,7 @@ func (h *Handler) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	}
 	// As removing a member answers: a malformed id names no member.
 	if !validUUID(r.PathValue("memberId")) {
-		httputil.WriteErr(w, http.StatusNotFound, "member not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "member not found")
 		return
 	}
 	var body struct {
@@ -458,7 +458,7 @@ func (h *Handler) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validRoles[body.Role] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid role")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid role")
 		return
 	}
 	member, err := h.repo.UpdateMemberRole(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID, body.Role)
@@ -475,7 +475,7 @@ func (h *Handler) handleDeleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !validUUID(r.PathValue("memberId")) {
-		httputil.WriteErr(w, http.StatusNotFound, "member not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "member not found")
 		return
 	}
 	if err := h.repo.RemoveMember(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID); err != nil {

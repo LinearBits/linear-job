@@ -72,7 +72,8 @@ type kitStore interface {
 }
 
 func (h *Handler) kitStore(w http.ResponseWriter) (kitStore, bool) {
-	store, ok := h.repo.(kitStore)
+	store := h.storesView().kitStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "kits are not available")
 	}
@@ -215,7 +216,7 @@ func (h *Handler) noteFeatureUsage(ctx context.Context, profileID, feature strin
 		Status: status, LatencyMs: int(time.Since(start).Milliseconds()), ErrorMessage: msg,
 	})
 	if recordErr != nil {
-		slog.Warn("jobs: AI usage event was not recorded", "profile", profileID, "feature", feature, "error", recordErr)
+		slog.WarnContext(ctx, "jobs: AI usage event was not recorded", "profile", profileID, "feature", feature, "error", recordErr)
 	}
 }
 
@@ -260,7 +261,7 @@ func (h *Handler) draftFollowUp(ctx context.Context, p *profile.Profile, ai *res
 			return FollowUpDraft{Subject: clampLen(got.Subject, 200), Body: clampLen(got.Body, 4000), DraftedAt: time.Now().UTC(), UsedAI: true}
 		}
 		if err != nil {
-			slog.Warn("jobs: follow-up draft failed; using the template", "profile", p.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: follow-up draft failed; using the template", "profile", p.ID, "error", err)
 		}
 	}
 	return templateFollowUp(name, title, company, appliedAt)
@@ -292,43 +293,43 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 	}
 	description := strings.TrimSpace(body.JobDescription)
 	if msg := pastedJobProblem(description); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	instructions := strings.TrimSpace(body.Instructions)
 	if len([]rune(instructions)) > maxKitInstructions {
-		httputil.WriteErr(w, http.StatusBadRequest, kitInstructionsTooLong)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", kitInstructionsTooLong)
 		return
 	}
 	jobURL := strings.TrimSpace(body.JobURL)
 	if jobURL != "" {
 		if u, err := url.Parse(jobURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "Enter the job link as a web address starting with https://.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter the job link as a web address starting with https://.")
 			return
 		}
 		jobURL = clampLen(jobURL, 2000)
 	}
 	body.ResumeID = strings.TrimSpace(body.ResumeID)
 	if _, err := database.ParseUUID(body.ResumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick a résumé.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick a résumé.")
 		return
 	}
 	if h.resumes == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 		return
 	}
 	mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, body.ResumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "That résumé was not found. Pick another one.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "That résumé was not found. Pick another one.")
 		return
 	}
 	ai, err := h.resolveAllowedAI(ctx, p)
 	if err != nil {
-		slog.Warn("jobs: kit AI route unavailable", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: kit AI route unavailable", "profile", p.ID, "error", err)
 		ai = nil
 	}
 	// Without AI the header comes from the text alone, so a kit that will be
@@ -336,7 +337,7 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 	// extraction itself is the spend.
 	if ai == nil || !ai.Enabled() {
 		if header := h.pastedJobHeader(ctx, p, nil, description, body.JobTitle, body.Company); header.Title == "" || header.Company == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, kitHeaderMissing)
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", kitHeaderMissing)
 			return
 		}
 	}
@@ -363,14 +364,14 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 	}()
 	header := h.pastedJobHeader(ctx, p, ai, description, body.JobTitle, body.Company)
 	if header.Title == "" || header.Company == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, kitHeaderMissing)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", kitHeaderMissing)
 		return
 	}
 	header.Location = firstNonBlank(clampLen(strings.TrimSpace(body.Location), 120), header.Location)
 
 	appID, err := store.CreatePastedApplication(ctx, p.ID, body.ResumeID, header.Title, header.Company, header.Location, jobURL, description, instructions)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not create the application")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not create the application")
 		return
 	}
 	added = true
@@ -379,7 +380,7 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 
 	variantID, _, _, _, verr := h.createTailoredVariant(ctx, p.ID, body.ResumeID, mapping, job, "Kit")
 	if verr != nil {
-		slog.Warn("jobs: kit résumé variant failed", "profile", p.ID, "error", verr)
+		slog.WarnContext(r.Context(), "jobs: kit résumé variant failed", "profile", p.ID, "error", verr)
 		warnings = append(warnings, "The tailored résumé could not be made; the kit uses your résumé as it is.")
 	}
 
@@ -399,7 +400,7 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 		if lerr == nil && strings.TrimSpace(text) != "" && !hasUnresolvedTemplateFields(text) {
 			letterBody, letterSource, letterModel = strings.TrimSpace(text), "ai", ai.Provider()+"/"+ai.Model()
 		} else if lerr != nil {
-			slog.Warn("jobs: kit cover letter failed; using the template", "profile", p.ID, "error", lerr)
+			slog.WarnContext(r.Context(), "jobs: kit cover letter failed; using the template", "profile", p.ID, "error", lerr)
 		}
 	}, func() {
 		followUp = h.draftFollowUp(draftCtx, p, ai, header.Title, header.Company,
@@ -427,19 +428,19 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 	coverID := ""
 	if letter, cerr := h.repo.CreateCoverLetter(saveCtx, p.ID, nil, header.Company+" — "+header.Title, header.Title, header.Company,
 		letterBody, tone, letterSource, letterModel); cerr != nil {
-		slog.Warn("jobs: kit cover letter save failed", "profile", p.ID, "error", cerr)
+		slog.WarnContext(r.Context(), "jobs: kit cover letter save failed", "profile", p.ID, "error", cerr)
 		warnings = append(warnings, "The cover letter could not be saved.")
 	} else {
 		coverID = letter.ID
 	}
 
 	if err := store.SetKitParts(saveCtx, p.ID, appID, variantID, coverID, &followUp); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not finish the kit")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not finish the kit")
 		return
 	}
 	kit, err := store.GetKit(saveCtx, p.ID, appID)
 	if err != nil || kit == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	h.attachKitLetter(saveCtx, p.ID, kit)
@@ -467,7 +468,7 @@ func (h *Handler) handleListKits(w http.ResponseWriter, r *http.Request) {
 	}
 	kits, err := store.ListKits(r.Context(), p.ID, 100)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"kits": kits})
@@ -484,16 +485,16 @@ func (h *Handler) handleGetKit(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	kit, err := store.GetKit(r.Context(), p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if kit == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	h.attachKitLetter(r.Context(), p.ID, kit)
@@ -514,7 +515,7 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	var body struct {
@@ -524,16 +525,16 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len([]rune(body.Notes)) > maxFollowUpNotes {
-		httputil.WriteErr(w, http.StatusBadRequest, "notes are too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "notes are too long")
 		return
 	}
 	app, err := h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if _, ok := h.takeUsage(w, r, p.ID, usageFollowUps); !ok {
@@ -550,7 +551,7 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case merr != nil:
 		// Say nothing about mail: "no email yet" could contradict a reply.
-		slog.Warn("jobs: follow-up draft could not read the mail history", "profile", p.ID, "application", id, "error", merr)
+		slog.WarnContext(r.Context(), "jobs: follow-up draft could not read the mail history", "profile", p.ID, "application", id, "error", merr)
 	case found:
 		who := "The employer wrote"
 		if direction == "outbound" {
@@ -572,7 +573,7 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 	}
 	draft := h.draftFollowUp(ctx, p, ai, app.JobTitle, app.JobCompany, strings.Join(history, "\n"), body.Notes, resumeName, app.AppliedAt)
 	if _, err := store.SetFollowUpDraft(ctx, p.ID, id, draft); err != nil {
-		slog.Warn("jobs: follow-up draft not kept", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: follow-up draft not kept", "profile", p.ID, "error", err)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"followUp": draft})
 }

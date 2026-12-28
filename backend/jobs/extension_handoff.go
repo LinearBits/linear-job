@@ -43,24 +43,26 @@ func (h *Handler) extensionAttachTarget(ctx context.Context, profileID, rawID st
 }
 
 func (h *Handler) recordApplicationWriter(ctx context.Context, writer applicationWriter, applicationID string) {
-	store, ok := h.repo.(extensionAttributionStore)
+	store := h.storesView().extensionAttributionStore
+	ok := store != nil
 	if !ok || writer.TokenID == "" {
 		return
 	}
 	if err := store.RecordExtensionApplicationWrite(ctx, writer.ProfileID, applicationID, writer.TokenID); err != nil {
-		slog.Warn("jobs: record extension application writer failed", "application", applicationID, "error", err)
+		slog.WarnContext(ctx, "jobs: record extension application writer failed", "application", applicationID, "error", err)
 	}
 }
 
 // recordWriterStageEvent is recordApplicationStageEvent that also names the
 // extension connection behind the change.
 func (h *Handler) recordWriterStageEvent(ctx context.Context, writer applicationWriter, applicationID, fromStatus, toStatus, note string) {
-	store, ok := h.repo.(extensionAttributionStore)
+	store := h.storesView().extensionAttributionStore
+	ok := store != nil
 	if !ok || writer.TokenID == "" {
 		h.recordApplicationStageEvent(ctx, applicationID, writer.ProfileID, "stage_change", fromStatus, toStatus, note)
 		return
 	}
 	if err := store.InsertExtensionApplicationEvent(ctx, applicationID, writer.ProfileID, writer.TokenID, "stage_change", fromStatus, toStatus, note); err != nil {
-		slog.Debug("jobs: record extension timeline event failed", "application", applicationID, "error", err)
+		slog.DebugContext(ctx, "jobs: record extension timeline event failed", "application", applicationID, "error", err)
 	}
 }

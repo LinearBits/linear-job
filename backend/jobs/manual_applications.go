@@ -49,9 +49,10 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(manualApplicationStore)
+	store := h.storesView().manualApplicationStore
+	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	var body struct {
@@ -71,13 +72,13 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		return
 	}
 	if body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt) {
-		httputil.WriteErr(w, http.StatusBadRequest, "appliedAt must be a past date")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "appliedAt must be a past date")
 		return
 	}
 	title := clampLen(strings.TrimSpace(pgtext.Text(body.Title)), maxTitleLen)
 	company := clampLen(strings.TrimSpace(pgtext.Text(body.Company)), maxTitleLen)
 	if title == "" || company == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "title and company are required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "title and company are required")
 		return
 	}
 	status := strings.ToLower(strings.TrimSpace(body.Status))
@@ -85,19 +86,19 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		status = "saved"
 	}
 	if !applicationStatuses[status] || status == "tentative" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 	var lead ApplicationUpdate
 	if msg := applyLeadPatchPayload(&lead, body.applicationLeadPatchPayload); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	cleanURL := ""
 	if rawURL := strings.TrimSpace(body.URL); rawURL != "" {
 		norm, uerr := canonicalizeExtensionURL(rawURL)
 		if uerr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid url")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid url")
 			return
 		}
 		cleanURL = norm
@@ -140,15 +141,15 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		undoDailyJob()
 	}
 	if database.IsUniqueViolation(err) {
-		httputil.WriteErr(w, http.StatusConflict, "this posting is already on your tracker")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this posting is already on your tracker")
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	h.attachApplicationFits(ctx, p.ID, []*Application{app})

@@ -126,7 +126,7 @@ func (h *Handler) handleGetERPLink(w http.ResponseWriter, r *http.Request) {
 	}
 	link, err := h.repo.GetERPLink(r.Context(), access.OrganizationID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	available := h.erpSync.enabled(r.Context())
@@ -134,7 +134,7 @@ func (h *Handler) handleGetERPLink(w http.ResponseWriter, r *http.Request) {
 	if available && access.CanAdminister() {
 		companies, err = h.administeredCompanies(r.Context(), p)
 		if err != nil {
-			slog.Warn("jobs: erp companies lookup failed", "organization_id", access.OrganizationID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: erp companies lookup failed", "organization_id", access.OrganizationID, "error", err)
 			companies = []ERPCompanyChoice{}
 		}
 	}
@@ -166,7 +166,7 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 	}
 	body.TenantID, body.CompanyID = strings.TrimSpace(body.TenantID), strings.TrimSpace(body.CompanyID)
 	if !validUUID(body.TenantID) || body.CompanyID == "" || len(body.CompanyID) > 128 {
-		httputil.WriteErr(w, http.StatusBadRequest, "choose an ERP workspace and company")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "choose an ERP workspace and company")
 		return
 	}
 	if !h.erpSync.enabled(r.Context()) {
@@ -174,12 +174,12 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if verifiedEmail(p) == "" {
-		httputil.WriteErr(w, http.StatusForbidden, "verify your email address before linking an ERP workspace")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "verify your email address before linking an ERP workspace")
 		return
 	}
 	companies, err := h.administeredCompanies(r.Context(), p)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "could not read your ERP workspaces")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "could not read your ERP workspaces")
 		return
 	}
 	var chosen *ERPCompanyChoice
@@ -190,11 +190,11 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if chosen == nil {
-		httputil.WriteErr(w, http.StatusForbidden, ErrERPNotAdministrator.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", ErrERPNotAdministrator.Error())
 		return
 	}
 	if !chosen.RecruitmentEnabled {
-		httputil.WriteErr(w, http.StatusConflict, "turn on Applicant Tracking in that ERP workspace first")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "turn on Applicant Tracking in that ERP workspace first")
 		return
 	}
 	link, err := h.repo.PutERPLink(r.Context(), access.OrganizationID, chosen.TenantID, chosen.CompanyID, p.ID)
@@ -208,7 +208,7 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 	if sync.afterCommit != nil {
 		sync.afterCommit(func(ctx context.Context) {
 			if _, err := sync.SyncOrganization(ctx, saved, saved.LastSyncedAt == nil); err != nil {
-				slog.Warn("jobs: first erp sync of a new link failed; the reconcile will retry",
+				slog.WarnContext(ctx, "jobs: first erp sync of a new link failed; the reconcile will retry",
 					"organization_id", saved.OrganizationID, "error", err)
 			}
 		})
@@ -244,11 +244,11 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 	}
 	link, err := h.repo.GetERPLink(r.Context(), access.OrganizationID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if link == nil {
-		httputil.WriteErr(w, http.StatusConflict, "link an ERP workspace first")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "link an ERP workspace first")
 		return
 	}
 	releaseSync, guardStatus, guardMsg := h.beginManualERPSync(access.OrganizationID)
@@ -256,7 +256,7 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 		if guardStatus == http.StatusTooManyRequests {
 			w.Header().Set("Retry-After", "15")
 		}
-		httputil.WriteErr(w, guardStatus, guardMsg)
+		httputil.WriteErrForRequest(w, r, guardStatus, "", guardMsg)
 		return
 	}
 	completed := false
@@ -268,7 +268,7 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "sync failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "sync failed")
 		return
 	}
 	completed = true

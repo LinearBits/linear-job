@@ -206,8 +206,11 @@ export async function uploadResume(
       body: form,
       credentials: 'include',
     });
-    const body = (await res.json().catch(() => ({}))) as Resume & {
-      error?: string;
+    const parsed = await res.json().catch(() => null);
+    const body = (parsed && typeof parsed === 'object' ? parsed : {}) as Resume & {
+      detail?: unknown;
+      error?: unknown;
+      title?: unknown;
       code?: string;
     };
     if (!res.ok) {

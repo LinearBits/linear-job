@@ -34,25 +34,26 @@ func (h *Handler) handlePipelinePolicy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(pipelinePolicyStore)
+	store := h.storesView().pipelinePolicyStore
+	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, 503, "pipeline settings unavailable")
+		httputil.WriteErrForRequest(w, r, 503, "", "pipeline settings unavailable")
 		return
 	}
 	if r.Method == http.MethodPut {
 		var p PipelinePolicy
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&p); err != nil || p.NoResponseDays < 14 || p.NoResponseDays > 365 {
-			httputil.WriteErr(w, 400, "Choose 14–365 days")
+			httputil.WriteErrForRequest(w, r, 400, "", "Choose 14–365 days")
 			return
 		}
 		if err := store.SavePipelinePolicy(r.Context(), owner.ID, p); err != nil {
-			httputil.LogAndWriteErr(w, err, 500, "Could not save pipeline settings")
+			httputil.LogAndWriteErrForRequest(w, r, err, 500, "Could not save pipeline settings")
 			return
 		}
 	}
 	p, err := store.PipelinePolicy(r.Context(), owner.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, 500, "Could not load pipeline settings")
+		httputil.LogAndWriteErrForRequest(w, r, err, 500, "Could not load pipeline settings")
 		return
 	}
 	httputil.WriteJSON(w, 200, p)
@@ -62,9 +63,8 @@ func (h *Handler) RunPipelineLifecycleWorker(ctx context.Context, enabled access
 	if h == nil || h.repo == nil {
 		return
 	}
-	store, ok := h.repo.(interface {
-		CloseUnansweredApplications(context.Context, time.Time) (int64, error)
-	})
+	store := h.storesView().unansweredApplicationsCloser
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -74,9 +74,9 @@ func (h *Handler) RunPipelineLifecycleWorker(ctx context.Context, enabled access
 		}
 		pass, cancel := context.WithTimeout(ctx, 45*time.Second)
 		defer cancel()
-		if pruner, ok := h.repo.(interface{ PruneExpiredRecords(context.Context) error }); ok {
+		if pruner := h.storesView().expiredRecordsPruner; pruner != nil {
 			if err := pruner.PruneExpiredRecords(pass); err != nil {
-				slog.Warn("jobs: retention pass failed", "error", err)
+				slog.WarnContext(ctx, "jobs: retention pass failed", "error", err)
 			}
 		}
 		// Drain the backlog a batch at a time until a short batch says it is
@@ -84,7 +84,7 @@ func (h *Handler) RunPipelineLifecycleWorker(ctx context.Context, enabled access
 		for range maxCloseBatchesPerPass {
 			closed, err := store.CloseUnansweredApplications(pass, time.Now().UTC())
 			if err != nil {
-				slog.Warn("jobs: pipeline lifecycle pass failed", "error", err)
+				slog.WarnContext(ctx, "jobs: pipeline lifecycle pass failed", "error", err)
 				return
 			}
 			if closed < closeBatchSize {
@@ -115,13 +115,14 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(pipelinePolicyStore)
+	store := h.storesView().pipelinePolicyStore
+	ok = store != nil
 	if !ok {
-		httputil.WriteErr(w, 503, "Review unavailable")
+		httputil.WriteErrForRequest(w, r, 503, "", "Review unavailable")
 		return
 	}
 	if _, ok := database.ResourceUUID(r.PathValue("id")); !ok {
-		httputil.WriteErr(w, 404, "Application not found")
+		httputil.WriteErrForRequest(w, r, 404, "", "Application not found")
 		return
 	}
 	var input struct {
@@ -131,17 +132,17 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 		AppliedAt *time.Time `json:"appliedAt"`
 	}
 	if err := decodeStorableJSON(http.MaxBytesReader(w, r.Body, 8192), &input); err != nil {
-		httputil.WriteErr(w, 400, "Invalid review")
+		httputil.WriteErrForRequest(w, r, 400, "", "Invalid review")
 		return
 	}
 	input.Title = strings.TrimSpace(input.Title)
 	input.Company = strings.TrimSpace(input.Company)
 	if input.Title == "" || len(input.Title) > 300 || input.Company == "" || len(input.Company) > 300 || !applicationStatuses[input.Status] || input.Status == "tentative" {
-		httputil.WriteErr(w, 400, "Confirm a role, company and stage")
+		httputil.WriteErrForRequest(w, r, 400, "", "Confirm a role, company and stage")
 		return
 	}
 	if input.Status != "saved" && (input.AppliedAt == nil || input.AppliedAt.After(time.Now().Add(time.Minute))) {
-		httputil.WriteErr(w, 400, "Confirm the actual application date")
+		httputil.WriteErrForRequest(w, r, 400, "", "Confirm the actual application date")
 		return
 	}
 	if input.Status == "saved" {
@@ -156,11 +157,11 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 		undoDailyJob()
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, 500, "Could not confirm application")
+		httputil.LogAndWriteErrForRequest(w, r, err, 500, "Could not confirm application")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, 409, "Application is no longer tentative; refresh the pipeline")
+		httputil.WriteErrForRequest(w, r, 409, "", "Application is no longer tentative; refresh the pipeline")
 		return
 	}
 	h.attachApplicationFits(r.Context(), owner.ID, []*Application{app})

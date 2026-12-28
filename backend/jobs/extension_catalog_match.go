@@ -233,14 +233,14 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 	if err := dec.Decode(&body); err != nil {
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
-			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request body too large")
+			httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "request body too large")
 			return
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	for _, field := range []*string{&body.URL, &body.ApplyURL, &body.ATS, &body.ExternalJobID, &body.Title, &body.Company, &body.Location} {
@@ -252,7 +252,7 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 	company := clampLen(strings.TrimSpace(body.Company), maxTitleLen)
 	location := clampLen(strings.TrimSpace(body.Location), maxShortFieldLen)
 	if rawURL == "" && (title == "" || company == "") {
-		httputil.WriteErr(w, http.StatusBadRequest, "url, or both title and company, required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "url, or both title and company, required")
 		return
 	}
 
@@ -263,12 +263,12 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 	}
 	if rawURL != "" {
 		if len(rawURL) > maxExtensionURLLength {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid url")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid url")
 			return
 		}
 		normalized, err := canonicalizeExtensionURL(rawURL)
 		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid url")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid url")
 			return
 		}
 		query.URL = normalized
@@ -288,7 +288,8 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	matcher, ok := h.repo.(extensionCatalogMatcher)
+	matcher := h.storesView().extensionCatalogMatcher
+	ok = matcher != nil
 	if !ok {
 		httputil.WriteJSON(w, http.StatusOK, catalogMatchMiss(true))
 		return
@@ -298,7 +299,7 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 
 	resp, err := matcher.MatchCatalogPosting(ctx, profileID, query)
 	if err != nil {
-		slog.Warn("jobs: extension catalog match failed", "profile", profileID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: extension catalog match failed", "profile", profileID, "error", err)
 		httputil.WriteJSON(w, http.StatusOK, catalogMatchMiss(true))
 		return
 	}

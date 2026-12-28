@@ -111,7 +111,7 @@ type featureOffersPrepStore interface {
 }
 
 func (h *Handler) offersPrepStore() (featureOffersPrepStore, bool) {
-	if s, ok := h.repo.(featureOffersPrepStore); ok {
+	if s := h.storesView().featureOffersPrepStore; s != nil {
 		return s, true
 	}
 	return nil, false
@@ -148,12 +148,12 @@ func (h *Handler) handleListOffers(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	offers, err := store.ListJobOffers(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	for i := range offers {
@@ -214,7 +214,7 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	var body struct {
@@ -241,16 +241,16 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	company := strings.TrimSpace(body.CompanyName)
 	role := strings.TrimSpace(body.RoleTitle)
 	if msg := validateOfferText(&company, &role, &body.Location, &body.Notes); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	if body.BaseSalary < 0 || body.BaseSalary > 10_000_000 {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid baseSalary")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid baseSalary")
 		return
 	}
 	if msg := validateOfferNumbers(&body.AnnualBonusPct, &body.SignOnBonus, &body.EquityTotal,
 		body.EquityVestYears, &body.BenefitsAnnual, body.PTODays); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	vestYears := 4
@@ -266,7 +266,7 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 		cur = "USD"
 	}
 	if len(cur) > 6 {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid currency")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid currency")
 		return
 	}
 	status := strings.TrimSpace(strings.ToLower(body.Status))
@@ -274,14 +274,14 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 		status = "pending"
 	}
 	if !offerStatuses[status] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid offer status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid offer status")
 		return
 	}
 	var expPtr *time.Time
 	if strings.TrimSpace(body.ExpiresAt) != "" {
 		t, err := parseFlexibleTime(body.ExpiresAt)
 		if err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid expiresAt timestamp")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid expiresAt timestamp")
 			return
 		}
 		expPtr = &t
@@ -308,22 +308,22 @@ func (h *Handler) handleCreateOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.ApplicationID != "" {
 		if _, err := database.ParseUUID(in.ApplicationID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 		app, err := h.repo.GetApplication(r.Context(), in.ApplicationID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
 	offer, err := store.CreateJobOffer(r.Context(), p.ID, in)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"offer": computeTotalComp(offer)})
@@ -336,12 +336,12 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	var body struct {
@@ -368,35 +368,35 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 	if body.Status != nil {
 		s := strings.TrimSpace(strings.ToLower(*body.Status))
 		if !offerStatuses[s] {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid offer status")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid offer status")
 			return
 		}
 		body.Status = &s
 	}
 	if msg := validateOfferText(body.CompanyName, body.RoleTitle, body.Location, body.Notes); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	if body.Currency != nil {
 		cur := strings.ToUpper(strings.TrimSpace(*body.Currency))
 		if cur == "" || len(cur) > 6 {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid currency")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid currency")
 			return
 		}
 		body.Currency = &cur
 	}
 	if body.BaseSalary != nil && (*body.BaseSalary < 0 || *body.BaseSalary > 10_000_000) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid baseSalary")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid baseSalary")
 		return
 	}
 	if msg := validateOfferNumbers(body.AnnualBonusPct, body.SignOnBonus, body.EquityTotal,
 		body.EquityVestYears, body.BenefitsAnnual, body.PTODays); msg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
 	setExpires, expiresAt, err := parseClearableTime(body.ExpiresAt)
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid expiresAt timestamp")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid expiresAt timestamp")
 		return
 	}
 	updated, err := store.UpdateJobOffer(r.Context(), id, p.ID, JobOfferInput{
@@ -418,11 +418,11 @@ func (h *Handler) handleUpdateOffer(w http.ResponseWriter, r *http.Request) {
 		ExpiresAt:       expiresAt,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if updated == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "offer not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "offer not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"offer": computeTotalComp(*updated)})
@@ -435,21 +435,21 @@ func (h *Handler) handleDeleteOffer(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.offersPrepStore()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	deleted, err := store.DeleteJobOffer(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "offer not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "offer not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"deleted": true})

@@ -3,15 +3,9 @@ sql:
   - engine: "postgresql"
     queries: "db/sqlc/queries"
     schema:
-      - "../../linear-bits/backend/db/migrations/base/001_extensions_and_ledger.sql"
-      - "../../linear-bits/backend/db/migrations/identity/001_identity_schema.sql"
-      - "../../linear-bits/backend/db/migrations/platform/001_platform_schema.sql"
-      - "../../linear-bits/backend/db/migrations/billing/001_billing_schema.sql"
-      - "../../linear-bits/backend/db/migrations/learn/001_learn_schema.sql"
-      - "../../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql"
-      - "../../linear-bits/backend/db/migrations/jobs/002_jobs_defaults.sql"
-      - "../../linear-bits/backend/db/migrations/collab/001_collab_schema.sql"
-      - "../../linear-bits/backend/db/migrations/erp/001_erp_schema.sql"
+      - "../../linear-bits/backend/shared/migrate/basebootstrap/base/001_extensions_and_ledger.sql"
+      - "db/migrations/jobs/001_jobs_schema.sql"
+      - "db/migrations/jobs/002_jobs_defaults.sql"
     gen:
       go:
         package: "postgres"

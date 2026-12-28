@@ -34,7 +34,7 @@ func parseResumeUploadForm(
 ) (*resumeUploadForm, bool) {
 	tooLarge := "resume files must be " + formatFileSizeLimit(ceiling) + " or smaller"
 	r.Body = http.MaxBytesReader(w, r.Body, ceiling+(512<<10))
-	if err := r.ParseMultipartForm(256 << 10); err != nil {
+	if err := r.ParseMultipartForm(256 << 10); err != nil { //nolint:gosec // G120: r.Body is wrapped in http.MaxBytesReader above.
 		var maxErr *http.MaxBytesError
 		if errors.As(err, &maxErr) {
 			writeResumeExtractionErr(w, extractionOutcome{
@@ -42,7 +42,7 @@ func parseResumeUploadForm(
 			})
 			return nil, false
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid multipart form")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid multipart form")
 		return nil, false
 	}
 	if r.MultipartForm != nil {
@@ -50,14 +50,14 @@ func parseResumeUploadForm(
 	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "missing file field")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "missing file field")
 		return nil, false
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(io.LimitReader(file, ceiling+1))
 	if err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "read failed")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "read failed")
 		return nil, false
 	}
 	if int64(len(data)) > ceiling {
@@ -113,20 +113,20 @@ func (h *Handler) ExtensionUploadResume(w http.ResponseWriter, r *http.Request, 
 	ctx := r.Context()
 	loader, ok := h.profiles.(shareOwnerLoader)
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "profile lookup unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "profile lookup unavailable")
 		return
 	}
 	p, err := loader.ProfileByID(ctx, strings.TrimSpace(profileID))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "profile lookup failed")
 		return
 	}
 	if p == nil {
-		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "unauthorized")
 		return
 	}
 	if p.IsSuspended() {
-		httputil.WriteErr(w, http.StatusForbidden, "account suspended")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "account suspended")
 		return
 	}
 	h.readResumeUploadForProfile(w, r, p, false)
@@ -135,16 +135,17 @@ func (h *Handler) ExtensionUploadResume(w http.ResponseWriter, r *http.Request, 
 func (h *Handler) readResumeUpload(w http.ResponseWriter, r *http.Request, preview bool) {
 	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	h.readResumeUploadForProfile(w, r, p, preview)
 }
 
 func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile, preview bool) {
-	ctx := r.Context()
+	ctx := WithSourceLimit(r.Context(), sourceLimitForProfile(p))
+	r = r.WithContext(ctx)
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if !preview && !h.hasResumeSlot(w, r, p.ID) {
@@ -209,11 +210,12 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request) {
 	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
+	r = r.WithContext(WithSourceLimit(r.Context(), sourceLimitForProfile(p)))
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if !h.hasResumeSlot(w, r, p.ID) {
@@ -226,7 +228,7 @@ func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request
 	}](w, r, maxGoExtractorFileBytes)
 	mapping, ok := storableResumeMapping(body.Mapping)
 	if err != nil || !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid résumé draft")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid résumé draft")
 		return
 	}
 	title := sanitizeResumeTitle(body.Title)
@@ -237,12 +239,12 @@ func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request
 func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner string) bool {
 	existing, err := h.repo.ListResumes(r.Context(), owner)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return false
 	}
 	limit, err := h.sourceLimit(r.Context(), owner)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return false
 	}
 	if len(existing) >= limit {
@@ -274,21 +276,25 @@ func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner st
 		if errors.Is(err, ErrResumeLimitReached) {
 			limit, limitErr := h.sourceLimit(ctx, owner)
 			if limitErr != nil {
-				httputil.LogAndWriteErr(w, limitErr, http.StatusInternalServerError, "query failed")
+				httputil.LogAndWriteErrForRequest(w, r, limitErr, http.StatusInternalServerError, "query failed")
 				return
 			}
 			writeResumeQuotaError(w, limit, limit)
 			return
 		}
 		if errors.Is(err, ErrResumeRetainedLimitReached) {
-			httputil.WriteJSON(w, http.StatusConflict, map[string]any{"error": "You have reached the 64 retained-résumé limit. Files in trash count until their recovery period ends.", "code": "resume_retained_limit_reached", "limit": MaxRetainedResumes})
+			p := httputil.NewProblem(r, http.StatusConflict, "resume_retained_limit_reached", "You have reached the 64 retained-résumé limit. Files in trash count until their recovery period ends.")
+			p.Details = map[string]any{"limit": MaxRetainedResumes}
+			httputil.WriteProblem(w, r, p)
 			return
 		}
 		if errors.Is(err, ErrResumeStorageLimitReached) {
-			httputil.WriteJSON(w, http.StatusConflict, map[string]any{"error": "Your retained résumé files have reached the 512 MiB storage limit. Files in trash count until their recovery period ends.", "code": "resume_storage_limit_reached", "byteLimit": MaxRetainedResumeBytes})
+			p := httputil.NewProblem(r, http.StatusConflict, "resume_storage_limit_reached", "Your retained résumé files have reached the 512 MiB storage limit. Files in trash count until their recovery period ends.")
+			p.Details = map[string]any{"byteLimit": MaxRetainedResumeBytes}
+			httputil.WriteProblem(w, r, p)
 			return
 		}
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	if mode == "ai" {
@@ -315,25 +321,25 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	ingestion, ok := h.repo.(resumeIngestionStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "resume processing unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "resume processing unavailable")
 		return
 	}
 	resume, err := h.repo.GetResumeForOwner(ctx, r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	// Refused before the daily budget is reserved: a retry that cannot run
@@ -368,16 +374,16 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(rawText) == "" {
 		sources, supportsSources := h.repo.(resumeSourceStore)
 		if !supportsSources {
-			httputil.WriteErr(w, http.StatusUnprocessableEntity, "no readable resume text is available to process")
+			httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "", "no readable resume text is available to process")
 			return
 		}
 		filename, contentType, source, found, sourceErr := sources.ResumeFileForOwner(ctx, resume.ID, p.ID)
 		if sourceErr != nil {
-			httputil.LogAndWriteErr(w, sourceErr, http.StatusInternalServerError, "source query failed")
+			httputil.LogAndWriteErrForRequest(w, r, sourceErr, http.StatusInternalServerError, "source query failed")
 			return
 		}
 		if !found {
-			httputil.WriteErr(w, http.StatusUnprocessableEntity, "no readable resume text is available to process")
+			httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "", "no readable resume text is available to process")
 			return
 		}
 		extracted, outcome := h.extractResumeText(ctx, filename, contentType, source)
@@ -386,7 +392,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if strings.TrimSpace(extracted.Text) == "" {
-			httputil.WriteErr(w, http.StatusUnprocessableEntity, "no readable resume text is available to process")
+			httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "", "no readable resume text is available to process")
 			return
 		}
 		rawText = extracted.Text
@@ -398,11 +404,11 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 		ctx, resume.ID, p.ID, resume.MappingVersion,
 	)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "processing failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "processing failed")
 		return
 	}
 	if !current || processing == nil {
-		httputil.WriteErr(w, http.StatusConflict, "resume changed; reload and retry")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "resume changed; reload and retry")
 		return
 	}
 
@@ -421,7 +427,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 			ctx, ingestion, job, "needs_review",
 			"Processing is busy. Retry from the resume editor.", chunks,
 		)
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume processing is busy; retry shortly")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume processing is busy; retry shortly")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusAccepted, processing)
@@ -433,11 +439,11 @@ func (h *Handler) handleDownloadResumeSource(w http.ResponseWriter, r *http.Requ
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	// The original kept in media storage first; the database copy otherwise.
@@ -446,19 +452,19 @@ func (h *Handler) handleDownloadResumeSource(w http.ResponseWriter, r *http.Requ
 	}
 	store, ok := h.repo.(resumeSourceStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "source download unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "source download unavailable")
 		return
 	}
 	filename, contentType, data, found, err := store.ResumeFileForOwner(ctx, r.PathValue("id"), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	writeResumeSourceHeaders(w, filename, contentType)
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	_, _ = w.Write(data) //nolint:gosec // G705: binary attachment download with explicit Content-Type and nosniff.
 }

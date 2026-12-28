@@ -23,7 +23,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -44,28 +44,28 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	if body.Hosted && (body.Mode != "ai" || body.Save || body.Mapping != nil || body.Fresh) {
-		httputil.WriteErr(w, http.StatusBadRequest, "hosted tailoring previews a draft for review")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "hosted tailoring previews a draft for review")
 		return
 	}
 	if body.Mapping != nil {
 		if !body.Save {
-			httputil.WriteErr(w, http.StatusBadRequest, "mapping requires save=true")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "mapping requires save=true")
 			return
 		}
 		mapping, ok := storableResumeMapping(body.Mapping)
 		if !ok {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping")
 			return
 		}
 		body.Mapping = mapping
 	}
 	focus := strings.ToLower(strings.TrimSpace(body.Focus))
 	if focus == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "focus required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "focus required")
 		return
 	}
 	targetRole := strings.TrimSpace(body.TargetRole)
@@ -89,29 +89,29 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if body.Hosted && jobDescription == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "add the job description for a hosted draft")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "add the job description for a hosted draft")
 		return
 	}
 
 	if body.Mapping != nil {
 		if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-			httputil.WriteErr(w, code, msg)
+			httputil.WriteErrForRequest(w, r, code, "", msg)
 			return
 		}
 	} else if mode == "ai" && !body.Hosted {
 		if code, msg := h.requireAIResumeAccess(ctx, p); code != 0 {
-			httputil.WriteErr(w, code, msg)
+			httputil.WriteErrForRequest(w, r, code, "", msg)
 			return
 		}
 	} else if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var hostedClient *resumeopenai.Client
 	if body.Hosted {
 		hostedClient = h.hostedDraftClient(ctx, p)
 		if hostedClient == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "hosted résumé drafts unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "hosted résumé drafts unavailable")
 			return
 		}
 		focus = clampRunes(focus, maxBulletContextChars)
@@ -120,15 +120,15 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if resume.OwnerProfileID != p.ID && !resume.IsPublic {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	// A non-owner may preview a rule-based reorder of a public résumé, but must
@@ -137,11 +137,11 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	owns := resume.OwnerProfileID == p.ID
 	if !owns {
 		if mode == "ai" {
-			httputil.WriteErr(w, http.StatusForbidden, "ai customize requires resume ownership")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "ai customize requires resume ownership")
 			return
 		}
 		if body.Save {
-			httputil.WriteErr(w, http.StatusForbidden, "cannot save a variant on a resume you do not own")
+			httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "cannot save a variant on a resume you do not own")
 			return
 		}
 	}
@@ -151,7 +151,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	var variantMeta VariantMeta
 	if body.Mapping != nil {
 		if !json.Valid(body.Mapping) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping json")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping json")
 			return
 		}
 		customized = sanitizeMappingSourceStyle(body.Mapping)
@@ -177,7 +177,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		case "ai":
 			trimmedMapping := bytes.TrimSpace(resume.Mapping)
 			if len(trimmedMapping) == 0 || string(trimmedMapping) == "null" || string(trimmedMapping) == "{}" {
-				httputil.WriteErr(w, http.StatusBadRequest, "resume mapping is empty")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume mapping is empty")
 				return
 			}
 			aiClient := hostedClient
@@ -187,12 +187,12 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			} else {
 				aiClient, err = h.resolveAIClient(ctx, p.ID)
 				if err != nil {
-					httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+					httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 					return
 				}
 			}
 			if aiClient == nil || !aiClient.Enabled() {
-				httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+				httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 				return
 			}
 			tailored, savings, cached, err := h.tailorResumeWithRAG(ctx, p.ID, resume, aiClient, focus, targetRole, jobDescription, depth, targetLabel, body.Fresh, hosted)
@@ -202,7 +202,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				status, msg := resumeopenai.ErrorResponse(err, "ai rewrite failed")
-				httputil.LogAndWriteErr(w, err, status, msg)
+				httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 				return
 			}
 			customized = tailored
@@ -234,7 +234,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		default:
 			customized, err = resumefocus.ReorderMappingForFocus(resume.Mapping, focus)
 			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "customize failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "customize failed")
 				return
 			}
 			if body.Save {
@@ -297,11 +297,11 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save variant failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save variant failed")
 			return
 		}
 		if variant == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		resp["variant"] = variant
@@ -497,11 +497,11 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireAIResumeAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 
@@ -513,12 +513,12 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	text := strings.TrimSpace(body.Text)
 	if text == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "text required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "text required")
 		return
 	}
 	text = clampRunes(text, maxBulletChars)
@@ -530,23 +530,23 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	// Owner-only: a non-owner must not trigger a billable AI call against a
 	// résumé they don't own (a "not found" hides existence, mirroring GET).
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 
 	ai, err := h.resolveAIClient(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if ai == nil || !ai.Enabled() {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errAINotConfigured)
 		return
 	}
 	start := time.Now()
@@ -554,7 +554,7 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 	h.recordResumeAIUsage(ctx, p.ID, ai, start, err)
 	if err != nil {
 		status, msg := resumeopenai.ErrorResponse(err, "bullet rewrite failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"rewritten": strings.TrimSpace(rewritten)})

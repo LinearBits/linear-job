@@ -173,13 +173,13 @@ func (h *Handler) handleResendInvite(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.As(err, &limit):
 		w.Header().Set("Retry-After", strconv.Itoa(max(1, int(math.Ceil(limit.retryAfter.Seconds())))))
-		httputil.WriteErr(w, http.StatusTooManyRequests, limit.message)
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", limit.message)
 		return
 	case errors.Is(err, ErrNotPendingInvite):
-		httputil.WriteErr(w, http.StatusConflict, "They already joined your hiring team.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "They already joined your hiring team.")
 		return
 	case errors.Is(err, ErrNotFound):
-		httputil.WriteErr(w, http.StatusNotFound, "This invitation no longer exists.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "This invitation no longer exists.")
 		return
 	case err != nil:
 		writeRepositoryError(w, err)

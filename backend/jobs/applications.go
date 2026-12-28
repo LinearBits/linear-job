@@ -87,15 +87,15 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 	}
 	body.JobID = strings.TrimSpace(body.JobID)
 	if body.JobID == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "jobId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "jobId required")
 		return
 	}
 	if body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt) {
-		httputil.WriteErr(w, http.StatusBadRequest, "appliedAt must be a past date")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "appliedAt must be a past date")
 		return
 	}
 	if _, err := database.ParseUUID(body.JobID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid jobId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid jobId")
 		return
 	}
 	body.Status = strings.TrimSpace(body.Status)
@@ -104,39 +104,40 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 		status = "saved"
 	}
 	if !applicationStatuses[status] || status == "tentative" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 
 	jobs, err := h.listJobsForMatch(ctx, []string{body.JobID}, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if len(jobs) == 0 {
-		httputil.WriteErr(w, http.StatusNotFound, "job not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 		return
 	}
 	if visible, verr := h.jobVisibleTo(ctx, body.JobID, p.ID); verr != nil {
-		httputil.LogAndWriteErr(w, verr, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, verr, http.StatusInternalServerError, "query failed")
 		return
 	} else if !visible {
-		httputil.WriteErr(w, http.StatusNotFound, "job not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 		return
 	}
 
 	app, err := h.savedSameJob(ctx, p.ID, body.JobID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	var created bool
 	switch {
 	case app != nil:
 	case body.AppliedAt != nil && status == "applied":
-		creator, ok := h.repo.(applicationDatedCreator)
+		creator := h.storesView().applicationDatedCreator
+		ok := creator != nil
 		if !ok {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "dated application creation unavailable")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "dated application creation unavailable")
 			return
 		}
 		app, created, err = h.addCatalogJob(ctx, p, body.JobID, func() (*Application, bool, error) {
@@ -151,11 +152,11 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	code := http.StatusCreated
@@ -165,11 +166,10 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 	} else {
 		code = http.StatusOK
 		if body.Status != "" && stageAdvances(app.Status, status) {
-			advancer, ok := h.repo.(interface {
-				AdvanceTrackedApplication(context.Context, string, string, string) (*Application, string, error)
-			})
+			advancer := h.storesView().trackedApplicationAdvancer
+			ok := advancer != nil
 			if !ok {
-				httputil.WriteErr(w, http.StatusServiceUnavailable, "application tracking unavailable")
+				httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "application tracking unavailable")
 				return
 			}
 			if startsApplying(app.Status, status) && writeDailyJobLimit(w, h.takeDailyApply(ctx, p, app)) {
@@ -178,11 +178,11 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 			var prevStatus string
 			app, prevStatus, err = advancer.AdvanceTrackedApplication(ctx, app.ID, p.ID, status)
 			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 				return
 			}
 			if app == nil {
-				httputil.WriteErr(w, http.StatusNotFound, "application not found")
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 				return
 			}
 			if prevStatus != "" {
@@ -230,7 +230,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 
@@ -250,57 +250,57 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		// can't store an unbounded blob on the application row.
 		clamped := clampLen(*body.Notes, maxCoverLetterLen)
 		if body.ExpectedUpdatedAt.at != nil && clamped != *body.Notes {
-			httputil.WriteErr(w, http.StatusBadRequest, "combined application notes are too long")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "combined application notes are too long")
 			return
 		}
 		body.Notes = &clamped
 	}
 	upd := ApplicationUpdate{Status: body.Status, Notes: body.Notes, ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if errMsg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); errMsg != "" {
-		httputil.WriteErr(w, http.StatusBadRequest, errMsg)
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", errMsg)
 		return
 	}
 	if upd.Status != nil && !applicationStatuses[*upd.Status] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid status")
 		return
 	}
 	var err error
 	if upd.SetResume, upd.ResumeID, err = parseNullableUUID(body.ResumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeId")
 		return
 	}
 	if upd.SetResumeVariant, upd.ResumeVariantID, err = parseNullableUUID(body.ResumeVariantID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeVariantId")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid resumeVariantId")
 		return
 	}
 
 	if upd.SetResume && upd.ResumeID != nil {
 		if h.resumes == nil {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 			return
 		}
 		_, found, err := h.resumes.ResumeMappingForOwner(ctx, *upd.ResumeID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !found {
-			httputil.WriteErr(w, http.StatusBadRequest, "resume not found")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume not found")
 			return
 		}
 	}
 	if upd.SetResumeVariant && upd.ResumeVariantID != nil {
 		if h.resumes == nil {
-			httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume store not available")
 			return
 		}
 		owned, err := h.resumes.ResumeVariantOwnedBy(ctx, *upd.ResumeVariantID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !owned {
-			httputil.WriteErr(w, http.StatusBadRequest, "resume variant not found")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "resume variant not found")
 			return
 		}
 	}
@@ -314,7 +314,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if from := lockedPreviousStatus(app, prevStatus); upd.Status != nil && from != app.Status {
@@ -335,16 +335,16 @@ func (h *Handler) handleGetApplication(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	app, err := h.repo.GetApplication(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "load failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "load failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	h.attachApplicationFits(r.Context(), p.ID, []*Application{app})
@@ -360,20 +360,20 @@ func (h *Handler) handleDeleteApplication(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	deleted, err := h.deleteApplication(r.Context(), id, p.ID)
 	if errors.Is(err, errApplicationDeliveryActive) {
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -411,19 +411,19 @@ func (h *Handler) validateApplicationStageChange(w http.ResponseWriter, r *http.
 	}
 	prev, err := h.repo.GetApplication(r.Context(), id, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not read current application stage")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not read current application stage")
 		return "", false
 	}
 	if prev == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return "", false
 	}
 	if *next == "tentative" && prev.Status != "tentative" {
-		httputil.WriteErr(w, http.StatusBadRequest, "Tentative entries are created by forwarded email imports")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Tentative entries are created by forwarded email imports")
 		return "", false
 	}
 	if prev.Status == "tentative" && *next != "tentative" {
-		httputil.WriteErr(w, http.StatusBadRequest, "Review the forwarded application before changing its stage")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Review the forwarded application before changing its stage")
 		return "", false
 	}
 	if startsApplying(prev.Status, *next) && writeDailyJobLimit(w, h.takeDailyApplyFor(r.Context(), profileID, prev)) {

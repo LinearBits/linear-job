@@ -1,4 +1,5 @@
 import { escapeRegExp } from '@linearbits/shared/escapeRegExp';
+import { readProblemMessage } from '@linearbits/shared/api/request';
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { noteJobsAccessResponse } from '@jobs/platform/api/jobsAccessSignal';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
@@ -44,8 +45,13 @@ export async function fetchResumeSource(
       ...(signal ? { signal } : {}),
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      noteJobsAccessResponse(res.status, body.error);
+      const parsed = await res.json().catch(() => ({}));
+      const body = (parsed && typeof parsed === 'object' ? parsed : {}) as {
+        detail?: unknown;
+        error?: unknown;
+        title?: unknown;
+      };
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
       return {
         ok: false,
         error: responseError(res.status, body, `Download failed (${res.status})`),
@@ -345,8 +351,16 @@ async function downloadExport(
       credentials: 'include',
     });
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string };
-      return { ok: false, error: responseError(res.status, body, `Export failed (${res.status})`) };
+      const parsed = await res.json().catch(() => null);
+      const body = (parsed && typeof parsed === 'object' ? parsed : {}) as {
+        detail?: unknown;
+        error?: unknown;
+        title?: unknown;
+        code?: string;
+      };
+      noteJobsAccessResponse(res.status, readProblemMessage(body));
+      const error = responseError(res.status, body, `Export failed (${res.status})`);
+      return { ok: false, error };
     }
     triggerDownload(await res.blob(), `${exportFileStem(filename, format)}.${format}`);
     return { ok: true };

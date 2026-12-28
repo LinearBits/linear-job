@@ -10,12 +10,12 @@ import (
 func (r *Repository) JobVisibleTo(ctx context.Context, jobID, profileID string) (bool, error) {
 	jid, err := database.ParseUUID(jobID)
 	if err != nil {
-		return false, nil
+		return false, nil //nolint:nilerr // malformed UUID treated as not visible
 	}
 	var viewer pgtype.UUID
 	if profileID != "" {
 		if viewer, err = database.ParseUUID(profileID); err != nil {
-			return false, nil
+			return false, nil //nolint:nilerr // malformed UUID treated as not visible
 		}
 	}
 	return database.JobVisibleTo(ctx, r.db.Pool(), jid, viewer)

@@ -27,17 +27,17 @@ type pairingRedeemLimiter struct {
 	failures []time.Time
 }
 
-var defaultPairingRedeemLimiter = newPairingRedeemLimiter(pairingRedeemLimit, pairingLimitWindow, pairingRedeemKeyCap, pairingRedeemFailureBudget)
-
 func newPairingRedeemLimiter(limit int, window time.Duration, maxKeys, budget int) *pairingRedeemLimiter {
 	return &pairingRedeemLimiter{limit: limit, window: window, budget: budget, windowCounters: newWindowCounters(maxKeys)}
 }
 
 func (h *Handler) pairingRedeemLimiter() *pairingRedeemLimiter {
-	if h.ext.pairingLimiter != nil {
-		return h.ext.pairingLimiter
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
+	if h.ext.pairingLimiter == nil {
+		h.ext.pairingLimiter = newPairingRedeemLimiter(pairingRedeemLimit, pairingLimitWindow, pairingRedeemKeyCap, pairingRedeemFailureBudget)
 	}
-	return defaultPairingRedeemLimiter
+	return h.ext.pairingLimiter
 }
 
 // allow records an attempt from key and reports whether it may proceed.

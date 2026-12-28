@@ -11,7 +11,7 @@ import (
 func (h *Handler) requireSession(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, bool) {
 	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return nil, false
 	}
 	return p, true
@@ -24,7 +24,7 @@ func (h *Handler) requireSignedIn(w http.ResponseWriter, r *http.Request) (*jobc
 		return nil, false
 	}
 	if p == nil || p.IsAnonymous {
-		httputil.WriteErr(w, http.StatusUnauthorized, "sign in required")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "sign in required")
 		return nil, false
 	}
 	return p, true
@@ -36,7 +36,7 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (*jobcont
 		return nil, false
 	}
 	if !p.CanManageJobSources() {
-		httputil.WriteErr(w, http.StatusForbidden, "admin required")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "admin required")
 		return nil, false
 	}
 	return p, true

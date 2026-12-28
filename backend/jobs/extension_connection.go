@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -14,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 const (
@@ -75,7 +75,7 @@ func (h *Handler) RequireExtensionVersion(minVersion string) {
 // MinExtensionVersionFromEnv reads JOBS_MIN_EXTENSION_VERSION, falling back to
 // DefaultMinExtensionVersion.
 func MinExtensionVersionFromEnv() string {
-	if v := strings.TrimSpace(os.Getenv("JOBS_MIN_EXTENSION_VERSION")); validExtensionVersion(v) {
+	if v := config.MinExtensionVersion(); validExtensionVersion(v) {
 		return v
 	}
 	return DefaultMinExtensionVersion
@@ -201,7 +201,7 @@ func (h *Handler) authenticateExtensionConnection(w http.ResponseWriter, r *http
 		}
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "authentication failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "authentication failed")
 		return extensionConnection{}, false
 	}
 	switch state {

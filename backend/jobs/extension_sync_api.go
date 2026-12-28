@@ -76,9 +76,9 @@ func decodeExtensionUpsert(w http.ResponseWriter, r *http.Request, body *extensi
 	case errors.As(err, &tooLarge):
 		httputil.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload too large", "code": "payload_too_large"})
 	case err != nil:
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 	case body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt):
-		httputil.WriteErr(w, http.StatusBadRequest, "appliedAt must be a past date")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "appliedAt must be a past date")
 	default:
 		return true
 	}
@@ -153,7 +153,7 @@ func possibleDuplicate(ctx context.Context, store extensionDataStore, profileID 
 	}
 	possible, err := finder.FindPossibleDuplicate(ctx, profileID, lookup)
 	if err != nil {
-		slog.Warn("jobs: possible duplicate lookup failed", "error", err)
+		slog.WarnContext(ctx, "jobs: possible duplicate lookup failed", "error", err)
 		return nil
 	}
 	return possible
@@ -278,7 +278,7 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	}
 	result, err := guarded.ApplyExtensionCaptureEdits(ctx, profileID, existing.ApplicationID, edits.update, body.ClientEventID, body.ObservedUpdatedAt.at)
 	if err != nil {
-		slog.Warn("jobs: extension upsert lead fields failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension upsert lead fields failed", "error", err)
 	}
 	edits.pending = err == nil && result == extensionEditsMissing
 	edits.kept = err == nil && result == extensionEditsKept
@@ -331,10 +331,11 @@ func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID,
 	}
 	if edits.pending {
 		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, edits.update); err != nil {
-			slog.Warn("jobs: extension upsert lead fields failed", "error", err)
+			slog.WarnContext(ctx, "jobs: extension upsert lead fields failed", "error", err)
 		}
 	}
-	leadStore, ok := h.repo.(applicationLeadDefaultsStore)
+	leadStore := h.storesView().applicationLeadDefaultsStore
+	ok := leadStore != nil
 	if !ok {
 		return
 	}
@@ -347,7 +348,7 @@ func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID,
 		d.LeadSource = "hiring_post"
 	}
 	if err := leadStore.fillApplicationLeadDefaults(ctx, appID, profileID, d); err != nil {
-		slog.Warn("jobs: extension upsert lead defaults failed", "error", err)
+		slog.WarnContext(ctx, "jobs: extension upsert lead defaults failed", "error", err)
 	}
 }
 
@@ -378,12 +379,12 @@ func (h *Handler) executePutWeeklyGoal(w http.ResponseWriter, r *http.Request, p
 		return
 	}
 	if body.WeeklyGoal < 1 || body.WeeklyGoal > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "weeklyGoal must be between 1 and 200")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "weeklyGoal must be between 1 and 200")
 		return
 	}
 	saved, err := h.patchApplyPreferences(r.Context(), profileID, ApplyPreferences{WeeklyGoal: body.WeeklyGoal}, []string{"weeklyGoal"})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save weekly goal")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "failed to save weekly goal")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{

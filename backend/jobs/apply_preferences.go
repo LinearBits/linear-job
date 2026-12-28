@@ -16,11 +16,11 @@ func (h *Handler) handleGetApplyPreferences(w http.ResponseWriter, r *http.Reque
 	}
 	prefs, role, found, err := h.rolePreferences(r.Context(), p.ID, r.URL.Query().Get(searchRoleQueryName))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "role not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "role not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"preferences": prefs, "role": role})
@@ -39,16 +39,16 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 	var body ApplyPreferences
 	var sent map[string]json.RawMessage
 	if json.Unmarshal(raw, &body) != nil || json.Unmarshal(raw, &sent) != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	stored, role, found, err := h.rolePreferences(ctx, p.ID, r.URL.Query().Get(searchRoleQueryName))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "role not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "role not found")
 		return
 	}
 	if missingAny(sent, preferenceExtraKeys) {
@@ -70,7 +70,7 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 	body.Sources = clampSlice(body.Sources, maxPrefArrayItems, maxPrefItemLen)
 	body.ExcludedCompanies = clampSlice(body.ExcludedCompanies, maxPrefArrayItems, maxPrefItemLen)
 	if err := normalizePreferenceFields(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		return
 	}
 	fields := preferenceWriteFields(sent)
@@ -81,14 +81,14 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 	}
 	saved, err := h.patchApplyPreferences(ctx, p.ID, body, fields)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if role != nil && !role.IsDefault {
 		targeting := targetingOf(merged)
 		store, _ := h.roles()
 		if _, err := store.UpdateSearchRole(ctx, p.ID, role.ID, nil, nil, nil, &targeting); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 			return
 		}
 		saved = withTargeting(saved, targeting)

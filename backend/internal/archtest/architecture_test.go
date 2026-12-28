@@ -44,13 +44,17 @@ func backendRoot(t *testing.T) string {
 // only listed lower packages within modulePrefix.
 var allowedInternalDeps = map[string][]string{
 	".": {
-		"access", "eligibility", "employer", "internal/jobdb", "internal/privateworkspace",
+		"access", "db/migrations", "eligibility", "employer", "internal/config", "internal/jobdb", "internal/privateworkspace",
 		"jobs", "mailinbound", "notify", "privacy", "resume",
 	},
+	"db/migrations":             {},
+	"cmd/migrate":               {"internal/config", "internal/jobdb"},
+	"cmd/server":                {".", "internal/config"},
 	"access":                    {},
 	"access/accesstest":         {},
 	"eligibility":               {},
 	"internal/applymail":        {},
+	"internal/config":           {},
 	"internal/jobai":            {},
 	"internal/jobmail":          {},
 	"internal/careersite":       {"internal/jobparse", "internal/roles"},
@@ -63,12 +67,12 @@ var allowedInternalDeps = map[string][]string{
 	"internal/resumefocus":      {},
 	"internal/resumedates":      {},
 	"internal/jobdb/postgres":   {},
-	"internal/jobdb":            {"internal/jobdb/postgres"},
+	"internal/jobdb":            {"db/migrations", "internal/config", "internal/jobdb/postgres"},
 	"notify":                    {"access", "internal/jobdb", "internal/jobmail"},
 	"employer":                  {"access", "eligibility", "internal/applymail", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
-	"resume":                    {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
+	"resume":                    {"access", "internal/config", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":               {"access", "internal/applymail", "internal/jobai"},
-	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
+	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/config", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
 }
 
 func TestLayerBoundaries(t *testing.T) {
@@ -136,7 +140,7 @@ func TestLayerBoundaries(t *testing.T) {
 			if !isTest && target == "access/accesstest" {
 				violations = append(violations, rel+": production code must not import "+accessTestPkg)
 			}
-			if target == "." {
+			if target == "." && pkgDir != "cmd/server" {
 				violations = append(violations, rel+": subpackage must not import root composition package")
 				continue
 			}
@@ -238,6 +242,12 @@ func checkFileAST(fset *token.FileSet, rel string, file *ast.File) []string {
 			}
 		}
 	}
+	for _, imp := range file.Imports {
+		if p, err := strconv.Unquote(imp.Path.Value); err == nil && p == "golang.org/x/sync/errgroup" {
+			pos := fset.Position(imp.Pos())
+			violations = append(violations, rel+":"+strconv.Itoa(pos.Line)+": raw golang.org/x/sync/errgroup import; use shared/safe.NewErrGroup")
+		}
+	}
 
 	isHttputil := strings.HasPrefix(rel, "shared/httputil/")
 
@@ -312,6 +322,8 @@ func checkFileAST(fset *token.FileSet, rel string, file *ast.File) []string {
 				if sel, ok := node.Fun.(*ast.SelectorExpr); ok {
 					if pkg, ok := sel.X.(*ast.Ident); ok {
 						switch {
+						case pkg.Name == "http" && sel.Sel.Name == "Error":
+							violations = append(violations, rel+":"+strconv.Itoa(pos.Line)+": "+fnName+": raw http.Error call; use shared/httputil.WriteErrForRequest")
 						case pkg.Name == "time" && sel.Sel.Name == "Sleep":
 							violations = append(violations, rel+":"+strconv.Itoa(pos.Line)+": "+fnName+": blocking time.Sleep ignores context cancellation; use safe.SleepContext")
 						case pkg.Name == "io" && sel.Sel.Name == "Copy" && len(node.Args) == 2:
@@ -529,6 +541,8 @@ func TestQualityInvariantsGateRejectsEachViolation(t *testing.T) {
 		{"repository imports net/http", "jobs/sample_repository.go", "must not import net/http", `package p; import "net/http"; var _ = http.StatusOK`},
 		{"duplicate HTTP JSON helper", "", "duplicate HTTP JSON helper", `package p; import "net/http"; func writeJSON(http.ResponseWriter, int, any) {}`},
 		{"string concat in loop", "", "string concatenation (+=)", `package p; func f(xs []string) string { s := ""; for _, x := range xs { s += x + "," }; return s }`},
+		{"raw errgroup import", "", "raw golang.org/x/sync/errgroup import", `package p; import "golang.org/x/sync/errgroup"; func f() { var g errgroup.Group; _ = g.Wait() }`},
+		{"raw http.Error call", "", "raw http.Error call", `package p; import "net/http"; func f(w http.ResponseWriter) { http.Error(w, "bad", http.StatusBadRequest) }`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

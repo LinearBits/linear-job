@@ -31,19 +31,21 @@ func (h *Handler) admitUploadProcessing(w http.ResponseWriter, r *http.Request, 
 		return true
 	}
 	if owner == "" {
-		httputil.WriteErr(w, http.StatusUnauthorized, "Sign in to process a document.")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "Sign in to process a document.")
 		return false
 	}
 	accepted, err := store.ReserveUploadProcessing(r.Context(), owner, int64(size))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "Document processing is temporarily unavailable.")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "Document processing is temporarily unavailable.")
 		return false
 	}
 	if !accepted {
 		now := time.Now().UTC()
 		reset := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 		w.Header().Set("Retry-After", strconv.Itoa(int(reset.Sub(now).Seconds())+1))
-		httputil.WriteJSON(w, http.StatusTooManyRequests, map[string]any{"error": "Daily document processing limit reached. Try again tomorrow (UTC).", "code": "resume_upload_daily_limit", "resetAt": reset, "byteLimit": MaxResumeUploadDailyBytes, "attemptLimit": MaxResumeUploadDailyAttempts})
+		p := httputil.NewProblem(r, http.StatusTooManyRequests, "resume_upload_daily_limit", "Daily document processing limit reached. Try again tomorrow (UTC).")
+		p.Details = map[string]any{"resetAt": reset, "byteLimit": MaxResumeUploadDailyBytes, "attemptLimit": MaxResumeUploadDailyAttempts}
+		httputil.WriteProblem(w, r, p)
 		return false
 	}
 	return true

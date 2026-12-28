@@ -197,12 +197,12 @@ func (ws *Workspace) readIndex(ctx context.Context) ([]byte, map[string]File, bo
 func (ws *Workspace) content(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if ws.administrator(r) == "" || (id != "" && !workspaceID.MatchString(id)) {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	data, index, ok := ws.readIndex(r.Context())
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "private workspace unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "private workspace unavailable")
 		return
 	}
 	if id == "" {
@@ -212,13 +212,13 @@ func (ws *Workspace) content(w http.ResponseWriter, r *http.Request) {
 	}
 	file, found := index[id]
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	body, err := ws.decrypt(r.Context(), file.ID, file.Size)
 	sum := sha256.Sum256(body)
 	if err != nil || int64(len(body)) != file.Size || hex.EncodeToString(sum[:]) != file.SHA256 {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "private file unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "private file unavailable")
 		return
 	}
 

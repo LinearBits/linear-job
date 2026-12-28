@@ -326,7 +326,7 @@ func (r *docxReader) readStyles(data []byte) {
 	if len(data) == 0 {
 		return
 	}
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(data)) //nolint:gosec // G709: size-capped OOXML part from validated zip archive.
 	var cur *docxStyleDef
 	inDefaultsRun, inDefaultsPara := false, false
 	for {
@@ -394,7 +394,7 @@ func (r *docxReader) readTheme(data []byte) {
 	if len(data) == 0 {
 		return
 	}
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(data)) //nolint:gosec // G709: size-capped OOXML part from validated zip archive.
 	section := ""
 	for {
 		tok, err := dec.Token()
@@ -426,7 +426,7 @@ func (r *docxReader) readNumbering(data []byte) {
 	if len(data) == 0 {
 		return
 	}
-	dec := xml.NewDecoder(bytes.NewReader(data))
+	dec := xml.NewDecoder(bytes.NewReader(data)) //nolint:gosec // G709: size-capped OOXML part from validated zip archive.
 	abstractID, numID, lvl := "", "", ""
 	var current docxBullet
 	for {

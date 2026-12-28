@@ -54,7 +54,8 @@ var (
 )
 
 func (h *Handler) mockInterviewStore(w http.ResponseWriter) (mockInterviewStore, bool) {
-	store, ok := h.repo.(mockInterviewStore)
+	store := h.storesView().mockInterviewStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -108,7 +109,7 @@ func (h *Handler) handleListMockInterviews(w http.ResponseWriter, r *http.Reques
 	}
 	items, err := store.ListMockInterviews(r.Context(), p.ID, maxMockInterviewsListed)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interviews": items})
@@ -141,18 +142,18 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	// Both go into the question prompt, so only the picker's own values do.
 	focus := strings.ToLower(strings.TrimSpace(body.Focus))
 	if !mockInterviewFocuses[focus] {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick a focus: mixed, behavioral, technical, system design, or leadership.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick a focus: mixed, behavioral, technical, system design, or leadership.")
 		return
 	}
 	difficulty := strings.ToLower(strings.TrimSpace(body.Difficulty))
 	if !mockInterviewLevels[difficulty] {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick a level: junior, mid-level, senior, or staff.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick a level: junior, mid-level, senior, or staff.")
 		return
 	}
 	for _, id := range []string{body.ResumeID, body.ApplicationID, body.JobID} {
 		if id = strings.TrimSpace(id); id != "" {
 			if _, err := database.ParseUUID(id); err != nil {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid id")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid id")
 				return
 			}
 		}
@@ -162,11 +163,11 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	if in.ApplicationID != "" {
 		app, err := h.repo.GetApplication(ctx, in.ApplicationID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 		in.JobID = app.JobID
@@ -174,7 +175,7 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	} else if in.JobID != "" {
 		in.Title, in.Company, _, description = h.resolveJobDescriptor(ctx, in.JobID, "", p.ID)
 		if in.Title == "" && description == "" {
-			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 			return
 		}
 	}
@@ -191,7 +192,7 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	in.Company = clampLen(in.Company, 200)
 	description = clampLen(description, maxMockJobDescriptionLen)
 	if in.Title == "" && description == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "Add the role you are interviewing for or paste its job description.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Add the role you are interviewing for or paste its job description.")
 		return
 	}
 
@@ -200,7 +201,7 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 		resumeID := strings.TrimSpace(body.ResumeID)
 		if resumeID == "" {
 			if latest, found, err := h.resumes.LatestResumeIDForOwner(ctx, p.ID); err != nil {
-				slog.Warn("jobs: mock interview résumé lookup failed", "profile", p.ID, "error", err)
+				slog.WarnContext(r.Context(), "jobs: mock interview résumé lookup failed", "profile", p.ID, "error", err)
 			} else if found {
 				resumeID = latest
 			}
@@ -208,11 +209,11 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 		if resumeID != "" {
 			m, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, p.ID)
 			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 				return
 			}
 			if !found && strings.TrimSpace(body.ResumeID) != "" {
-				httputil.WriteErr(w, http.StatusNotFound, "résumé not found")
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "résumé not found")
 				return
 			}
 			if found {
@@ -224,14 +225,14 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	// The daily allowance is spent only once the request is known to be good:
 	// an unknown application or a missing role must not use up a start.
 	delivered := false
-	if _, ledger := h.repo.(usageStore); !ledger {
+	if h.storesView().usageStore == nil {
 		started, err := store.CountMockInterviewsSince(ctx, p.ID, time.Now().Add(-24*time.Hour))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if started >= maxMockInterviewsPerDay {
-			httputil.WriteErr(w, http.StatusTooManyRequests,
+			httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "",
 				"You have started "+strconv.Itoa(maxMockInterviewsPerDay)+" mock interviews today. Try again tomorrow.")
 			return
 		}
@@ -312,11 +313,11 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	questions, source, err := svc.GenerateQuestions(ctx, mockQuestionRequestForAI(req, hasAI))
 	if err != nil || len(questions) == 0 || (source != "ai" && len(mapping) == 0) {
 		if err != nil {
-			slog.Warn("jobs: mock interview AI questions failed, using templates", "profile", p.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: mock interview AI questions failed, using templates", "profile", p.ID, "error", err)
 		}
 		questions, source, err = learnresume.NewTemplateQuestionService().GenerateQuestions(ctx, req)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not write questions")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not write questions")
 			return
 		}
 	}
@@ -359,12 +360,12 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 		}
 	}
 	if len(turns) == 0 {
-		httputil.WriteErr(w, http.StatusBadGateway, "could not write questions for this role")
+		httputil.WriteErrForRequest(w, r, http.StatusBadGateway, "", "could not write questions for this role")
 		return
 	}
 	created, err := store.CreateMockInterview(ctx, p.ID, in, description, turns)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	delivered = true
@@ -382,16 +383,16 @@ func (h *Handler) mockInterviewFromPath(w http.ResponseWriter, r *http.Request) 
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid interview id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid interview id")
 		return nil, nil, nil, false
 	}
 	m, err := store.GetMockInterview(r.Context(), p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return nil, nil, nil, false
 	}
 	if m == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "mock interview not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "mock interview not found")
 		return nil, nil, nil, false
 	}
 	return p, store, m, true
@@ -416,7 +417,7 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 	}
 	position, err := strconv.Atoi(r.PathValue("position"))
 	if err != nil || position < 1 || position > len(m.Turns) {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid question")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid question")
 		return
 	}
 	var body struct {
@@ -427,11 +428,11 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 	}
 	answer := strings.TrimSpace(body.Answer)
 	if tooLong(answer, maxMockAnswerLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("Keep the answer to %d characters.", maxMockAnswerLen))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("Keep the answer to %d characters.", maxMockAnswerLen))
 		return
 	}
 	if answer == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "Write or say an answer first.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Write or say an answer first.")
 		return
 	}
 	answerSlot, ok := h.takeUsage(w, r, p.ID, usageMockAnswers)
@@ -456,41 +457,41 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 	feedback, err := svc.EvaluateAnswer(ctx, req)
 	if err != nil || feedback == nil {
 		if err != nil {
-			slog.Warn("jobs: mock interview AI feedback failed, using heuristics", "profile", p.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: mock interview AI feedback failed, using heuristics", "profile", p.ID, "error", err)
 		}
 		feedback, err = learnresume.NewTemplateQuestionService().EvaluateAnswer(ctx, req)
 		if err != nil || feedback == nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not score the answer")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not score the answer")
 			return
 		}
 	}
 	feedback.Score = max(0, min(100, feedback.Score))
 	raw, err := json.Marshal(feedback)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "encode failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "encode failed")
 		return
 	}
 	saved, err := store.SaveMockInterviewAnswer(ctx, p.ID, m.ID, position, answer, raw, feedback.Score)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !saved {
-		httputil.WriteErr(w, http.StatusNotFound, "mock interview not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "mock interview not found")
 		return
 	}
 	updated, err := store.GetMockInterview(ctx, p.ID, m.ID)
 	if err != nil || updated == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	score, summary := summarizeMockInterview(updated.Turns)
 	if err := store.SetMockInterviewResult(ctx, p.ID, m.ID, score, summary); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if updated, err = store.GetMockInterview(ctx, p.ID, m.ID); err != nil || updated == nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	scored = true
@@ -503,7 +504,7 @@ func (h *Handler) handleDeleteMockInterview(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if _, err := store.DeleteMockInterview(r.Context(), p.ID, m.ID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

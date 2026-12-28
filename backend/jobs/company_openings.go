@@ -108,7 +108,8 @@ func (h *Handler) registerCompanyOpeningRoutes(mux access.Router) {
 }
 
 func (h *Handler) companyOpeningsStore(w http.ResponseWriter) (companyOpeningsStore, bool) {
-	store, ok := h.repo.(companyOpeningsStore)
+	store := h.storesView().companyOpeningsStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -125,7 +126,7 @@ func (h *Handler) handleListCompanyOpeningStats(w http.ResponseWriter, r *http.R
 	}
 	stats, err := store.ListCompanyOpeningStats(r.Context(), nil)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"companies": stats})
@@ -150,7 +151,7 @@ func (h *Handler) handleListExcludedCompanies(w http.ResponseWriter, r *http.Req
 	}
 	slugs, err := h.excludedCompanySlugs(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"companies": slugs})
@@ -176,7 +177,7 @@ func (h *Handler) handleRefreshCompanyOpenings(w http.ResponseWriter, r *http.Re
 	}
 	slugs := directorySlugs(body.Companies)
 	if len(slugs) == 0 || len(slugs) > maxRefreshCompanies {
-		httputil.WriteErr(w, http.StatusBadRequest, "Pick 1 to 12 companies from the directory.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Pick 1 to 12 companies from the directory.")
 		return
 	}
 	maxAge := openingsMaxAge
@@ -190,7 +191,7 @@ func (h *Handler) handleRefreshCompanyOpenings(w http.ResponseWriter, r *http.Re
 
 	stats, err := store.ListCompanyOpeningStats(r.Context(), slugs)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"companies": stats})
@@ -243,7 +244,7 @@ func (h *Handler) handleListCompanyOpenings(w http.ResponseWriter, r *http.Reque
 	}
 	company, ok := careersite.Find(r.PathValue("slug"))
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotFound, "company not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "company not found")
 		return
 	}
 	store, ok := h.companyOpeningsStore(w)
@@ -252,12 +253,12 @@ func (h *Handler) handleListCompanyOpenings(w http.ResponseWriter, r *http.Reque
 	}
 	stats, err := store.ListCompanyOpeningStats(r.Context(), []string{company.Slug})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	openings, err := store.ListCompanyOpenings(r.Context(), company.Slug)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	var known *CompanyOpeningStats
@@ -293,7 +294,7 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 	if raw := params.Get("offset"); raw != "" {
 		offset, err := strconv.Atoi(raw)
 		if err != nil || offset < 0 || offset > openingsMaxOffset {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid offset")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid offset")
 			return
 		}
 		query.Offset = offset
@@ -301,7 +302,7 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 	if params.Has("companies") {
 		query.Companies = directorySlugs(strings.Split(params.Get("companies"), ","))
 		if len(query.Companies) > maxWatchedCompanies {
-			httputil.WriteErr(w, http.StatusBadRequest, "Search at most 30 companies at once.")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Search at most 30 companies at once.")
 			return
 		}
 	}
@@ -323,7 +324,7 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 			openings, err = store.SearchCompanyOpenings(r.Context(), query)
 		}
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 	}
@@ -462,7 +463,8 @@ func (g *openingShareGate) allow(profileID, slug string, openings []careersite.O
 // to date. Companion-only listings require quorum across distinct profiles and
 // per-profile hourly caps before publishing globally.
 func (h *Handler) shareListings(profileID string, listings []sharedListing) {
-	store, ok := h.repo.(companyOpeningsStore)
+	store := h.storesView().companyOpeningsStore
+	ok := store != nil
 	if !ok {
 		return
 	}

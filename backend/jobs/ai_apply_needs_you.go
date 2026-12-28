@@ -35,13 +35,14 @@ type telegramLinkReader interface {
 // last one, at most one per needsYouDigestInterval. The in-app notification
 // each run already sent stays the immediate signal.
 func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
-	store, ok := h.repo.(aiApplyNeedsYouStore)
+	store := h.storesView().aiApplyNeedsYouStore
+	ok := store != nil
 	if !ok {
 		return
 	}
 	runs, err := store.ClaimNeedsYouDigests(ctx, needsYouDigestAccounts)
 	if err != nil {
-		slog.Warn("jobs: AI Apply needs-you digest claim failed", "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply needs-you digest claim failed", "error", err)
 		return
 	}
 	// Claiming marks the runs announced, so the digests go out even when the
@@ -62,7 +63,7 @@ func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
 func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs []needsYouRun) {
 	profileID := runs[0].ProfileID
 	subject, body := needsYouDigestText(runs)
-	if enqueuer, ok := h.repo.(notificationEmailEnqueuer); ok {
+	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {
 		if _, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
 			ProfileID: profileID,
 			Workspace: notify.WorkspaceCandidate,
@@ -71,10 +72,11 @@ func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs
 			Subject:   subject,
 			Body:      body,
 		}); err != nil {
-			slog.Warn("jobs: AI Apply needs-you email failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply needs-you email failed", "profile", profileID, "error", err)
 		}
 	}
-	links, ok := h.repo.(telegramLinkReader)
+	links := h.storesView().telegramLinkReader
+	ok := links != nil
 	if bot == nil || !ok {
 		return
 	}
@@ -83,7 +85,7 @@ func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs
 		return
 	}
 	if err := bot.send(ctx, link.chatID, subject+"\n\n"+body, nil); err != nil {
-		slog.Warn("jobs: AI Apply needs-you Telegram message failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply needs-you Telegram message failed", "profile", profileID, "error", err)
 	}
 }
 

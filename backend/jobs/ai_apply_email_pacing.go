@@ -41,12 +41,13 @@ func emailSendMayHaveLeft(err error) bool {
 func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey string) (*AIApplyHold, func(), error) {
 	noop := func() {}
 	cfg, _, paced := h.aiApplyPacing(ctx)
-	store, ok := h.repo.(aiApplyEmailPacingStore)
+	store := h.storesView().aiApplyEmailPacingStore
+	ok := store != nil
 	if !paced || !ok {
 		return nil, noop, nil
 	}
 	personal := 0
-	if settingsStore, ok := h.repo.(aiApplyStore); ok {
+	if settingsStore := h.storesView().aiApplyStore; settingsStore != nil {
 		settings, err := settingsStore.GetAIApplySettings(ctx, profileID)
 		if err != nil {
 			return nil, noop, err
@@ -59,14 +60,14 @@ func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey 
 	}
 	return nil, func() {
 		if err := store.ReleaseAIApplyStart(context.WithoutCancel(ctx), profileID, siteKey); err != nil {
-			slog.Warn("jobs: AI Apply start release failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply start release failed", "profile", profileID, "error", err)
 		}
 	}, nil
 }
 
 // deferEmailRun queues an email application that pacing held back.
 func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profileID, appID, jobID, origin, employer, siteKey string, hold AIApplyHold, initialGrant, queueMax int, confirmNotSubmitted bool) (AIApplyRun, bool, *aiApplySkip, error) {
-	_, ok := h.repo.(aiApplyEmailPacingStore)
+	ok := h.storesView().aiApplyEmailPacingStore != nil
 	if !ok {
 		return AIApplyRun{}, false, nil, errors.New("email pacing unavailable")
 	}
@@ -94,24 +95,24 @@ func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profile
 
 // drainPacedEmailRuns sends deferred email applications whose hold passed.
 func (h *Handler) drainPacedEmailRuns(ctx context.Context) {
-	pacer, ok := h.repo.(aiApplyEmailPacingStore)
-	store, ok2 := h.repo.(aiApplyStore)
+	pacer := h.storesView().aiApplyEmailPacingStore
+	ok := pacer != nil
+	store := h.storesView().aiApplyStore
+	ok2 := store != nil
 	if !ok || !ok2 {
 		return
 	}
 	due, err := pacer.ClaimDueAIApplyEmailRuns(ctx, emailApplyBatchLimit)
 	if err != nil {
-		slog.Warn("jobs: AI Apply email pacing claim failed", "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply email pacing claim failed", "error", err)
 		return
 	}
 	for _, d := range due {
 		h.sendDeferredEmailRun(ctx, pacer, store, d)
 	}
-	if pruner, ok := h.repo.(interface {
-		PruneAIApplyStarts(ctx context.Context, limit int) (int64, error)
-	}); ok {
+	if pruner := h.storesView().aiApplyStartsPruner; pruner != nil {
 		if _, err := pruner.PruneAIApplyStarts(ctx, 5000); err != nil {
-			slog.Warn("jobs: AI Apply start prune failed", "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply start prune failed", "error", err)
 		}
 	}
 }
@@ -120,7 +121,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 	finish := func(status, reason, confirmation string, charged bool) *AIApplyRun {
 		run, err := store.FinishAIApplyRun(ctx, d.ProfileID, d.ID, status, reason, confirmation, charged, []string{aiRunRunning}, aiApplyEmailPacer)
 		if err != nil {
-			slog.Warn("jobs: AI Apply email run finish failed", "run", d.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply email run finish failed", "run", d.ID, "error", err)
 		}
 		if run != nil {
 			h.PublishApplicationChange(ctx, d.ProfileID, d.ApplicationID, ApplicationChangeSourceAIApply)
@@ -128,7 +129,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		return run
 	}
 	retryLater := func(check string, err error) {
-		slog.Warn("jobs: AI Apply email run held after a failed check", "run", d.ID, "check", check, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply email run held after a failed check", "run", d.ID, "check", check, "error", err)
 		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
 	}
 	settings, err := store.GetAIApplySettings(ctx, d.ProfileID)
@@ -230,7 +231,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		case sendErr.Error() == noApplicationCreditsMessage:
 			reason = noApplicationCreditsMessage
 		default:
-			slog.Warn("jobs: AI Apply email run failed", "run", d.ID, "error", sendErr)
+			slog.WarnContext(ctx, "jobs: AI Apply email run failed", "run", d.ID, "error", sendErr)
 			if detail := sendErr.Error(); strings.Contains(detail, "inbox") || strings.Contains(detail, "employer email") || strings.Contains(detail, "kit") {
 				reason = emailApplyBadRequestMessage(detail)
 			}
@@ -262,6 +263,6 @@ func (h *Handler) holdEmailRunForReview(ctx context.Context, store aiApplyStore,
 
 func (h *Handler) holdEmailRun(ctx context.Context, pacer aiApplyEmailPacingStore, d dueEmailRun, hold AIApplyHold) {
 	if err := pacer.SetAIApplyRunHold(ctx, d.ProfileID, d.ID, hold); err != nil {
-		slog.Warn("jobs: AI Apply email hold failed", "run", d.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply email hold failed", "run", d.ID, "error", err)
 	}
 }

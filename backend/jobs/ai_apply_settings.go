@@ -29,32 +29,32 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	vault, identity := h.buildPortalIdentity(ctx, p.ID, p.DisplayName, p.Email)
 	settings, err := store.GetAIApplySettings(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
 	if err := h.releaseExpiredAIApplyRuns(ctx, store, p.ID); err != nil {
-		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	runs, err := store.ListAIApplyRuns(ctx, p.ID, aiApplyListLimit)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "runs query failed")
 		return
 	}
 	counts, err := store.CountAIApplyRuns(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "runs query failed")
 		return
 	}
 	accounts, err := store.ListSiteAccounts(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "accounts query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "accounts query failed")
 		return
 	}
 	runner := h.extensionRunner(ctx, p.ID)
 	var availableBalance *int
 	var credits *creditSnapshot
 	if snapshot, err := h.profileCredits(ctx, p); err != nil {
-		slog.Warn("jobs: AI Apply credit balance failed", "profile", p.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply credit balance failed", "profile", p.ID, "error", err)
 	} else {
 		balance := snapshot.available()
 		availableBalance, credits = &balance, &snapshot
@@ -66,7 +66,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 			view := pacingView(cfg, settings, usage, time.Now())
 			pacing = &view
 		} else {
-			slog.Warn("jobs: AI Apply usage summary failed", "profile", p.ID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: AI Apply usage summary failed", "profile", p.ID, "error", err)
 		}
 	}
 	aiAvailable := h.aiApplyAIClient(ctx, p) != nil
@@ -113,7 +113,7 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -131,24 +131,24 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if body.AutoThreshold != nil && (*body.AutoThreshold < minAutoThreshold || *body.AutoThreshold > maxAutoThreshold) {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("autoThreshold must be between %d and %d", minAutoThreshold, maxAutoThreshold))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("autoThreshold must be between %d and %d", minAutoThreshold, maxAutoThreshold))
 		return
 	}
 	if body.ReviewQueueCap != nil && (*body.ReviewQueueCap < minReviewQueueCap || *body.ReviewQueueCap > maxReviewQueueCap) {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("reviewQueueCap must be between %d and %d", minReviewQueueCap, maxReviewQueueCap))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("reviewQueueCap must be between %d and %d", minReviewQueueCap, maxReviewQueueCap))
 		return
 	}
 	if body.DailyLimit != nil && (*body.DailyLimit < 0 || *body.DailyLimit > maxPersonalDailyLimit) {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("dailyLimit must be between 0 (platform limit) and %d", maxPersonalDailyLimit))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("dailyLimit must be between 0 (platform limit) and %d", maxPersonalDailyLimit))
 		return
 	}
 	if body.ReapplyCooldownDays != nil && (*body.ReapplyCooldownDays < 0 || *body.ReapplyCooldownDays > maxReapplyCooldownDays) {
-		httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("reapplyCooldownDays must be between 0 (off) and %d", maxReapplyCooldownDays))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("reapplyCooldownDays must be between 0 (off) and %d", maxReapplyCooldownDays))
 		return
 	}
 	current, err := store.GetAIApplySettings(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
 	wasEnabled := current.Enabled
@@ -161,7 +161,7 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	if body.Mode != nil {
 		mode := strings.TrimSpace(*body.Mode)
 		if mode != "manual" && mode != "auto" && mode != "hybrid" {
-			httputil.WriteErr(w, http.StatusBadRequest, "mode must be manual, auto, or hybrid")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "mode must be manual, auto, or hybrid")
 			return
 		}
 		current.Mode = mode
@@ -185,12 +185,12 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		current.ReapplyCooldownDays = *body.ReapplyCooldownDays
 	}
 	if err := recordAIApplyConsent(ctx, store, p.ID, wasEnabled, &current, aiApplyConsentActor(h.impersonating(ctx))); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "consent record failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "consent record failed")
 		return
 	}
 	saved, err := store.UpsertAIApplySettings(ctx, p.ID, current)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings save failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"settings": saved})
@@ -213,26 +213,26 @@ func (h *Handler) handleRevealSiteAccountPassword(w http.ResponseWriter, r *http
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid account id")
 		return
 	}
-	if !takePasswordReveal(w, r, p.ID) {
+	if !h.takePasswordReveal(w, r, p.ID) {
 		return
 	}
 	account, err := store.GetSiteAccount(ctx, p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "account query failed")
 		return
 	}
 	if account == nil {
 		auditPasswordReveal(ctx, p.ID, "", false, "not-found")
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	plain, err := h.siteAccountPassword(p.ID, account)
 	if err != nil {
 		auditPasswordReveal(ctx, p.ID, account.SiteKey, false, "unavailable")
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "password unavailable")
 		return
 	}
 	auditPasswordReveal(ctx, p.ID, account.SiteKey, true, "")
@@ -257,7 +257,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid account id")
 		return
 	}
 	var body struct {
@@ -270,29 +270,29 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if body.Password == nil && body.Username == nil && body.SiteLabel == nil && body.LoginURL == nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "provide password, username, siteLabel, or loginUrl")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "provide password, username, siteLabel, or loginUrl")
 		return
 	}
 	if body.Password != nil {
 		if utf8.RuneCountInString(*body.Password) < 6 || len(*body.Password) > 200 {
-			httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "password must be 6–200 characters")
 			return
 		}
 	}
 	account, err := store.GetSiteAccount(ctx, p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "account query failed")
 		return
 	}
 	if account == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	var enc []byte
 	if body.Password != nil {
 		enc, err = sharedcrypto.EncryptSecretScoped(*body.Password, AIApplySiteAccountScope(p.ID, account.SiteKey))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "secure storage unavailable")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "secure storage unavailable")
 			return
 		}
 	}
@@ -300,7 +300,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 	if body.Username != nil {
 		trimmed := clampLen(strings.TrimSpace(*body.Username), 160)
 		if trimmed == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "username cannot be empty")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "username cannot be empty")
 			return
 		}
 		username = trimmed
@@ -319,7 +319,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 		Status: account.Status, CreatedBy: account.CreatedBy,
 	})
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "account save failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -341,16 +341,16 @@ func (h *Handler) handleDeleteSiteAccount(w http.ResponseWriter, r *http.Request
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid account id")
 		return
 	}
 	deleted, err := store.DeleteSiteAccount(ctx, p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

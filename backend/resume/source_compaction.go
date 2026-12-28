@@ -3,10 +3,10 @@ package resume
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 type durableOriginalStore interface{ CanReleaseDatabaseCopy() bool }
@@ -18,7 +18,7 @@ type originalCompactionStore interface {
 
 func canCompactOriginals(store FileStore) bool {
 	durable, ok := store.(durableOriginalStore)
-	return os.Getenv("RESUME_OBJECT_STORAGE_PRIMARY") == "true" && ok && durable.CanReleaseDatabaseCopy()
+	return config.ResumeObjectStoragePrimary() && ok && durable.CanReleaseDatabaseCopy()
 }
 
 func (h *Handler) compactOriginal(ctx context.Context, resumeID, ownerID string) {
@@ -32,7 +32,7 @@ func (h *Handler) compactOriginal(ctx context.Context, resumeID, ownerID string)
 		return
 	}
 	if _, err := repo.ReleaseResumeDatabaseCopy(ctx, resumeID, ownerID); err != nil {
-		slog.Warn("resume: original verification failed; retained database bytes", "resume", resumeID, "error", err)
+		slog.WarnContext(ctx, "resume: original verification failed; retained database bytes", "resume", resumeID, "error", err)
 	}
 }
 
@@ -55,7 +55,7 @@ func (h *Handler) startOriginalCompaction(ctx context.Context) {
 		next, err := repo.compactOriginalBatch(pass, after)
 		after = next
 		if err != nil {
-			slog.Warn("resume: original compaction pass failed", "error", err)
+			slog.WarnContext(ctx, "resume: original compaction pass failed", "error", err)
 		}
 	}
 	safe.Go(ctx, "resume.source_compaction", func(ctx context.Context) {

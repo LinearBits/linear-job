@@ -38,7 +38,7 @@ select id::text, lead_status, next_follow_up_at, tags
   from jobs.jobtrace_contacts
  where id = any($1::uuid[])`, ids)
 	if err != nil {
-		slog.Warn("jobs: contact lead fields lookup", "err", err)
+		slog.WarnContext(ctx, "jobs: contact lead fields lookup", "err", err)
 		return
 	}
 	defer rows.Close()
@@ -49,7 +49,7 @@ select id::text, lead_status, next_follow_up_at, tags
 			tags       []string
 		)
 		if err := rows.Scan(&id, &status, &followAt, &tags); err != nil {
-			slog.Warn("jobs: contact lead fields scan", "err", err)
+			slog.WarnContext(ctx, "jobs: contact lead fields scan", "err", err)
 			return
 		}
 		c := byID[id]
@@ -63,7 +63,7 @@ select id::text, lead_status, next_follow_up_at, tags
 		}
 	}
 	if err := rows.Err(); err != nil {
-		slog.Warn("jobs: contact lead fields rows err", "err", err)
+		slog.WarnContext(ctx, "jobs: contact lead fields rows err", "err", err)
 	}
 }
 

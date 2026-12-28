@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/aispend"
@@ -16,6 +17,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/resumeread"
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
@@ -147,12 +149,15 @@ type Handler struct {
 	files            FileStore // media storage for original sources; nil keeps them in the DB only
 	skillPrep        SkillPrepProvider
 	vectorSync       vectorSyncLimiter
+	shareViewsMu     sync.Mutex
+	shareViews       *ttlcache.TTLCache[string, struct{}]
 }
 
 func NewHandler(repo Store, profiles ProfileStore, auth jobcontract.Authenticator, ai *resumeopenai.Client) *Handler {
 	return &Handler{
 		repo: repo, profiles: profiles, auth: auth, ai: ai,
-		processor: newResumeBackgroundProcessor(),
+		processor:  newResumeBackgroundProcessor(),
+		shareViews: ttlcache.New[string, struct{}](maxShareViewKeys),
 	}
 }
 
@@ -287,12 +292,12 @@ func (h *Handler) handleListResumes(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	list, err := h.repo.ListResumes(ctx, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, list)
@@ -302,12 +307,12 @@ func (h *Handler) handleResumeDirectory(w http.ResponseWriter, r *http.Request) 
 	ctx := r.Context()
 	viewer, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	list, err := h.repo.ListResumeDirectory(ctx)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	for i := range list {
@@ -370,20 +375,20 @@ func (h *Handler) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	resume, err := h.repo.GetResume(ctx, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if resume.OwnerProfileID != p.ID && !resume.IsPublic {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	// Browse is open to any session; for non-owners strip raw text and redact
@@ -403,11 +408,11 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -420,7 +425,7 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid json")
+		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
 	if body.Title != nil {
@@ -433,7 +438,7 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	if body.Mapping != nil {
 		mapping, ok := storableResumeMapping(body.Mapping)
 		if !ok {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping")
 			return
 		}
 		body.Mapping = sanitizeMappingSourceStyle(mapping)
@@ -447,11 +452,11 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	if body.Mapping != nil {
@@ -475,22 +480,22 @@ func (h *Handler) handleDeleteResume(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(r.Context(), p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	// The file, edits and history stay for the restore window; the purge
 	// removes them, and the stored original, once it closes.
 	ok, err := h.repo.DeleteResume(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -516,20 +521,20 @@ func (h *Handler) handleGetResumeVectorStatus(w http.ResponseWriter, r *http.Req
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	chunks := h.loadEmbeddedChunks(ctx, resume)
@@ -542,24 +547,24 @@ func (h *Handler) handleSyncResumeVectors(w http.ResponseWriter, r *http.Request
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if !h.allowVectorSync(p.ID, time.Now()) {
-		httputil.WriteErr(w, http.StatusTooManyRequests, "too many vector sync requests; try again later")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many vector sync requests; try again later")
 		return
 	}
 	resume, err := h.repo.GetResume(ctx, resumeID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if resume == nil || resume.OwnerProfileID != p.ID {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	chunks := h.embedResumeChunksAuthorized(ctx, p, resume.ID, BuildResumeChunks(resume.Mapping, resume.RawText))
@@ -567,16 +572,16 @@ func (h *Handler) handleSyncResumeVectors(w http.ResponseWriter, r *http.Request
 	if is, ok := h.repo.(resumeChunkIndexStore); ok {
 		current, err := is.IndexResumeChunks(ctx, resume.ID, p.ID, resume.MappingVersion, chunks)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "vector sync failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "vector sync failed")
 			return
 		}
 		if !current {
-			httputil.WriteErr(w, http.StatusConflict, "résumé changed while syncing; sync again")
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "résumé changed while syncing; sync again")
 			return
 		}
 	} else if cs, ok := h.repo.(resumeChunkStore); ok {
 		if err := cs.SyncResumeChunks(ctx, resume.ID, chunks); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "vector sync failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "vector sync failed")
 			return
 		}
 	}

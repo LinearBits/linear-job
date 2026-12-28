@@ -29,20 +29,20 @@ func (h *Handler) handleListMailThreads(w http.ResponseWriter, r *http.Request) 
 		folder = "inbox"
 	}
 	if !knownMailFolder(folder) {
-		httputil.WriteErr(w, http.StatusBadRequest, "unknown folder")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown folder")
 		return
 	}
 	applicationID := strings.TrimSpace(query.Get("application"))
 	if applicationID != "" {
 		if _, err := database.ParseUUID(applicationID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")
 			return
 		}
 	}
 	var threads []EmailThread
 	var total int
 	var err error
-	if store, ok := h.repo.(mailThreadStore); ok {
+	if store := h.storesView().mailThreadStore; store != nil {
 		filter := MailThreadFilter{
 			Q: q, Folder: folder, Label: strings.TrimSpace(query.Get("label")),
 			UnreadOnly:    query.Get("unread") == "1" || query.Get("unread") == "true",
@@ -54,12 +54,12 @@ func (h *Handler) handleListMailThreads(w http.ResponseWriter, r *http.Request) 
 		threads, total, err = h.repo.SearchEmailThreads(r.Context(), p.ID, q, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	unread, err := h.repo.CountEmailUnread(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -81,7 +81,7 @@ func (h *Handler) handleSearchMailMessages(w http.ResponseWriter, r *http.Reques
 	label := strings.TrimSpace(r.URL.Query().Get("label"))
 	var messages []EmailMessage
 	var err error
-	if store, ok := h.repo.(mailThreadStore); ok {
+	if store := h.storesView().mailThreadStore; store != nil {
 		folder := ""
 		switch r.URL.Query().Get("folder") {
 		case "archived":
@@ -94,7 +94,7 @@ func (h *Handler) handleSearchMailMessages(w http.ResponseWriter, r *http.Reques
 		messages, err = h.repo.SearchEmailMessages(r.Context(), p.ID, q, label, database.Int32Clamp(limit), database.Int32Clamp(offset))
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -111,12 +111,12 @@ func (h *Handler) handleMarkMailThreadRead(w http.ResponseWriter, r *http.Reques
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	updated, err := h.repo.MarkEmailThreadRead(r.Context(), id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "updated": updated})
@@ -129,7 +129,7 @@ func (h *Handler) handleMarkAllMailRead(w http.ResponseWriter, r *http.Request) 
 	}
 	updated, err := h.repo.MarkAllEmailMessagesRead(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "updated": updated})
@@ -145,7 +145,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid thread id")
 		return
 	}
 	var body struct {
@@ -156,11 +156,11 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "body required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "body required")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(text) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(text))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(text))
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
@@ -169,25 +169,25 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	thread, err := h.repo.GetEmailThread(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	// A thread in Trash is read-only until restored, as forward already is.
 	if thread == nil || thread.Deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	candidates := []string{}
-	if store, ok := h.repo.(mailReplyTargetStore); ok {
+	if store := h.storesView().mailReplyTargetStore; store != nil {
 		if found, terr := store.EmailThreadReplyTarget(ctx, p.ID, thread.ID); terr != nil {
-			slog.Warn("jobs: reply target lookup failed", "thread", thread.ID, "error", terr)
+			slog.WarnContext(r.Context(), "jobs: reply target lookup failed", "thread", thread.ID, "error", terr)
 		} else {
 			candidates = found
 		}
 	}
 	replyTo := h.replyRecipient(append(candidates, thread.Counterpart)...)
 	if replyTo == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "thread has no reply address")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "thread has no reply address")
 		return
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
@@ -196,11 +196,11 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "enable your apply inbox before replying")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "enable your apply inbox before replying")
 		return
 	}
 	if !h.currentApplyInboxHealth(ctx, vault, p.Email).Active {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
 	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, replyTo) {
@@ -220,9 +220,9 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		ReplyTo: vault.ApplyInboxAddress,
 	}
 	// Thread the reply under the employer's last message in their mail client.
-	if store, ok := h.repo.(mailReplyIDStore); ok {
+	if store := h.storesView().mailReplyIDStore; store != nil {
 		if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr != nil {
-			slog.Warn("jobs: reply message-ids lookup failed", "thread", thread.ID, "error", ierr)
+			slog.WarnContext(r.Context(), "jobs: reply message-ids lookup failed", "thread", thread.ID, "error", ierr)
 		} else if len(ids) > 0 {
 			params.InReplyTo, params.References = ids[len(ids)-1], ids
 		}
@@ -233,7 +233,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	result, err := h.mail.SendFrom(ctx, params)
 	if err != nil {
 		h.releaseOutboundMail(ctx, p.ID, mailSlot)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "send failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "send failed")
 		return
 	}
 	providerID := ""
@@ -246,7 +246,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	msg, err := h.repo.AppendEmailMessageToThread(context.WithoutCancel(ctx), thread.ID, p.ID, subject, "outbound", providerID, vault.ApplyInboxAddress, []string{replyTo}, text, "", raw)
 	if err != nil {
 		// The mail is already out; failing the request would invite a resend.
-		slog.Warn("jobs: store outbound reply failed", "thread", thread.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: store outbound reply failed", "thread", thread.ID, "error", err)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"message": msg})
 }
@@ -329,36 +329,36 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	body.ApplicationID, body.JobID = optionalID(body.ApplicationID), optionalID(body.JobID)
 	toAddr := strings.TrimSpace(body.To)
 	if toAddr == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "recipient email required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "recipient email required")
 		return
 	}
 	parsedTo, err := netmail.ParseAddress(toAddr)
 	if err != nil || parsedTo.Address == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid recipient email address")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid recipient email address")
 		return
 	}
 	toClean := strings.ToLower(strings.TrimSpace(parsedTo.Address))
 	if h.isApplyInboxAddress(toClean) {
-		httputil.WriteErr(w, http.StatusBadRequest, "cannot send to an apply inbox address")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "cannot send to an apply inbox address")
 		return
 	}
 
 	subject := applymail.OneLineHeader(body.Subject)
 	if subject == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "subject required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "subject required")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(subject) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(subject))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(subject))
 		return
 	}
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "body required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "body required")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(text) {
-		httputil.WriteErr(w, http.StatusBadRequest, applymail.UnfinishedTemplateMessage(text))
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(text))
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
@@ -371,7 +371,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	for _, ref := range []*string{body.ApplicationID, body.JobID} {
 		if ref != nil && strings.TrimSpace(*ref) != "" {
 			if _, err := database.ParseUUID(strings.TrimSpace(*ref)); err != nil {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId or jobId")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId or jobId")
 				return
 			}
 		}
@@ -379,22 +379,22 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	if body.ApplicationID != nil && strings.TrimSpace(*body.ApplicationID) != "" {
 		app, err := h.repo.GetApplication(ctx, strings.TrimSpace(*body.ApplicationID), p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
 	if body.JobID != nil {
 		visible, err := h.jobVisibleTo(ctx, *body.JobID, p.ID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !visible {
-			httputil.WriteErr(w, http.StatusNotFound, "job not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "job not found")
 			return
 		}
 	}
@@ -405,13 +405,13 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "enable your apply inbox before sending")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "enable your apply inbox before sending")
 		return
 	}
 	// As reply and forward do: a new mail asks for replies at the apply
 	// address, which would be lost while inbound delivery is down.
 	if !h.currentApplyInboxHealth(ctx, &vault, p.Email).Active {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
 	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, toClean) {
@@ -433,7 +433,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		h.releaseOutboundMail(ctx, p.ID, mailSlot)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "send failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "send failed")
 		return
 	}
 	providerID := ""
@@ -458,7 +458,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		raw,
 	)
 	if err != nil {
-		slog.Warn("jobs: store outbound composed mail failed", "error", err)
+		slog.WarnContext(r.Context(), "jobs: store outbound composed mail failed", "error", err)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"thread": thread, "message": msg})
 }
@@ -517,10 +517,11 @@ var usageOutboundMail = usageLimit{"outbound_mail", outboundMailDailyCap, "email
 // allowOutboundMail takes one send from today's cap, or writes 429. A request
 // that then fails to send gives it back with releaseOutboundMail.
 func (h *Handler) allowOutboundMail(w http.ResponseWriter, ctx context.Context, profileID string) (usageSlot, bool) {
-	if _, ok := h.repo.(usageStore); ok {
+	if h.storesView().usageStore != nil {
 		return h.takeUsageOr(w, ctx, profileID, usageOutboundMail, "daily email limit reached; try again tomorrow")
 	}
-	counter, ok := h.repo.(outboundMailCounter)
+	counter := h.storesView().outboundMailCounter
+	ok := counter != nil
 	if !ok {
 		return usageSlot{}, true
 	}
@@ -541,13 +542,14 @@ type bounceSuppressionStore interface {
 }
 
 func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, ctx context.Context, profileID, addr string) bool {
-	store, ok := h.repo.(bounceSuppressionStore)
+	store := h.storesView().bounceSuppressionStore
+	ok := store != nil
 	if !ok {
 		return false
 	}
 	suppressed, err := store.IsSuppressedBounceRecipient(ctx, profileID, addr)
 	if err != nil {
-		slog.Warn("jobs: bounce suppression lookup failed", "error", err)
+		slog.WarnContext(ctx, "jobs: bounce suppression lookup failed", "error", err)
 		return false
 	}
 	if suppressed {

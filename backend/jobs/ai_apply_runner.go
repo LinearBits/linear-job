@@ -69,11 +69,11 @@ func (h *Handler) runnerProfileContext(w http.ResponseWriter, r *http.Request) (
 	}
 	p, err := h.profileByID(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "profile lookup failed")
 		return nil, nil, false
 	}
 	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return nil, nil, false
 	}
 	return p, store, true
@@ -84,20 +84,20 @@ func (h *Handler) runnerProfileContext(w http.ResponseWriter, r *http.Request) (
 func (h *Handler) runnerRun(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string) (*AIApplyRun, bool) {
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid run id")
 		return nil, false
 	}
 	run, err := store.GetAIApplyRun(r.Context(), profileID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "run query failed")
 		return nil, false
 	}
 	if run == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return nil, false
 	}
 	if run.Status != aiRunRunning && run.Status != aiRunNeedsUser {
-		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is "+run.Status)
 		return nil, false
 	}
 	return run, true
@@ -135,29 +135,29 @@ func (h *Handler) handleRunnerStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	p, err := h.profileByID(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "could not check your plan; try again shortly")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "could not check your plan; try again shortly")
 		return
 	}
 	// entitled:false turns the runner off, so a failed plan lookup is not one.
 	code, _ := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply)
 	if code != 0 && !planRefusal(code) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "could not check your plan; try again shortly")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "could not check your plan; try again shortly")
 		return
 	}
 	entitled := code == 0
 	// A runner that died mid-run would otherwise hold its run forever: the
 	// extension only claims when this reports queued work.
 	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, profileID); err != nil {
-		slog.Warn("jobs: AI Apply lease release failed", "profile", profileID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: AI Apply lease release failed", "profile", profileID, "error", err)
 	}
 	settings, err := store.GetAIApplySettings(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
 	counts, err := store.CountAIApplyRuns(r.Context(), profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "runs query failed")
 		return
 	}
 	out := map[string]any{
@@ -249,12 +249,12 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.TrimSpace(body.RunnerID) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "runnerId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "runnerId required")
 		return
 	}
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
 	if !settings.Enabled {
@@ -265,28 +265,28 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 	// leasing so a misconfigured server does not fail the candidate's queue.
 	if !sharedcrypto.SecretsEncryptionConfigured() {
 		h.notifyQueueHold(ctx, profileID, "Secure site accounts are unavailable. Your applications will wait until they are available.")
-		httputil.WriteErr(w, http.StatusServiceUnavailable, errSecretsUnavailable.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errSecretsUnavailable.Error())
 		return
 	}
 	vault, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
 		h.notifyQueueHold(ctx, profileID, "Your apply inbox is unavailable. Check inbox setup before retrying.")
-		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "apply inbox is not ready")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "apply inbox is not ready")
 		return
 	}
 	if !h.currentApplyInboxHealth(ctx, &vault, p.Email).Active {
 		h.notifyQueueHold(ctx, profileID, "Apply inbox delivery is unavailable. Your applications will wait until delivery is restored.")
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "Apply inbox delivery is not ready. Your queued applications will wait until it is restored.")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Apply inbox delivery is not ready. Your queued applications will wait until it is restored.")
 		return
 	}
 	balance, err := h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credit check failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit check failed")
 		return
 	}
 	if balance <= 0 {
 		h.notifyQueueHold(ctx, profileID, noApplicationCreditsMessage)
-		httputil.WriteErr(w, http.StatusPaymentRequired, noApplicationCreditsMessage)
+		httputil.WriteErrForRequest(w, r, http.StatusPaymentRequired, "", noApplicationCreditsMessage)
 		return
 	}
 	cfg, pacedStore, paced := h.aiApplyPacing(ctx)
@@ -310,7 +310,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "claim failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "claim failed")
 			return
 		}
 		if run == nil {
@@ -319,7 +319,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 			return
 		}
 		if app == nil {
@@ -328,7 +328,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		if app.Status != "saved" {
 			if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "already applied", "", false, []string{aiRunRunning}, body.RunnerID); err != nil {
-				slog.Warn("jobs: AI Apply stale run close failed", "run", run.ID, "error", err)
+				slog.WarnContext(r.Context(), "jobs: AI Apply stale run close failed", "run", run.ID, "error", err)
 			}
 			h.releaseRunStart(ctx, profileID, run)
 			continue
@@ -358,7 +358,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			// The run's reason is shown to the candidate; err is logged below.
 			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunFailed, "could not prepare the application")
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not prepare the application")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not prepare the application")
 			return
 		}
 		h.PublishApplicationChange(ctx, profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
@@ -373,7 +373,7 @@ func (h *Handler) closeUnavailableRun(ctx context.Context, store aiApplyStore, p
 	closed, err := store.FinishAIApplyRun(ctx, profileID, run.ID, status, reason, "", false, []string{aiRunRunning}, runnerID)
 	h.releaseRunStart(ctx, profileID, run)
 	if err != nil {
-		slog.Warn("jobs: AI Apply could not close unavailable run", "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply could not close unavailable run", "run", run.ID, "error", err)
 		return
 	}
 	if closed == nil || closed.Status != status {
@@ -388,12 +388,13 @@ type aiApplyQueueHoldStore interface {
 }
 
 func (h *Handler) notifyQueueHold(ctx context.Context, profileID, body string) {
-	store, ok := h.repo.(aiApplyQueueHoldStore)
+	store := h.storesView().aiApplyQueueHoldStore
+	ok := store != nil
 	if !ok {
 		return
 	}
 	if err := store.NotifyAIApplyQueueHold(ctx, profileID, body); err != nil {
-		slog.Warn("jobs: AI Apply queue alert failed", "profile", profileID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply queue alert failed", "profile", profileID, "error", err)
 	}
 }
 
@@ -449,7 +450,7 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 	if siteUsername == "" {
 		generated, gerr := h.aiApplySiteUsername(ctx, store, p.ID, firstNonBlank(vault.FullName, p.DisplayName))
 		if gerr != nil {
-			slog.Warn("jobs: AI Apply site username unavailable", "profile", p.ID, "error", gerr)
+			slog.WarnContext(ctx, "jobs: AI Apply site username unavailable", "profile", p.ID, "error", gerr)
 		} else {
 			siteUsername = generated
 		}
@@ -497,7 +498,7 @@ func (h *Handler) runnerAccount(ctx context.Context, store aiApplyStore, profile
 				out.SiteLabel = firstNonBlank(existing.SiteLabel, out.SiteLabel)
 				return out, nil
 			}
-			slog.Warn("jobs: AI Apply stored site password unreadable; signing up afresh", "profile", profileID, "site", run.SiteKey)
+			slog.WarnContext(ctx, "jobs: AI Apply stored site password unreadable; signing up afresh", "profile", profileID, "site", run.SiteKey)
 		}
 	}
 	plain, refB64, fbPlain, fbRefB64, err := h.signupPasswordForRun(ctx, profileID, run.ID)
@@ -525,12 +526,12 @@ func (h *Handler) handleRunnerResume(w http.ResponseWriter, r *http.Request) {
 	}
 	app, err := h.repo.GetApplication(r.Context(), run.ApplicationID, profileID)
 	if err != nil || app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	attachment := h.resolveResumeAttachment(r.Context(), profileID, app)
 	if attachment == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "no résumé file on record")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no résumé file on record")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

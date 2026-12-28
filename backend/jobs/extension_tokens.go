@@ -53,19 +53,19 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 		AIApply bool   `json:"aiApply"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 		return
 	}
 	body.Name = extensionDeviceName(body.Name)
 	token, prefix, err := newExtensionToken()
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token creation failed")
 		return
 	}
 	scopes := h.extensionTokenScopes(r.Context(), p, body.AIApply)
 	device, err := store.CreateExtensionDevice(r.Context(), p.ID, body.Name, extensionTokenHash(token), prefix, scopes, time.Now().UTC().Add(extensionTokenLifetime))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "token creation failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -85,7 +85,7 @@ func (h *Handler) handleListExtensionTokens(w http.ResponseWriter, r *http.Reque
 	}
 	devices, err := store.ListExtensionDevices(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -107,16 +107,16 @@ func (h *Handler) handleRevokeExtensionToken(w http.ResponseWriter, r *http.Requ
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid connection id")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid connection id")
 		return
 	}
 	revoked, err := store.RevokeExtensionDevice(r.Context(), p.ID, id)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "revoke failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "revoke failed")
 		return
 	}
 	if !revoked {
-		httputil.WriteErr(w, http.StatusNotFound, "connection not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "connection not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -139,7 +139,8 @@ func (h *Handler) ExtensionTokenProfile(ctx context.Context, r *http.Request) (p
 	if !present {
 		return "", false, false, nil
 	}
-	store, supported := h.repo.(extensionDataStore)
+	store := h.storesView().extensionDataStore
+	supported := store != nil
 	if !supported {
 		return "", true, false, nil
 	}

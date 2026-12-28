@@ -12,6 +12,45 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
+// enqueueEmailForward queues a personal copy of an inbound message to the
+// member's pre-resolved verified account email (replacing the cross-schema DB
+// trigger that queried identity.users). Callers resolve verifiedEmail via
+// verifiedForwardEmail before opening any transaction so no sync HTTP runs in tx.
+func (r *Repository) enqueueEmailForward(ctx context.Context, q postgres.DBTX, messageID int64, profileID, fromAddress, direction, verifiedEmail string) error {
+	if direction != "inbound" {
+		return nil
+	}
+	toAddr := strings.ToLower(strings.TrimSpace(verifiedEmail))
+	if toAddr == "" || toAddr == strings.ToLower(strings.TrimSpace(fromAddress)) {
+		return nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	_, err = q.Exec(ctx, `
+insert into jobs.jobtrace_email_forward_outbox (message_id, profile_id, to_address, next_attempt_at)
+select $1, $2, $3, now() + interval '2 minutes'
+where not exists (
+  select 1
+  from jobs.jobtrace_applicant_profile a
+  where lower(trim(a.apply_inbox_address)) = $3
+)
+on conflict (message_id) do nothing`, messageID, pid, toAddr)
+	return err
+}
+
+func (r *Repository) verifiedForwardEmail(ctx context.Context, profileID string) (string, error) {
+	if r.profileLookup == nil {
+		return "", nil
+	}
+	prof, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil || prof == nil || prof.IsAnonymous || prof.EmailVerifiedAt == nil {
+		return "", err
+	}
+	return strings.ToLower(strings.TrimSpace(prof.Email)), nil
+}
+
 const emailForwardLease = 2 * time.Minute
 
 // EmailForward is one leased personal-email delivery. The message body is read

@@ -32,7 +32,7 @@ func (r *Repository) attachPostedPay(ctx context.Context, jobs []*JobSummary) {
 		    or coalesce(contract_type, '') <> ''
 		  )`, ids)
 	if err != nil {
-		slog.Warn("jobs: posted pay lookup", "err", err)
+		slog.WarnContext(ctx, "jobs: posted pay lookup", "err", err)
 		return
 	}
 	defer rows.Close()
@@ -44,7 +44,7 @@ func (r *Repository) attachPostedPay(ctx context.Context, jobs []*JobSummary) {
 			contractType string
 		)
 		if err := rows.Scan(&id, &min, &max, &unit, &contractType); err != nil {
-			slog.Warn("jobs: posted pay scan", "err", err)
+			slog.WarnContext(ctx, "jobs: posted pay scan", "err", err)
 			return
 		}
 		job := byID[id]
@@ -67,6 +67,6 @@ func (r *Repository) attachPostedPay(ctx context.Context, jobs []*JobSummary) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		slog.Warn("jobs: posted pay rows", "err", err)
+		slog.WarnContext(ctx, "jobs: posted pay rows", "err", err)
 	}
 }

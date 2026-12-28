@@ -147,7 +147,7 @@ func (file File) trackerAAD(profile string, revision int64) []byte {
 func readTrackerUpdate(w http.ResponseWriter, r *http.Request) (*trackerUpdate, bool) {
 	contentType, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if contentType != "application/json" {
-		httputil.WriteErr(w, http.StatusUnsupportedMediaType, "expected JSON")
+		httputil.WriteErrForRequest(w, r, http.StatusUnsupportedMediaType, "", "expected JSON")
 		return nil, false
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxTrackerLimit))
@@ -157,7 +157,7 @@ func readTrackerUpdate(w http.ResponseWriter, r *http.Request) (*trackerUpdate, 
 	if err != nil || !utf8.Valid(body) || decoder.Decode(&update) != nil || decoder.Decode(new(any)) != io.EOF ||
 		!workspaceID.MatchString(update.FileID) || !workspaceDigest.MatchString(update.SHA256) ||
 		update.Revision == nil || *update.Revision < 0 || *update.Revision >= maxTrackerRevision || !update.State.valid() {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid private tracker")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid private tracker")
 		return nil, false
 	}
 	return &update, true
@@ -187,12 +187,12 @@ func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 		admin := ws.administrator(r)
 		profiles := r.Header.Values("X-Jobs-Profile")
 		if admin == "" || len(profiles) != 1 || profiles[0] != admin {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		today := r.URL.Query().Get("today")
 		if reminders && !trackerDate(today) {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid date")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid date")
 			return
 		}
 		var update *trackerUpdate
@@ -203,8 +203,10 @@ func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 				return
 			}
 		}
-		unavailable := func() { httputil.WriteErr(w, http.StatusServiceUnavailable, "private tracker unavailable") }
-		conflict := func() { httputil.WriteErr(w, http.StatusConflict, "private tracker changed") }
+		unavailable := func() {
+			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "private tracker unavailable")
+		}
+		conflict := func() { httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "private tracker changed") }
 		ctx := r.Context()
 		file, ok := ws.currentTracker(ctx)
 		if !ok {
@@ -212,7 +214,7 @@ func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 			return
 		}
 		if file.ID == "" {
-			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 			return
 		}
 		revision, sealed, err := ws.tracker.Load(ctx, admin)
@@ -238,10 +240,10 @@ func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 		if update != nil {
 			data, err := json.Marshal(update.State)
 			if err != nil || len(data) > MaxTrackerLimit {
-				httputil.WriteErr(w, http.StatusBadRequest, "invalid private tracker")
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid private tracker")
 				return
 			}
-			next := ws.followUps.Seal(nil, nil, data, file.trackerAAD(admin, revision+1))
+			next := ws.followUps.Seal(nil, nil, data, file.trackerAAD(admin, revision+1)) //nolint:gosec // G407: NewGCMWithRandomNonce generates a random nonce when nil.
 			written, err := ws.tracker.Replace(ctx, admin, revision, next)
 			if err != nil {
 				unavailable()

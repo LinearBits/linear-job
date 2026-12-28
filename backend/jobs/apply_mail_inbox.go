@@ -169,7 +169,7 @@ func (h *Handler) handleApplyInboxHealth(w http.ResponseWriter, r *http.Request)
 	}
 	profile, err := h.repo.GetApplicantProfile(r.Context(), p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 

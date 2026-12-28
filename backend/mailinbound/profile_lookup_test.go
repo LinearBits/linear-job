@@ -19,7 +19,7 @@ type dbProfileLookup struct {
 
 func (l dbProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*jobcontract.ProfileSummary, error) {
 	if _, err := uuid.Parse(id); err != nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // malformed UUID fixture returns not found
 	}
 	var p jobcontract.ProfileSummary
 	var email pgtype.Text

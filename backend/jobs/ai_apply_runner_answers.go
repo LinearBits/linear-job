@@ -44,18 +44,18 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	vault, err := h.repo.GetApplicantProfile(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "vault query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "vault query failed")
 		return
 	}
 	library, err := h.repo.ListAnswers(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return
 	}
 	answerIndex := indexExactAnswers(library)
 	app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 		return
 	}
 	coverLetter, draftLetter := "", ""
@@ -164,7 +164,7 @@ func (h *Handler) jobOutsideListedCountries(ctx context.Context, vault *Applican
 	if run.JobID != "" {
 		job, err := h.repo.GetJob(ctx, run.JobID)
 		if err != nil {
-			slog.Warn("jobs: AI Apply job country unavailable", "run", run.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply job country unavailable", "run", run.ID, "error", err)
 			return true
 		}
 		if job != nil {
@@ -186,12 +186,12 @@ func (h *Handler) markReusableAnswers(ctx context.Context, profileID string, run
 	jobAbroad := sync.OnceValue(func() bool {
 		vault, err := h.repo.GetApplicantProfile(ctx, profileID)
 		if err != nil {
-			slog.Warn("jobs: AI Apply profile unavailable", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply profile unavailable", "profile", profileID, "error", err)
 			return true
 		}
 		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
 		if err != nil {
-			slog.Warn("jobs: AI Apply application unavailable", "profile", profileID, "run", run.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply application unavailable", "profile", profileID, "run", run.ID, "error", err)
 		}
 		return h.jobOutsideListedCountries(ctx, vault, run, app)
 	})
@@ -302,7 +302,7 @@ func (h *Handler) runnerAIDrafter(ctx context.Context, profileID string, run *AI
 		}
 		draft, err := jobai.AnswerScreeningQuestion(draftCtx, ai, question, job.Title, job.CompanyName, job.Description, resumeSummary)
 		if err != nil {
-			slog.Warn("jobs: AI Apply answer draft failed", "profile", profileID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply answer draft failed", "profile", profileID, "error", err)
 			return ""
 		}
 		return strings.TrimSpace(draft)

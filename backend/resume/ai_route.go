@@ -101,8 +101,8 @@ func (h *Handler) handleGetAIRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	client, err := h.resumeParseClient(ctx, p)
 	if err != nil {
-		slog.Warn("resume: resolve AI route", "profile_id", p.ID, "err", err)
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "Could not check your AI provider. Try again.")
+		slog.WarnContext(r.Context(), "resume: resolve AI route", "profile_id", p.ID, "err", err)
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Could not check your AI provider. Try again.")
 		return
 	}
 	if client == nil {

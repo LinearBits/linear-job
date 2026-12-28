@@ -243,7 +243,8 @@ func (rp rejectionProfile) apply(title string, m *MatchResult) bool {
 }
 
 func (h *Handler) learningStore() (aiApplyLearningStore, bool) {
-	ls, ok := h.repo.(aiApplyLearningStore)
+	ls := h.storesView().aiApplyLearningStore
+	ok := ls != nil
 	return ls, ok
 }
 
@@ -261,7 +262,7 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 			preferred, err = h.allTargetTitles(ctx, p.ID, prefs)
 		}
 		if err != nil {
-			slog.Warn("jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: decline learning skipped, target titles unavailable", "profile", p.ID, "job", job.ID, "error", err)
 			return
 		}
 		if mapping := h.resumeMappingFor(ctx, p.ID, resumeID); len(mapping) > 0 {
@@ -269,7 +270,7 @@ func (h *Handler) learnFromDecline(ctx context.Context, p *profile.Profile, job 
 		}
 	}
 	if err := ls.ReplaceRejectionHits(ctx, p.ID, job.ID, rejectionHitsFor(job, missing, preferred, reason)); err != nil {
-		slog.Warn("jobs: decline learning failed", "profile", p.ID, "job", job.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: decline learning failed", "profile", p.ID, "job", job.ID, "error", err)
 	}
 }
 
@@ -330,38 +331,58 @@ const (
 	autoTailorMaxPending    = 32
 )
 
-var (
-	autoTailorLetterSem  = make(chan struct{}, autoTailorMaxConcurrent)
-	autoTailorQueueSlots = make(chan struct{}, autoTailorMaxPending)
-	autoTailorInFlightMu sync.Mutex
-	autoTailorInFlight   = map[string]struct{}{}
-)
+type autoTailorGate struct {
+	letterSem  chan struct{}
+	queueSlots chan struct{}
+	mu         sync.Mutex
+	inFlight   map[string]struct{}
+}
 
-func claimAutoTailorLetterSlot(appID string) (release func(), ok bool) {
+func newAutoTailorGate() *autoTailorGate {
+	return &autoTailorGate{
+		letterSem:  make(chan struct{}, autoTailorMaxConcurrent),
+		queueSlots: make(chan struct{}, autoTailorMaxPending),
+		inFlight:   map[string]struct{}{},
+	}
+}
+
+func (h *Handler) autoTailorGate() *autoTailorGate {
+	if h == nil {
+		return newAutoTailorGate()
+	}
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
+	if h.autoTailor == nil {
+		h.autoTailor = newAutoTailorGate()
+	}
+	return h.autoTailor
+}
+
+func (g *autoTailorGate) claimSlot(appID string) (release func(), ok bool) {
 	if appID == "" {
 		return nil, false
 	}
-	autoTailorInFlightMu.Lock()
-	if _, busy := autoTailorInFlight[appID]; busy {
-		autoTailorInFlightMu.Unlock()
+	g.mu.Lock()
+	if _, busy := g.inFlight[appID]; busy {
+		g.mu.Unlock()
 		return nil, false
 	}
 	select {
-	case autoTailorQueueSlots <- struct{}{}:
-		autoTailorInFlight[appID] = struct{}{}
+	case g.queueSlots <- struct{}{}:
+		g.inFlight[appID] = struct{}{}
 	default:
-		autoTailorInFlightMu.Unlock()
+		g.mu.Unlock()
 		return nil, false
 	}
-	autoTailorInFlightMu.Unlock()
+	g.mu.Unlock()
 
 	var once sync.Once
 	return func() {
 		once.Do(func() {
-			autoTailorInFlightMu.Lock()
-			delete(autoTailorInFlight, appID)
-			autoTailorInFlightMu.Unlock()
-			<-autoTailorQueueSlots
+			g.mu.Lock()
+			delete(g.inFlight, appID)
+			g.mu.Unlock()
+			<-g.queueSlots
 		})
 	}, true
 }
@@ -398,11 +419,11 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 	if app.ResumeVariantID == nil || *app.ResumeVariantID == "" {
 		variantID, tailored, _, _, err := h.createTailoredVariant(ctx, p.ID, resumeID, mapping, job, "Auto-tailored")
 		if err != nil {
-			slog.Warn("jobs: AI Apply auto-tailor failed", "profile", p.ID, "application", app.ID, "error", err)
+			slog.WarnContext(ctx, "jobs: AI Apply auto-tailor failed", "profile", p.ID, "application", app.ID, "error", err)
 		} else if variantID != "" {
 			vid := variantID
 			if _, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{SetResumeVariant: true, ResumeVariantID: &vid}); err != nil {
-				slog.Warn("jobs: AI Apply auto-tailor attach failed", "profile", p.ID, "application", app.ID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply auto-tailor attach failed", "profile", p.ID, "application", app.ID, "error", err)
 			} else {
 				app.ResumeVariantID = &vid
 				letterMapping = tailored
@@ -412,7 +433,8 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 	if app.CoverLetterID != nil && *app.CoverLetterID != "" {
 		return
 	}
-	attacher, ok := h.repo.(coverLetterAttacher)
+	attacher := h.storesView().coverLetterAttacher
+	ok := attacher != nil
 	if !ok {
 		return
 	}
@@ -423,7 +445,8 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 	// Drafting takes seconds; a swipe must not wait for it. The runner reads
 	// the letter when it reaches the form, so a letter that lands first is used.
 	appID, jobID := app.ID, app.JobID
-	releaseSlot, claimed := claimAutoTailorLetterSlot(appID)
+	gate := h.autoTailorGate()
+	releaseSlot, claimed := gate.claimSlot(appID)
 	if !claimed {
 		return
 	}
@@ -434,8 +457,8 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 		[]any{"profile", p.ID, "application", appID},
 		func(draftCtx context.Context) {
 			select {
-			case autoTailorLetterSem <- struct{}{}:
-				defer func() { <-autoTailorLetterSem }()
+			case gate.letterSem <- struct{}{}:
+				defer func() { <-gate.letterSem }()
 			case <-draftCtx.Done():
 				return
 			}
@@ -444,7 +467,7 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 			h.noteAIUsage(draftCtx, p.ID, ai, start, err)
 			if err != nil || strings.TrimSpace(text) == "" || hasUnresolvedTemplateFields(text) {
 				if err != nil {
-					slog.Warn("jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
+					slog.WarnContext(ctx, "jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
 				}
 				return
 			}
@@ -454,11 +477,11 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 			}
 			letter, err := h.repo.CreateCoverLetter(draftCtx, p.ID, jobRef, company+" — "+title, title, company, text, "professional", "ai", ai.Provider()+"/"+ai.Model())
 			if err != nil {
-				slog.Warn("jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
 				return
 			}
 			if err := attacher.AttachCoverLetterIfMissing(draftCtx, p.ID, appID, letter.ID); err != nil {
-				slog.Warn("jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
+				slog.WarnContext(ctx, "jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
 			}
 		},
 	)

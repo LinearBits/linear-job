@@ -50,13 +50,13 @@ func (h *Handler) handleExtensionListFollowUps(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	if _, ok := h.repo.(followUpQueueStore); !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+	if h.storesView().followUpQueueStore == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return
 	}
 	items, err := h.buildFollowUpQueueForProfile(r.Context(), profileID, "")
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-up queue query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "follow-up queue query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "count": len(items)})
@@ -86,20 +86,20 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		}
 	}
 	if targetType != "" && targetType != "application" && targetType != "contact" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid follow-up target")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid follow-up target")
 		return
 	}
 	appID := strings.TrimSpace(body.ApplicationID)
 	contactID := strings.TrimSpace(body.ContactID)
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
 			return
 		}
 	}
 	if contactID != "" {
 		if _, err := database.ParseUUID(contactID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid contactId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid contactId")
 			return
 		}
 	}
@@ -114,7 +114,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		subj := clampLen(strings.TrimSpace(pgtext.Text(body.Subject)), 200)
 		draft := clampLen(strings.TrimSpace(pgtext.Text(body.Body)), 3000)
 		if draft == "" {
-			httputil.WriteErr(w, http.StatusBadRequest, "body is required")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "body is required")
 			return
 		}
 		slot, ok := h.takeUsage(w, r, profileID, usageFollowUps)
@@ -146,11 +146,11 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				SnoozedUntil:    &until,
 			})
 			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "snooze failed")
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "snooze failed")
 				return
 			}
 			if updated == nil {
-				httputil.WriteErr(w, http.StatusNotFound, "application not found")
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 				return
 			}
 			h.publishApplication(profileID, updated, source)
@@ -166,12 +166,12 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until})
 			return
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "applicationId or contactId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
 		return
 
 	case "done":
 		if !touchApp && !touchContact {
-			httputil.WriteErr(w, http.StatusBadRequest, "applicationId or contactId required")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
 			return
 		}
 		nextAt := followUpAfter(now, body.FollowUpDays, 0)
@@ -197,7 +197,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 
 	case "log_outreach":
 		if !touchApp && !touchContact {
-			httputil.WriteErr(w, http.StatusBadRequest, "applicationId or contactId required")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
 			return
 		}
 		ch := strings.ToLower(strings.TrimSpace(body.Channel))
@@ -234,7 +234,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		return
 
 	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "action must be done, snooze, log_outreach, send_email, or polish_ai")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "action must be done, snooze, log_outreach, send_email, or polish_ai")
 	}
 }
 
@@ -249,43 +249,43 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	parsedTo, perr := netmail.ParseAddress(strings.TrimSpace(body.RecipientEmail))
 	if perr != nil || parsedTo.Address == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "valid recipientEmail is required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "valid recipientEmail is required")
 		return
 	}
 	toAddr := strings.ToLower(parsedTo.Address)
 	if h.isApplyInboxAddress(toAddr) {
-		httputil.WriteErr(w, http.StatusBadRequest, "cannot send to an apply inbox address")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "cannot send to an apply inbox address")
 		return
 	}
 	subject := applymail.OneLineHeader(clampLen(strings.TrimSpace(pgtext.Text(body.Subject)), 200))
 	text := strings.TrimSpace(pgtext.Text(body.Body))
 	if subject == "" || text == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "subject and body are required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "subject and body are required")
 		return
 	}
 	if tooLong(text, maxFollowUpEmailLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the email to 6,000 characters or fewer.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the email to 6,000 characters or fewer.")
 		return
 	}
 	if touchApp {
 		app, err := h.repo.GetApplication(ctx, appID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if app == nil {
-			httputil.WriteErr(w, http.StatusNotFound, "application not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 			return
 		}
 	}
 	if touchContact {
 		found, err := h.followUpContactExists(ctx, profileID, contactID)
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		if !found {
-			httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 			return
 		}
 	}
@@ -295,7 +295,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		return
 	}
 	if !vault.ApplyInboxEnabled || strings.TrimSpace(vault.ApplyInboxAddress) == "" {
-		httputil.WriteErr(w, http.StatusPreconditionFailed, "enable your Apply Inbox in Jobs Settings before sending follow-up emails")
+		httputil.WriteErrForRequest(w, r, http.StatusPreconditionFailed, "", "enable your Apply Inbox in Jobs Settings before sending follow-up emails")
 		return
 	}
 	accountEmail := ""
@@ -303,7 +303,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		accountEmail = p.Email
 	}
 	if !h.currentApplyInboxHealth(ctx, &vault, accountEmail).Active {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
 	if h.rejectSuppressedBounceRecipient(w, ctx, profileID, toAddr) {
@@ -324,7 +324,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	})
 	if err != nil {
 		h.releaseOutboundMail(ctx, profileID, mailSlot)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "send failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "send failed")
 		return
 	}
 	providerID := ""
@@ -340,12 +340,12 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	thread, msg, storeErr := h.repo.AppendEmailMessage(ctx, profileID, appPtr, nil, toAddr, subject, "outbound", providerID, vault.ApplyInboxAddress, []string{toAddr}, text, "", raw)
 	if storeErr != nil {
-		slog.Warn("jobs: store follow-up email failed", "profile", profileID, "error", storeErr)
+		slog.WarnContext(r.Context(), "jobs: store follow-up email failed", "profile", profileID, "error", storeErr)
 	}
 	nextAt := followUpAfter(now, body.FollowUpDays, 7)
 	if touchApp {
 		if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120), true); err != nil {
-			slog.Warn("jobs: follow-up email bookkeeping failed", "profile", profileID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: follow-up email bookkeeping failed", "profile", profileID, "error", err)
 		}
 		h.PublishApplicationChange(ctx, profileID, appID, source)
 	}
@@ -354,7 +354,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 			ProfileID: profileID, ContactID: contactID, ApplicationID: appID,
 			Channel: "email", Direction: "outbound", Summary: clampLen(subject+" — "+text, 500), FollowUpAt: nextAt,
 		}, now); err != nil {
-			slog.Warn("jobs: sent email but could not update contact", "profile", profileID, "error", err)
+			slog.WarnContext(r.Context(), "jobs: sent email but could not update contact", "profile", profileID, "error", err)
 		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -385,7 +385,8 @@ type applicationFollowUpWriter interface {
 }
 
 func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
-	store, ok := h.repo.(applicationFollowUpWriter)
+	store := h.storesView().applicationFollowUpWriter
+	ok := store != nil
 	if !ok {
 		return errors.New("application follow-ups unavailable")
 	}
@@ -413,7 +414,8 @@ type contactFollowUpWriter interface {
 }
 
 func (h *Handler) updateContactFollowUp(ctx context.Context, in ContactTouchInput, now time.Time) error {
-	store, ok := h.repo.(contactFollowUpWriter)
+	store := h.storesView().contactFollowUpWriter
+	ok := store != nil
 	if !ok {
 		return errors.New("contact follow-ups are unavailable")
 	}

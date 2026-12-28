@@ -154,16 +154,16 @@ func (h *Handler) Register(mux access.Router) {
 
 func (h *Handler) signedIn(w http.ResponseWriter, r *http.Request) (*profile.Profile, bool) {
 	if h == nil || h.auth == nil {
-		httputil.WriteErr(w, http.StatusUnauthorized, "missing session")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "missing session")
 		return nil, false
 	}
 	p, code, message := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
-		httputil.WriteErr(w, code, message)
+		httputil.WriteErrForRequest(w, r, code, "", message)
 		return nil, false
 	}
 	if p == nil || p.IsAnonymous {
-		httputil.WriteErr(w, http.StatusUnauthorized, "sign in required")
+		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "", "sign in required")
 		return nil, false
 	}
 	return p, true
@@ -185,7 +185,7 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 	}
 	orgID := r.PathValue("orgId")
 	if !validUUID(orgID) {
-		httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "organization not found")
 		return nil, Access{}, false
 	}
 	a, err := h.repo.GetAccess(r.Context(), orgID, p.ID)
@@ -198,11 +198,11 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 			"organizationId", orgID,
 			"profileId", p.ID,
 		)
-		httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "organization not found")
 		return nil, Access{}, false
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return nil, Access{}, false
 	}
 	allowed := true
@@ -224,7 +224,7 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 			"profileId", p.ID,
 			"requiredMode", int(mode),
 		)
-		httputil.WriteErr(w, http.StatusForbidden, "insufficient organization role")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "insufficient organization role")
 		return nil, Access{}, false
 	}
 	if verified && !a.Verified() {
@@ -236,7 +236,7 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 			"organizationId", orgID,
 			"profileId", p.ID,
 		)
-		httputil.WriteErr(w, http.StatusForbidden, "verified organization required")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "verified organization required")
 		return nil, Access{}, false
 	}
 	return p, a, true

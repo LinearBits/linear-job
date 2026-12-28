@@ -109,18 +109,18 @@ func (h *Handler) handleListDeletedResumes(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := requireSignedIn(p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	list := []DeletedResumeSummary{}
 	if store, ok := h.repo.(resumeTrashStore); ok {
 		rows, err := store.ListDeletedResumes(ctx, p.ID, restorableAfter(time.Now()))
 		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 		list = append(list, rows...)
@@ -135,23 +135,23 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	store, ok := h.repo.(resumeTrashStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	res, err := store.RestoreResume(ctx, r.PathValue("id"), p.ID, restorableAfter(time.Now()))
+	res, err := store.RestoreResume(WithSourceLimit(ctx, sourceLimitForProfile(p)), r.PathValue("id"), p.ID, restorableAfter(time.Now()))
 	if errors.Is(err, ErrResumeLimitReached) {
 		limit, limitErr := h.sourceLimit(ctx, p.ID)
 		if limitErr != nil {
-			httputil.LogAndWriteErr(w, limitErr, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, limitErr, http.StatusInternalServerError, "query failed")
 			return
 		}
 		message := resumeRestoreLimitMessage
@@ -166,11 +166,11 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "restore failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "restore failed")
 		return
 	}
 	if res == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "This résumé can no longer be restored.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "This résumé can no longer be restored.")
 		return
 	}
 	// Its scores were left in place while it was deleted; matching reads
@@ -193,7 +193,7 @@ func (h *Handler) purgeDeletedResumes(ctx context.Context, now time.Time) {
 	for ctx.Err() == nil {
 		n, err := store.PurgeDeletedResumes(ctx, restorableAfter(now), deletedResumePurgeBatch)
 		if err != nil {
-			slog.Error("resume: purge deleted résumés", "err", err)
+			slog.ErrorContext(ctx, "resume: purge deleted résumés", "err", err)
 			return
 		}
 		purged += n
@@ -202,7 +202,7 @@ func (h *Handler) purgeDeletedResumes(ctx context.Context, now time.Time) {
 		}
 	}
 	if purged > 0 {
-		slog.Info("resume: purged deleted résumés", "count", purged)
+		slog.InfoContext(ctx, "resume: purged deleted résumés", "count", purged)
 	}
 }
 

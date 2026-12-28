@@ -39,7 +39,7 @@ func (h *Handler) withdrawalRecipient(ctx context.Context, profileID, accountEma
 		}
 		return ""
 	}
-	if store, ok := h.repo.(withdrawalContactStore); ok {
+	if store := h.storesView().withdrawalContactStore; store != nil {
 		contacts, err := store.WithdrawalContacts(ctx, profileID, app.ID)
 		if err != nil {
 			return withdrawalTarget{}, err
@@ -107,12 +107,12 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	}
 	dryRun := r.Method == http.MethodGet || r.URL.Query().Get("dryRun") == "1"
 	if !dryRun && h.impersonating(ctx) {
-		httputil.WriteErr(w, http.StatusForbidden, "withdrawing is not available while impersonating a member")
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "withdrawing is not available while impersonating a member")
 		return
 	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	var body struct {
@@ -123,11 +123,11 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	}
 	app, err := h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	switch app.Status {
@@ -148,7 +148,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "enable your apply inbox before sending")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "enable your apply inbox before sending")
 		return
 	}
 	text := strings.TrimSpace(body.Message)
@@ -156,16 +156,16 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		text = withdrawalLetter(app, vault.FullName)
 	}
 	if len(text) > maxWithdrawalMessageLen {
-		httputil.WriteErr(w, http.StatusBadRequest, "message is too long")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "message is too long")
 		return
 	}
 	if hasUnresolvedTemplateFields(text) {
-		httputil.WriteErr(w, http.StatusBadRequest, "fill in the placeholders before sending")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "fill in the placeholders before sending")
 		return
 	}
 	target, err := h.withdrawalRecipient(ctx, p.ID, p.Email, app)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if target.address == "" {
@@ -175,7 +175,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	var thread *EmailThread
 	if target.threadID != "" {
 		if thread, err = h.repo.GetEmailThread(ctx, target.threadID, p.ID); err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 			return
 		}
 	}
@@ -188,7 +188,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		return
 	}
 	if !h.currentApplyInboxHealth(ctx, vault, p.Email).Active {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
@@ -201,7 +201,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	}
 	scope := "withdraw|" + app.ID
 	if thread != nil {
-		if store, ok := h.repo.(mailReplyIDStore); ok {
+		if store := h.storesView().mailReplyIDStore; store != nil {
 			if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr == nil && len(ids) > 0 {
 				params.InReplyTo, params.References = ids[len(ids)-1], ids
 			}
@@ -212,7 +212,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	result, err := h.mail.SendFrom(ctx, params)
 	if err != nil {
 		h.releaseOutboundMail(ctx, p.ID, mailSlot)
-		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "send failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "send failed")
 		return
 	}
 	// The mail is out: nothing below may fail the request and invite a resend.
@@ -230,13 +230,13 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		_, msg, err = h.repo.AppendEmailMessage(ctx, p.ID, &appID, jobID, target.address, params.Subject, "outbound", providerID, vault.ApplyInboxAddress, []string{target.address}, text, "", raw)
 	}
 	if err != nil {
-		slog.Warn("jobs: store withdrawal mail failed", "application", app.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: store withdrawal mail failed", "application", app.ID, "error", err)
 	}
 	h.cancelRunsForWithdrawal(ctx, p.ID, app.ID)
 	withdrawn := "withdrawn"
 	updated, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{Status: &withdrawn})
 	if err != nil || updated == nil {
-		slog.Warn("jobs: application not marked withdrawn after the withdrawal mail", "application", app.ID, "error", err)
+		slog.WarnContext(r.Context(), "jobs: application not marked withdrawn after the withdrawal mail", "application", app.ID, "error", err)
 		updated = app
 	} else {
 		if from := lockedPreviousStatus(updated, app.Status); from != updated.Status {
@@ -255,7 +255,8 @@ func writeWithdrawConflict(w http.ResponseWriter, code, message string) {
 // cancelRunsForWithdrawal stops an AI Apply run still open on a withdrawn
 // application, so it is not submitted after the employer was told.
 func (h *Handler) cancelRunsForWithdrawal(ctx context.Context, profileID, applicationID string) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -265,6 +266,6 @@ func (h *Handler) cancelRunsForWithdrawal(ctx context.Context, profileID, applic
 	}
 	if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "application withdrawn", "", false,
 		[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, ""); err != nil {
-		slog.Warn("jobs: AI Apply run left open on a withdrawn application", "run", run.ID, "error", err)
+		slog.WarnContext(ctx, "jobs: AI Apply run left open on a withdrawn application", "run", run.ID, "error", err)
 	}
 }

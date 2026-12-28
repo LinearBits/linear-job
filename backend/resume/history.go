@@ -259,20 +259,20 @@ func (h *Handler) handleListSnapshots(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	res, err := h.repo.GetResumeForOwner(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if res == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	store, ok := h.repo.(resumeSnapshotStore)
@@ -282,7 +282,7 @@ func (h *Handler) handleListSnapshots(w http.ResponseWriter, r *http.Request) {
 	}
 	snapshots, err := store.ListResumeSnapshots(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"snapshots": snapshots})
@@ -293,20 +293,20 @@ func (h *Handler) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 	resumeID := r.PathValue("id")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	res, err := h.repo.GetResumeForOwner(ctx, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if res == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 
@@ -321,10 +321,10 @@ func (h *Handler) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxGoExtractorFileBytes)).Decode(&body); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "this version is too large to save")
+			httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "this version is too large to save")
 			return
 		}
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid request body")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid request body")
 		return
 	}
 	if len(body.Mapping) == 0 {
@@ -332,7 +332,7 @@ func (h *Handler) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	mapping, ok := storableResumeMapping(body.Mapping)
 	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping payload")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid mapping payload")
 		return
 	}
 	body.Mapping = sanitizeMappingSourceStyle(mapping)
@@ -347,7 +347,7 @@ func (h *Handler) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 
 	store, ok := h.repo.(resumeSnapshotStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "snapshot store unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "snapshot store unavailable")
 		return
 	}
 	// A plain save of exactly what the newest snapshot already holds adds
@@ -365,11 +365,11 @@ func (h *Handler) handleCreateSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	snap, err := store.CreateResumeSnapshot(ctx, resumeID, p.ID, title, label, body.Kind, body.Note, body.Mapping)
 	if errors.Is(err, errSnapshotLimit) {
-		httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf("you can pin up to %d versions of a résumé; unpin or delete one first", maxManualSnapshotsPerResume))
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", fmt.Sprintf("you can pin up to %d versions of a résumé; unpin or delete one first", maxManualSnapshotsPerResume))
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "snapshot failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "snapshot failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, snap)
@@ -446,11 +446,11 @@ func (h *Handler) handleUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
 	snapshotID := r.PathValue("snapshotID")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	var body struct {
@@ -459,11 +459,11 @@ func (h *Handler) handleUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
 		Note  *string `json:"note"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32*1024)).Decode(&body); err != nil {
-		writeJSONBodyErr(w, err, "invalid request body")
+		writeJSONBodyErr(w, r, err, "invalid request body")
 		return
 	}
 	if strings.TrimSpace(body.Label) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "label required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "label required")
 		return
 	}
 	if !h.liveOwnedResume(w, r, resumeID, p.ID) {
@@ -471,21 +471,21 @@ func (h *Handler) handleUpdateSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.repo.(resumeSnapshotStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "snapshot store unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "snapshot store unavailable")
 		return
 	}
 	// A rename that leaves kind or note out keeps what the snapshot has.
 	snap, found, err := store.UpdateResumeSnapshotMeta(ctx, snapshotID, resumeID, p.ID, body.Label, body.Kind, body.Note)
 	if errors.Is(err, errSnapshotLimit) {
-		httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf("you can pin up to %d versions of a résumé; unpin or delete one first", maxManualSnapshotsPerResume))
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", fmt.Sprintf("you can pin up to %d versions of a résumé; unpin or delete one first", maxManualSnapshotsPerResume))
 		return
 	}
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, snap)
@@ -497,11 +497,11 @@ func (h *Handler) handleDeleteSnapshot(w http.ResponseWriter, r *http.Request) {
 	snapshotID := r.PathValue("snapshotID")
 	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
-		httputil.WriteErr(w, code, msg)
+		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
 	if !h.liveOwnedResume(w, r, resumeID, p.ID) {
@@ -509,16 +509,16 @@ func (h *Handler) handleDeleteSnapshot(w http.ResponseWriter, r *http.Request) {
 	}
 	store, ok := h.repo.(resumeSnapshotStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusNotImplemented, "snapshot store unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "snapshot store unavailable")
 		return
 	}
 	deleted, err := store.DeleteResumeSnapshot(ctx, snapshotID, resumeID, p.ID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "delete failed")
 		return
 	}
 	if !deleted {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -529,11 +529,11 @@ func (h *Handler) handleDeleteSnapshot(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) liveOwnedResume(w http.ResponseWriter, r *http.Request, resumeID, ownerID string) bool {
 	res, err := h.repo.GetResumeForOwner(r.Context(), resumeID, ownerID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return false
 	}
 	if res == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return false
 	}
 	return true

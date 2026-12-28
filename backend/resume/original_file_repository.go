@@ -62,7 +62,7 @@ select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from j
 
 	// The key names the owner, résumé and content hash, so storing the same
 	// bytes for the same résumé again lands on the same row.
-	fileIDStr, err := r.userFiles.UpsertResumeOriginalFileTx(ctx, tx, jobcontract.UserFile{
+	uf := jobcontract.UserFile{
 		OwnerProfileID: ownerID,
 		Purpose:        userFilePurposeResumeOriginal,
 		StorageKey:     file.StorageKey,
@@ -70,7 +70,16 @@ select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from j
 		ContentType:    file.ContentType,
 		SizeBytes:      file.SizeBytes,
 		SHA256:         file.SHA256,
-	})
+	}
+	txStore, sameDB := r.userFiles.(userFileTxStore)
+	var fileIDStr string
+	if sameDB {
+		fileIDStr, err = txStore.UpsertResumeOriginalFileTx(ctx, tx, uf)
+	} else if port, ok := r.userFiles.(jobcontract.UserFileStorePort); ok {
+		fileIDStr, err = port.UpsertResumeOriginalFile(ctx, uf)
+	} else {
+		return nil, false, errors.New("user file store does not support resume original upsert")
+	}
 	if errors.Is(err, jobcontract.ErrUserFileKeyOwnedElsewhere) {
 		return nil, false, errUserFileKeyOwnedElsewhere
 	}
@@ -86,8 +95,8 @@ update jobs.resumes set original_file_id = $3
  where id = $1 and owner_profile_id = $2`, rid, uid, fileID); err != nil {
 		return nil, false, err
 	}
-	if previous.Valid && previous != fileID {
-		key, deleted, err := r.userFiles.DeleteUserFileTx(ctx, tx, database.PgUUIDString(previous), ownerID)
+	if previous.Valid && previous != fileID && sameDB {
+		key, deleted, err := txStore.DeleteUserFileTx(ctx, tx, database.PgUUIDString(previous), ownerID)
 		if err != nil {
 			return nil, false, err
 		}
@@ -97,6 +106,13 @@ update jobs.resumes set original_file_id = $3
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err
+	}
+	if previous.Valid && previous != fileID && !sameDB {
+		if port, ok := r.userFiles.(jobcontract.UserFileStorePort); ok {
+			if key, deleted, delErr := port.DeleteUserFileReturningKey(ctx, database.PgUUIDString(previous), ownerID); delErr == nil && deleted {
+				replacedKeys = append(replacedKeys, key)
+			}
+		}
 	}
 	return replacedKeys, true, nil
 }

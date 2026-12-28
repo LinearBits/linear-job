@@ -64,7 +64,7 @@ type Worker struct {
 	sender Sender
 }
 
-func NewWorker(pool *pgxpool.Pool, sender Sender, profiles jobcontract.ProfileLookup) *Worker {
+func NewWorker(pool *pgxpool.Pool, sender Sender, profiles jobcontract.ProfileLookupPort) *Worker {
 	if pool == nil || sender == nil {
 		return nil
 	}
@@ -237,7 +237,7 @@ func runDeliveryPass(
 
 type postgresStore struct {
 	pool     *pgxpool.Pool
-	profiles jobcontract.ProfileLookup
+	profiles jobcontract.ProfileLookupPort
 }
 
 func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, error) {

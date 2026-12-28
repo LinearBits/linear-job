@@ -6,7 +6,7 @@ import (
 )
 
 // NewWorkerWithDB builds a Worker backed by db's Postgres pool.
-func NewWorkerWithDB(db *database.DB, sender Sender, profiles jobcontract.ProfileLookup) *Worker {
+func NewWorkerWithDB(db *database.DB, sender Sender, profiles jobcontract.ProfileLookupPort) *Worker {
 	if db == nil {
 		return nil
 	}

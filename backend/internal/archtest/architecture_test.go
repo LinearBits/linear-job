@@ -48,6 +48,8 @@ var allowedInternalDeps = map[string][]string{
 		"jobs", "mailinbound", "notify", "privacy", "resume",
 	},
 	"db/migrations":             {},
+	"cmd/migrate":               {"internal/config", "internal/jobdb"},
+	"cmd/server":                {".", "internal/config"},
 	"access":                    {},
 	"access/accesstest":         {},
 	"eligibility":               {},
@@ -138,7 +140,7 @@ func TestLayerBoundaries(t *testing.T) {
 			if !isTest && target == "access/accesstest" {
 				violations = append(violations, rel+": production code must not import "+accessTestPkg)
 			}
-			if target == "." {
+			if target == "." && pkgDir != "cmd/server" {
 				violations = append(violations, rel+": subpackage must not import root composition package")
 				continue
 			}

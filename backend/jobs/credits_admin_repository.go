@@ -4,10 +4,23 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 )
+
+var _ jobcontract.CreditsLedgerPort = (*Repository)(nil)
+
+// AdjustCreditsAudited satisfies the transport-agnostic CreditsLedgerPort
+// contract without passing a pgx.Tx across service boundaries.
+func (r *Repository) AdjustCreditsAudited(ctx context.Context, req jobcontract.CreditAdjustmentRequest) (jobcontract.CreditAdjustmentResult, error) {
+	balance, adjusted, err := r.AdjustCreditsWithAudit(ctx, req.ProfileID, req.Delta, req.Reason, req.RefID, req.InitialGrant, nil)
+	if err != nil {
+		return jobcontract.CreditAdjustmentResult{}, err
+	}
+	return jobcontract.CreditAdjustmentResult{Balance: balance, Adjusted: adjusted}, nil
+}
 
 // AdjustCreditsWithAudit is the operator correction on the Jobs apply-credit
 // ledger: the balance change, its ledger row and the caller's audit row

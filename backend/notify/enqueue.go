@@ -51,7 +51,7 @@ type emailPreference struct {
 	QuietHoursEnd   string
 }
 
-func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookup, params Params) (bool, error) {
+func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookupPort, params Params) (bool, error) {
 	params, err := normalizeParams(params)
 	if err != nil {
 		return false, err

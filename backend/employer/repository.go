@@ -42,7 +42,7 @@ type ResumeSource interface {
 
 type Repository struct {
 	resumeSource               ResumeSource
-	profileLookup              jobcontract.ProfileLookup
+	profileLookup              jobcontract.ProfileLookupPort
 	db                         *database.DB
 	files                      jobcontract.FileStore
 	notificationEmailAvailable bool
@@ -61,6 +61,12 @@ func (r *Repository) SetFileStore(store jobcontract.FileStore) {
 }
 
 func (r *Repository) SetProfileLookup(lookup jobcontract.ProfileLookup) {
+	if r != nil {
+		r.profileLookup = lookup
+	}
+}
+
+func (r *Repository) SetProfileLookupPort(lookup jobcontract.ProfileLookupPort) {
 	if r != nil {
 		r.profileLookup = lookup
 	}

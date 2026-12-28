@@ -8,7 +8,7 @@ import {
 } from './jobLabels';
 
 const schema = new URL(
-  '../../../../../../../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql',
+  '../../../../../../backend/db/migrations/jobs/001_jobs_schema.sql',
   import.meta.url,
 );
 

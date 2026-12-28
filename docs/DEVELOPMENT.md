@@ -182,8 +182,11 @@ The last command runs the lint rules and fails when a count rises above
 `.github/oxlint-rule-baselines.json`. Formatting rules are in `.oxfmtrc.jsonc`.
 
 `jobLabels.test.ts` checks the source filters against the company source constraint in
-`../linear-bits/backend/db/migrations/jobs/001_jobs_schema.sql`. It needs the host checkout
+`backend/db/migrations/jobs/001_jobs_schema.sql` (registered into `shared/migrate` alongside the host's core migrations). It needs the host checkout
 even when you run the test on its own.
+
+Jobs supports a dedicated `JOBS_DATABASE_URL` pool, standalone `backend/cmd/server` and
+`backend/cmd/migrate` entry points, and `make backend-lint` (`golangci-lint`).
 
 ## Go tests
 

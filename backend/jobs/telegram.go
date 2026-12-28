@@ -12,11 +12,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
@@ -44,18 +44,14 @@ var telegramHTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 // telegramFromEnv reads the bot configuration; nil means Telegram is off.
 func telegramFromEnv() *telegramBot {
-	token := strings.TrimSpace(os.Getenv("TELEGRAM_BOT_TOKEN"))
-	if token == "" {
+	cfg := config.LoadTelegram()
+	if cfg.Token == "" {
 		return nil
 	}
-	base := strings.TrimRight(strings.TrimSpace(os.Getenv("TELEGRAM_API_BASE")), "/")
-	if base == "" {
-		base = "https://api.telegram.org"
-	}
 	return &telegramBot{
-		token: token, base: base,
-		username: strings.TrimPrefix(strings.TrimSpace(os.Getenv("TELEGRAM_BOT_USERNAME")), "@"),
-		secret:   strings.TrimSpace(os.Getenv("TELEGRAM_WEBHOOK_SECRET")),
+		token: cfg.Token, base: cfg.APIBase,
+		username: cfg.Username,
+		secret:   cfg.Secret,
 		client:   telegramHTTPClient,
 	}
 }
@@ -138,7 +134,8 @@ type telegramDue struct {
 }
 
 func (h *Handler) telegramParts(w http.ResponseWriter) (*telegramBot, telegramStore, bool) {
-	store, ok := h.repo.(telegramStore)
+	store := h.storesView().telegramStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "Telegram is not available")
 		return nil, nil, false
@@ -287,7 +284,8 @@ type tgUpdate struct {
 // the secret checks out, so Telegram does not retry a message forever.
 func (h *Handler) handleTelegramWebhook(w http.ResponseWriter, r *http.Request) {
 	bot := telegramFromEnv()
-	store, ok := h.repo.(telegramStore)
+	store := h.storesView().telegramStore
+	ok := store != nil
 	if bot == nil || !ok || bot.secret == "" ||
 		subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Telegram-Bot-Api-Secret-Token")), []byte(bot.secret)) != 1 {
 		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
@@ -493,7 +491,8 @@ func StartTelegramWorker(ctx context.Context, h *Handler, enabled access.Switch)
 	if h == nil {
 		return
 	}
-	store, ok := h.repo.(telegramStore)
+	store := h.storesView().telegramStore
+	ok := store != nil
 	if !ok {
 		return
 	}

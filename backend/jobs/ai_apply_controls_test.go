@@ -315,8 +315,6 @@ func proofRequest(t *testing.T, token, runID, runnerID, kind string, image []byt
 
 func proofMux(t *testing.T, store Store, files jobcontract.FileStore) *http.ServeMux {
 	t.Helper()
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	p := proProfile()
 	h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
 	h.SetFileStore(files)

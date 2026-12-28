@@ -50,7 +50,8 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 		event, err = h.repo.SetInterviewEventStatus(r.Context(), id, p.ID, "dismissed")
 	case "reopen":
 		// Undo for the two above. Optional on the store so test fakes need not grow it.
-		reopener, ok := h.repo.(interviewEventReopener)
+		reopener := h.storesView().interviewEventReopener
+		ok := reopener != nil
 		if !ok {
 			httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 			return

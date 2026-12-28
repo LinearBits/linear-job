@@ -248,7 +248,8 @@ func (h *Handler) checkPreflightAnswers(ctx context.Context, profileID string) (
 // paired, and when one was last used.
 func (h *Handler) extensionRunner(ctx context.Context, profileID string) aiApplyRunner {
 	runner := aiApplyRunner{}
-	ext, ok := h.repo.(extensionDataStore)
+	ext := h.storesView().extensionDataStore
+	ok := ext != nil
 	if !ok {
 		return runner
 	}

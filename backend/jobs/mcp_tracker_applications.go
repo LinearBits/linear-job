@@ -14,7 +14,8 @@ import (
 )
 
 func mcpCreateApplication(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
-	store, ok := h.repo.(manualApplicationStore)
+	store := h.storesView().manualApplicationStore
+	ok := store != nil
 	if !ok {
 		return nil, mcpUserError{"Application tracker is unavailable."}
 	}
@@ -100,8 +101,7 @@ func mcpCreateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 		AppliedAt:      appliedAt,
 	}
 	separate, _ := args["separate"].(bool)
-	if finder, ok := h.repo.(trackedJobFinder); ok {
-		lookup := ExtensionCaptureLookup{SourceURL: in.URL, CanonicalURL: in.URL}
+	if finder := h.storesView().trackedJobFinder; finder != nil {		lookup := ExtensionCaptureLookup{SourceURL: in.URL, CanonicalURL: in.URL}
 		lookup.describe(in.Title, in.Company, in.Location)
 		record, err := finder.FindExtensionCapture(ctx, p.ID, lookup)
 		if err != nil {

@@ -23,8 +23,7 @@ type preferenceEditStore interface {
 }
 
 func (h *Handler) patchApplicantProfile(ctx context.Context, profileID string, in ApplicantProfile, fields []string) (ApplicantProfile, error) {
-	if store, ok := h.repo.(profilePatchStore); ok {
-		return store.PatchApplicantProfile(ctx, profileID, in, fields)
+	if store := h.storesView().profilePatchStore; store != nil {		return store.PatchApplicantProfile(ctx, profileID, in, fields)
 	}
 	stored, err := h.repo.GetApplicantProfile(ctx, profileID)
 	if err != nil {
@@ -40,8 +39,7 @@ func (h *Handler) patchApplicantProfile(ctx context.Context, profileID string, i
 }
 
 func (h *Handler) patchApplyPreferences(ctx context.Context, profileID string, in ApplyPreferences, fields []string) (ApplyPreferences, error) {
-	if store, ok := h.repo.(profilePatchStore); ok {
-		return store.PatchApplyPreferences(ctx, profileID, in, fields)
+	if store := h.storesView().profilePatchStore; store != nil {		return store.PatchApplyPreferences(ctx, profileID, in, fields)
 	}
 	merged, err := h.repo.GetApplyPreferences(ctx, profileID)
 	if err != nil {
@@ -52,8 +50,7 @@ func (h *Handler) patchApplyPreferences(ctx context.Context, profileID string, i
 }
 
 func (h *Handler) editApplyPreferences(ctx context.Context, profileID string, edit func(*ApplyPreferences) (bool, error)) (ApplyPreferences, error) {
-	if store, ok := h.repo.(preferenceEditStore); ok {
-		return store.EditApplyPreferences(ctx, profileID, edit)
+	if store := h.storesView().preferenceEditStore; store != nil {		return store.EditApplyPreferences(ctx, profileID, edit)
 	}
 	stored, err := h.repo.GetApplyPreferences(ctx, profileID)
 	if err != nil {
@@ -66,8 +63,7 @@ func (h *Handler) editApplyPreferences(ctx context.Context, profileID string, ed
 }
 
 func (h *Handler) setApplicantProfileExtra(ctx context.Context, profileID string, set map[string]string, remove []string) error {
-	if store, ok := h.repo.(profilePatchStore); ok {
-		return store.SetApplicantProfileExtra(ctx, profileID, set, remove)
+	if store := h.storesView().profilePatchStore; store != nil {		return store.SetApplicantProfileExtra(ctx, profileID, set, remove)
 	}
 	stored, err := h.repo.GetApplicantProfile(ctx, profileID)
 	if err != nil {
@@ -132,8 +128,7 @@ type profileFillStore interface {
 // fillApplyPreferences writes each group of in whose first field is blank on
 // the stored preferences and returns those first fields.
 func (h *Handler) fillApplyPreferences(ctx context.Context, profileID string, in ApplyPreferences, groups [][]string) ([]string, error) {
-	if store, ok := h.repo.(profileFillStore); ok {
-		return store.FillApplyPreferences(ctx, profileID, in, groups)
+	if store := h.storesView().profileFillStore; store != nil {		return store.FillApplyPreferences(ctx, profileID, in, groups)
 	}
 	merged, err := h.repo.GetApplyPreferences(ctx, profileID)
 	if err != nil {
@@ -203,7 +198,8 @@ func copyJSONFields[T any](dst *T, src T, names []string) {
 // repository decides blankness under the row lock and merges the key in one
 // statement, so a save made while enrichment ran is kept.
 func (h *Handler) saveResumeEnrichment(ctx context.Context, profileID string, read, fills ApplicantProfile, groups [][]string, buildMeta func(filled []string) ResumeEnrichmentMetadata) (ApplicantProfile, error) {
-	store, ok := h.repo.(profileFillStore)
+	store := h.storesView().profileFillStore
+	ok := store != nil
 	if !ok {
 		merged := read
 		meta := buildMeta(fillBlankJSONFields(&merged, fills, groups))

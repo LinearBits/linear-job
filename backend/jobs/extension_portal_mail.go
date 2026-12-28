@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -88,8 +87,7 @@ func (h *Handler) handleExtensionCredentials(w http.ResponseWriter, r *http.Requ
 	}
 	accountsCount := len(allAccounts)
 	if !listed {
-		if store, ok := h.repo.(aiApplyStore); ok {
-			if all, err := store.ListSiteAccounts(ctx, profileID); err != nil {
+		if store := h.storesView().aiApplyStore; store != nil {			if all, err := store.ListSiteAccounts(ctx, profileID); err != nil {
 				slog.Warn("jobs: extension credentials site account count failed", "profile", profileID, "error", err)
 			} else {
 				accountsCount = len(all)
@@ -158,7 +156,7 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 	}
 
 	if target == "shared" {
-		if !takePasswordReveal(w, r, profileID) {
+		if !h.takePasswordReveal(w, r, profileID) {
 			return
 		}
 		plain, found, err := h.defaultSitePassword(ctx, profileID)
@@ -201,7 +199,7 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
-	if !takePasswordReveal(w, r, profileID) {
+	if !h.takePasswordReveal(w, r, profileID) {
 		return
 	}
 	plain, err := h.siteAccountPassword(profileID, account)
@@ -281,10 +279,7 @@ func (h *Handler) handleExtensionListInboxThreads(w http.ResponseWriter, r *http
 	var threads []EmailThread
 	var total int
 	var err error
-	if store, ok := h.repo.(interface {
-		ListEmailThreads(ctx context.Context, profileID string, filter MailThreadFilter, limit, offset int32) ([]EmailThread, int, error)
-	}); ok {
-		filter := MailThreadFilter{
+	if store := h.storesView().emailThreadLister; store != nil {		filter := MailThreadFilter{
 			Q:             q,
 			Folder:        folder,
 			Label:         strings.TrimSpace(query.Get("label")),

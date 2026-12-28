@@ -69,7 +69,8 @@ func (h *Handler) registerDeviceNoteRoutes(mux access.Router) {
 }
 
 func (h *Handler) deviceNotesStore(w http.ResponseWriter) (deviceNotesStore, bool) {
-	store, ok := h.repo.(deviceNotesStore)
+	store := h.storesView().deviceNotesStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}

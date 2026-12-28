@@ -151,41 +151,57 @@ england australia india germany berlin paris toronto sydney melbourne dubai mumb
 	return out
 }()
 
-var passwordReveals = struct {
+type passwordRevealLimiter struct {
 	sync.Mutex
 	seen map[string][]time.Time
-}{seen: map[string][]time.Time{}}
+}
 
-// allowPasswordReveal counts one reveal for the profile in a sliding window
-// held in this process; when refused it returns how long until the next one.
-func allowPasswordReveal(profileID string, now time.Time) (bool, time.Duration) {
-	passwordReveals.Lock()
-	defer passwordReveals.Unlock()
-	if len(passwordReveals.seen) > 10000 {
-		for id, times := range passwordReveals.seen {
+func newPasswordRevealLimiter() *passwordRevealLimiter {
+	return &passwordRevealLimiter{seen: map[string][]time.Time{}}
+}
+
+func (h *Handler) passwordRevealLimiter() *passwordRevealLimiter {
+	if h == nil {
+		return newPasswordRevealLimiter()
+	}
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
+	if h.passwordReveals == nil {
+		h.passwordReveals = newPasswordRevealLimiter()
+	}
+	return h.passwordReveals
+}
+
+// allow counts one reveal for the profile in a sliding window held in this
+// process; when refused it returns how long until the next one.
+func (l *passwordRevealLimiter) allow(profileID string, now time.Time) (bool, time.Duration) {
+	l.Lock()
+	defer l.Unlock()
+	if len(l.seen) > 10000 {
+		for id, times := range l.seen {
 			if len(times) == 0 || now.Sub(times[len(times)-1]) >= aiApplyRevealWindow {
-				delete(passwordReveals.seen, id)
+				delete(l.seen, id)
 			}
 		}
 	}
-	recent := passwordReveals.seen[profileID][:0]
-	for _, at := range passwordReveals.seen[profileID] {
+	recent := l.seen[profileID][:0]
+	for _, at := range l.seen[profileID] {
 		if now.Sub(at) < aiApplyRevealWindow {
 			recent = append(recent, at)
 		}
 	}
 	if len(recent) >= aiApplyRevealLimit {
-		passwordReveals.seen[profileID] = recent
+		l.seen[profileID] = recent
 		return false, aiApplyRevealWindow - now.Sub(recent[0])
 	}
-	passwordReveals.seen[profileID] = append(recent, now)
+	l.seen[profileID] = append(recent, now)
 	return true, 0
 }
 
 // takePasswordReveal spends one of the profile's reveals, or audits the
 // refusal and writes 429.
-func takePasswordReveal(w http.ResponseWriter, r *http.Request, profileID string) bool {
-	ok, wait := allowPasswordReveal(profileID, time.Now())
+func (h *Handler) takePasswordReveal(w http.ResponseWriter, r *http.Request, profileID string) bool {
+	ok, wait := h.passwordRevealLimiter().allow(profileID, time.Now())
 	if ok {
 		return true
 	}

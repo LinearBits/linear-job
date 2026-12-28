@@ -245,7 +245,8 @@ func (h *Handler) handleListSentDates(w http.ResponseWriter, r *http.Request) {
 	if oldest := time.Now().Add(-sentDatesWindow); since.Before(oldest) {
 		since = oldest
 	}
-	store, ok := h.repo.(sentDatesStore)
+	store := h.storesView().sentDatesStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

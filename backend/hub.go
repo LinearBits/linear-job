@@ -413,7 +413,7 @@ func (h *Hub) Workers() []Worker {
 		}},
 		{Name: "jobs-resume-recovery", Run: func(ctx context.Context) {
 			h.resumes.StartProcessingRecovery(ctx)
-			<-ctx.Done()
+			h.resumes.AwaitBackgroundTasks(ctx)
 		}},
 		{Name: "jobs-erp-sync", Run: func(ctx context.Context) {
 			h.employer.ERPSync().RunReconcileWorker(ctx, h.moduleActive(jobcontract.FlagJobsHiring))

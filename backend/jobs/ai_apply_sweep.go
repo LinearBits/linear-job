@@ -31,7 +31,8 @@ func (h *Handler) RunAIApplySweepWorker(ctx context.Context, enabled access.Swit
 	if h == nil || h.repo == nil {
 		return
 	}
-	store, ok := h.repo.(aiApplySweepStore)
+	store := h.storesView().aiApplySweepStore
+	ok := store != nil
 	if !ok {
 		return
 	}

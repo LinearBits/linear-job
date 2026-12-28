@@ -318,8 +318,7 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 	}
 	touches := map[string]contactTouchAgg{}
 	openApps := []NetworkApplicationMatch{}
-	if crmStore, ok := h.repo.(networkCrmStore); ok {
-		// Without these every contact would read as never written to.
+	if crmStore := h.storesView().networkCrmStore; crmStore != nil {		// Without these every contact would read as never written to.
 		if touches, err = crmStore.ListContactTouchSummary(ctx, profileID); err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact history query failed")
 			return
@@ -457,8 +456,7 @@ func (h *Handler) executeQuickContactOutreach(w http.ResponseWriter, r *http.Req
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to record outreach")
 		return
 	}
-	if leadStore, ok := h.repo.(contactLeadFieldsStore); ok {
-		if err := leadStore.markContactReachedOut(ctx, contactID, profileID, followUpAt != nil, followUpAt); err != nil {
+	if leadStore := h.storesView().contactLeadFieldsStore; leadStore != nil {		if err := leadStore.markContactReachedOut(ctx, contactID, profileID, followUpAt != nil, followUpAt); err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to record outreach")
 			return
 		}

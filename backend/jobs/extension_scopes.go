@@ -151,7 +151,8 @@ func (h *Handler) extensionTokenScopes(ctx context.Context, p *jobcontract.Profi
 }
 
 func (h *Handler) aiApplyEnabledFor(ctx context.Context, p *jobcontract.Profile) bool {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok || !h.hasEntitlement(ctx, p, jobcontract.FlagAutoApply) {
 		return false
 	}

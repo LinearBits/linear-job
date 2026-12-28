@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobparse"
@@ -85,23 +86,23 @@ func (h *Handler) spawnBackgroundTask(
 	bg.wg.Add(1)
 	bg.mu.Unlock()
 
-	go func() {
+	safe.GoFunc("jobs.background_task", func() {
 		defer bg.wg.Done()
 		if onDone != nil {
 			defer onDone()
 		}
+		ctx, cancel := context.WithTimeout(base, timeout)
+		defer cancel()
 		defer func() {
 			if rec := recover(); rec != nil {
 				attrs := make([]any, 0, len(logAttrs)+2)
 				attrs = append(attrs, logAttrs...)
 				attrs = append(attrs, "panic", rec)
-				slog.Error(panicLabel, attrs...)
+				slog.ErrorContext(ctx, panicLabel, attrs...)
 			}
 		}()
-		ctx, cancel := context.WithTimeout(base, timeout)
-		defer cancel()
 		fn(ctx)
-	}()
+	})
 	return true
 }
 

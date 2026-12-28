@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/safe"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -320,9 +321,23 @@ type resumeEnrichmentRegistry struct {
 	slots map[string]*resumeEnrichmentSlot
 }
 
-var resumeEnrichmentRuns = &resumeEnrichmentRegistry{slots: map[string]*resumeEnrichmentSlot{}}
+func newResumeEnrichmentRegistry() *resumeEnrichmentRegistry {
+	return &resumeEnrichmentRegistry{slots: map[string]*resumeEnrichmentSlot{}}
+}
 
-func (r *resumeEnrichmentRegistry) enqueue(profileID string, work resumeEnrichmentWork) {
+func (h *Handler) enrichmentRegistry() *resumeEnrichmentRegistry {
+	if h == nil {
+		return newResumeEnrichmentRegistry()
+	}
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
+	if h.enrichment == nil {
+		h.enrichment = newResumeEnrichmentRegistry()
+	}
+	return h.enrichment
+}
+
+func (r *resumeEnrichmentRegistry) enqueue(profileID string, work resumeEnrichmentWork, wg *sync.WaitGroup) {
 	r.mu.Lock()
 	if slot, exists := r.slots[profileID]; exists {
 		slot.pending = &work
@@ -337,16 +352,23 @@ func (r *resumeEnrichmentRegistry) enqueue(profileID string, work resumeEnrichme
 	r.slots[profileID] = slot
 	r.mu.Unlock()
 
-	go func(cur resumeEnrichmentWork) {
+	if wg != nil {
+		wg.Add(1)
+	}
+	safe.GoFunc("jobs.resume_enrichment", func() {
+		if wg != nil {
+			defer wg.Done()
+		}
 		defer func() {
 			if rec := recover(); rec != nil {
 				slog.Error("jobs: resume enrichment panicked; recovered",
-					"profile", profileID, "resume", cur.resumeID, "panic", rec, "stack", string(debug.Stack()))
+					"profile", profileID, "resume", work.resumeID, "panic", rec, "stack", string(debug.Stack()))
 				r.mu.Lock()
 				delete(r.slots, profileID)
 				r.mu.Unlock()
 			}
 		}()
+		cur := work
 		for {
 			r.runOne(profileID, slot, cur)
 			r.mu.Lock()
@@ -361,7 +383,7 @@ func (r *resumeEnrichmentRegistry) enqueue(profileID string, work resumeEnrichme
 			r.mu.Unlock()
 			return
 		}
-	}(work)
+	})
 }
 
 func (r *resumeEnrichmentRegistry) runOne(profileID string, slot *resumeEnrichmentSlot, cur resumeEnrichmentWork) {
@@ -406,12 +428,12 @@ func (h *Handler) EnrichFromResumeMappingDetached(ctx context.Context, profileID
 		return
 	}
 	mappingCopy := append(json.RawMessage(nil), mapping...)
-	resumeEnrichmentRuns.enqueue(profileID, resumeEnrichmentWork{
+	h.enrichmentRegistry().enqueue(profileID, resumeEnrichmentWork{
 		h:        h,
 		baseCtx:  ctx,
 		resumeID: resumeID,
 		mapping:  mappingCopy,
-	})
+	}, &h.backgroundTasks().wg)
 }
 
 // handleEnrichAnswersFromResume serves POST /api/jobs/answers/enrich-from-resume.

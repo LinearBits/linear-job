@@ -443,7 +443,8 @@ func (h *Handler) handlePipelineVelocity(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(pipelineVelocityStore)
+	store := h.storesView().pipelineVelocityStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

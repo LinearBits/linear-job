@@ -388,7 +388,8 @@ type aiApplyQueueHoldStore interface {
 }
 
 func (h *Handler) notifyQueueHold(ctx context.Context, profileID, body string) {
-	store, ok := h.repo.(aiApplyQueueHoldStore)
+	store := h.storesView().aiApplyQueueHoldStore
+	ok := store != nil
 	if !ok {
 		return
 	}

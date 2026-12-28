@@ -53,11 +53,13 @@ func (h *Handler) RunApplyIdentityWorker(ctx context.Context, enabled access.Swi
 // provisionApplyIdentities gives up to one batch of members their apply inbox
 // and site username, and reports how many it completed.
 func (h *Handler) provisionApplyIdentities(ctx context.Context) int {
-	lister, ok := h.repo.(applyIdentityStore)
+	lister := h.storesView().applyIdentityStore
+	ok := lister != nil
 	if !ok {
 		return 0
 	}
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok = store != nil
 	if !ok {
 		return 0
 	}

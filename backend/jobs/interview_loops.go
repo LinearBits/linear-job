@@ -109,7 +109,8 @@ func (h *Handler) hydratePrepNoteSlice(ctx context.Context, profileID string, no
 	if len(notes) == 0 {
 		return
 	}
-	store, ok := h.repo.(interviewPrepExtrasStore)
+	store := h.storesView().interviewPrepExtrasStore
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -152,7 +153,8 @@ func (h *Handler) updateInterviewPrepExtras(
 	if !setChecklist && thankYouSentAt == nil && !clearThankYou && !setRecommended {
 		return nil
 	}
-	store, ok := h.repo.(interviewPrepExtrasStore)
+	store := h.storesView().interviewPrepExtrasStore
+	ok := store != nil
 	if !ok {
 		return fmt.Errorf("interview checklist storage unavailable")
 	}
@@ -369,7 +371,8 @@ type interviewLoopApplicationsStore interface {
 // The newest page of the tracker is not enough: with a hundred newer saves an
 // interview-stage application, and its rounds, dropped off the view.
 func (h *Handler) interviewLoopApplications(ctx context.Context, profileID string, notes []InterviewPrepNoteDTO, events []InterviewEvent) ([]Application, error) {
-	store, ok := h.repo.(interviewLoopApplicationsStore)
+	store := h.storesView().interviewLoopApplicationsStore
+	ok := store != nil
 	if !ok {
 		page, err := h.repo.ListApplications(ctx, profileID, 100, 0, "", "")
 		return page.Applications, err
@@ -554,19 +557,8 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 			recIDs = append(recIDs, rec.ProblemID)
 		}
 	}
-	type interviewDebriefStore interface {
-		CreateInterviewPrepNoteWithExtras(
-			ctx context.Context,
-			profileID, applicationID, roundName, roundType, interviewers, questionsAsked, notes, outcome string,
-			scheduledAt *time.Time,
-			rating *int,
-			checklist []PrepChecklistItem,
-			recommended []string,
-		) (InterviewPrepNoteDTO, error)
-	}
 	var note InterviewPrepNoteDTO
-	if atomicStore, ok := h.repo.(interviewDebriefStore); ok {
-		note, err = atomicStore.CreateInterviewPrepNoteWithExtras(
+	if atomicStore := h.storesView().interviewDebriefStore; atomicStore != nil {		note, err = atomicStore.CreateInterviewPrepNoteWithExtras(
 			ctx, p.ID, appID, roundName, roundType,
 			"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
 			checklist, recIDs,

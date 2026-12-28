@@ -80,8 +80,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		if availabilityReason != "" {
 			reason = availabilityReason
 		}
-		if guard, ok := h.repo.(emailApplySendGuardStore); ok {
-			guardReason, err := guard.EmailApplySendReviewReason(ctx, op)
+		if guard := h.storesView().emailApplySendGuardStore; guard != nil {			guardReason, err := guard.EmailApplySendReviewReason(ctx, op)
 			if err != nil {
 				return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
 			}

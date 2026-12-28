@@ -49,7 +49,8 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(manualApplicationStore)
+	store := h.storesView().manualApplicationStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

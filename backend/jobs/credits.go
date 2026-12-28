@@ -78,8 +78,7 @@ func (h *Handler) profileCredits(ctx context.Context, p *profile.Profile) (credi
 }
 
 func (h *Handler) loadCreditSnapshot(ctx context.Context, p *profile.Profile, appID pgtype.UUID, allowance int) (creditSnapshot, error) {
-	if reader, ok := h.repo.(creditSnapshotReader); ok {
-		if err := h.ensureMonthlyCredits(ctx, p, allowance); err != nil {
+	if reader := h.storesView().creditSnapshotReader; reader != nil {		if err := h.ensureMonthlyCredits(ctx, p, allowance); err != nil {
 			return creditSnapshot{}, err
 		}
 		return reader.readCreditSnapshot(ctx, p.ID, appID, allowance)

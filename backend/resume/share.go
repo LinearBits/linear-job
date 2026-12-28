@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"golang.org/x/text/unicode/norm"
 )
@@ -254,29 +254,31 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"share": share})
 }
 
-// shareViews drops repeat opens of one link from one address within half an
-// hour, so a refresh is not a new view.
-var shareViews = struct {
-	sync.Mutex
-	seen map[string]time.Time
-}{seen: map[string]time.Time{}}
-
 const shareViewWindow = 30 * time.Minute
 
 const maxShareViewKeys = 10000
 
-func firstShareView(slug, addr string, now time.Time) bool {
-	shareViews.Lock()
-	defer shareViews.Unlock()
-	if len(shareViews.seen) >= maxShareViewKeys {
-		// Bounded: starting over costs at most a few double-counted refreshes.
-		shareViews.seen = make(map[string]time.Time, 1024)
+func (h *Handler) shareViewCache() *ttlcache.TTLCache[string, struct{}] {
+	if h == nil {
+		return ttlcache.New[string, struct{}](maxShareViewKeys)
+	}
+	h.shareViewsMu.Lock()
+	defer h.shareViewsMu.Unlock()
+	if h.shareViews == nil {
+		h.shareViews = ttlcache.New[string, struct{}](maxShareViewKeys)
+	}
+	return h.shareViews
+}
+
+func firstShareView(cache *ttlcache.TTLCache[string, struct{}], slug, addr string, now time.Time) bool {
+	if cache == nil {
+		return true
 	}
 	key := slug + "|" + addr
-	if at, ok := shareViews.seen[key]; ok && now.Sub(at) < shareViewWindow {
+	if _, ok := cache.GetAt(now, key); ok {
 		return false
 	}
-	shareViews.seen[key] = now
+	cache.SetAt(now, key, struct{}{}, shareViewWindow)
 	return true
 }
 
@@ -317,7 +319,7 @@ func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 		}
 		shared.VerifiedPortfolio = portfolio
 	}
-	if r.URL.Query().Get("preview") != "1" && firstShareView(slug, clientip.LimitKey(r), time.Now()) {
+	if r.URL.Query().Get("preview") != "1" && firstShareView(h.shareViewCache(), slug, clientip.LimitKey(r), time.Now()) {
 		// A lost view count must not cost the visitor the résumé.
 		if err := store.CountResumeShareView(r.Context(), slug); err != nil {
 			slog.Warn("resume: share view count failed", "error", err)

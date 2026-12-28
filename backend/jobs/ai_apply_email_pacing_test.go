@@ -136,8 +136,6 @@ func (s *unreadableSettingsPacer) TakeAIApplySlot(context.Context, string, strin
 }
 
 func TestEmailSlotNeedsThePersonalLimit(t *testing.T) {
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	store := &unreadableSettingsPacer{deferredEmailRunStore: &deferredEmailRunStore{settingsErr: errors.New("database unavailable")}}
 	h := newTestHandler(store, nil, nil, nil, nil, nil)
 	if _, _, err := h.takeEmailSlot(context.Background(), proProfile().ID, "manual", "email:jobs@acme.test"); err == nil || store.taken != 0 {

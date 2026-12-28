@@ -379,14 +379,12 @@ func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, tz st
 			loaded = defaultApplyPreferences()
 		}
 		prefs = loaded
-		if statsStore, ok := h.repo.(dailyPlanStatsStore); ok && (!isDBChecked(h.repo) || storeHasDB(h.repo)) {
-			if loaded, serr := statsStore.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
+		if statsStore := h.storesView().dailyPlanStatsStore; statsStore != nil && (!isDBChecked(h.repo) || storeHasDB(h.repo)) {			if loaded, serr := statsStore.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
 				stats = loaded
 			}
 		}
 	}, func() {
-		if store, ok := h.repo.(followUpCountStore); ok {
-			if count, cerr := store.CountDueFollowUps(ctx, profileID, now); cerr == nil {
+		if store := h.storesView().followUpCountStore; store != nil {			if count, cerr := store.CountDueFollowUps(ctx, profileID, now); cerr == nil {
 				followUpsCount = count
 			}
 		}

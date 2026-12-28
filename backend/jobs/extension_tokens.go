@@ -139,7 +139,8 @@ func (h *Handler) ExtensionTokenProfile(ctx context.Context, r *http.Request) (p
 	if !present {
 		return "", false, false, nil
 	}
-	store, supported := h.repo.(extensionDataStore)
+	store := h.storesView().extensionDataStore
+	supported := store != nil
 	if !supported {
 		return "", true, false, nil
 	}

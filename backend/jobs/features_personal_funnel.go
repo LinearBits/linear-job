@@ -40,7 +40,8 @@ func (h *Handler) handleAnalyticsFunnel(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(searchFunnelStore)
+	store := h.storesView().searchFunnelStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

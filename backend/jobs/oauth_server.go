@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +21,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 // OAuth for the LinearBits MCP endpoint, hosted by the embedded Jobs connector.
@@ -127,7 +127,8 @@ type oauthStore interface {
 }
 
 func (h *Handler) oauth() (oauthStore, bool) {
-	store, ok := h.repo.(oauthStore)
+	store := h.storesView().oauthStore
+	ok := store != nil
 	return store, ok
 }
 
@@ -146,7 +147,7 @@ func randomToken(prefix string) (string, error) {
 
 // apiBaseURL is where this API is reached from outside.
 func apiBaseURL(r *http.Request) string {
-	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("API_PUBLIC_URL")), "/"); v != "" {
+	if v := config.APIPublicURL(); v != "" {
 		return v
 	}
 	scheme := "https"
@@ -161,7 +162,7 @@ func apiBaseURL(r *http.Request) string {
 
 // appBaseURL is where the web app (and its consent page) lives.
 func appBaseURL(r *http.Request) string {
-	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL")), "/"); v != "" {
+	if v := config.AppURL(); v != "" {
 		return v
 	}
 	return apiBaseURL(r)

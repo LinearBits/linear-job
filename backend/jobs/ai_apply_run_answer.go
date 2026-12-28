@@ -92,7 +92,8 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	learning, hasLearning := h.learningStore()
-	store, hasStore := h.repo.(aiApplyAnswerStore)
+	store := h.storesView().aiApplyAnswerStore
+	hasStore := store != nil
 	if !hasLearning || !hasStore {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
 		return

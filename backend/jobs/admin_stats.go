@@ -30,7 +30,8 @@ func (h *Handler) handleAutoApplyAdminStats(w http.ResponseWriter, r *http.Reque
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
-	store, ok := h.repo.(autoApplyAdminStatsStore)
+	store := h.storesView().autoApplyAdminStatsStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

@@ -34,7 +34,8 @@ func (h *Handler) handlePipelinePolicy(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(pipelinePolicyStore)
+	store := h.storesView().pipelinePolicyStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, 503, "pipeline settings unavailable")
 		return
@@ -62,9 +63,8 @@ func (h *Handler) RunPipelineLifecycleWorker(ctx context.Context, enabled access
 	if h == nil || h.repo == nil {
 		return
 	}
-	store, ok := h.repo.(interface {
-		CloseUnansweredApplications(context.Context, time.Time) (int64, error)
-	})
+	store := h.storesView().unansweredApplicationsCloser
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -74,8 +74,7 @@ func (h *Handler) RunPipelineLifecycleWorker(ctx context.Context, enabled access
 		}
 		pass, cancel := context.WithTimeout(ctx, 45*time.Second)
 		defer cancel()
-		if pruner, ok := h.repo.(interface{ PruneExpiredRecords(context.Context) error }); ok {
-			if err := pruner.PruneExpiredRecords(pass); err != nil {
+		if pruner := h.storesView().expiredRecordsPruner; pruner != nil {			if err := pruner.PruneExpiredRecords(pass); err != nil {
 				slog.Warn("jobs: retention pass failed", "error", err)
 			}
 		}
@@ -115,7 +114,8 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(pipelinePolicyStore)
+	store := h.storesView().pipelinePolicyStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, 503, "Review unavailable")
 		return

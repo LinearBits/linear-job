@@ -50,8 +50,7 @@ func (h *Handler) handleExtensionListFollowUps(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	if _, ok := h.repo.(followUpQueueStore); !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+	if h.storesView().followUpQueueStore == nil {		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return
 	}
 	items, err := h.buildFollowUpQueueForProfile(r.Context(), profileID, "")
@@ -385,7 +384,8 @@ type applicationFollowUpWriter interface {
 }
 
 func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
-	store, ok := h.repo.(applicationFollowUpWriter)
+	store := h.storesView().applicationFollowUpWriter
+	ok := store != nil
 	if !ok {
 		return errors.New("application follow-ups unavailable")
 	}
@@ -413,7 +413,8 @@ type contactFollowUpWriter interface {
 }
 
 func (h *Handler) updateContactFollowUp(ctx context.Context, in ContactTouchInput, now time.Time) error {
-	store, ok := h.repo.(contactFollowUpWriter)
+	store := h.storesView().contactFollowUpWriter
+	ok := store != nil
 	if !ok {
 		return errors.New("contact follow-ups are unavailable")
 	}

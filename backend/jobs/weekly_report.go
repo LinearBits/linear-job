@@ -227,7 +227,8 @@ func (h *Handler) handleWeeklyCareerReport(w http.ResponseWriter, r *http.Reques
 	}
 	now := time.Now().UTC()
 	since := now.Add(-time.Duration(days) * 24 * time.Hour)
-	store, ok := h.repo.(weeklyReportStore)
+	store := h.storesView().weeklyReportStore
+	ok = store != nil
 	if !ok {
 		report := finalizeWeeklyReport(WeeklyCareerReport{
 			PeriodDays:  days,
@@ -252,8 +253,7 @@ func (h *Handler) handleWeeklyCareerReport(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	highPriorityFollowUps := 0
-	if fq, ok := h.repo.(followUpQueueStore); ok {
-		// Count what the outreach queue itself shows as priority 1: a bare
+	if fq := h.storesView().followUpQueueStore; fq != nil {		// Count what the outreach queue itself shows as priority 1: a bare
 		// "past round" test counted rounds of any age and ones the user just
 		// followed up on, which the queue (7-day window, 5-day suppression)
 		// never lists, so the report promised items that were not there.

@@ -108,7 +108,8 @@ func (h *Handler) registerCompanyOpeningRoutes(mux access.Router) {
 }
 
 func (h *Handler) companyOpeningsStore(w http.ResponseWriter) (companyOpeningsStore, bool) {
-	store, ok := h.repo.(companyOpeningsStore)
+	store := h.storesView().companyOpeningsStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -462,7 +463,8 @@ func (g *openingShareGate) allow(profileID, slug string, openings []careersite.O
 // to date. Companion-only listings require quorum across distinct profiles and
 // per-profile hourly caps before publishing globally.
 func (h *Handler) shareListings(profileID string, listings []sharedListing) {
-	store, ok := h.repo.(companyOpeningsStore)
+	store := h.storesView().companyOpeningsStore
+	ok := store != nil
 	if !ok {
 		return
 	}

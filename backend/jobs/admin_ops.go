@@ -57,7 +57,8 @@ func (h *Handler) adminStore(w http.ResponseWriter, r *http.Request) (adminOpsSt
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return nil, false
 	}
-	store, ok := h.repo.(adminOpsStore)
+	store := h.storesView().adminOpsStore
+	ok := store != nil
 	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return nil, false

@@ -59,7 +59,8 @@ func extensionDeviceName(raw string) string {
 }
 
 func (h *Handler) connectionStore(w http.ResponseWriter) (extensionConnectionStore, bool) {
-	store, ok := h.repo.(extensionConnectionStore)
+	store := h.storesView().extensionConnectionStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "extension connections are unavailable")
 	}

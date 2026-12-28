@@ -44,7 +44,7 @@ func backendRoot(t *testing.T) string {
 // only listed lower packages within modulePrefix.
 var allowedInternalDeps = map[string][]string{
 	".": {
-		"access", "db/migrations", "eligibility", "employer", "internal/jobdb", "internal/privateworkspace",
+		"access", "db/migrations", "eligibility", "employer", "internal/config", "internal/jobdb", "internal/privateworkspace",
 		"jobs", "mailinbound", "notify", "privacy", "resume",
 	},
 	"db/migrations":             {},
@@ -52,6 +52,7 @@ var allowedInternalDeps = map[string][]string{
 	"access/accesstest":         {},
 	"eligibility":               {},
 	"internal/applymail":        {},
+	"internal/config":           {},
 	"internal/jobai":            {},
 	"internal/jobmail":          {},
 	"internal/careersite":       {"internal/jobparse", "internal/roles"},
@@ -64,12 +65,12 @@ var allowedInternalDeps = map[string][]string{
 	"internal/resumefocus":      {},
 	"internal/resumedates":      {},
 	"internal/jobdb/postgres":   {},
-	"internal/jobdb":            {"db/migrations", "internal/jobdb/postgres"},
+	"internal/jobdb":            {"db/migrations", "internal/config", "internal/jobdb/postgres"},
 	"notify":                    {"access", "internal/jobdb", "internal/jobmail"},
 	"employer":                  {"access", "eligibility", "internal/applymail", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
-	"resume":                    {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
+	"resume":                    {"access", "internal/config", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":               {"access", "internal/applymail", "internal/jobai"},
-	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
+	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/config", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
 }
 
 func TestLayerBoundaries(t *testing.T) {

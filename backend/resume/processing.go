@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
@@ -72,6 +73,10 @@ type resumeProcessingJob struct {
 // resumeBackgroundProcessor bounds both queued goroutines and active AI calls
 // without keeping idle per-handler workers alive in tests or short-lived tools.
 type resumeBackgroundProcessor struct {
+	mu      sync.Mutex
+	baseCtx context.Context
+	closed  bool
+	wg      sync.WaitGroup
 	pending chan struct{}
 	active  chan struct{}
 }
@@ -83,30 +88,69 @@ func newResumeBackgroundProcessor() *resumeBackgroundProcessor {
 	}
 }
 
+func (p *resumeBackgroundProcessor) bind(ctx context.Context) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	p.baseCtx = ctx
+	p.closed = false
+	p.mu.Unlock()
+}
+
+func (p *resumeBackgroundProcessor) await(ctx context.Context) {
+	if p == nil {
+		return
+	}
+	p.bind(ctx)
+	<-ctx.Done()
+	p.mu.Lock()
+	p.closed = true
+	p.mu.Unlock()
+	p.wg.Wait()
+}
+
 func (p *resumeBackgroundProcessor) submit(run func(context.Context)) bool {
 	if p == nil {
 		return false
 	}
-	select {
-	case p.pending <- struct{}{}:
-	default:
+	p.mu.Lock()
+	base := p.baseCtx
+	if base == nil {
+		base = context.Background()
+	}
+	if p.closed || base.Err() != nil {
+		p.mu.Unlock()
 		return false
 	}
+	select {
+	case p.pending <- struct{}{}:
+		p.wg.Add(1)
+	default:
+		p.mu.Unlock()
+		return false
+	}
+	p.mu.Unlock()
 
-	go func() {
+	safe.GoFunc("resume.background_processing", func() {
+		defer p.wg.Done()
 		defer func() {
 			<-p.pending
 			if recovered := recover(); recovered != nil {
 				slog.Error("resume: background processing panic", "panic", recovered)
 			}
 		}()
-		p.active <- struct{}{}
-		defer func() { <-p.active }()
+		select {
+		case p.active <- struct{}{}:
+			defer func() { <-p.active }()
+		case <-base.Done():
+			return
+		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), resumeProcessingTimeout)
+		ctx, cancel := context.WithTimeout(base, resumeProcessingTimeout)
 		defer cancel()
 		run(ctx)
-	}()
+	})
 	return true
 }
 
@@ -172,7 +216,17 @@ func (h *Handler) indexSavedMapping(
 // StartProcessingRecovery runs the résumé housekeeping loops: stale
 // processing leases every minute, and the purge of deleted résumés whose
 // restore window has closed every hour.
+func (h *Handler) AwaitBackgroundTasks(ctx context.Context) {
+	if h == nil || h.processor == nil {
+		return
+	}
+	h.processor.await(ctx)
+}
+
 func (h *Handler) StartProcessingRecovery(ctx context.Context) {
+	if h.processor != nil {
+		h.processor.bind(ctx)
+	}
 	h.startDeletedResumePurge(ctx)
 	h.startOriginalCompaction(ctx)
 	store, ok := h.repo.(resumeProcessingRecoveryStore)

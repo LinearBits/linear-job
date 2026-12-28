@@ -334,7 +334,8 @@ func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID,
 			slog.Warn("jobs: extension upsert lead fields failed", "error", err)
 		}
 	}
-	leadStore, ok := h.repo.(applicationLeadDefaultsStore)
+	leadStore := h.storesView().applicationLeadDefaultsStore
+	ok := leadStore != nil
 	if !ok {
 		return
 	}

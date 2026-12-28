@@ -65,7 +65,8 @@ func (h *Handler) RunInProgressReminderWorker(ctx context.Context, enabled acces
 }
 
 func (h *Handler) runInProgressReminderPass(ctx context.Context, now time.Time) {
-	store, ok := h.repo.(inProgressReminderStore)
+	store := h.storesView().inProgressReminderStore
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -110,8 +111,7 @@ func (h *Handler) deliverInProgressDigest(ctx context.Context, store inProgressR
 		delivered = true
 	}
 
-	if enqueuer, ok := h.repo.(notificationEmailEnqueuer); ok {
-		dayKey := now.UTC().Format("2006-01-02")
+	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {		dayKey := now.UTC().Format("2006-01-02")
 		digestSubject := "Finish your in-progress applications in Linear Jobs"
 		queued, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
 			ProfileID:     profileID,

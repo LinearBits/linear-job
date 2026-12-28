@@ -25,7 +25,8 @@ func sniffPhotoType(data []byte) (string, bool) {
 }
 
 func (h *Handler) photoStore(w http.ResponseWriter) (applicantPhotoStore, bool) {
-	store, ok := h.repo.(applicantPhotoStore)
+	store := h.storesView().applicantPhotoStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "photo storage not available")
 	}

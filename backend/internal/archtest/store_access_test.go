@@ -54,7 +54,7 @@ func TestHandlersUseStoreInterfaces(t *testing.T) {
 			return err
 		}
 		poolOwner := strings.HasPrefix(rel, "internal/jobdb/")
-		for kind, n := range storeShortcuts(file, poolOwner) {
+		for kind, n := range storeShortcuts(file, rel, poolOwner) {
 			counts[rel+"\t"+kind] += n
 		}
 		return nil
@@ -116,14 +116,21 @@ func TestHandlersUseStoreInterfaces(t *testing.T) {
 	}
 }
 
-// storeShortcuts counts *Repository type assertions and Pool() calls.
-func storeShortcuts(file *ast.File, poolOwner bool) map[string]int {
+// storeShortcuts counts *Repository type assertions, Pool() calls, and
+// runtime h.repo.(...) assertions in jobs/ (outside jobs/stores_bind.go).
+func storeShortcuts(file *ast.File, rel string, poolOwner bool) map[string]int {
 	found := map[string]int{}
+	checkJobsRepoAssert := strings.HasPrefix(rel, "jobs/") && rel != "jobs/stores_bind.go"
 	ast.Inspect(file, func(n ast.Node) bool {
 		switch node := n.(type) {
 		case *ast.TypeAssertExpr:
 			if star, ok := node.Type.(*ast.StarExpr); ok && namesRepository(star.X) {
 				found["repository-downcast"]++
+			}
+			if checkJobsRepoAssert {
+				if sel, ok := node.X.(*ast.SelectorExpr); ok && isIdent(sel.X, "h") && sel.Sel.Name == "repo" {
+					found["repo-type-assert"]++
+				}
 			}
 		case *ast.TypeSwitchStmt:
 			ast.Inspect(node.Body, func(c ast.Node) bool {

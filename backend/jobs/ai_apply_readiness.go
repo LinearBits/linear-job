@@ -43,8 +43,7 @@ func (h *Handler) readinessAnswerCounts(ctx context.Context, profileID string) (
 		answerCount = len(answers)
 	}
 	openRequests := 0
-	if rs, ok := h.repo.(aiApplyReadinessRequestsStore); ok {
-		if n, err := rs.ListReadinessAnswerRequests(ctx, profileID, answeredRequestLabels(answers)); err == nil {
+	if rs := h.storesView().aiApplyReadinessRequestsStore; rs != nil {		if n, err := rs.ListReadinessAnswerRequests(ctx, profileID, answeredRequestLabels(answers)); err == nil {
 			openRequests = n
 		}
 	}

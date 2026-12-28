@@ -82,7 +82,8 @@ func (history reapplyHistory) cutoff() time.Time {
 }
 
 func (h *Handler) submittedHistory(ctx context.Context, profileID string, days int, now time.Time) (reapplyHistory, error) {
-	store, ok := h.repo.(reapplyHistoryStore)
+	store := h.storesView().reapplyHistoryStore
+	ok := store != nil
 	if !ok || days <= 0 {
 		return reapplyHistory{}, nil
 	}
@@ -96,7 +97,8 @@ func (h *Handler) submittedHistory(ctx context.Context, profileID string, days i
 }
 
 func (h *Handler) claimHistory(ctx context.Context, profileID, runID string, days int, now time.Time) (reapplyHistory, error) {
-	store, ok := h.repo.(aiApplyClaimPriorStore)
+	store := h.storesView().aiApplyClaimPriorStore
+	ok := store != nil
 	if !ok {
 		return reapplyHistory{}, nil
 	}
@@ -256,8 +258,7 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		return
 	}
 	cooldownDays := defaultReapplyCooldownDays
-	if aiStore, ok := h.repo.(aiApplyStore); ok {
-		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
+	if aiStore := h.storesView().aiApplyStore; aiStore != nil {		if settings, err := aiStore.GetAIApplySettings(ctx, p.ID); err == nil {
 			cooldownDays = settings.ReapplyCooldownDays
 		}
 	}

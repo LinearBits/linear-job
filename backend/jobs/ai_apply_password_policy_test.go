@@ -101,14 +101,6 @@ func TestPasswordRevealsAreAuditedAndRateLimited(t *testing.T) {
 	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	p := proProfile()
 	p.ID = "dddddddd-dddd-4ddd-8ddd-ddddddddddd1"
-	passwordReveals.Lock()
-	delete(passwordReveals.seen, p.ID)
-	passwordReveals.Unlock()
-	t.Cleanup(func() {
-		passwordReveals.Lock()
-		delete(passwordReveals.seen, p.ID)
-		passwordReveals.Unlock()
-	})
 	const shared, site = "Bluebird+Kettle+Orbit7", "Workday-Site-Pass-9"
 	store := newE2EPipelineStore(p.ID, "ljx_reveal_limit")
 	store.credRec = AIApplyCredentialsRecord{PasswordEnc: encryptedSharedPassword(t, p.ID, shared)}

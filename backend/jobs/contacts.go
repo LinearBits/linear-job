@@ -46,7 +46,8 @@ func validateContactLinkedInURL(raw string) (string, bool) {
 }
 
 func (h *Handler) contactStore() (contactStore, bool) {
-	s, ok := h.repo.(contactStore)
+	s := h.storesView().contactStore
+	ok := s != nil
 	return s, ok
 }
 

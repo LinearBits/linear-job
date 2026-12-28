@@ -113,8 +113,7 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	}
 
 	if company != "" {
-		if cStore, ok := h.repo.(extensionCompanyContactsStore); ok {
-			if contacts, total, cerr := cStore.ListWarmContactsAtCompany(r.Context(), profileID, company, 3); cerr == nil {
+		if cStore := h.storesView().extensionCompanyContactsStore; cStore != nil {			if contacts, total, cerr := cStore.ListWarmContactsAtCompany(r.Context(), profileID, company, 3); cerr == nil {
 				resp["warmContactsCount"] = total
 				if contacts != nil {
 					resp["warmContacts"] = contacts
@@ -124,14 +123,12 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	}
 
 	cooldownDays := defaultReapplyCooldownDays
-	if aiStore, ok := h.repo.(aiApplyStore); ok {
-		if settings, err := aiStore.GetAIApplySettings(r.Context(), profileID); err == nil {
+	if aiStore := h.storesView().aiApplyStore; aiStore != nil {		if settings, err := aiStore.GetAIApplySettings(r.Context(), profileID); err == nil {
 			cooldownDays = settings.ReapplyCooldownDays
 		}
 	}
 	if cooldownDays > 0 {
-		if histStore, ok := h.repo.(reapplyHistoryStore); ok {
-			now := time.Now().UTC()
+		if histStore := h.storesView().reapplyHistoryStore; histStore != nil {			now := time.Now().UTC()
 			if priors, perr := histStore.ListRecentSubmittedApplications(r.Context(), profileID, now.Add(-time.Duration(cooldownDays)*24*time.Hour)); perr == nil {
 				canon := firstNonBlank(applyURL, pageURL)
 				if conflict := detectReapplyConflict(reapplyTarget{

@@ -43,7 +43,8 @@ func (h *Handler) handleExportMail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(mailExportStore)
+	store := h.storesView().mailExportStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "mail export is not available")
 		return

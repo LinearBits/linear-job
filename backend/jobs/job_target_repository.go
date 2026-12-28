@@ -29,8 +29,7 @@ func (h *Handler) loadJobTargets(ctx context.Context, ids []string, profileID st
 	if len(ids) == 0 {
 		return map[string]jobTarget{}, nil
 	}
-	if store, ok := h.repo.(jobTargetStore); ok {
-		return store.ListJobTargets(ctx, ids, profileID)
+	if store := h.storesView().jobTargetStore; store != nil {		return store.ListJobTargets(ctx, ids, profileID)
 	}
 	out := make(map[string]jobTarget, len(ids))
 	for _, id := range ids {

@@ -72,7 +72,8 @@ type kitStore interface {
 }
 
 func (h *Handler) kitStore(w http.ResponseWriter) (kitStore, bool) {
-	store, ok := h.repo.(kitStore)
+	store := h.storesView().kitStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "kits are not available")
 	}

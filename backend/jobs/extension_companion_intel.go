@@ -44,8 +44,7 @@ func (h *Handler) handleExtensionIntel(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if company != "" {
-		if relStore, ok := h.repo.(extensionRelatedAppsStore); ok {
-			if related, err := relStore.ListRelatedApplicationsForCompany(r.Context(), profileID, company, 5); err == nil {
+		if relStore := h.storesView().extensionRelatedAppsStore; relStore != nil {			if related, err := relStore.ListRelatedApplicationsForCompany(r.Context(), profileID, company, 5); err == nil {
 				resp["relatedApplications"] = related
 			}
 		} else if page, err := h.repo.ListApplications(r.Context(), profileID, 50, 0, "", company); err == nil {
@@ -257,8 +256,7 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 		}
 		contact = &created
 	}
-	if leadStore, ok := h.repo.(contactLeadFieldsStore); ok && contact != nil {
-		leadStatus := strings.TrimSpace(body.LeadStatus)
+	if leadStore := h.storesView().contactLeadFieldsStore; leadStore != nil && contact != nil {		leadStatus := strings.TrimSpace(body.LeadStatus)
 		touched := body.LogTouch || strings.TrimSpace(body.TouchSummary) != ""
 		if leadStatus != "" || setFollowUp || len(body.Tags) > 0 {
 			if err := leadStore.saveContactLeadFields(r.Context(), contact.ID, profileID, leadStatus, setFollowUp, followUpAt, len(body.Tags) > 0, body.Tags); err != nil {
@@ -369,8 +367,7 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 			unverified = entry
 		}
 	}
-	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
-		if mails, merr := store.RecentInboundApplyMail(ctx, profileID, cutoff, 10); merr == nil {
+	if store := h.storesView().aiApplyStore; store != nil {		if mails, merr := store.RecentInboundApplyMail(ctx, profileID, cutoff, 10); merr == nil {
 			for _, m := range mails {
 				consider(m)
 				if verified != nil {
@@ -421,8 +418,7 @@ const inboxVerificationSourceLimit = 50
 // profile's recent AI Apply runs and applications.
 func (h *Handler) inboxVerificationDomains(ctx context.Context, profileID string) map[string]bool {
 	var sites []verificationSite
-	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
-		if runs, err := store.ListAIApplyRuns(ctx, profileID, inboxVerificationSourceLimit); err == nil {
+	if store := h.storesView().aiApplyStore; store != nil {		if runs, err := store.ListAIApplyRuns(ctx, profileID, inboxVerificationSourceLimit); err == nil {
 			for _, run := range runs {
 				sites = append(sites, verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})
 			}

@@ -224,7 +224,8 @@ func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore,
 		if run.Channel == "email" {
 			return nil, "email applications are sent when their wait ends and cannot be moved"
 		}
-		pStore, ok := h.repo.(aiApplyPriorityStore)
+		pStore := h.storesView().aiApplyPriorityStore
+		ok := pStore != nil
 		if !ok {
 			return nil, "queue prioritization is unavailable"
 		}
@@ -255,7 +256,8 @@ func (h *Handler) cancelAIApplyRun(ctx context.Context, store aiApplyStore, prof
 		return store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "canceled by you", "", false,
 			[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, "")
 	}
-	emails, ok := h.repo.(aiApplyEmailCancelStore)
+	emails := h.storesView().aiApplyEmailCancelStore
+	ok := emails != nil
 	if !ok {
 		return nil, errors.New("email runs cannot be canceled here")
 	}

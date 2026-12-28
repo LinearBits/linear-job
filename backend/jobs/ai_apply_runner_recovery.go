@@ -91,7 +91,8 @@ func lateRunnerSubmit(store aiApplyStore, run *AIApplyRun, runnerID string, now 
 // (the caller has ruled out a possible submit). Nil when it is out of attempts
 // or the lease moved on, so the caller fails it.
 func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, run *AIApplyRun, runnerID string) *AIApplyRun {
-	store, ok := h.repo.(aiApplyInterruptedRequeueStore)
+	store := h.storesView().aiApplyInterruptedRequeueStore
+	ok := store != nil
 	if !ok {
 		return nil
 	}

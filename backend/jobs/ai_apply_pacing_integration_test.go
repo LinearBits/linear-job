@@ -31,12 +31,10 @@ func relaxAIApplyPacing(t *testing.T, db *database.DB) func() {
 	if err := repo.SaveAIApplyPacing(ctx, relaxed); err != nil {
 		t.Fatal(err)
 	}
-	invalidateAIApplyPacing()
 	return func() {
 		if err := repo.SaveAIApplyPacing(context.Background(), before); err != nil {
 			t.Error(err)
 		}
-		invalidateAIApplyPacing()
 	}
 }
 

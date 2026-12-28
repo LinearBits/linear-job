@@ -111,8 +111,7 @@ type featureOffersPrepStore interface {
 }
 
 func (h *Handler) offersPrepStore() (featureOffersPrepStore, bool) {
-	if s, ok := h.repo.(featureOffersPrepStore); ok {
-		return s, true
+	if s := h.storesView().featureOffersPrepStore; s != nil {		return s, true
 	}
 	return nil, false
 }

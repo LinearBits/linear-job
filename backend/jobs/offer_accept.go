@@ -75,7 +75,8 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
 		return
 	}
-	lifecycle, ok := h.repo.(offerLifecycleStore)
+	lifecycle := h.storesView().offerLifecycleStore
+	ok = lifecycle != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return
@@ -145,8 +146,7 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	aiPaused := false
 	canceledRuns := 0
 	if pauseAI {
-		if store, ok := h.repo.(aiApplyStore); ok {
-			if settings, serr := store.GetAIApplySettings(ctx, p.ID); serr == nil && settings.Enabled {
+		if store := h.storesView().aiApplyStore; store != nil {			if settings, serr := store.GetAIApplySettings(ctx, p.ID); serr == nil && settings.Enabled {
 				settings.Enabled = false
 				if _, uerr := store.UpsertAIApplySettings(ctx, p.ID, settings); uerr == nil {
 					aiPaused = true
@@ -194,8 +194,7 @@ func (h *Handler) recordApplicationStageEventsBatch(ctx context.Context, appIDs 
 	if len(appIDs) == 0 || strings.TrimSpace(profileID) == "" {
 		return
 	}
-	if batchStore, ok := h.repo.(batchApplicationEventsStore); ok {
-		if err := batchStore.InsertApplicationEventsBatch(ctx, appIDs, profileID, kind, fromStatus, toStatus, note); err != nil {
+	if batchStore := h.storesView().batchApplicationEventsStore; batchStore != nil {		if err := batchStore.InsertApplicationEventsBatch(ctx, appIDs, profileID, kind, fromStatus, toStatus, note); err != nil {
 			slog.Debug("jobs: batch record application timeline events failed", "count", len(appIDs), "error", err)
 		}
 		return
@@ -211,7 +210,8 @@ func (h *Handler) handleResumeApplicationStats(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	lifecycle, ok := h.repo.(offerLifecycleStore)
+	lifecycle := h.storesView().offerLifecycleStore
+	ok = lifecycle != nil
 	if !ok {
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"stats": []ResumeApplicationStat{}})
 		return

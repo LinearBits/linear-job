@@ -79,7 +79,8 @@ func (h *Handler) registerWorkSearchRoutes(mux access.Router) {
 }
 
 func (h *Handler) workSearchStore(w http.ResponseWriter) (workSearchStore, bool) {
-	store, ok := h.repo.(workSearchStore)
+	store := h.storesView().workSearchStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}

@@ -90,7 +90,8 @@ type roleStore interface {
 }
 
 func (h *Handler) roles() (roleStore, bool) {
-	store, ok := h.repo.(roleStore)
+	store := h.storesView().roleStore
+	ok := store != nil
 	return store, ok
 }
 

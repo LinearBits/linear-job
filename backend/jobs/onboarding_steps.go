@@ -50,7 +50,8 @@ var _ onboardingDeviceStore = (*Repository)(nil)
 // it has used. A key minted but never used (a copy-paste key not pasted yet)
 // does not count.
 func (h *Handler) companionPaired(ctx context.Context, profileID string, now time.Time) bool {
-	store, ok := h.repo.(onboardingDeviceStore)
+	store := h.storesView().onboardingDeviceStore
+	ok := store != nil
 	if !ok {
 		return false
 	}

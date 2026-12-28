@@ -42,8 +42,7 @@ func (h *Handler) handleListMailThreads(w http.ResponseWriter, r *http.Request) 
 	var threads []EmailThread
 	var total int
 	var err error
-	if store, ok := h.repo.(mailThreadStore); ok {
-		filter := MailThreadFilter{
+	if store := h.storesView().mailThreadStore; store != nil {		filter := MailThreadFilter{
 			Q: q, Folder: folder, Label: strings.TrimSpace(query.Get("label")),
 			UnreadOnly:    query.Get("unread") == "1" || query.Get("unread") == "true",
 			ApplicationID: applicationID,
@@ -81,8 +80,7 @@ func (h *Handler) handleSearchMailMessages(w http.ResponseWriter, r *http.Reques
 	label := strings.TrimSpace(r.URL.Query().Get("label"))
 	var messages []EmailMessage
 	var err error
-	if store, ok := h.repo.(mailThreadStore); ok {
-		folder := ""
+	if store := h.storesView().mailThreadStore; store != nil {		folder := ""
 		switch r.URL.Query().Get("folder") {
 		case "archived":
 			folder = "archived"
@@ -178,8 +176,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	candidates := []string{}
-	if store, ok := h.repo.(mailReplyTargetStore); ok {
-		if found, terr := store.EmailThreadReplyTarget(ctx, p.ID, thread.ID); terr != nil {
+	if store := h.storesView().mailReplyTargetStore; store != nil {		if found, terr := store.EmailThreadReplyTarget(ctx, p.ID, thread.ID); terr != nil {
 			slog.Warn("jobs: reply target lookup failed", "thread", thread.ID, "error", terr)
 		} else {
 			candidates = found
@@ -220,8 +217,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		ReplyTo: vault.ApplyInboxAddress,
 	}
 	// Thread the reply under the employer's last message in their mail client.
-	if store, ok := h.repo.(mailReplyIDStore); ok {
-		if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr != nil {
+	if store := h.storesView().mailReplyIDStore; store != nil {		if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr != nil {
 			slog.Warn("jobs: reply message-ids lookup failed", "thread", thread.ID, "error", ierr)
 		} else if len(ids) > 0 {
 			params.InReplyTo, params.References = ids[len(ids)-1], ids
@@ -517,10 +513,10 @@ var usageOutboundMail = usageLimit{"outbound_mail", outboundMailDailyCap, "email
 // allowOutboundMail takes one send from today's cap, or writes 429. A request
 // that then fails to send gives it back with releaseOutboundMail.
 func (h *Handler) allowOutboundMail(w http.ResponseWriter, ctx context.Context, profileID string) (usageSlot, bool) {
-	if _, ok := h.repo.(usageStore); ok {
-		return h.takeUsageOr(w, ctx, profileID, usageOutboundMail, "daily email limit reached; try again tomorrow")
+	if h.storesView().usageStore != nil {		return h.takeUsageOr(w, ctx, profileID, usageOutboundMail, "daily email limit reached; try again tomorrow")
 	}
-	counter, ok := h.repo.(outboundMailCounter)
+	counter := h.storesView().outboundMailCounter
+	ok := counter != nil
 	if !ok {
 		return usageSlot{}, true
 	}
@@ -541,7 +537,8 @@ type bounceSuppressionStore interface {
 }
 
 func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, ctx context.Context, profileID, addr string) bool {
-	store, ok := h.repo.(bounceSuppressionStore)
+	store := h.storesView().bounceSuppressionStore
+	ok := store != nil
 	if !ok {
 		return false
 	}

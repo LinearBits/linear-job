@@ -31,7 +31,8 @@ func knownMailLabel(label string) bool {
 const maxForwardNoteLen = 4000
 
 func (h *Handler) mailThreadStore(w http.ResponseWriter) (mailThreadStore, bool) {
-	store, ok := h.repo.(mailThreadStore)
+	store := h.storesView().mailThreadStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -116,7 +117,8 @@ func (h *Handler) handleLabelMailThread(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(mailThreadTagStore)
+	store := h.storesView().mailThreadTagStore
+	ok = store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

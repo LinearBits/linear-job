@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/applymail"
+	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-job/notify"
 )
 
@@ -55,7 +55,7 @@ type notificationEmailEnqueuer interface {
 }
 
 func interviewReminderLeadsFromEnv() []int {
-	raw := strings.TrimSpace(os.Getenv("INTERVIEW_REMINDER_MINUTES"))
+	raw := config.InterviewReminderMinutes()
 	if raw == "" {
 		return defaultInterviewReminderLeads
 	}
@@ -110,7 +110,8 @@ func (h *Handler) RunInterviewReminderWorker(ctx context.Context, enabled access
 }
 
 func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, leads []int, maxLead int) {
-	deliveryStore, ok := h.repo.(interviewReminderDeliveryStore)
+	deliveryStore := h.storesView().interviewReminderDeliveryStore
+	ok := deliveryStore != nil
 	if !ok {
 		slog.Error("jobs: interview reminder delivery ledger unavailable")
 		return
@@ -211,7 +212,8 @@ func (h *Handler) deliverInterviewReminder(ctx context.Context, event InterviewE
 		result.inAppDelivered = true
 	}
 
-	enqueuer, ok := h.repo.(notificationEmailEnqueuer)
+	enqueuer := h.storesView().notificationEmailEnqueuer
+	ok := enqueuer != nil
 	if !ok {
 		return result
 	}

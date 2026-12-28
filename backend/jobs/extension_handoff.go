@@ -43,7 +43,8 @@ func (h *Handler) extensionAttachTarget(ctx context.Context, profileID, rawID st
 }
 
 func (h *Handler) recordApplicationWriter(ctx context.Context, writer applicationWriter, applicationID string) {
-	store, ok := h.repo.(extensionAttributionStore)
+	store := h.storesView().extensionAttributionStore
+	ok := store != nil
 	if !ok || writer.TokenID == "" {
 		return
 	}
@@ -55,7 +56,8 @@ func (h *Handler) recordApplicationWriter(ctx context.Context, writer applicatio
 // recordWriterStageEvent is recordApplicationStageEvent that also names the
 // extension connection behind the change.
 func (h *Handler) recordWriterStageEvent(ctx context.Context, writer applicationWriter, applicationID, fromStatus, toStatus, note string) {
-	store, ok := h.repo.(extensionAttributionStore)
+	store := h.storesView().extensionAttributionStore
+	ok := store != nil
 	if !ok || writer.TokenID == "" {
 		h.recordApplicationStageEvent(ctx, applicationID, writer.ProfileID, "stage_change", fromStatus, toStatus, note)
 		return

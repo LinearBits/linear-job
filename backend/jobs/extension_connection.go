@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"net/http"
-	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-bits/shared/mail"
 )
 
@@ -75,7 +75,7 @@ func (h *Handler) RequireExtensionVersion(minVersion string) {
 // MinExtensionVersionFromEnv reads JOBS_MIN_EXTENSION_VERSION, falling back to
 // DefaultMinExtensionVersion.
 func MinExtensionVersionFromEnv() string {
-	if v := strings.TrimSpace(os.Getenv("JOBS_MIN_EXTENSION_VERSION")); validExtensionVersion(v) {
+	if v := config.MinExtensionVersion(); validExtensionVersion(v) {
 		return v
 	}
 	return DefaultMinExtensionVersion

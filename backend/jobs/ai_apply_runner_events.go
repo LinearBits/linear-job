@@ -512,7 +512,8 @@ func (h *Handler) requeueBlockedRun(ctx context.Context, profileID string, run *
 // releaseRunStart gives back the pacing start a claim recorded for a run the
 // server closed before the runner opened the employer's page.
 func (h *Handler) releaseRunStart(ctx context.Context, profileID string, run *AIApplyRun) {
-	store, ok := h.repo.(aiApplyEmailPacingStore)
+	store := h.storesView().aiApplyEmailPacingStore
+	ok := store != nil
 	if !ok || run == nil {
 		return
 	}

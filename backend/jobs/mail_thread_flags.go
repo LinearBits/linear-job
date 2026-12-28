@@ -26,7 +26,8 @@ func (h *Handler) mailFlagAction(w http.ResponseWriter, r *http.Request) (string
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid thread id")
 		return "", "", nil, false
 	}
-	store, ok := h.repo.(mailFlagStore)
+	store := h.storesView().mailFlagStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return "", "", nil, false
@@ -177,7 +178,8 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-	store, ok := h.repo.(mailFlagStore)
+	store := h.storesView().mailFlagStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return
@@ -200,7 +202,8 @@ func (h *Handler) handleMailCounts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(mailSummaryStore)
+	store := h.storesView().mailSummaryStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return
@@ -237,7 +240,8 @@ func (h *Handler) handleMailApplications(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErr(w, http.StatusBadRequest, "at most 500 applications at once")
 		return
 	}
-	store, ok := h.repo.(mailSummaryStore)
+	store := h.storesView().mailSummaryStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return
@@ -255,7 +259,8 @@ func (h *Handler) handleGetMailSignature(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	store, ok := h.repo.(mailSignatureStore)
+	store := h.storesView().mailSignatureStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return
@@ -285,7 +290,8 @@ func (h *Handler) handlePutMailSignature(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErr(w, http.StatusBadRequest, "signature must be at most 1000 characters")
 		return
 	}
-	store, ok := h.repo.(mailSignatureStore)
+	store := h.storesView().mailSignatureStore
+	ok = store != nil
 	if !ok {
 		writeDBUnavailable(w)
 		return

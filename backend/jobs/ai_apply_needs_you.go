@@ -35,7 +35,8 @@ type telegramLinkReader interface {
 // last one, at most one per needsYouDigestInterval. The in-app notification
 // each run already sent stays the immediate signal.
 func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
-	store, ok := h.repo.(aiApplyNeedsYouStore)
+	store := h.storesView().aiApplyNeedsYouStore
+	ok := store != nil
 	if !ok {
 		return
 	}
@@ -62,8 +63,7 @@ func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
 func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs []needsYouRun) {
 	profileID := runs[0].ProfileID
 	subject, body := needsYouDigestText(runs)
-	if enqueuer, ok := h.repo.(notificationEmailEnqueuer); ok {
-		if _, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
+	if enqueuer := h.storesView().notificationEmailEnqueuer; enqueuer != nil {		if _, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{
 			ProfileID: profileID,
 			Workspace: notify.WorkspaceCandidate,
 			Event:     needsYouEvent,
@@ -74,7 +74,8 @@ func (h *Handler) sendNeedsYouDigest(ctx context.Context, bot *telegramBot, runs
 			slog.Warn("jobs: AI Apply needs-you email failed", "profile", profileID, "error", err)
 		}
 	}
-	links, ok := h.repo.(telegramLinkReader)
+	links := h.storesView().telegramLinkReader
+	ok := links != nil
 	if bot == nil || !ok {
 		return
 	}

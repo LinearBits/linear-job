@@ -41,13 +41,13 @@ func emailSendMayHaveLeft(err error) bool {
 func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey string) (*AIApplyHold, func(), error) {
 	noop := func() {}
 	cfg, _, paced := h.aiApplyPacing(ctx)
-	store, ok := h.repo.(aiApplyEmailPacingStore)
+	store := h.storesView().aiApplyEmailPacingStore
+	ok := store != nil
 	if !paced || !ok {
 		return nil, noop, nil
 	}
 	personal := 0
-	if settingsStore, ok := h.repo.(aiApplyStore); ok {
-		settings, err := settingsStore.GetAIApplySettings(ctx, profileID)
+	if settingsStore := h.storesView().aiApplyStore; settingsStore != nil {		settings, err := settingsStore.GetAIApplySettings(ctx, profileID)
 		if err != nil {
 			return nil, noop, err
 		}
@@ -66,7 +66,7 @@ func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey 
 
 // deferEmailRun queues an email application that pacing held back.
 func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profileID, appID, jobID, origin, employer, siteKey string, hold AIApplyHold, initialGrant, queueMax int, confirmNotSubmitted bool) (AIApplyRun, bool, *aiApplySkip, error) {
-	_, ok := h.repo.(aiApplyEmailPacingStore)
+	ok := h.storesView().aiApplyEmailPacingStore != nil
 	if !ok {
 		return AIApplyRun{}, false, nil, errors.New("email pacing unavailable")
 	}
@@ -94,8 +94,10 @@ func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profile
 
 // drainPacedEmailRuns sends deferred email applications whose hold passed.
 func (h *Handler) drainPacedEmailRuns(ctx context.Context) {
-	pacer, ok := h.repo.(aiApplyEmailPacingStore)
-	store, ok2 := h.repo.(aiApplyStore)
+	pacer := h.storesView().aiApplyEmailPacingStore
+	ok := pacer != nil
+	store := h.storesView().aiApplyStore
+	ok2 := store != nil
 	if !ok || !ok2 {
 		return
 	}
@@ -107,10 +109,7 @@ func (h *Handler) drainPacedEmailRuns(ctx context.Context) {
 	for _, d := range due {
 		h.sendDeferredEmailRun(ctx, pacer, store, d)
 	}
-	if pruner, ok := h.repo.(interface {
-		PruneAIApplyStarts(ctx context.Context, limit int) (int64, error)
-	}); ok {
-		if _, err := pruner.PruneAIApplyStarts(ctx, 5000); err != nil {
+	if pruner := h.storesView().aiApplyStartsPruner; pruner != nil {		if _, err := pruner.PruneAIApplyStarts(ctx, 5000); err != nil {
 			slog.Warn("jobs: AI Apply start prune failed", "error", err)
 		}
 	}

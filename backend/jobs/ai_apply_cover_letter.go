@@ -96,7 +96,8 @@ func (h *Handler) answersForReview(ctx context.Context, learning aiApplyLearning
 // stopRunForReview parks a leased run as needs_user until the candidate
 // approves pending. A nil run means its lease moved on.
 func (h *Handler) stopRunForReview(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID string, pending []ReviewedAnswer) (*AIApplyRun, error) {
-	reviews, ok := h.repo.(aiApplyReviewStore)
+	reviews := h.storesView().aiApplyReviewStore
+	ok := reviews != nil
 	if !ok {
 		return nil, errors.New("AI Apply review storage unavailable")
 	}

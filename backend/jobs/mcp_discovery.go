@@ -94,7 +94,8 @@ func mcpGetPipelineSummary(ctx context.Context, h *Handler, p *jobcontract.Profi
 	if err != nil {
 		return nil, err
 	}
-	store, ok := h.repo.(followUpQueueStore)
+	store := h.storesView().followUpQueueStore
+	ok := store != nil
 	if !ok {
 		return nil, mcpUserError{"Application follow-ups are unavailable."}
 	}

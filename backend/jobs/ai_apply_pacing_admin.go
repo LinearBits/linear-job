@@ -20,7 +20,8 @@ type aiApplyPacingAdminStore interface {
 }
 
 func (h *Handler) pacingRepo(w http.ResponseWriter) (aiApplyPacingAdminStore, bool) {
-	store, ok := h.repo.(aiApplyPacingAdminStore)
+	store := h.storesView().aiApplyPacingAdminStore
+	ok := store != nil
 	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return nil, false
@@ -119,7 +120,7 @@ func (h *Handler) handleAdminPutAIApplyPacing(w http.ResponseWriter, r *http.Req
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "pacing save failed")
 		return
 	}
-	invalidateAIApplyPacing()
+	h.invalidateAIApplyPacing()
 	h.handleAdminGetAIApplyPacing(w, r)
 }
 

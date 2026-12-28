@@ -54,7 +54,8 @@ var (
 )
 
 func (h *Handler) mockInterviewStore(w http.ResponseWriter) (mockInterviewStore, bool) {
-	store, ok := h.repo.(mockInterviewStore)
+	store := h.storesView().mockInterviewStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 	}
@@ -224,8 +225,7 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	// The daily allowance is spent only once the request is known to be good:
 	// an unknown application or a missing role must not use up a start.
 	delivered := false
-	if _, ledger := h.repo.(usageStore); !ledger {
-		started, err := store.CountMockInterviewsSince(ctx, p.ID, time.Now().Add(-24*time.Hour))
+	if h.storesView().usageStore == nil {		started, err := store.CountMockInterviewsSince(ctx, p.ID, time.Now().Add(-24*time.Hour))
 		if err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 			return

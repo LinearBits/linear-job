@@ -33,7 +33,8 @@ type aiApplyCredentialsStore interface {
 }
 
 func (h *Handler) aiApplyCredentialsStore() (aiApplyCredentialsStore, bool) {
-	store, ok := h.repo.(aiApplyCredentialsStore)
+	store := h.storesView().aiApplyCredentialsStore
+	ok := store != nil
 	return store, ok
 }
 
@@ -202,7 +203,7 @@ func (h *Handler) handleRevealAIApplyDefaultPassword(w http.ResponseWriter, r *h
 	if !ok {
 		return
 	}
-	if h.refuseWhileImpersonating(w, r) || !takePasswordReveal(w, r, p.ID) {
+	if h.refuseWhileImpersonating(w, r) || !h.takePasswordReveal(w, r, p.ID) {
 		return
 	}
 	plain, found, err := h.defaultSitePassword(ctx, p.ID)

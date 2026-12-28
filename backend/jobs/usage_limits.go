@@ -48,7 +48,8 @@ func (h *Handler) takeUsage(w http.ResponseWriter, r *http.Request, profileID st
 }
 
 func (h *Handler) takeUsageOr(w http.ResponseWriter, ctx context.Context, profileID string, l usageLimit, refusal string) (usageSlot, bool) {
-	store, ok := h.repo.(usageStore)
+	store := h.storesView().usageStore
+	ok := store != nil
 	if !ok {
 		return usageSlot{}, true
 	}
@@ -71,7 +72,8 @@ type usageReleaser interface {
 }
 
 func (h *Handler) releaseUsage(ctx context.Context, profileID string, slot usageSlot) {
-	store, ok := h.repo.(usageReleaser)
+	store := h.storesView().usageReleaser
+	ok := store != nil
 	if !ok || slot.id == 0 {
 		return
 	}

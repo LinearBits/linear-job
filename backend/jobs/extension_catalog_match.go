@@ -288,7 +288,8 @@ func (h *Handler) handleExtensionCatalogMatch(w http.ResponseWriter, r *http.Req
 		}
 	}
 
-	matcher, ok := h.repo.(extensionCatalogMatcher)
+	matcher := h.storesView().extensionCatalogMatcher
+	ok = matcher != nil
 	if !ok {
 		httputil.WriteJSON(w, http.StatusOK, catalogMatchMiss(true))
 		return

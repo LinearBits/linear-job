@@ -21,7 +21,8 @@ type jobsForMatchByOwnerStore interface {
 // job, or one of the member's own private extension clips. Hidden rows and
 // another member's clip answer false, exactly like a job that does not exist.
 func (h *Handler) jobVisibleTo(ctx context.Context, jobID, profileID string) (bool, error) {
-	store, ok := h.repo.(jobVisibilityStore)
+	store := h.storesView().jobVisibilityStore
+	ok := store != nil
 	if !ok {
 		return true, nil
 	}
@@ -34,14 +35,14 @@ func (h *Handler) listJobsForMatch(ctx context.Context, ids []string, profileID 
 	if len(ids) == 0 {
 		return nil, nil
 	}
-	if store, ok := h.repo.(jobsForMatchByOwnerStore); ok {
-		return store.ListJobsForMatchForOwner(ctx, ids, profileID)
+	if store := h.storesView().jobsForMatchByOwnerStore; store != nil {		return store.ListJobsForMatchForOwner(ctx, ids, profileID)
 	}
 	jobs, err := h.repo.ListJobsForMatch(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	vis, hasVis := h.repo.(jobVisibilityStore)
+	vis := h.storesView().jobVisibilityStore
+	hasVis := vis != nil
 	if !hasVis {
 		return jobs, nil
 	}

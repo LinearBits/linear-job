@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/aispend"
@@ -16,6 +17,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/resumeread"
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
@@ -147,12 +149,15 @@ type Handler struct {
 	files            FileStore // media storage for original sources; nil keeps them in the DB only
 	skillPrep        SkillPrepProvider
 	vectorSync       vectorSyncLimiter
+	shareViewsMu     sync.Mutex
+	shareViews       *ttlcache.TTLCache[string, struct{}]
 }
 
 func NewHandler(repo Store, profiles ProfileStore, auth jobcontract.Authenticator, ai *resumeopenai.Client) *Handler {
 	return &Handler{
 		repo: repo, profiles: profiles, auth: auth, ai: ai,
-		processor: newResumeBackgroundProcessor(),
+		processor:  newResumeBackgroundProcessor(),
+		shareViews: ttlcache.New[string, struct{}](maxShareViewKeys),
 	}
 }
 

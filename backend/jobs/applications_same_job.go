@@ -32,7 +32,8 @@ type trackedJobFinder interface {
 // savedSameJob keeps one application per job: a job saved from Indeed is not
 // tracked a second time when it is found again in search.
 func (h *Handler) savedSameJob(ctx context.Context, profileID, jobID string) (*Application, error) {
-	finder, ok := h.repo.(savedSameJobStore)
+	finder := h.storesView().savedSameJobStore
+	ok := finder != nil
 	if !ok {
 		return nil, nil
 	}
@@ -48,7 +49,8 @@ func (h *Handler) savedSameJob(ctx context.Context, profileID, jobID string) (*A
 // typed and opens the saved job, or adds a separate opening on purpose, which one
 // link never is.
 func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profileID string, in ManualApplicationInput, separate bool) bool {
-	finder, ok := h.repo.(trackedJobFinder)
+	finder := h.storesView().trackedJobFinder
+	ok := finder != nil
 	if !ok {
 		return false
 	}
@@ -82,7 +84,8 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 // undoExtensionCapture removes a job automatic mode just added. A job the person
 // has done anything with, or did not add through Job Companion, stays.
 func (h *Handler) undoExtensionCapture(w http.ResponseWriter, r *http.Request, id, profileID string) {
-	store, ok := h.repo.(captureUndoStore)
+	store := h.storesView().captureUndoStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return

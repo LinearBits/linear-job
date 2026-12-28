@@ -39,8 +39,7 @@ func (h *Handler) withdrawalRecipient(ctx context.Context, profileID, accountEma
 		}
 		return ""
 	}
-	if store, ok := h.repo.(withdrawalContactStore); ok {
-		contacts, err := store.WithdrawalContacts(ctx, profileID, app.ID)
+	if store := h.storesView().withdrawalContactStore; store != nil {		contacts, err := store.WithdrawalContacts(ctx, profileID, app.ID)
 		if err != nil {
 			return withdrawalTarget{}, err
 		}
@@ -201,8 +200,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	}
 	scope := "withdraw|" + app.ID
 	if thread != nil {
-		if store, ok := h.repo.(mailReplyIDStore); ok {
-			if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr == nil && len(ids) > 0 {
+		if store := h.storesView().mailReplyIDStore; store != nil {			if ids, ierr := store.EmailThreadReplyIDs(ctx, p.ID, thread.ID); ierr == nil && len(ids) > 0 {
 				params.InReplyTo, params.References = ids[len(ids)-1], ids
 			}
 		}
@@ -255,7 +253,8 @@ func writeWithdrawConflict(w http.ResponseWriter, code, message string) {
 // cancelRunsForWithdrawal stops an AI Apply run still open on a withdrawn
 // application, so it is not submitted after the employer was told.
 func (h *Handler) cancelRunsForWithdrawal(ctx context.Context, profileID, applicationID string) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		return
 	}

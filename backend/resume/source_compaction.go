@@ -3,10 +3,10 @@ package resume
 import (
 	"context"
 	"log/slog"
-	"os"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 type durableOriginalStore interface{ CanReleaseDatabaseCopy() bool }
@@ -18,7 +18,7 @@ type originalCompactionStore interface {
 
 func canCompactOriginals(store FileStore) bool {
 	durable, ok := store.(durableOriginalStore)
-	return os.Getenv("RESUME_OBJECT_STORAGE_PRIMARY") == "true" && ok && durable.CanReleaseDatabaseCopy()
+	return config.ResumeObjectStoragePrimary() && ok && durable.CanReleaseDatabaseCopy()
 }
 
 func (h *Handler) compactOriginal(ctx context.Context, resumeID, ownerID string) {

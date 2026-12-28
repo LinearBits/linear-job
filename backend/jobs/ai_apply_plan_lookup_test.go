@@ -26,8 +26,6 @@ func (e planCodeEngine) Require(context.Context, jobcontract.ResolveOptions, str
 
 func muxWithPlan(t *testing.T, store Store, code int) *http.ServeMux {
 	t.Helper()
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	p := proProfile()
 	h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
 	h.SetEntitlementEngine(planCodeEngine{EntitlementEngine: accesstest.Engine(), code: code})

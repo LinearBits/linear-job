@@ -70,7 +70,7 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 		return true
 	}
 	learning, hasLearning := h.learningStore()
-	_, hasReviews := h.repo.(aiApplyReviewStore)
+	hasReviews := h.storesView().aiApplyReviewStore != nil
 	if !settings.ReviewBeforeSubmit || !hasLearning || !hasReviews {
 		return false
 	}
@@ -218,7 +218,8 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, code, msg)
 		return
 	}
-	reviews, ok := h.repo.(aiApplyReviewStore)
+	reviews := h.storesView().aiApplyReviewStore
+	ok = reviews != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
 		return

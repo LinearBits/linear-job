@@ -109,7 +109,8 @@ func (h *Handler) handleAIApplyAnalytics(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErr(w, http.StatusBadRequest, "window must be 7d, 30d, or all")
 		return
 	}
-	store, ok := h.repo.(aiApplyAnalyticsStore)
+	store := h.storesView().aiApplyAnalyticsStore
+	ok = store != nil
 	if !ok {
 		w.Header().Set("Cache-Control", "no-store")
 		httputil.WriteJSON(w, http.StatusOK, emptyAIApplyAnalytics(window))

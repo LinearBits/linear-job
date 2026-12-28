@@ -34,7 +34,8 @@ type extensionDataStore interface {
 }
 
 func (h *Handler) extensionStore(w http.ResponseWriter) (extensionDataStore, bool) {
-	store, ok := h.repo.(extensionDataStore)
+	store := h.storesView().extensionDataStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "extension service unavailable")
 		return nil, false

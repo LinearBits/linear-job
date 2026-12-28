@@ -54,7 +54,7 @@ func TestPreflightResumeBoundsTheDocumentsItLoads(t *testing.T) {
 	}
 
 	loads = 0
-	h.repo = &sharedResumePreflightStore{&featureTestStore{}}
+	h.setRepo(&sharedResumePreflightStore{&featureTestStore{}})
 	if ok, _ := h.checkPreflightResume(context.Background(), "p1", &ApplicantProfile{}, ids[:10]); !ok || loads != 1 {
 		t.Fatalf("ok=%v loads=%d; ten applications on one résumé should load it once", ok, loads)
 	}

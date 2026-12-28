@@ -267,7 +267,8 @@ func mcpGetSetupStatus(ctx context.Context, h *Handler, p *jobcontract.Profile, 
 }
 
 func mcpListUnreadMail(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
-	store, ok := h.repo.(mailThreadStore)
+	store := h.storesView().mailThreadStore
+	ok := store != nil
 	if !ok {
 		return map[string]any{"threads": []any{}}, nil
 	}
@@ -345,10 +346,7 @@ var errMatchNotWaiting = mcpUserError{"That match is not waiting for a decision 
 // weeks that AI Apply never ran for; an approved match (queued, running or
 // finished run) is no longer one.
 func (h *Handler) waitingMatches(ctx context.Context, profileID string) ([]Application, error) {
-	if store, ok := h.repo.(interface {
-		ListWaitingMatches(context.Context, string) ([]Application, error)
-	}); ok {
-		return store.ListWaitingMatches(ctx, profileID)
+	if store := h.storesView().waitingMatchesLister; store != nil {		return store.ListWaitingMatches(ctx, profileID)
 	}
 	page, err := h.repo.ListApplications(ctx, profileID, 100, 0, "saved", "")
 	if err != nil {
@@ -367,7 +365,8 @@ func (h *Handler) waitingMatches(ctx context.Context, profileID string) ([]Appli
 	if len(out) == 0 {
 		return out, nil
 	}
-	store, ok := h.repo.(aiApplyRanStore)
+	store := h.storesView().aiApplyRanStore
+	ok := store != nil
 	if !ok {
 		return out, nil
 	}
@@ -390,7 +389,8 @@ func (h *Handler) matchWaiting(ctx context.Context, profileID string, app *Appli
 	if app == nil || app.Status != "saved" || app.JobID == "" || app.CreatedAt.Before(time.Now().Add(-matchReviewWindow)) {
 		return false, nil
 	}
-	store, ok := h.repo.(aiApplyRanStore)
+	store := h.storesView().aiApplyRanStore
+	ok := store != nil
 	if !ok {
 		return true, nil
 	}
@@ -420,7 +420,8 @@ func (h *Handler) decideMatch(ctx context.Context, p *jobcontract.Profile, app *
 		if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
 			return nil, mcpUserError{msg}
 		}
-		store, ok := h.repo.(aiApplyStore)
+		store := h.storesView().aiApplyStore
+		ok := store != nil
 		if !ok {
 			return nil, mcpUserError{"AI Apply is not available."}
 		}

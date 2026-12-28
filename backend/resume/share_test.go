@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 )
 
 func TestNewShareSlug(t *testing.T) {
@@ -38,14 +40,15 @@ func TestShareSlugNameReadsLikeTheName(t *testing.T) {
 }
 
 func TestFirstShareViewDropsRepeats(t *testing.T) {
+	cache := ttlcache.New[string, struct{}](maxShareViewKeys)
 	now := time.Now()
-	if !firstShareView("abcdefghjk", "10.0.0.1", now) {
+	if !firstShareView(cache, "abcdefghjk", "10.0.0.1", now) {
 		t.Fatal("first view not counted")
 	}
-	if firstShareView("abcdefghjk", "10.0.0.1", now.Add(time.Minute)) {
+	if firstShareView(cache, "abcdefghjk", "10.0.0.1", now.Add(time.Minute)) {
 		t.Fatal("refresh counted")
 	}
-	if !firstShareView("abcdefghjk", "10.0.0.2", now) || !firstShareView("abcdefghjk", "10.0.0.1", now.Add(shareViewWindow+time.Second)) {
+	if !firstShareView(cache, "abcdefghjk", "10.0.0.2", now) || !firstShareView(cache, "abcdefghjk", "10.0.0.1", now.Add(shareViewWindow+time.Second)) {
 		t.Fatal("new visitor or later visit not counted")
 	}
 }

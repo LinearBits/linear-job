@@ -39,8 +39,7 @@ func (h *Handler) buildPortalIdentity(ctx context.Context, profileID, displayNam
 		}
 	}
 	if siteUsername == "" {
-		if store, ok := h.repo.(aiApplyStore); ok {
-			if generated, gerr := h.aiApplySiteUsername(ctx, store, profileID, firstNonBlank(vault.FullName, displayName)); gerr != nil {
+		if store := h.storesView().aiApplyStore; store != nil {			if generated, gerr := h.aiApplySiteUsername(ctx, store, profileID, firstNonBlank(vault.FullName, displayName)); gerr != nil {
 				slog.Warn("jobs: portal identity site username unavailable", "profile", profileID, "error", gerr)
 			} else {
 				siteUsername = generated
@@ -109,7 +108,8 @@ func (h *Handler) findSiteAccountForPortal(ctx context.Context, profileID, siteK
 }
 
 func (h *Handler) findSiteAccountForPortalWithList(ctx context.Context, profileID, siteKey, appID, company string) (string, *SiteAccount, []SiteAccount, bool) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		return siteKey, nil, nil, false
 	}

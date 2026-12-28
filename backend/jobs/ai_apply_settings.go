@@ -216,7 +216,7 @@ func (h *Handler) handleRevealSiteAccountPassword(w http.ResponseWriter, r *http
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
 		return
 	}
-	if !takePasswordReveal(w, r, p.ID) {
+	if !h.takePasswordReveal(w, r, p.ID) {
 		return
 	}
 	account, err := store.GetSiteAccount(ctx, p.ID, id)

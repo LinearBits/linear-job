@@ -79,8 +79,6 @@ func newPossibleSubmitFinishStore(token string, steps ...string) *possibleSubmit
 // possibleSubmitMux serves the store; its pacing must not outlive the test in
 // the process-wide pacing cache.
 func possibleSubmitMux(t *testing.T, store Store) *http.ServeMux {
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	p := proProfile()
 	h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
 	mux := http.NewServeMux()

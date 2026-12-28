@@ -94,8 +94,7 @@ func aiApplyScreenshotKey(profileID, runID string, shot AIApplyScreenshot) strin
 func (h *Handler) SetFileStore(store jobcontract.FileStore) {
 	if h != nil {
 		h.files = store
-		if repo, ok := h.repo.(interface{ SetFileStore(jobcontract.FileStore) }); ok {
-			repo.SetFileStore(store)
+		if repo := h.storesView().fileStoreSetter; repo != nil {			repo.SetFileStore(store)
 		}
 	}
 }
@@ -106,10 +105,7 @@ func (h *Handler) PurgeApplicantPhoto(ctx context.Context, profileID string) {
 	if h == nil {
 		return
 	}
-	if repo, ok := h.repo.(interface {
-		PurgeApplicantPhotoObject(context.Context, string)
-	}); ok {
-		repo.PurgeApplicantPhotoObject(ctx, profileID)
+	if repo := h.storesView().applicantPhotoPurger; repo != nil {		repo.PurgeApplicantPhotoObject(ctx, profileID)
 	}
 }
 
@@ -138,7 +134,8 @@ func (h *Handler) handleRunnerProofScreenshot(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	shots, ok := h.repo.(aiApplyScreenshotStore)
+	shots := h.storesView().aiApplyScreenshotStore
+	ok = shots != nil
 	if !ok || h.files == nil {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "screenshot storage is unavailable")
 		return
@@ -237,7 +234,8 @@ func (h *Handler) handleAIApplyScreenshot(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	shots, ok := h.repo.(aiApplyScreenshotStore)
+	shots := h.storesView().aiApplyScreenshotStore
+	ok = shots != nil
 	if !ok || h.files == nil {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "screenshot storage is unavailable")
 		return
@@ -297,7 +295,8 @@ func (h *Handler) purgeAIApplyScreenshots(ctx context.Context, profileID string,
 	if h == nil || h.files == nil || profileID == "" {
 		return
 	}
-	shots, ok := h.repo.(aiApplyScreenshotStore)
+	shots := h.storesView().aiApplyScreenshotStore
+	ok := shots != nil
 	if !ok {
 		return
 	}

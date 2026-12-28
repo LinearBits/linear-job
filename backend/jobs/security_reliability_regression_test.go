@@ -357,15 +357,16 @@ func TestF060ResumeEnrichmentCoalescesAndSerializesPerProfile(t *testing.T) {
 }
 
 func TestF060AutoTailorSlotDeduplicatesPerApplication(t *testing.T) {
-	rel1, ok1 := claimAutoTailorLetterSlot("app-dedup-1")
+	gate := newAutoTailorGate()
+	rel1, ok1 := gate.claimSlot("app-dedup-1")
 	if !ok1 || rel1 == nil {
 		t.Fatal("first claim should succeed")
 	}
-	if _, ok2 := claimAutoTailorLetterSlot("app-dedup-1"); ok2 {
+	if _, ok2 := gate.claimSlot("app-dedup-1"); ok2 {
 		t.Fatal("duplicate claim for same application must be rejected")
 	}
 	rel1()
-	rel3, ok3 := claimAutoTailorLetterSlot("app-dedup-1")
+	rel3, ok3 := gate.claimSlot("app-dedup-1")
 	if !ok3 || rel3 == nil {
 		t.Fatal("claim after release should succeed")
 	}
@@ -410,8 +411,6 @@ func (s *queueMaxSpyStore) ReserveAIApplyRun(_ context.Context, in AIApplyRunInp
 }
 
 func TestF061QueueAIApplyPassesQueueMaxToAtomicReservation(t *testing.T) {
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	app := &Application{
 		ID: "77777777-7777-4777-8777-777777777777", Status: "saved",
 		JobTitle: "Staff Go Engineer", JobCompany: "Acme",

@@ -108,7 +108,8 @@ func (h *Handler) impersonating(ctx context.Context) bool {
 }
 
 func (h *Handler) aiApplyStore(w http.ResponseWriter) (aiApplyStore, bool) {
-	store, ok := h.repo.(aiApplyStore)
+	store := h.storesView().aiApplyStore
+	ok := store != nil
 	if !ok {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
 		return nil, false

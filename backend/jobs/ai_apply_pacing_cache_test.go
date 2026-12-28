@@ -31,10 +31,8 @@ func (s *gatedPacingStore) LoadAIApplyPacing(context.Context) (AIApplyPacingConf
 
 func newGatedPacingHandler(t *testing.T, gap func(int32) int) (*Handler, *gatedPacingStore) {
 	t.Helper()
-	invalidateAIApplyPacing()
-	t.Cleanup(invalidateAIApplyPacing)
 	store := &gatedPacingStore{release: make(chan struct{}), gap: gap}
-	return &Handler{repo: store}, store
+	return &Handler{repo: store, pacing: newAIApplyPacingCache()}, store
 }
 
 func waitForPacingCalls(t *testing.T, store *gatedPacingStore, n int32) {
@@ -94,7 +92,7 @@ func TestAIApplyPacingReadFromBeforeASaveIsNotCached(t *testing.T) {
 		stale <- cfg.Site.SiteMinGapSeconds
 	}()
 	waitForPacingCalls(t, store, 1)
-	invalidateAIApplyPacing()
+	h.invalidateAIApplyPacing()
 	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site.SiteMinGapSeconds != 2 {
 		t.Fatalf("a request after the save got gap %d, want 2", cfg.Site.SiteMinGapSeconds)
 	}
@@ -146,17 +144,9 @@ func (s *failingPacingStore) LoadAIApplyPacing(context.Context) (AIApplyPacingCo
 }
 
 func TestAIApplyPacingKeepsTheLastLimitsWhenTheReadFails(t *testing.T) {
-	forget := func() {
-		invalidateAIApplyPacing()
-		pacingCache.Lock()
-		pacingCache.known = false
-		pacingCache.Unlock()
-	}
-	forget()
-	t.Cleanup(forget)
 	store := &failingPacingStore{cfg: defaultAIApplyPacing(), err: errors.New("database unavailable")}
 	store.cfg.Site.SiteMinGapSeconds = 987
-	h := &Handler{repo: store}
+	h := &Handler{repo: store, pacing: newAIApplyPacingCache()}
 	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site != defaultAIApplyPacing().Site {
 		t.Fatalf("never loaded = %+v, want the defaults", cfg.Site)
 	}
@@ -164,7 +154,7 @@ func TestAIApplyPacingKeepsTheLastLimitsWhenTheReadFails(t *testing.T) {
 	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site.SiteMinGapSeconds != 987 {
 		t.Fatalf("loaded gap = %d", cfg.Site.SiteMinGapSeconds)
 	}
-	invalidateAIApplyPacing()
+	h.invalidateAIApplyPacing()
 	store.err = errors.New("database unavailable")
 	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site.SiteMinGapSeconds != 987 {
 		t.Fatalf("gap after a failed read = %d, want the admin's last setting", cfg.Site.SiteMinGapSeconds)

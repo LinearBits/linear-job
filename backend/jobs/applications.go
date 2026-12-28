@@ -134,7 +134,8 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 	switch {
 	case app != nil:
 	case body.AppliedAt != nil && status == "applied":
-		creator, ok := h.repo.(applicationDatedCreator)
+		creator := h.storesView().applicationDatedCreator
+		ok := creator != nil
 		if !ok {
 			httputil.WriteErr(w, http.StatusServiceUnavailable, "dated application creation unavailable")
 			return
@@ -165,9 +166,8 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 	} else {
 		code = http.StatusOK
 		if body.Status != "" && stageAdvances(app.Status, status) {
-			advancer, ok := h.repo.(interface {
-				AdvanceTrackedApplication(context.Context, string, string, string) (*Application, string, error)
-			})
+			advancer := h.storesView().trackedApplicationAdvancer
+			ok := advancer != nil
 			if !ok {
 				httputil.WriteErr(w, http.StatusServiceUnavailable, "application tracking unavailable")
 				return

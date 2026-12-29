@@ -10,6 +10,7 @@ import {
   UserRoundIcon,
   XIcon,
 } from 'lucide-react';
+import { useState } from 'react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { MlBadge } from '@linearbits/design/components/MlBadge';
 import { cn } from '@/lib/utils/cn';
@@ -21,6 +22,7 @@ import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { interviewEndsAt } from '../applications/trackerSignals';
 import { downloadInterviewIcs } from './interviewIcs';
 import type { InterviewEventAction } from './interviewEventsStore';
+import { InterviewTimeDialog } from './InterviewTimeDialog';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -180,6 +182,7 @@ export function InterviewRequestCard({
   onAction: (event: InterviewEvent, action: InterviewEventAction) => Promise<void>;
 }) {
   const firstParty = event.source === 'first_party' || event.sourceMessageId === 0;
+  const [editing, setEditing] = useState<InterviewEvent | null>(null);
   const scheduled = phase !== 'reply';
   const ended = phase === 'past' || phase === 'done';
   const countdown = ended ? null : interviewCountdown(event.startsAt);
@@ -198,7 +201,7 @@ export function InterviewRequestCard({
             ? { label: 'Pick a time', dot: 'jobs-dot--warn' }
             : firstParty
               ? { label: 'Employer scheduled', dot: 'jobs-dot--good' }
-              : { label: 'Scheduled from email', dot: 'jobs-dot--good' };
+              : { label: 'Scheduled', dot: 'jobs-dot--good' };
   const hasMenu = (scheduled && !ended) || Boolean(event.threadId) || !firstParty;
   const primaryLabel = destination
     ? phase === 'reply'
@@ -237,7 +240,7 @@ export function InterviewRequestCard({
           <h4 className="mt-1.5 text-sm font-semibold leading-snug tracking-[-0.01em] text-ink">
             {event.title}
           </h4>
-          {event.summary && !ended ? (
+          {event.summary && event.summary !== event.title && !ended ? (
             <p className="mt-0.5 line-clamp-2 text-[length:var(--fs-xs)] leading-5 text-ink2">
               {event.summary}
             </p>
@@ -314,6 +317,20 @@ export function InterviewRequestCard({
               <span className="sr-only"> (opens in a new tab)</span>
             </a>
           </Button>
+        ) : null}
+        {!firstParty && !ended ? (
+          <Button
+            size="xs"
+            variant={phase === 'reply' && !destination ? 'primary' : 'ghost'}
+            disabled={busy}
+            onClick={() => setEditing(event)}
+          >
+            <CalendarClockIcon className="h-3.5 w-3.5" aria-hidden />
+            {phase === 'reply' ? 'Schedule interview' : 'Reschedule'}
+          </Button>
+        ) : null}
+        {editing && !ended ? (
+          <InterviewTimeDialog event={editing} current={event} onClose={() => setEditing(null)} />
         ) : null}
         {!firstParty && (phase === 'reply' || phase === 'past') ? (
           <Button

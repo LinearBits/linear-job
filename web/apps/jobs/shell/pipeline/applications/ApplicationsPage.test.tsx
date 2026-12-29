@@ -1537,6 +1537,9 @@ describe('ApplicationsPage', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
     await screen.findByRole('region', { name: 'Saved' });
     expect(screen.queryByRole('button', { name: 'AI Apply to Role a' })).toBeNull();
+    fireEvent.click(screen.getByText('Role a'));
+    const detail = await screen.findByRole('dialog');
+    expect(within(detail).queryByRole('button', { name: /AI Apply/ })).toBeNull();
   });
 
   it('queues a saved application in 1 click directly from a Pipeline board card', async () => {

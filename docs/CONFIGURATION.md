@@ -116,16 +116,23 @@ The [Telegram summary](ARCHITECTURE.md#telegram) is off until you set a bot toke
 ## Private workspace
 
 The [private workspace](ARCHITECTURE.md#private-workspace) is an encrypted archive for one
-designated owner or admin. If any required value is missing, the workspace stays off.
+designated owner or admin. The embedded host supports a dedicated bucket or a local development
+directory. Both require the owner's verified email and a base64-encoded 32-byte key.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `JOBS_PRIVATE_EMAIL` | unset | The one account allowed to open it |
 | `JOBS_PRIVATE_KEY` | unset | Encryption key for the archive and the private tracker |
+| `JOBS_PRIVATE_LOCAL_DIR` | unset | Absolute directory for development with a loopback `APP_URL`. Leave all S3 settings for the private workspace unset |
 | `JOBS_PRIVATE_S3_BUCKET` | unset | Its own bucket. It must differ from the host's `S3_BUCKET` |
 | `JOBS_PRIVATE_S3_ENDPOINT` | unset | HTTPS origin without a path |
 | `JOBS_PRIVATE_S3_REGION` | `auto` | Bucket region |
 | `JOBS_PRIVATE_S3_ACCESS_KEY_ID`, `JOBS_PRIVATE_S3_SECRET_ACCESS_KEY` | unset | Credentials for that bucket |
+
+For local testing, set `APP_ENV=development` and use a dedicated directory outside public web
+and media roots. The host reads the encrypted objects at `private/jobs-workspace/v1/manifest`
+and `private/jobs-workspace/v1/<file-id>` under that directory. The same owner checks, archive
+authentication and encrypted tracker sync apply to both storage backends.
 
 ## Web build
 

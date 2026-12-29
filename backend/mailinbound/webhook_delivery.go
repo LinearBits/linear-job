@@ -2,13 +2,36 @@ package mailinbound
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"net/http"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
 	"github.com/LinearBits/linear-job/internal/applymail"
 )
+
+// tooLargeReceivedStub is the stored stand-in for a mail too large to fetch,
+// built from the webhook's own fields, made storable as sharedmail makes a
+// fetched mail: a NUL, or a \u0000 or lone surrogate in jsonb, would fail the
+// insert on every Svix retry.
+func tooLargeReceivedStub(id, from, subject string, to []string, raw json.RawMessage) *sharedmail.ReceivedEmail {
+	addresses := make([]string, len(to))
+	for i, address := range to {
+		addresses[i] = pgtext.Text(address)
+	}
+	stored, err := pgtext.JSONB(raw)
+	if err != nil {
+		stored = json.RawMessage(`{}`)
+	}
+	return &sharedmail.ReceivedEmail{
+		ID: pgtext.Text(id), From: pgtext.Text(from), To: addresses, Subject: pgtext.Text(subject),
+		Text:    "This email was too large to show here. Ask the sender for a shorter version, or check your personal inbox if forwarding is on.",
+		RawJSON: stored,
+	}
+}
 
 func outboundDeliveryEvent(eventType string) (status, defaultReason string) {
 	switch eventType {

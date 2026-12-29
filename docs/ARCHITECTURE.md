@@ -277,7 +277,8 @@ combines a separate read-only archive with an encrypted, editable tracker. The m
 `GET /api/jobs/private-workspace/access`. The index and `/files/{id}` endpoints independently
 require a signed-in, verified platform owner or admin matching the configured email. Other admins,
 impersonated sessions, suspended accounts and extension credentials have no access. The host injects
-a dedicated bucket reader and key through `jobcontract.PrivateWorkspace`. Missing configuration
+a dedicated archive reader and key through `jobcontract.PrivateWorkspace`. Development on loopback
+can use a read-only local directory. Missing configuration
 disables the workspace. Its files are never part of résumé storage, public profiles, account
 exports, AI context, search indexing or the browser extension.
 
@@ -638,6 +639,9 @@ columns on request. Cards show company, location, employment details, time in st
 and a ⋯ menu. A role can be snoozed for 3 days, 1 week or 2 weeks, and several roles can change
 stage together.
 
+Saved roles offer AI Apply in the table, board and application detail when a posting ID or
+usable link is available. A recruiter lead without either can still be tracked manually.
+
 The Pipeline table paginates at 25, 50, or 100 rows, with first/previous/next/last controls, a page
 jump, a range announcement, and page/size in the URL. Selecting all selects only the current page.
 The table scrolls within a bounded area with sticky headings; Board columns scroll independently and
@@ -686,7 +690,9 @@ for an empty tracker. Reconnects replay up to 32 changes from the last two minut
 replay sends `application.resync` so the tracker reloads. The tracker combines changed IDs and reads
 up to 100 at once with `GET /api/jobs/applications?applicationIds=…`. The `byId` map contains the
 member’s applications and an explicit null for each missing or inaccessible ID. A failed read or
-omitted key leaves the displayed record intact.
+omitted key leaves the displayed record intact. If a tab is waiting for a stream slot, another
+tab's live event signals it to read fresh data from its own authenticated API. Only the signal
+crosses tabs. Interview changes refresh the tracker, requests, calendar and interview-stage list.
 
 ### Pipeline lifecycle rules
 
@@ -814,7 +820,9 @@ Follow-ups (`GET /api/jobs/follow-ups`, `POST /api/jobs/follow-ups/act`) combine
 default cadence (three days for contract, part-time and first-priority leads), and contacts that are
 due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices (each one
 on an application publishes `application.changed` to its open tabs), and a draft can be polished with
-AI.
+AI. The follow-up list sends the scheduled date with Done and Snooze. Snoozing an upcoming
+application follow-up adds the requested days to its due date. Done clears the selected
+reminder and preserves other future commitments.
 
 Fast-track planning (`GET /api/jobs/fast-track/daily-plan`, `POST /api/jobs/fast-track/playbook`)
 returns a daily plan, a per-role speed score, LinkedIn people-search links that nothing is fetched
@@ -1680,6 +1688,11 @@ the candidate tagged it, else `auto`, the newest inbound label) and a preview.
 (`jobtrace_email_threads.user_label`); the tag wins in the list, its label filter and the CSV
 export.
 
+**Thread sync.** Incoming mail triggers a live notification. Successful reads, replies and moves
+also notify other Jobs tabs in the same browser. Each tab reloads its own filtered list and counts
+from the authenticated API. An open conversation receives new replies without replacing drafts.
+The browser event carries a per-tab identifier, change type and, for replies and moves, the thread ID.
+
 **Threads and replies.** Threads can be archived, deleted (soft, `deleted_at`; Undo restores) and
 linked to an application (`POST …/threads/{id}/archive|delete|restore|link`); new inbound mail
 revives an archived or deleted thread. Replies carry `In-Reply-To`/`References` from the thread's
@@ -1752,7 +1765,9 @@ regress a stage, reopen an ended application, or replace an offer. A new thread 
 automatically only when both the literal role title and company identify exactly one of the
 candidate's recent applications; ambiguous or unmatched mail remains in the inbox for review. A
 failed stage write leaves the message unlabeled and returns a retryable webhook error instead of
-acknowledging a lost update.
+acknowledging a lost update. Only replies quoting the candidate's own outbound mail can move a
+stage. The webhook publishes `application.changed` with source `mail` after processing the stage
+and any interview record, so open tabs can read the new status and timeline.
 
 ### Apply preferences and applicant profile
 

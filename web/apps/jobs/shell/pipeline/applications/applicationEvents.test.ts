@@ -190,6 +190,18 @@ describe('subscribeApplicationEvents', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it('uses a sibling signal while the server limits streams and never relays application details', async () => {
+    fetchMock.mockResolvedValueOnce(refused(429, { 'Retry-After': '30' }));
+    const got = listen();
+    await flush();
+    const sibling = new BroadcastChannel('linear-jobs:application-changed');
+    sibling.postMessage(null);
+    await flush();
+    expect(got).toEqual([{ kind: 'resync' }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    sibling.close();
+  });
+
   it('waits as long as the server asks when it has too many streams open', async () => {
     fetchMock
       .mockResolvedValueOnce(refused(429, { 'Retry-After': '30' }))

@@ -308,6 +308,42 @@ describe('InterviewRequestsPanel', () => {
     expect(api.updateInterviewEvent).toHaveBeenLastCalledWith(request.id, 'reopen');
   });
 
+  it('moves the same interview between calendar days and keeps its completed date', async () => {
+    const scheduled = { ...request, status: 'scheduled', startsAt: new Date(2099, 6, 21, 10).toISOString() };
+    const moved = { ...scheduled, startsAt: new Date(2099, 6, 26, 14).toISOString(), updatedAt: '2099-07-20T12:00:00Z' };
+    api.updateInterviewEvent
+      .mockResolvedValueOnce(scheduled)
+      .mockResolvedValueOnce(moved)
+      .mockResolvedValueOnce({ ...moved, status: 'completed' });
+    render(
+      <InterviewEventsProvider>
+        <InterviewRequestsPanel />
+        <InterviewCalendar now={new Date(2099, 6, 20)} />
+      </InterviewEventsProvider>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    fireEvent.change(screen.getByLabelText('Interview date and time'), { target: { value: '2099-07-21T10:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to calendar' }));
+    expect(await screen.findByRole('gridcell', { name: 'Jul 21, 1 interview' })).toBeTruthy();
+    expect(api.updateInterviewEvent).toHaveBeenCalledWith(request.id, 'schedule', {
+      startsAt: scheduled.startsAt, timezone: expect.any(String), expectedUpdatedAt: request.updatedAt,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
+    fireEvent.change(screen.getByLabelText('Interview date and time'), { target: { value: '2099-07-26T14:00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save new time' }));
+    const day = await screen.findByRole('gridcell', { name: 'Jul 26, 1 interview' });
+    expect(screen.queryByRole('gridcell', { name: 'Jul 21, 1 interview' })).toBeNull();
+    fireEvent.click(day);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions: Phone screen with Acme' }));
+    const menu = await screen.findByRole('dialog', {
+      name: 'More actions: Phone screen with Acme',
+    });
+    fireEvent.click(within(menu).getByRole('button', { name: /mark done/i }));
+    expect(await screen.findByText('Done')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Past interviews/ })).toBeTruthy();
+    expect(api.listInterviewEvents).toHaveBeenCalledTimes(1);
+  });
+
   it('takes a dismissed interview off the calendar at once', async () => {
     api.listInterviewEvents.mockResolvedValue([
       { ...request, status: 'scheduled', startsAt: '2099-07-29T15:00:00Z' },

@@ -1,9 +1,10 @@
 /**
  * @vitest-environment happy-dom
  */
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import {
   act,
+  cleanup,
   fireEvent,
   render as testingRender,
   screen,
@@ -126,6 +127,8 @@ let countsBody: unknown;
 let applicationsBody: unknown;
 
 let runtime = createTestRuntime();
+
+afterEach(cleanup);
 
 beforeEach(() => {
   runtime = createTestRuntime();
@@ -392,6 +395,30 @@ describe('MailThreadsPanel', () => {
       ).toBe(true),
     );
     await waitFor(() => expect(rowUnread(2)).toBeNull());
+  });
+
+  it('reconciles another tab’s reads, replies and moves without re-opening the thread', async () => {
+    const other = new BroadcastChannel('linear-jobs:mail-changed');
+    render(<MailThreadsPanel />);
+    await screen.findByText('Backend Engineer');
+    threadsBody = { threads: [thread({ unreadCount: 0 })], total: 1, unread: 0 };
+    other.postMessage({ kind: 'counts', tabId: 'other' });
+    await waitFor(() => expect(rowUnread(2)).toBeNull());
+    fireEvent.click(screen.getByText('Backend Engineer'));
+    await screen.findByText(/interview you/);
+    fireEvent.change(screen.getByLabelText('Reply body'), { target: { value: 'Unsent draft' } });
+    threadBody = {
+      thread: thread({ unreadCount: 0 }),
+      messages: [message(), message({ id: 2, direction: 'outbound', bodyText: 'Sent elsewhere.' })],
+    };
+    other.postMessage({ kind: 'reply', threadId: 't1', tabId: 'other' });
+    await screen.findByText('Sent elsewhere.');
+    expect((screen.getByLabelText('Reply body') as HTMLTextAreaElement).value).toBe('Unsent draft');
+    threadsBody = { threads: [], total: 0, unread: 0 };
+    other.postMessage({ kind: 'move', threadId: 't1', tabId: 'other' });
+    other.close();
+    await waitFor(() => expect(screen.queryByText('Backend Engineer')).toBeNull());
+    expect(screen.queryByLabelText('Reply body')).toBeNull();
   });
 
   it('sends a reply and appends the stored outbound message', async () => {

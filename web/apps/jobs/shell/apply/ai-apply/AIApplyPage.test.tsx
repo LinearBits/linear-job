@@ -1913,8 +1913,8 @@ describe('AIApplyPage', () => {
     expect(within(ready).getByRole('button', { name: 'AI Apply (1)' })).toBeTruthy();
     await openEngineMenu();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh AI Apply' }));
-    await waitFor(() => expect(listApplicationsStrict).toHaveBeenCalledTimes(2));
-    expect(within(ready).queryByText('Backend Engineer')).toBeNull();
+    await waitFor(() => expect(within(ready).queryByText('Backend Engineer')).toBeNull());
+    expect(listApplicationsStrict).toHaveBeenCalledTimes(2);
     expect(within(ready).getByRole('button', { name: 'AI Apply' }).hasAttribute('disabled')).toBe(
       true,
     );

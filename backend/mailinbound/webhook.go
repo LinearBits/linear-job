@@ -82,13 +82,14 @@ type outboundDeliveryTelemetryStore interface {
 
 // Handler receives Resend email.received webhooks.
 type Handler struct {
-	mail               *sharedmail.Service
-	repo               InboundStore
-	profiles           AIKeyStore
-	ai                 *resumeopenai.Client
-	eventProcessed     func(context.Context, string) (bool, error)
-	recordWebhookEvent func(context.Context, string, string) (bool, error)
-	fetchReceived      func(context.Context, string) (*sharedmail.ReceivedEmail, error)
+	mail                *sharedmail.Service
+	repo                InboundStore
+	profiles            AIKeyStore
+	ai                  *resumeopenai.Client
+	eventProcessed      func(context.Context, string) (bool, error)
+	recordWebhookEvent  func(context.Context, string, string) (bool, error)
+	fetchReceived       func(context.Context, string) (*sharedmail.ReceivedEmail, error)
+	onApplicationChange func(context.Context, string, string)
 }
 
 // NewHandler wires Resend inbound processing onto an InboundStore.
@@ -106,6 +107,11 @@ func NewHandler(mailSvc *sharedmail.Service, repo InboundStore, profiles AIKeySt
 		h.fetchReceived = mailSvc.FetchReceivedEmail
 	}
 	return h
+}
+
+// SetApplicationChangeHook connects committed mail updates to the host's live application stream.
+func (h *Handler) SetApplicationChangeHook(notify func(context.Context, string, string)) {
+	h.onApplicationChange = notify
 }
 
 // Register mounts the webhook route.
@@ -321,26 +327,6 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	h.commitAndOK(r.Context(), w, eventID, eventType)
 }
 
-// tooLargeReceivedStub is the stored stand-in for a mail too large to fetch,
-// built from the webhook's own fields, made storable as sharedmail makes a
-// fetched mail: a NUL, or a \u0000 or lone surrogate in jsonb, would fail the
-// insert on every Svix retry.
-func tooLargeReceivedStub(id, from, subject string, to []string, raw json.RawMessage) *sharedmail.ReceivedEmail {
-	addresses := make([]string, len(to))
-	for i, address := range to {
-		addresses[i] = pgtext.Text(address)
-	}
-	stored, err := pgtext.JSONB(raw)
-	if err != nil {
-		stored = json.RawMessage(`{}`)
-	}
-	return &sharedmail.ReceivedEmail{
-		ID: pgtext.Text(id), From: pgtext.Text(from), To: addresses, Subject: pgtext.Text(subject),
-		Text:    "This email was too large to show here. Ask the sender for a shorter version, or check your personal inbox if forwarding is on.",
-		RawJSON: stored,
-	}
-}
-
 // inboundBodyText is the mail's text part, or its HTML as text. Some senders
 // attach a text part holding only blank lines, which would show as no message.
 func inboundBodyText(received *sharedmail.ReceivedEmail) string {
@@ -494,6 +480,10 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
 				telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "application_transition", "eventType", eventType)
 				return http.StatusInternalServerError, "application transition failed", err
+			}
+			if h.onApplicationChange != nil {
+				// Let the interview record land before clients read the new stage and calendar.
+				defer h.onApplicationChange(ctx, profile.ProfileID, thread.ApplicationID)
 			}
 		}
 	}

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { useInterviewChanges } from '../applications/useTrackerInterviews';
 import {
   listInterviewEvents,
   updateInterviewEvent,
@@ -32,6 +33,7 @@ export interface InterviewEventsApi {
   reload: () => Promise<void>;
   /** Applies an action and swaps the server's copy of the event into the list. */
   act: (event: InterviewEvent, action: InterviewEventAction) => Promise<InterviewEvent>;
+  schedule: (event: InterviewEvent, startsAt: string, timezone: string) => Promise<void>;
 }
 
 const InterviewEventsContext = createContext<InterviewEventsApi | null>(null);
@@ -90,9 +92,9 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
     }
     void reload();
   }, [enabled, signedIn, reload]);
+  useInterviewChanges(enabled && signedIn, reload);
 
-  const act = useCallback(async (event: InterviewEvent, action: InterviewEventAction) => {
-    const updated = await updateInterviewEvent(event.id, action);
+  const apply = useCallback((event: InterviewEvent, updated: InterviewEvent) => {
     const merged: InterviewEvent = { ...event, ...updated };
     mutations.current.set(event.id, { seq: ++mutationSeq.current, event: merged });
     if (mounted.current) {
@@ -103,9 +105,21 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
     return merged;
   }, []);
 
+  const act = useCallback(async (event: InterviewEvent, action: InterviewEventAction) =>
+    apply(event, await updateInterviewEvent(event.id, action)), [apply]);
+
+  const schedule = useCallback(async (event: InterviewEvent, startsAt: string, timezone: string) => {
+    const updated = await updateInterviewEvent(event.id, 'schedule', {
+      startsAt,
+      timezone,
+      expectedUpdatedAt: event.updatedAt,
+    });
+    apply(event, updated);
+  }, [apply]);
+
   return useMemo(
-    () => ({ events, loading, error, reload, act }),
-    [events, loading, error, reload, act],
+    () => ({ events, loading, error, reload, act, schedule }),
+    [events, loading, error, reload, act, schedule],
   );
 }
 

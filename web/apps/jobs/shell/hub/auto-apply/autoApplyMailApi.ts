@@ -1,5 +1,6 @@
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
+import { notifyMailChange } from '../shared/mailSignal';
 import type {
   EmailMessage,
   EmailThread,
@@ -51,6 +52,7 @@ export async function replyMailThread(id: string, body: string): Promise<EmailMe
     },
   );
   if (!res) throw new Error('Reply failed');
+  notifyMailChange({ kind: 'reply', threadId: id });
   return res.message;
 }
 
@@ -66,6 +68,7 @@ export async function sendMail(payload: {
     body: JSON.stringify(payload),
   });
   if (!res) throw new Error('Send failed');
+  notifyMailChange({ kind: 'reply', threadId: res.thread.id });
   return res;
 }
 
@@ -76,11 +79,13 @@ export async function markMailThreadRead(id: string): Promise<number> {
       method: 'POST',
     },
   );
+  if (res?.updated) notifyMailChange({ kind: 'counts' });
   return res?.updated ?? 0;
 }
 
 export async function markAllMailRead(): Promise<number> {
   const res = await request<{ updated: number }>('/api/jobs/mail/read-all', { method: 'POST' });
+  if (res?.updated) notifyMailChange({ kind: 'counts' });
   return res?.updated ?? 0;
 }
 
@@ -224,11 +229,12 @@ export async function listInterviewEvents(includeClosed = false): Promise<Interv
 /** `reopen` puts a handled or dismissed event back: scheduled when it has a time, else awaiting a reply. */
 export async function updateInterviewEvent(
   id: string,
-  action: 'complete' | 'dismiss' | 'reopen',
+  action: 'complete' | 'dismiss' | 'reopen' | 'schedule',
+  slot?: { startsAt: string; timezone: string; expectedUpdatedAt: string },
 ): Promise<InterviewEvent> {
   const res = await request<{ interviewEvent: InterviewEvent }>(
     `/api/jobs/interview-events/${encodeURIComponent(id)}/${action}`,
-    { method: 'POST' },
+    { method: 'POST', ...(slot ? { body: JSON.stringify(slot) } : {}) },
   );
   if (!res) throw new Error('Interview update failed');
   return res.interviewEvent;

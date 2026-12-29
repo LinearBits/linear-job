@@ -523,6 +523,10 @@ func TestInboundMailStageTransitionFailureReturns500BeforeLabeling(t *testing.T)
 		advanceErr: errors.New("transient db failure"),
 	}
 	h := NewHandler(mailSvc, store, nil, nil)
+	var published []string
+	h.SetApplicationChangeHook(func(_ context.Context, profileID, applicationID string) {
+		published = append(published, profileID+":"+applicationID)
+	})
 	h.fetchReceived = func(context.Context, string) (*sharedmail.ReceivedEmail, error) {
 		return &sharedmail.ReceivedEmail{
 			ID:      "re_stage_1",
@@ -557,5 +561,8 @@ func TestInboundMailStageTransitionFailureReturns500BeforeLabeling(t *testing.T)
 	}
 	if store.seen[msgID] {
 		t.Fatal("webhook event must not be committed when stage transition fails")
+	}
+	if len(published) != 0 {
+		t.Fatal("a failed transition must not publish a live change")
 	}
 }

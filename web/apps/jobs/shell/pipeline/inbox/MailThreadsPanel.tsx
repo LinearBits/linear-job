@@ -25,6 +25,7 @@ import {
 } from './mailThreadViewModels';
 import { useInboxFeeds } from './useInboxFeeds';
 import { useInboxActions } from './useInboxActions';
+import { subscribeMailChanges } from '@jobs/shell/hub/shared/mailSignal';
 import './inbox.css';
 
 /** Apply-mail conversation list + message view. */
@@ -62,7 +63,7 @@ export function MailThreadsPanel({
 
   const openRefBridge = useRef<string | null>(null);
   const openSourceBridge = useRef<InboxSource | null>(null);
-  const refreshOpenMailRef = useRef<(id: string) => Promise<void>>(async () => {});
+  const refreshOpenMailRef = useRef<(id: string, markRead?: boolean) => Promise<void>>(async () => {});
   const refreshOpenFirstPartyRef = useRef<(id: string) => Promise<void>>(async () => {});
   const markMessagesReadRef = useRef<() => void>(() => {});
   const markFirstPartyMessagesReadRef = useRef<() => void>(() => {});
@@ -115,6 +116,22 @@ export function MailThreadsPanel({
   openRefBridge.current = actions.openRef.current;
   openSourceBridge.current = actions.openSourceRef.current;
   refreshOpenMailRef.current = actions.refreshOpenMailThread;
+  const closeItemRef = useRef(actions.closeItem);
+  closeItemRef.current = actions.closeItem;
+  const { setRetryKey } = feeds;
+  useEffect(() => {
+    if (!signedIn) return;
+    return subscribeMailChanges((change) => {
+      setRetryKey((value) => value + 1);
+      if (
+        change.kind === 'counts' ||
+        openSourceBridge.current !== 'mail' ||
+        openRefBridge.current !== change.threadId
+      ) return;
+      if (change.kind === 'move') closeItemRef.current();
+      else void refreshOpenMailRef.current(change.threadId, false);
+    });
+  }, [setRetryKey, signedIn]);
   refreshOpenFirstPartyRef.current = actions.refreshOpenFirstPartyThread;
   markMessagesReadRef.current = () => {
     actions.setMessages((prev) =>

@@ -106,6 +106,7 @@ type Store interface {
 	UpsertInterviewEvent(ctx context.Context, in InterviewEventInput) (InterviewEvent, error)
 	ListInterviewEvents(ctx context.Context, profileID string, includeClosed bool) ([]InterviewEvent, error)
 	SetInterviewEventStatus(ctx context.Context, id, profileID, status string) (*InterviewEvent, error)
+	ScheduleInterviewEvent(ctx context.Context, id, profileID string, slot InterviewSchedule) (*InterviewEvent, error)
 	ListUpcomingInterviewEvents(ctx context.Context, horizon time.Time) ([]InterviewEvent, error)
 	ListStaleInterviewActions(ctx context.Context, cutoff time.Time) ([]InterviewEvent, error)
 	ClaimInterviewReminder(ctx context.Context, eventID, reminderKey string) (bool, error)
@@ -155,12 +156,12 @@ type Handler struct {
 	hostManagedMCP      bool
 	boards              companyBoardReader
 
-	bgMu            sync.Mutex
-	bg              *handlerBackgroundTasks
-	ext             extensionRuntime
-	shareGate       openingShareGate
-	enrichment      *resumeEnrichmentRegistry
-	autoTailor      *autoTailorGate
+	bgMu             sync.Mutex
+	bg               *handlerBackgroundTasks
+	ext              extensionRuntime
+	shareGate        openingShareGate
+	enrichment       *resumeEnrichmentRegistry
+	autoTailor       *autoTailorGate
 	pacing           *aiApplyPacingCache
 	passwordReveals  *passwordRevealLimiter
 	urlPreviews      *urlPreviewLimiter

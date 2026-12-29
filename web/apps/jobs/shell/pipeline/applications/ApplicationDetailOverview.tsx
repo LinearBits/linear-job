@@ -360,7 +360,7 @@ export function ApplicationDetailOverview({
         <StageTrack status={app.status} appliedAt={app.appliedAt} />
         <GlanceGrid items={glance} />
         <div className="flex flex-wrap items-center gap-2">
-          {signedIn && canWrite && app.status === 'saved' ? (
+          {signedIn && canWrite && app.status === 'saved' && (aiQueued || app.jobId || applyUrl) ? (
             aiQueued ? (
               <Button asChild size="sm" variant="primary">
                 <Link to={JOBS_PATHS.applyAI}>

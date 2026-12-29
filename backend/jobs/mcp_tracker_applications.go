@@ -354,7 +354,7 @@ func mcpLogFollowUp(ctx context.Context, h *Handler, p *jobcontract.Profile, arg
 			note = "Marked follow-up complete"
 		}
 		if touchApp {
-			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, false); err != nil {
+			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, false, nil); err != nil {
 				if errors.Is(err, errFollowUpApplicationMissing) {
 					return nil, mcpUserError{"Application not found."}
 				}
@@ -383,7 +383,7 @@ func mcpLogFollowUp(ctx context.Context, h *Handler, p *jobcontract.Profile, arg
 		nextAt := followUpAfter(now, followUpDays, 0)
 		if touchApp {
 			note := fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))
-			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, true); err != nil {
+			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, true, nil); err != nil {
 				if errors.Is(err, errFollowUpApplicationMissing) {
 					return nil, mcpUserError{"Application not found."}
 				}

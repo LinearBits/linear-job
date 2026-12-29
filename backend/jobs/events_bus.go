@@ -10,6 +10,8 @@ const (
 	ApplicationChangeSourceExtension = "extension"
 	ApplicationChangeSourceWeb       = "web"
 	ApplicationChangeSourceAIApply   = "ai-apply"
+	ApplicationChangeSourceMail      = "mail"
+	ApplicationChangeSourceInterview = "interview"
 )
 
 const (
@@ -79,7 +81,7 @@ func newInProcessApplicationEvents(now func() time.Time) *inProcessApplicationEv
 }
 
 func (b *inProcessApplicationEvents) Publish(profileID string, change ApplicationChange) {
-	if profileID == "" || change.ApplicationID == "" {
+	if profileID == "" || (change.ApplicationID == "" && change.Source != ApplicationChangeSourceInterview) {
 		return
 	}
 	b.mu.Lock()
@@ -88,7 +90,7 @@ func (b *inProcessApplicationEvents) Publish(profileID string, change Applicatio
 	b.sweep(now)
 	state := b.state(profileID, now)
 	state.seq++
-	event := ApplicationEvent{Seq: state.seq, Change: change}
+	event := ApplicationEvent{Seq: state.seq, Change: change, Resync: change.ApplicationID == ""}
 	state.recent = append(state.recent, rememberedApplicationEvent{event: event, at: now})
 	if len(state.recent) > applicationEventReplay {
 		state.recent = append(state.recent[:0], state.recent[len(state.recent)-applicationEventReplay:]...)

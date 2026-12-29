@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
@@ -44,6 +45,20 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 		err   error
 	)
 	switch r.PathValue("action") {
+	case "schedule":
+		var slot InterviewSchedule
+		if !decodeJSONBody(w, r, &slot) {
+			return
+		}
+		if !slot.StartsAt.After(time.Now()) || slot.StartsAt.Year() > 9999 || slot.ExpectedUpdatedAt.IsZero() {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Choose a future interview time using the latest invitation.")
+			return
+		}
+		if _, err := time.LoadLocation(slot.Timezone); err != nil || slot.Timezone == "" || slot.Timezone == "Local" || len(slot.Timezone) > 100 {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Invalid interview time zone.")
+			return
+		}
+		event, err = h.repo.ScheduleInterviewEvent(r.Context(), id, p.ID, slot)
 	case "complete":
 		event, err = h.repo.SetInterviewEventStatus(r.Context(), id, p.ID, "completed")
 	case "dismiss":
@@ -61,7 +76,7 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	if errors.Is(err, ErrFirstPartyInterviewReadOnly) {
+	if errors.Is(err, ErrFirstPartyInterviewReadOnly) || errors.Is(err, ErrInterviewChanged) {
 		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		return
 	}
@@ -72,6 +87,11 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 	if event == nil {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
+	}
+	if event.ApplicationID != "" {
+		h.PublishApplicationChange(r.Context(), p.ID, event.ApplicationID, ApplicationChangeSourceInterview)
+	} else if h.ext.events != nil {
+		h.ext.events.Publish(p.ID, ApplicationChange{Source: ApplicationChangeSourceInterview})
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interviewEvent": event})
 }

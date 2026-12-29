@@ -13,6 +13,7 @@ import {
 import { fetchApplicationCounts } from '@jobs/shell/jobs/data/applicationReads';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { subscribeMailChanges } from '@jobs/shell/hub/shared/mailSignal';
 import { activeApplicationCount } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
 import {
@@ -281,11 +282,19 @@ function watchInbox(
     });
     // A retry or recovered queue can remove an alert without a new notification ID.
     const stopApplications = subscribeApplicationEvents((event) => {
+      if (
+        store.activeAccountKey === accountKey &&
+        (event.kind === 'resync' || event.change.source === 'mail')
+      ) {
+        recountActiveApplications(store);
+      }
       if (affectsApplicationAlerts(event)) {
         scheduleInboxRefresh(store, {});
       }
     }, runtime);
+    const stopMail = subscribeMailChanges(() => scheduleInboxRefresh(store, {}));
     store.stopInboxWatch = () => {
+      stopMail();
       stopNotifications();
       stopApplications();
     };

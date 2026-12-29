@@ -194,9 +194,6 @@ type Querier interface {
 	// live worker and is made retryable without changing its mapping/version.
 	RecoverStaleResumeProcessing(ctx context.Context, staleBefore pgtype.Timestamptz) (int64, error)
 	ReleaseJobtraceInterviewReminder(ctx context.Context, arg ReleaseJobtraceInterviewReminderParams) (int64, error)
-	// Undo for "mark handled" / "dismiss": back to scheduled when the event has a
-	// time, else back to awaiting the candidate's reply. Open events are untouched.
-	ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJobtraceInterviewEventParams) (ReopenJobtraceInterviewEventRow, error)
 	RescheduleJobtraceEmailForward(ctx context.Context, arg RescheduleJobtraceEmailForwardParams) (int64, error)
 	ResendWebhookEventExists(ctx context.Context, eventID string) (bool, error)
 	ResolveCanonicalJobID(ctx context.Context, jobID pgtype.UUID) (string, error)
@@ -217,7 +214,6 @@ type Querier interface {
 	SetJobtraceApplyInbox(ctx context.Context, arg SetJobtraceApplyInboxParams) (SetJobtraceApplyInboxRow, error)
 	// Owner-scoped so a caller cannot label another profile's mail.
 	SetJobtraceEmailMessageLabel(ctx context.Context, arg SetJobtraceEmailMessageLabelParams) (int64, error)
-	SetJobtraceInterviewEventStatus(ctx context.Context, arg SetJobtraceInterviewEventStatusParams) (SetJobtraceInterviewEventStatusRow, error)
 	SetJobtraceJobApplyEmail(ctx context.Context, arg SetJobtraceJobApplyEmailParams) error
 	// Deleting moves a résumé out of every read path but keeps the row, file and
 	// history for the restore window. updated_at is left alone: it is the
@@ -242,6 +238,7 @@ type Querier interface {
 	UpdateJobtraceAnswer(ctx context.Context, arg UpdateJobtraceAnswerParams) (UpdateJobtraceAnswerRow, error)
 	UpdateJobtraceApplication(ctx context.Context, arg UpdateJobtraceApplicationParams) (string, error)
 	UpdateJobtraceCoverLetter(ctx context.Context, arg UpdateJobtraceCoverLetterParams) (UpdateJobtraceCoverLetterRow, error)
+	UpdateJobtraceInterviewEvent(ctx context.Context, arg UpdateJobtraceInterviewEventParams) (pgtype.Timestamptz, error)
 	UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (JobsJobtraceWorkSearchActivity, error)
 	UpdateResume(ctx context.Context, arg UpdateResumeParams) (int64, error)
 	// Updates only template_id/presentation (and keeps mapping in sync) without

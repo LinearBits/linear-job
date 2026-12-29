@@ -156,10 +156,10 @@ export function termInsight(
       followUps: q.followUps,
     })),
   ];
-  if (!entry?.interviewQuestions?.length) {
+  if (entry && !entry.interviewQuestions?.length) {
     (entry?.interviewAngles ?? []).forEach((angle, i) =>
       questions.push({
-        ...plainQuestion(`angle-${i}`, angle.prompt, false),
+        ...plainQuestion(`${entry.id}-angle-${i}`, angle.prompt, false),
         answer: angle.notes ?? '',
       }),
     );

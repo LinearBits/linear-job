@@ -251,6 +251,7 @@ export function TechSkillHoverBody({
       {/* Tab Body: Interview & Pitfalls */}
       {activeTab === 'interview' ? (
         <TechSkillInterviewPanel
+          skillId={entry?.id}
           interviewQuestions={interviewQuestions}
           interviewAngles={interviewAngles}
           pitfalls={pitfalls}

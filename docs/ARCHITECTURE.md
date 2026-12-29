@@ -371,7 +371,9 @@ where this résumé uses it. Linear Job owns the shared reader, vocabulary and h
 `ResumeInsightLayer` wraps any drawing of a résumé
 and takes an `audience`. A `candidate` (the studio, the parser) sees what to be ready to answer; an
 `interviewer` (the recruiter's candidate drawer, the interview console, a shared résumé) sees what
-to ask, and can add a question to their list where there is one. Hovering makes no AI call: the text
+to ask, and can add a question to their list where there is one. Each encyclopedia prompt links
+to Practice and Interviewer in Learn using the skill and question IDs. Résumé evidence and
+personal questions stay in the reader. Hovering makes no AI call: the text
 comes from the Tech Encyclopedia while its `tech` flag is on, and otherwise from the `glossary` the
 upload's one reading left in the mapping. Terms are either marked in the page or, on **Your file**
 and in the editor, read from the word under the pointer; a PDF page carries its own words over the

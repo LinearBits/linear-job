@@ -1,4 +1,5 @@
 import { AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react';
+import { interviewQuestionPath } from '@/lib/navigation/interviewQuestionRoute';
 import type { TechSkillDef } from '@jobs/shell/jobs/data/skillSpans';
 
 export function TechSkillSignalsPanel({
@@ -61,10 +62,12 @@ export function TechSkillSignalsPanel({
 }
 
 export function TechSkillInterviewPanel({
+  skillId,
   interviewQuestions,
   interviewAngles,
   pitfalls,
 }: {
+  skillId?: string | undefined;
   interviewQuestions: NonNullable<TechSkillDef['interviewQuestions']>;
   interviewAngles: NonNullable<TechSkillDef['interviewAngles']>;
   pitfalls: NonNullable<TechSkillDef['pitfalls']>;
@@ -84,6 +87,19 @@ export function TechSkillInterviewPanel({
                   ) : null}
                 </div>
                 <div className="font-semibold text-ink text-[12px]">{q.question}</div>
+                {skillId && (
+                  <div className="flex gap-3 py-1 text-xs font-medium text-accent">
+                    <a className="hover:underline" href={interviewQuestionPath(skillId, q.id)}>
+                      Practice
+                    </a>
+                    <a
+                      className="hover:underline"
+                      href={interviewQuestionPath(skillId, q.id) + '&interviewer=1'}
+                    >
+                      Interviewer
+                    </a>
+                  </div>
+                )}
                 {q.conciseAnswer ? (
                   <div className="text-ink2 text-[12px] mt-0.5 line-clamp-2">{q.conciseAnswer}</div>
                 ) : null}

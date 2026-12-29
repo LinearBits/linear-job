@@ -764,7 +764,7 @@
                   </span>
                 </div>
                 <div class="portal-field">
-                  <span class="portal-field-label">Password</span>
+                  <span id="portalPasswordLabel" class="portal-field-label">Password</span>
                   <span class="portal-field-val">
                     <code id="portalPasswordText">••••••••••••</code>
                     <button id="portalRevealPasswordBtn" type="button" class="btn btn-xs" disabled>Reveal</button>
@@ -778,7 +778,7 @@
                 <button id="portalRefreshBtn" type="button" class="btn btn-xs btn-ghost">Refresh</button>
                 <button id="portalOpenSettingsBtn" type="button" class="btn btn-xs btn-ghost">Manage</button>
               </div>
-              <p id="portalHint" class="note">Use your Linear Jobs email &amp; password on every employer portal so replies stay centralized.</p>
+              <p id="portalHint" class="note">Use your Apply email and a unique password for each employer site.</p>
               <div id="portalSaveForm" class="portal-save-form" hidden>
                 <div class="field">
                   <label for="portalSaveUrlInput">Portal URL</label>
@@ -792,10 +792,6 @@
                   <label for="portalSaveUsernameInput">Username or email</label>
                   <input id="portalSaveUsernameInput" type="text" autocomplete="off" />
                 </div>
-                <label id="portalUseSharedWrap" class="portal-check" hidden>
-                  <input id="portalUseSharedCheck" type="checkbox" />
-                  Use my shared Linear Jobs portal password
-                </label>
                 <div class="field">
                   <label for="portalSavePasswordInput">Password</label>
                   <input id="portalSavePasswordInput" type="password" autocomplete="new-password" placeholder="6–200 characters" />

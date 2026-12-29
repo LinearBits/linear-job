@@ -108,6 +108,12 @@ export function createAiApplyRecovery({
         await concludeLocally(ctx, 'canceled', 'scope');
         return;
       }
+      if (kind === 'resume_changed') {
+        const message = 'Your résumé changed. Review it in Linear Jobs, cancel this run and queue the job again.';
+        await finish(ctx, 'needs_user', 'resume_changed', '');
+        await notifyNeedsUser(ctx, message, 'resume_changed');
+        return;
+      }
       if (kind === 'canceled') {
         if (await reportLateSubmission(ctx)) return;
         await concludeLocally(ctx, 'canceled', '');

@@ -243,6 +243,7 @@ type ServerOptions = {
   queued?: number;
   enabled?: boolean;
   claimStatus?: number;
+  resumeChanged?: boolean;
   claimHold?: Record<string, unknown>;
   answer?: (questions: any[]) => any[];
   verification?: (call: any, count: number) => any;
@@ -306,6 +307,7 @@ function createServer(options: ServerOptions) {
         if (options.failEvents?.(body)) return json({ error: 'Event unavailable.' }, 503);
         return json({ leaseExpiresAt: '2026-11-11T12:10:00Z' });
       case 'GET /ai-apply/runs/:id/resume':
+        if (options.resumeChanged) return json({ code: 'resume_changed' }, 409);
         return new Response(RESUME_BYTES, {
           status: 200,
           headers: {
@@ -1246,6 +1248,44 @@ describe('AI Apply runner', () => {
     expect(browser.doc(41).getElementById('wd-agree').checked).toBe(false);
     expect(browser.doc(41).getElementById('wd-password').value).toBe('');
     expect(state.account).toBeUndefined();
+  });
+
+  it('leaves a changed résumé on hold for the candidate without submitting', async () => {
+    const submitted: { values?: any } = {};
+    const server = createServer({
+      claim: claimFor({ applyUrl: GREENHOUSE_URL, ats: 'greenhouse' }),
+      resumeChanged: true,
+    });
+    const { runner } = harness(greenhouseSite(submitted), server);
+    await runner.tick();
+    expect(server.find('/finish')[0].body).toMatchObject({
+      outcome: 'needs_user',
+      reason: 'resume_changed',
+    });
+    expect(server.sequence()).not.toContain('event:submit');
+    expect(submitted.values).toBeUndefined();
+  });
+
+  it('stops without using a code when the verification email is ambiguous', async () => {
+    const state: { submitted?: any; codeTyped?: string } = {};
+    const server = createServer({
+      claim: claimFor({
+        applyUrl: WORKDAY_JOB,
+        ats: 'workday',
+        account: { siteKey: 'workday:acme.wd5.myworkdayjobs.com', passwordRef: 'ref-workday-1' },
+        policy: { acceptRequiredConsents: true },
+      }),
+      verification: () => ({ found: false, ambiguous: true }),
+    });
+    const { runner } = harness(workdaySite(state), server);
+    await runner.tick();
+    expect(server.find('/finish')[0].body).toMatchObject({
+      outcome: 'needs_user',
+      reason: 'verification',
+    });
+    expect(server.find('/verification')).toHaveLength(1);
+    expect(state.codeTyped).toBeUndefined();
+    expect(state.submitted).toBeUndefined();
   });
 
   it('Workday: Apply → Apply Manually → create account → emailed code → multi-step form → Submit', async () => {

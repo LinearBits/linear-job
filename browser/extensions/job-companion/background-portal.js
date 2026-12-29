@@ -162,9 +162,8 @@ export function createPortalController({
     }
     const username = boundedText(message.username, 160);
     if (!username) throw new Error('Enter the username or email used on this site.');
-    const useSharedPassword = message.useSharedPassword === true;
     const password = String(message.password || '');
-    if (!useSharedPassword && (password.length < 6 || password.length > 200)) {
+    if (password.length < 6 || password.length > 200) {
       throw new Error('Password must be 6–200 characters.');
     }
     const payload = {
@@ -173,7 +172,7 @@ export function createPortalController({
       ...(message.siteLabel ? { siteLabel: boundedText(message.siteLabel, 200) } : {}),
       username,
       ...(message.loginEmail ? { loginEmail: boundedText(message.loginEmail, 180) } : {}),
-      ...(useSharedPassword ? { useSharedPassword: true } : { password }),
+      password,
     };
     const res = await apiRequest('/accounts', { method: 'POST', body: payload }, settings);
     const acct = isRecord(res?.account) ? res.account : {};

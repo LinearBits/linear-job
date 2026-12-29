@@ -96,6 +96,18 @@ test('savePortalAccount rejects empty or non-HTTPS loginUrl', async () => {
   assert.equal(emptyCase.calls.length, 0);
 });
 
+test('new portal accounts require a password for this site', async () => {
+  const { ctrl } = makeController();
+  await assert.rejects(
+    () => ctrl.savePortalAccount({
+      loginUrl: 'https://acme.wd5.myworkdayjobs.com/login',
+      username: 'ada',
+      useSharedPassword: true,
+    }),
+    /Password must be 6–200 characters/,
+  );
+});
+
 test('fillPortalLogin fails closed when accountHost is missing or siteKey is a full URL', async () => {
   const missingHost = makeController({
     api: async () => ({
@@ -343,7 +355,7 @@ test('fillPortalCredentials handles Workday camelCase fields, skips sensitive/pr
   }
 });
 
-test('popup-portal resets stale save form, clears unread row dot, renders plain text safely, and guards shared fill', async () => {
+test('popup-portal resets stale save form, clears unread row dot, renders plain text safely, and keeps older passwords reveal-only', async () => {
   const prevDoc = globalThis.document;
   const prevWin = globalThis.window;
   const makeEl = (tag = 'div', id = '') => {
@@ -383,7 +395,7 @@ test('popup-portal resets stale save form, clears unread row dot, renders plain 
     'portalLoginPanel', 'portalStatusBadge', 'portalEmailText', 'portalUsernameText', 'portalPasswordText',
     'portalCopyEmailBtn', 'portalCopyUsernameBtn', 'portalCopyPasswordBtn', 'portalRevealPasswordBtn',
     'portalFillLoginBtn', 'portalToggleSaveBtn', 'portalCancelSaveBtn', 'portalSaveSubmitBtn', 'portalRefreshBtn',
-    'portalOpenSettingsBtn', 'portalHint', 'portalUseSharedWrap', 'portalUseSharedCheck', 'portalSaveForm',
+    'portalOpenSettingsBtn', 'portalHint', 'portalPasswordLabel', 'portalSaveForm',
     'portalSaveUrlInput', 'portalSaveLabelInput', 'portalSaveUsernameInput', 'portalSavePasswordInput',
     'inboxUnreadBadge', 'trackInboxStrip', 'trackInboxUnreadBadge', 'trackOpenInboxBtn',
     'inboxOpenWebBtn', 'refreshInboxBtn',
@@ -443,7 +455,8 @@ test('popup-portal resets stale save form, clears unread row dot, renders plain 
 
       await portal.loadPortalCredentials();
       assert.equal(ids.portalSaveLabelInput.value, 'Acme (Workday)');
-      assert.equal(ids.portalUseSharedCheck.checked, true);
+      assert.equal(ids.portalSavePasswordInput.disabled, false);
+      assert.equal(ids.portalPasswordLabel.textContent, 'Previous password');
       ids.portalSaveForm.hidden = false;
       ids.portalSavePasswordInput.value = 'typed-secret';
 
@@ -462,20 +475,20 @@ test('popup-portal resets stale save form, clears unread row dot, renders plain 
       assert.equal(ids.portalSaveLabelInput.value, 'Beta (Greenhouse)');
       assert.equal(ids.portalSavePasswordInput.value, '');
 
-      // Shared fill requires 2-click host confirmation and requests tab origin.
+      assert.equal(ids.portalFillLoginBtn.disabled, true);
       await ids.portalFillLoginBtn.dispatch('click');
       assert.equal(calls.some((c) => c.action === 'fillPortalLogin'), false);
-      assert.equal(ids.portalFillLoginBtn.textContent, 'Confirm on boards.greenhouse.io');
-      await ids.portalFillLoginBtn.dispatch('click');
-      assert.equal(calls.filter((c) => c.action === 'fillPortalLogin').length, 1);
-      assert.deepEqual(originsRequested, ['https://boards.greenhouse.io/login']);
+      assert.deepEqual(originsRequested, []);
 
       // Save passes siteKey & loginEmail separately.
       ids.portalSaveUsernameInput.value = 'ada1';
+      ids.portalSavePasswordInput.value = 'SitePassword123!';
       await ids.portalSaveSubmitBtn.dispatch('click');
       const saveCall = calls.find((c) => c.action === 'savePortalAccount');
       assert.equal(saveCall.payload.siteKey, 'workday:boards.greenhouse.io');
       assert.equal(saveCall.payload.loginEmail, 'ada@careers.linearbits.com');
+      assert.equal(saveCall.payload.password, 'SitePassword123!');
+      assert.equal('useSharedPassword' in saveCall.payload, false);
 
       // Reveal clears on pagehide and visibilitychange(hidden).
       await ids.portalRevealPasswordBtn.dispatch('click');

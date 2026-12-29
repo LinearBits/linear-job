@@ -145,6 +145,29 @@ func TestRunnerLateSubmittedFinish(t *testing.T) {
 	}
 }
 
+func TestRunnerFinishRequiresApprovedSubmitAndConfirmation(t *testing.T) {
+	const token = "ljx_confirmed_submit"
+	for _, tc := range []struct {
+		name  string
+		steps []string
+		body  string
+		want  int
+	}{
+		{name: "without submit", steps: []string{"fill"}, body: `"confirmation":"Thanks"`, want: http.StatusConflict},
+		{name: "previous attempt", steps: []string{"submit", "retry", "fill"}, body: `"confirmation":"Thanks"`, want: http.StatusConflict},
+		{name: "no evidence", steps: []string{"submit"}, body: `"confirmation":""`, want: http.StatusBadRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &recoveryFinishStore{possibleSubmitFinishStore: newPossibleSubmitFinishStore(token, tc.steps...)}
+			store.run.Channel = "browser"
+			rec := postRunnerFinish(t, store, token, store.run.ID, `{"runnerId":"runner-1","outcome":"submitted",`+tc.body+"}")
+			if rec.Code != tc.want || store.liveSubmits != 0 || store.lateSubmits != 0 {
+				t.Fatalf("finish status %d, live %d, late %d", rec.Code, store.liveSubmits, store.lateSubmits)
+			}
+		})
+	}
+}
+
 // claimPriorStore answers the claim-time duplicate check per run.
 type claimPriorStore struct {
 	*jobBoardClaimStore

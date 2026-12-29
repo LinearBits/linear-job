@@ -1196,6 +1196,11 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		t.Fatalf("finish without runnerId should be 400, got %d", code)
 	}
 
+	if code, _, _ := call("POST", "/api/extension/v1/ai-apply/runs/"+runID+"/account", token,
+		map[string]any{"runnerId": "runner-1", "siteKey": "workday:other.wd5.myworkdayjobs.com", "passwordRef": passwordRef}); code != http.StatusBadRequest {
+		t.Fatalf("cross-site account write should be rejected, got %d", code)
+	}
+
 	// A sign-up must name the password it was handed: missing or forged refs
 	// are refused. The account stores that password, and its sign-in URL
 	// loses the token.
@@ -1271,6 +1276,13 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		t.Fatalf("unknown step %d", code)
 	}
 
+	if _, err := repo.ReviewRunAnswers(ctx, profileID, runID, "", "correct", ""); err != nil {
+		t.Fatal(err)
+	}
+	if status, result, _ := call("POST", "/api/extension/v1/ai-apply/runs/"+runID+"/events", token,
+		map[string]any{"runnerId": "runner-1", "step": "submit"}); status != http.StatusOK {
+		t.Fatalf("submit event %d %v", status, result)
+	}
 	balanceBefore, err := repo.GetCreditBalance(ctx, profileID, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -1309,7 +1321,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		t.Fatalf("simulate against real DB failed: %d %v", simCode, simOut)
 	}
 	steps := finished["steps"].([]any)
-	if len(steps) != 1 || steps[0].(map[string]any)["url"] != "https://acme.wd5.myworkdayjobs.com/x" {
+	if len(steps) != 2 || steps[0].(map[string]any)["url"] != "https://acme.wd5.myworkdayjobs.com/x" {
 		t.Fatalf("steps %v", steps)
 	}
 	balanceAfter, _ := repo.GetCreditBalance(ctx, profileID, 0)

@@ -65,7 +65,9 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	if credits != nil {
 		creditDetails["reserved"] = credits.reserved
 	}
-	if !trial {
+	if trial {
+		creditDetails["trialLimit"] = aiApplyTrialLimit
+	} else {
 		creditDetails["monthly"] = h.monthlyApplyCredits(ctx, p)
 	}
 	var pacing *AIApplyPacingView

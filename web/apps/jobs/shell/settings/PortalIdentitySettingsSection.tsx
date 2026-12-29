@@ -6,8 +6,7 @@ import { AccountsCard, IdentityCard } from '@jobs/shell/apply/ai-apply/AIApplySe
 import { getPortalIdentity, type PortalIdentityOverview } from './portalIdentityApi';
 
 /**
- * Shared employer-portal identity (apply email, username, encrypted shared
- * password) and saved per-site logins on `/jobs/settings/pipeline`.
+ * Application email, username and saved site logins on `/jobs/settings/pipeline`.
  * Available to every signed-in account, independent of AI Apply entitlement.
  */
 export function PortalIdentitySettingsSection({ onSettled }: { onSettled?: () => void } = {}) {
@@ -72,9 +71,6 @@ export function PortalIdentitySettingsSection({ onSettled }: { onSettled?: () =>
       />
       <AccountsCard
         accounts={data.accounts}
-        hasSharedPassword={Boolean(
-          data.identity.hasCustomPassword && !data.identity.sharedPasswordWeak,
-        )}
         secretsReady={data.identity.secretsReady}
         onChanged={() => void load()}
       />

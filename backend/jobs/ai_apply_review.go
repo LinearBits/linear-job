@@ -63,6 +63,16 @@ func answersAwaitingReview(answers []RunAnswer) []ReviewedAnswer {
 // It reports whether it wrote the response.
 func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string, run *AIApplyRun, runnerID string, includeLetter bool) bool {
 	ctx := r.Context()
+	settings, err := store.GetAIApplySettings(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "approval settings unavailable")
+		return true
+	}
+	if !settings.Enabled || settings.Consent == nil || settings.Consent.Version != aiApplyTermsVersion ||
+		settings.Consent.Actor != aiApplyConsentSelf {
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "confirm AI Apply in your settings before submitting")
+		return true
+	}
 	learning, hasLearning := h.learningStore()
 	if !hasLearning || h.storesView().aiApplyReviewStore == nil {
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "answer review unavailable")

@@ -224,16 +224,16 @@ func TestAIApplyFreeTrial(t *testing.T) {
 	var overview struct {
 		Entitled bool
 		Credits  struct {
-			Trial             bool
-			Balance, Reserved int
-			Monthly           *int
+			Trial                         bool
+			Balance, Reserved, TrialLimit int
+			Monthly                       *int
 		}
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &overview); err != nil {
 		t.Fatal(err)
 	}
 	if !overview.Entitled || !overview.Credits.Trial || overview.Credits.Monthly != nil ||
-		overview.Credits.Balance != 3 || overview.Credits.Reserved != 2 {
+		overview.Credits.Balance != 3 || overview.Credits.Reserved != 2 || overview.Credits.TrialLimit != 5 {
 		t.Fatalf("overview = %+v", overview)
 	}
 	rec = httptest.NewRecorder()

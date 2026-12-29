@@ -90,7 +90,10 @@ func (s *reviewStore) RequeueAIApplyRun(context.Context, string, string, bool) (
 func newReviewStore(token string, reviewOn bool, answers ...RunAnswer) *reviewStore {
 	s := &reviewStore{possibleSubmitFinishStore: newPossibleSubmitFinishStore(token, "open", "fill"), answers: answers}
 	s.run.Channel = "browser"
-	s.aiSettings = AIApplySettings{Enabled: true, Mode: "manual", ReviewBeforeSubmit: reviewOn}
+	s.aiSettings = AIApplySettings{
+		Enabled: true, Mode: "manual", ReviewBeforeSubmit: reviewOn,
+		Consent: &AIApplyConsent{Version: aiApplyTermsVersion, Actor: aiApplyConsentSelf, At: time.Now()},
+	}
 	return s
 }
 
@@ -169,9 +172,32 @@ func TestSubmitEventHoldsARunWithUnapprovedAIAnswers(t *testing.T) {
 	}
 }
 
+func TestSubmitEventRequiresActiveCandidateConsent(t *testing.T) {
+	const token = "ljx_review_consent"
+	for _, tc := range []struct {
+		name   string
+		change func(*AIApplySettings)
+	}{
+		{name: "disabled", change: func(s *AIApplySettings) { s.Enabled = false }},
+		{name: "missing", change: func(s *AIApplySettings) { s.Consent = nil }},
+		{name: "expired terms", change: func(s *AIApplySettings) { s.Consent.Version = "old" }},
+		{name: "operator", change: func(s *AIApplySettings) { s.Consent.Actor = aiApplyConsentAdmin }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newReviewStore(token, false)
+			tc.change(&store.aiSettings)
+			rec := postRunnerEvent(t, store, token, store.run.ID, "submit")
+			if rec.Code != http.StatusConflict || len(store.appended) != 0 {
+				t.Fatalf("submit without consent = %d, recorded events %v", rec.Code, store.appended)
+			}
+		})
+	}
+}
+
 func TestSubmitEventCannotBypassUnavailableReviewStorage(t *testing.T) {
 	const token = "ljx_review_offline"
 	store := newPossibleSubmitFinishStore(token, "open", "fill")
+	store.aiSettings = newReviewStore(token, true).aiSettings
 	rec := postRunnerEvent(t, store, token, store.run.ID, "submit")
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("submit with missing review storage = %d, want 503", rec.Code)

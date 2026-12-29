@@ -7,7 +7,7 @@ export interface PortalIdentityOverview {
   accountSites: string[];
 }
 
-/** Loads the signed-in candidate's centralized apply email, username, shared password status, and saved site accounts. */
+/** Loads the signed-in candidate's Apply email, username, legacy password status and saved site accounts. */
 export async function getPortalIdentity(signal?: AbortSignal): Promise<PortalIdentityOverview> {
   return apiRequestOrThrow<PortalIdentityOverview>(
     '/api/jobs/portal-identity',

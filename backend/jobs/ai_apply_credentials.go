@@ -308,7 +308,7 @@ func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Req
 	}
 	siteLabel := clampLen(strings.TrimSpace(body.SiteLabel), 200)
 	if siteLabel == "" {
-		siteLabel = runnerSiteLabel(&AIApplyRun{SiteKey: siteKey}, siteKey)
+		siteLabel = aiApplySiteLabel("", "")
 	}
 	loginEmail := clampLen(strings.TrimSpace(body.LoginEmail), 160)
 	if loginEmail == "" && strings.Contains(username, "@") {

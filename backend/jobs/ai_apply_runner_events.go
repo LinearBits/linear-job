@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -50,8 +51,8 @@ func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	siteKey := firstNonBlank(clampLen(body.SiteKey, 300), run.SiteKey)
-	if siteKey == "" {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "siteKey required")
+	if siteKey == "" || siteKey != run.SiteKey {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "siteKey does not match this run")
 		return
 	}
 	status := body.Status
@@ -75,7 +76,7 @@ func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
 	in := SiteAccountInput{
 		LoginEmail: vault.ApplyInboxAddress,
 		SiteKey:    siteKey,
-		SiteLabel:  clampLen(firstNonBlank(body.SiteLabel, runnerSiteLabel(run, siteKey)), 200),
+		SiteLabel:  clampLen(firstNonBlank(body.SiteLabel, aiApplySiteLabel(run.JobCompany, run.ATSProvider)), 200),
 		LoginURL:   stripQuery(safeApplyURL(body.LoginURL)),
 		Username:   login,
 		Status:     status,
@@ -125,20 +126,7 @@ func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"account": account})
 }
 
-// runnerSiteLabel names an account the runner reported. A site key other than
-// the run's (the employer redirected to another ATS) is named from the key.
-func runnerSiteLabel(run *AIApplyRun, siteKey string) string {
-	if siteKey == run.SiteKey {
-		return aiApplySiteLabel(run.JobCompany, run.ATSProvider)
-	}
-	provider, tenant, _ := strings.Cut(siteKey, ":")
-	if label := atsLabels[provider]; label != "" {
-		return label + " · " + tenant
-	}
-	return tenant
-}
-
-// handleRunnerVerification returns the newest verification code or link that
+// handleRunnerVerification returns an unambiguous verification code or link that
 // reached the candidate's apply inbox since the runner asked for it.
 func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -155,6 +143,15 @@ func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Reques
 	}
 	now := time.Now()
 	since := now.Add(-10 * time.Minute)
+	var after time.Time
+	if raw := strings.TrimSpace(r.URL.Query().Get("after")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "after must be RFC3339")
+			return
+		}
+		after = parsed
+	}
 	if raw := strings.TrimSpace(r.URL.Query().Get("since")); raw != "" {
 		parsed, err := time.Parse(time.RFC3339, raw)
 		if err != nil {
@@ -171,6 +168,9 @@ func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Reques
 	if run.StartedAt != nil && since.Before(*run.StartedAt) {
 		since = *run.StartedAt
 	}
+	if after.After(since) {
+		since = after
+	}
 	const mailLimit = 50
 	mails, err := store.RecentInboundApplyMail(ctx, profileID, since, mailLimit)
 	if err != nil {
@@ -178,6 +178,11 @@ func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if !after.IsZero() {
+		mails = slices.DeleteFunc(mails, func(m inboundApplyMail) bool {
+			return !m.ReceivedAt.After(after)
+		})
+	}
 	match, ambiguous := matchRunnerVerification(run, mails)
 	if match != nil && !ambiguous {
 		// Include runs that finished while this runner was polling the inbox.
@@ -338,6 +343,14 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch body.Outcome {
 	case aiRunSubmitted:
+		if !runnerAuthorizedSubmit(run) {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "the current attempt has no approved submit event")
+			return
+		}
+		if confirmation == "" && confirmationURL == "" && confirmationSnippet == "" {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "submission confirmation required")
+			return
+		}
 		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet, late)
 	case aiRunNeedsUser:
 		reason = h.fullFieldReason(ctx, profileID, run, reason)
@@ -407,6 +420,18 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	h.PublishApplicationChange(context.WithoutCancel(ctx), profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
+}
+
+func runnerAuthorizedSubmit(run *AIApplyRun) bool {
+	for _, step := range slices.Backward(run.Steps) {
+		switch step.Step {
+		case "retry":
+			return false
+		case "submit":
+			return true
+		}
+	}
+	return false
 }
 
 // aiApplyStepsHavePossibleSubmit mirrors aiApplyPossibleSubmitSQL: true when

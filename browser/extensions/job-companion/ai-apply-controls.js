@@ -279,6 +279,9 @@ export function aiApplyHandOffText(reason, { surface = 'extension', title = 'thi
   if (value === AI_APPLY_REVIEW_REASON) {
     return `Review the answers AI Apply wrote for ${job} in Linear Jobs → AI Apply. The run continues once you approve them.`;
   }
+  if (value === 'resume_changed') {
+    return `Your résumé changed for ${job}. Review it in Linear Jobs, cancel this run and queue the job again.`;
+  }
   if (value === 'uncertain-submit') {
     return surface === 'worker'
       ? `Submit may have gone through for ${job}. Check the employer's email or site before retrying it from Linear Jobs, then restart the worker with --resume.`

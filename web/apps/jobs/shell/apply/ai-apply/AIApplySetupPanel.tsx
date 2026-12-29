@@ -88,9 +88,6 @@ export function AIApplySetupPanel({
           <IdentityCard overview={overview} onChanged={onReload} />
           <AccountsCard
             accounts={overview.accounts}
-            hasSharedPassword={Boolean(
-              overview.identity.hasCustomPassword && !overview.identity.sharedPasswordWeak,
-            )}
             secretsReady={overview.identity.secretsReady}
             onChanged={onReload}
           />

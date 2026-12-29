@@ -81,8 +81,7 @@ export function createAiApplyAttachments({
     if (response.status === 409) {
       const conflict = await response.json?.().catch(() => null);
       if (conflict?.code === 'resume_changed') {
-        ctx.reviewRequired = true;
-        throw new AiApplyStop('review');
+        throw new AiApplyStop('resume_changed');
       }
       ctx.canceled = true;
       throw new AiApplyStop('canceled');

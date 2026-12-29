@@ -110,8 +110,8 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       `${S(P.pipeline)}#apply-identity`,
       [
         [
-          'Shared portal password',
-          'Preferred username and encrypted shared password for employer portals.',
+          'Application identity',
+          'Your Apply email and username. Each employer site gets its own password.',
           'credentials username password workday icims',
         ],
         [

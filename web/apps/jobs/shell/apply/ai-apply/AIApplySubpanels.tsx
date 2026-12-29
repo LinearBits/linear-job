@@ -392,10 +392,6 @@ export function AIApplyGatedWorkspace({
           {savedAccounts.length > 0 ? (
             <AccountsCard
               accounts={savedAccounts}
-              hasSharedPassword={Boolean(
-                savedOverview?.identity.hasCustomPassword &&
-                !savedOverview?.identity.sharedPasswordWeak,
-              )}
               secretsReady={savedOverview?.identity.secretsReady ?? false}
               onChanged={() => void loadSavedOverview()}
             />

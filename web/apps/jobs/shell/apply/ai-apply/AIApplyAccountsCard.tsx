@@ -16,12 +16,10 @@ import { SettingsBlock, SettingsSection } from './AIApplySettingsUI';
 
 export function AccountsCard({
   accounts,
-  hasSharedPassword = false,
   secretsReady = true,
   onChanged,
 }: {
   accounts: SiteAccount[];
-  hasSharedPassword?: boolean;
   secretsReady?: boolean;
   onChanged: () => void;
 }) {
@@ -33,7 +31,6 @@ export function AccountsCard({
   const [newSiteLabel, setNewSiteLabel] = useState('');
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [newUseShared, setNewUseShared] = useState(hasSharedPassword);
   const [accountQuery, setAccountQuery] = useState('');
   const [visibleAccountCount, setVisibleAccountCount] = useState(20);
   const [password, setPassword] = useState('');
@@ -75,13 +72,12 @@ export function AccountsCard({
   };
 
   const addPortalAccount = async () => {
-    const useShared = hasSharedPassword && newUseShared;
     if (
       !secretsReady ||
       saving ||
       !newLoginUrl.trim() ||
       !newUsername.trim() ||
-      (!useShared && newPassword.length < 6)
+      newPassword.length < 6
     )
       return;
     setSaving(true);
@@ -92,7 +88,7 @@ export function AccountsCard({
         loginUrl: newLoginUrl.trim(),
         ...(newSiteLabel.trim() ? { siteLabel: newSiteLabel.trim() } : {}),
         username: newUsername.trim(),
-        ...(useShared ? { useSharedPassword: true } : { password: newPassword }),
+        password: newPassword,
       });
       setNewLoginUrl('');
       setNewSiteLabel('');
@@ -114,7 +110,7 @@ export function AccountsCard({
     <SettingsSection
       id="site-accounts"
       title="Site accounts"
-      help="Employer portal logins saved from Job Companion or Linear Jobs, or created by AI Apply."
+      help="Save the password you use on each employer site. AI Apply creates a unique password for each new account."
       actions={
         secretsReady && !addingAccount ? (
           <button
@@ -123,7 +119,6 @@ export function AccountsCard({
             className={APPLY_BTN_SOFT}
             onClick={() => {
               setAddingAccount(true);
-              setNewUseShared(hasSharedPassword);
               setAccountError('');
               setAccountSuccess('');
             }}
@@ -192,28 +187,14 @@ export function AccountsCard({
                 type="password"
                 className={APPLY_INPUT}
                 autoComplete="new-password"
-                minLength={hasSharedPassword && newUseShared ? undefined : 6}
+                minLength={6}
                 maxLength={200}
                 value={newPassword}
-                placeholder={
-                  hasSharedPassword && newUseShared ? 'Using your shared password' : undefined
-                }
-                required={!(hasSharedPassword && newUseShared)}
-                disabled={saving || (hasSharedPassword && newUseShared)}
+                required
+                disabled={saving}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
             </label>
-            {hasSharedPassword ? (
-              <label className="flex items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink2 sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={newUseShared}
-                  disabled={saving}
-                  onChange={(e) => setNewUseShared(e.target.checked)}
-                />
-                Use my shared Linear Jobs portal password
-              </label>
-            ) : null}
             <div className="flex flex-wrap justify-end gap-1.5 sm:col-span-2">
               <button
                 tabIndex={saving ? -1 : 0}
@@ -236,7 +217,7 @@ export function AccountsCard({
                   saving ||
                   !newLoginUrl.trim() ||
                   !newUsername.trim() ||
-                  (!(hasSharedPassword && newUseShared) && newPassword.length < 6)
+                  newPassword.length < 6
                 }
               >
                 {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}

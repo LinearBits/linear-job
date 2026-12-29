@@ -10,7 +10,6 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
   let revealedPassword = '';
   let secretTimer = null;
   let secretGen = 0;
-  let confirmSharedFillHost = '';
   let fillInFlight = false;
   let credSeq = 0;
   let lastPortalContextKey = '';
@@ -24,30 +23,25 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
     const account = portalData?.portalAccount || null;
     const loginEmail = account?.loginEmail || identity.email || '';
     const loginUser = account?.username || identity.username || '';
-    const sharedUsable = Boolean(identity.hasCustomPassword && !identity.sharedPasswordWeak);
     const urlInput = $('portalSaveUrlInput');
     const labelInput = $('portalSaveLabelInput');
     const userInput = $('portalSaveUsernameInput');
     const pwInput = $('portalSavePasswordInput');
-    const sharedCheck = $('portalUseSharedCheck');
     if (urlInput && (force || !urlInput.value)) urlInput.value = portalData?.portalUrl || '';
     if (labelInput && (force || !labelInput.value)) labelInput.value = portalData?.siteLabel || state.job?.company || '';
     if (userInput && (force || !userInput.value)) userInput.value = loginEmail || loginUser || '';
     if (force && pwInput) pwInput.value = '';
-    if (force && sharedCheck) sharedCheck.checked = sharedUsable;
-    if (pwInput) pwInput.disabled = Boolean(sharedCheck?.checked && sharedUsable);
   }
 
   function clearPortalSecret() {
     secretGen += 1;
     revealedPassword = '';
-    confirmSharedFillHost = '';
     if (secretTimer) {
       clearTimeout(secretTimer);
       secretTimer = null;
     }
     const identity = portalData?.identity || {};
-    const hasPassword = Boolean(portalData?.portalAccount || (identity.hasCustomPassword && !identity.sharedPasswordWeak));
+    const hasPassword = Boolean(portalData?.portalAccount || identity.hasCustomPassword);
     const pwText = $('portalPasswordText');
     const revealBtn = $('portalRevealPasswordBtn');
     const fillBtn = $('portalFillLoginBtn');
@@ -85,7 +79,6 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
     const fillBtn = $('portalFillLoginBtn');
     const saveToggleBtn = $('portalToggleSaveBtn');
     const hint = $('portalHint');
-    const sharedWrap = $('portalUseSharedWrap');
 
     if (!state.settings?.connected || !portalData?.connected) {
       if (statusBadge) {
@@ -97,7 +90,7 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
       for (const b of [copyEmailBtn, copyUserBtn, copyPwBtn, revealBtn, fillBtn, saveToggleBtn]) {
         if (b) b.disabled = true;
       }
-      if (hint) hint.textContent = 'Pair with Linear Jobs to use your apply email, username, and password.';
+      if (hint) hint.textContent = 'Pair with Linear Jobs to use your Apply email, username and saved site logins.';
       return;
     }
 
@@ -105,17 +98,13 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
     const account = portalData.portalAccount || null;
     const loginEmail = account?.loginEmail || identity.email || '';
     const loginUser = account?.username || identity.username || '';
-    const hasPassword = Boolean(account || (identity.hasCustomPassword && !identity.sharedPasswordWeak));
+    const hasPassword = Boolean(account || identity.hasCustomPassword);
+    const passwordLabel = $('portalPasswordLabel');
+    if (passwordLabel) passwordLabel.textContent = !account && hasPassword ? 'Previous password' : 'Password';
 
     if (statusBadge) {
-      statusBadge.textContent = account
-        ? 'Site saved'
-        : identity.hasCustomPassword
-          ? identity.sharedPasswordWeak
-            ? 'Weak password'
-            : 'Shared login'
-          : loginEmail ? 'Email ready' : 'Email unavailable';
-      statusBadge.className = `pill ${account || (identity.hasCustomPassword && !identity.sharedPasswordWeak) ? 'saved' : ''}`;
+      statusBadge.textContent = account ? 'Site saved' : loginEmail ? 'Email ready' : 'Email unavailable';
+      statusBadge.className = account ? 'pill saved' : 'pill';
     }
     if (emailEl) emailEl.textContent = loginEmail || 'No apply address yet';
     if (userEl) userEl.textContent = loginUser || '—';
@@ -123,7 +112,7 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
     if (copyUserBtn) copyUserBtn.disabled = !loginUser;
     if (revealBtn) revealBtn.disabled = !hasPassword || !identity.secretsReady;
     if (copyPwBtn) copyPwBtn.disabled = !hasPassword || !identity.secretsReady;
-    if (fillBtn) fillBtn.disabled = fillInFlight || !hasPassword || !identity.secretsReady || !portalData.tabHost;
+    if (fillBtn) fillBtn.disabled = fillInFlight || !account || !identity.secretsReady || !portalData.tabHost;
     if (saveToggleBtn) saveToggleBtn.disabled = !identity.secretsReady;
 
     const pwText = $('portalPasswordText');
@@ -140,14 +129,8 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
         hint.textContent = 'Encrypted password storage is unavailable on this server right now.';
       } else if (account) {
         hint.textContent = `Saved login for ${account.siteLabel || account.siteKey}. Emails go to your Linear Jobs apply inbox.`;
-      } else if (identity.hasCustomPassword && identity.sharedPasswordWeak) {
-        hint.textContent = 'Your shared password is too weak. Update it in Linear Jobs Pipeline & inbox settings.';
-      } else if (identity.hasCustomPassword) {
-        hint.textContent = portalData.tabHost
-          ? `Sign up on ${portalData.tabHost} with this email & shared password, then click Save for this site.`
-          : 'Open an HTTPS employer login page to fill this email & shared password.';
       } else {
-        hint.textContent = 'Set a shared portal password in Linear Jobs → Pipeline & inbox settings, or save a login below.';
+        hint.textContent = 'AI Apply creates a unique password for each new site. Save your existing login below.';
       }
     }
 
@@ -158,7 +141,6 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
       const form = $('portalSaveForm');
       if (form) form.hidden = true;
     }
-    if (sharedWrap) sharedWrap.hidden = !(identity.hasCustomPassword && !identity.sharedPasswordWeak);
     populateSaveFormDefaults(contextChanged);
   }
 
@@ -248,12 +230,8 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
         return;
       }
       const target = activeTarget();
-      if (target.target === 'shared' && confirmSharedFillHost !== host) {
-        confirmSharedFillHost = host;
-        const btn = $('portalFillLoginBtn');
-        if (btn) btn.textContent = `Confirm on ${host}`;
-        setStatus(`Click again to fill your shared login on ${host}.`, 'warn');
-        armSecretClear();
+      if (target.target !== 'account') {
+        setStatus('Save a login for this site before filling it.', 'warn');
         return;
       }
       const btn = $('portalFillLoginBtn');
@@ -292,18 +270,10 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
       const form = $('portalSaveForm');
       if (form) form.hidden = true;
     });
-    $('portalUseSharedCheck')?.addEventListener('change', (e) => {
-      const pwInput = $('portalSavePasswordInput');
-      if (pwInput) {
-        pwInput.disabled = e.target.checked;
-        if (e.target.checked) pwInput.value = '';
-      }
-    });
     $('portalSaveSubmitBtn')?.addEventListener('click', async () => {
       const url = $('portalSaveUrlInput')?.value?.trim() || '';
       const label = $('portalSaveLabelInput')?.value?.trim() || '';
       const username = $('portalSaveUsernameInput')?.value?.trim() || '';
-      const useShared = Boolean($('portalUseSharedCheck')?.checked);
       const pw = $('portalSavePasswordInput')?.value || '';
       const loginEmail = username.includes('@')
         ? username
@@ -316,8 +286,7 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
           siteLabel: label,
           username,
           ...(loginEmail ? { loginEmail } : {}),
-          useSharedPassword: useShared,
-          password: useShared ? '' : pw,
+          password: pw,
         });
         const pwInput = $('portalSavePasswordInput');
         if (pwInput) pwInput.value = '';

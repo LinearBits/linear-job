@@ -8,12 +8,7 @@ export type AIApplyMode = 'manual' | 'auto' | 'hybrid';
 export type AIApplyRunOrigin = 'manual' | 'auto' | 'hybrid';
 
 export type AIApplyRunStatus =
-  | 'queued'
-  | 'running'
-  | 'needs_user'
-  | 'submitted'
-  | 'failed'
-  | 'canceled';
+  'queued' | 'running' | 'needs_user' | 'submitted' | 'failed' | 'canceled';
 
 export interface AIApplySettings {
   enabled: boolean;
@@ -225,7 +220,13 @@ export interface AIApplyOverview {
   counts: Partial<Record<AIApplyRunStatus, number>>;
   runs: AIApplyRun[];
   accounts: SiteAccount[];
-  credits: { balance: number | null; monthly: number | null; trial?: boolean; reserved?: number };
+  credits: {
+    balance: number | null;
+    monthly: number | null;
+    trial?: boolean;
+    trialLimit?: number;
+    reserved?: number;
+  };
   entitled: boolean;
   accountSites: string[];
   /** Today's usage against the pacing limits; null when the server has none. */

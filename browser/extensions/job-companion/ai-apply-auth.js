@@ -78,7 +78,7 @@ export function createAiApplyAuthSteps({
         ? account.fallbackPasswordRef
         : account.passwordRef;
     const body = {
-      siteKey: aiApplyText(account.siteKey, 200),
+      siteKey: aiApplyText(account.siteKey, 300),
       siteLabel: aiApplyText(account.siteLabel, 200),
       loginUrl: ctx.authUrl || '',
       status,
@@ -337,7 +337,9 @@ export function createAiApplyAuthSteps({
     let found = null;
     while (now() < deadline) {
       await checkpoint(ctx);
-      const { data } = await runRequest(ctx, `/verification?since=${encodeURIComponent(since)}`);
+      const after = ctx.lastVerificationReceivedAt;
+      const query = after ? `after=${encodeURIComponent(after)}` : `since=${encodeURIComponent(since)}`;
+      const { data } = await runRequest(ctx, `/verification?${query}`);
       if (data?.ambiguous) {
         await handOff(ctx, 'verification', 'verify', 'Multiple requests match this email. Choose the correct verification message.');
       }
@@ -367,7 +369,10 @@ export function createAiApplyAuthSteps({
     if (!found)
       await handOff(ctx, 'verification', 'verify', 'No verification email arrived in time');
     const receivedAt = Date.parse(String(found.receivedAt || ''));
-    if (Number.isFinite(receivedAt)) ctx.lastCodeReceivedAt = receivedAt;
+    if (Number.isFinite(receivedAt)) {
+      ctx.lastCodeReceivedAt = receivedAt;
+      ctx.lastVerificationReceivedAt = found.receivedAt;
+    }
     const code =
       typeof found.code === 'string' || typeof found.code === 'number'
         ? String(found.code).trim()

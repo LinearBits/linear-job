@@ -108,7 +108,7 @@ export function AIApplySettingsPage() {
     <JobsSettingsPageShell
       icon={BotIcon}
       title="AI Apply"
-      description="Automation, pacing limits, shared employer portal identity, saved site accounts, skip rules, and board reliability."
+      description="Automation, pacing limits, application identity, saved site accounts, skip rules, and board reliability."
       sections={signedIn && entitled && !readOnly ? SECTIONS : undefined}
       relatedLinks={RELATED}
       actions={
@@ -168,9 +168,6 @@ export function AIApplySettingsPage() {
           <IdentityCard overview={overview} onChanged={() => void load()} />
           <AccountsCard
             accounts={overview.accounts}
-            hasSharedPassword={Boolean(
-              overview.identity.hasCustomPassword && !overview.identity.sharedPasswordWeak,
-            )}
             secretsReady={overview.identity.secretsReady}
             onChanged={() => void load()}
           />

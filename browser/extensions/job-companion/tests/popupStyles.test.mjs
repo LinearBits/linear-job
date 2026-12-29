@@ -62,7 +62,7 @@ test('a checkbox keeps its own size wherever it is', (t) => {
   const { document, add, look } = mount(t);
   const use = add(document.getElementById('finishFormList'), 'label', 'inline-check');
   for (const box of [
-    document.getElementById('portalUseSharedCheck'),
+    add(document.getElementById('portalSaveForm'), 'input', '', { type: 'checkbox' }),
     add(use, 'input', '', { type: 'checkbox' }),
     add(document.body, 'input', '', { type: 'checkbox' }),
   ]) {

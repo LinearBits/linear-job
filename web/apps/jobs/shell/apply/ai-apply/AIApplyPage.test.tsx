@@ -1448,7 +1448,7 @@ describe('AIApplyPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Setup' }));
     await screen.findByText('sam.k2x9@careers.linearbits.com');
-    expect(screen.getByText(/a unique password for each new account/)).toBeTruthy();
+    expect(screen.getByText(/generates and encrypts a unique password for each new account/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show site password' })).toBeNull();
     expect(screen.queryByText('Kp7!vQ2xZr9#mT4wYb8_')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show password for Acme (Workday)' }));

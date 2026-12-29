@@ -238,7 +238,9 @@ export function AIApplyControlRail({
         <div className="ai-controls__heading">
           <span>Guardrails</span>
         </div>
-        <p className="text-[12px] text-ink2">New or changed drafts need your approval before submission.</p>
+        <p className="text-[12px] text-ink2">
+          New or changed drafts need your approval before submission.
+        </p>
         <div className="flex items-center justify-between gap-2 text-[12px]">
           <span
             className="min-w-0 truncate text-ink2"
@@ -345,7 +347,7 @@ export function AIApplyControlRail({
           <div className="flex items-center justify-between text-[12px] text-ink3">
             <span>
               {credits.trial
-                ? `${balance} of 5 trial submissions left`
+                ? `${balance} of ${credits.trialLimit ?? 5} trial submissions left · one time`
                 : `${credits.monthly ?? 0} monthly · next grant ${creditRefillLabel()}`}
               {(credits.reserved ?? 0) > 0 ? ` · ${credits.reserved} held` : ''}
             </span>

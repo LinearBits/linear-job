@@ -29,7 +29,9 @@ func needsUserCopy(reason string) string {
 	case reason == "attestation":
 		return "a legal declaration needs your personal confirmation"
 	case reason == "verification":
-		return "the site's verification step did not arrive in your inbox"
+		return "the site's verification step needs your attention in the Apply Inbox"
+	case reason == "resume_changed":
+		return "review the changed résumé, cancel this run and queue the job again"
 	case reason == "account" || reason == "account-site":
 		return "the site's sign-in needs you"
 	case reason == "email-pending":

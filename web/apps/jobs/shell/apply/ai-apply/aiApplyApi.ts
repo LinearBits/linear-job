@@ -189,10 +189,9 @@ export async function reviewAIApplyRunAnswers(
   return { answers: out.answers ?? [], savedToLibrary: out.savedToLibrary ?? 0 };
 }
 
-/** Updates the candidate's shared employer-portal username and/or password. */
+/** Updates the application username or clears a legacy password. */
 export async function updateAIApplyCredentials(input: {
   username?: string;
-  password?: string;
   clearPassword?: boolean;
 }): Promise<AIApplyIdentity> {
   const out = await apiRequestOrThrow<{ identity: AIApplyIdentity }>(`${BASE}/credentials`, {
@@ -215,8 +214,7 @@ export async function createSiteAccount(input: {
   siteLabel?: string;
   username: string;
   loginEmail?: string;
-  password?: string;
-  useSharedPassword?: boolean;
+  password: string;
 }): Promise<SiteAccount> {
   const out = await apiRequestOrThrow<{ account: SiteAccount }>(`${BASE}/accounts`, {
     method: 'POST',

@@ -34,8 +34,7 @@ Relative paths tie the checkouts together, so the directory names and their posi
 workspace/
 ├── linear-bits/               host: Core API, web build, shared contracts
 ├── linear-erp/                needed for the full server build
-├── linear-job/                this repository
-└── linear-browser-extension/  optional: Job Companion and the AI Apply worker
+└── linear-job/                this repository, including Job Companion and the worker
 ```
 
 | Dependency | Where it comes from |
@@ -44,6 +43,10 @@ workspace/
 | Database schema | Co-located SQL migrations in `backend/db/migrations/jobs/` (composed into Core's tree during unified migration runs, and with `shared/migrate/basebootstrap` standalone) |
 | Web host seams | `@/*`, `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk` from the host's npm workspace |
 | Web architecture gate | `runSuiteArchGate` from `../linear-bits/packages/arch-tools` |
+
+## Browser packages
+
+Run `npm ci`, `npm run check`, `npm test` and `npm run build` inside `browser/`. The [extension](../browser/extensions/job-companion/README.md) and [worker](../browser/services/ai-apply-worker/README.md) use the same form engine. Install the worker dependencies separately with `npm ci --prefix browser/services/ai-apply-worker`. The host stages browser inputs from its pinned Jobs revision.
 
 ## Prerequisites
 
@@ -104,7 +107,7 @@ built-in reader handles PDF, DOCX and TXT files up to 2 MiB. Start the service w
 unless you set `RESUME_PARSER_API_URL`.
 
 **Job Companion.** To test posting capture or AI Apply, load the extension from
-[linear-browser-extension](https://github.com/LinearBits/linear-browser-extension) and connect it
+[Job Companion](../browser/extensions/job-companion/README.md) and connect it
 from **Settings → Connections**.
 
 ## Injecting Jobs into LinearBits

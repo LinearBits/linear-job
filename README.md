@@ -15,7 +15,7 @@ A job search workspace that tracks applications, follow-ups, résumés and inter
   </picture>
 </a>
 
-Linear Jobs opens on what needs your attention today: the follow-ups that are due, beside a pipeline of every application by stage. The [Job Companion](https://github.com/LinearBits/linear-browser-extension) browser extension adds jobs to that pipeline from the postings you open, either asking first or automatically. You can also add a job by hand. Linear Jobs does not collect postings itself.
+Linear Jobs opens on what needs your attention today: the follow-ups that are due, beside a pipeline of every application by stage. The [Job Companion](browser/extensions/job-companion/README.md) browser extension adds jobs to that pipeline from the postings you open, either asking first or automatically. You can also add a job by hand. Linear Jobs does not collect postings itself.
 
 This repository holds the source of Jobs: a Go backend, a React app and an operator console. They are compiled into [LinearBits](https://github.com/LinearBits/linear-bits), which provides sign-in, the database and the server.
 
@@ -163,7 +163,7 @@ Jobs no longer uses a location service. The geocoder settings from earlier versi
 | [Backend](backend/README.md), [web](web/README.md), [operator console](web/jobsPlatform/README.md), [scripts](scripts/README.md) | Where code lives |
 | [Agent contract](AGENTS.md) | Rules for automated contributors |
 | [Release checklist](RELEASE_CHECKLIST.md) | Checks before publishing source |
-| [Job Companion API](https://github.com/LinearBits/linear-browser-extension/blob/main/extensions/job-companion/API.md) | The contract between the extension and this backend |
+| [Job Companion API](browser/extensions/job-companion/API.md) | The contract between the extension and this backend |
 
 ## First contribution
 

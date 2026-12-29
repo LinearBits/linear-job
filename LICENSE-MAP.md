@@ -4,7 +4,7 @@ Linear Bits LLC operates LinearBits. See [NOTICE](NOTICE) for attribution and ex
 
 ## Application code
 
-[BUSL-1.1](LICENSE) covers this version of the first-party application software that Linear Bits LLC has authority to license. The application includes the Go API, ingest, matching, AI Apply and résumé services in `backend/` and the client, career module and operator console in `web/`, including premium features. The separate extension and worker are outside this grant.
+[BUSL-1.1](LICENSE) covers this version of the first-party application software that Linear Bits LLC has authority to license. The application includes the Go API, ingest, matching, AI Apply and résumé services in `backend/` and the client, career module and operator console in `web/`, including premium features. The extension and worker in [browser/](browser/LICENSE-MAP.md) retain their separate AGPL-3.0-or-later terms.
 
 Exclude [Canvas](#canvas), separately licensed files and packages, creative and educational content, data, brand assets, third-party material and contributions for which the licensor lacks the necessary rights. Apply those materials’ own terms, including any applicable terms for embedded or generated material. Where rights are unresolved, obtain clearance before distribution.
 

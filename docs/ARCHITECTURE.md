@@ -3,8 +3,7 @@
 This is the canonical design reference for Linear Jobs. The host platform's
 [architecture](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#jobs) keeps
 only the integration contract (build tags, `shared/jobcontract`, OSS stubs, schema ownership). Paths
-below are relative to this repository unless they start with `../linear-bits/` (the host checkout)
-or `../linear-browser-extension/`.
+below are relative to this repository unless they start with `../linear-bits/` (the host checkout).
 
 For setup, tests and troubleshooting, read [Development](DEVELOPMENT.md). For environment variables,
 read [Configuration](CONFIGURATION.md).
@@ -79,7 +78,7 @@ flowchart LR
 | Module manifests    | `web/modules/career/`                                   | `module.ts` files the host discovers at build time                                                                                                                  |
 | Host contract       | `../linear-bits/backend/shared/jobcontract/`            | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker`                                                                                     |
 | Database migrations | `backend/db/migrations/jobs/`                             | Co-located `jobs` schema migrations registered into `shared/migrate` alongside the host's core migrations                                                                           |
-| Job Companion       | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
+| Job Companion       | `browser/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
 
 ### Request path
 
@@ -1143,7 +1142,7 @@ read the employer's board, sharing only prompts a new count.
 Job Companion checks an open posting against the pipeline before offering to add it. In **Ask me**
 mode the member confirms each job. In **Automatic** mode it adds the job and offers Undo. See its
 [API
-contract](https://github.com/LinearBits/linear-browser-extension/blob/main/extensions/job-companion/API.md).
+contract](../browser/extensions/job-companion/API.md).
 
 The Job Companion extension's privacy and support pages (`/jobs/legal/browser-extension-privacy`,
 `/jobs/support/browser-extension`) are public and load without the Jobs bundle. Its Pipeline tab
@@ -1206,11 +1205,11 @@ stage. Signed-in owners can resolve held emails even if auto-apply access has la
 
 **Browser applications.** Every other run is queued in `jobtrace_ai_apply_runs` and worked by the
 opt-in AI Apply runner in Job Companion, in the candidate's own Chrome
-(`/api/extension/v1/ai-apply/*`, see `../linear-browser-extension/extensions/job-companion/API.md`).
+(`/api/extension/v1/ai-apply/*`, see `browser/extensions/job-companion/API.md`).
 The runner claims a run under a 10-minute lease, then fills and submits the form with adapters for
 Workday, Greenhouse, Lever, Ashby, BambooHR and SmartRecruiters. It reads email verification codes
 and links from the apply inbox. The opt-in self-hosted worker
-(`../linear-browser-extension/services/ai-apply-worker/`) runs the same runner in a private Chromium
+(`browser/services/ai-apply-worker/`) runs the same runner in a private Chromium
 profile against the same API.
 
 Browser runs need an active apply inbox. A failed inbox health check keeps work queued without

@@ -370,7 +370,7 @@ export function StatusPill({
 }
 
 const MONOGRAM_SIZES = {
-  sm: 'size-7 text-[10.5px]',
+  sm: 'size-7 text-[12px]',
   md: 'size-9 text-xs',
   lg: 'size-11 text-sm',
 } as const;

@@ -75,7 +75,7 @@ export function AIApplyFlashBanner({
                     {' · '}
                     {queueSkipReason(item.reason)}
                     {item.conflict ? (
-                      <span className="block text-[11px] text-warn">
+                      <span className="block text-[12px] text-warn">
                         Cooldown: applied earlier ({item.conflict.priorStatus}) ·{' '}
                         {item.conflict.daysRemaining}d remaining · {item.conflict.matchKind}
                       </span>
@@ -87,7 +87,7 @@ export function AIApplyFlashBanner({
                       type="button"
                       disabled={busy !== null}
                       onClick={() => onForceReapply(item)}
-                      className="jobs-btn-soft h-6 px-2 text-[11px]"
+                      className="jobs-btn-soft h-6 px-2 text-[12px]"
                     >
                       Force re-apply anyway
                     </button>
@@ -97,7 +97,7 @@ export function AIApplyFlashBanner({
                       type="button"
                       disabled={busy !== null}
                       onClick={() => onForceReapply(item)}
-                      className="jobs-btn-soft h-6 px-2 text-[11px]"
+                      className="jobs-btn-soft h-6 px-2 text-[12px]"
                     >
                       It was not sent · queue again
                     </button>

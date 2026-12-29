@@ -50,7 +50,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                   </span>
                   {variant.baseChanged ? (
                     <span
-                      className="rounded border border-warn/40 bg-warn/10 px-1 text-[10px] font-medium text-warn"
+                      className="rounded border border-warn/40 bg-warn/10 px-1 text-[12px] font-medium text-warn"
                       title="Your base résumé was edited after this variant was created. Contact and template changes propagate automatically."
                     >
                       Base updated
@@ -58,7 +58,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                   ) : null}
                   {variant.inheritsTemplate === false && variant.templateId ? (
                     <span
-                      className="rounded border border-edge bg-panel2 px-1 text-[10px] text-ink3"
+                      className="rounded border border-edge bg-panel2 px-1 text-[12px] text-ink3"
                       title="Uses its own template override instead of inheriting the base résumé"
                     >
                       {variant.templateId}

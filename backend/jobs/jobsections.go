@@ -19,6 +19,7 @@ package jobs
 // clearance or other.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
@@ -266,7 +267,7 @@ func extractJobRequirementsCached(description string) []jobRequirement {
 	}
 	hash := sha256.Sum256([]byte(trimmed))
 	key := hex.EncodeToString(hash[:])
-	reqs, err := sharedJobRequirementsCache.load(key, func() ([]jobRequirement, error) {
+	reqs, err := sharedJobRequirementsCache.loadContext(context.Background(), key, func(context.Context) ([]jobRequirement, error) {
 		return extractJobRequirements(trimmed), nil
 	})
 	if err != nil {

@@ -37,6 +37,7 @@ func (h *Handler) registerAdminOps(mux access.Router) {
 	mux.HandleFunc("PUT /api/jobs/admin/ai-apply/pacing", h.audited("jobs.ai_apply.pacing.update", "", h.handleAdminPutAIApplyPacing))
 	mux.HandleFunc("POST /api/jobs/admin/ai-apply/pacing/clear-cooldown", h.audited("jobs.ai_apply.pacing.clear_cooldown", "", h.handleAdminClearAIApplyCooldown))
 	mux.HandleFunc("GET /api/jobs/admin/outbox", h.handleAdminOutboxList)
+	mux.HandleFunc("POST /api/jobs/admin/outbox/email_apply/repair-canceled-retrying", h.audited("jobs.outbox.repair_canceled_email_apply", "", h.handleAdminRepairCanceledEmailApplies))
 	mux.HandleFunc("POST /api/jobs/admin/outbox/{kind}/{id}/retry", h.audited("jobs.outbox.retry", "id", h.handleAdminOutboxRetry))
 	mux.HandleFunc("GET /api/jobs/admin/extension-tokens", h.handleAdminExtensionTokens)
 	mux.HandleFunc("DELETE /api/jobs/admin/extension-tokens/{id}", h.audited("jobs.extension_token.revoke", "id", h.handleAdminRevokeExtensionToken))
@@ -48,7 +49,7 @@ type adminOpsStore interface {
 	AdminKPIs(ctx context.Context) (JobsKPIs, error)
 	ListExtensionTokensForAdminFiltered(ctx context.Context, profileID, q string, activeOnly bool, limit, offset int) ([]AdminExtensionToken, int, error)
 	RevokeExtensionTokenForAdmin(ctx context.Context, id pgtype.UUID) (bool, error)
-	ListPendingEmployerVerifications(ctx context.Context) ([]PendingVerification, error)
+	ListPendingEmployerVerifications(ctx context.Context, limit, offset int) ([]PendingVerification, int, error)
 	ListOutboxDeadLettersByState(ctx context.Context, kind, state string, limit, offset int) ([]OutboxItem, int, error)
 	RetryOutboxItem(ctx context.Context, kind, id string) error
 }
@@ -118,6 +119,14 @@ type JobsKPIs struct {
 		ForwardStuck          int `json:"forwardStuck"`
 		EmailApplyNeedsReview int `json:"emailApplyNeedsReview"`
 	} `json:"outbox"`
+	AIApply struct {
+		Queued          int `json:"queued"`
+		Running         int `json:"running"`
+		NeedsUser       int `json:"needsUser"`
+		Failed24h       int `json:"failed24h"`
+		Submitted24h    int `json:"submitted24h"`
+		ActiveCooldowns int `json:"activeCooldowns"`
+	} `json:"aiApply"`
 }
 
 func (h *Handler) handleAdminKPIs(w http.ResponseWriter, r *http.Request) {
@@ -220,10 +229,15 @@ func (h *Handler) handleAdminEmployerVerifications(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	out, err := store.ListPendingEmployerVerifications(r.Context())
+	limit, offset, ok := adminPage(r)
+	if !ok {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid limit/offset")
+		return
+	}
+	out, total, err := store.ListPendingEmployerVerifications(r.Context(), limit, offset)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"organizations": out})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"organizations": out, "total": total, "limit": limit, "offset": offset})
 }

@@ -15,19 +15,26 @@
  */
 .jobs-app {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  --jobs-radius-control: 0.375rem;
-  --jobs-radius-section: 0.5rem;
-  --jobs-radius-card: 0.5rem;
-  --jobs-radius-icon: max(0.375rem, calc(var(--jobs-radius-card) - 0.25rem));
-  --jobs-green: #3ecf8e;
-  --jobs-aqua: #4fd3c4;
-  --jobs-sky: #56b8ee;
-  --jobs-deep: #0b2522;
-  --jobs-mint: #e5fff9;
+  --jobs-font-display:
+    'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, Cambria, serif;
+  --jobs-radius-control: 0.5rem;
+  --jobs-radius-section: 0.75rem;
+  --jobs-radius-card: 0.75rem;
+  --jobs-radius-icon: max(0.375rem, calc(var(--jobs-radius-card) - 0.375rem));
+  /* Warm Executive Studio palette — restrained deep emerald/sage + warm paper/espresso */
+  --jobs-paper: #faf8f4;
+  --jobs-card-surface: #ffffff;
+  --jobs-linen: #f2eee6;
+  --jobs-ink-warm: #241f1a;
+  --jobs-green: #1c6b50;
+  --jobs-aqua: #2e8466;
+  --jobs-sky: #3f6a82;
+  --jobs-deep: #14261f;
+  --jobs-mint: #ebf3ef;
   --jobs-white: #ffffff;
-  --jobs-green-ink: #06734d;
-  --jobs-aqua-ink: #0f7d72;
-  --jobs-sky-ink: #1673a8;
+  --jobs-green-ink: #165640;
+  --jobs-aqua-ink: #22664e;
+  --jobs-sky-ink: #2c556b;
   --jobs-grad: linear-gradient(
     120deg,
     var(--jobs-green) 0%,
@@ -36,23 +43,60 @@
   );
   --jobs-grad-soft: linear-gradient(
     120deg,
-    color-mix(in oklab, var(--jobs-green) 13%, var(--surface)) 0%,
-    color-mix(in oklab, var(--jobs-aqua) 11%, var(--surface)) 52%,
-    color-mix(in oklab, var(--jobs-sky) 14%, var(--surface)) 100%
+    color-mix(in oklab, var(--jobs-green) 10%, var(--jobs-card-surface)) 0%,
+    color-mix(in oklab, var(--jobs-aqua) 8%, var(--jobs-card-surface)) 52%,
+    color-mix(in oklab, var(--jobs-sky) 9%, var(--jobs-card-surface)) 100%
   );
-  --jobs-shadow-card: 0 1px 2px rgb(0 0 0 / 0.04);
-  --jobs-shadow-lift: 0 2px 5px rgb(0 0 0 / 0.08);
+  --jobs-shadow-card: 0 1px 2px rgb(36 31 26 / 0.04), 0 8px 24px -18px rgb(36 31 26 / 0.14);
+  --jobs-shadow-lift: 0 2px 6px rgb(36 31 26 / 0.06), 0 14px 30px -18px rgb(36 31 26 / 0.18);
+  --jobs-shadow-paper: 0 1px 2px rgb(36 31 26 / 0.05), 0 18px 40px -24px rgb(36 31 26 / 0.18);
 }
 :root.dark .jobs-app {
-  --jobs-green-ink: var(--jobs-green);
-  --jobs-aqua-ink: #6fe0d2;
-  --jobs-sky-ink: #8dd0f7;
+  --jobs-paper: #171512;
+  --jobs-card-surface: #1f1c18;
+  --jobs-linen: #26221d;
+  --jobs-ink-warm: #f2ede5;
+  --jobs-green: #5cb892;
+  --jobs-aqua: #6bc4a2;
+  --jobs-sky: #83b2cc;
+  --jobs-mint: #1d2b24;
+  --jobs-green-ink: #72cca6;
+  --jobs-aqua-ink: #82d4b5;
+  --jobs-sky-ink: #9bc3d8;
   --jobs-grad-soft: linear-gradient(
     120deg,
-    color-mix(in oklab, var(--jobs-green) 12%, var(--surface)) 0%,
-    color-mix(in oklab, var(--jobs-aqua) 9%, var(--surface)) 52%,
-    color-mix(in oklab, var(--jobs-sky) 12%, var(--surface)) 100%
+    color-mix(in oklab, var(--jobs-green) 11%, var(--jobs-card-surface)) 0%,
+    color-mix(in oklab, var(--jobs-aqua) 8%, var(--jobs-card-surface)) 52%,
+    color-mix(in oklab, var(--jobs-sky) 10%, var(--jobs-card-surface)) 100%
   );
+  --jobs-shadow-card: 0 1px 2px rgb(0 0 0 / 0.24), 0 8px 24px -18px rgb(0 0 0 / 0.46);
+  --jobs-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.28), 0 14px 30px -18px rgb(0 0 0 / 0.52);
+  --jobs-shadow-paper: 0 1px 2px rgb(0 0 0 / 0.32), 0 18px 40px -24px rgb(0 0 0 / 0.58);
+}
+
+.jobs-app .jobs-editorial-title {
+  font-family: var(--jobs-font-display);
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  font-weight: 500;
+}
+
+.jobs-app .jobs-editorial-kicker {
+  font-size: max(12px, 0.8125rem);
+  color: var(--text-2);
+  line-height: 1.45;
+}
+
+.jobs-app .jobs-studio-surface {
+  background: var(--jobs-card-surface);
+  border: 1px solid
+    color-mix(in oklab, var(--jobs-ink-warm) 10%, var(--border-default, var(--border)));
+  border-radius: var(--jobs-radius-card);
+  box-shadow: var(--jobs-shadow-card);
+}
+
+.jobs-app .jobs-scroll-frame--editorial {
+  background: var(--jobs-paper);
 }
 
 /* ── Hues ──────────────────────────────────────────────────────────────── */

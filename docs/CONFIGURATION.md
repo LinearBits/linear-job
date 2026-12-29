@@ -179,7 +179,7 @@ Earlier versions collected postings from employer boards and job feeds. That cod
 environment.
 
 **Not read by any code here (and no longer parsed by the host):** `JOBS_INGEST_ENABLED`,
-`JOBS_IT_ONLY`, `JOBS_PRIORITY_ALERTS_ENABLED`, `JOBS_PRIORITY_ALERT_SOURCES`,
+`JOBS_PRIORITY_ALERTS_ENABLED`, `JOBS_PRIORITY_ALERT_SOURCES`,
 `JOBS_BIGDATACLOUD_API_KEY`, `JOBS_GEOCODER`, `JOBS_GEOCODER_URL`,
 `JOBS_GEOCODER_API_KEY`, `LIVE_JOB_SOURCE_TEST`, the catalog polling settings
 (`JOBTRACE_AGGREGATOR_POLL_HOURS`, `JOBTRACE_EXTENSION_ENRICHMENT_COMPANY_IDS`,

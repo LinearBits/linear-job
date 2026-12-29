@@ -154,8 +154,10 @@ func apiBaseURL(r *http.Request) string {
 	if r.TLS == nil && (strings.HasPrefix(r.Host, "localhost") || strings.HasPrefix(r.Host, "127.0.0.1")) {
 		scheme = "http"
 	}
-	if fwd := r.Header.Get("X-Forwarded-Proto"); fwd == "http" || fwd == "https" {
-		scheme = fwd
+	if config.TrustProxyHeaders() {
+		if fwd := r.Header.Get("X-Forwarded-Proto"); fwd == "http" || fwd == "https" {
+			scheme = fwd
+		}
 	}
 	return scheme + "://" + r.Host
 }

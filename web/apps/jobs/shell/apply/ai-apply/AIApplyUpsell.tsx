@@ -71,7 +71,7 @@ const EXAMPLE_LOG = [
 function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) {
   if (state === 'done') {
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-good">
+      <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-good">
         <CheckCircle2Icon className="size-3" aria-hidden />
         SENT
       </span>
@@ -79,14 +79,14 @@ function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) 
   }
   if (state === 'running') {
     return (
-      <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-ink">
+      <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-ink">
         <Loader2Icon className="size-3 motion-safe:animate-spin" aria-hidden />
         3/5 FILL
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-warn">
+    <span className="inline-flex items-center gap-1 font-mono text-[12px] font-semibold text-warn">
       <UserRoundIcon className="size-3" aria-hidden />
       REVIEW
     </span>
@@ -209,19 +209,19 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
         className="m-0 flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--jobs-hairline)] bg-panel2/40"
         aria-label="Example AI Apply cockpit"
       >
-        <figcaption className="flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[11px] text-ink3">
+        <figcaption className="flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12px] text-ink3">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink2">
             <BotIcon className="size-3.5" aria-hidden />
             AI Apply cockpit
           </span>
-          <span className="font-mono text-[11px]">EXAMPLE</span>
+          <span className="font-mono text-[12px]">EXAMPLE</span>
         </figcaption>
         <ul className="flex flex-col divide-y divide-[var(--jobs-hairline)] bg-panel">
           {EXAMPLE_RUNS.map((run) => (
             <li key={run.title} className="flex items-center gap-2 px-2.5 py-1.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12px] font-medium text-ink">{run.title}</span>
-                <span className="block truncate text-[11px] text-ink3">
+                <span className="block truncate text-[12px] text-ink3">
                   {run.company} · {run.site}
                 </span>
               </span>
@@ -229,7 +229,7 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
             </li>
           ))}
         </ul>
-        <div className="border-t border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-2 font-mono text-[11px] leading-4">
+        <div className="border-t border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-2 font-mono text-[12px] leading-4">
           <div className="mb-1 flex items-center gap-1 text-ink3">
             <TerminalIcon className="size-3" aria-hidden />
             <span>LIVE EVENT STREAM</span>

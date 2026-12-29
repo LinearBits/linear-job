@@ -128,7 +128,7 @@ export function SectionHead({
           tabIndex={0}
           type="button"
           onClick={onAdd}
-          className="resume-editor-add inline-flex items-center gap-1 rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
+          className="resume-editor-add inline-flex items-center gap-1 rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[12px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
         >
           <PlusIcon className="h-3 w-3" aria-hidden /> {addLabel}
         </button>

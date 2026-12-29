@@ -399,7 +399,7 @@ export function AIApplyLiveCockpit({
               aria-expanded={expandedTrace}
               aria-label={expandedTrace ? 'Hide live log' : 'Show live log'}
               title={`Live log · ${countLabel(liveLog.length, 'event')}`}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] font-medium tabular-nums text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-mono text-[12px] font-medium tabular-nums text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             >
               Stream ({liveLog.length})
               <ChevronDownIcon
@@ -436,7 +436,7 @@ export function AIApplyLiveCockpit({
       </div>
 
       {allowNote ? (
-        <p role="status" className="px-3 pb-1.5 text-[11px] text-ink2">
+        <p role="status" className="px-3 pb-1.5 text-[12px] text-ink2">
           {allowNote}
         </p>
       ) : null}

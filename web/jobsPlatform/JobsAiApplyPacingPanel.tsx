@@ -3,6 +3,7 @@ import { GaugeIcon, Loader2Icon, RefreshCwIcon, RotateCcwIcon, SaveIcon } from '
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   btnCls,
+  ErrorRetry,
   inputCls,
   primaryBtnCls,
   useUnsavedChangesWarning,
@@ -109,7 +110,7 @@ function NumberField({
   const safeValue = Number.isFinite(value) ? value : 0;
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-ink2">{label}</span>
+      <span className="text-[12px] font-medium text-ink2">{label}</span>
       <input
         type="number"
         min={0}
@@ -124,7 +125,7 @@ function NumberField({
           )
         }
       />
-      {hint ? <span className="text-[11px] text-ink3">{hint}</span> : null}
+      {hint ? <span className="text-[12px] text-ink3">{hint}</span> : null}
     </label>
   );
 }
@@ -133,6 +134,7 @@ function NumberField({
 export function JobsAiApplyPacingPanel() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [draft, setDraft] = useState<PacingConfig | null>(null);
   const [defaults, setDefaults] = useState<PacingConfig | null>(null);
@@ -146,9 +148,11 @@ export function JobsAiApplyPacingPanel() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     const res = await fetchAIApplyPacing();
     setLoading(false);
     if (!res.ok) {
+      setLoadError(res.error || 'Could not load AI Apply pacing.');
       toast('Could not load AI Apply pacing', 'bad');
       return;
     }
@@ -190,7 +194,7 @@ export function JobsAiApplyPacingPanel() {
     }
     setCooldowns(res.data.cooldowns ?? []);
     if (editsRef.current === submitted) {
-      setDraft(res.data.config);
+      setDraft(sanitizePacingConfig(res.data.config));
       setDirty(false);
     }
     toast('AI Apply pacing saved', 'good');
@@ -214,7 +218,16 @@ export function JobsAiApplyPacingPanel() {
       </div>
     );
   }
-  if (!draft) return null;
+  if (!draft) {
+    return (
+      <section aria-label="AI Apply pacing" className="border-t border-edge pt-6">
+        <ErrorRetry
+          message={loadError || 'Could not load AI Apply pacing.'}
+          onRetry={() => void load()}
+        />
+      </section>
+    );
+  }
 
   return (
     <section aria-label="AI Apply pacing" className="space-y-4 border-t border-edge pt-6">

@@ -15,6 +15,7 @@ import {
   deleteEmployerErpLink,
   getEmployerErpLink,
   putEmployerErpLink,
+  retryEmployerErpSyncFailures,
   syncEmployerErpLink,
   type EmployerErpLinkState,
   type ErpSyncReport,
@@ -462,6 +463,37 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
                   </span>
                 ) : null}
               </p>
+            ) : null}
+            {link && (state.openFailures ?? 0) > 0 ? (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-ink"
+              >
+                <span>
+                  {state.openFailures} {plural(state.openFailures ?? 0, 'record')} waiting to retry
+                  (other records continue syncing normally).
+                </span>
+                <Button
+                  size="xs"
+                  variant="quiet"
+                  loading={busy === 'sync'}
+                  onClick={() => {
+                    setBusy('sync');
+                    setError('');
+                    void retryEmployerErpSyncFailures(organization.id).then((res) => {
+                      setBusy('');
+                      if (!res.ok) {
+                        setError(syncError(res.status, res.error));
+                        return;
+                      }
+                      setReport(res.data);
+                      void load();
+                    });
+                  }}
+                >
+                  Retry failed rows
+                </Button>
+              </div>
             ) : null}
           </>
         )}

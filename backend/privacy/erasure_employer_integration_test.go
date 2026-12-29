@@ -63,9 +63,11 @@ func TestCandidateErasureScrubsTheirWordsFromEmployerRows(t *testing.T) {
 	t.Cleanup(func() {
 		bg := context.Background()
 		if orgID != "" {
+			_, _ = pool.Exec(bg, `delete from jobs.employer_interview_scorecards where organization_id = $1::uuid`, orgID)
 			_, _ = pool.Exec(bg, `delete from jobs.notification_email_outbox where organization_id = $1::uuid`, orgID)
 			_, _ = pool.Exec(bg, `delete from jobs.employer_organizations where id = $1::uuid`, orgID)
 		}
+		_, _ = pool.Exec(bg, `delete from jobs.offer_share_links where owner_profile_id in ($1::uuid, $2::uuid)`, candidate, member)
 		_, _ = pool.Exec(bg, `delete from identity.users where id in ($1::uuid, $2::uuid)`, candidate, member)
 	})
 	orgID = scalar(`insert into jobs.employer_organizations (name, slug, created_by_profile_id)
@@ -90,6 +92,10 @@ values ($1::uuid, $2::uuid, 'new_application', 'New application: Compiler Engine
 	exec(`insert into jobs.notification_email_outbox (profile_id, organization_id, workspace, event, dedupe_key, to_address, subject, body_text, cadence)
 values ($1::uuid, $2::uuid, 'employer', 'new_application', $3, 'member@example.test', 'New application', 'Grace Candidate applied.', 'immediate')`,
 		member, orgID, "application-event:"+eventID+":employer:"+member)
+	exec(`insert into jobs.employer_interview_scorecards (organization_id, posting_id, submission_id, interviewer_profile_id, stage, overall_score, recommendation, rubric, summary)
+values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'onsite', 4, 'yes', '[{"label":"Systems","score":4}]'::jsonb, 'Strong candidate Grace')`, orgID, postingID, submissionID, member)
+	exec(`insert into jobs.offer_share_links (owner_profile_id, slug, title, snapshot, expires_at)
+values ($1::uuid, 'share-slug-test-0001', 'Offer Comp', '{}'::jsonb, now() + interval '7 days')`, candidate)
 	exec(`insert into jobs.notification_email_outbox (profile_id, organization_id, workspace, event, dedupe_key, to_address, subject, body_text, cadence, delivered_at)
 values ($1::uuid, $2::uuid, 'employer', 'candidate_reply', $3, 'member@example.test', 'Candidate reply', 'I live at 1 Private Lane', 'immediate', now())`,
 		member, orgID, "candidate-message:"+candidateMsg+":employer:"+member)
@@ -111,5 +117,16 @@ from jobs.notification_email_outbox where organization_id = $1::uuid`, orgID); g
 	}
 	if got := scalar(`select candidate_email || '|' || cover_letter from jobs.employer_message_threads t join jobs.employer_application_submissions s on s.id = t.submission_id where t.id = $1::uuid`, threadID); got != "|" {
 		t.Errorf("thread address and cover letter = %q, want both cleared", got)
+	}
+	if got := scalar(`select count(*)::text from jobs.employer_interview_scorecards where submission_id = $1::uuid`, submissionID); got != "0" {
+		t.Errorf("scorecards remaining after candidate erasure = %s, want 0", got)
+	}
+	shareRule := erasureRule(t, "jobs.offer_share_links", "owner_profile_id")
+	if shareRule.Action != "delete" {
+		t.Errorf("offer_share_links erasure action = %q, want delete", shareRule.Action)
+	}
+	exec(`delete from jobs.offer_share_links where owner_profile_id = $1::uuid`, candidate)
+	if got := scalar(`select count(*)::text from jobs.offer_share_links where owner_profile_id = $1::uuid`, candidate); got != "0" {
+		t.Errorf("offer share links remaining after candidate erasure = %s, want 0", got)
 	}
 }

@@ -30,6 +30,16 @@ export interface EmployerErpLinkState {
   readonly canManage: boolean;
   readonly emailVerified: boolean;
   readonly companies: readonly ErpCompanyChoice[];
+  readonly openFailures?: number;
+}
+
+export interface ErpSyncFailure {
+  readonly entityType: string;
+  readonly entityId: string;
+  readonly attempts: number;
+  readonly lastError: string;
+  readonly lastFailedAt: string;
+  readonly nextRetryAt: string;
 }
 
 export interface ErpSyncReport {
@@ -104,6 +114,7 @@ export async function getEmployerErpLink(
       canManage: body?.['canManage'] === true,
       emailVerified: body?.['emailVerified'] === true,
       companies: parseChoices(body?.['companies']),
+      ...(typeof body?.['openFailures'] === 'number' ? { openFailures: body['openFailures'] } : {}),
     },
   };
 }
@@ -127,6 +138,48 @@ export async function deleteEmployerErpLink(organizationId: string): Promise<Api
   const res = await apiRequest<unknown>(linkPath(organizationId), { method: 'DELETE' });
   if (!res.ok) return res;
   return { ok: true, data: record(res.data)?.['removed'] === true };
+}
+
+export async function listEmployerErpSyncFailures(
+  organizationId: string,
+): Promise<ApiResult<ErpSyncFailure[]>> {
+  const res = await apiRequest<unknown>(linkPath(organizationId, '/failures'));
+  if (!res.ok) return res;
+  const rows = record(res.data)?.['failures'];
+  if (!Array.isArray(rows)) return { ok: true, data: [] };
+  return {
+    ok: true,
+    data: rows
+      .map(record)
+      .filter((r): r is Row => r !== null)
+      .map((r) => ({
+        entityType: text(r['entityType']),
+        entityId: text(r['entityId']),
+        attempts: count(r['attempts']),
+        lastError: text(r['lastError']),
+        lastFailedAt: text(r['lastFailedAt']),
+        nextRetryAt: text(r['nextRetryAt']),
+      })),
+  };
+}
+
+export async function retryEmployerErpSyncFailures(
+  organizationId: string,
+): Promise<ApiResult<ErpSyncReport>> {
+  const res = await apiRequest<unknown>(linkPath(organizationId, '/failures/retry'), {
+    method: 'POST',
+  });
+  if (!res.ok) return res;
+  const report = record(record(res.data)?.['report']);
+  return {
+    ok: true,
+    data: {
+      postings: count(report?.['postings']),
+      applications: count(report?.['applications']),
+      hired: count(report?.['hired']),
+      failed: count(report?.['failed']),
+    },
+  };
 }
 
 export async function syncEmployerErpLink(

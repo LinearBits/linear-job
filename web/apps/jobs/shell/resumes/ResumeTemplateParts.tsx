@@ -243,7 +243,7 @@ export function renderRichText(text: string, interactive: boolean, xrayMode: boo
           <mark
             key={`m-${m}`}
             data-xray="metric"
-            className="resume-xray resume-xray--metric rounded bg-emerald-100 px-1 py-0.2 text-[11px] font-semibold text-emerald-900"
+            className="resume-xray resume-xray--metric rounded bg-emerald-100 px-1 py-0.2 text-[12px] font-semibold text-emerald-900"
             title="Quantified metric"
           >
             ✓ {m}
@@ -253,7 +253,7 @@ export function renderRichText(text: string, interactive: boolean, xrayMode: boo
           <mark
             key={`w-${w}`}
             data-xray="weak"
-            className="resume-xray resume-xray--weak rounded bg-amber-100 px-1 py-0.2 text-[11px] font-semibold text-amber-900"
+            className="resume-xray resume-xray--weak rounded bg-amber-100 px-1 py-0.2 text-[12px] font-semibold text-amber-900"
             title="Weak phrasing — replace with a direct action verb"
           >
             ⚠ {w}
@@ -263,7 +263,7 @@ export function renderRichText(text: string, interactive: boolean, xrayMode: boo
           <mark
             key={`b-${b}`}
             data-xray="buzzword"
-            className="resume-xray resume-xray--buzzword rounded bg-rose-100 px-1 py-0.2 text-[11px] font-semibold text-rose-900"
+            className="resume-xray resume-xray--buzzword rounded bg-rose-100 px-1 py-0.2 text-[12px] font-semibold text-rose-900"
             title="Unverified buzzword — show concrete evidence instead"
           >
             ✕ {b}
@@ -299,7 +299,7 @@ export function renderEditableXrayBadges(
         <mark
           key={`m-${m}`}
           data-xray="metric"
-          className="resume-xray resume-xray--metric rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-900"
+          className="resume-xray resume-xray--metric rounded bg-emerald-100 px-1.5 py-0.5 text-[12px] font-semibold text-emerald-900"
         >
           ✓ {m}
         </mark>
@@ -308,7 +308,7 @@ export function renderEditableXrayBadges(
         <mark
           key={`w-${w}`}
           data-xray="weak"
-          className="resume-xray resume-xray--weak rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900"
+          className="resume-xray resume-xray--weak rounded bg-amber-100 px-1.5 py-0.5 text-[12px] font-semibold text-amber-900"
         >
           ⚠ {w}
         </mark>
@@ -317,7 +317,7 @@ export function renderEditableXrayBadges(
         <mark
           key={`b-${b}`}
           data-xray="buzzword"
-          className="resume-xray resume-xray--buzzword rounded bg-rose-100 px-1.5 py-0.5 text-[11px] font-semibold text-rose-900"
+          className="resume-xray resume-xray--buzzword rounded bg-rose-100 px-1.5 py-0.5 text-[12px] font-semibold text-rose-900"
         >
           ✕ {b}
         </mark>
@@ -328,7 +328,7 @@ export function renderEditableXrayBadges(
             key={`s-${skill}`}
             data-entity="skill"
             data-entity-key={skill}
-            className="resume-entity rounded bg-teal-50 px-1.5 py-0.5 text-[11px] font-semibold text-teal-800 cursor-pointer"
+            className="resume-entity rounded bg-teal-50 px-1.5 py-0.5 text-[12px] font-semibold text-teal-800 cursor-pointer"
           >
             {skill}
           </span>

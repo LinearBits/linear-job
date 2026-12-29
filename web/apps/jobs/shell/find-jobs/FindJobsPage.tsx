@@ -187,8 +187,8 @@ function FindJobs() {
   );
 
   return (
-    <JobsScrollFrame width="wide">
-      <div className="flex w-full min-w-0 flex-col gap-3">
+    <JobsScrollFrame width="wide" innerClassName="jobs-scroll-frame--editorial">
+      <div className="flex w-full min-w-0 flex-col gap-3.5 py-2">
         <WorkspacePageHeader
           variant="inline"
           title="Companies & Jobs"

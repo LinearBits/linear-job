@@ -389,7 +389,7 @@ export function AIApplyPreflightModal({
                           {check.passed ? ' (passed)' : ' (not ready)'}
                         </span>
                       </p>
-                      <p className="break-words text-[11px] leading-4 text-ink3">{check.detail}</p>
+                      <p className="break-words text-[12px] leading-4 text-ink3">{check.detail}</p>
                     </div>
                   </li>
                 ))}

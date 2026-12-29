@@ -158,6 +158,8 @@ delete from jobs.jobtrace_jobs where owner_profile_id = $1`,
 		Reason: "The employer's scheduled interview with a candidate who is a different person."},
 	{Table: "jobs.employer_applicant_notes", Column: "author_profile_id", Action: jobcontract.ErasureRetain, Optional: true,
 		Reason: "The employer's hiring record about a candidate. It is the candidate's personal data, not the author's, and the candidate has their own erasure route."},
+	{Table: "jobs.employer_interview_scorecards", Column: "interviewer_profile_id", Action: jobcontract.ErasureRetain, Optional: true,
+		Reason: "The employer's interview evaluation of a candidate. It is the candidate's personal data, not the interviewer's, and is deleted when the candidate is erased."},
 	{Table: "jobs.employer_applicant_assignments", Column: "assigned_by_profile_id", Action: jobcontract.ErasureRetain, Optional: true,
 		Reason: "Who routed a candidate to a reviewer; the assignment belongs to the employer's pipeline."},
 	{
@@ -222,6 +224,10 @@ const scrubApplicationSubmissionsSQL = `with subs as (
   returning o.id
 ), applicant_notes as (
   delete from jobs.employer_applicant_notes
+   where submission_id in (select id from subs)
+  returning id
+), scorecards as (
+  delete from jobs.employer_interview_scorecards
    where submission_id in (select id from subs)
   returning id
 ), interviews as (

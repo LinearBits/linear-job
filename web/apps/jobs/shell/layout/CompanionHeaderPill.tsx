@@ -175,7 +175,7 @@ export function companionNeedsAttention(state: CompanionBridge['state']): boolea
 }
 
 const SOFT_BTN =
-  'inline-flex h-7 items-center gap-1 rounded-theme border border-edge bg-panel px-2 text-[11px] font-medium text-ink2 transition hover:bg-panel2 hover:text-ink disabled:opacity-50';
+  'inline-flex h-7 items-center gap-1 rounded-theme border border-edge bg-panel px-2 text-[12px] font-medium text-ink2 transition hover:bg-panel2 hover:text-ink disabled:opacity-50';
 
 /**
  * Chrome Companion + AI Apply readiness, with 1-click pairing, the runner
@@ -305,7 +305,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               {status.label}
             </p>
             {bridge.state.version ? (
-              <span className="text-[11px] tabular-nums text-ink3">v{bridge.state.version}</span>
+              <span className="text-[12px] tabular-nums text-ink3">v{bridge.state.version}</span>
             ) : null}
           </div>
           <p className="mt-0.5 text-[length:var(--fs-2xs)] leading-snug text-ink3">
@@ -334,7 +334,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 href={storeLink.href}
                 target="_blank"
                 rel="noreferrer"
-                className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold"
+                className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[12px] font-semibold"
                 data-hue="violet"
               >
                 Install the extension
@@ -357,7 +357,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               type="button"
               disabled={busy !== null}
               onClick={() => void handleQuickPair()}
-              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
+              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[12px] font-semibold disabled:opacity-50"
               data-hue="amber"
             >
               {busy === 'pair' ? (
@@ -397,7 +397,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleQuickPair()}
-                className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
+                className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[12px] font-semibold disabled:opacity-50"
                 data-hue="emerald"
               >
                 {busy === 'pair' ? (
@@ -430,7 +430,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 tabIndex={0}
                 type="button"
                 onClick={startAIApplyUpgrade}
-                className="inline-flex h-7 items-center gap-1 rounded-theme border border-edge2 bg-panel px-2 text-[11px] font-semibold text-ink transition hover:bg-panel2"
+                className="inline-flex h-7 items-center gap-1 rounded-theme border border-edge2 bg-panel px-2 text-[12px] font-semibold text-ink transition hover:bg-panel2"
                 data-hue="indigo"
               >
                 <ZapIcon className="h-3 w-3" aria-hidden />
@@ -458,7 +458,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
             <AllowAiApplyButton
               bridge={bridge}
               onResult={(text) => setFeedback(text)}
-              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
+              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[12px] font-semibold disabled:opacity-50"
             />
             <button
               tabIndex={0}
@@ -479,7 +479,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               disabled={busy !== null}
               onClick={() => void handleToggleRunner()}
               className={cn(
-                'inline-flex h-7 items-center gap-1 rounded-theme border px-2 text-[11px] font-semibold transition disabled:opacity-50',
+                'inline-flex h-7 items-center gap-1 rounded-theme border px-2 text-[12px] font-semibold transition disabled:opacity-50',
                 bridge.state.aiApplyEnabled
                   ? 'border-edge bg-panel2 text-ink hover:border-bad/40'
                   : 'border-edge2 bg-panel text-ink hover:bg-panel2',

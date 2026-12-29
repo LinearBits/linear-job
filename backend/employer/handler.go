@@ -129,6 +129,9 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/applicants/{submissionId}/interviews/{interviewId}", h.handleUpdateInterview)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/notes", h.handleListApplicantNotes)
 	mux.HandleFunc("POST /api/employer/organizations/{orgId}/applicants/{submissionId}/notes", h.handleAddApplicantNote)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards", h.handleListScorecards)
+	mux.HandleFunc("PUT /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards", h.handleUpsertScorecard)
+	mux.HandleFunc("DELETE /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards/{scorecardId}", h.handleDeleteScorecard)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/resume", h.handleApplicantResume)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/analytics", h.handleAnalytics)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages", h.handleListThreads)
@@ -148,6 +151,8 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("PUT /api/jobs/employer/{orgId}/erp-link", h.handlePutERPLink)
 	mux.HandleFunc("DELETE /api/jobs/employer/{orgId}/erp-link", h.handleDeleteERPLink)
 	mux.HandleFunc("POST /api/jobs/employer/{orgId}/erp-link/sync", h.handleSyncERPLink)
+	mux.HandleFunc("GET /api/jobs/employer/{orgId}/erp-link/failures", h.handleListERPSyncFailures)
+	mux.HandleFunc("POST /api/jobs/employer/{orgId}/erp-link/failures/retry", h.handleRetryERPSyncFailures)
 	mux.HandleFunc("POST /api/jobs/jobs/{id}/apply", h.handleFirstPartyApply)
 	mux.HandleFunc("POST /api/jobs/{id}/apply", h.handleFirstPartyApply)
 }

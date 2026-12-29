@@ -83,7 +83,7 @@ export function AnswerAuditCard({
           type="button"
           onClick={() => void runAudit()}
           disabled={loading}
-          className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[11px]')}
+          className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[12px]')}
         >
           <RefreshCwIcon className={cn('size-3', loading && 'animate-spin')} aria-hidden />
           Re-audit
@@ -98,7 +98,7 @@ export function AnswerAuditCard({
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12px]"
             >
               <div className="min-w-0 flex-1">
-                <span className="mr-1.5 inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink2">
+                <span className="mr-1.5 inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-semibold uppercase tracking-wide text-ink2">
                   {issue.severity === 'warning' ? (
                     <AlertTriangleIcon className="size-2.5 text-warn" aria-hidden />
                   ) : (
@@ -108,7 +108,7 @@ export function AnswerAuditCard({
                 </span>
                 <span className="text-ink">{issue.summary}</span>
                 {issue.values.length > 0 ? (
-                  <p className="mt-0.5 truncate text-[11px] text-ink3">
+                  <p className="mt-0.5 truncate text-[12px] text-ink3">
                     Values: {issue.values.slice(0, 2).join(' vs ')}
                   </p>
                 ) : null}
@@ -118,7 +118,7 @@ export function AnswerAuditCard({
                   tabIndex={0}
                   type="button"
                   onClick={() => onFilterByQuestion(issue.prompts[0]!)}
-                  className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[11px]')}
+                  className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[12px]')}
                 >
                   Find & fix
                 </button>

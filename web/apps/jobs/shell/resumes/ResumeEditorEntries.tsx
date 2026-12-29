@@ -18,9 +18,9 @@ export const EDITOR_SECTION_CLS =
 export const EDITOR_REMOVE_CLS =
   'resume-editor-remove shrink-0 rounded-md border border-edge bg-panel2 px-1.5 py-1.5 text-ink3 hover:text-bad hover:border-bad/40';
 const REMOVE_TEXT_CLS =
-  'resume-editor-remove rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[11px] text-ink3 hover:text-bad hover:border-bad/40';
+  'resume-editor-remove rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[12px] text-ink3 hover:text-bad hover:border-bad/40';
 const ADD_BULLET_CLS =
-  'resume-editor-add inline-flex items-center gap-1 self-start rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink';
+  'resume-editor-add inline-flex items-center gap-1 self-start rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[12px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink';
 
 /** Ready bullets for a role or a project. The one you pick is added as a new bullet. */
 function BulletLibrary({ onAdd }: { onAdd: (text: string) => void }) {

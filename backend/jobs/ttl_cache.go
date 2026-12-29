@@ -19,15 +19,18 @@ func newTTLCache[T any](ttl time.Duration, maxKeys int) *ttlCache[T] {
 	return &ttlCache[T]{ttl: ttl, inner: ttlcache.New[string, T](maxKeys)}
 }
 
-func (c *ttlCache[T]) load(key string, compute func() (T, error)) (T, error) {
+func (c *ttlCache[T]) loadContext(ctx context.Context, key string, compute func(context.Context) (T, error)) (T, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if c == nil || c.inner == nil {
-		return compute()
+		return compute(ctx)
 	}
 	return c.inner.GetOrLoad(
-		context.Background(),
+		ctx,
 		key,
 		key,
 		func(T) time.Duration { return c.ttl },
-		func(context.Context) (T, error) { return compute() },
+		compute,
 	)
 }

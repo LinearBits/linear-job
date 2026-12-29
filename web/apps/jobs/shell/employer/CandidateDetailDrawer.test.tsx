@@ -31,6 +31,14 @@ vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => ({
 vi.mock('@jobs/platform/api/applicantResumeApi', () => ({
   getApplicantResumeSections: api.getResume,
 }));
+vi.mock('./employerScorecardsApi', () => ({
+  listApplicantScorecards: vi.fn(async () => ({
+    scorecards: [],
+    summary: { count: 0, averageScore: 0, recommendations: {} },
+  })),
+  upsertApplicantScorecard: vi.fn(),
+  deleteApplicantScorecard: vi.fn(),
+}));
 vi.mock('@/platform/api/interviewApi', () => ({
   createInterviewSession: api.createInterviewSession,
   deleteInterviewSession: api.deleteInterviewSession,

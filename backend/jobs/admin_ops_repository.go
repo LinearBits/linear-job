@@ -29,7 +29,13 @@ select
   (select count(*) from jobs.notification_email_outbox where dead_lettered_at is not null)::int,
   (select count(*) from jobs.jobtrace_email_forward_outbox where delivered_at is null)::int,
   (select count(*) from jobs.jobtrace_email_forward_outbox where delivered_at is null and attempts >= $1)::int,
-  (select count(*) from jobs.jobtrace_email_apply_operations where state = 'needs_review' and completed_at is null)::int`,
+  (select count(*) from jobs.jobtrace_email_apply_operations where state = 'needs_review' and completed_at is null)::int,
+  (select count(*) from jobs.jobtrace_ai_apply_runs where status = 'queued')::int,
+  (select count(*) from jobs.jobtrace_ai_apply_runs where status = 'running' and (lease_expires_at is null or lease_expires_at > now()))::int,
+  (select count(*) from jobs.jobtrace_ai_apply_runs where status = 'needs_user')::int,
+  (select count(*) from jobs.jobtrace_ai_apply_runs where status = 'failed' and coalesce(finished_at, updated_at) >= now() - interval '24 hours')::int,
+  (select count(*) from jobs.jobtrace_ai_apply_runs where status = 'submitted' and coalesce(finished_at, updated_at) >= now() - interval '24 hours')::int,
+  (select count(*) from jobs.jobtrace_ai_apply_site_pacing where cooldown_until > now())::int`,
 		forwardStuckAttempts,
 	).Scan(
 		&k.Candidates.Applications, &k.Candidates.Applications7d, &k.Candidates.Resumes,
@@ -39,6 +45,8 @@ select
 		&k.Credits.Spent30d, &k.Credits.Granted30d,
 		&k.Outbox.NotificationPending, &k.Outbox.NotificationDead,
 		&k.Outbox.ForwardPending, &k.Outbox.ForwardStuck, &k.Outbox.EmailApplyNeedsReview,
+		&k.AIApply.Queued, &k.AIApply.Running, &k.AIApply.NeedsUser,
+		&k.AIApply.Failed24h, &k.AIApply.Submitted24h, &k.AIApply.ActiveCooldowns,
 	)
 	if err != nil {
 		return JobsKPIs{}, fmt.Errorf("jobs kpis: %w", err)
@@ -57,25 +65,31 @@ where id = $1 and revoked_at is null`, id)
 	return tag.RowsAffected() > 0, nil
 }
 
-// ListPendingEmployerVerifications lists employers awaiting manual verification.
-func (r *Repository) ListPendingEmployerVerifications(ctx context.Context) ([]PendingVerification, error) {
+// ListPendingEmployerVerifications pages employers awaiting manual verification.
+func (r *Repository) ListPendingEmployerVerifications(ctx context.Context, limit, offset int) ([]PendingVerification, int, error) {
+	var total int
+	if err := r.db.Pool().QueryRow(ctx, `
+select count(*)::int from jobs.employer_organizations
+where verification_status = 'manual_pending'`).Scan(&total); err != nil {
+		return nil, 0, err
+	}
 	rows, err := r.db.Pool().Query(ctx, `
 select id::text, name, claimed_domain, verification_status, updated_at
 from jobs.employer_organizations
 where verification_status = 'manual_pending'
 order by updated_at
-limit 200`)
+limit $1 offset $2`, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer rows.Close()
 	out := []PendingVerification{}
 	for rows.Next() {
 		var v PendingVerification
 		if err := rows.Scan(&v.OrganizationID, &v.Name, &v.ClaimedDomain, &v.Status, &v.UpdatedAt); err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		out = append(out, v)
 	}
-	return out, rows.Err()
+	return out, total, rows.Err()
 }

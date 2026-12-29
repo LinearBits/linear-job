@@ -22,7 +22,7 @@ export function TechSkillSignalsPanel({
           <span className="tech-skill-hover__know-label">Seniority signals</span>
           <div className="space-y-1">
             {signals.expertiseLevels.slice(0, 3).map((tier) => (
-              <div key={tier.level} className="text-[11px] leading-snug">
+              <div key={tier.level} className="text-[12px] leading-snug">
                 <span className="font-semibold capitalize text-ink">{tier.level}: </span>
                 <span className="text-ink2">{tier.signals.slice(0, 2).join('; ')}</span>
               </div>
@@ -33,7 +33,7 @@ export function TechSkillSignalsPanel({
       {signals.strongBulletPatterns.length > 0 ? (
         <div className="tech-skill-hover__section">
           <span className="tech-skill-hover__know-label">Strong bullet patterns</span>
-          <ul className="space-y-1 text-[11px] text-ink2">
+          <ul className="space-y-1 text-[12px] text-ink2">
             {signals.strongBulletPatterns.slice(0, 2).map((pat) => (
               <li key={pat} className="flex items-start gap-1.5">
                 <CheckCircle2Icon className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
@@ -46,7 +46,7 @@ export function TechSkillSignalsPanel({
       {signals.weakBulletFlags.length > 0 ? (
         <div className="tech-skill-hover__section">
           <span className="tech-skill-hover__know-label">Weak bullet flags</span>
-          <ul className="space-y-1 text-[11px] text-ink3">
+          <ul className="space-y-1 text-[12px] text-ink3">
             {signals.weakBulletFlags.slice(0, 2).map((flag) => (
               <li key={flag} className="flex items-start gap-1.5">
                 <AlertTriangleIcon className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
@@ -77,20 +77,18 @@ export function TechSkillInterviewPanel({
           <div className="space-y-1.5">
             {interviewQuestions.map((q) => (
               <div key={q.id} className="rounded-md bg-panel2/70 p-2 border border-edge/60">
-                <div className="mb-0.5 flex flex-wrap items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-ink3">
+                <div className="mb-0.5 flex flex-wrap items-center gap-1 text-[12px] font-semibold uppercase tracking-wide text-ink3">
                   <span>{q.difficulty}</span>
                   {q.source === 'curated' ? (
                     <span className="rounded bg-panel px-1 text-accent">Curated</span>
                   ) : null}
                 </div>
-                <div className="font-semibold text-ink text-[11px]">{q.question}</div>
+                <div className="font-semibold text-ink text-[12px]">{q.question}</div>
                 {q.conciseAnswer ? (
-                  <div className="text-ink2 text-[10.5px] mt-0.5 line-clamp-2">
-                    {q.conciseAnswer}
-                  </div>
+                  <div className="text-ink2 text-[12px] mt-0.5 line-clamp-2">{q.conciseAnswer}</div>
                 ) : null}
                 {q.redFlags[0] ? (
-                  <div className="text-ink3 text-[10.5px] mt-0.5">
+                  <div className="text-ink3 text-[12px] mt-0.5">
                     <span className="font-medium text-warn">Red flag:</span> {q.redFlags[0]}
                   </div>
                 ) : null}
@@ -104,8 +102,8 @@ export function TechSkillInterviewPanel({
           <div className="space-y-1.5">
             {interviewAngles.map((ia) => (
               <div key={ia.prompt} className="rounded-md bg-panel2/70 p-2 border border-edge/60">
-                <div className="font-semibold text-ink text-[11px]">{ia.prompt}</div>
-                {ia.notes ? <div className="text-ink3 text-[10.5px] mt-0.5">{ia.notes}</div> : null}
+                <div className="font-semibold text-ink text-[12px]">{ia.prompt}</div>
+                {ia.notes ? <div className="text-ink3 text-[12px] mt-0.5">{ia.notes}</div> : null}
               </div>
             ))}
           </div>
@@ -116,7 +114,7 @@ export function TechSkillInterviewPanel({
           <span className="tech-skill-hover__know-label">Common pitfalls</span>
           <div className="space-y-1.5">
             {pitfalls.map((pf) => (
-              <div key={pf.title} className="flex items-start gap-1.5 text-[11px]">
+              <div key={pf.title} className="flex items-start gap-1.5 text-[12px]">
                 <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
                 <div>
                   <span className="font-semibold text-ink">{pf.title}</span>

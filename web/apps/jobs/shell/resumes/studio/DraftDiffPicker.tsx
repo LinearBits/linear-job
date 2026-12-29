@@ -257,7 +257,7 @@ export function DraftDiffPicker({
               </button>
             ) : null}
           </div>
-          <p className="text-[11px] text-ink2">
+          <p className="text-[12px] text-ink2">
             {(() => {
               const baseSet = new Set(baseMapping.skills.map((s) => s.name.trim().toLowerCase()));
               const draftSet = new Set(draftSkillNames.map((n) => n.trim().toLowerCase()));

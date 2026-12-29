@@ -259,7 +259,7 @@ export function SettingsSearchField({
       ) : (
         <kbd
           aria-hidden="true"
-          className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[11px] text-ink3 sm:inline-block"
+          className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-edge bg-panel2 px-1.5 py-0.5 font-mono text-[12px] text-ink3 sm:inline-block"
         >
           /
         </kbd>

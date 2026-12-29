@@ -94,8 +94,8 @@ func (r *Repository) GetEmailMessageByProviderID(ctx context.Context, profileID,
 	}, nil
 }
 
-// SettleEmailForward decides the personal copy the inbound-message trigger
-// queued (always to the verified account email, held while the message is
+// SettleEmailForward decides the personal copy queued by enqueueEmailForward
+// (always to the verified account email, held while the message is
 // labeled): forward releases it now; otherwise the undelivered copy is
 // dropped. The recipient is never chosen here, so no editable field can turn
 // the apply inbox into a relay.

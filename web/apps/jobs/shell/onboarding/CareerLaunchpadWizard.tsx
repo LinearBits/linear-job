@@ -210,7 +210,7 @@ export function CareerLaunchpadWizard({
         )}
         <div className="flex items-center gap-2">
           {prefilledFromResume ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[12px] font-medium text-accent">
               <SparklesIcon className="size-3" aria-hidden />
               Pre-filled from résumé
             </span>

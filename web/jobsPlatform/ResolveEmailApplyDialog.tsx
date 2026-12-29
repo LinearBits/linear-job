@@ -128,13 +128,13 @@ export function ResolveEmailApplyDialog({
     >
       <div className="space-y-3">
         {item?.lastError ? (
-          <p className="rounded-lg border border-edge bg-[color:color-mix(in_srgb,var(--surface-2)_40%,transparent)] px-2.5 py-1.5 text-[11px] text-ink2">
+          <p className="rounded-lg border border-edge bg-[color:color-mix(in_srgb,var(--surface-2)_40%,transparent)] px-2.5 py-1.5 text-[12px] text-ink2">
             <span className="font-semibold text-ink3">Last error: </span>
             {item.lastError}
           </p>
         ) : null}
         <fieldset className="space-y-1.5">
-          <legend id={groupId} className="mb-1 text-[11px] font-semibold text-ink3">
+          <legend id={groupId} className="mb-1 text-[12px] font-semibold text-ink3">
             What happened to the email?
           </legend>
           {CHOICES.map((choice) => (
@@ -157,7 +157,7 @@ export function ResolveEmailApplyDialog({
               />
               <span>
                 <span className="block font-semibold text-ink">{choice.label}</span>
-                <span className="block text-[11px] leading-4 text-ink3">{choice.detail}</span>
+                <span className="block text-[12px] leading-4 text-ink3">{choice.detail}</span>
               </span>
             </label>
           ))}

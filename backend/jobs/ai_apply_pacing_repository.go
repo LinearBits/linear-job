@@ -264,9 +264,13 @@ limit $2`, pid, limit)
 		if err != nil {
 			return nil, nil, err
 		}
+		siteSnapshot, err := loadAIApplySiteSnapshot(ctx, tx, pid, candidates)
+		if err != nil {
+			return nil, nil, err
+		}
 		siteHolds := map[string]*AIApplyHold{}
 		for _, c := range candidates {
-			hold, err := r.candidateHold(ctx, tx, pid, c, pacing, usage, now, siteHolds)
+			hold, err := r.candidateHold(ctx, tx, pid, c, pacing, usage, now, siteHolds, siteSnapshot)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -314,27 +318,6 @@ where profile_id = $1 and kind = 'ai_apply' and title = $2
 	}
 	run, err := r.GetAIApplyRun(ctx, profileID, chosen)
 	return run, nil, err
-}
-
-// candidateHold checks one queued run against every pacing level and, when
-// it may start, reserves the employer site's next slot inside tx.
-func (r *Repository) candidateHold(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, c aiApplyCandidate, pacing *aiApplyClaimPacing, usage aiApplyUsage, now time.Time, siteHolds map[string]*AIApplyHold) (*AIApplyHold, error) {
-	l := pacing.Config.limitsFor(c.origin)
-	if hold := usage.profileHold(l, c.origin, pacing.PersonalDaily, now); hold != nil {
-		return hold, nil
-	}
-	if c.siteKey == "" {
-		return nil, nil
-	}
-	if hold, seen := siteHolds[c.siteKey]; seen {
-		return hold, nil
-	}
-	hold, err := siteHold(ctx, tx, pid, c, l, pacing.Config.Site, now, true)
-	if err != nil {
-		return nil, err
-	}
-	siteHolds[c.siteKey] = hold
-	return hold, nil
 }
 
 // siteHold checks the per-employer limits and reserves the site's next start.
@@ -423,7 +406,7 @@ select next_start_at, cooldown_until, now() from jobs.jobtrace_ai_apply_site_pac
 where site_key = $1 for update skip locked`, siteKey).Scan(&next, &cooldown, &now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Another claim is starting there right now.
-		return &AIApplyHold{aiHoldSitePacing, time.Now().Add(time.Duration(max(site.SiteMinGapSeconds, 5)) * time.Second)}, nil
+		return &AIApplyHold{aiHoldSitePacing, now.Add(time.Duration(max(site.SiteMinGapSeconds, 5)) * time.Second)}, nil
 	}
 	if err != nil {
 		return nil, err

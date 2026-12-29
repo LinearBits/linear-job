@@ -37,7 +37,7 @@ func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventI
 	w.WriteHeader(http.StatusOK)
 }
 
-// forwardIfWanted settles the personal-email copy the insert trigger queued
+// forwardIfWanted settles the personal-email copy queued by enqueueEmailForward
 // for the account email: released when the candidate forwards this category
 // (everything, unless they narrowed it), dropped otherwise. Idempotent, so a
 // redelivery may call it again.

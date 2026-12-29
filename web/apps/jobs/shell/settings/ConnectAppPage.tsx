@@ -307,7 +307,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
             {client.client_kind === 'cimd' ? (
-              <span className="inline-flex items-center gap-1 rounded-full border border-good/30 bg-good/10 px-2 py-0.5 text-[11px] font-medium text-good">
+              <span className="inline-flex items-center gap-1 rounded-full border border-good/30 bg-good/10 px-2 py-0.5 text-[12px] font-medium text-good">
                 <ShieldCheckIcon className="size-3" aria-hidden />
                 Verified metadata
               </span>

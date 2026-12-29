@@ -17,7 +17,7 @@ export function StepHeading({ step, children }: { step: number; children: ReactN
     <h3 className="flex items-center gap-2 text-sm font-semibold tracking-[-0.01em] text-ink">
       <span
         aria-hidden
-        className="grid size-5 shrink-0 place-items-center rounded-full bg-panel2 text-[10.5px] font-semibold tabular-nums text-ink2"
+        className="grid size-5 shrink-0 place-items-center rounded-full bg-panel2 text-[12px] font-semibold tabular-nums text-ink2"
       >
         {step}
       </span>

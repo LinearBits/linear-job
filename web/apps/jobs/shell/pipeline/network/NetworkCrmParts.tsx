@@ -46,7 +46,7 @@ function ContactAvatar({ name }: { name: string }) {
     <span
       aria-hidden
       data-hue={hueForName(name)}
-      className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft-2)] text-[11px] font-semibold text-[var(--jh-ink)]"
+      className="grid size-8 shrink-0 place-items-center rounded-full border border-[var(--jh-line)] bg-[var(--jh-soft-2)] text-[12px] font-semibold text-[var(--jh-ink)]"
     >
       {initials}
     </span>
@@ -257,7 +257,7 @@ export function CompaniesRail({
                 logoUrl={company.logoUrl}
                 slug={company.slug}
                 className="size-7 rounded-md"
-                initialsClassName="text-[11px]"
+                initialsClassName="text-[12px]"
               />
               <div className="min-w-0 flex-1 text-[length:var(--fs-xs)]">
                 <p className="truncate font-medium text-ink" title={company.name}>

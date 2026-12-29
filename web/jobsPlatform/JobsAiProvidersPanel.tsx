@@ -152,7 +152,7 @@ export function JobsAiProvidersPanel() {
       {/* 24h Activity summary cards */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink3">
             <ActivityIcon className="size-3.5 text-brand" />
             24h AI Invocations
           </div>
@@ -161,7 +161,7 @@ export function JobsAiProvidersPanel() {
           </div>
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink3">
             <ShieldAlertIcon className="size-3.5 text-warn" />
             24h Error Rate
           </div>
@@ -172,7 +172,7 @@ export function JobsAiProvidersPanel() {
           </div>
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink3">
             <BotIcon className="size-3.5 text-accent" />
             Members with keys
           </div>
@@ -181,7 +181,7 @@ export function JobsAiProvidersPanel() {
           </div>
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
+          <div className="flex items-center gap-1.5 text-[12px] font-medium text-ink3">
             <KeyIcon className="size-3.5 text-good" />
             Total Configured Keys
           </div>
@@ -234,7 +234,7 @@ export function JobsAiProvidersPanel() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="text-xs font-semibold text-ink">{provider.label}</span>
-                      <p className="mt-0.5 text-[11px] text-ink3">{provider.description}</p>
+                      <p className="mt-0.5 text-[12px] text-ink3">{provider.description}</p>
                     </div>
                     <label className="relative inline-flex cursor-pointer items-center">
                       <input
@@ -252,7 +252,7 @@ export function JobsAiProvidersPanel() {
                   </div>
                 </div>
 
-                <div className="mt-3 flex items-center justify-between border-t border-edge/60 pt-2 text-[10.5px] text-ink3">
+                <div className="mt-3 flex items-center justify-between border-t border-edge/60 pt-2 text-[12px] text-ink3">
                   <span>{isDisabled ? 'Disabled' : 'Enabled'}</span>
                   <span className="tabular-nums">
                     {keyCount} {keyCount === 1 ? 'key' : 'keys'} · {callCount}{' '}

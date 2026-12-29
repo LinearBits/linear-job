@@ -227,7 +227,7 @@ export function JobsOverviewPage() {
                             {cap.title}
                           </h3>
                           {showPro && (
-                            <span className="rounded-full border border-border-default bg-surface-75 px-1.5 py-0.5 text-[10px] font-semibold text-foreground-light">
+                            <span className="rounded-full border border-border-default bg-surface-75 px-1.5 py-0.5 text-[12px] font-semibold text-foreground-light">
                               Pro
                             </span>
                           )}

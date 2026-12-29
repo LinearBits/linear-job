@@ -94,7 +94,7 @@ export function PlacesEditor({
                       aria-pressed={on}
                       onClick={() => toggleMode(index, mode)}
                       className={cn(
-                        'h-6 rounded-md px-1.5 text-[11.5px] font-medium ring-1 ring-inset ring-[var(--jobs-hairline)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+                        'h-6 rounded-md px-1.5 text-[12px] font-medium ring-1 ring-inset ring-[var(--jobs-hairline)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
                         on ? 'bg-[var(--jobs-muted-fill)] text-ink' : 'text-ink3 hover:text-ink',
                       )}
                     >

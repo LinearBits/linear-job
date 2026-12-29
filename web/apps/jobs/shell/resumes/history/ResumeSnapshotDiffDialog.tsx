@@ -107,7 +107,7 @@ export function ResumeSnapshotDiffDialog({
             <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
               Snapshot ({snapshot.label})
             </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink2">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink2">
               {resumeMarkdown(snapshot.mapping)}
             </pre>
           </div>
@@ -115,7 +115,7 @@ export function ResumeSnapshotDiffDialog({
             <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
               Current editor ({currentTitle})
             </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[11px] leading-relaxed text-ink">
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink">
               {resumeMarkdown(currentMapping)}
             </pre>
           </div>

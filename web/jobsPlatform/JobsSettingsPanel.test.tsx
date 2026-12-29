@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { getAdminSiteConfig, putAdminSiteConfig } from '@linearbits/shared/api/adminUsersApi';
 import type { Profile } from '@linearbits/shared/api/types';
 import { JobsSettingsPanel, storeUrlError } from './JobsSettingsPanel';
@@ -50,7 +50,7 @@ beforeEach(() => {
     admin_role: 'owner',
   };
   vi.mocked(getAdminSiteConfig).mockResolvedValue({
-    jobs: { featuredRoles: [], extensionStores: {} },
+    jobs: { extensionStores: {} },
     configVersion: 'v1',
   } as never);
 });
@@ -81,15 +81,22 @@ describe('JobsSettingsPanel', () => {
     vi.mocked(putAdminSiteConfig).mockResolvedValue({
       ok: true,
       data: {
-        jobs: { featuredRoles: ['backend'], extensionStores: {} },
+        jobs: {
+          extensionStores: {
+            chrome: 'https://chromewebstore.google.com/detail/job-companion/abc',
+          },
+        },
         configVersion: 'v2',
       },
     } as never);
     renderPanel();
 
-    const roles = await screen.findByRole('region', { name: 'Featured roles on Jobs Home' });
-    fireEvent.click(within(roles).getByRole('button', { name: /Backend/ }));
+    const input = await screen.findByLabelText('Chrome listing');
+    expect(screen.queryByRole('region', { name: 'Featured roles on Jobs Home' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Job board defaults' })).toBeNull();
+    fireEvent.change(input, {
+      target: { value: 'https://chromewebstore.google.com/detail/job-companion/abc' },
+    });
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -97,8 +104,12 @@ describe('JobsSettingsPanel', () => {
     await waitFor(() => expect(putAdminSiteConfig).toHaveBeenCalledTimes(1));
     expect(vi.mocked(putAdminSiteConfig).mock.calls[0]?.[0]).toEqual({
       jobs: {
-        extensionStores: { chrome: '', edge: '', firefox: '', safari: '' },
-        featuredRoles: ['backend'],
+        extensionStores: {
+          chrome: 'https://chromewebstore.google.com/detail/job-companion/abc',
+          edge: '',
+          firefox: '',
+          safari: '',
+        },
       },
       expectedVersion: 'v1',
     });
@@ -123,8 +134,10 @@ describe('JobsSettingsPanel', () => {
       error: 'conflict',
     } as never);
     renderPanel();
-    const roles = await screen.findByRole('region', { name: 'Featured roles on Jobs Home' });
-    fireEvent.click(within(roles).getByRole('button', { name: /Security/ }));
+    const input = await screen.findByLabelText('Chrome listing');
+    fireEvent.change(input, {
+      target: { value: 'https://chromewebstore.google.com/detail/job-companion/abc' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
     expect(await screen.findByRole('alert')).toBeTruthy();

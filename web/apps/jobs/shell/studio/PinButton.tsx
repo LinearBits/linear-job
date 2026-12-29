@@ -118,7 +118,7 @@ export function PinButton({
     ? 'size-7 justify-center rounded-md'
     : size === 'sm'
       ? 'h-8 px-2.5 text-[12px] rounded-lg gap-1.5'
-      : 'h-7 px-2 text-[11px] rounded-md gap-1';
+      : 'h-7 px-2 text-[12px] rounded-md gap-1';
   const toneClass = ghost
     ? existing
       ? 'border-transparent bg-transparent text-ink hover:bg-[var(--jobs-muted-fill)]'
@@ -166,7 +166,7 @@ export function PinButton({
                 onClick={(e) => e.stopPropagation()}
                 className="fixed z-50 w-56 rounded-xl border border-edge bg-panel p-1.5 shadow-xl ring-1 ring-black/10 dark:ring-white/10"
               >
-                <div className="px-2 py-1 text-[11px] font-medium text-ink3">Pin to Studio</div>
+                <div className="px-2 py-1 text-[12px] font-medium text-ink3">Pin to Studio</div>
                 <button
                   tabIndex={0}
                   type="button"
@@ -186,7 +186,7 @@ export function PinButton({
                   <PanelRightIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight">Right dock</span>
-                    <span className="block text-[11px] font-normal text-ink3">
+                    <span className="block text-[12px] font-normal text-ink3">
                       Pinned &amp; notes drawer
                     </span>
                   </span>

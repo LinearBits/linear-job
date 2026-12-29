@@ -116,7 +116,7 @@ export function BulletImprover({
             type="button"
             onClick={() => void improve()}
             disabled={busy || trimmed === ''}
-            className="resume-bullet-improve inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2 transition-colors hover:text-ink disabled:opacity-50"
+            className="resume-bullet-improve inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2 transition-colors hover:text-ink disabled:opacity-50"
           >
             {busy ? (
               <Loader2Icon className="h-3 w-3 animate-spin" />
@@ -155,7 +155,7 @@ export function BulletImprover({
         <p className={cn('text-ink3', chromeText.xs)}>Affects quantified impact score</p>
       )}
 
-      {error && <p className="text-[11px] text-bad">{error}</p>}
+      {error && <p className="text-[12px] text-bad">{error}</p>}
 
       {suggestion && (
         <div className="resume-bullet-suggestion rounded-md border border-edge p-1.5">
@@ -170,7 +170,7 @@ export function BulletImprover({
                 onAccept(suggestion);
                 setProposal(null);
               }}
-              className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-contrast)] transition hover:brightness-95"
+              className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-[12px] font-medium text-[var(--accent-contrast)] transition hover:brightness-95"
             >
               <CheckIcon className="h-3 w-3" /> Accept
             </button>
@@ -178,7 +178,7 @@ export function BulletImprover({
               tabIndex={0}
               type="button"
               onClick={() => setProposal(null)}
-              className="inline-flex items-center gap-1 rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink2 transition hover:border-edge2"
+              className="inline-flex items-center gap-1 rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[12px] font-medium text-ink2 transition hover:border-edge2"
             >
               <XIcon className="h-3 w-3" /> Discard
             </button>

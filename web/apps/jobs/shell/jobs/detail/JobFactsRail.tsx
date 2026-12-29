@@ -116,7 +116,7 @@ function CompensationBlock({
 
           <span
             className={cn(
-              'inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium',
+              'inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium',
               provenance.tone === 'candidate' ? 'text-ink' : 'text-ink2',
             )}
             title={provenance.detail}
@@ -299,7 +299,7 @@ export function JobFactsRail({
             {(allPlaces ? places : places.slice(0, 6)).map((place) => (
               <li
                 key={place}
-                className="rounded border border-[var(--jobs-border)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] text-ink2"
+                className="rounded border border-[var(--jobs-border)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2"
               >
                 {place}
               </li>
@@ -310,7 +310,7 @@ export function JobFactsRail({
               tabIndex={0}
               type="button"
               onClick={() => setAllPlaces((v) => !v)}
-              className="mt-1 text-[11px] font-medium text-ink3 hover:text-ink"
+              className="mt-1 text-[12px] font-medium text-ink3 hover:text-ink"
             >
               {allPlaces ? 'Show fewer locations' : `+${places.length - 6} more locations`}
             </button>
@@ -333,7 +333,7 @@ export function JobFactsRail({
             {benefits.map((benefit) => (
               <span
                 key={benefit}
-                className="rounded border border-[var(--jobs-border)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] text-ink2"
+                className="rounded border border-[var(--jobs-border)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2"
               >
                 {benefit}
               </span>
@@ -366,7 +366,7 @@ export function JobFactsRail({
                 type="button"
                 aria-expanded={allSkills}
                 onClick={() => setAllSkills((value) => !value)}
-                className="inline-flex h-5 items-center rounded px-1 text-[11px] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+                className="inline-flex h-5 items-center rounded px-1 text-[12px] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
               >
                 {allSkills ? 'Show fewer' : `+${overflow} more`}
               </button>

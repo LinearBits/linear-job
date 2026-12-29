@@ -286,7 +286,16 @@ function JobsHomeContent() {
   return (
     <JobsScrollFrame width="wide" innerClassName="jobs-home">
       <header className="jobs-home-head">
-        <h1 className="jobs-home-head__title heading-title">Today</h1>
+        <div>
+          <p className="jobs-editorial-kicker">
+            {new Date(now).toLocaleDateString(undefined, {
+              weekday: 'long',
+              month: 'long',
+              day: 'numeric',
+            })}
+          </p>
+          <h1 className="jobs-home-head__title jobs-editorial-title text-3xl sm:text-4xl">Today</h1>
+        </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <SetupChip />
           {actions.length > 0 || dismissedCount > 0 ? (

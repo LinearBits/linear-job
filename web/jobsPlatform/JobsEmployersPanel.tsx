@@ -90,7 +90,7 @@ export function JobsEmployersPanel({
               target="_blank"
               rel="noreferrer"
               onClick={(event) => event.stopPropagation()}
-              className="inline-flex items-center gap-1 font-mono text-[11px] text-accent hover:underline"
+              className="inline-flex items-center gap-1 font-mono text-[12px] text-accent hover:underline"
             >
               {row.claimedDomain}
               <ExternalLinkIcon className="h-3 w-3" aria-hidden="true" />
@@ -146,7 +146,7 @@ export function JobsEmployersPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="shrink-0 border-b border-[color:color-mix(in_srgb,var(--border)_60%,transparent)] px-3 py-1.5 text-[11px] leading-4 text-ink3">
+      <p className="shrink-0 border-b border-[color:color-mix(in_srgb,var(--border)_60%,transparent)] px-3 py-1.5 text-[12px] leading-4 text-ink3">
         Employers who could not verify their company domain by email and asked for a manual check.
         Confirm the domain belongs to the organization (its website, a public listing, the
         requester’s role) before approving.

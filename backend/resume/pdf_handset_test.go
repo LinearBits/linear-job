@@ -8,6 +8,24 @@ import (
 	"testing"
 )
 
+func TestBuildResumePDFSectionBulletStyles(t *testing.T) {
+	t.Parallel()
+	m := classicSerifMapping()
+	m.Presentation = &ResumePresentation{SectionBulletStyles: map[string]string{
+		"experience": "square",
+		"projects":   "dash",
+	}}
+	document := buildPDFString(t, m)
+	if !strings.Contains(document, " re f\n") || !strings.Contains(document, `(\226) Tj`) {
+		t.Fatal("expected a square and a dash")
+	}
+	for _, text := range []string{m.Experience[0].Bullets[0].Text, m.Projects[0].Bullets[0].Text} {
+		if !strings.Contains(document, text) {
+			t.Errorf("missing selectable text %q", text)
+		}
+	}
+}
+
 func TestBuildResumePDFOriginalTemplateUsesTheFileDesign(t *testing.T) {
 	m := originalTemplateMapping(t)
 	document := buildPDFString(t, m)

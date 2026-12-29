@@ -61,6 +61,6 @@ export function blankSource(): NewResumeSource {
     title: 'Untitled résumé',
     originalFilename: '',
     contentType: 'text/plain',
-    mapping: emptyResumeMapping(),
+    mapping: { ...emptyResumeMapping(), templateId: 'modern' },
   };
 }

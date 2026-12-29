@@ -24,6 +24,7 @@ const (
 	pdfGlyphEnDash = "\x03" // – 0x96
 	pdfGlyphEmDash = "\x04" // — 0x97
 	pdfGlyphAngle  = "\x05" // › 0x9B
+	pdfGlyphSquare = "\x06"
 )
 
 var pdfGlyphCodes = strings.NewReplacer(
@@ -100,6 +101,8 @@ func (f pdfFace) resource() string {
 func (f pdfFace) charWidth(r rune) float64 {
 	mono := f.family == "mono"
 	switch string(r) {
+	case pdfGlyphSquare:
+		return 400
 	case pdfGlyphBullet:
 		if mono {
 			return 600
@@ -161,6 +164,16 @@ func (r pdfRun) width(s string) float64 {
 }
 
 func pdfTextOp(buf *bytes.Buffer, run pdfRun, text string, x, baseline float64) {
+	// WinAnsi has no square marker. Draw it beside the selectable text.
+	if strings.HasPrefix(text, pdfGlyphSquare) {
+		size := run.size * 0.4
+		pdfFillRect(buf, run.color, x, baseline+run.size*0.15, size, size)
+		text = strings.TrimPrefix(text, pdfGlyphSquare)
+		if text == "" {
+			return
+		}
+		x += size
+	}
 	literal := pdfGlyphCodes.Replace(pdfEscape(text))
 	if run.track != 0 {
 		fmt.Fprintf(buf, "%.4f %.4f %.4f rg BT %.2f Tc /%s %.1f Tf %.2f %.2f Td (%s) Tj 0 Tc ET\n",

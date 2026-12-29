@@ -346,12 +346,15 @@ func (h *handSetPDF) firm(org, place, role, dates, alignment string, metaDates b
 	h.paragraph(second)
 }
 
-func (h *handSetPDF) bullet(text, alignment string) {
+func (h *handSetPDF) bullet(text, alignment, markerGlyph string) {
 	clean := strings.TrimSpace(pdfSanitize(text))
 	if clean == "" {
 		return
 	}
-	glyph := pdfGlyph(h.spec.bullet, pdfGlyphBullet)
+	glyph := pdfGlyph(markerGlyph, pdfGlyphBullet)
+	if markerGlyph == "▪" {
+		glyph = pdfGlyphSquare
+	}
 	if alignment != "left" {
 		h.paragraph(pdfPara{runs: []pdfRun{h.body(glyph+" "+clean, false)}, alignment: alignment, before: 2})
 		return

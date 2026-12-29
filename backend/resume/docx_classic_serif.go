@@ -2,6 +2,7 @@ package resume
 
 import (
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -105,12 +106,13 @@ func (s handSetSpec) gutterDates() bool {
 }
 
 type classicSerifDocx struct {
-	style     docxPresentation
-	textColor string
-	accent    string
-	spec      handSetSpec
-	body      strings.Builder
-	name      string
+	style        docxPresentation
+	textColor    string
+	accent       string
+	spec         handSetSpec
+	body         strings.Builder
+	name         string
+	bulletGlyphs []string
 
 	// out is where paragraphs go now: the body, a column, or a table cell.
 	out *strings.Builder
@@ -260,32 +262,59 @@ func (d *classicSerifDocx) entry(titleParts, metaParts []string, dates, alignmen
 	}
 }
 
-// bullet writes a real Word list item (numbering.xml's "•" level) so wrapped
+// bullet writes a real Word list item so wrapped
 // lines hang under the text, not the bullet, in every renderer. Centred or
 // right-aligned sections keep an inline "• " instead.
-func (d *classicSerifDocx) bullet(text, alignment string) {
+func (d *classicSerifDocx) bullet(text, alignment, glyph string) {
 	if alignment != "left" {
-		d.para(alignment, 40, 0, d.run(serifRun{text: d.spec.bullet + " " + text, halfPt: d.spec.bodyHalfPt, color: d.colText()}))
+		d.para(
+			alignment,
+			40,
+			0,
+			d.run(serifRun{text: glyph + " " + text, halfPt: d.spec.bodyHalfPt, color: d.colText()}),
+		)
 		return
+	}
+	numID := "1"
+	if glyph != d.spec.bullet {
+		index := slices.Index(d.bulletGlyphs, glyph)
+		if index < 0 {
+			index = len(d.bulletGlyphs)
+			d.bulletGlyphs = append(d.bulletGlyphs, glyph)
+		}
+		numID = itoa(index + 2)
 	}
 	left := 245
 	if !d.rowOpen {
 		left += d.indentTwips
 	}
-	d.paragraph(`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>`, alignment, 40, 0,
+	d.paragraph(
+		`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="`+numID+`"/></w:numPr>`,
+		alignment,
+		40,
+		0,
 		`<w:ind w:left="`+itoa(left)+`" w:hanging="`+classicSerifBulletIndent+`"/>`,
 		d.run(serifRun{text: text, halfPt: d.spec.bodyHalfPt, color: d.colText()}))
 }
 
-// numbering is the one-level bullet list the body's list items point at.
+// Word requires all abstract definitions before the concrete list references.
 func (d *classicSerifDocx) numbering() string {
-	return xmlDecl + `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
-		`<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="singleLevel"/>` +
-		`<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="` + esc(d.spec.bullet) + `"/><w:lvlJc w:val="left"/>` +
-		`<w:pPr><w:tabs><w:tab w:val="num" w:pos="` + classicSerifBulletIndent + `"/></w:tabs>` +
-		`<w:ind w:left="` + classicSerifBulletIndent + `" w:hanging="` + classicSerifBulletIndent + `"/></w:pPr>` +
-		`<w:rPr>` + d.style.runProperties(d.spec.bodyHalfPt, false, d.textColor) + `</w:rPr></w:lvl></w:abstractNum>` +
-		`<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>`
+	glyphs := append([]string{d.spec.bullet}, d.bulletGlyphs...)
+	var b strings.Builder
+	b.WriteString(xmlDecl + `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">`)
+	for index, glyph := range glyphs {
+		b.WriteString(`<w:abstractNum w:abstractNumId="` + itoa(index) + `"><w:multiLevelType w:val="singleLevel"/>`)
+		b.WriteString(`<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/>`)
+		b.WriteString(`<w:lvlText w:val="` + esc(glyph) + `"/><w:lvlJc w:val="left"/>`)
+		b.WriteString(`<w:pPr><w:tabs><w:tab w:val="num" w:pos="` + classicSerifBulletIndent + `"/></w:tabs>`)
+		b.WriteString(`<w:ind w:left="` + classicSerifBulletIndent + `" w:hanging="` + classicSerifBulletIndent + `"/></w:pPr>`)
+		b.WriteString(`<w:rPr>` + d.style.runProperties(d.spec.bodyHalfPt, false, d.textColor) + `</w:rPr></w:lvl></w:abstractNum>`)
+	}
+	for index := range glyphs {
+		b.WriteString(`<w:num w:numId="` + itoa(index+1) + `"><w:abstractNumId w:val="` + itoa(index) + `"/></w:num>`)
+	}
+	b.WriteString(`</w:numbering>`)
+	return b.String()
 }
 
 func (d *classicSerifDocx) header(name, headline, tagline string, contact []string, alignment string) {

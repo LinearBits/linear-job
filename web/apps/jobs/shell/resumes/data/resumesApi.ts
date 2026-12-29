@@ -17,6 +17,14 @@ import {
 
 export type { ResumeFormatCatalog } from './resumeFormats';
 
+export type ResumeBulletStyle = 'round' | 'square' | 'dash';
+
+declare module '@/platform/api/resumesApi' {
+  interface ResumePresentation {
+    sectionBulletStyles?: Partial<Record<ResumeSectionId, ResumeBulletStyle>> | undefined;
+  }
+}
+
 // The record itself is shared with Learn through the platform seam; this
 // module is the Jobs client that writes, parses, tailors and exports it.
 export {

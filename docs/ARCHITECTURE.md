@@ -336,6 +336,8 @@ is closed, missed reviews appear on the next authorized visit.
 
 ### Résumé Studio
 
+New blank drafts and imports without a more specific design open in Modern. The Sections tab lets users override the template bullet style with round, square or dash markers. Resetting a section restores the template default. The editor, PDF and Word exports use the saved section styles. Existing documents retain their saved design.
+
 Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resumes/ResumeEditor.tsx`,
 `web/apps/jobs/shell/resumes/studio/studio-compact.css` and
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in

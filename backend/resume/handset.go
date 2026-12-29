@@ -25,7 +25,7 @@ type handSetWriter interface {
 	// entry is a bold title line (parts joined by the layout's separator) over
 	// a muted meta line; dates, when given, sit flush right on the title line.
 	entry(title, meta []string, dates, alignment string)
-	bullet(text, alignment string)
+	bullet(text, alignment, glyph string)
 	// bodyText is a paragraph of body text, led by a bold "label: " when given.
 	bodyText(label, text, alignment string)
 	// education is the bold degree and the rest on one line with the dates
@@ -90,6 +90,20 @@ func walkHandSet(m Mapping, spec handSetSpec, w handSetWriter) {
 	w.column("")
 }
 
+func sectionBullet(p *ResumePresentation, section, fallback string) string {
+	if p != nil {
+		switch p.SectionBulletStyles[section] {
+		case "round":
+			return "•"
+		case "square":
+			return "▪"
+		case "dash":
+			return "–"
+		}
+	}
+	return fallback
+}
+
 func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include func(string) bool) {
 	dates := func(start, end string, openEnded bool) (inline, right string) {
 		value := serifDates(start, end, openEnded)
@@ -98,31 +112,31 @@ func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include f
 		}
 		return value, ""
 	}
-	bullets := func(items []Bullet, alignment string) {
-		for _, item := range items {
-			if text := strings.TrimSpace(item.Text); text != "" {
-				w.bullet(text, alignment)
-			}
-		}
-	}
-	stringSection := func(title string, items []string, alignment string) {
-		wrote := false
-		for _, item := range items {
-			if text := strings.TrimSpace(item); text != "" {
-				if !wrote {
-					w.sectionTitle(title, alignment)
-					wrote = true
-				}
-				w.bullet(text, alignment)
-			}
-		}
-	}
-
 	for _, section := range resolvedResumeSectionOrder(m.Presentation) {
 		if resumeSectionHidden(m.Presentation, section) || !include(section) {
 			continue
 		}
 		alignment := resumeSectionAlignment(m.Presentation, section)
+		glyph := sectionBullet(m.Presentation, section, spec.bullet)
+		bullets := func(items []Bullet) {
+			for _, item := range items {
+				if text := strings.TrimSpace(item.Text); text != "" {
+					w.bullet(text, alignment, glyph)
+				}
+			}
+		}
+		stringSection := func(title string, items []string) {
+			wrote := false
+			for _, item := range items {
+				if text := strings.TrimSpace(item); text != "" {
+					if !wrote {
+						w.sectionTitle(title, alignment)
+						wrote = true
+					}
+					w.bullet(text, alignment, glyph)
+				}
+			}
+		}
 		title := func(fallback string) string { return resumeSectionTitle(m.Presentation, section, fallback) }
 		switch section {
 		case "summary":
@@ -154,7 +168,7 @@ func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include f
 						wrote = true
 					}
 					w.firm(org, strings.TrimSpace(experience.Location), role, when, alignment, false)
-					bullets(experience.Bullets, alignment)
+					bullets(experience.Bullets)
 					continue
 				}
 				role := strings.TrimSpace(experience.Role)
@@ -174,7 +188,7 @@ func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include f
 					wrote = true
 				}
 				w.entry(presentParts([]string{head}), meta, right, alignment)
-				bullets(experience.Bullets, alignment)
+				bullets(experience.Bullets)
 			}
 		case "projects":
 			wrote := false
@@ -189,7 +203,7 @@ func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include f
 					wrote = true
 				}
 				w.entry(head, meta, "", alignment)
-				bullets(project.Bullets, alignment)
+				bullets(project.Bullets)
 			}
 		case "education":
 			wrote := false
@@ -240,11 +254,11 @@ func walkHandSetSections(m Mapping, spec handSetSpec, w handSetWriter, include f
 				w.entry(presentParts([]string{name}), meta, "", alignment)
 			}
 		case "awards":
-			stringSection(title("Awards"), m.Awards, alignment)
+			stringSection(title("Awards"), m.Awards)
 		case "publications":
-			stringSection(title("Publications"), m.Publications, alignment)
+			stringSection(title("Publications"), m.Publications)
 		case "languages":
-			stringSection(title("Languages"), m.Languages, alignment)
+			stringSection(title("Languages"), m.Languages)
 		}
 	}
 }

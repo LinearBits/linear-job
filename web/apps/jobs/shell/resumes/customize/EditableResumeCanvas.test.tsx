@@ -202,6 +202,29 @@ describe('EditableResumeCanvas', () => {
     expect(container.querySelector('[data-resume-section-id="skills"]')).toBeNull();
   });
 
+  it('changes bullet styles independently and can restore the template default', () => {
+    const { container } = render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open design controls' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Sections' }));
+    const experience = screen.getByRole('combobox', { name: 'Experience bullet style' });
+    const projects = screen.getByRole('combobox', { name: 'Projects bullet style' });
+    fireEvent.change(experience, { target: { value: 'square' } });
+    fireEvent.change(projects, { target: { value: 'dash' } });
+    const section = container.querySelector<HTMLElement>('[data-resume-section-id="experience"]');
+    expect(section?.style.getPropertyValue('--rs-bullet')).toBe('"▪"');
+    expect(
+      JSON.parse(screen.getByTestId('mapping').textContent ?? '{}').presentation,
+    ).toMatchObject({
+      sectionBulletStyles: { experience: 'square', projects: 'dash' },
+    });
+    fireEvent.change(experience, { target: { value: '' } });
+    expect(section?.style.getPropertyValue('--rs-bullet')).toBe('');
+    expect(
+      JSON.parse(screen.getByTestId('mapping').textContent ?? '{}').presentation
+        .sectionBulletStyles,
+    ).toEqual({ projects: 'dash' });
+  });
+
   it('duplicates, locks, unlocks, and extends selected content', () => {
     render(<Harness />);
     fireEvent.focus(screen.getByRole('textbox', { name: 'Edit skill 1' }));

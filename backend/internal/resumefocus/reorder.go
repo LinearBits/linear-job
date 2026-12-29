@@ -71,21 +71,22 @@ type Term struct {
 }
 
 type ResumePresentation struct {
-	AccentColor       string            `json:"accentColor,omitempty"`
-	TextColor         string            `json:"textColor,omitempty"`
-	HeaderAlignment   string            `json:"headerAlignment,omitempty"`
-	SectionOrder      []string          `json:"sectionOrder,omitempty"`
-	SectionAlignments map[string]string `json:"sectionAlignments,omitempty"`
-	FontFamily        string            `json:"fontFamily,omitempty"`
-	FontScale         *float64          `json:"fontScale,omitempty"`
-	LineHeight        string            `json:"lineHeight,omitempty"`
-	PageMargin        string            `json:"pageMargin,omitempty"`
-	SectionSpacing    string            `json:"sectionSpacing,omitempty"`
-	HeadingStyle      string            `json:"headingStyle,omitempty"`
-	SkillLayout       string            `json:"skillLayout,omitempty"`
-	HiddenSections    []string          `json:"hiddenSections,omitempty"`
-	SectionTitles     map[string]string `json:"sectionTitles,omitempty"`
-	LockedTargets     []string          `json:"lockedTargets,omitempty"`
+	AccentColor         string            `json:"accentColor,omitempty"`
+	TextColor           string            `json:"textColor,omitempty"`
+	HeaderAlignment     string            `json:"headerAlignment,omitempty"`
+	SectionOrder        []string          `json:"sectionOrder,omitempty"`
+	SectionAlignments   map[string]string `json:"sectionAlignments,omitempty"`
+	SectionBulletStyles map[string]string `json:"sectionBulletStyles,omitempty"`
+	FontFamily          string            `json:"fontFamily,omitempty"`
+	FontScale           *float64          `json:"fontScale,omitempty"`
+	LineHeight          string            `json:"lineHeight,omitempty"`
+	PageMargin          string            `json:"pageMargin,omitempty"`
+	SectionSpacing      string            `json:"sectionSpacing,omitempty"`
+	HeadingStyle        string            `json:"headingStyle,omitempty"`
+	SkillLayout         string            `json:"skillLayout,omitempty"`
+	HiddenSections      []string          `json:"hiddenSections,omitempty"`
+	SectionTitles       map[string]string `json:"sectionTitles,omitempty"`
+	LockedTargets       []string          `json:"lockedTargets,omitempty"`
 	// SourceStyle is the uploaded file's own design, which the "original"
 	// template redraws; other templates carry it untouched.
 	SourceStyle *SourceStyle `json:"sourceStyle,omitempty"`

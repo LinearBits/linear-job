@@ -457,7 +457,7 @@ func withUploadSourceLayout(filename, contentType string, data []byte, mapping j
 		}
 	}
 	if existingTpl, ok := parsed["templateId"]; !ok || string(bytes.TrimSpace(existingTpl)) == "" || string(bytes.TrimSpace(existingTpl)) == `""` || string(bytes.TrimSpace(existingTpl)) == `"null"` {
-		parsed["templateId"] = json.RawMessage(`"classic"`)
+		parsed["templateId"] = json.RawMessage(`"modern"`)
 	}
 	out, err := json.Marshal(parsed)
 	if err != nil {

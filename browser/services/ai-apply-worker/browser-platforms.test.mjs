@@ -105,7 +105,7 @@ function employerHandler(platform, state) {
       return html(applicationForm(platform, path));
     }
     if (req.url === `${path}/signin` && state.verified && validLogin) {
-      state.signins++;
+      state.signIns++;
       return html(applicationForm(platform, path));
     }
     if (req.url === `${path}/submit` && req.method === 'POST') {
@@ -197,7 +197,7 @@ for (const platform of Object.keys(paths)) {
       await rm(dir, { recursive: true, force: true });
     });
     const state = {
-      signups: 0, signins: 0, verified: false, submissions: [], queued: true, approved: false,
+      signups: 0, signIns: 0, verified: false, submissions: [], queued: true, approved: false,
       verifications: 0, downloads: 0, events: [], questions: [], finishes: [],
     };
     const key = join(dir, 'key.pem');
@@ -239,7 +239,7 @@ for (const platform of Object.keys(paths)) {
     state.queued = true;
     const second = await worker.control('resume');
     assert.equal(second.outcome, 'submitted', JSON.stringify({ second, state }));
-    assert.equal(state.signins, 1);
+    assert.equal(state.signIns, 1);
     assert.equal(state.signups, 1);
     assert.equal(state.verifications, 1);
     assert.equal(state.submissions.length, 1);

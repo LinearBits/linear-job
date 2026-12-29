@@ -98,7 +98,7 @@ jobs:
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
 
   browser:
-    runs-on: ubuntu-latest
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -111,8 +111,6 @@ jobs:
       - run: npm ci --prefix browser --no-audit --no-fund
       - run: make browser-check
       - run: npm ci --prefix browser/services/ai-apply-worker --no-audit --no-fund
-      - run: npm --prefix browser/services/ai-apply-worker run browser:install -- --with-deps
+      - run: npm --prefix browser/services/ai-apply-worker run browser:install
       - run: npm --prefix browser run test:worker:browser
       - run: npm --prefix browser run test:chrome -w @linearbits/extension-job-companion
-        env:
-          CHROME_BIN: /usr/bin/google-chrome

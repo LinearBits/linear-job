@@ -44,7 +44,7 @@ export const KNOWN_ATS_HOST =
 
 // Every status Linear Jobs stores (backend jobs/applications.go
 // applicationStatuses). A tracked application the extension does not
-// recognise reads as untracked, and deliver() then rejects the server's answer.
+// recognize reads as untracked, and deliver() then rejects the server's answer.
 export const KNOWN_STATUSES = [
   'tentative', 'saved', 'in_progress', 'applied', 'interviewing',
   'offer', 'accepted', 'rejected', 'withdrawn', 'no_response',

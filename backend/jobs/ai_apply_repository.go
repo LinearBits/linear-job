@@ -139,11 +139,11 @@ type AIApplyRun struct {
 	// Approved: the candidate approved the run's answers (review before
 	// submit). ApprovedAnswers are what the runner fills in verbatim;
 	// ReviewAnswers are the AI-written answers a review hold waits on.
-	Approved         bool                `json:"approved"`
-	ApprovedAnswers  []ReviewedAnswer    `json:"approvedAnswers"`
-	ReviewAnswers    []ReviewedAnswer    `json:"reviewAnswers"`
-	ResumeSnapshot *AIApplyResumeSnapshot `json:"resumeSnapshot,omitempty"`
-	ProofScreenshots []AIApplyScreenshot `json:"proofScreenshots"`
+	Approved         bool                   `json:"approved"`
+	ApprovedAnswers  []ReviewedAnswer       `json:"approvedAnswers"`
+	ReviewAnswers    []ReviewedAnswer       `json:"reviewAnswers"`
+	ResumeSnapshot   *AIApplyResumeSnapshot `json:"resumeSnapshot,omitempty"`
+	ProofScreenshots []AIApplyScreenshot    `json:"proofScreenshots"`
 
 	// runnerID is the extension install that holds (or last held) the lease.
 	runnerID string
@@ -169,20 +169,20 @@ type aiApplyProofStore interface {
 // AIApplyRunInput creates a run.
 type AIApplyRunInput struct {
 	ResumeSnapshot *AIApplyResumeSnapshot
-	FreeTrial bool
-	ProfileID     string
-	ApplicationID string
-	JobID         string
-	Origin        string
-	Channel       string
-	Status        string
-	ApplyURL      string
-	ATSProvider   string
-	SiteKey       string
-	Reason        string
-	Confirmation  string
-	CreditCharged bool
-	InitialHold   *AIApplyHold
+	FreeTrial      bool
+	ProfileID      string
+	ApplicationID  string
+	JobID          string
+	Origin         string
+	Channel        string
+	Status         string
+	ApplyURL       string
+	ATSProvider    string
+	SiteKey        string
+	Reason         string
+	Confirmation   string
+	CreditCharged  bool
+	InitialHold    *AIApplyHold
 	// ConfirmNotSubmitted: the candidate says no earlier run for the
 	// application submitted it (ReserveAIApplyRun).
 	ConfirmNotSubmitted bool

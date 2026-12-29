@@ -166,7 +166,7 @@ test('in-page feed badges are keyed by the href the page sent, not the canonical
   assert.equal(overlay.statuses[sentHref]?.status, 'applied');
 });
 
-test('application CSV export neutralises cells a spreadsheet would run as formulas', () => {
+test('application CSV export neutralizes cells a spreadsheet would run as formulas', () => {
   assert.equal(
     escapeCsvField('=HYPERLINK("https://evil.example","Apply")'),
     `"'=HYPERLINK(""https://evil.example"",""Apply"")"`,

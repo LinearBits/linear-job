@@ -235,6 +235,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
               {signedIn ? (
                 <button
                   type="button"
+                  tabIndex={fetchingPreview || !url.trim() ? -1 : 0}
                   disabled={fetchingPreview || !url.trim()}
                   onClick={() => void loadPreview()}
                   className="jobs-btn-soft shrink-0"

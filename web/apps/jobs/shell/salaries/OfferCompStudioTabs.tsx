@@ -278,7 +278,7 @@ export function OfferCounterScriptPanel({
             className="h-9 rounded-lg border border-edge bg-panel px-2.5 text-sm text-ink"
           />
         </label>
-        <button type="button" onClick={() => void copy()} className="jobs-btn-hue">
+        <button type="button" tabIndex={0} onClick={() => void copy()} className="jobs-btn-hue">
           {copied ? (
             <CheckIcon className="size-3.5" aria-hidden />
           ) : (
@@ -385,6 +385,9 @@ export function OfferSharePanel({
         </label>
         <button
           type="button"
+          tabIndex={
+            createMutation.isPending || offers.every((o) => !o.name.trim() && o.base <= 0) ? -1 : 0
+          }
           disabled={createMutation.isPending || offers.every((o) => !o.name.trim() && o.base <= 0)}
           onClick={() => createMutation.mutate()}
           className="jobs-btn-hue"
@@ -424,6 +427,7 @@ export function OfferSharePanel({
                 <>
                   <button
                     type="button"
+                    tabIndex={0}
                     className="jobs-btn-soft"
                     onClick={() => void copyLink(share.slug)}
                   >
@@ -431,6 +435,7 @@ export function OfferSharePanel({
                   </button>
                   <button
                     type="button"
+                    tabIndex={revokeMutation.isPending ? -1 : 0}
                     className="jobs-btn-danger"
                     disabled={revokeMutation.isPending}
                     onClick={() => revokeMutation.mutate(share.id)}

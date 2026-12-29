@@ -184,6 +184,7 @@ export function EmployerScorecardPanel({
         ) : null}
         <button
           type="button"
+          tabIndex={saveMutation.isPending ? -1 : 0}
           disabled={saveMutation.isPending}
           onClick={() => saveMutation.mutate()}
           className="jobs-btn-hue"
@@ -210,6 +211,7 @@ export function EmployerScorecardPanel({
                 </span>
                 <button
                   type="button"
+                  tabIndex={0}
                   aria-label="Delete scorecard"
                   onClick={() => deleteMutation.mutate(card.id)}
                   className="ml-auto text-ink3 hover:text-bad"

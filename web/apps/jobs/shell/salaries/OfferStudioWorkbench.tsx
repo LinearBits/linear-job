@@ -45,6 +45,7 @@ export function OfferStudioWorkbench({
                 key={item.id}
                 role="tab"
                 type="button"
+                tabIndex={0}
                 aria-selected={selected}
                 onClick={() => setTab(item.id)}
                 className={selected ? 'jobs-btn-hue' : 'jobs-btn-soft'}
@@ -67,6 +68,7 @@ export function OfferStudioWorkbench({
               <div className="border-t border-[var(--jobs-hairline)] pt-3">
                 <button
                   type="button"
+                  tabIndex={0}
                   onClick={() => setPlaybookOpen((v) => !v)}
                   className="jobs-btn-soft"
                 >

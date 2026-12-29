@@ -19,19 +19,20 @@ import (
 )
 
 type followUpActionBody struct {
-	Action         string `json:"action"`     // "done" | "snooze" | "log_outreach" | "send_email" | "polish_ai"
-	TargetType     string `json:"targetType"` // "application" | "contact"
-	ApplicationID  string `json:"applicationId"`
-	ContactID      string `json:"contactId"`
-	SnoozeDays     int    `json:"snoozeDays"`
-	FollowUpDays   int    `json:"followUpDays"`
-	Channel        string `json:"channel"`
-	RecipientEmail string `json:"recipientEmail"`
-	Subject        string `json:"subject"`
-	Body           string `json:"body"`
-	Note           string `json:"note"`
-	JobTitle       string `json:"jobTitle"`
-	Company        string `json:"company"`
+	Action         string     `json:"action"`     // "done" | "snooze" | "log_outreach" | "send_email" | "polish_ai"
+	TargetType     string     `json:"targetType"` // "application" | "contact"
+	ApplicationID  string     `json:"applicationId"`
+	ContactID      string     `json:"contactId"`
+	SnoozeDays     int        `json:"snoozeDays"`
+	DueAt          *time.Time `json:"dueAt"`
+	FollowUpDays   int        `json:"followUpDays"`
+	Channel        string     `json:"channel"`
+	RecipientEmail string     `json:"recipientEmail"`
+	Subject        string     `json:"subject"`
+	Body           string     `json:"body"`
+	Note           string     `json:"note"`
+	JobTitle       string     `json:"jobTitle"`
+	Company        string     `json:"company"`
 }
 
 func (h *Handler) handleFollowUpAction(w http.ResponseWriter, r *http.Request) {
@@ -141,6 +142,9 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		}
 		until := now.Add(time.Duration(days) * 24 * time.Hour)
 		if touchApp {
+			if body.DueAt != nil && body.DueAt.After(now) {
+				until = body.DueAt.AddDate(0, 0, days)
+			}
 			updated, err := h.repo.UpdateApplication(ctx, appID, profileID, ApplicationUpdate{
 				SetSnoozedUntil: true,
 				SnoozedUntil:    &until,
@@ -180,7 +184,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			if note == "" {
 				note = "Marked follow-up complete"
 			}
-			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, false); err != nil {
+			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, false, body.DueAt); err != nil {
 				writeFollowUpApplicationErr(w, err)
 				return
 			}
@@ -211,7 +215,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		nextAt := followUpAfter(now, body.FollowUpDays, 0)
 		if touchApp {
 			note := fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))
-			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, true); err != nil {
+			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, true, nil); err != nil {
 				writeFollowUpApplicationErr(w, err)
 				return
 			}
@@ -344,7 +348,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	nextAt := followUpAfter(now, body.FollowUpDays, 7)
 	if touchApp {
-		if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120), true); err != nil {
+		if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120), true, nil); err != nil {
 			slog.WarnContext(r.Context(), "jobs: follow-up email bookkeeping failed", "profile", profileID, "error", err)
 		}
 		h.PublishApplicationChange(ctx, profileID, appID, source)
@@ -381,16 +385,16 @@ func followUpAfter(now time.Time, days, fallback int) *time.Time {
 }
 
 type applicationFollowUpWriter interface {
-	FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool) error
+	FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool, *time.Time) error
 }
 
-func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
+func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool, dueAt *time.Time) error {
 	store := h.storesView().applicationFollowUpWriter
 	ok := store != nil
 	if !ok {
 		return errors.New("application follow-ups unavailable")
 	}
-	return store.FinishApplicationFollowUp(ctx, profileID, appID, nextAt, note, outreach)
+	return store.FinishApplicationFollowUp(ctx, profileID, appID, nextAt, note, outreach, dueAt)
 }
 
 func writeFollowUpApplicationErr(w http.ResponseWriter, err error) {

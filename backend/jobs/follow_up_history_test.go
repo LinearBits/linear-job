@@ -171,7 +171,7 @@ returning id::text`, owner, future).Scan(&appID)
 		t.Fatal(err)
 	}
 
-	if err := repo.FinishApplicationFollowUp(ctx, owner, appID, &future, "Sent LinkedIn note to recruiter", true); err != nil {
+	if err := repo.FinishApplicationFollowUp(ctx, owner, appID, &future, "Sent LinkedIn note to recruiter", true, nil); err != nil {
 		t.Fatal(err)
 	}
 

@@ -12,7 +12,7 @@ var errFollowUpApplicationMissing = errors.New("application not found")
 
 // Completion closes the current reminder without pretending the user contacted
 // an employer. Only confirmed outreach starts a new no-response interval.
-func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
+func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool, dueAt *time.Time) error {
 	tx, err := r.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -20,11 +20,15 @@ func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, a
 	defer database.RollbackTx(ctx, tx)
 	tag, err := tx.Exec(ctx, `
 update jobs.jobtrace_applications
-   set next_follow_up_at = case when next_follow_up_at > now() + interval '24 hours' then next_follow_up_at else $3 end,
-       snoozed_until = null,
+   set next_follow_up_at = case
+         when next_follow_up_at > now() + interval '24 hours'
+          and next_follow_up_at is distinct from $5::timestamptz
+          and not coalesce(snoozed_until = $5 and next_follow_up_at <= snoozed_until, false)
+         then next_follow_up_at else $3 end,
+       snoozed_until = case when $5::timestamptz is null or snoozed_until = $5 then null else snoozed_until end,
        pipeline_activity_at = case when $4::bool then now() else pipeline_activity_at end,
        updated_at = now()
- where id = $1::uuid and profile_id = $2::uuid`, appID, profileID, optTimestamptz(nextAt), outreach)
+ where id = $1::uuid and profile_id = $2::uuid`, appID, profileID, optTimestamptz(nextAt), outreach, optTimestamptz(dueAt))
 	if err != nil {
 		return err
 	}
@@ -35,7 +39,8 @@ update jobs.jobtrace_applications
 update jobs.jobtrace_application_events
    set completed_at = now()
  where profile_id = $1::uuid and application_id = $2::uuid
-   and kind = 'reminder' and completed_at is null and due_at <= now() + interval '24 hours'`, profileID, appID); err != nil {
+   and kind = 'reminder' and completed_at is null
+   and (due_at <= now() + interval '24 hours' or due_at = $3::timestamptz)`, profileID, appID, optTimestamptz(dueAt)); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `

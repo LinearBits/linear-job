@@ -132,6 +132,9 @@ export function FollowUpRow({
           : {
               action,
               ...followUpTarget(item),
+              ...(item.dueAt && item.applicationId && (action === 'done' || action === 'snooze')
+                ? { dueAt: item.dueAt }
+                : {}),
               ...(action === 'snooze' ? { snoozeDays: 3 } : {}),
               ...(action === 'done' ? { note: `Completed ${cadence}` } : {}),
               ...(action === 'log_outreach'

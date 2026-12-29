@@ -131,11 +131,11 @@ func TestApplicationFollowUpCompletionSurvivesReload(t *testing.T) {
 		}
 	}
 	queue(now, "applied_checkin_7d")
-	if err := repo.FinishApplicationFollowUp(ctx, uuid.NewString(), app, nil, "Done", false); !errors.Is(err, errFollowUpApplicationMissing) {
+	if err := repo.FinishApplicationFollowUp(ctx, uuid.NewString(), app, nil, "Done", false, nil); !errors.Is(err, errFollowUpApplicationMissing) {
 		t.Fatal(err)
 	}
 	queue(now, "applied_checkin_7d")
-	if err := repo.FinishApplicationFollowUp(ctx, owner, app, nil, "Done", false); err != nil {
+	if err := repo.FinishApplicationFollowUp(ctx, owner, app, nil, "Done", false, nil); err != nil {
 		t.Fatal(err)
 	}
 	queue(now, "")
@@ -149,11 +149,20 @@ func TestApplicationFollowUpCompletionSurvivesReload(t *testing.T) {
 	}
 	queue(now, "explicit_reminder")
 	next := now.Add(5 * 24 * time.Hour)
-	if err := repo.FinishApplicationFollowUp(ctx, owner, app, &next, "Sent", true); err != nil {
+	if err := repo.FinishApplicationFollowUp(ctx, owner, app, &next, "Sent", true, nil); err != nil {
 		t.Fatal(err)
 	}
 	queue(now, "")
 	queue(next, "explicit_reminder")
+	other := next.Add(24 * time.Hour)
+	if err := repo.FinishApplicationFollowUp(ctx, owner, app, nil, "Done", false, &other); err != nil {
+		t.Fatal(err)
+	}
+	queue(next, "explicit_reminder")
+	if err := repo.FinishApplicationFollowUp(ctx, owner, app, nil, "Done", false, &next); err != nil {
+		t.Fatal(err)
+	}
+	queue(now, "")
 }
 
 func TestFollowUpQueueHonorsFutureCommitmentsAndNewRounds(t *testing.T) {
@@ -193,7 +202,7 @@ func (s *followUpEventStore) UpdateApplication(context.Context, string, string, 
 	return &app, nil
 }
 
-func (s *followUpEventStore) FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool) error {
+func (s *followUpEventStore) FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool, *time.Time) error {
 	return nil
 }
 

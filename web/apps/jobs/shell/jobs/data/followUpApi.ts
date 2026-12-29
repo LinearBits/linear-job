@@ -46,6 +46,7 @@ export function actOnFollowUp(body: {
   applicationId?: string;
   contactId?: string;
   snoozeDays?: number;
+  dueAt?: string;
   followUpDays?: number;
   channel?: string;
   recipientEmail?: string;

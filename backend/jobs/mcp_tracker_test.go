@@ -59,7 +59,7 @@ func (s *mcpTrackerTestStore) CreateManualApplication(_ context.Context, profile
 	return &app, nil
 }
 
-func (s *mcpTrackerTestStore) FinishApplicationFollowUp(_ context.Context, _, appID string, _ *time.Time, note string, _ bool) error {
+func (s *mcpTrackerTestStore) FinishApplicationFollowUp(_ context.Context, _, appID string, _ *time.Time, note string, _ bool, _ *time.Time) error {
 	s.finished = append(s.finished, appID+":"+note)
 	return nil
 }

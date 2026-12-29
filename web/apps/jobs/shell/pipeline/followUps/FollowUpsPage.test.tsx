@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -149,6 +149,19 @@ describe('FollowUpsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
     await waitFor(() => expect(mockDownloadTrackerXlsx).toHaveBeenCalledTimes(1));
+  });
+
+  it('identifies the scheduled date when completing an upcoming follow-up', async () => {
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    const row = (await screen.findByText(/Data Platform Engineer · LaterCo/)).closest('li')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Done' }));
+    expect(mockActOnFollowUp).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'done', applicationId: 'app-2', dueAt: '2026-12-21T14:00:00Z' }),
+    );
   });
 
   it('shows one first step, and no filters, when there are no follow-ups of any kind', async () => {

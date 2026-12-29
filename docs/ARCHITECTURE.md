@@ -817,7 +817,9 @@ Follow-ups (`GET /api/jobs/follow-ups`, `POST /api/jobs/follow-ups/act`) combine
 default cadence (three days for contract, part-time and first-priority leads), and contacts that are
 due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices (each one
 on an application publishes `application.changed` to its open tabs), and a draft can be polished with
-AI.
+AI. The follow-up list sends the scheduled date with Done and Snooze. Snoozing an upcoming
+application follow-up adds the requested days to its due date. Done clears the selected
+reminder and preserves other future commitments.
 
 Fast-track planning (`GET /api/jobs/fast-track/daily-plan`, `POST /api/jobs/fast-track/playbook`)
 returns a daily plan, a per-role speed score, LinkedIn people-search links that nothing is fetched

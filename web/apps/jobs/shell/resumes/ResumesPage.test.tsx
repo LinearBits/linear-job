@@ -416,7 +416,9 @@ describe('ResumesPage', () => {
 
     expect(await screen.findByText('Editing Resume 2')).toBeTruthy();
     expect(screen.getByText('Opened on matches')).toBeTruthy();
-    expect(screen.getByTestId('search').textContent).toBe('?view=editor&resume=resume-2&panel=matches');
+    expect(screen.getByTestId('search').textContent).toBe(
+      '?view=editor&resume=resume-2&panel=matches',
+    );
   });
 
   it('lists every résumé as a game card in the editor switcher', async () => {

@@ -120,9 +120,9 @@ describe('a saved role in the pipeline', () => {
     });
     delete app.fit;
     renderOverview(app);
-    expect(screen.getByRole('link', { name: 'View submission and receipt' }).getAttribute('href')).toBe(
-      '/jobs/apply/ai?run=run-1',
-    );
+    expect(
+      screen.getByRole('link', { name: 'View submission and receipt' }).getAttribute('href'),
+    ).toBe('/jobs/apply/ai?run=run-1');
   });
 
   it('applies by hand on the employer form, then records it only when confirmed', () => {

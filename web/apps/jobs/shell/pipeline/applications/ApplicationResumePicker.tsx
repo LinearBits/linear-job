@@ -19,24 +19,30 @@ export function ApplicationResumePicker({
   const [resumeId, setResumeId] = useState(app.resumeId ?? '');
   const [variantId, setVariantId] = useState(app.resumeVariantId ?? '');
   const [saving, setSaving] = useState(false);
-  const resumes = useQuery({
-    queryKey: ['jobs', 'quick-add-resumes'],
-    enabled: open,
-    queryFn: async () => {
-      const result = await listResumesResult();
-      if (!result.ok) throw new Error('Could not load your résumés.');
-      return result.data;
+  const resumes = useQuery(
+    {
+      queryKey: ['jobs', 'quick-add-resumes'],
+      enabled: open,
+      queryFn: async () => {
+        const result = await listResumesResult();
+        if (!result.ok) throw new Error('Could not load your résumés.');
+        return result.data;
+      },
     },
-  }, queryClient);
-  const variants = useQuery({
-    queryKey: ['jobs', 'application-resume-versions', resumeId],
-    enabled: open && !!resumeId,
-    queryFn: async () => {
-      const result = await listResumeVariantsResult(resumeId);
-      if (!result.ok) throw new Error('Could not load saved versions.');
-      return result.data;
+    queryClient,
+  );
+  const variants = useQuery(
+    {
+      queryKey: ['jobs', 'application-resume-versions', resumeId],
+      enabled: open && !!resumeId,
+      queryFn: async () => {
+        const result = await listResumeVariantsResult(resumeId);
+        if (!result.ok) throw new Error('Could not load saved versions.');
+        return result.data;
+      },
     },
-  }, queryClient);
+    queryClient,
+  );
   const changed = resumeId !== (app.resumeId ?? '') || variantId !== (app.resumeVariantId ?? '');
   const loading = resumes.isFetching || (resumeId && variants.isFetching);
   const error = resumes.error ?? variants.error;
@@ -93,6 +99,7 @@ export function ApplicationResumePicker({
               <button
                 type="button"
                 className="jobs-btn-hue"
+                tabIndex={!changed || saving || loading || error ? -1 : 0}
                 disabled={!changed || saving || !!loading || !!error}
                 onClick={async () => {
                   setSaving(true);

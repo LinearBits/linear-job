@@ -160,7 +160,11 @@ describe('FollowUpsPage', () => {
     const row = (await screen.findByText(/Data Platform Engineer · LaterCo/)).closest('li')!;
     fireEvent.click(within(row).getByRole('button', { name: 'Done' }));
     expect(mockActOnFollowUp).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'done', applicationId: 'app-2', dueAt: '2026-12-21T14:00:00Z' }),
+      expect.objectContaining({
+        action: 'done',
+        applicationId: 'app-2',
+        dueAt: '2026-12-21T14:00:00Z',
+      }),
     );
   });
 

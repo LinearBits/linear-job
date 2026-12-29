@@ -16,14 +16,22 @@ export function useAiApplyPlan(can: (feature: 'auto_apply') => boolean): AiApply
   const billing = useOptionalEntitlements();
   const { queryClient } = useAppRuntime();
   const granted = can('auto_apply');
-  const checkTrial = !granted && !!billing && billing.accountKey !== 'anonymous' &&
-    !billing.meError && !billing.meHidden && !planPayloadUnread(billing);
-  const access = useQuery({
-    queryKey: ['jobs', 'ai-apply-access', billing?.accountKey],
-    queryFn: () => getJobsFeatureState('auto_apply'),
-    enabled: checkTrial,
-    staleTime: 30_000,
-  }, queryClient);
+  const checkTrial =
+    !granted &&
+    !!billing &&
+    billing.accountKey !== 'anonymous' &&
+    !billing.meError &&
+    !billing.meHidden &&
+    !planPayloadUnread(billing);
+  const access = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply-access', billing?.accountKey],
+      queryFn: () => getJobsFeatureState('auto_apply'),
+      enabled: checkTrial,
+      staleTime: 30_000,
+    },
+    queryClient,
+  );
   if (granted || (checkTrial && access.data === 'granted')) return 'granted';
   if (!billing || billing.accountKey === 'anonymous') return 'locked';
   if (billing.meError || billing.meHidden) return 'unknown';

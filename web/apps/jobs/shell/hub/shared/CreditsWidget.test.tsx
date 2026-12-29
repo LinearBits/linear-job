@@ -30,9 +30,11 @@ describe('CreditsWidget', () => {
   afterEach(() => cleanup());
 
   it('shows the one-time AI Apply trial separately from email credits', async () => {
-    mockGetCredits.mockResolvedValue(credits({
-      aiApplyTrial: { limit: 5, balance: 3, reserved: 1, availableBalance: 2 },
-    }));
+    mockGetCredits.mockResolvedValue(
+      credits({
+        aiApplyTrial: { limit: 5, balance: 3, reserved: 1, availableBalance: 2 },
+      }),
+    );
     render(<CreditsWidget />);
     fireEvent.click(await screen.findByRole('button', { name: 'Application credits: 5 left' }));
     expect(screen.getByText(/AI Apply trial · 2 of 5 left · 1 held/)).toBeTruthy();

@@ -4,10 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { AIApplySettings } from './aiApplyApi';
-import {
-  AIApplyReviewSettings,
-  consentRecordText,
-} from './AIApplyReviewSettings';
+import { AIApplyReviewSettings, consentRecordText } from './AIApplyReviewSettings';
 
 const base: AIApplySettings = { enabled: true, mode: 'manual', acceptRequiredConsents: false };
 

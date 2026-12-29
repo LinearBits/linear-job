@@ -236,8 +236,8 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
     return (
       <div className="flex flex-col gap-2.5 text-[length:var(--fs-xs)]">
         <p className="text-ink2">
-          Continue with <strong className="text-ink">LinearBits Pro</strong> for more submissions. You can still
-          upload résumés, build manual kits, and track applications free.
+          Continue with <strong className="text-ink">LinearBits Pro</strong> for more submissions.
+          You can still upload résumés, build manual kits, and track applications free.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {upgradeAvailable ? (
@@ -300,7 +300,8 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
   return (
     <div className="flex flex-col gap-3">
       <p className="text-ink2">
-        Choose saved roles and approve their answers before submission. Free includes five trial submissions once per account.
+        Choose saved roles and approve their answers before submission. Free includes five trial
+        submissions once per account.
       </p>
       {error ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
@@ -410,10 +411,18 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             <JobsInlineError message="Could not refresh your setup steps." onRetry={refresh} />
           ) : null}
           <nav aria-label="Start your job search" className="flex flex-wrap gap-2">
-            <Link className="jobs-btn-soft" to={JOBS_PATHS.resumes}>Create a résumé</Link>
-            <Link className="jobs-btn-soft" to={JOBS_PATHS.search}>Find jobs</Link>
-            <Link className="jobs-btn-soft" to={`${JOBS_PATHS.pipeline}?add=1`}>Save a job</Link>
-            <Link className="jobs-btn-soft" to={JOBS_PATHS.pipeline}>Continue on your board</Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.resumes}>
+              Create a résumé
+            </Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.search}>
+              Find jobs
+            </Link>
+            <Link className="jobs-btn-soft" to={`${JOBS_PATHS.pipeline}?add=1`}>
+              Save a job
+            </Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.pipeline}>
+              Continue on your board
+            </Link>
           </nav>
           <ol className="jobs-card flex flex-col divide-y divide-border-muted overflow-hidden border-border-default bg-surface-100 p-0">
             <Step

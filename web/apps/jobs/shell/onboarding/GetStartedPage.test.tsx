@@ -371,11 +371,7 @@ describe('Get started', () => {
       aiApplyEntitled: false,
     });
     renderPage();
-    expect(
-      await screen.findByText(
-        'Upgrade to Pro for more AI Apply submissions.',
-      ),
-    ).toBeTruthy();
+    expect(await screen.findByText('Upgrade to Pro for more AI Apply submissions.')).toBeTruthy();
     expect(screen.queryByText('AI Apply is ready for roles you choose.')).toBeNull();
     expect(await screen.findByText(/Continue with/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See Pro plans' })).toBeTruthy();

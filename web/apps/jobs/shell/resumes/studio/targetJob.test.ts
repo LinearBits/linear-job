@@ -65,7 +65,9 @@ describe('extractTargetKeywords', () => {
   });
 
   it('reads requirements phrased after the skill without counting ordinary verbs', () => {
-    const keywords = extractTargetKeywords('Go is required. React is preferred. React with empathy.');
+    const keywords = extractTargetKeywords(
+      'Go is required. React is preferred. React with empathy.',
+    );
     expect(keywords.map(({ label, priority }) => [label, priority])).toEqual([
       ['Go', 'Required'],
       ['React', 'Preferred'],

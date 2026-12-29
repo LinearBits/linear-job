@@ -177,6 +177,7 @@ export function ApplicationsToolbarAndBanners({
           {!empty && (historyCount > 0 || showHistory) ? (
             <button
               type="button"
+              tabIndex={0}
               aria-pressed={showHistory}
               title="Rejected, withdrawn, unanswered, archived and inactive roles (60 days)"
               onClick={onToggleHistory}

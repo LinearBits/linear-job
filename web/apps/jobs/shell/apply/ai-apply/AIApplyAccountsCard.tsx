@@ -214,10 +214,7 @@ export function AccountsCard({
                 type="submit"
                 className={APPLY_BTN_PRIMARY}
                 disabled={
-                  saving ||
-                  !newLoginUrl.trim() ||
-                  !newUsername.trim() ||
-                  newPassword.length < 6
+                  saving || !newLoginUrl.trim() || !newUsername.trim() || newPassword.length < 6
                 }
               >
                 {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}

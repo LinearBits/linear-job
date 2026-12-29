@@ -18,7 +18,9 @@ export function InterviewTimeDialog({
 }) {
   const { schedule, reload } = useInterviewEvents();
   const { push: toast } = useToast();
-  const [value, setValue] = useState(() => event.startsAt ? localNowValue(new Date(event.startsAt)) : '');
+  const [value, setValue] = useState(() =>
+    event.startsAt ? localNowValue(new Date(event.startsAt)) : '',
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -70,17 +72,26 @@ export function InterviewTimeDialog({
             />
           </label>
           <p className="text-xs text-ink2">
-            {timezone.replace(/_/g, ' ')} · Save the agreed time to your Jobs calendar. Send any changes to the recruiter by email.
+            {timezone.replace(/_/g, ' ')} · Save the agreed time to your Jobs calendar. Send any
+            changes to the recruiter by email.
           </p>
           {stale || error ? (
             <p role="alert" className="text-sm text-ink">
-              {stale ? 'This interview changed in another tab. Close this window to see the latest time.' : error}
+              {stale
+                ? 'This interview changed in another tab. Close this window to see the latest time.'
+                : error}
             </p>
           ) : null}
         </div>
         <div className="jobs-dialog__foot">
           <PipelineDialogCancel />
-          <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!value || stale}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={!value || stale}
+          >
             {event.startsAt ? 'Save new time' : 'Save to calendar'}
           </Button>
         </div>

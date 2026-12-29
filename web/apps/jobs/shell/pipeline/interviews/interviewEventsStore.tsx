@@ -105,17 +105,23 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
     return merged;
   }, []);
 
-  const act = useCallback(async (event: InterviewEvent, action: InterviewEventAction) =>
-    apply(event, await updateInterviewEvent(event.id, action)), [apply]);
+  const act = useCallback(
+    async (event: InterviewEvent, action: InterviewEventAction) =>
+      apply(event, await updateInterviewEvent(event.id, action)),
+    [apply],
+  );
 
-  const schedule = useCallback(async (event: InterviewEvent, startsAt: string, timezone: string) => {
-    const updated = await updateInterviewEvent(event.id, 'schedule', {
-      startsAt,
-      timezone,
-      expectedUpdatedAt: event.updatedAt,
-    });
-    apply(event, updated);
-  }, [apply]);
+  const schedule = useCallback(
+    async (event: InterviewEvent, startsAt: string, timezone: string) => {
+      const updated = await updateInterviewEvent(event.id, 'schedule', {
+        startsAt,
+        timezone,
+        expectedUpdatedAt: event.updatedAt,
+      });
+      apply(event, updated);
+    },
+    [apply],
+  );
 
   return useMemo(
     () => ({ events, loading, error, reload, act, schedule }),

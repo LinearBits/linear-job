@@ -1686,6 +1686,11 @@ the candidate tagged it, else `auto`, the newest inbound label) and a preview.
 (`jobtrace_email_threads.user_label`); the tag wins in the list, its label filter and the CSV
 export.
 
+**Thread sync.** Incoming mail triggers a live notification. Successful reads, replies and moves
+also notify other Jobs tabs in the same browser. Each tab reloads its own filtered list and counts
+from the authenticated API. An open conversation receives new replies without replacing drafts.
+The browser event carries a per-tab identifier, change type and, for replies and moves, the thread ID.
+
 **Threads and replies.** Threads can be archived, deleted (soft, `deleted_at`; Undo restores) and
 linked to an application (`POST …/threads/{id}/archive|delete|restore|link`); new inbound mail
 revives an archived or deleted thread. Replies carry `In-Reply-To`/`References` from the thread's

@@ -1,5 +1,6 @@
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import type { EmailThread } from '@jobs/lib/types/jobTypes';
+import { notifyMailChange } from '@jobs/shell/hub/shared/mailSignal';
 
 /** Apply-inbox thread actions and personal-inbox forwarding settings. */
 
@@ -14,14 +15,17 @@ export async function archiveMailThread(id: string, archived = true): Promise<vo
     method: 'POST',
     body: JSON.stringify({ archived }),
   });
+  notifyMailChange({ kind: 'move', threadId: id });
 }
 
 export async function deleteMailThread(id: string): Promise<void> {
   await apiRequestOrThrow<null>(threadPath(id, 'delete'), { method: 'POST' });
+  notifyMailChange({ kind: 'move', threadId: id });
 }
 
 export async function restoreMailThread(id: string): Promise<void> {
   await apiRequestOrThrow<null>(threadPath(id, 'restore'), { method: 'POST' });
+  notifyMailChange({ kind: 'move', threadId: id });
 }
 
 /** Attach the thread to one of your applications; an empty id detaches it. */
@@ -71,6 +75,7 @@ export async function markMailThreadUnread(id: string): Promise<number> {
   const out = await apiRequestOrThrow<{ updated: number } | null>(threadPath(id, 'unread'), {
     method: 'POST',
   });
+  if (out?.updated) notifyMailChange({ kind: 'move', threadId: id });
   return out?.updated ?? 0;
 }
 
@@ -101,6 +106,7 @@ export async function bulkMailThreads(
     method: 'POST',
     body: JSON.stringify(label === undefined ? { ids, action } : { ids, action, label }),
   });
+  if (out?.updated) notifyMailChange({ kind: 'counts' });
   return out?.updated ?? 0;
 }
 

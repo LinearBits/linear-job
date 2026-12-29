@@ -142,13 +142,13 @@ export function useInboxActions({
   );
 
   const refreshOpenMailThread = useCallback(
-    async (id: string) => {
+    async (id: string, markRead = true) => {
       const res = await getMailThread(id).catch(() => null);
       if (!res || openRef.current !== id || openSourceRef.current !== 'mail') return;
       setMessages(res.messages);
       setExpanded((prev) => new Set([...prev, ...unreadMessageKeys(res.messages)]));
       setActiveThread(res.thread);
-      await markOpenMailThreadRead(id);
+      if (markRead) await markOpenMailThreadRead(id);
     },
     [markOpenMailThreadRead],
   );

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { useInterviewChanges } from '../applications/useTrackerInterviews';
 import {
   listInterviewEvents,
   updateInterviewEvent,
@@ -90,6 +91,7 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
     }
     void reload();
   }, [enabled, signedIn, reload]);
+  useInterviewChanges(enabled && signedIn, reload);
 
   const act = useCallback(async (event: InterviewEvent, action: InterviewEventAction) => {
     const updated = await updateInterviewEvent(event.id, action);

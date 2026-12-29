@@ -690,7 +690,9 @@ for an empty tracker. Reconnects replay up to 32 changes from the last two minut
 replay sends `application.resync` so the tracker reloads. The tracker combines changed IDs and reads
 up to 100 at once with `GET /api/jobs/applications?applicationIds=…`. The `byId` map contains the
 member’s applications and an explicit null for each missing or inaccessible ID. A failed read or
-omitted key leaves the displayed record intact.
+omitted key leaves the displayed record intact. If a tab is waiting for a stream slot, another
+tab's live event signals it to read fresh data from its own authenticated API. Only the signal
+crosses tabs. Interview changes refresh the tracker, requests, calendar and interview-stage list.
 
 ### Pipeline lifecycle rules
 

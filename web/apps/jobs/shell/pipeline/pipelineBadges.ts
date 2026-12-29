@@ -282,6 +282,12 @@ function watchInbox(
     });
     // A retry or recovered queue can remove an alert without a new notification ID.
     const stopApplications = subscribeApplicationEvents((event) => {
+      if (
+        store.activeAccountKey === accountKey &&
+        (event.kind === 'resync' || event.change.source === 'mail')
+      ) {
+        recountActiveApplications(store);
+      }
       if (affectsApplicationAlerts(event)) {
         scheduleInboxRefresh(store, {});
       }

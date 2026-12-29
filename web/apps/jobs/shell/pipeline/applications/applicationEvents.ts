@@ -46,6 +46,7 @@ interface ApplicationEventsState {
   failures: number;
   lostAt: number;
   healthy: boolean;
+  siblingTabs: BroadcastChannel | null;
   recentlyDeletedLocally: Map<string, number>;
   onVisibility: (() => void) | null;
   onPageHide: (() => void) | null;
@@ -67,6 +68,7 @@ function getState(runtime: AppRuntime): ApplicationEventsState {
       failures: 0,
       lostAt: 0,
       healthy: false,
+      siblingTabs: null,
       recentlyDeletedLocally: new Map(),
       onVisibility: null,
       onPageHide: null,
@@ -132,10 +134,16 @@ async function readStream(
   let endedWithCR = false;
   const dispatch = () => {
     if (id !== null) state.lastEventId = id;
-    if (event === 'application.resync') emit(state, { kind: 'resync' });
+    if (event === 'application.resync') {
+      emit(state, { kind: 'resync' });
+      state.siblingTabs?.postMessage(null);
+    }
     if (event === 'application.changed' && data.length > 0) {
       const change = parseChange(data.join('\n'));
-      if (change) emit(state, { kind: 'change', change });
+      if (change) {
+        emit(state, { kind: 'change', change });
+        state.siblingTabs?.postMessage(null);
+      }
     }
     event = '';
     data = [];
@@ -307,6 +315,20 @@ export function subscribeApplicationEvents(
     state.lostAt = 0;
     state.failures = 0;
     state.retryMs = DEFAULT_RETRY_MS;
+    // Tabs waiting for a stream slot can re-read their own account when a sibling receives an
+    // event. Never relay application data or a replay cursor across account boundaries.
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        state.siblingTabs = new BroadcastChannel('linear-jobs:application-changed');
+        state.siblingTabs.onmessage = () => {
+          if (state.running && document.visibilityState !== 'hidden' && (!state.healthy || state.lostAt)) {
+            emit(state, { kind: 'resync' });
+          }
+        };
+      } catch {
+        // The existing reconnect and replay still cover browsers that block this channel.
+      }
+    }
     state.onVisibility = () => {
       if (document.visibilityState === 'hidden') {
         if (!state.lostAt) state.lostAt = Date.now();
@@ -345,6 +367,8 @@ export function subscribeApplicationEvents(
     state.onVisibility = null;
     state.onPageHide = null;
     state.onPageShow = null;
+    state.siblingTabs?.close();
+    state.siblingTabs = null;
     disconnect(state);
     state.lastEventId = '';
   };

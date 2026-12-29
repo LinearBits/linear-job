@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { useInterviewChanges } from '../applications/useTrackerInterviews';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, ArrowUpRightIcon, MessagesSquareIcon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -42,6 +43,7 @@ export function InterviewStageList() {
     runtime.queryClient,
   );
 
+  useInterviewChanges(true, stageQuery.refetch);
   const error = stageQuery.isError && !stageQuery.isFetching;
   const loading = stageQuery.isPending || (stageQuery.isFetching && !stageQuery.data);
   const apps: Application[] | null = stageQuery.data?.apps ?? null;

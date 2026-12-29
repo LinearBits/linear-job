@@ -301,6 +301,11 @@ func (q *Queries) InsertJobtraceApplication(ctx context.Context, arg InsertJobtr
 }
 
 const jobtraceApplicationStats = `-- name: JobtraceApplicationStats :one
+with pipeline as (
+  select a.status, a.applied_at, jobs.application_history_reason(a) <> '' as hidden
+  from jobs.jobtrace_applications a
+  where a.profile_id = $1::uuid
+)
 select
   count(*) filter (where status='tentative')::bigint as tentative,
   count(*) filter (where status='no_response')::bigint as no_response,
@@ -314,25 +319,28 @@ select
   count(*) filter (where status = 'rejected')::int as rejected,
   count(*) filter (where status = 'withdrawn')::int as withdrawn,
   count(*) filter (where applied_at > now() - interval '7 days')::int as applied_last7,
-  count(*) filter (where applied_at > now() - interval '30 days')::int as applied_last30
-from jobs.jobtrace_applications
-where profile_id = $1::uuid
+  count(*) filter (where applied_at > now() - interval '30 days')::int as applied_last30,
+  coalesce((select jsonb_object_agg(status, n) from (
+    select status, count(*) as n from pipeline where hidden group by status
+  ) h), '{}'::jsonb)::jsonb as history
+from pipeline
 `
 
 type JobtraceApplicationStatsRow struct {
-	Tentative     int64 `json:"tentative"`
-	NoResponse    int64 `json:"no_response"`
-	Total         int32 `json:"total"`
-	Saved         int32 `json:"saved"`
-	InProgress    int32 `json:"in_progress"`
-	Applied       int32 `json:"applied"`
-	Interviewing  int32 `json:"interviewing"`
-	Offer         int32 `json:"offer"`
-	Accepted      int32 `json:"accepted"`
-	Rejected      int32 `json:"rejected"`
-	Withdrawn     int32 `json:"withdrawn"`
-	AppliedLast7  int32 `json:"applied_last7"`
-	AppliedLast30 int32 `json:"applied_last30"`
+	Tentative     int64  `json:"tentative"`
+	NoResponse    int64  `json:"no_response"`
+	Total         int32  `json:"total"`
+	Saved         int32  `json:"saved"`
+	InProgress    int32  `json:"in_progress"`
+	Applied       int32  `json:"applied"`
+	Interviewing  int32  `json:"interviewing"`
+	Offer         int32  `json:"offer"`
+	Accepted      int32  `json:"accepted"`
+	Rejected      int32  `json:"rejected"`
+	Withdrawn     int32  `json:"withdrawn"`
+	AppliedLast7  int32  `json:"applied_last7"`
+	AppliedLast30 int32  `json:"applied_last30"`
+	History       []byte `json:"history"`
 }
 
 // Per-status totals over the whole pipeline. The tiles/tabs/badges used to be
@@ -355,6 +363,7 @@ func (q *Queries) JobtraceApplicationStats(ctx context.Context, profileID pgtype
 		&i.Withdrawn,
 		&i.AppliedLast7,
 		&i.AppliedLast30,
+		&i.History,
 	)
 	return i, err
 }

@@ -31,7 +31,10 @@ export function ApplicationsContentView({
   query,
   signal,
   activeStage,
-  expandedBoard,
+  showHistory,
+  historyCount,
+  onToggleHistory,
+  onArchive,
   awakeCount,
   visible,
   pageRows,
@@ -60,7 +63,6 @@ export function ApplicationsContentView({
   onMoveStatus,
   onAIApply,
   onSnooze,
-  onTogglePeripheral,
   onPage,
   onPageSize,
 }: {
@@ -74,7 +76,10 @@ export function ApplicationsContentView({
   query: string;
   signal: TrackerSignal | null;
   activeStage: PipelineStageId | 'all';
-  expandedBoard: boolean;
+  showHistory: boolean;
+  historyCount: number;
+  onToggleHistory: () => void;
+  onArchive: (app: Application, archived: boolean) => void;
   awakeCount: number;
   visible: Application[];
   pageRows: Application[];
@@ -103,7 +108,6 @@ export function ApplicationsContentView({
   onMoveStatus: (app: Application, status: ApplicationStatus) => void;
   onAIApply: (app: Application) => void;
   onSnooze: (app: Application, days: number) => void;
-  onTogglePeripheral: () => void;
   onPage: (page: number) => void;
   onPageSize: (size: number) => void;
 }) {
@@ -161,6 +165,18 @@ export function ApplicationsContentView({
           }
           className="jobs-card py-6"
         />
+      ) : !empty && !showHistory && visible.length === 0 && historyCount > 0 ? (
+        <JobsEmptyState
+          art="board"
+          title={filtering ? noMatch.title : 'No active applications'}
+          hint="History includes closed and archived roles and those inactive for 60 days."
+          actions={
+            <Button size="sm" onClick={onToggleHistory}>
+              View history
+            </Button>
+          }
+          className="jobs-card py-6"
+        />
       ) : !empty && visible.length === 0 && pipelineView === 'board' ? (
         <JobsEmptyState
           art="board"
@@ -194,6 +210,7 @@ export function ApplicationsContentView({
               onAIApply={signedIn && canWrite ? onAIApply : undefined}
               aiApplyProLocked={!canAutoApply}
               onSnooze={canWrite ? onSnooze : undefined}
+              onArchive={canWrite ? onArchive : undefined}
               aiOpenRuns={aiOpenRuns}
               aiApplyingAppId={aiApplyingAppId}
               emptyMessage={{
@@ -209,8 +226,8 @@ export function ApplicationsContentView({
           ) : (
             <PipelineBoard
               preferredStage={activeStage === 'all' ? undefined : activeStage}
-              showPeripheral={expandedBoard}
-              onTogglePeripheral={onTogglePeripheral}
+              showPeripheral={showHistory}
+              onTogglePeripheral={onToggleHistory}
               applications={visible}
               interviews={nextInterviews}
               mail={applicationMail}
@@ -222,6 +239,7 @@ export function ApplicationsContentView({
               onAIApply={signedIn && canWrite ? onAIApply : undefined}
               aiApplyProLocked={!canAutoApply}
               onSnooze={canWrite ? onSnooze : undefined}
+              onArchive={canWrite ? onArchive : undefined}
               aiOpenRuns={aiOpenRuns}
               aiApplyingAppId={aiApplyingAppId}
             />

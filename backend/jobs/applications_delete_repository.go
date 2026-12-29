@@ -24,7 +24,7 @@ func (r *Repository) UndoExtensionCapture(ctx context.Context, id, profileID str
 		var untouched bool
 		err := tx.QueryRow(ctx, `
 			select a.status = 'saved' and btrim(a.notes) = '' and a.created_at > now() - $3::float8 * interval '1 second'
-				and a.next_follow_up_at is null and a.snoozed_until is null and a.next_action = ''
+				and a.next_follow_up_at is null and a.snoozed_until is null and a.next_action = '' and a.archived_at is null
 				and a.priority = 'medium' and cardinality(a.tags) = 0
 				and exists (
 					select 1 from jobs.jobtrace_application_events e

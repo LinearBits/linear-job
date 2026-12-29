@@ -105,6 +105,11 @@ where a.profile_id = sqlc.arg(profile_id)::uuid
 -- Per-status totals over the whole pipeline. The tiles/tabs/badges used to be
 -- counted client-side over the first page, so anything past the page limit was
 -- invisible to them; this counts every row.
+with pipeline as (
+  select a.status, a.applied_at, jobs.application_history_reason(a) <> '' as hidden
+  from jobs.jobtrace_applications a
+  where a.profile_id = sqlc.arg(profile_id)::uuid
+)
 select
   count(*) filter (where status='tentative')::bigint as tentative,
   count(*) filter (where status='no_response')::bigint as no_response,
@@ -118,9 +123,11 @@ select
   count(*) filter (where status = 'rejected')::int as rejected,
   count(*) filter (where status = 'withdrawn')::int as withdrawn,
   count(*) filter (where applied_at > now() - interval '7 days')::int as applied_last7,
-  count(*) filter (where applied_at > now() - interval '30 days')::int as applied_last30
-from jobs.jobtrace_applications
-where profile_id = sqlc.arg(profile_id)::uuid;
+  count(*) filter (where applied_at > now() - interval '30 days')::int as applied_last30,
+  coalesce((select jsonb_object_agg(status, n) from (
+    select status, count(*) as n from pipeline where hidden group by status
+  ) h), '{}'::jsonb)::jsonb as history
+from pipeline;
 
 -- name: GetJobtraceApplicationIDByJob :one
 select a.id::text

@@ -10,6 +10,58 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestApplicationHistory(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	owner, other, id := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	if _, err := db.Pool().Exec(ctx, `insert into identity.users (id) values ($1), ($2)`, owner, other); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(ctx, db.Pool(), owner)
+		_, _ = db.Pool().Exec(ctx, `delete from identity.users where id in ($1,$2)`, owner, other)
+	})
+	if _, err := db.Pool().Exec(ctx, `insert into jobs.jobtrace_applications
+		(id,profile_id,status,job_title,pipeline_activity_at,next_follow_up_at)
+		values ($1,$2,'saved','Old',now() - interval '61 days',null),
+		(gen_random_uuid(),$2,'saved','Reminder',now() - interval '61 days',now() + interval '1 day'),
+		(gen_random_uuid(),$2,'rejected','Rejected',now(),null),
+		(gen_random_uuid(),$2,'interviewing','Interview',now() - interval '61 days',null)`, id, owner); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(db)
+	counts, err := repo.ApplicationStats(ctx, owner)
+	if err != nil || counts.Total != 4 || counts.History["saved"] != 1 || counts.History["rejected"] != 1 || counts.History["interviewing"] != 0 {
+		t.Fatalf("history counts: %+v, %v", counts, err)
+	}
+	original, err := repo.GetApplication(ctx, id, owner)
+	if err != nil || original.HistoryReason != "old" {
+		t.Fatalf("old role: %+v, %v", original, err)
+	}
+	archive := true
+	if app, err := repo.UpdateApplication(ctx, id, other, ApplicationUpdate{Archived: &archive}); err != nil || app != nil {
+		t.Fatalf("cross-account archive: %+v, %v", app, err)
+	}
+	app, err := repo.UpdateApplication(ctx, id, owner, ApplicationUpdate{Archived: &archive, ExpectedUpdatedAt: &original.UpdatedAt})
+	if err != nil || app.HistoryReason != "archived" || app.Status != "saved" {
+		t.Fatalf("archive: %+v, %v", app, err)
+	}
+	restore := false
+	app, err = repo.UpdateApplication(ctx, id, owner, ApplicationUpdate{Archived: &restore})
+	if err != nil || app.HistoryReason != "" || !app.PipelineActivityAt.Equal(*original.PipelineActivityAt) {
+		t.Fatalf("restore: %+v, %v", app, err)
+	}
+	if _, err := repo.UpdateApplication(ctx, id, owner, ApplicationUpdate{Archived: &archive}); err != nil {
+		t.Fatal(err)
+	}
+	status := "applied"
+	app, err = repo.UpdateApplication(ctx, id, owner, ApplicationUpdate{Status: &status})
+	if err != nil || app.HistoryReason != "" || app.AppliedAt == nil {
+		t.Fatalf("stage change: %+v, %v", app, err)
+	}
+}
+
 func TestApplicationUpdateRejectsStaleVersion(t *testing.T) {
 	db := openJobsIntegrationDatabase(t)
 	t.Cleanup(db.Close)

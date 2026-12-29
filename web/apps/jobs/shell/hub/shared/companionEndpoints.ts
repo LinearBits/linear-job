@@ -22,6 +22,16 @@ export function resolveCompanionEndpoints(): { apiBase: string; appBase: string 
   const appBase = origin + JOBS_PATHS.home;
   try {
     const resolved = new URL(apiUrl('/api/extension/v1/bootstrap'), appBase);
+    // Vite proxies /api. A workspace-pinned extension trusts the web origin,
+    // even when the local API is listening on a separate loopback port.
+    const loopback = ['localhost', '127.0.0.1', '[::1]'];
+    if (
+      import.meta.env.DEV &&
+      loopback.includes(window.location.hostname) &&
+      loopback.includes(resolved.hostname)
+    ) {
+      return { apiBase: origin, appBase };
+    }
     return { apiBase: resolved.origin, appBase };
   } catch {
     return { apiBase: origin, appBase };

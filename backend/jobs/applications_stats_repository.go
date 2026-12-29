@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
@@ -9,19 +10,20 @@ import (
 // ApplicationCounts is the per-status breakdown of a profile's whole pipeline,
 // independent of the page the client asked for.
 type ApplicationCounts struct {
-	Total         int `json:"total"`
-	Tentative     int `json:"tentative"`
-	NoResponse    int `json:"no_response"`
-	Saved         int `json:"saved"`
-	InProgress    int `json:"in_progress"`
-	Applied       int `json:"applied"`
-	Interviewing  int `json:"interviewing"`
-	Offer         int `json:"offer"`
-	Accepted      int `json:"accepted"`
-	Rejected      int `json:"rejected"`
-	Withdrawn     int `json:"withdrawn"`
-	AppliedLast7  int `json:"appliedLast7"`
-	AppliedLast30 int `json:"appliedLast30"`
+	Total         int            `json:"total"`
+	Tentative     int            `json:"tentative"`
+	NoResponse    int            `json:"no_response"`
+	Saved         int            `json:"saved"`
+	InProgress    int            `json:"in_progress"`
+	Applied       int            `json:"applied"`
+	Interviewing  int            `json:"interviewing"`
+	Offer         int            `json:"offer"`
+	Accepted      int            `json:"accepted"`
+	Rejected      int            `json:"rejected"`
+	Withdrawn     int            `json:"withdrawn"`
+	AppliedLast7  int            `json:"appliedLast7"`
+	AppliedLast30 int            `json:"appliedLast30"`
+	History       map[string]int `json:"history,omitempty"`
 }
 
 func (r *Repository) ApplicationStats(ctx context.Context, profileID string) (ApplicationCounts, error) {
@@ -33,7 +35,12 @@ func (r *Repository) ApplicationStats(ctx context.Context, profileID string) (Ap
 	if err != nil {
 		return ApplicationCounts{}, err
 	}
+	var history map[string]int
+	if err := json.Unmarshal(row.History, &history); err != nil {
+		return ApplicationCounts{}, err
+	}
 	return ApplicationCounts{
+		History:       history,
 		Total:         int(row.Total),
 		Tentative:     int(row.Tentative),
 		NoResponse:    int(row.NoResponse),

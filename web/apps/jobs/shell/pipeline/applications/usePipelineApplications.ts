@@ -18,7 +18,10 @@ import {
   listGuestApplicationsAsApi,
   updateGuestApplication,
 } from '@jobs/store/guestPersistence';
-import { isActiveStatus, isStagePromotion } from '@jobs/shell/hub/applications/pipelineMeta';
+import {
+  activeApplicationCount,
+  isStagePromotion,
+} from '@jobs/shell/hub/applications/pipelineMeta';
 import { publishActiveApplications } from '../pipelineBadges';
 import { upsertApplicationByUrl, type ApplicationUrlInput } from './applicationsByUrlApi';
 import { saveApplicationPatch, type ConflictResolver } from './applicationConflict';
@@ -178,15 +181,7 @@ export function usePipelineApplications(
   // Keep the nav badge in step with every move, add, and removal on this page.
   useEffect(() => {
     if (loading || error) return;
-    publishActiveApplications(
-      counts
-        ? (counts.tentative ?? 0) +
-            counts.saved +
-            counts.applied +
-            counts.interviewing +
-            counts.offer
-        : applications.filter((row) => isActiveStatus(row.status)).length,
-    );
+    publishActiveApplications(activeApplicationCount(applications, counts));
   }, [applications, counts, error, loading]);
 
   const loadMore = useCallback(() => {
@@ -256,6 +251,27 @@ export function usePipelineApplications(
     void next.then(clear, clear);
     return next;
   }, []);
+  const rereadCounts = useCallback(() => {
+    const request = requestRef.current;
+    const countRead = ++countReadVersion.current;
+    const writesAtStart = writeVersion.current;
+    const writingAtStart = pendingWritesRef.current > 0;
+    const isCurrent = () =>
+      request === requestRef.current && countRead === countReadVersion.current;
+    void fetchApplicationCounts()
+      .catch(() => null)
+      .then((read) => {
+        if (!isCurrent()) return;
+        if (!read || writingAtStart || writesAtStart !== writeVersion.current) {
+          setCountsStale(true);
+          return;
+        }
+        setTotal(read.total);
+        setCounts(read);
+        setCountsStale(false);
+      });
+  }, []);
+
   const patch = useCallback(
     (id: string, change: ApplicationPatch, base?: Application) =>
       mutateRow(id, async () => {
@@ -277,12 +293,16 @@ export function usePipelineApplications(
         }
         const rereadAfter = signedIn ? supersedeRead() : () => {};
         let error = 'Could not save that change. Try again.';
+        let refreshCounts = false;
         try {
           if (signedIn) {
             const from = base?.id === id ? base : before;
             const result = await saveApplicationPatch(id, change, from, resolveRef.current);
             const saved = result.ok ? result.data : result.current;
             if (saved) {
+              refreshCounts =
+                saved.historyReason !== before.historyReason ||
+                saved.appliedAt !== before.appliedAt;
               // A successful edit promotes a linked row to the newest page.
               // Don't count it twice if Load more has reached it in the meantime.
               const current = rowsRef.current.find((row) => row.id === id);
@@ -312,6 +332,7 @@ export function usePipelineApplications(
           // Roll back below for both rejected requests and storage failures.
         } finally {
           rereadAfter();
+          if (refreshCounts && !readingRef.current) rereadCounts();
         }
         if (listed) {
           replaceRow(before);
@@ -319,7 +340,7 @@ export function usePipelineApplications(
         }
         return { ok: false, error };
       }),
-    [mutateRow, replaceRow, signedIn, supersedeRead],
+    [mutateRow, replaceRow, signedIn, supersedeRead, rereadCounts],
   );
 
   const move = useCallback(
@@ -372,28 +393,6 @@ export function usePipelineApplications(
       }),
     [mutateRow, signedIn, supersedeRead, updateRows],
   );
-
-  /** Reads the server's totals again after a row whose effect on them is unknown. */
-  const rereadCounts = useCallback(() => {
-    const request = requestRef.current;
-    const countRead = ++countReadVersion.current;
-    const writesAtStart = writeVersion.current;
-    const writingAtStart = pendingWritesRef.current > 0;
-    const isCurrent = () =>
-      request === requestRef.current && countRead === countReadVersion.current;
-    void fetchApplicationCounts()
-      .catch(() => null)
-      .then((read) => {
-        if (!isCurrent()) return;
-        if (!read || writingAtStart || writesAtStart !== writeVersion.current) {
-          setCountsStale(true);
-          return;
-        }
-        setTotal(read.total);
-        setCounts(read);
-        setCountsStale(false);
-      });
-  }, []);
 
   const added = useCallback(
     (row: Application, created = true) => {
@@ -449,6 +448,12 @@ export function usePipelineApplications(
       }
       const merged = mergeChangedApplications(rowsRef.current, fresh, rowMutations.current);
       if (merged.rows !== rowsRef.current || missing) {
+        const changedDatesOrHistory = rowsRef.current.some((old) => {
+          const next = fresh.get(old.id);
+          return (
+            next && (next.appliedAt !== old.appliedAt || next.historyReason !== old.historyReason)
+          );
+        });
         writeVersion.current += 1;
         updateRows(() => merged.rows);
         if (merged.moves.length) {
@@ -460,7 +465,7 @@ export function usePipelineApplications(
           offsetShift.current += merged.shift;
           setNextOffset((value) => Math.max(0, value + merged.shift));
         }
-        if (merged.resized || missing) rereadCounts();
+        if (merged.resized || missing || changedDatesOrHistory) rereadCounts();
       }
       if (fresh.size < ids.length) setCountsStale(true);
       return true;

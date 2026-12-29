@@ -2,6 +2,7 @@ import type { Application, ApplicationStatus, InterviewEvent } from '@jobs/lib/t
 import type { ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
 import { inboxPath, inboxThreadPath, JOBS_PATHS } from '@jobs/jobsPaths';
+import { inHistory, withoutHistory } from '@jobs/shell/hub/applications/pipelineMeta';
 
 const DAY_MS = 86_400_000;
 
@@ -30,6 +31,7 @@ export interface StageBreakdown {
   stages: Readonly<Record<PipelineStage, number>>;
   /** Finished either way: accepted, rejected, withdrawn or no response. */
   closed: number;
+  history?: number;
   /** Applications sent in the last 7 / 30 days; null when unknown (a guest's device list). */
   appliedLast7: number | null;
   appliedLast30: number | null;
@@ -54,16 +56,19 @@ function breakdown(
 
 /** Stage counts from the server's pipeline counts. */
 export function stagesFromCounts(counts: ApplicationCounts): StageBreakdown {
+  const active = withoutHistory(counts);
+  const history = counts.total - active.total;
   return breakdown(
     {
-      tentative: counts.tentative ?? 0,
-      saved: counts.saved ?? 0,
-      in_progress: counts.in_progress ?? 0,
-      applied: counts.applied ?? 0,
-      interviewing: counts.interviewing ?? 0,
-      offer: counts.offer ?? 0,
+      tentative: active.tentative ?? 0,
+      saved: active.saved ?? 0,
+      in_progress: active.in_progress ?? 0,
+      applied: active.applied ?? 0,
+      interviewing: active.interviewing ?? 0,
+      offer: active.offer ?? 0,
     },
     {
+      ...(history > 0 ? { history } : {}),
       closed:
         (counts.accepted ?? 0) +
         (counts.rejected ?? 0) +
@@ -89,18 +94,21 @@ export function stagesFromApplications(
     offer: 0,
   };
   let closed = 0;
+  let history = 0;
   let last7 = 0;
   let last30 = 0;
-  for (const { status, appliedAt } of applications) {
-    if (status in stages) stages[status as PipelineStage] += 1;
-    else if (CLOSED_STATUSES.has(status)) closed += 1;
+  for (const app of applications) {
+    const { status, appliedAt } = app;
+    if (inHistory(app)) history += 1;
+    if (CLOSED_STATUSES.has(status)) closed += 1;
+    else if (!inHistory(app) && status in stages) stages[status as PipelineStage] += 1;
     const sent = appliedAt ? Date.parse(appliedAt) : Number.NaN;
     if (Number.isFinite(sent) && sent <= now) {
       if (now - sent < 7 * DAY_MS) last7 += 1;
       if (now - sent < 30 * DAY_MS) last30 += 1;
     }
   }
-  return breakdown(stages, { closed, appliedLast7: last7, appliedLast30: last30 });
+  return breakdown(stages, { closed, history, appliedLast7: last7, appliedLast30: last30 });
 }
 
 /** How many weeks the Home activity chart covers. */

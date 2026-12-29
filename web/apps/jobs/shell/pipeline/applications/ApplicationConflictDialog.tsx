@@ -14,6 +14,7 @@ import type {
 
 const FIELD_LABELS: Partial<Record<ConflictField, string>> = {
   status: 'Stage',
+  archived: 'Archive',
   notes: 'Notes',
   tags: 'Tags',
   priority: 'Priority',

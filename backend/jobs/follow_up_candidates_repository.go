@@ -29,6 +29,7 @@ from (
   ) due on due.application_id = app.id
   where app.profile_id = $1
     and app.status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
+    and jobs.application_history_reason(app) = ''
     and (app.snoozed_until is null or app.snoozed_until <= now())
   order by queue_rank
   limit 200

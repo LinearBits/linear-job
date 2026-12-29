@@ -6,6 +6,7 @@ import type { Application } from '@jobs/lib/types/jobTypes';
  * guests, whose applications only ever exist client-side.
  */
 export interface ApplicationCounts {
+  history?: Partial<Record<Application['status'], number>>;
   tentative?: number;
   no_response?: number;
   total: number;

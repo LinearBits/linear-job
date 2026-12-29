@@ -236,6 +236,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 
 	var body struct {
 		Status            *string            `json:"status"`
+		Archived          *bool              `json:"archived"`
 		Notes             *string            `json:"notes"`
 		ResumeID          json.RawMessage    `json:"resumeId"`
 		ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
@@ -255,7 +256,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		}
 		body.Notes = &clamped
 	}
-	upd := ApplicationUpdate{Status: body.Status, Notes: body.Notes, ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
+	upd := ApplicationUpdate{Status: body.Status, Archived: body.Archived, Notes: body.Notes, ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if errMsg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); errMsg != "" {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", errMsg)
 		return

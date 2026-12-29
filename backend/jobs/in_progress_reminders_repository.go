@@ -17,8 +17,9 @@ func (r *Repository) ClaimStaleInProgressApplications(ctx context.Context, now t
 	rows, err := r.db.Pool().Query(ctx, `
 with due as (
   select id, in_progress_reminded_at, in_progress_reminder_count
-  from jobs.jobtrace_applications
+  from jobs.jobtrace_applications a
   where status = 'in_progress'
+    and jobs.application_history_reason(a) = ''
     and updated_at <= $2
     and (snoozed_until is null or snoozed_until <= $1)
     and in_progress_reminder_count < $4

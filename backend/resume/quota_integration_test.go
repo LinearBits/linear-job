@@ -11,6 +11,7 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -48,7 +49,9 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewRepository(database.NewDB(pool))
-	limit, err := repo.ResumeSourceLimit(ctx, ownerID)
+	owner := &jobcontract.Profile{ID: ownerID, AdminRole: jobcontract.RoleOwner, AccountStatus: "active"}
+	ownerCtx := WithSourceLimit(ctx, sourceLimitForProfile(owner))
+	limit, err := repo.ResumeSourceLimit(ownerCtx, ownerID)
 	if err != nil || limit != 20 {
 		t.Fatalf("owner limit = %d, err = %v", limit, err)
 	}
@@ -64,7 +67,7 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 	})
 	mapping := json.RawMessage(`{"summary":"Backend engineer."}`)
 	create := func(i int) (*Resume, error) {
-		return repo.CreateResume(ctx, ownerID, fmt.Sprintf("Quota test %d", i), "cv.txt", "text/plain", []byte("source"), "source", mapping, false)
+		return repo.CreateResume(ownerCtx, ownerID, fmt.Sprintf("Quota test %d", i), "cv.txt", "text/plain", []byte("source"), "source", mapping, false)
 	}
 	for i := range limit {
 		res, err := create(i)
@@ -76,13 +79,22 @@ func TestPlatformOwnerResumeQuota(t *testing.T) {
 	if _, err := create(limit); !errors.Is(err, ErrResumeLimitReached) {
 		t.Fatalf("upload beyond quota: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `insert into jobs.resumes (owner_profile_id) values ($1::uuid)`, ownerID); !errors.Is(normalizeResumeCreateError(err), ErrResumeLimitReached) {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, `select set_config('linearbits.resume_source_limit', $1::text, true)`, fmt.Sprint(limit)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(ctx, `insert into jobs.resumes (owner_profile_id) values ($1::uuid)`, ownerID); !errors.Is(normalizeResumeCreateError(err), ErrResumeLimitReached) {
 		t.Fatalf("direct insertion bypassed quota: %v", err)
 	}
+	_ = tx.Rollback(ctx)
 	if ok, err := repo.DeleteResume(ctx, ids[0], ownerID); err != nil || !ok {
 		t.Fatalf("delete: %v, %v", ok, err)
 	}
-	if restored, err := repo.RestoreResume(ctx, ids[0], ownerID, restorableAfter(time.Now())); err != nil || restored == nil {
+	if restored, err := repo.RestoreResume(ownerCtx, ids[0], ownerID, restorableAfter(time.Now())); err != nil || restored == nil {
 		t.Fatalf("restore using freed slot: %v", err)
 	}
 	_, _ = pool.Exec(ctx, `delete from identity.users where lower(email) = 'resume-quota-staff@example.test'`)

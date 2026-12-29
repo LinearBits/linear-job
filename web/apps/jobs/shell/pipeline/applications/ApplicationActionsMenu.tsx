@@ -1,4 +1,11 @@
-import { AlarmClockIcon, ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExternalLinkIcon,
+} from 'lucide-react';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { PIPELINE_STAGES, stageOf } from '@jobs/shell/hub/applications/pipelineMeta';
 import {
@@ -12,6 +19,27 @@ import { applicationCompany, applicationTitle } from './applicationText';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { SNOOZE_OPTIONS } from './trackerSnooze';
 
+export function ArchiveMenuItem({
+  app,
+  close,
+  onArchive,
+}: {
+  app: Application;
+  close: () => void;
+  onArchive: (app: Application, archived: boolean) => void;
+}) {
+  const restore = app.historyReason === 'archived' || app.historyReason === 'old';
+  if (!restore && stageOf(app.status).id === 'closed') return null;
+  return (
+    <MenuItem
+      icon={restore ? ArchiveRestoreIcon : ArchiveIcon}
+      label={restore ? 'Restore to pipeline' : 'Archive application'}
+      close={close}
+      onClick={() => onArchive(app, !restore)}
+    />
+  );
+}
+
 /**
  * A card's or row's secondary actions behind one "⋯": the original posting,
  * stepping a stage either way, and snoozing it off the board for a while.
@@ -22,6 +50,7 @@ export function ApplicationActionsMenu({
   canStepBack = false,
   canStepForward = false,
   onSnooze,
+  onArchive,
   className,
 }: {
   app: Application;
@@ -29,6 +58,7 @@ export function ApplicationActionsMenu({
   canStepBack?: boolean;
   canStepForward?: boolean;
   onSnooze?: ((app: Application, days: number) => void) | undefined;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   className?: string;
 }) {
   const companion = useCompanionBridge();
@@ -38,7 +68,9 @@ export function ApplicationActionsMenu({
   const stageIndex = PIPELINE_STAGES.findIndex((stage) => stage.id === stageOf(app.status).id);
   const previousStage = PIPELINE_STAGES[stageIndex - 1];
   const nextStage = PIPELINE_STAGES[stageIndex + 1];
-  if (!sourceUrl && !steps && !onSnooze) return null;
+  const restore = app.historyReason === 'archived' || app.historyReason === 'old';
+  const canArchive = onArchive && (restore || stageOf(app.status).id !== 'closed');
+  if (!sourceUrl && !steps && !onSnooze && !canArchive) return null;
   const title = applicationTitle(app);
   const company = applicationCompany(app);
   return (
@@ -92,7 +124,8 @@ export function ApplicationActionsMenu({
               onClick={() => onStep?.(app, -1)}
             />
           ) : null}
-          {onSnooze ? (
+          {onArchive ? <ArchiveMenuItem app={app} close={close} onArchive={onArchive} /> : null}
+          {onSnooze && !restore && stageOf(app.status).id !== 'closed' ? (
             <>
               <MenuLabel>Hide until later</MenuLabel>
               {SNOOZE_OPTIONS.map((option) => (

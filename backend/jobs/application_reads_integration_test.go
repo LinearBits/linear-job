@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -176,7 +177,7 @@ func TestApplicationListViews(t *testing.T) {
 	}
 
 	counts, queries := readCost(t, counter, h.handleListApplications, "/api/jobs/applications?view=counts")
-	if page := decodeApplications(t, counts); page.Applications == nil || len(page.Applications) != 0 || page.Counts != decodeApplications(t, full).Counts || page.Total != seededApplications {
+	if page := decodeApplications(t, counts); page.Applications == nil || len(page.Applications) != 0 || !reflect.DeepEqual(page.Counts, decodeApplications(t, full).Counts) || page.Total != seededApplications {
 		t.Fatalf("counts view = %s", counts.Body)
 	}
 	if queries != 1 {

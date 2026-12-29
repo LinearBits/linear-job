@@ -34,10 +34,12 @@ import { isPlainPrimaryClick } from '@jobs/shell/hub/shared/companionCapabilitie
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
   APPLICATION_STATUSES,
+  inHistory,
   stageOf,
   statusLabel,
 } from '@jobs/shell/hub/applications/pipelineMeta';
 import { ApplicationOfferCard } from './ApplicationOfferCard';
+import { ArchiveMenuItem } from './ApplicationActionsMenu';
 import { GlanceGrid, StageTrack, type GlanceItem } from './ApplicationOverview';
 import { downloadTrackerCsv } from './trackerCsv';
 import { TentativeApplicationReview } from './TentativeApplicationReview';
@@ -252,6 +254,7 @@ export function ApplicationDetailOverview({
   queuingAI,
   renderWithdrawalMenuItem,
   onMove,
+  onArchive,
   onSendWithAIApply,
   onOpenComposer,
   onOpenScheduler,
@@ -276,6 +279,7 @@ export function ApplicationDetailOverview({
   queuingAI: boolean;
   renderWithdrawalMenuItem: (close: () => void) => ReactNode;
   onMove: (status: ApplicationStatus) => void;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   onSendWithAIApply: () => void;
   onOpenComposer: () => void;
   onOpenScheduler: () => void;
@@ -290,7 +294,8 @@ export function ApplicationDetailOverview({
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const applying = applyingId === app.id;
   const applyUrl = manualApplyUrl(app);
-  const toApply = canWrite && (app.status === 'saved' || app.status === 'in_progress');
+  const toApply =
+    canWrite && !inHistory(app) && (app.status === 'saved' || app.status === 'in_progress');
   const stage = stageOf(app.status);
   const glance = buildApplicationGlanceItems({ app, place, parsed, interview, onAddToCalendar });
   const channelText =
@@ -305,6 +310,11 @@ export function ApplicationDetailOverview({
   const summary = (
     <>
       <strong>{statusLabel(app.status)}</strong>
+      {app.historyReason === 'archived'
+        ? ' · Archived'
+        : app.historyReason === 'old'
+          ? ' · Inactive for 60+ days'
+          : null}
       {summaryAt ? (
         <>
           {' · '}
@@ -457,6 +467,9 @@ export function ApplicationDetailOverview({
                   onClick={() => downloadTrackerCsv([app])}
                 />
                 {renderWithdrawalMenuItem(close)}
+                {canWrite && onArchive ? (
+                  <ArchiveMenuItem app={app} close={close} onArchive={onArchive} />
+                ) : null}
                 {canWrite ? (
                   <MenuItem
                     icon={Trash2Icon}

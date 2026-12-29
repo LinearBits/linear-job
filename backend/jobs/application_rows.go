@@ -32,6 +32,7 @@ select
   coalesce(a.capture_payload->>'location', '')::text as captured_location,
   coalesce(a.capture_payload->>'description', '')::text as captured_description,
   a.pipeline_activity_at,
+  jobs.application_history_reason(a),
   coalesce(a.capture_payload->>'source','')::text as capture_source,
   (a.capture_payload->'forwardedEmail')::jsonb as forwarded_email,
   a.job_title,
@@ -104,6 +105,7 @@ type applicationRow struct {
 	CapturedLocation    string
 	CapturedDescription string
 	PipelineActivityAt  pgtype.Timestamptz
+	HistoryReason       string
 	CaptureSource       string
 	ForwardedEmail      []byte
 	JobTitle            string
@@ -234,6 +236,7 @@ func scanApplicationRows(rows pgx.Rows, sizeHint int) ([]Application, error) {
 			&i.CapturedLocation,
 			&i.CapturedDescription,
 			&i.PipelineActivityAt,
+			&i.HistoryReason,
 			&i.CaptureSource,
 			&i.ForwardedEmail,
 			&i.JobTitle,
@@ -275,6 +278,7 @@ func applicationFromRow(row applicationRow) Application {
 	app := Application{
 		ID:                  row.AID,
 		CaptureSource:       row.CaptureSource,
+		HistoryReason:       row.HistoryReason,
 		ForwardedEmail:      row.ForwardedEmail,
 		JobID:               row.JobID,
 		Status:              row.Status,

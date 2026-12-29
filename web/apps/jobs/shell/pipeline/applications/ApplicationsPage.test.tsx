@@ -1529,6 +1529,16 @@ describe('ApplicationsPage', () => {
     expect(within(glance).getByText(interviewWhen(interview.startsAt))).toBeTruthy();
   });
 
+  it('leaves the AI Apply button off recruiter leads without a posting or link', async () => {
+    serve([{ ...app('a', 'saved'), jobId: '', leadSource: 'recruiter_inbound' }]);
+    renderPage();
+    await screen.findByText('Role a');
+    expect(screen.queryByRole('button', { name: 'AI Apply to Role a' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
+    await screen.findByRole('region', { name: 'Saved' });
+    expect(screen.queryByRole('button', { name: 'AI Apply to Role a' })).toBeNull();
+  });
+
   it('queues a saved application in 1 click directly from a Pipeline board card', async () => {
     serve([app('a', 'saved')]);
     api.queueAIApply.mockResolvedValueOnce({
@@ -1618,7 +1628,6 @@ describe('ApplicationsPage', () => {
     );
     serve([app('a', 'saved'), app('b', 'saved')]);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Show Closed/ }));
 
     expect(await screen.findByRole('button', { name: /^Role b at Acme/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Role a at Acme/ })).toBeNull();
@@ -1842,7 +1851,6 @@ describe('ApplicationsPage', () => {
     api.updateApplication.mockResolvedValue({ ok: true, data: app('a', 'applied') });
     renderPage();
     fireEvent.click(await screen.findByRole('radio', { name: 'Board' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Show Closed/ }));
     try {
       fireEvent.click(await screen.findByRole('button', { name: /^Role a at Acme, Saved/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Role a' });
@@ -1857,6 +1865,31 @@ describe('ApplicationsPage', () => {
     } finally {
       fireEvent.click(screen.getByRole('radio', { name: 'Table' }));
     }
+  });
+
+  it('keeps closed, archived and inactive roles out of both views until history is shown', async () => {
+    serve([
+      app('a', 'in_progress'),
+      app('b', 'rejected'),
+      { ...app('c', 'applied'), historyReason: 'archived' },
+      { ...app('d', 'saved'), historyReason: 'old' },
+    ]);
+    renderPage();
+    const history = await screen.findByRole('button', { name: /Show history 3/ });
+    expect(screen.getByText('1 active')).toBeTruthy();
+    expect(screen.queryByText('Role b')).toBeNull();
+    expect(screen.queryByText('Role c')).toBeNull();
+    expect(screen.queryByText('Role d')).toBeNull();
+    fireEvent.click(history);
+    expect(await screen.findByText('Role b')).toBeTruthy();
+    expect(screen.getByText('Archived')).toBeTruthy();
+    expect(screen.getByText('Inactive · 60+ days')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Board' }));
+    expect(await screen.findByRole('region', { name: 'Closed' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Hide history 3/ }));
+    expect(screen.queryByRole('region', { name: 'Closed' })).toBeNull();
+    expect(screen.queryByText('Role c')).toBeNull();
+    expect(screen.queryByText('Role d')).toBeNull();
   });
 
   it('opens the Add application dialog from ?add=1 and exposes bulk Export CSV and ghosted auto-triage', async () => {

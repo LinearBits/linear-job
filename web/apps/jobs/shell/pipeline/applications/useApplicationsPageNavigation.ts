@@ -13,7 +13,9 @@ import {
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
-  isActiveStatus,
+  activeApplicationCount,
+  inHistory,
+  withoutHistory,
   PIPELINE_STAGES,
   stageOf,
   type PipelineStageId,
@@ -40,13 +42,7 @@ export function pipelineSummary(
   counts: ApplicationCounts | undefined,
   snoozed: number,
 ): string {
-  const active = counts
-    ? (counts.tentative ?? 0) +
-      (counts.saved ?? 0) +
-      (counts.applied ?? 0) +
-      (counts.interviewing ?? 0) +
-      (counts.offer ?? 0)
-    : rows.filter((row) => isActiveStatus(row.status)).length;
+  const active = activeApplicationCount(rows, counts);
   const parts = [`${active} active`];
   if (counts && (counts.appliedLast7 ?? 0) > 0) parts.push(`${counts.appliedLast7} sent this week`);
   if (snoozed > 0) parts.push(`${snoozed} snoozed`);
@@ -60,11 +56,13 @@ export function countsWithout(
 ): ApplicationCounts | undefined {
   if (!counts || hidden.length === 0) return counts;
   const next = { ...counts };
+  const history = { ...counts.history };
   for (const app of hidden) {
     next[app.status] = Math.max(0, (next[app.status] ?? 0) - 1);
+    if (inHistory(app) && history[app.status]) history[app.status] -= 1;
     next.total = Math.max(0, next.total - 1);
   }
-  return next;
+  return { ...next, history };
 }
 
 const EMPTY_FOLLOW_UPS: FollowUp[] = [];
@@ -186,7 +184,6 @@ export function useApplicationsViewModel({
   signal,
   tableSort,
   pipelineView,
-  showPeripheral,
   selectedIds,
 }: {
   pipeline: PipelineApplications;
@@ -199,7 +196,6 @@ export function useApplicationsViewModel({
   signal: TrackerSignal | null;
   tableSort: TableSort;
   pipelineView: 'table' | 'board';
-  showPeripheral: boolean;
   selectedIds: ReadonlySet<string>;
 }) {
   const nextInterviews = useMemo(
@@ -219,7 +215,7 @@ export function useApplicationsViewModel({
     () => new Set(pipeline.applications.map((row) => row.id)),
     [pipeline.applications],
   );
-  const awakeCounts = useMemo(
+  const allCounts = useMemo(
     () => countsWithout(pipeline.counts, asleep),
     [pipeline.counts, asleep],
   );
@@ -236,7 +232,7 @@ export function useApplicationsViewModel({
   );
   // A role with an interview booked has had its reply; it is neither stale nor owed a nudge.
   const signalIds = useMemo(() => {
-    const quiet = awake.filter((row) => !nextInterviews.has(row.id));
+    const quiet = awake.filter((row) => !inHistory(row) && !nextInterviews.has(row.id));
     return {
       'follow-up': new Set(quiet.filter((row) => needsFollowUp(row)).map((row) => row.id)),
       stale: new Set(quiet.filter((row) => isStaleApplication(row)).map((row) => row.id)),
@@ -247,15 +243,27 @@ export function useApplicationsViewModel({
   // rather than narrowing it (a Saved filter plus "Needs follow-up" was empty) —
   // also when Back restores a `?stage=` while a signal is on.
   const activeStage: PipelineStageId | 'all' = signal ? 'all' : stageFilter;
+  const showHistory =
+    searchParams.get('history') === '1' ||
+    activeStage === 'closed' ||
+    ['rejected', 'withdrawn', 'no_response'].includes(searchParams.get('outcome') ?? '');
+  const current = useMemo(() => awake.filter((app) => !inHistory(app)), [awake]);
+  const currentCounts = allCounts && withoutHistory(allCounts);
+  const historyCount =
+    currentCounts && allCounts
+      ? allCounts.total - currentCounts.total
+      : awake.length - current.length;
+  const awakeCounts = showHistory ? allCounts : currentCounts;
+  const scoped = showHistory ? awake : current;
   const baseVisible = useMemo(
     () =>
-      awake.filter((row) => {
+      scoped.filter((row) => {
         if (query && !matchesApplication(row, query)) return false;
         if (activeStage !== 'all' && stageOf(row.status).id !== activeStage) return false;
         if (signal && !signalIds[signal].has(row.id)) return false;
         return true;
       }),
-    [awake, query, activeStage, signal, signalIds],
+    [scoped, query, activeStage, signal, signalIds],
   );
   const visible = useMemo(
     () => filterPipelineRows(baseVisible, searchParams, applicationMail),
@@ -274,7 +282,7 @@ export function useApplicationsViewModel({
     pipelineView === 'board';
   const pageTotal = needsFullList
     ? visible.length
-    : Math.max(visible.length, pipeline.total - asleep.length);
+    : Math.max(visible.length, pipeline.total - asleep.length - (showHistory ? 0 : historyCount));
   const pageCount = Math.max(1, Math.ceil(pageTotal / pageSize));
   const currentPage = pipeline.hasMore ? requestedPage : Math.min(requestedPage, pageCount);
   const loadMoreApps = pipeline.loadMore;
@@ -283,26 +291,26 @@ export function useApplicationsViewModel({
     !pipeline.loading &&
     !pipeline.loadingMore &&
     !pipeline.error &&
-    (needsFullList || requestedPage * pageSize > visible.length);
+    (needsFullList || Math.min(pageTotal, requestedPage * pageSize) > visible.length);
   useEffect(() => {
     if (shouldLoadMore) loadMoreApps();
   }, [shouldLoadMore, loadMoreApps]);
 
-  const expandedBoard = showPeripheral || activeStage === 'closed';
   const ordered = useMemo(
     () =>
       pipelineView === 'table'
         ? sortApplications(visible, tableSort)
-        : PIPELINE_STAGES.filter(
-            (stage) => expandedBoard || (stage.id !== 'saved' && stage.id !== 'closed'),
-          ).flatMap((stage) => visible.filter((row) => stageOf(row.status).id === stage.id)),
-    [visible, tableSort, pipelineView, expandedBoard],
+        : PIPELINE_STAGES.flatMap((stage) =>
+            visible.filter((row) => stageOf(row.status).id === stage.id),
+          ),
+    [visible, tableSort, pipelineView],
   );
   const pageRows = useMemo(
     () => ordered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
     [ordered, currentPage, pageSize],
   );
-  const stageTotals = useMemo(() => stageCounts(awake, awakeCounts), [awake, awakeCounts]);
+  const stageTotals = stageCounts(scoped, awakeCounts);
+  stageTotals.closed = stageCounts(awake, allCounts).closed;
   const selectedVisible = useMemo(
     () => (pipelineView === 'table' ? pageRows : visible).filter((app) => selectedIds.has(app.id)),
     [visible, pageRows, pipelineView, selectedIds],
@@ -321,7 +329,8 @@ export function useApplicationsViewModel({
     pageTotal,
     pageCount,
     currentPage,
-    expandedBoard,
+    showHistory,
+    historyCount,
     ordered,
     pageRows,
     stageTotals,

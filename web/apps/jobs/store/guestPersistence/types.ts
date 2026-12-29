@@ -157,6 +157,8 @@ export interface GuestResumeSummary {
 }
 
 export interface LocalApplication {
+  archived?: boolean;
+  historyReviewedAt?: string;
   pipelineActivityAt?: string;
   id: string;
   /** The account a sign-in pass left this record on the device for; absent while it is a guest's. */

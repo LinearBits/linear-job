@@ -22,6 +22,7 @@ type Application struct {
 	CaptureSource       string          `json:"captureSource,omitempty"`
 	ForwardedEmail      json.RawMessage `json:"forwardedEmail,omitempty"`
 	PipelineActivityAt  *time.Time      `json:"pipelineActivityAt,omitempty"`
+	HistoryReason       string          `json:"historyReason,omitempty"`
 	ID                  string          `json:"id"`
 	JobID               string          `json:"jobId"`
 	Status              string          `json:"status"`

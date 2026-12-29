@@ -11,6 +11,7 @@ import type { Application, InterviewEvent } from '@jobs/lib/types/jobTypes';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { listSentDates } from '@jobs/shell/jobs/data/applicationReads';
+import { inHistory } from '@jobs/shell/hub/applications/pipelineMeta';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
 import { getOpenFollowUps } from '@jobs/shell/jobs/data/followUpsHistoryApi';
@@ -201,14 +202,14 @@ export function useJobsHomeData(): JobsHomeData {
       staleTime: 0,
       placeholderData: keepAccountData,
       queryFn: async (): Promise<PipelineTile> => {
-        const page = await fetchApplicationsPage(RECENT_APPLICATIONS);
+        const page = await fetchApplicationsPage(100);
         if (!page) throw new Error('Pipeline unavailable');
         const applications = page.applications ?? [];
         return {
           stages: page.counts
             ? stagesFromCounts(page.counts)
             : stagesFromApplications(applications),
-          recent: applications.slice(0, RECENT_APPLICATIONS),
+          recent: applications.filter((app) => !inHistory(app)).slice(0, RECENT_APPLICATIONS),
           local: false,
         };
       },
@@ -286,7 +287,8 @@ export function useJobsHomeData(): JobsHomeData {
         status: 'ready' as const,
         data: {
           stages: stagesFromApplications(local),
-          recent: [...local]
+          recent: local
+            .filter((app) => !inHistory(app))
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
             .slice(0, RECENT_APPLICATIONS),
           local: true,

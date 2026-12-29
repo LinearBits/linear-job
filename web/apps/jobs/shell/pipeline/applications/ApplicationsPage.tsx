@@ -90,7 +90,6 @@ function ApplicationsPageContent() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const [showPeripheral, setShowPeripheral] = useState(false);
   const [addOpened, setAddOpened] = useState(false);
   const adding = addOpened || searchParams.get('add') === '1';
   const [buildingKit, setBuildingKit] = useState(false);
@@ -190,7 +189,6 @@ function ApplicationsPageContent() {
     signal,
     tableSort,
     pipelineView: prefs.pipelineView,
-    showPeripheral,
     selectedIds,
   });
 
@@ -285,7 +283,6 @@ function ApplicationsPageContent() {
       aiOpenRuns,
       snooze,
       wake,
-      setShowPeripheral,
       setSelectedIds,
       setAnnouncement,
     });
@@ -344,6 +341,41 @@ function ApplicationsPageContent() {
   if (authLoading || (pipeline.loading && !loadedOnceRef.current)) return <BoardSkeleton />;
 
   const empty = pipeline.applications.length === 0;
+  const toggleHistory = () => {
+    setSelectedIds(new Set());
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.delete('page');
+        if (view.showHistory) {
+          next.delete('history');
+          if (view.activeStage === 'closed') {
+            next.delete('stage');
+            next.delete('status');
+          }
+          if (['rejected', 'withdrawn', 'no_response'].includes(next.get('outcome') ?? ''))
+            next.delete('outcome');
+        } else {
+          next.set('history', '1');
+        }
+        return next;
+      },
+      { replace: true, state: location.state },
+    );
+  };
+  const setArchived = async (app: Application, archived: boolean) => {
+    const result = await pipeline.patch(app.id, { archived }, app);
+    if (!result.ok) {
+      push(result.error, 'bad');
+      return;
+    }
+    if (result.resolution === 'theirs') return;
+    const message = archived
+      ? `Archived ${applicationTitle(app)}. Find it in history.`
+      : `Restored ${applicationTitle(app)}.`;
+    setAnnouncement(message);
+    push(message, 'info');
+  };
   const openAdd = () => setAddOpened(true);
   const filtering =
     Boolean(query) || view.activeStage !== 'all' || signal !== null || view.extraFiltering;
@@ -388,6 +420,9 @@ function ApplicationsPageContent() {
       />
 
       <ApplicationsToolbarAndBanners
+        showHistory={view.showHistory}
+        historyCount={view.historyCount}
+        onToggleHistory={toggleHistory}
         empty={empty}
         filtering={filtering}
         signedIn={signedIn}
@@ -444,7 +479,10 @@ function ApplicationsPageContent() {
         query={query}
         signal={signal}
         activeStage={view.activeStage}
-        expandedBoard={view.expandedBoard}
+        showHistory={view.showHistory}
+        historyCount={view.historyCount}
+        onToggleHistory={toggleHistory}
+        onArchive={setArchived}
         awakeCount={view.awake.length}
         visible={view.visible}
         pageRows={view.pageRows}
@@ -482,10 +520,6 @@ function ApplicationsPageContent() {
         onMoveStatus={(app, status) => void move(app, status)}
         onAIApply={handleQuickAIApplyClick}
         onSnooze={snoozeApplication}
-        onTogglePeripheral={() => {
-          setShowPeripheral(!view.expandedBoard);
-          if (view.activeStage === 'saved' || view.activeStage === 'closed') setStageFilter('all');
-        }}
         onPage={setPage}
         onPageSize={(size) => {
           replaceParam('size', String(size));

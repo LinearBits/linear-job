@@ -58,6 +58,7 @@ function StageColumn({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
+  onArchive,
   aiOpenRuns,
   aiApplyingAppId,
   onDragStart,
@@ -83,6 +84,7 @@ function StageColumn({
   onAIApply?: ((app: Application) => void) | undefined;
   aiApplyProLocked?: boolean;
   onSnooze?: ((app: Application, days: number) => void) | undefined;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication> | undefined;
   aiApplyingAppId?: string | null | undefined;
   onDragStart: (event: DragEvent<HTMLElement>, id: string) => void;
@@ -141,6 +143,7 @@ function StageColumn({
                 onAIApply={onAIApply}
                 aiApplyProLocked={aiApplyProLocked}
                 onSnooze={onSnooze}
+                onArchive={onArchive}
                 aiOpenRun={aiOpenRuns?.get(app.id)}
                 aiApplying={aiApplyingAppId === app.id}
                 onDragStart={onDragStart}
@@ -237,6 +240,7 @@ export function PipelineBoard({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
+  onArchive,
   aiOpenRuns,
   aiApplyingAppId,
 }: {
@@ -256,6 +260,7 @@ export function PipelineBoard({
   aiApplyProLocked?: boolean;
   /** Hides a card until later (this device only); absent for read-only viewers. */
   onSnooze?: ((app: Application, days: number) => void) | undefined;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication>;
   aiApplyingAppId?: string | null;
 }) {
@@ -345,6 +350,7 @@ export function PipelineBoard({
     onAIApply,
     aiApplyProLocked,
     onSnooze,
+    onArchive,
     aiOpenRuns,
     aiApplyingAppId,
     onDragStart,
@@ -397,7 +403,7 @@ export function PipelineBoard({
     return (
       <div ref={rootRef} className="min-w-0 pb-1">
         {hint}
-        {visibilityControl}
+        {!onTogglePeripheral && visibilityControl}
         <div
           ref={stageRow}
           role="group"
@@ -422,7 +428,7 @@ export function PipelineBoard({
   return (
     <div ref={rootRef} className="flex min-w-0 flex-col gap-3">
       {hint}
-      {visibilityControl}
+      {!onTogglePeripheral && visibilityControl}
       <div
         ref={stageRow}
         role="tablist"

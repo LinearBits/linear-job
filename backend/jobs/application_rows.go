@@ -21,6 +21,9 @@ select
   a.notes,
   a.resume_id,
   a.resume_variant_id,
+  (select r.id::text from jobs.jobtrace_ai_apply_runs r
+   where r.application_id = a.id and r.profile_id = a.profile_id and r.status = 'submitted'
+   order by r.updated_at desc, r.id desc limit 1) as submitted_run_id,
   a.cover_letter_id,
   a.kit_ready,
   a.apply_method,
@@ -94,6 +97,7 @@ type applicationRow struct {
 	Notes               string
 	ResumeID            pgtype.UUID
 	ResumeVariantID     pgtype.UUID
+	SubmittedRunID      pgtype.Text
 	CoverLetterID       pgtype.UUID
 	KitReady            bool
 	ApplyMethod         string
@@ -225,6 +229,7 @@ func scanApplicationRows(rows pgx.Rows, sizeHint int) ([]Application, error) {
 			&i.Notes,
 			&i.ResumeID,
 			&i.ResumeVariantID,
+			&i.SubmittedRunID,
 			&i.CoverLetterID,
 			&i.KitReady,
 			&i.ApplyMethod,
@@ -277,6 +282,7 @@ func scanApplicationRows(rows pgx.Rows, sizeHint int) ([]Application, error) {
 func applicationFromRow(row applicationRow) Application {
 	app := Application{
 		ID:                  row.AID,
+		SubmittedRunID:      database.PgTextString(row.SubmittedRunID),
 		CaptureSource:       row.CaptureSource,
 		HistoryReason:       row.HistoryReason,
 		ForwardedEmail:      row.ForwardedEmail,

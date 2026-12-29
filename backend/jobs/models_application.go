@@ -29,6 +29,7 @@ type Application struct {
 	Notes               string          `json:"notes"`
 	ResumeID            *string         `json:"resumeId"`
 	ResumeVariantID     *string         `json:"resumeVariantId"`
+	SubmittedRunID      string          `json:"submittedRunId,omitempty"`
 	CoverLetterID       *string         `json:"coverLetterId"`
 	KitReady            bool            `json:"kitReady"`
 	ApplyMethod         string          `json:"applyMethod"`

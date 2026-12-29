@@ -214,6 +214,7 @@ export function useAIApplyActions({
       let staleIds: string[] = [];
       const success = await act('queue', async () => {
         const out = await queueAIApply({ applicationIds, origin: 'manual' });
+        if (out.canceled) return 'AI Apply canceled before queuing.';
         queuedRuns = out.queued.map((run) => ({
           id: run.id,
           applicationId: run.applicationId,
@@ -267,6 +268,7 @@ export function useAIApplyActions({
           origin: 'manual',
           ...(unsent ? { confirmNotSubmitted: true } : { forceReapply: true }),
         });
+        if (out.canceled) return 'AI Apply canceled before queuing.';
         const title = item.title || 'selected application';
         const [created] = newQueueRuns(out);
         if (created?.channel === 'email' && created.status === 'submitted') {

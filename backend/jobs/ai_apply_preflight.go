@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -24,13 +25,22 @@ func (h *Handler) inspectPreflightTargets(ctx context.Context, profileID string,
 func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID string, jobIDs, appIDs []string) (PreflightTargetSummary, map[string]*Application) {
 	summary := PreflightTargetSummary{Providers: []string{}}
 	seenProvider := map[string]bool{}
-	addTarget := func(channel, provider string, hasTarget bool) {
+	addTarget := func(title, company, channel, provider, destination string) {
 		summary.Total++
 		summary.Inspected++
-		if !hasTarget {
+		if destination == "" {
 			summary.MissingApplyURLCount++
 			return
 		}
+		if channel == "browser" {
+			u, err := url.Parse(destination)
+			if err != nil || u.Hostname() == "" {
+				summary.MissingApplyURLCount++
+				return
+			}
+			destination = u.Hostname()
+		}
+		summary.Targets = append(summary.Targets, PreflightTarget{Title: title, Company: company, Destination: destination})
 		if channel == "email" {
 			summary.EmailCount++
 		} else {
@@ -98,8 +108,8 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 		if app.Job != nil && app.Job.ApplyURL != "" {
 			applyURL = app.Job.ApplyURL
 		}
-		if firstNonBlank(ResolveApplyEmail(target.StoredApplyEmail, target.StoredApplyURL), ExtractMailto(applyURL)) != "" {
-			addTarget("email", "email", true)
+		if email := firstNonBlank(ResolveApplyEmail(target.StoredApplyEmail, target.StoredApplyURL), ExtractMailto(applyURL)); email != "" {
+			addTarget(app.JobTitle, app.JobCompany, "email", "email", email)
 			continue
 		}
 		safe := safeApplyURL(applyURL)
@@ -108,7 +118,7 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 			source = app.Job.Source
 		}
 		provider := detectApplyATS(safe, source)
-		addTarget("browser", provider, safe != "")
+		addTarget(app.JobTitle, app.JobCompany, "browser", provider, safe)
 	}
 
 	seenJob := 0
@@ -134,13 +144,13 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 			summary.UnavailableCount++
 			continue
 		}
-		if ResolveApplyEmail(job.ApplyEmail, job.ApplyURL) != "" {
-			addTarget("email", "email", true)
+		if email := ResolveApplyEmail(job.ApplyEmail, job.ApplyURL); email != "" {
+			addTarget(job.Title, job.CompanyName, "email", "email", email)
 			continue
 		}
 		safe := safeApplyURL(job.ApplyURL)
 		provider := detectApplyATS(safe, job.Source)
-		addTarget("browser", provider, safe != "")
+		addTarget(job.Title, job.CompanyName, "browser", provider, safe)
 	}
 
 	return summary, loadedApps
@@ -176,6 +186,7 @@ func (h *Handler) checkPreflightResumeWithApps(ctx context.Context, profileID st
 	// and the page sends every open run, so like the target breakdown this
 	// checks the first aiApplyBatchLimit, each distinct résumé once.
 	checked, selected := 0, 0
+	var filename string
 	seen := make(map[string]bool)
 	resolved := make(map[string]bool)
 	for _, aid := range appIDs {
@@ -199,12 +210,17 @@ func (h *Handler) checkPreflightResumeWithApps(ctx context.Context, profileID st
 		}
 		key := resumeSelectionKey(app)
 		if !resolved[key] {
-			if att := h.resolveResumeAttachment(ctx, profileID, app); att == nil || len(att.Content) == 0 {
+			att := h.resolveResumeAttachment(ctx, profileID, app)
+			if att == nil || len(att.Content) == 0 {
 				return false, "A selected application has no usable résumé attachment; choose a résumé in its application kit"
 			}
+			filename = att.Filename
 			resolved[key] = true
 		}
 		checked++
+	}
+	if checked == 1 && selected == 1 {
+		return true, fmt.Sprintf("Selected résumé · %s", filename)
 	}
 	if checked > 0 && checked < selected {
 		return true, fmt.Sprintf("Résumé attachments available for the first %d of %d selected applications", checked, selected)

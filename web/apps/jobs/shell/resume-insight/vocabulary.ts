@@ -57,14 +57,14 @@ const SKILL_MATCH_OVERRIDES: Readonly<Record<string, RegExp>> = {
   // adjacent to a list separator, followed by a tech noun, or "and <Tech>");
   // "Go above and beyond", "React with empathy", "Spring 2026", "swift
   // decisions" must not read as tech.
-  go: /\b(?:[Gg][Oo][Ll][Aa][Nn][Gg]|(?<=\b(?:[Ii]n|[Ww]ith|[Uu]sing|of)\s)Go\b|Go(?=\s*[,/)])|Go(?=\s+(?:developers?|engineers?|engineering|programming|services|microservices|experience|expertise|backend|code|codebase|skills|APIs?)\b)|Go(?=\s+(?:and|or|\+|&)\s+[A-Z]))/,
+  go: /\b(?:[Gg][Oo][Ll][Aa][Nn][Gg]|(?<=\b(?:[Ii]n|[Ww]ith|[Uu]sing|of)\s)Go\b|Go(?=\s*[,/)])|Go(?=\s+(?:(?:is|are)\s+)?(?:required|preferred|optional|recommended)\b)|Go(?=\s+(?:developers?|engineers?|engineering|programming|services|microservices|experience|expertise|backend|code|codebase|skills|APIs?)\b)|Go(?=\s+(?:and|or|\+|&)\s+[A-Z]))/,
   java: /\bjava\b(?!script)/i,
   swift: /\bSwift(?:UI)?\b(?!\s+(?:[Aa]ction|[Dd]ecision|[Rr]esponse)s?\b)/,
   cpp: /\bc\+\+/i,
   csharp: /(?<![\w#])c#|\.net\b/i,
   ruby: /\bruby\b(?:\s+on\s+rails)?/i,
   react:
-    /\b(?:[Rr][Ee][Aa][Cc][Tt](?:\.?[Jj][Ss]|[\s-][Nn]ative)\b|(?<=\b(?:[Ii]n|[Ww]ith|[Uu]sing|of)\s)React\b|React(?=\s*[,/)])|React(?=\s+(?:developers?|engineers?|engineering|components?|hooks|apps?|applications?|experience|expertise|ecosystem|frontend|skills)\b)|React(?=\s+(?:and|or|\+|&)\s+[A-Z]))/,
+    /\b(?:[Rr][Ee][Aa][Cc][Tt](?:\.?[Jj][Ss]|[\s-][Nn]ative)\b|(?<=\b(?:[Ii]n|[Ww]ith|[Uu]sing|of)\s)React\b|React(?=\s*[,/)])|React(?=\s+(?:(?:is|are)\s+)?(?:required|preferred|optional|recommended)\b)|React(?=\s+(?:developers?|engineers?|engineering|components?|hooks|apps?|applications?|experience|expertise|ecosystem|frontend|skills)\b)|React(?=\s+(?:and|or|\+|&)\s+[A-Z]))/,
   nextjs: /\bnext\.?js\b/i,
   vue: /\bvue(?:\.js)?\b/i,
   nodejs: /\bnode(?:\.js)?\b/i,

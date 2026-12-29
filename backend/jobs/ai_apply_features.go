@@ -24,7 +24,8 @@ type PreflightCheck struct {
 
 // PreflightTargetSummary summarizes the channel and ATS breakdown of targeted roles.
 type PreflightTargetSummary struct {
-	UnavailableCount int `json:"unavailableCount"`
+	Targets          []PreflightTarget `json:"targets,omitempty"`
+	UnavailableCount int               `json:"unavailableCount"`
 	// Total is every distinct queued target; Inspected is how many of them the
 	// browser/email/provider breakdown below looked at (a long queue is only counted).
 	Total                int      `json:"total"`
@@ -33,6 +34,12 @@ type PreflightTargetSummary struct {
 	EmailCount           int      `json:"emailCount"`
 	MissingApplyURLCount int      `json:"missingApplyUrlCount"`
 	Providers            []string `json:"providers"`
+}
+
+type PreflightTarget struct {
+	Title       string `json:"title"`
+	Company     string `json:"company"`
+	Destination string `json:"destination"`
 }
 
 // PreflightResponse is returned by POST /api/jobs/ai-apply/preflight.
@@ -48,6 +55,7 @@ type PreflightResponse struct {
 	TargetSummary            *PreflightTargetSummary `json:"targetSummary,omitempty"`
 	UnansweredQuestionsCount int                     `json:"unansweredQuestionsCount"`
 	CreditsBalance           int                     `json:"creditsBalance"`
+	CreditsReserved          int                     `json:"creditsReserved"`
 	RunnerConnected          bool                    `json:"runnerConnected"`
 }
 
@@ -86,8 +94,10 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	}
 
 	var body struct {
-		JobIDs         []string `json:"jobIds"`
-		ApplicationIDs []string `json:"applicationIds"`
+		JobIDs          []string `json:"jobIds"`
+		ApplicationIDs  []string `json:"applicationIds"`
+		ResumeID        string   `json:"resumeId"`
+		ResumeVariantID string   `json:"resumeVariantId"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -214,8 +224,20 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	}
 
 	// 4. Real Document / Résumé Readiness
-	hasResume, resumeDetail := h.checkPreflightResumeWithApps(ctx, p.ID, vault, body.ApplicationIDs, loadedApps)
-	if hasResume && len(body.JobIDs) > 0 && len(body.ApplicationIDs) > 0 {
+	var hasResume bool
+	var resumeDetail string
+	if body.ResumeID != "" || body.ResumeVariantID != "" {
+		selection := &Application{ResumeID: &body.ResumeID, ResumeVariantID: &body.ResumeVariantID}
+		file := h.resolveResumeAttachment(ctx, p.ID, selection)
+		hasResume = file != nil && len(file.Content) > 0
+		resumeDetail = "The selected résumé is unavailable."
+		if hasResume {
+			resumeDetail = "Selected résumé · " + file.Filename
+		}
+	} else {
+		hasResume, resumeDetail = h.checkPreflightResumeWithApps(ctx, p.ID, vault, body.ApplicationIDs, loadedApps)
+	}
+	if hasResume && len(body.JobIDs) > 0 && len(body.ApplicationIDs) > 0 && body.ResumeID == "" && body.ResumeVariantID == "" {
 		if ok, detail := h.checkPreflightResumeWithApps(ctx, p.ID, vault, nil, nil); !ok {
 			hasResume, resumeDetail = false, detail
 		}
@@ -383,6 +405,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		TargetSummary:            targetSummaryPtr,
 		UnansweredQuestionsCount: openRequestCount,
 		CreditsBalance:           creditsBalance,
+		CreditsReserved:          credits.reserved,
 		RunnerConnected:          runnerConnected,
 	})
 }

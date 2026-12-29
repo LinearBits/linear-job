@@ -1,9 +1,41 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 )
+
+type selectedFitResumeSource struct {
+	*fakeExtensionResumeLookup
+	variantReads int
+}
+
+func (s *selectedFitResumeSource) ResumeVariantMappingForOwner(context.Context, string, string) (json.RawMessage, bool, error) {
+	s.variantReads++
+	return json.RawMessage(`{"skills":[{"name":"Kubernetes"}]}`), true, nil
+}
+
+func TestApplicationFitsRespectEachSelectedVersion(t *testing.T) {
+	base, variant := "11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"
+	source := &selectedFitResumeSource{fakeExtensionResumeLookup: &fakeExtensionResumeLookup{
+		resumeID: base, mapping: json.RawMessage(`{"skills":[{"name":"Go"}]}`),
+	}}
+	h := &Handler{resumes: source}
+	apps := []Application{
+		{ResumeID: &base, CapturedDescription: "Required: Go and Kubernetes"},
+		{ResumeID: &base, ResumeVariantID: &variant, CapturedDescription: "Required: Go and Kubernetes"},
+		{ResumeID: &base, ResumeVariantID: &variant, CapturedDescription: "Kubernetes experience"},
+		{ResumeID: &variant, CapturedDescription: "Kubernetes experience"},
+	}
+	h.attachApplicationFits(context.Background(), proProfile().ID, appPointers(apps))
+	if source.variantReads != 1 || apps[0].Fit == nil || apps[1].Fit == nil ||
+		!slices.Contains(apps[0].Fit.MatchedSkills, "go") || !slices.Contains(apps[1].Fit.MatchedSkills, "kubernetes") ||
+		apps[2].Fit == nil || apps[3].Fit != nil {
+		t.Fatalf("unexpected fits: %v %v %v %v, variant reads %d", apps[0].Fit, apps[1].Fit, apps[2].Fit, apps[3].Fit, source.variantReads)
+	}
+}
 
 func TestEmployerWebsiteAcceptsOnlyTheEmployersOwnSite(t *testing.T) {
 	for raw, want := range map[string]string{

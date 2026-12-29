@@ -358,6 +358,7 @@ export function useJobApplicationActions({
         autoEnableIfPaused: true,
         bridge: companion,
       });
+      if (res.canceled) return;
       const run = res.queued[0];
       const skip = res.skipped[0];
       if (!run) {

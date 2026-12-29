@@ -667,8 +667,19 @@
 }
 .jobs-app .rstudio-ribbon__actions {
   display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 0.375rem;
+}
+@media (max-width: 639px) {
+  .jobs-app .rstudio-ribbon__actions {
+    width: 100%;
+  }
+  .jobs-app .rstudio-ribbon__actions button {
+    min-height: 2.5rem;
+  }
 }
 .jobs-app .rstudio-stage[data-draft] {
   border-color: color-mix(in oklab, var(--text) 35%, var(--border));

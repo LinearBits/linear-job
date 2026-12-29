@@ -6,14 +6,13 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 )
 
 const maxFitSkills = 24
 
-// ApplicationFit is how the caller's main résumé matches a tracked role, scored
+// ApplicationFit is how the selected résumé matches a tracked role, scored
 // the same way the Job Companion scores the page it was saved from.
 type ApplicationFit struct {
 	Score         int      `json:"score"`
@@ -22,23 +21,28 @@ type ApplicationFit struct {
 	MissingSkills []string `json:"missingSkills"`
 }
 
-// attachApplicationFits scores each application with a job description against
-// the caller's main résumé. A role or résumé with nothing to compare gets no
-// score instead of a zero.
+// Resolve each distinct document once per response. A missing selection uses
+// the caller's main résumé. A deleted or unavailable selection has no score.
 func (h *Handler) attachApplicationFits(ctx context.Context, profileID string, apps []*Application) {
-	if !slices.ContainsFunc(apps, func(app *Application) bool { return applicationPosting(app) != "" }) {
-		return
+	type selection struct{ resumeID, variantID string }
+	groups := make(map[selection][]*Application)
+	for _, app := range apps {
+		if applicationPosting(app) == "" {
+			continue
+		}
+		key := selection{derefOr(app.ResumeID, ""), derefOr(app.ResumeVariantID, "")}
+		groups[key] = append(groups[key], app)
 	}
-	scoreApplications(h.applicationFitMatcher(ctx, profileID), apps)
+	for key, group := range groups {
+		scoreApplications(h.applicationFitMatcher(ctx, profileID, key.resumeID, key.variantID), group)
+	}
 }
 
-// applicationFitMatcher is the résumé side of every fit in one response, or
-// nil when there is nothing to compare a posting with.
-func (h *Handler) applicationFitMatcher(ctx context.Context, profileID string) *resumeMatcher {
+func (h *Handler) applicationFitMatcher(ctx context.Context, profileID, resumeID, variantID string) *resumeMatcher {
 	if h.resumes == nil {
 		return nil
 	}
-	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
+	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, resumeID, variantID)
 	if err != nil {
 		slog.WarnContext(ctx, "jobs: application fit résumé lookup", "err", err)
 		return nil

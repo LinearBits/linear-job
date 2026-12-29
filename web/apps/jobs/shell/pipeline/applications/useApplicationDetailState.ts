@@ -205,6 +205,7 @@ export function useApplicationDetailAIApply({
         autoEnableIfPaused: true,
         bridge: companion,
       });
+      if (res.canceled) return;
       const skip = res.skipped[0];
       const run = res.queued[0];
       if (!run) {

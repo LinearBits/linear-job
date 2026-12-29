@@ -63,6 +63,15 @@ describe('extractTargetKeywords', () => {
   it('is empty without a description', () => {
     expect(extractTargetKeywords('   ')).toEqual([]);
   });
+
+  it('reads requirements phrased after the skill without counting ordinary verbs', () => {
+    const keywords = extractTargetKeywords('Go is required. React is preferred. React with empathy.');
+    expect(keywords.map(({ label, priority }) => [label, priority])).toEqual([
+      ['Go', 'Required'],
+      ['React', 'Preferred'],
+    ]);
+    expect(extractTargetKeywords('Go above and beyond. React with empathy.')).toEqual([]);
+  });
 });
 
 describe('keywordCoverage', () => {

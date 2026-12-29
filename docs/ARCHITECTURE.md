@@ -403,6 +403,8 @@ AI.
 Matches. Matches no longer ranks openings on the server. To score a résumé,
 open Compare skills on the job card, paste a job description or open the posting with Job Companion. Compare skills loads the selected résumé and role version with the saved description, shows the evidence for matching skills and distinguishes missing evidence from confirmed gaps.
 
+On a saved or in-progress application, choose the base résumé or one of its saved versions. The board scores each role with that selection and reads each distinct document once per response. A submitted card links to the receipt and exact file in AI Apply activity. The runner checks the queued document hash before upload.
+
 Uploads are read field by field ([Reading an upload](#reading-an-upload)): contact headline and
 tagline, each role's and school's location, a project's role and link, skills one per item with
 their category, and the headings the résumé itself prints. `adoptParsedSectionTitlesOver` moves
@@ -1461,6 +1463,9 @@ Queue responses keep existing open runs outside the live window out of the picke
 for jobs the server says are already applied or missing, and retain selections after retryable
 skips. When active runs exceed the live window, the picker reads a profile-scoped list of active
 application/run IDs and statuses, without loading their step histories, before offering saved roles.
+Before a web queue request, the approval dialog shows the target jobs and destinations, résumé
+availability, saved answer count and available and held credits. Canceling leaves the queue alone.
+The runner checks the current consent, selected file and reviewed answers before submitting.
 Pipeline refreshes this list on live AI Apply changes. The table and board link queued, running
 and needs-you labels to their exact runs, even when the application stays in Saved. The picker refreshes
 that list while open, pauses the check in hidden tabs, resumes it on visibility, and pauses new
@@ -1990,8 +1995,10 @@ from the defaults, so the next account to sign in never inherits (or pushes) it.
 reader's picks are kept: the next account takes them as its local copy, and an account whose
 set-aside copy is here gets that copy back with the picks laid over it.
 
-The featured roles and the extension store links are the `jobs` block of Learn's site config,
-edited at Admin → Jobs → Settings and read through `useJobsSiteConfig()`. Learn's command palette
+Operators set the extension marketplace links, board view and sort order at Admin → Jobs → Settings.
+The host registers `backend/siteconfig` to validate and publish the `jobs` block. The client reads it
+through `useJobsSiteConfig()` and applies the defaults in `web/apps/jobs/lib/siteConfig.ts`.
+Learn's command palette
 (⌘K) lists the Jobs destinations for viewers Jobs is open to.
 
 The old `/resume` route redirects to `/jobs/resumes`. The Interview Room keeps its own résumé

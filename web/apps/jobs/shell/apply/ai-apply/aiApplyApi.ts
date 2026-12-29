@@ -1,4 +1,5 @@
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   AUTO_THRESHOLD_DEFAULT,
   REVIEW_QUEUE_CAP_DEFAULT,
@@ -257,6 +258,7 @@ export async function deleteSiteAccount(id: string): Promise<void> {
 
 export interface AIApplyQueueResult {
   queued: AIApplyRun[];
+  canceled?: boolean;
   newlyQueued?: number;
   newlyQueuedIds?: string[];
   skipped: AIApplySkip[];
@@ -273,6 +275,31 @@ export async function queueAIApply(input: {
   /** The candidate checked that an earlier run did not submit these. */
   confirmNotSubmitted?: boolean;
 }): Promise<AIApplyQueueResult> {
+  const preview = await getAIApplyPreflight(input.jobIds, input.applicationIds, {
+    ...(input.resumeId ? { resumeId: input.resumeId } : {}),
+    ...(input.resumeVariantId ? { resumeVariantId: input.resumeVariantId } : {}),
+  });
+  const targets = preview.targetSummary?.targets ?? [];
+  if (!targets.length) {
+    throw new Error('No application destination is available. Check the saved job link.');
+  }
+  const details = preview.checks
+    .filter((check) => check.id === 'profile-resume' || check.id === 'answer-library')
+    .map((check) => check.detail);
+  const approved = await requestConfirm({
+    title: 'Approve AI Apply',
+    body: [
+      ...targets.map((target) => `${target.title} · ${target.company} · ${target.destination}`),
+      ...details,
+      `${preview.creditsBalance} credits available · ${preview.creditsReserved} held`,
+      'AI Apply may submit these applications using your selected résumé and saved answers. It pauses for new answers, signatures and declarations.',
+    ].join('\n\n'),
+    confirmLabel: 'Approve and queue',
+    tone: 'primary',
+  });
+  if (!approved) {
+    return { queued: [], skipped: [], canceled: true };
+  }
   return apiRequestOrThrow<AIApplyQueueResult>(`${BASE}/runs`, {
     method: 'POST',
     body: JSON.stringify({
@@ -438,6 +465,7 @@ interface PreflightCheck {
 }
 
 interface PreflightTargetSummary {
+  targets?: { title: string; company: string; destination: string }[];
   /** Every distinct queued target. */
   total: number;
   /** How many of them the channel and provider breakdown looked at. */
@@ -460,6 +488,7 @@ export interface PreflightResponse {
   targetSummary?: PreflightTargetSummary;
   unansweredQuestionsCount?: number;
   creditsBalance?: number;
+  creditsReserved?: number;
   runnerConnected?: boolean;
 }
 
@@ -522,10 +551,11 @@ export interface SubmissionProofResponse {
 export async function getAIApplyPreflight(
   jobIds: string[] = [],
   applicationIds: string[] = [],
+  selection?: { resumeId?: string; resumeVariantId?: string },
 ): Promise<PreflightResponse> {
   return apiRequestOrThrow<PreflightResponse>(`${BASE}/preflight`, {
     method: 'POST',
-    body: JSON.stringify({ jobIds, applicationIds }),
+    body: JSON.stringify({ jobIds, applicationIds, ...selection }),
   });
 }
 

@@ -44,6 +44,7 @@ type CompanionWakeOutcome =
 
 export interface DispatchAIApplyResult {
   queued: AIApplyRun[];
+  canceled?: boolean;
   newlyQueued: number;
   skipped: AIApplySkip[];
   emailSentCount: number;
@@ -244,6 +245,7 @@ export async function dispatchAIApply(input: {
 
   return {
     queued,
+    ...(response.canceled ? { canceled: true } : {}),
     newlyQueued,
     skipped,
     emailSentCount,
@@ -254,12 +256,13 @@ export async function dispatchAIApply(input: {
   };
 }
 
-/** Human-readable single-line toast summary after 1-click AI Apply. */
+/** Human-readable single-line toast summary after AI Apply. */
 export function formatDispatchToast(result: DispatchAIApplyResult): {
   text: string;
   tone: 'good' | 'info' | 'bad';
 } {
   if (result.queued.length === 0) {
+    if (result.canceled) return { text: 'AI Apply canceled before queuing.', tone: 'info' };
     const reason = result.skipped[0]?.reason;
     return {
       text: reason

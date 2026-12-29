@@ -1332,6 +1332,9 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if err != nil || app == nil || app.Status != "applied" || app.ApplyMethod != "ai" {
 		t.Fatalf("application %+v %v", app, err)
 	}
+	if app.SubmittedRunID != runID {
+		t.Fatalf("job card points to %q instead of submitted run %q", app.SubmittedRunID, runID)
+	}
 	if code, _, _ := call("POST", "/api/extension/v1/ai-apply/runs/"+runID+"/finish", token, map[string]any{"runnerId": "runner-1", "outcome": "submitted"}); code != http.StatusConflict {
 		t.Fatalf("double finish %d", code)
 	}

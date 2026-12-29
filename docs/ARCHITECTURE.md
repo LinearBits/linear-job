@@ -277,7 +277,8 @@ combines a separate read-only archive with an encrypted, editable tracker. The m
 `GET /api/jobs/private-workspace/access`. The index and `/files/{id}` endpoints independently
 require a signed-in, verified platform owner or admin matching the configured email. Other admins,
 impersonated sessions, suspended accounts and extension credentials have no access. The host injects
-a dedicated bucket reader and key through `jobcontract.PrivateWorkspace`. Missing configuration
+a dedicated archive reader and key through `jobcontract.PrivateWorkspace`. Development on loopback
+can use a read-only local directory. Missing configuration
 disables the workspace. Its files are never part of résumé storage, public profiles, account
 exports, AI context, search indexing or the browser extension.
 

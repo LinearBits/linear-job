@@ -276,24 +276,28 @@ func (r *Repository) createApplication(ctx context.Context, profileID, jobID, st
 }
 
 func (r *Repository) UpdateApplication(ctx context.Context, id, profileID string, upd ApplicationUpdate) (*Application, error) {
-	return r.updateApplication(ctx, id, profileID, upd, nil, "")
+	return r.updateApplication(ctx, id, profileID, upd, nil, "", nil)
 }
 
 // AdvanceApplicationFromMail moves an application forward from a reply and
 // writes its timeline event in the same transaction.
 func (r *Repository) AdvanceApplicationFromMail(ctx context.Context, id, profileID, status string) (*Application, error) {
+	return r.advanceApplicationFromMail(ctx, id, profileID, status, nil)
+}
+
+func (r *Repository) advanceApplicationFromMail(ctx context.Context, id, profileID, status string, receivedAt *time.Time) (*Application, error) {
 	if status != "applied" && status != "interviewing" && status != "offer" && status != "rejected" {
 		return nil, fmt.Errorf("unsupported mail application status %q", status)
 	}
 	return r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) bool {
 		return stageAdvances(current, status) && current != "offer"
-	}, movedStageNote(status)+" from mail")
+	}, movedStageNote(status)+" from mail", receivedAt)
 }
 
 // AdvanceApplicationStatusFromMail is AdvanceApplicationFromMail for the mail
 // webhook, which cannot import this package's Application type.
-func (r *Repository) AdvanceApplicationStatusFromMail(ctx context.Context, id, profileID, status string) error {
-	_, err := r.AdvanceApplicationFromMail(ctx, id, profileID, status)
+func (r *Repository) AdvanceApplicationStatusFromMail(ctx context.Context, id, profileID, status string, receivedAt time.Time) error {
+	_, err := r.advanceApplicationFromMail(ctx, id, profileID, status, &receivedAt)
 	return err
 }
 
@@ -307,7 +311,7 @@ func (r *Repository) AdvanceTrackedApplication(ctx context.Context, id, profileI
 	}
 	app, err := r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) bool {
 		return stageAdvances(current, status)
-	}, "")
+	}, "", nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -320,7 +324,7 @@ func (r *Repository) AdvanceTrackedApplication(ctx context.Context, id, profileI
 
 // updateApplication reads the stage under the row lock and returns it as
 // previousStatus; a non-empty stageNote writes that move's timeline event too.
-func (r *Repository) updateApplication(ctx context.Context, id, profileID string, upd ApplicationUpdate, advanceAllowed func(string) bool, stageNote string) (*Application, error) {
+func (r *Repository) updateApplication(ctx context.Context, id, profileID string, upd ApplicationUpdate, advanceAllowed func(string) bool, stageNote string, receivedAt *time.Time) (*Application, error) {
 	uid, ok := database.ResourceUUID(id)
 	if !ok {
 		return nil, nil
@@ -373,8 +377,12 @@ where application_id=$1::uuid and profile_id=$2::uuid
 		}
 		var current string
 		if upd.Status != nil || upd.ExpectedUpdatedAt != nil {
-			var sameVersion bool
-			if err := tx.QueryRow(ctx, `select status, $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz) from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`, uid, pid, upd.ExpectedUpdatedAt).Scan(&current, &sameVersion); err != nil {
+			var sameVersion, currentMail bool
+			if err := tx.QueryRow(ctx, `select status,
+       $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz),
+       $4::timestamptz is null or greatest(stage_entered_at, pipeline_activity_at) <= $4
+from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`,
+				uid, pid, upd.ExpectedUpdatedAt, receivedAt).Scan(&current, &sameVersion, &currentMail); err != nil {
 				if database.IsNoRows(err) {
 					return nil, nil
 				}
@@ -383,7 +391,7 @@ where application_id=$1::uuid and profile_id=$2::uuid
 			if !sameVersion {
 				return nil, errApplicationVersionConflict
 			}
-			if advanceAllowed != nil && !advanceAllowed(current) {
+			if !currentMail || (advanceAllowed != nil && !advanceAllowed(current)) {
 				return nil, nil
 			}
 		}

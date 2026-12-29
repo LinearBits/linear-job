@@ -343,7 +343,7 @@ Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resu
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in
 place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`).
 
-The account library supports four live source résumés on Free and twenty on Pro and for the active platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
+The account library defaults to four live source résumés on Free and twenty on Pro and for the active platform owner. The Jobs migration updates the previous Pro default in the shared catalog. A positive configured slot limit applies to the member’s uploads, drafts, restores and quota display. The database enforces this quota for uploads, drafts, and restores; the owner's
 studio reads the current limit from `GET /api/resumes/quota`.
 
 **Layout**
@@ -698,7 +698,7 @@ as **No response** after 60 days of silence, checked hourly in bounded, row-lock
 signed-in owner can disable this or choose 14–365 days in Settings → Pipeline rules or through
 Applications › More › Pipeline rules. Applied needs a known application date. Interviewing closes after half that
 window (at least 14 days, so 30 by default), counted from its last stage move, meaningful mail or
-interview slot; a recruiter reply reopens it to Interviewing, not Applied. Silence never reads
+interview slot. A late recruiter reply preserves the closed outcome. Silence never reads
 `updated_at`: note edits, drafts, catalog matches and automatic acknowledgements do not reset it.
 Meaningful recruiter replies and outbound application mail advance activity. Future reminders,
 pending interviews and active AI Apply runs hold entries open; Saved, Tentative and Offer are never
@@ -728,7 +728,7 @@ interview events (with their scheduling link) require the mail's `In-Reply-To`/`
 a message the candidate sent on that thread (not an earlier inbound Message-ID, which its sender
 chooses) and a meaningful classification. Other interview invites still land in Interviews, but
 without the scheduling link, the application or a stage move. Reminder emails never carry a
-scheduling link; Interviews shows it in-app. Closed rejections and withdrawals are preserved.
+scheduling link; Interviews shows it in-app. Closed applications keep their outcome unless the user reopens them. Older messages cannot override a newer stage. A meaningful reply clears pending follow-ups. Closing an application cancels pending reminders and interview tasks while keeping their history.
 
 ### Changing and deleting applications
 

@@ -94,6 +94,17 @@ func (r *Repository) updateInterviewEvent(ctx context.Context, id, profileID, st
 		row.StartsAt, row.EndsAt, row.Timezone, row.Location, row.ActionUrl,
 		row.CreatedAt, row.UpdatedAt,
 	)
+	if event.ApplicationID != "" && (status == "reopen" || status == "scheduled") {
+		var stage string
+		err := tx.QueryRow(ctx, `select status from jobs.jobtrace_applications
+where id = $1::uuid and profile_id = $2 for update`, event.ApplicationID, pid).Scan(&stage)
+		if err != nil {
+			return nil, fmt.Errorf("check interview application: %w", err)
+		}
+		if terminalApplicationStatus(stage) {
+			return nil, ErrInterviewChanged
+		}
+	}
 	closed := event.Status == "completed" || event.Status == "dismissed"
 	if status == "reopen" {
 		if !closed {

@@ -66,7 +66,7 @@ type InboundStore interface {
 	InboundMailFlood(ctx context.Context, profileID string) bool
 	ImportForwardedApplication(ctx context.Context, profileID, threadID string, sourceMessageID int64, candidate applymail.ForwardedApplication) (string, error)
 	RecordRecruiterActivity(ctx context.Context, profileID, applicationID, label string, at time.Time) error
-	AdvanceApplicationStatusFromMail(ctx context.Context, id, profileID, status string) error
+	AdvanceApplicationStatusFromMail(ctx context.Context, id, profileID, status string, receivedAt time.Time) error
 	SetEmailMessageLabel(ctx context.Context, id int64, profileID, label string) (bool, error)
 	ShouldForwardLabel(ctx context.Context, profileID, label string) bool
 	SettleEmailForward(ctx context.Context, messageID int64, profileID string, forward bool) error
@@ -477,7 +477,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	// writes stay unlabeled and return 500 so retries preserve the transition.
 	if !isForward && trustedThread && classification.Confidence >= 60 {
 		if status := applicationStatusForMailLabel(label); status != "" && thread.ApplicationID != "" {
-			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
+			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status, msg.ReceivedAt); err != nil {
 				telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "application_transition", "eventType", eventType)
 				return http.StatusInternalServerError, "application transition failed", err
 			}
@@ -546,7 +546,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		})
 		if eventErr != nil {
 			slog.WarnContext(ctx, "mailinbound: interview event creation failed", "message", msg.ID, "error", eventErr)
-		} else {
+		} else if event.Status != "dismissed" {
 			interviewEvent = &event
 		}
 	}

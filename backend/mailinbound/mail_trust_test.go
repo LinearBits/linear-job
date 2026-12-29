@@ -112,7 +112,7 @@ func (s *trustStore) RecordRecruiterActivity(context.Context, string, string, st
 	return nil
 }
 
-func (s *trustStore) AdvanceApplicationStatusFromMail(_ context.Context, id, _, status string) error {
+func (s *trustStore) AdvanceApplicationStatusFromMail(_ context.Context, id, _, status string, _ time.Time) error {
 	s.stageMoves = append(s.stageMoves, id+":"+status)
 	return nil
 }

@@ -87,8 +87,8 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 	if err := repo.RecordRecruiterActivity(ctx, owner, silentLoop, "recruiter", now); err != nil {
 		t.Fatal(err)
 	}
-	if app, err := repo.GetApplication(ctx, silentLoop, owner); err != nil || app.Status != "interviewing" {
-		t.Fatalf("recruiter reply must reopen the loop it closed %+v %v", app, err)
+	if app, err := repo.GetApplication(ctx, silentLoop, owner); err != nil || app.Status != "no_response" {
+		t.Fatalf("a late recruiter reply reopened a closed interview %+v %v", app, err)
 	}
 	for _, id := range []string{stale, notesOnly} {
 		app, err := repo.GetApplication(ctx, id, owner)
@@ -124,8 +124,17 @@ func TestPipelineLifecycleAndForwardImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	app, _ = repo.GetApplication(ctx, stale, owner)
-	if app.Status != "interviewing" || !app.AppliedAt.Equal(old) {
+	if app.Status != "no_response" || !app.AppliedAt.Equal(old) {
 		t.Fatalf("late interview %+v", app)
+	}
+	if err := repo.RecordRecruiterActivity(ctx, owner, recent, "rejection", old); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.AdvanceApplicationStatusFromMail(ctx, recent, owner, "rejected", old); err != nil {
+		t.Fatal(err)
+	}
+	if app, err := repo.GetApplication(ctx, recent, owner); err != nil || app.Status != "applied" {
+		t.Fatalf("stale mail changed an active job: %+v, %v", app, err)
 	}
 	reopened := "applied"
 	if _, err := repo.UpdateApplication(ctx, notesOnly, owner, ApplicationUpdate{Status: &reopened}); err != nil {

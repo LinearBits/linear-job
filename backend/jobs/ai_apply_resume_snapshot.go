@@ -15,7 +15,6 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 const maxApplyResumeSnapshotBytes = 25 << 20
@@ -93,27 +92,6 @@ type resumeSnapshotStore interface {
 	MarkResumeSnapshotUploaded(ctx context.Context, profileID, runID, runnerID, digest string) (bool, error)
 }
 
-func (r *Repository) MarkResumeSnapshotUploaded(ctx context.Context, profileID, runID, runnerID, digest string) (bool, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return false, err
-	}
-	rid, err := database.ParseUUID(runID)
-	if err != nil {
-		return false, err
-	}
-	tag, err := r.db.Pool().Exec(ctx, `
-update jobs.jobtrace_ai_apply_runs
-   set resume_snapshot = resume_snapshot || jsonb_build_object('uploadedAt', now()), updated_at = now()
- where profile_id = $1 and id = $2 and runner_id = $3
-   and status = 'running' and lease_expires_at > now()
-   and resume_snapshot->>'sha256' = $4`, pid, rid, runnerID, digest)
-	if err != nil {
-		return false, fmt.Errorf("record résumé snapshot: %w", err)
-	}
-	return tag.RowsAffected() == 1, nil
-}
-
 func (h *Handler) runnerResumeAttachment(ctx context.Context, profileID string, run *AIApplyRun) (*mail.Attachment, error) {
 	snapshot := run.ResumeSnapshot
 	if snapshot != nil && snapshot.UploadedAt != nil {
@@ -138,9 +116,10 @@ func (h *Handler) runnerResumeAttachment(ctx context.Context, profileID string, 
 	if file == nil || len(file.Content) != snapshot.Size || resumeDigest(file.Content) != snapshot.SHA256 {
 		return nil, errResumeChanged
 	}
-	ledger := h.storesView().aiApplyScreenshotStore
-	store, ok := h.repo.(resumeSnapshotStore)
-	if h.files == nil || ledger == nil || !ok {
+	stores := h.storesView()
+	ledger := stores.aiApplyScreenshotStore
+	store := stores.resumeSnapshotStore
+	if h.files == nil || ledger == nil || store == nil {
 		return nil, errors.New("résumé storage unavailable")
 	}
 	key := resumeSnapshotKey(profileID, run.ID)

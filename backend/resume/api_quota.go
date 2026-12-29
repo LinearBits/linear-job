@@ -7,6 +7,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 type resumeQuotaStore interface {
@@ -33,13 +34,24 @@ func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
-	limit, err := h.sourceLimit(WithSourceLimit(ctx, sourceLimitForProfile(p)), p.ID)
+	limit, err := h.sourceLimit(WithSourceLimit(ctx, h.profileSourceLimit(ctx, p)), p.ID)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]int{"limit": limit})
+}
+
+func (h *Handler) profileSourceLimit(ctx context.Context, p *jobcontract.Profile) int {
+	limit := sourceLimitForProfile(p)
+	if h.engine == nil || p == nil || p.IsAnonymous || p.ResolvedAdminRole() == jobcontract.RoleOwner {
+		return limit
+	}
+	if configured := h.engine.MeterLimit(ctx, access.Options(p), "resume_slots"); configured > 0 {
+		return configured
+	}
+	return limit
 }
 
 func sourceLimitForProfile(p *jobcontract.Profile) int {

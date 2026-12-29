@@ -24,6 +24,7 @@ type handlerStores struct {
 	aiApplyScreenshotStore         aiApplyScreenshotStore
 	aiApplyStartsPruner            aiApplyStartsPruner
 	aiApplyStore                   aiApplyStore
+	aiApplyTrialReader             aiApplyTrialReader
 	aiApplySweepStore              aiApplySweepStore
 	applicantPhotoPurger           applicantPhotoPurger
 	applicantPhotoStore            applicantPhotoStore
@@ -37,6 +38,7 @@ type handlerStores struct {
 	batchApplicationEventsStore    batchApplicationEventsStore
 	bounceSuppressionStore         bounceSuppressionStore
 	captureUndoStore               captureUndoStore
+	companyLogoStore               companyLogoStore
 	companyOpeningsStore           companyOpeningsStore
 	contactFollowUpWriter          contactFollowUpWriter
 	contactLeadFieldsStore         contactLeadFieldsStore
@@ -97,6 +99,7 @@ type handlerStores struct {
 	profileFillStore               profileFillStore
 	profilePatchStore              profilePatchStore
 	reapplyHistoryStore            reapplyHistoryStore
+	resumeSnapshotStore            resumeSnapshotStore
 	roleStore                      roleStore
 	savedSameJobStore              savedSameJobStore
 	searchFunnelStore              searchFunnelStore
@@ -179,6 +182,9 @@ func newHandlerStores(repo Store) *handlerStores {
 	if v, ok := repo.(aiApplyStore); ok {
 		s.aiApplyStore = v
 	}
+	if v, ok := repo.(aiApplyTrialReader); ok {
+		s.aiApplyTrialReader = v
+	}
 	if v, ok := repo.(aiApplySweepStore); ok {
 		s.aiApplySweepStore = v
 	}
@@ -217,6 +223,9 @@ func newHandlerStores(repo Store) *handlerStores {
 	}
 	if v, ok := repo.(captureUndoStore); ok {
 		s.captureUndoStore = v
+	}
+	if v, ok := repo.(companyLogoStore); ok {
+		s.companyLogoStore = v
 	}
 	if v, ok := repo.(companyOpeningsStore); ok {
 		s.companyOpeningsStore = v
@@ -392,6 +401,9 @@ func newHandlerStores(repo Store) *handlerStores {
 	if v, ok := repo.(reapplyHistoryStore); ok {
 		s.reapplyHistoryStore = v
 	}
+	if v, ok := repo.(resumeSnapshotStore); ok {
+		s.resumeSnapshotStore = v
+	}
 	if v, ok := repo.(roleStore); ok {
 		s.roleStore = v
 	}
@@ -482,6 +494,7 @@ var (
 	_ aiApplyScreenshotStore         = (*Repository)(nil)
 	_ aiApplyStartsPruner            = (*Repository)(nil)
 	_ aiApplyStore                   = (*Repository)(nil)
+	_ aiApplyTrialReader             = (*Repository)(nil)
 	_ aiApplySweepStore              = (*Repository)(nil)
 	_ applicantPhotoPurger           = (*Repository)(nil)
 	_ applicantPhotoStore            = (*Repository)(nil)
@@ -495,6 +508,7 @@ var (
 	_ batchApplicationEventsStore    = (*Repository)(nil)
 	_ bounceSuppressionStore         = (*Repository)(nil)
 	_ captureUndoStore               = (*Repository)(nil)
+	_ companyLogoStore               = (*Repository)(nil)
 	_ companyOpeningsStore           = (*Repository)(nil)
 	_ contactFollowUpWriter          = (*Repository)(nil)
 	_ contactLeadFieldsStore         = (*Repository)(nil)
@@ -555,6 +569,7 @@ var (
 	_ profileFillStore               = (*Repository)(nil)
 	_ profilePatchStore              = (*Repository)(nil)
 	_ reapplyHistoryStore            = (*Repository)(nil)
+	_ resumeSnapshotStore            = (*Repository)(nil)
 	_ roleStore                      = (*Repository)(nil)
 	_ savedSameJobStore              = (*Repository)(nil)
 	_ searchFunnelStore              = (*Repository)(nil)

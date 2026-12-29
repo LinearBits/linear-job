@@ -28,7 +28,8 @@ update jobs.jobtrace_applications
        snoozed_until = case when $5::timestamptz is null or snoozed_until = $5 then null else snoozed_until end,
        pipeline_activity_at = case when $4::bool then now() else pipeline_activity_at end,
        updated_at = now()
- where id = $1::uuid and profile_id = $2::uuid`, appID, profileID, optTimestamptz(nextAt), outreach, optTimestamptz(dueAt))
+ where id = $1::uuid and profile_id = $2::uuid
+   and status not in ('accepted','withdrawn','rejected','no_response')`, appID, profileID, optTimestamptz(nextAt), outreach, optTimestamptz(dueAt))
 	if err != nil {
 		return err
 	}

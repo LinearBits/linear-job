@@ -12,6 +12,23 @@ const (
 	FreeTrialSubmissions = 5
 )
 
+// PlanFeatures supplies the fallback grants when the live catalog is unavailable.
+func PlanFeatures(plan string) []string {
+	switch plan {
+	case "free", "starter":
+		return []string{jobcontract.FlagResumes, jobcontract.FlagJobtrace}
+	case "pro":
+		return []string{jobcontract.FlagResumes, jobcontract.FlagJobtrace, jobcontract.FlagAutoApply}
+	default:
+		return nil
+	}
+}
+
+// FeatureMinimums supplies the upgrade hint for features absent from the live plan catalog.
+func FeatureMinimums() map[string]string {
+	return map[string]string{jobcontract.FlagAIResume: "pro"}
+}
+
 // PlanLimits supplies the Jobs defaults for the host and standalone test catalog.
 // The billing engine resolves active grants and operator overrides first.
 func PlanLimits(plan string) map[string]int {

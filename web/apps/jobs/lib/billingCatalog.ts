@@ -40,8 +40,19 @@ export function isJobOffer(offer: BillingOffer) {
 }
 
 export const jobsServiceIds = ['jobs', 'resumes', 'autoapply'];
-export const jobsApplyDescription =
+const jobsApplyDescription =
   'Free includes five AI Apply browser submissions once per account. Pro includes monthly credits for browser and email applications.';
+
+export const jobsPricing = {
+  orderedFeatures: ['auto_apply'],
+  paidCards: ['auto_apply'],
+  legacyPaidGrants: ['auto_apply'],
+  labels: { auto_apply: 'Managed AI Apply' },
+  descriptions: { auto_apply: jobsApplyDescription },
+  visibleFeatures: ['auto_apply'],
+  appliesMeter: 'job_applies',
+  resumesMeter: 'resume_slots',
+};
 
 export function jobsComparisonHint(
   freeSlots: number | null,

@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_CHROME_EXTENSION_STORE_URL } from '@/lib/integrations/extensionStores';
+import { DEFAULT_CHROME_EXTENSION_STORE_URL } from '@jobs/lib/extensionStores';
 
 const authMock = vi.hoisted(() => ({
   configured: true,

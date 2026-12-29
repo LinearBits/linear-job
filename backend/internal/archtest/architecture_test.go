@@ -53,6 +53,7 @@ var allowedInternalDeps = map[string][]string{
 	"access":                    {},
 	"access/accesstest":         {"access"},
 	"eligibility":               {},
+	"siteconfig":                {},
 	"internal/applymail":        {},
 	"internal/config":           {},
 	"internal/jobai":            {},

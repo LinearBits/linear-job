@@ -19,8 +19,8 @@ import {
   EXTENSION_STORE_KEYS,
   EXTENSION_STORE_LABELS,
   type ExtensionStoreKey,
-} from '@/lib/integrations/extensionStores';
-import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
+} from '@jobs/lib/extensionStores';
+import { DEFAULT_JOBS_SITE_CONFIG } from '@jobs/lib/siteConfig';
 import type { JobsTab } from './jobsHealth';
 import type { JobsHealth } from './useJobsHealth';
 import {

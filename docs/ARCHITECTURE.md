@@ -638,6 +638,9 @@ columns on request. Cards show company, location, employment details, time in st
 and a ⋯ menu. A role can be snoozed for 3 days, 1 week or 2 weeks, and several roles can change
 stage together.
 
+Saved roles offer AI Apply in the table, board and application detail when a posting ID or
+usable link is available. A recruiter lead without either can still be tracked manually.
+
 The Pipeline table paginates at 25, 50, or 100 rows, with first/previous/next/last controls, a page
 jump, a range announcement, and page/size in the URL. Selecting all selects only the current page.
 The table scrolls within a bounded area with sticky headings; Board columns scroll independently and

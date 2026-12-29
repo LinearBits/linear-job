@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
 var (
@@ -29,6 +31,143 @@ type ResumeDiffChange struct {
 	After       string `json:"after"`
 	Reason      string `json:"reason"`
 	Placeholder bool   `json:"placeholder"`
+}
+
+// encodeBulletLine turns a bullet into one unique token line so diffmatchpatch
+// aligns whole bullets rather than characters or embedded newlines.
+func encodeBulletLine(text string) string {
+	return strings.ReplaceAll(strings.TrimSpace(text), "\n", "\x1e") + "\n"
+}
+
+type bulletAlignmentOp struct {
+	kind    string // "update", "add", "remove"
+	origIdx int
+	updIdx  int
+}
+
+// alignBullets uses Myers diff (sergi/go-diff, MIT) over trimmed bullets so
+// inserting or removing a bullet near the top does not shift every later bullet
+// into a spurious rewrite.
+func alignBullets(origBullets, updBullets []Bullet) []bulletAlignmentOp {
+	if len(origBullets) == 0 && len(updBullets) == 0 {
+		return nil
+	}
+	var origBuf, updBuf strings.Builder
+	for _, b := range origBullets {
+		origBuf.WriteString(encodeBulletLine(b.Text))
+	}
+	for _, b := range updBullets {
+		updBuf.WriteString(encodeBulletLine(b.Text))
+	}
+
+	dmp := diffmatchpatch.New()
+	a, b, lineArray := dmp.DiffLinesToChars(origBuf.String(), updBuf.String())
+	diffs := dmp.DiffCharsToLines(dmp.DiffMain(a, b, false), lineArray)
+
+	countLines := func(s string) int {
+		if s == "" {
+			return 0
+		}
+		return strings.Count(s, "\n")
+	}
+
+	var ops []bulletAlignmentOp
+	oi, ui := 0, 0
+	for i := 0; i < len(diffs); i++ {
+		d := diffs[i]
+		n := countLines(d.Text)
+		switch d.Type {
+		case diffmatchpatch.DiffEqual:
+			oi += n
+			ui += n
+		case diffmatchpatch.DiffDelete:
+			// Pair adjacent delete+insert runs as in-place edits up to the shorter run.
+			insN := 0
+			if i+1 < len(diffs) && diffs[i+1].Type == diffmatchpatch.DiffInsert {
+				insN = countLines(diffs[i+1].Text)
+				i++
+			}
+			paired := min(n, insN)
+			for k := range paired {
+				ops = append(ops, bulletAlignmentOp{kind: "update", origIdx: oi + k, updIdx: ui + k})
+			}
+			for k := paired; k < n; k++ {
+				ops = append(ops, bulletAlignmentOp{kind: "remove", origIdx: oi + k, updIdx: -1})
+			}
+			for k := paired; k < insN; k++ {
+				ops = append(ops, bulletAlignmentOp{kind: "add", origIdx: -1, updIdx: ui + k})
+			}
+			oi += n
+			ui += insN
+		case diffmatchpatch.DiffInsert:
+			for k := range n {
+				ops = append(ops, bulletAlignmentOp{kind: "add", origIdx: -1, updIdx: ui + k})
+			}
+			ui += n
+		}
+	}
+	return ops
+}
+
+func appendBulletDiffs(
+	changes []ResumeDiffChange,
+	hasPlaceholders bool,
+	origBullets, updBullets []Bullet,
+	idPrefix, pathPrefix, section, heading, editReason, addReason, removeReason string,
+) ([]ResumeDiffChange, bool) {
+	for _, op := range alignBullets(origBullets, updBullets) {
+		switch op.kind {
+		case "update":
+			origBullet := strings.TrimSpace(origBullets[op.origIdx].Text)
+			updBullet := strings.TrimSpace(updBullets[op.updIdx].Text)
+			if origBullet == updBullet {
+				continue
+			}
+			ph := hasPlaceholder(updBullet)
+			if ph {
+				hasPlaceholders = true
+			}
+			changes = append(changes, ResumeDiffChange{
+				ID:          fmt.Sprintf("%s-%d", idPrefix, op.updIdx),
+				Path:        fmt.Sprintf("%s[%d]", pathPrefix, op.updIdx),
+				Section:     section,
+				Title:       fmt.Sprintf("%s (Bullet %d)", heading, op.updIdx+1),
+				Before:      origBullet,
+				After:       updBullet,
+				Reason:      editReason,
+				Placeholder: ph,
+			})
+		case "add":
+			updBullet := strings.TrimSpace(updBullets[op.updIdx].Text)
+			ph := hasPlaceholder(updBullet)
+			if ph {
+				hasPlaceholders = true
+			}
+			changes = append(changes, ResumeDiffChange{
+				ID:          fmt.Sprintf("%s-%d", idPrefix, op.updIdx),
+				Path:        fmt.Sprintf("%s[%d]", pathPrefix, op.updIdx),
+				Section:     section,
+				Title:       fmt.Sprintf("%s (Added Bullet)", heading),
+				Before:      "",
+				After:       updBullet,
+				Reason:      addReason,
+				Placeholder: ph,
+			})
+		case "remove":
+			origBullet := strings.TrimSpace(origBullets[op.origIdx].Text)
+			changes = append(changes, ResumeDiffChange{
+				ID:          fmt.Sprintf("%s-%d-del", idPrefix, op.origIdx),
+				Path:        fmt.Sprintf("%s[%d]", pathPrefix, op.origIdx),
+				Section:     section,
+				Title:       fmt.Sprintf("%s (Removed Bullet)", heading),
+				Before:      origBullet,
+				After:       "",
+				Reason:      removeReason,
+				Placeholder: false,
+			})
+		}
+	}
+	return changes, hasPlaceholders
 }
 
 // DiffResumeMappings compares an original mapping with an AI-generated updated mapping,
@@ -78,59 +217,19 @@ func DiffResumeMappings(original, updated json.RawMessage) ([]ResumeDiffChange, 
 
 		if i < len(orig.Experience) {
 			origExp := orig.Experience[i]
-			// Check bullets
-			for bIdx, updBulletObj := range updExp.Bullets {
-				updBullet := strings.TrimSpace(updBulletObj.Text)
-				if bIdx < len(origExp.Bullets) {
-					origBullet := strings.TrimSpace(origExp.Bullets[bIdx].Text)
-					if origBullet != updBullet {
-						ph := hasPlaceholder(updBullet)
-						if ph {
-							hasPlaceholders = true
-						}
-						changes = append(changes, ResumeDiffChange{
-							ID:          fmt.Sprintf("diff-exp-%d-b-%d", i, bIdx),
-							Path:        fmt.Sprintf("experience[%d].bullets[%d]", i, bIdx),
-							Section:     "experience",
-							Title:       fmt.Sprintf("%s (Bullet %d)", heading, bIdx+1),
-							Before:      origBullet,
-							After:       updBullet,
-							Reason:      "Strengthened action verbs, removed fluff, and quantified impact",
-							Placeholder: ph,
-						})
-					}
-				} else {
-					// New bullet appended to existing role
-					ph := hasPlaceholder(updBullet)
-					if ph {
-						hasPlaceholders = true
-					}
-					changes = append(changes, ResumeDiffChange{
-						ID:          fmt.Sprintf("diff-exp-%d-b-%d", i, bIdx),
-						Path:        fmt.Sprintf("experience[%d].bullets[%d]", i, bIdx),
-						Section:     "experience",
-						Title:       fmt.Sprintf("%s (Added Bullet)", heading),
-						Before:      "",
-						After:       updBullet,
-						Reason:      "Added new bullet point",
-						Placeholder: ph,
-					})
-				}
-			}
-			// Check for deleted bullets in existing role
-			for bIdx := len(updExp.Bullets); bIdx < len(origExp.Bullets); bIdx++ {
-				origBullet := strings.TrimSpace(origExp.Bullets[bIdx].Text)
-				changes = append(changes, ResumeDiffChange{
-					ID:          fmt.Sprintf("diff-exp-%d-b-%d-del", i, bIdx),
-					Path:        fmt.Sprintf("experience[%d].bullets[%d]", i, bIdx),
-					Section:     "experience",
-					Title:       fmt.Sprintf("%s (Removed Bullet)", heading),
-					Before:      origBullet,
-					After:       "",
-					Reason:      "Removed redundant bullet point",
-					Placeholder: false,
-				})
-			}
+			changes, hasPlaceholders = appendBulletDiffs(
+				changes,
+				hasPlaceholders,
+				origExp.Bullets,
+				updExp.Bullets,
+				fmt.Sprintf("diff-exp-%d-b", i),
+				fmt.Sprintf("experience[%d].bullets", i),
+				"experience",
+				heading,
+				"Strengthened action verbs, removed fluff, and quantified impact",
+				"Added new bullet point",
+				"Removed redundant bullet point",
+			)
 		} else {
 			// Entirely new role added
 			bulletTexts := make([]string, len(updExp.Bullets))
@@ -197,56 +296,19 @@ func DiffResumeMappings(original, updated json.RawMessage) ([]ResumeDiffChange, 
 		}
 		if i < len(orig.Projects) {
 			origProj := orig.Projects[i]
-			for bIdx, updBulletObj := range updProj.Bullets {
-				updBullet := strings.TrimSpace(updBulletObj.Text)
-				if bIdx < len(origProj.Bullets) {
-					origBullet := strings.TrimSpace(origProj.Bullets[bIdx].Text)
-					if origBullet != updBullet {
-						ph := hasPlaceholder(updBullet)
-						if ph {
-							hasPlaceholders = true
-						}
-						changes = append(changes, ResumeDiffChange{
-							ID:          fmt.Sprintf("diff-proj-%d-b-%d", i, bIdx),
-							Path:        fmt.Sprintf("projects[%d].bullets[%d]", i, bIdx),
-							Section:     "projects",
-							Title:       fmt.Sprintf("%s (Bullet %d)", name, bIdx+1),
-							Before:      origBullet,
-							After:       updBullet,
-							Reason:      "Refined project outcome and technologies",
-							Placeholder: ph,
-						})
-					}
-				} else {
-					ph := hasPlaceholder(updBullet)
-					if ph {
-						hasPlaceholders = true
-					}
-					changes = append(changes, ResumeDiffChange{
-						ID:          fmt.Sprintf("diff-proj-%d-b-%d", i, bIdx),
-						Path:        fmt.Sprintf("projects[%d].bullets[%d]", i, bIdx),
-						Section:     "projects",
-						Title:       fmt.Sprintf("%s (Added Bullet)", name),
-						Before:      "",
-						After:       updBullet,
-						Reason:      "Added new project bullet",
-						Placeholder: ph,
-					})
-				}
-			}
-			for bIdx := len(updProj.Bullets); bIdx < len(origProj.Bullets); bIdx++ {
-				origBullet := strings.TrimSpace(origProj.Bullets[bIdx].Text)
-				changes = append(changes, ResumeDiffChange{
-					ID:          fmt.Sprintf("diff-proj-%d-b-%d-del", i, bIdx),
-					Path:        fmt.Sprintf("projects[%d].bullets[%d]", i, bIdx),
-					Section:     "projects",
-					Title:       fmt.Sprintf("%s (Removed Bullet)", name),
-					Before:      origBullet,
-					After:       "",
-					Reason:      "Removed redundant project bullet",
-					Placeholder: false,
-				})
-			}
+			changes, hasPlaceholders = appendBulletDiffs(
+				changes,
+				hasPlaceholders,
+				origProj.Bullets,
+				updProj.Bullets,
+				fmt.Sprintf("diff-proj-%d-b", i),
+				fmt.Sprintf("projects[%d].bullets", i),
+				"projects",
+				name,
+				"Refined project outcome and technologies",
+				"Added new project bullet",
+				"Removed redundant project bullet",
+			)
 		} else {
 			bulletTexts := make([]string, len(updProj.Bullets))
 			for bIdx, b := range updProj.Bullets {

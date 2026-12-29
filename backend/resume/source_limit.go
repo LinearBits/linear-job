@@ -4,13 +4,14 @@ import (
 	"context"
 	"strconv"
 
+	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // OwnerMaxResumesPerOwner is the source-resume quota for active platform owners.
 const OwnerMaxResumesPerOwner = 20
-const ProMaxResumesPerOwner = 20
+const ProMaxResumesPerOwner = access.ProResumeSlots
 
 type sourceLimitCtxKey struct{}
 

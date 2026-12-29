@@ -66,6 +66,37 @@ describe('extractTargetKeywords', () => {
 });
 
 describe('keywordCoverage', () => {
+  it('uses résumé evidence and excludes title and responsibility acronyms from gaps', () => {
+    const keywords = extractTargetKeywords(
+      'QA Backend Engineer\nRequired: Go, PostgreSQL and Kubernetes. Preferred: React and AWS. Build reliable APIs.',
+    );
+    const coverage = keywordCoverage(
+      {
+        ...base,
+        skills: [],
+        summary: 'Backend engineer building PostgreSQL services in Go and React.',
+        experience: [
+          {
+            ...base.experience[0]!,
+            bullets: [{ text: 'Improved Go and PostgreSQL throughput by 30%.', tags: [] }],
+          },
+        ],
+      },
+      keywords,
+    );
+    expect(coverage.covered.map((skill) => skill.label).sort()).toEqual([
+      'Go',
+      'PostgreSQL',
+      'React',
+    ]);
+    expect(coverage.missing.map((skill) => skill.label).sort()).toEqual(['AWS', 'Kubernetes']);
+  });
+
+  it('keeps acronyms explicitly listed as requirements', () => {
+    const keywords = extractTargetKeywords('Required: QA. Preferred: SOC2.');
+    expect(keywords.map((skill) => skill.label)).toEqual(['QA', 'SOC2']);
+  });
+
   it('splits covered from missing and weights requirements double', () => {
     const keywords = extractTargetKeywords(POSTING);
     const coverage = keywordCoverage(base, keywords);

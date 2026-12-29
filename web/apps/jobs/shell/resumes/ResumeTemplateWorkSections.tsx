@@ -1,4 +1,4 @@
-import { InsightTitle } from '@/shell/resume-insight/InsightText';
+import { InsightTitle } from '@jobs/shell/resume-insight/InsightText';
 import { joinPresent, tidyResumeText } from '@/platform/api/resumesApi';
 import type { ResumeExperience, ResumeProject } from './data/resumesApi';
 import {

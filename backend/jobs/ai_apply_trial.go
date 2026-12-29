@@ -10,7 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const aiApplyTrialLimit = 5
+const aiApplyTrialLimit = access.FreeTrialSubmissions
 
 type aiApplyTrial struct {
 	Limit            int `json:"limit"`

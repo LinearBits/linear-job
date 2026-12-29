@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FileTextIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { ResumeDocument } from '@/shell/resume-insight/ResumeDocument';
+import { ResumeDocument } from '@jobs/shell/resume-insight/ResumeDocument';
 import { getApplicantResumeSections } from '@jobs/platform/api/applicantResumeApi';
 import type { ApplicantDetail } from '@jobs/platform/api/employerApi';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';

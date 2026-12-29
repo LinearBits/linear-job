@@ -19,6 +19,8 @@ import {
   clampResumeFontScale,
 } from '../customize/resumeCanvasConfig';
 import type { ResumeMapping, ResumePresentation } from '../data/resumesApi';
+import { SectionBulletStyle } from '../customize/SectionBulletStyle';
+import { BULLET_SECTIONS } from '../sectionBullets';
 import { resolveTemplate } from '../ResumeTemplate';
 import { hasSourceStyle } from '../source/originalTemplate';
 import { describeSourceStyle } from '../source/sourceReport';
@@ -178,6 +180,20 @@ export function ResumeDesignPanel({
         onTemplateChange={onTemplateChange}
         onPresentationChange={onPresentationChange}
       />
+
+      <StudioCard title="Bullet styles" collapsible defaultOpen={false}>
+        <div className="grid gap-2">
+          {BULLET_SECTIONS.map((section) => (
+            <SectionBulletStyle
+              key={section}
+              section={section}
+              presentation={presentation}
+              onPresentationChange={onPresentationChange}
+              className="grid grid-cols-[1fr_1.3fr] items-center gap-2 text-xs text-ink2"
+            />
+          ))}
+        </div>
+      </StudioCard>
 
       <StudioCard
         title="Colour & alignment"

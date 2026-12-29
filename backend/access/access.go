@@ -68,7 +68,7 @@ func MeterLimit(ctx context.Context, e jobcontract.EntitlementEngine, p *jobcont
 func MonthlyApplyCredits(ctx context.Context, e jobcontract.EntitlementEngine, p *jobcontract.Profile) int {
 	opts := Options(p)
 	if jobcontract.Bypass(opts) {
-		return 200
+		return ProMonthlyApplies
 	}
 	if e == nil {
 		return 0

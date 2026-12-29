@@ -141,13 +141,13 @@ var credentialWords = map[string]bool{
 // namesCredential reports whether the token at next (the one just past a
 // lexicon match) turns that match into a credential name.
 func namesCredential(words []string, next int) bool {
-	return next < len(words) && credentialWords[words[next]]
+	return next < len(words) && credentialWords[strings.ToLower(words[next])]
 }
 
 // isSkillNeighbor reports whether w (a token adjacent to an ambiguous short
 // token) is itself a recognised skill or a language cue.
 func isSkillNeighbor(w string) bool {
-	if skillContextWords[w] {
+	if skillContextWords[strings.ToLower(w)] {
 		return true
 	}
 	return skillLexicon[normalizeSkillToken(w)]
@@ -165,6 +165,22 @@ func hasSkillContext(words []string, i int) bool {
 	return false
 }
 
+func hasGoContext(words []string, i int) bool {
+	if words[i] != "Go" {
+		return false
+	}
+	if i > 0 {
+		switch strings.ToLower(words[i-1]) {
+		case "in", "with", "using", "of", "required", "preferred", "skills":
+			return true
+		}
+	}
+	if i+2 < len(words) && (words[i+1] == "and" || words[i+1] == "or") {
+		return isSkillNeighbor(words[i+2])
+	}
+	return false
+}
+
 // normalizeSkillToken lowercases, trims and resolves aliases to canonical
 // form. Leading dots survive so ".net" stays distinguishable from "net".
 func normalizeSkillToken(s string) string {
@@ -177,10 +193,14 @@ func normalizeSkillToken(s string) string {
 	return s
 }
 
-// tokenizeSkillText splits free text into lowercase words, keeping the
-// symbols that are load-bearing in tech names (+ # . / -).
+// tokenizeSkillText normalizes case for literal evidence searches.
 func tokenizeSkillText(text string) []string {
-	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+	return skillWords(strings.ToLower(text))
+}
+
+// Keep casing for ambiguous skill names and symbols used in tech names (+ # . / -).
+func skillWords(text string) []string {
+	fields := strings.FieldsFunc(text, func(r rune) bool {
 		switch {
 		case unicode.IsLetter(r), unicode.IsDigit(r):
 			return false
@@ -197,7 +217,7 @@ func tokenizeSkillText(text string) []string {
 			continue
 		}
 		// Split slashed lists ("react/vue") but keep tokens like "ci/cd" whole.
-		if strings.Contains(f, "/") && !skillLexicon[normalizeSkillToken(f)] && skillAliases[f] == "" {
+		if strings.Contains(f, "/") && !skillLexicon[normalizeSkillToken(f)] && skillAliases[strings.ToLower(f)] == "" {
 			out = append(out, strings.Split(f, "/")...)
 			continue
 		}
@@ -212,7 +232,7 @@ func extractSkills(text string, into map[string]bool) map[string]bool {
 	if into == nil {
 		into = make(map[string]bool)
 	}
-	words := tokenizeSkillText(text)
+	words := skillWords(text)
 	for i := 0; i < len(words); {
 		matched := false
 		for n := 3; n >= 1; n-- {
@@ -226,7 +246,8 @@ func extractSkills(text string, into map[string]bool) map[string]bool {
 			// A bare ambiguous token ("c"/"r"/"go") only counts as a skill
 			// when a neighbour disambiguates it; unambiguous forms ("golang",
 			// "c++") and multi-word matches are unaffected.
-			if n == 1 && ambiguousShortSkills[words[i]] && !hasSkillContext(words, i) {
+			if n == 1 && ambiguousShortSkills[strings.ToLower(words[i])] && !hasSkillContext(words, i) &&
+				!hasGoContext(words, i) {
 				continue
 			}
 			if namesCredential(words, i+n) {

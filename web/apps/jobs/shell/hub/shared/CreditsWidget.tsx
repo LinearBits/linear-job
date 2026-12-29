@@ -24,6 +24,7 @@ const REASONS: Record<string, string> = {
   email_apply: 'Applied by email',
   email_apply_refund: 'Email apply refunded',
   ai_apply: 'AI Apply sent an application',
+  ai_apply_trial_used: 'AI Apply trial submission',
   ai_apply_duplicate: 'AI Apply (duplicate charge)',
   ai_apply_duplicate_refund: 'Duplicate charge refunded',
   monthly_grant: 'Monthly credits',
@@ -212,8 +213,11 @@ export function CreditsWidget() {
                 </p>
                 {credits?.aiApplyTrial ? (
                   <p className="mt-1 text-[length:var(--fs-xs)] text-ink2">
-                    AI Apply trial · {credits.aiApplyTrial.availableBalance} of {credits.aiApplyTrial.limit} left
-                    {credits.aiApplyTrial.reserved > 0 ? ` · ${credits.aiApplyTrial.reserved} held` : ''}
+                    AI Apply trial · {credits.aiApplyTrial.availableBalance} of{' '}
+                    {credits.aiApplyTrial.limit} left
+                    {credits.aiApplyTrial.reserved > 0
+                      ? ` · ${credits.aiApplyTrial.reserved} held`
+                      : ''}
                     . This trial does not renew.
                   </p>
                 ) : null}
@@ -287,11 +291,13 @@ export function CreditsWidget() {
                             entry.delta < 0 ? 'text-ink2' : 'text-good',
                           )}
                         >
-                          {entry.delta > 0
-                            ? `+${entry.delta.toLocaleString()}`
-                            : entry.delta < 0
-                              ? `−${Math.abs(entry.delta).toLocaleString()}`
-                              : '0'}
+                          {entry.reason === 'ai_apply_trial_used'
+                            ? '−1 trial'
+                            : entry.delta > 0
+                              ? `+${entry.delta.toLocaleString()}`
+                              : entry.delta < 0
+                                ? `−${Math.abs(entry.delta).toLocaleString()}`
+                                : '0'}
                         </span>
                       </li>
                     ))}

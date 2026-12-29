@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
@@ -33,7 +34,7 @@ func syncResumeStructureMeta(ctx context.Context, tx pgx.Tx, resumeID pgtype.UUI
 	return err
 }
 
-const MaxResumesPerOwner = 4
+const MaxResumesPerOwner = access.FreeResumeSlots
 
 var ErrResumeLimitReached = errors.New("resume limit reached")
 

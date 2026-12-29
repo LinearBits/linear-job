@@ -365,8 +365,10 @@ studio reads the current limit from `GET /api/resumes/quota`.
   savings, lenses (page breaks, 6-second scan, ATS text), zoom, save state and settings.
 
 **Hover to explain.** Any term on a résumé explains itself: what it is, questions about it, and
-where this résumé uses it. Every surface shares one host slice,
-`../linear-bits/web/src/shell/resume-insight/`: `ResumeInsightLayer` wraps any drawing of a résumé
+where this résumé uses it. Linear Job owns the shared reader, vocabulary and hover cards in
+`web/apps/jobs/shell/resume-insight/`. The host provides the live skills and loading hook through
+`@/shell/resume-insight` and imports `ResumeDocument` for its interview console.
+`ResumeInsightLayer` wraps any drawing of a résumé
 and takes an `audience`. A `candidate` (the studio, the parser) sees what to be ready to answer; an
 `interviewer` (the recruiter's candidate drawer, the interview console, a shared résumé) sees what
 to ask, and can add a question to their list where there is one. Hovering makes no AI call: the text

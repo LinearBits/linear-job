@@ -25,9 +25,9 @@ import {
   TermHeader,
   TermQuestions,
   TermUsage,
-} from '@/shell/resume-insight/TermInsightCard';
-import { termInsight } from '@/shell/resume-insight/termInsight';
-import type { TermFinder } from '@/shell/resume-insight/terms';
+} from '@jobs/shell/resume-insight/TermInsightCard';
+import { termInsight } from '@jobs/shell/resume-insight/termInsight';
+import type { TermFinder } from '@jobs/shell/resume-insight/terms';
 import {
   skillDedupKey,
   skillEntryFor,

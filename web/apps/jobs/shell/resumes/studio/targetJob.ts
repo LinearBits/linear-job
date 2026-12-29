@@ -168,7 +168,7 @@ export function extractTargetKeywords(description: string, max = 30): TargetKeyw
   const preferred = /\b(preferred|nice to have|bonus|optional|a plus|desirable)\b/i;
 
   const out = new Map<string, TargetKeyword>();
-  const add = (label: string) => {
+  const add = (label: string, acronym = false) => {
     const key = skillDedupKey(label);
     if (!key || out.has(key)) return;
     const pattern = termPattern(label);
@@ -177,6 +177,7 @@ export function extractTargetKeywords(description: string, max = 30): TargetKeyw
     const mentions = lines.filter((line) => pattern.test(line));
     const required = mentions.find((line) => REQUIREMENT_LINE.test(line) && !preferred.test(line));
     const preference = mentions.find((line) => preferred.test(line));
+    if (!required && !preference && (acronym || /^(?:qa|apis?)$/i.test(label))) return;
     const priority = required ? 'Required' : preference ? 'Preferred' : 'Mentioned';
     const weight: 1 | 2 = seenTwice || required ? 2 : 1;
     out.set(key, {
@@ -206,7 +207,7 @@ export function extractTargetKeywords(description: string, max = 30): TargetKeyw
     if (ACRONYM_STOP.has(token.toUpperCase())) continue;
     // CamelCase/ACRONYM tokens only: "GraphQL", "SOC2", "gRPC" — not "The".
     if (!/[A-Z].*[A-Z0-9]/.test(token.slice(1)) && !/^[A-Z0-9]{2,}$/.test(token)) continue;
-    add(token);
+    add(token, true);
   }
   return [...out.values()].sort((a, b) => b.weight - a.weight).slice(0, max);
 }

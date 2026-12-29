@@ -3,7 +3,7 @@ import { Loader2Icon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { pageTitle, useDocumentTitle } from '@/shell/jobsHostSeam';
-import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
+import { ResumeInsightLayer } from '@jobs/shell/resume-insight/ResumeInsightLayer';
 import { ResumeTemplate } from '../ResumeTemplate';
 import { PublicResumeHeader } from './PublicResumeHeader';
 import { fetchSharedResume } from './resumeShareApi';

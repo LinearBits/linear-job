@@ -32,6 +32,7 @@ import {
   clampResumeFontScale,
 } from './resumeCanvasConfig';
 import { availableResumeTemplates, resolveTemplate } from '../ResumeTemplate';
+import { SectionBulletStyle } from './SectionBulletStyle';
 import { BULLET_SECTIONS } from '../sectionBullets';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
@@ -453,30 +454,12 @@ export function ResumeCanvasInspector({
                       <PlusIcon />
                     </button>
                     {BULLET_SECTIONS.includes(section) && (
-                      <label className="resume-inspector__bullet-style">
-                        Bullets
-                        <select
-                          aria-label={`${sectionLabel(section)} bullet style`}
-                          value={presentation.sectionBulletStyles?.[section] ?? ''}
-                          onChange={(event) => {
-                            const styles = { ...presentation.sectionBulletStyles };
-                            const value = event.currentTarget.value;
-                            if (value === 'round' || value === 'square' || value === 'dash') {
-                              styles[section] = value;
-                            } else {
-                              delete styles[section];
-                            }
-                            onPresentationChange({
-                              sectionBulletStyles: Object.keys(styles).length ? styles : undefined,
-                            });
-                          }}
-                        >
-                          <option value="">Template default</option>
-                          <option value="round">• Round</option>
-                          <option value="square">▪ Square</option>
-                          <option value="dash">– Dash</option>
-                        </select>
-                      </label>
+                      <SectionBulletStyle
+                        section={section}
+                        presentation={presentation}
+                        onPresentationChange={onPresentationChange}
+                        className="resume-inspector__bullet-style"
+                      />
                     )}
                   </article>
                 );

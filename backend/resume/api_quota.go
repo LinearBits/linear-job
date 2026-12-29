@@ -48,7 +48,7 @@ func (h *Handler) profileSourceLimit(ctx context.Context, p *jobcontract.Profile
 	if h.engine == nil || p == nil || p.IsAnonymous || p.ResolvedAdminRole() == jobcontract.RoleOwner {
 		return limit
 	}
-	if configured := h.engine.MeterLimit(ctx, access.Options(p), "resume_slots"); configured > 0 {
+	if configured := h.engine.MeterLimit(ctx, access.Options(p), access.MeterResumeSlots); configured > 0 {
 		return configured
 	}
 	return limit

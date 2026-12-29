@@ -14,7 +14,7 @@ import {
   WrenchIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, PageGrid, PageStack, RADIUS_CTRL } from '@linearbits/sdk/ui';
-import { InsightText } from '@/shell/resume-insight/InsightText';
+import { InsightText } from '@jobs/shell/resume-insight/InsightText';
 import { formatDateRange } from '../lib/resumeUtils';
 import { safeEmailLink, safePhoneLink, safeWebLink } from '../lib/links';
 import type { ParsedResume } from '../lib/types';

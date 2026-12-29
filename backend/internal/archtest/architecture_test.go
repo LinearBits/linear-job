@@ -51,7 +51,7 @@ var allowedInternalDeps = map[string][]string{
 	"cmd/migrate":               {"internal/config", "internal/jobdb"},
 	"cmd/server":                {".", "internal/config"},
 	"access":                    {},
-	"access/accesstest":         {},
+	"access/accesstest":         {"access"},
 	"eligibility":               {},
 	"internal/applymail":        {},
 	"internal/config":           {},

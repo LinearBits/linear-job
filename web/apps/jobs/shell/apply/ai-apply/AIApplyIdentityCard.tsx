@@ -14,9 +14,6 @@ import { copyToClipboard, errorText } from './aiApplyHelpers';
 import { AIApplySecretValue } from './AIApplySecretValue';
 import { SettingsBlock, SettingsRow, SettingsSection } from './AIApplySettingsUI';
 
-/** The server refuses shorter (or common) shared portal passwords. */
-const SHARED_PASSWORD_MIN = 12;
-
 function CopyField({
   label,
   value,
@@ -70,14 +67,11 @@ export function IdentityCard({
   const { identity, accountSites } = overview;
   const [editingCreds, setEditingCreds] = useState(false);
   const [usernameInput, setUsernameInput] = useState(identity.username || '');
-  const [passwordInput, setPasswordInput] = useState('');
   const [savingCreds, setSavingCreds] = useState(false);
   const [credError, setCredError] = useState('');
   const [credSuccess, setCredSuccess] = useState('');
   const [credRevision, setCredRevision] = useState(0);
   const sites = `${accountSites.slice(0, 4).join(', ')}${accountSites.length > 4 ? ', …' : ''}`;
-  const weakPassword = Boolean(identity.hasCustomPassword && identity.sharedPasswordWeak);
-
   const clearSharedPassword = async () => {
     if (savingCreds) return;
     setSavingCreds(true);
@@ -95,11 +89,10 @@ export function IdentityCard({
     }
   };
 
-  const saveSharedCredentials = async () => {
+  const saveUsername = async () => {
     if (savingCreds) return;
     const trimmedUser = usernameInput.trim();
-    const hasPw = passwordInput.length > 0;
-    if (!trimmedUser && !hasPw) return;
+    if (!trimmedUser) return;
     if (
       trimmedUser &&
       (trimmedUser.length < 3 || trimmedUser.length > 80 || /\s/.test(trimmedUser))
@@ -107,24 +100,13 @@ export function IdentityCard({
       setCredError('Username must be 3–80 non-space characters.');
       return;
     }
-    if (hasPw && (passwordInput.length < SHARED_PASSWORD_MIN || passwordInput.length > 200)) {
-      setCredError(`Password must be ${SHARED_PASSWORD_MIN}–200 characters.`);
-      return;
-    }
     setSavingCreds(true);
     setCredError('');
     setCredSuccess('');
     try {
-      await updateAIApplyCredentials({
-        ...(trimmedUser && trimmedUser !== identity.username ? { username: trimmedUser } : {}),
-        ...(hasPw ? { password: passwordInput } : {}),
-      });
-      setPasswordInput('');
+      await updateAIApplyCredentials({ username: trimmedUser });
       setEditingCreds(false);
-      setCredRevision((v) => v + 1);
-      setCredSuccess(
-        'Saved. Used in Job Companion and AI Apply (per-site if a portal refuses them).',
-      );
+      setCredSuccess('Username saved for new accounts.');
       onChanged();
     } catch (err) {
       setCredError(errorText(err, 'Could not save portal credentials.'));
@@ -137,7 +119,7 @@ export function IdentityCard({
     <SettingsSection
       id="apply-identity"
       title="Applies as"
-      help="Your shared sign-up email, username, and portal password for employer sites — used in Job Companion and AI Apply."
+      help="Use one application email and username across employer sites. Each new account gets its own password."
     >
       <SettingsRow
         label="Apply email"
@@ -182,50 +164,35 @@ export function IdentityCard({
         help="Used where a sign-up form asks for a username as well as the email."
       >
         <CopyField label="Username" value={identity.username} />
-      </SettingsRow>
-      <SettingsRow
-        label="Shared portal password"
-        description={
-          !identity.secretsReady ? (
-            <span className="text-warn">
-              Encrypted password storage is unavailable right now. You can still use your apply
-              email and username.
-            </span>
-          ) : weakPassword ? (
-            <span className="text-warn">
-              This password is too short or too common. Set one of at least {SHARED_PASSWORD_MIN}{' '}
-              characters, or clear it so each site gets its own random password.
-            </span>
-          ) : identity.hasCustomPassword ? (
-            `Used to sign up and sign in on employer portals (${sites}).`
-          ) : (
-            `When a site needs an account (${sites}), you can use this email and username with a new random password for that site alone.`
-          )
-        }
-      >
-        {identity.secretsReady && !editingCreds ? (
+        {!editingCreds ? (
           <button
-            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             onClick={() => {
               setUsernameInput(identity.username || '');
-              setPasswordInput('');
               setCredError('');
               setCredSuccess('');
               setEditingCreds(true);
             }}
           >
-            {weakPassword
-              ? 'Set a stronger password'
-              : identity.hasCustomPassword
-                ? 'Edit username & password'
-                : 'Set my username & password'}
+            Edit username
           </button>
         ) : null}
-        {weakPassword && !editingCreds ? (
+      </SettingsRow>
+      <SettingsRow
+        label="Site passwords"
+        description={
+          identity.secretsReady
+            ? `Linear Job generates and encrypts a unique password for each new account, including on ${sites || 'employer sites'}. Manage saved logins below.`
+            : 'Encrypted storage is unavailable. Account creation will resume when it returns.'
+        }
+      />
+      {identity.hasCustomPassword && !editingCreds ? (
+        <SettingsRow
+          label="Previous shared password"
+          description="Keep this password for older logins or remove it when you no longer need it."
+        >
           <button
-            tabIndex={savingCreds ? -1 : 0}
             type="button"
             className={APPLY_BTN_SOFT}
             disabled={savingCreds}
@@ -233,8 +200,8 @@ export function IdentityCard({
           >
             Clear it
           </button>
-        ) : null}
-      </SettingsRow>
+        </SettingsRow>
+      ) : null}
       {identity.secretsReady && identity.hasCustomPassword && !editingCreds ? (
         <SettingsBlock className="pt-0">
           <AIApplySecretValue
@@ -258,10 +225,10 @@ export function IdentityCard({
           ) : null}
           {editingCreds ? (
             <form
-              className="grid gap-2 sm:grid-cols-2"
+              className="grid gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
-                void saveSharedCredentials();
+                void saveUsername();
               }}
             >
               <label className="flex flex-col gap-1 text-[length:var(--fs-2xs)] text-ink2">
@@ -279,24 +246,6 @@ export function IdentityCard({
                   onChange={(e) => setUsernameInput(e.target.value)}
                 />
               </label>
-              <label className="flex flex-col gap-1 text-[length:var(--fs-2xs)] text-ink2">
-                Shared portal password (encrypted at rest)
-                <input
-                  type="password"
-                  className={APPLY_INPUT}
-                  value={passwordInput}
-                  minLength={SHARED_PASSWORD_MIN}
-                  maxLength={200}
-                  autoComplete="new-password"
-                  placeholder={
-                    identity.hasCustomPassword && !weakPassword
-                      ? 'Leave blank to keep current'
-                      : `At least ${SHARED_PASSWORD_MIN} characters`
-                  }
-                  disabled={savingCreds}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                />
-              </label>
               <div className="flex flex-wrap justify-end gap-1.5 sm:col-span-2">
                 <button
                   tabIndex={savingCreds ? -1 : 0}
@@ -305,7 +254,6 @@ export function IdentityCard({
                   disabled={savingCreds}
                   onClick={() => {
                     setEditingCreds(false);
-                    setPasswordInput('');
                     setCredError('');
                   }}
                 >
@@ -317,13 +265,13 @@ export function IdentityCard({
                   className={APPLY_BTN_PRIMARY}
                   disabled={
                     savingCreds ||
-                    (!passwordInput && usernameInput.trim() === (identity.username || ''))
+                    !usernameInput.trim() || usernameInput.trim() === (identity.username || '')
                   }
                 >
                   {savingCreds ? (
                     <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                   ) : null}
-                  Save credentials
+                  Save username
                 </button>
               </div>
             </form>

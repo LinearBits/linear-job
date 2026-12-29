@@ -99,7 +99,9 @@ export function CreditsMenuItem({ close }: { close: () => void }) {
     state.phase === 'ready'
       ? state.credits.unlimited
         ? 'Unlimited'
-        : `${(state.credits.availableBalance ?? state.credits.balance).toLocaleString()} left · one per application sent`
+        : state.credits.aiApplyTrial
+          ? `${state.credits.aiApplyTrial.availableBalance} trial submissions · ${state.credits.availableBalance} email credits`
+          : `${(state.credits.availableBalance ?? state.credits.balance).toLocaleString()} left · one per application sent`
       : state.phase === 'error'
         ? 'Could not load your balance'
         : 'Loading your balance';
@@ -204,9 +206,17 @@ export function CreditsWidget() {
                       : 'Application credits'}
                 </p>
                 <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
-                  One credit per application sent by AI Apply or email. Assisted Apply, kits and
-                  tracking are free.
+                  {credits?.aiApplyTrial
+                    ? 'One credit per email application. Your AI Apply trial is separate.'
+                    : 'One credit per application sent by AI Apply or email. Assisted Apply, kits and tracking are free.'}
                 </p>
+                {credits?.aiApplyTrial ? (
+                  <p className="mt-1 text-[length:var(--fs-xs)] text-ink2">
+                    AI Apply trial · {credits.aiApplyTrial.availableBalance} of {credits.aiApplyTrial.limit} left
+                    {credits.aiApplyTrial.reserved > 0 ? ` · ${credits.aiApplyTrial.reserved} held` : ''}
+                    . This trial does not renew.
+                  </p>
+                ) : null}
                 {credits && !credits.unlimited && credits.reserved > 0 ? (
                   <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
                     AI Apply runs in progress are holding {credits.reserved.toLocaleString()} of

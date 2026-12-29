@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-bits/shared/netguard"
 )
@@ -228,6 +229,39 @@ func extractVerificationForRun(m inboundApplyMail, run *AIApplyRun) (code, link 
 		o := verificationLinkOrigin(candidate)
 		return o != "" && allowed[o]
 	})
+}
+
+// A shared ATS sender may represent more than one employer. Only return a
+// credential when both the message and the application are unambiguous.
+func matchRunnerVerification(run *AIApplyRun, mails []inboundApplyMail) (*inboundApplyMail, bool) {
+	var match *inboundApplyMail
+	for i := range mails {
+		code, link := extractVerificationForRun(mails[i], run)
+		if code == "" && link == "" {
+			continue
+		}
+		if match != nil {
+			return nil, true
+		}
+		match = &mails[i]
+	}
+	return match, false
+}
+
+func competingVerification(run *AIApplyRun, mail inboundApplyMail, others []AIApplyRun) bool {
+	for i := range others {
+		other := &others[i]
+		if other.ID == run.ID || other.Channel != "browser" || other.StartedAt == nil ||
+			other.StartedAt.After(mail.ReceivedAt.Add(30*time.Second)) ||
+			(other.FinishedAt != nil && other.FinishedAt.Before(mail.ReceivedAt.Add(-30*time.Second))) {
+			continue
+		}
+		code, link := extractVerificationForRun(mail, other)
+		if code != "" || link != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // extractInboxVerification reads a verification mail for the companion's

@@ -73,8 +73,8 @@ func (h *Handler) answersForReview(ctx context.Context, learning aiApplyLearning
 	}
 	approved := approvedAnswerIndex(run)
 	pending := slices.DeleteFunc(answersAwaitingReview(answers), func(a ReviewedAnswer) bool {
-		_, ok := approved[normalizeQuestion(a.Question)]
-		return ok
+		answer, ok := approved[normalizeQuestion(a.Question)]
+		return ok && answer == a.Answer
 	})
 	if !includeLetter || slices.ContainsFunc(pending, func(a ReviewedAnswer) bool { return coverLetterQuestion(a.Question) }) {
 		return pending, nil
@@ -128,9 +128,6 @@ func (h *Handler) holdMissingCoverLetter(ctx context.Context, store aiApplyStore
 	learning, ok := h.learningStore()
 	if !ok {
 		return nil, nil
-	}
-	if settings, err := store.GetAIApplySettings(ctx, profileID); err != nil || !settings.ReviewBeforeSubmit {
-		return nil, err
 	}
 	pending, err := h.answersForReview(ctx, learning, profileID, run, true)
 	if err != nil || !slices.ContainsFunc(pending, func(a ReviewedAnswer) bool { return coverLetterQuestion(a.Question) }) {

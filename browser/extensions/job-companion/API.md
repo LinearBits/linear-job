@@ -419,7 +419,7 @@ A run that is queued but held by pacing (the candidate's daily or hourly limits,
 
 The runner opens `run.applyUrl` (falling back to `packet.job.applyUrl`; HTTPS only) in a background tab. `account.exists: false` means it creates the employer-site account if the site demands one; `true` means it signs in. A sign-up form gets `account.email` in its email fields (including a re-enter-email field) and `account.siteUsername` — the candidate's one stable username — in a separate username field; a sign-in form gets `account.username`, the login the account was created with (the apply email for a new account). When `exists` is `false`, `password` is a new random password generated for this site alone (every employer site gets its own) and `passwordRef` is an opaque token bound to this run that names it; the runner echoes `passwordRef` on `/account` so the server stores exactly the password typed. The packet stays in memory for the run and is never written to storage. The first autofill pass fills core contact fields; saved screening answers are resolved on the server through `/answers`, so the claim packet omits the candidate's answer library. `policy.maxPages` defaults to 12 when absent.
 
-While review before submit is on, a cover letter AI wrote that the candidate has neither edited nor approved is withheld: `coverLetter` is empty and `policy.coverLetterHeld` is `true` (absent otherwise). The candidate approves it with the run's other answers, and the next claim of the run carries the approved text in `coverLetter` and `approvedAnswers`.
+A cover letter AI wrote that the candidate has neither edited nor approved is withheld: `coverLetter` is empty and `policy.coverLetterHeld` is `true` (absent otherwise). The candidate approves it with the run's other answers, and the next claim of the run carries the approved text in `coverLetter` and `approvedAnswers`.
 
 The runner types a site password only on the claimed HTTPS apply origin and the host in `account.siteKey`. On shared ATS boards, the tenant path (or Greenhouse `for` board) must also match. The page routine rechecks the exact tab URL and rejects sign-in forms that submit outside that site scope; a mismatch pauses the run for the user with `account-site`.
 
@@ -488,6 +488,8 @@ The body also carries `runnerId`. `step` is one of `open`, `apply-button`, `sign
 The `submit` event is the server's last chance to stop a run before Submit. `409 { "code": "review_required" }` there means the user must review the answers first: the runner does not click Submit, finishes `needs_user` / `review-before-submit`, keeps the tab, and shows "Review the answers AI Apply wrote for <title> at <company> in Linear Jobs → AI Apply. The run continues once you approve them."
 
 When the claim set `policy.coverLetterHeld`, the `submit` event adds `"coverLetterField"`: whether any form of the run had an empty cover letter field (a text box or a file). The server then puts the withheld letter up for approval too, unless the value is `false`; without the field it assumes there was one. A run that stops on a required cover letter file (`unknown-field:Cover letter…`) becomes the same review hold, and its `finish` answers `200` with `reason: "review-before-submit"`.
+
+A résumé download returning `409` with `code: "resume_changed"` stops the run for review. The candidate must cancel and queue the updated document. An ambiguous verification response pauses for manual verification.
 
 ### `POST /ai-apply/runs/{id}/proof`
 

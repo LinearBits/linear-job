@@ -104,7 +104,7 @@ func postRunnerEvent(t *testing.T, store Store, token, runID, step string) *http
 	return rec
 }
 
-func TestAnswersAwaitingReviewAreTheFreeTextAIApplyWrote(t *testing.T) {
+func TestAnswersAwaitingReviewIncludeOptionFields(t *testing.T) {
 	got := answersAwaitingReview([]RunAnswer{
 		{Key: "why us", Label: "Why us?", Answer: "Because.", Source: "ai"},
 		{Key: "cover", Label: "", Answer: "Dear team", Source: "template"},
@@ -114,8 +114,8 @@ func TestAnswersAwaitingReviewAreTheFreeTextAIApplyWrote(t *testing.T) {
 		{Key: "blank", Label: "Blank", Answer: "  ", Source: "ai"},
 		{Key: "profile", Label: "Email", Answer: "a@b.test", Source: "profile"},
 	})
-	want := []ReviewedAnswer{{Question: "Why us?", Answer: "Because."}, {Question: "cover", Answer: "Dear team"}}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	want := []ReviewedAnswer{{Question: "Why us?", Answer: "Because."}, {Question: "cover", Answer: "Dear team"}, {Question: "Visa?", Answer: "Yes"}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("awaiting review = %+v, want %+v", got, want)
 	}
 }
@@ -131,10 +131,13 @@ func TestSubmitEventHoldsARunWithUnapprovedAIAnswers(t *testing.T) {
 		wantHeld bool
 	}{
 		{name: "AI answer, review on", reviewOn: true, answers: []RunAnswer{pending}, wantHeld: true},
-		{name: "review off", reviewOn: false, answers: []RunAnswer{pending}},
-		{name: "already approved", reviewOn: true, approved: true, answers: []RunAnswer{pending}},
+		{name: "review off", reviewOn: false, answers: []RunAnswer{pending}, wantHeld: true},
+		{name: "changed answer", reviewOn: true, approved: true, answers: []RunAnswer{pending}, wantHeld: true},
+		{name: "already approved", reviewOn: true, approved: true, answers: []RunAnswer{
+			{Key: "why us", Label: "Why us?", Answer: "Mine.", Source: "ai"},
+		}},
 		{name: "approved, then a new question", reviewOn: true, approved: true, wantHeld: true,
-			answers: []RunAnswer{{Key: "anything else", Label: "Anything else?", Answer: "No.", Source: "ai"}, pending}},
+			answers: []RunAnswer{{Key: "anything else", Label: "Anything else?", Answer: "No.", Source: "ai"}, {Label: "Why us?", Answer: "Mine.", Source: "ai"}}},
 		{name: "nothing AI wrote", reviewOn: true, answers: []RunAnswer{{Key: "salary", Label: "Salary", Answer: "100k", Source: "library"}}},
 	}
 	for _, tc := range cases {
@@ -163,6 +166,15 @@ func TestSubmitEventHoldsARunWithUnapprovedAIAnswers(t *testing.T) {
 				t.Fatalf("review answers=%+v notes=%v", store.reviewSet, store.notifications)
 			}
 		})
+	}
+}
+
+func TestSubmitEventCannotBypassUnavailableReviewStorage(t *testing.T) {
+	const token = "ljx_review_offline"
+	store := newPossibleSubmitFinishStore(token, "open", "fill")
+	rec := postRunnerEvent(t, store, token, store.run.ID, "submit")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("submit with missing review storage = %d, want 503", rec.Code)
 	}
 }
 
@@ -319,7 +331,7 @@ func TestRunnerAnswersWithholdDraftsThatCouldNotBeSavedForReview(t *testing.T) {
 	}{
 		{"saved", true, nil, "template"},
 		{"save failed", true, errors.New("db down"), "none"},
-		{"save failed, review off", false, errors.New("db down"), "template"},
+		{"save failed, review off", false, errors.New("db down"), "none"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newReviewStore(token, tc.reviewOn)

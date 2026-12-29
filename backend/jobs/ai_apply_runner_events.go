@@ -163,30 +163,45 @@ func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Reques
 		}
 		since = parsed
 	}
-	// Allow for clock skew between the browser and the mail provider, but never
-	// reach back far enough to pick up an older site's code.
+	// A code from an earlier attempt must never be reused after a retry.
 	since = since.Add(-30 * time.Second)
-	if floor := now.Add(-30 * time.Minute); since.Before(floor) {
+	if floor := now.Add(-10 * time.Minute); since.Before(floor) {
 		since = floor
 	}
-	mails, err := store.RecentInboundApplyMail(ctx, profileID, since, 10)
+	if run.StartedAt != nil && since.Before(*run.StartedAt) {
+		since = *run.StartedAt
+	}
+	const mailLimit = 50
+	mails, err := store.RecentInboundApplyMail(ctx, profileID, since, mailLimit)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "inbox query failed")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	for _, m := range mails {
-		code, link := extractVerificationForRun(m, run)
-		if code == "" && link == "" {
-			continue
+	match, ambiguous := matchRunnerVerification(run, mails)
+	if match != nil && !ambiguous {
+		// Include runs that finished while this runner was polling the inbox.
+		other, err := store.ListAIApplyActiveChanges(ctx, profileID, since.Add(-aiApplyLease), aiApplyActivePageMax)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "verification lookup failed")
+			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{
-			"found": true, "code": code, "link": link, "from": m.From,
-			"subject": clampLen(m.Subject, 200), "receivedAt": m.ReceivedAt,
-		})
+		ambiguous = len(mails) == mailLimit || len(other) == aiApplyActivePageMax ||
+			competingVerification(run, *match, other)
+	}
+	if ambiguous {
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"found": false, "ambiguous": true})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"found": false})
+	if match == nil {
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"found": false})
+		return
+	}
+	code, link := extractVerificationForRun(*match, run)
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"found": true, "code": code, "link": link, "from": match.From,
+		"subject": clampLen(match.Subject, 200), "receivedAt": match.ReceivedAt,
+	})
 }
 
 func aiApplyEventProviders(step string, input []string) ([]string, bool) {
@@ -248,6 +263,10 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	if run.Status != aiRunRunning {
 		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is "+run.Status)
+		return
+	}
+	if body.Step == "submit" && run.ResumeSnapshot != nil && run.ResumeSnapshot.UploadedAt == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "the selected résumé has not been attached")
 		return
 	}
 	if body.Step == "submit" && h.holdRunForReview(w, r, store, profileID, run, body.RunnerID, body.CoverLetterField == nil || *body.CoverLetterField) {

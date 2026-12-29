@@ -8,6 +8,7 @@ import (
 	"time"
 
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 // Email applications are paced like browser runs (see ai_apply_pacing.go):
@@ -150,7 +151,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		retryLater("profile", err)
 		return
 	}
-	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); planRefusal(code) {
+	if code, msg := access.Require(ctx, h.engine, p, entitlement.FlagAutoApply); planRefusal(code) {
 		finish(aiRunCanceled, "AI Apply is not included in your plan", "", false)
 		return
 	} else if code != 0 {
@@ -185,7 +186,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 	}
 	employer := strings.TrimPrefix(d.ApplyURL, "mailto:")
 	sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, d.ApplicationID, emailApplyOptions{
-		Automatic: true, Run: run, HoldDraftLetter: settings.ReviewBeforeSubmit,
+		Automatic: true, Run: run, HoldDraftLetter: true,
 	})
 	if !emailSendMayHaveLeft(sendErr) {
 		release()

@@ -104,6 +104,7 @@ func (h *Handler) registerCompanyOpeningRoutes(mux access.Router) {
 		HandleFunc("POST /api/jobs/companies/openings/refresh", h.handleRefreshCompanyOpenings)
 	mux.HandleFunc("GET /api/jobs/companies/excluded", h.handleListExcludedCompanies)
 	mux.HandleFunc("GET /api/jobs/companies/{slug}/openings", h.handleListCompanyOpenings)
+	mux.HandleFunc("GET /api/jobs/companies/{slug}/logo", h.handleCompanyLogo)
 	mux.HandleFunc("GET /api/jobs/openings", h.handleSearchCompanyOpenings)
 }
 

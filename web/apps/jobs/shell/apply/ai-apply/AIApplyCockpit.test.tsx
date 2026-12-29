@@ -268,8 +268,7 @@ describe('AIApplyControlRail', () => {
     expect(screen.queryByRole('combobox', { name: /threshold|queue cap/i })).toBeNull();
     expect(screen.getByText(/^You pick the jobs\./)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('switch', { name: /Review answers before Submit/i }));
-    expect(onSettings).toHaveBeenCalledWith({ reviewBeforeSubmit: false });
+    expect(screen.getByText(/New or changed drafts need your approval/)).toBeTruthy();
 
     fireEvent.click(
       screen.getByRole('switch', { name: /Tailor my résumé for every application/i }),

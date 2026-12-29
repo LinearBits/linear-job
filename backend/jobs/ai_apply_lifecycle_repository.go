@@ -262,10 +262,19 @@ values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
 select balance from jobs.jobtrace_apply_credits where profile_id = $1 for update`, pid).Scan(&balance); err != nil {
 		return false, err
 	}
+	trial, err := tx.Exec(ctx, `
+update jobs.jobtrace_credit_ledger set reason = 'ai_apply_trial_used', created_at = now()
+where profile_id = $1 and reason = 'ai_apply_trial' and ref_id = $2::uuid::text`, pid, rid)
+	if err != nil {
+		return false, err
+	}
+	if trial.RowsAffected() > 0 {
+		return true, nil
+	}
 	var already bool
 	if err := tx.QueryRow(ctx, `
 select exists(select 1 from jobs.jobtrace_credit_ledger
-  where profile_id = $1 and reason = 'ai_apply' and ref_id = $2::uuid::text)`, pid, rid).Scan(&already); err != nil {
+  where profile_id = $1 and reason in ('ai_apply', 'ai_apply_trial_used') and ref_id = $2::uuid::text)`, pid, rid).Scan(&already); err != nil {
 		return false, err
 	}
 	if already {
@@ -471,10 +480,10 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	defer func() { _ = tx.Rollback(ctx) }()
 	var applicationID string
 	var status, channel string
-	var holdsCredit, approvedReview bool
-	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3
-from jobs.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
-		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview)
+	var holdsCredit, approvedReview, trial bool
+	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3, `+trialReservationSQL+`
+from jobs.jobtrace_ai_apply_runs r where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
+		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview, &trial)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -513,7 +522,18 @@ where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUn
 	}
 	// A waiting run still holding its credit keeps it; any other run needs a
 	// free one (an expired needs_user run released its own).
-	if !holdsCredit {
+	if trial {
+		if _, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{}); err != nil {
+			return nil, err
+		}
+		capacity, err := readTrialCapacity(ctx, tx, pid, appID)
+		if err != nil {
+			return nil, err
+		}
+		if capacity.AvailableBalance == 0 {
+			return nil, errAIApplyQueueCapacity
+		}
+	} else if !holdsCredit {
 		credits, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{})
 		if err != nil {
 			return nil, err

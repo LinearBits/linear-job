@@ -10,6 +10,7 @@ import (
 
 // OwnerMaxResumesPerOwner is the source-resume quota for active platform owners.
 const OwnerMaxResumesPerOwner = 20
+const ProMaxResumesPerOwner = 20
 
 type sourceLimitCtxKey struct{}
 

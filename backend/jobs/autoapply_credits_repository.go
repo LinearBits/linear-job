@@ -18,8 +18,8 @@ import (
 // --- Credits ---
 
 const countApplyCreditReservations = `
-select count(*)::int from jobs.jobtrace_ai_apply_runs
-where profile_id = $1 and ` + aiApplyHoldsCreditSQL + `
+select count(*)::int from jobs.jobtrace_ai_apply_runs r
+where profile_id = $1 and not ` + trialReservationSQL + ` and ` + aiApplyHoldsCreditSQL + `
   and ($2::uuid is null or application_id <> $2::uuid)`
 
 type applyCreditRequest struct {
@@ -45,9 +45,10 @@ func (r *Repository) lockApplyCredits(ctx context.Context, tx pgx.Tx, profileID 
 	// Count in a new statement after the lock so a waiter sees newly committed holds.
 	var held, queued int
 	err = tx.QueryRow(ctx, `select
-  count(*) filter (where $2::uuid is null or not (application_id = $2 and channel = 'email'))::int,
+  count(*) filter (where not `+trialReservationSQL+`
+    and ($2::uuid is null or not (application_id = $2 and channel = 'email')))::int,
   count(*) filter (where status = 'queued')::int
-from jobs.jobtrace_ai_apply_runs
+from jobs.jobtrace_ai_apply_runs r
 where profile_id = $1 and `+aiApplyHoldsCreditSQL, profileID, req.convertingEmailFor).Scan(&held, &queued)
 	if err != nil {
 		return applyCreditCapacity{}, err

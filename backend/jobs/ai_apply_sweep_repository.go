@@ -106,8 +106,8 @@ func (r *Repository) CountAIApplyCreditHolds(ctx context.Context, profileID stri
 		return 0, err
 	}
 	var n int
-	err = r.db.Pool().QueryRow(ctx, `select count(*)::int from jobs.jobtrace_ai_apply_runs
-where profile_id = $1 and `+aiApplyHoldsCreditSQL, pid).Scan(&n)
+	err = r.db.Pool().QueryRow(ctx, `select count(*)::int from jobs.jobtrace_ai_apply_runs r
+where profile_id = $1 and not `+trialReservationSQL+` and `+aiApplyHoldsCreditSQL, pid).Scan(&n)
 	return n, err
 }
 

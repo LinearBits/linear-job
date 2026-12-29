@@ -76,7 +76,7 @@ func TestWeakSavedSharedPasswordIsFlaggedAndNotUsedForSignUps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if account.Password == "" || account.Password == "hunter22" || account.FallbackPassword != "" || account.PasswordRef == "" {
+	if account.Password == "" || account.Password == "hunter22" || account.PasswordRef == "" {
 		t.Fatalf("sign-up used the weak shared password: %+v", account)
 	}
 

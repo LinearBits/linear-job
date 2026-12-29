@@ -3,6 +3,7 @@ package resume
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
@@ -42,8 +43,14 @@ func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
 }
 
 func sourceLimitForProfile(p *jobcontract.Profile) int {
-	if p != nil && p.ResolvedAdminRole() == jobcontract.RoleOwner && !p.IsAnonymous && p.AccountStatus == "active" {
+	if p == nil || p.IsAnonymous {
+		return MaxResumesPerOwner
+	}
+	if p.ResolvedAdminRole() == jobcontract.RoleOwner && p.AccountStatus == "active" {
 		return OwnerMaxResumesPerOwner
+	}
+	if jobcontract.EffectivePlanIDAt(p.PlanID, p.SubscriptionStatus, p.CurrentPeriodEnd, time.Now()) == "pro" {
+		return ProMaxResumesPerOwner
 	}
 	return MaxResumesPerOwner
 }

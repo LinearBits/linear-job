@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/access"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const noApplicationCreditsMessage = "out of application credits available for this application. Check your balance and any credits held by open AI Apply runs" // #nosec G101 -- user-facing quota copy, not a credential.
@@ -20,11 +21,22 @@ func (h *Handler) SetEntitlementEngine(e jobcontract.EntitlementEngine) {
 }
 
 func (h *Handler) requireEntitlement(ctx context.Context, p *jobcontract.Profile, flag string) (int, string) {
+	if flag == jobcontract.FlagAutoApply && h.usesAIApplyTrial(ctx, p) {
+		trial, err := h.trialCredits(ctx, p.ID, pgtype.UUID{})
+		if err != nil {
+			return http.StatusServiceUnavailable, "could not check your AI Apply trial"
+		}
+		if trial.Balance > 0 {
+			return 0, ""
+		}
+		return http.StatusPaymentRequired, "Your five free AI Apply submissions are used. Upgrade to Pro to continue."
+	}
 	return access.Require(ctx, h.engine, p, flag)
 }
 
 func (h *Handler) hasEntitlement(ctx context.Context, p *jobcontract.Profile, flag string) bool {
-	return access.Has(ctx, h.engine, p, flag)
+	code, _ := h.requireEntitlement(ctx, p, flag)
+	return code == 0
 }
 
 // planRefusal reports a requireEntitlement code that says the plan does not

@@ -22,7 +22,7 @@ const aiApplyRunColumns = `r.id::text, r.application_id::text, coalesce(a.status
   r.queued_at, r.started_at, r.finished_at, r.updated_at, r.runner_id,
   case when r.status = 'queued' then r.hold_reason else '' end,
   case when r.status = 'queued' then r.hold_until end,
-  r.approved, r.approved_answers, r.review_answers, r.proof_screenshots`
+  r.approved, r.approved_answers, r.review_answers, r.proof_screenshots, r.resume_snapshot`
 
 func scanAIApplyRun(row pgx.Row) (AIApplyRun, error) {
 	var run AIApplyRun
@@ -36,7 +36,7 @@ func scanAIApplyRun(row pgx.Row) (AIApplyRun, error) {
 		&run.CreditCharged, &run.JobTitle, &run.JobCompany, &run.LeaseExpiresAt,
 		&run.QueuedAt, &run.StartedAt, &run.FinishedAt, &run.UpdatedAt, &run.runnerID,
 		&run.HoldReason, &run.HoldUntil,
-		&run.Approved, &approved, &review, &screenshots)
+		&run.Approved, &approved, &review, &screenshots, &run.ResumeSnapshot)
 	if err != nil {
 		return run, err
 	}
@@ -77,9 +77,9 @@ where r.profile_id = $1 and r.id = $2`
 const insertAIApplyRunSQL = `
 insert into jobs.jobtrace_ai_apply_runs
   (profile_id, application_id, job_id, origin, channel, status, apply_url, ats_provider, site_key, reason, confirmation,
-   credit_charged, finished_at, hold_reason, hold_until)
+   credit_charged, finished_at, hold_reason, hold_until, resume_snapshot)
 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-  case when $6 in ('submitted', 'failed', 'canceled') then now() end, $13, $14)
+  case when $6 in ('submitted', 'failed', 'canceled') then now() end, $13, $14, $15::jsonb)
 on conflict (application_id) where status in ('queued', 'running', 'needs_user') do nothing
 returning id::text`
 
@@ -125,7 +125,7 @@ func insertAIApplyRun(ctx context.Context, db postgres.DBTX, pid, appID pgtype.U
 	var id string
 	err := db.QueryRow(ctx, insertAIApplyRunSQL,
 		pid, appID, jobID, in.Origin, in.Channel, in.Status, in.ApplyURL, in.ATSProvider, in.SiteKey,
-		clampLen(in.Reason, 500), clampLen(in.Confirmation, 500), in.CreditCharged, reason, until).Scan(&id)
+		clampLen(in.Reason, 500), clampLen(in.Confirmation, 500), in.CreditCharged, reason, until, in.ResumeSnapshot).Scan(&id)
 	return id, err
 }
 

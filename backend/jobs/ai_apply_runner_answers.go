@@ -58,6 +58,17 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
 		return
 	}
+	if snapshot := run.ResumeSnapshot; snapshot != nil && app != nil {
+		selection := *app
+		selection.ResumeID, selection.ResumeVariantID = nil, nil
+		if snapshot.ResumeID != "" {
+			selection.ResumeID = &snapshot.ResumeID
+		}
+		if snapshot.VariantID != "" {
+			selection.ResumeVariantID = &snapshot.VariantID
+		}
+		app = &selection
+	}
 	coverLetter, draftLetter := "", ""
 	if letter, err := h.applicationCoverLetter(ctx, profileID, app); err == nil {
 		// A letter AI wrote is an AI answer until the candidate approves it.
@@ -128,7 +139,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !h.recordRunnerAnswers(ctx, profileID, run, questions, out) {
-		withholdUnrecordedDrafts(ctx, store, profileID, questions, out)
+		withholdUnrecordedDrafts(out)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": out})
 }

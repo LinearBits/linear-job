@@ -7,6 +7,7 @@ sql:
       - "db/migrations/jobs/001_jobs_schema.sql"
       - "db/migrations/jobs/002_jobs_defaults.sql"
       - "db/migrations/jobs/20261229120000_jobs_application_history.sql"
+      - "db/migrations/jobs/20261229130000_jobs_apply_resume_snapshot.sql"
     gen:
       go:
         package: "postgres"

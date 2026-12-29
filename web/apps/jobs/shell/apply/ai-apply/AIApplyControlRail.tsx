@@ -14,7 +14,7 @@ import {
 import { useToast } from '@linearbits/shared/ui/toast';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
-import { CREDIT_PLANS_HREF } from '@jobs/shell/hub/shared/creditsRefill';
+import { CREDIT_PLANS_HREF, creditRefillLabel } from '@jobs/shell/hub/shared/creditsRefill';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   AllowAiApplyButtonOwnBridge,
@@ -30,7 +30,6 @@ import { YOU_PICK_THE_JOBS } from './AIApplyEngineBar';
 import type { AIApplyReadinessItem } from './aiApplyCockpitApi';
 import { copyToClipboard, formatHoldTime } from './aiApplyHelpers';
 import { SettingsSwitch } from './AIApplySettingsUI';
-import { reviewBeforeSubmitOn } from './AIApplyReviewSettings';
 
 const UNLIMITED_CREDITS = 100000;
 const DAILY_LIMITS = [5, 10, 15, 20, 25, 35, 50, 75, 100] as const;
@@ -95,7 +94,6 @@ export function AIApplyControlRail({
   }, []);
   const { settings, identity, pacing, credits, runner } = overview;
 
-  const reviewOn = reviewBeforeSubmitOn(settings);
   const balance = credits.balance;
   const unlimited = balance != null && balance >= UNLIMITED_CREDITS;
 
@@ -240,20 +238,7 @@ export function AIApplyControlRail({
         <div className="ai-controls__heading">
           <span>Guardrails</span>
         </div>
-        <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span
-            className="min-w-0 truncate text-ink2"
-            title="Pause before Submit to review AI-written answers"
-          >
-            Review before Submit
-          </span>
-          <SettingsSwitch
-            checked={reviewOn}
-            disabled={busy}
-            label="Review answers before Submit"
-            onChange={(reviewBeforeSubmit) => onSettings({ reviewBeforeSubmit })}
-          />
-        </div>
+        <p className="text-[12px] text-ink2">New or changed drafts need your approval before submission.</p>
         <div className="flex items-center justify-between gap-2 text-[12px]">
           <span
             className="min-w-0 truncate text-ink2"
@@ -358,12 +343,17 @@ export function AIApplyControlRail({
 
         {!unlimited && balance != null ? (
           <div className="flex items-center justify-between text-[12px] text-ink3">
-            <span>1 credit per submit</span>
+            <span>
+              {credits.trial
+                ? `${balance} of 5 trial submissions left`
+                : `${credits.monthly ?? 0} monthly · next grant ${creditRefillLabel()}`}
+              {(credits.reserved ?? 0) > 0 ? ` · ${credits.reserved} held` : ''}
+            </span>
             <a
               href={CREDIT_PLANS_HREF}
               className="font-medium text-ink2 hover:text-ink hover:underline"
             >
-              Get credits
+              {credits.trial ? 'View Pro' : 'Get credits'}
             </a>
           </div>
         ) : null}

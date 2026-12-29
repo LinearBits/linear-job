@@ -1,5 +1,6 @@
 import { BookmarkPlusIcon, ExternalLinkIcon } from 'lucide-react';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
+import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import type { Opening } from './openings';
 
 /** One open role: the title opens on the employer's own site. */
@@ -23,6 +24,9 @@ export function RoleRow({
   ].filter(Boolean);
   return (
     <li className="flex items-start gap-3 px-3 py-2.5">
+      {company ? (
+        <CompanyAvatar name={company} slug={role.companySlug} className="size-8" />
+      ) : null}
       <div className="min-w-0 flex-1">
         <a
           href={role.url}

@@ -6,7 +6,6 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access"
 )
 
 // Feature access states for GET /api/jobs/access.
@@ -60,7 +59,7 @@ func (h *Handler) featureAccess(ctx context.Context, p *jobcontract.Profile) map
 				continue
 			}
 		}
-		features[flag] = featureAccessFrom(access.Require(ctx, h.engine, p, flag))
+		features[flag] = featureAccessFrom(h.requireEntitlement(ctx, p, flag))
 	}
 	return features
 }

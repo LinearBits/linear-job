@@ -215,6 +215,7 @@ type aiApplyPacingStore interface {
 
 // aiApplyClaimPacing is what a paced claim enforces.
 type aiApplyClaimPacing struct {
+	TrialOnly     bool
 	Config        AIApplyPacingConfig
 	PersonalDaily int
 }

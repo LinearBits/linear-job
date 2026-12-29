@@ -115,9 +115,14 @@ export function CompanyAvatar({
   /** Override the initials letter size (default `text-sm`) for large avatars. */
   initialsClassName?: string | undefined;
 }) {
-  const src = resolveJobLogo(logoUrl, slug);
-  // Keyed by src so a reused avatar instance (list re-render at the same key)
-  // starts over when its logo changes instead of staying on initials.
+  const stored = resolveJobLogo(logoUrl, slug);
+  const lookup = slug
+    ? companyLogoSrc(`/api/jobs/companies/${encodeURIComponent(slug)}/logo`)
+    : undefined;
+  // A failed direct URL can be stale. Retry through the company lookup once.
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const src =
+    stored && stored !== failedUrl && !logoUrl?.startsWith('/public/jobs-logo-') ? stored : lookup;
   const [loaded, setLoaded] = useState<{ src: string; ok: boolean } | null>(null);
   const state = loaded && loaded.src === src ? (loaded.ok ? 'ready' : 'broken') : 'loading';
   if (!src || state === 'broken') {
@@ -143,6 +148,7 @@ export function CompanyAvatar({
         src={src}
         alt=""
         loading="lazy"
+        referrerPolicy="no-referrer"
         className={cn(
           'relative h-full w-full object-contain p-[8%]',
           state === 'loading' && 'opacity-0',
@@ -151,7 +157,10 @@ export function CompanyAvatar({
           const img = event.currentTarget;
           setLoaded({ src, ok: img.naturalWidth > 2 && img.naturalHeight > 2 });
         }}
-        onError={() => setLoaded({ src, ok: false })}
+        onError={() => {
+          if (lookup && src !== lookup) setFailedUrl(src);
+          else setLoaded({ src, ok: false });
+        }}
       />
     </span>
   );

@@ -343,8 +343,7 @@ Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resu
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in
 place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`).
 
-The account library supports four live source résumés per member and twenty for the active
-platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
+The account library supports four live source résumés on Free and twenty on Pro and for the active platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
 studio reads the current limit from `GET /api/resumes/quota`.
 
 **Layout**
@@ -1060,6 +1059,8 @@ tentative applications as active.
 
 ### Companies & Jobs and Salaries & offers
 
+Company cards use the stored logo URL when available. The authenticated logo endpoint can fetch an icon from a known company domain and store a bounded PNG in public object storage. It records the URL and retry time on the company. Missing or unsupported logos fall back to initials.
+
 **Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
 adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
 (`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
@@ -1171,10 +1172,7 @@ changed. `GET /api/jobs/applications/resume-stats` tracks conversion for each r�
 
 **Which address and account.** Every application goes out from the candidate's apply address
 (`<local>@careers.linearbits.com`), the same alias that email apply and the Jobs inbox use. When a
-site needs an account, AI Apply uses the candidate's shared portal username and encrypted shared
-password (`PUT /api/jobs/ai-apply/credentials`, `GET /api/jobs/ai-apply/credentials/password`). It
-generates a strong password for one site when no shared password is set or the site rejects it, and
-it honors overrides saved for a site (`POST /api/jobs/ai-apply/accounts`). Accounts live in
+site needs an account, AI Apply uses the candidate's portal username and generates a unique encrypted password for that site. It honors overrides saved for a site (`POST /api/jobs/ai-apply/accounts`). Accounts live in
 `jobtrace_site_accounts`. Passwords are envelope-encrypted with `SECRETS_ENCRYPTION_KEY`, revealed
 only on request, and re-encrypted by the host's `rekey-secrets` command on key rotation. Setup
 clears a revealed password when hidden and does not retain copy-only reveals. Each tracked
@@ -1294,14 +1292,13 @@ cancel under `failed` with the reason, and puts the changed ones in `runs` as we
 
 ### AI Apply plan and review
 
-AI Apply requires the `auto_apply` entitlement (Pro). Queuing, claiming, progress events and answers
-answer `402` without it and `503` when the plan cannot be read; a failed read never pauses the
+Pro includes 200 monthly application credits by default. Free includes five browser submissions once per account, separate from monthly email credits. The trial reserves slots while runs are open and records confirmed usage once in the ledger. Queuing, claiming, progress events and answers return `402` without access and `503` when the plan cannot be read; a failed read never pauses the
 runner, cancels a queued email run, or shows a locked control
 (`web/apps/jobs/hooks/useAiApplyPlan.ts` tells locked from checking and unknown). After a downgrade
 a claimed run still reports its result and proof, and the member can still cancel runs, resolve
 email reviews, and mark an `uncertain-submit` run as applied.
 
-With **Review before Submit** on (the default), nothing AI wrote goes out unapproved
+AI Apply requires approval for new or changed AI and template drafts, including when an old review setting is off
 (`backend/jobs/ai_apply_review.go`, `backend/jobs/ai_apply_cover_letter.go`). Browser runs stop at
 Submit and email runs stop before sending, as **Needs you** (`review-before-submit`), with the
 drafted answers and the AI-written cover letter to edit and approve; the approved text is what goes
@@ -1310,6 +1307,8 @@ letter the member wrote or edited is theirs and is not held. The member's own **
 button sends the letter they see in the kit. The hold reads recorded answers, so a draft that gets no
 row of its own (a label with no letters or digits, or two long labels that share a key) goes back as
 `none`; a question asked twice on one form gets the recorded draft.
+
+Browser runs pin the résumé digest at queue time. The runner stores the attached bytes privately under the owner and run. A changed document pauses the run for cancellation and requeue. The run inspector links the confirmed file at `GET /api/jobs/ai-apply/runs/{id}/submitted-resume`. Ambiguous verification requests pause for user input.
 
 ### AI Apply learning
 
@@ -1623,9 +1622,7 @@ endpoints remain available to application-kit and extension callers.
 
 Every candidate signs up on employer sites with one centralized identity: the apply-inbox email, one
 stable username (`jobtrace_ai_apply_settings.site_username`, their name plus digits) for forms that
-ask for a username too, and either their envelope-encrypted shared portal password
-(`PUT /api/jobs/ai-apply/credentials`) or a strong random per-site password when no shared password
-is set (or when an employer portal rejects the shared password policy). The `jobs-apply-identity`
+ask for a username too, and a distinct random password for each new site. Older shared passwords remain accessible for existing logins. The `jobs-apply-identity`
 worker gives every member (a profile with an email) the email and username within ten minutes of
 sign-up, and backfills existing members; guests get theirs when they first open Jobs.
 `/jobs/settings/pipeline` (`GET /api/jobs/portal-identity`, available to every signed-in account

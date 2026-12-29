@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,10 +14,11 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // The browser runner's half of AI Apply, under /api/extension/v1/ai-apply and
-// authenticated by the extension's bearer token. See browser-extension/extensions/job-companion/API.md.
+// authenticated by the extension's bearer token. See browser/extensions/job-companion/API.md.
 
 const (
 	aiApplyLease            = 10 * time.Minute
@@ -201,12 +201,6 @@ type runnerAccount struct {
 	// this run's scope. The runner echoes it on /account so the server stores
 	// exactly the password typed without the plaintext travelling back.
 	PasswordRef string `json:"passwordRef,omitempty"`
-	// FallbackPassword / FallbackPasswordRef are populated when the candidate
-	// configured a shared default password so the runner can automatically fall
-	// back to a strong per-site password if an employer site's password policy
-	// rejects the shared password.
-	FallbackPassword    string `json:"fallbackPassword,omitempty"`
-	FallbackPasswordRef string `json:"fallbackPasswordRef,omitempty"`
 }
 
 type runnerJob struct {
@@ -279,7 +273,15 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Apply inbox delivery is not ready. Your queued applications will wait until it is restored.")
 		return
 	}
-	balance, err := h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p))
+	trial := h.usesAIApplyTrial(ctx, p)
+	var balance int
+	if trial {
+		var credits aiApplyTrial
+		credits, err = h.trialCredits(ctx, profileID, pgtype.UUID{})
+		balance = credits.Balance
+	} else {
+		balance, err = h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p))
+	}
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit check failed")
 		return
@@ -297,7 +299,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		var hold *AIApplyHold
 		if paced {
 			run, hold, err = pacedStore.ClaimPacedAIApplyRun(ctx, profileID, body.RunnerID, aiApplyLease, balance,
-				&aiApplyClaimPacing{Config: cfg, PersonalDaily: settings.DailyLimit})
+				&aiApplyClaimPacing{Config: cfg, PersonalDaily: settings.DailyLimit, TrialOnly: trial})
 		} else {
 			run, err = store.ClaimAIApplyRun(ctx, profileID, body.RunnerID, aiApplyLease, balance)
 		}
@@ -425,13 +427,18 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 		text, draft := letterForRun(letter, run)
 		switch {
 		case hasUnresolvedTemplateFields(text):
-		case draft && settings.ReviewBeforeSubmit:
+		case draft:
 			packet.Policy["coverLetterHeld"] = true
 		default:
 			packet.CoverLetter = text
 		}
 	}
-	if filename, contentType, ok := h.resolveResumeAttachmentMeta(ctx, p.ID, app); ok {
+	if snapshot := run.ResumeSnapshot; snapshot != nil {
+		packet.Resume = runnerResumeInfo{
+			Available: true, Filename: snapshot.Filename, ContentType: snapshot.ContentType,
+			Path: "/ai-apply/runs/" + run.ID + "/resume",
+		}
+	} else if filename, contentType, ok := h.resolveResumeAttachmentMeta(ctx, p.ID, app); ok {
 		packet.Resume = runnerResumeInfo{
 			Available: true, Filename: filename, ContentType: contentType,
 			Path: "/ai-apply/runs/" + run.ID + "/resume",
@@ -463,8 +470,6 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 	if account.Password != "" {
 		source := "site-account"
 		switch {
-		case account.FallbackPassword != "":
-			source = "shared"
 		case account.PasswordRef != "":
 			source = "generated"
 		}
@@ -501,14 +506,12 @@ func (h *Handler) runnerAccount(ctx context.Context, store aiApplyStore, profile
 			slog.WarnContext(ctx, "jobs: AI Apply stored site password unreadable; signing up afresh", "profile", profileID, "site", run.SiteKey)
 		}
 	}
-	plain, refB64, fbPlain, fbRefB64, err := h.signupPasswordForRun(ctx, profileID, run.ID)
+	plain, refB64, err := signupPasswordForRun(profileID, run.ID)
 	if err != nil {
 		return out, fmt.Errorf("site password: %w", err)
 	}
 	out.Password = plain
 	out.PasswordRef = refB64
-	out.FallbackPassword = fbPlain
-	out.FallbackPasswordRef = fbRefB64
 	return out, nil
 }
 
@@ -524,19 +527,33 @@ func (h *Handler) handleRunnerResume(w http.ResponseWriter, r *http.Request) {
 	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
 		return
 	}
-	app, err := h.repo.GetApplication(r.Context(), run.ApplicationID, profileID)
-	if err != nil || app == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
+	attachment, err := h.runnerResumeAttachment(r.Context(), profileID, run)
+	if errors.Is(err, errResumeChanged) {
+		held, holdErr := store.FinishAIApplyRun(r.Context(), profileID, run.ID, aiRunNeedsUser,
+			"resume_changed", "", false, []string{aiRunRunning}, run.runnerID)
+		if holdErr != nil {
+			httputil.LogAndWriteErrForRequest(w, r, holdErr, http.StatusServiceUnavailable, "résumé review unavailable")
+			return
+		}
+		if held == nil {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is no longer running")
+			return
+		}
+		h.PublishApplicationChange(r.Context(), profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
+		h.notifyRun(r.Context(), profileID, held, "AI Apply needs you: "+run.JobTitle,
+			"The résumé changed. Review it, cancel this run and queue the job again.")
+		httputil.WriteJSON(w, http.StatusConflict, map[string]any{
+			"code": "resume_changed", "error": "The selected résumé changed. Review it before applying.",
+		})
 		return
 	}
-	attachment := h.resolveResumeAttachment(r.Context(), profileID, app)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "résumé file unavailable")
+		return
+	}
 	if attachment == nil {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "no résumé file on record")
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Type", attachment.ContentType)
-	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(attachment.Filename))
-	w.Header().Set("Content-Length", strconv.Itoa(len(attachment.Content)))
-	_, _ = w.Write(attachment.Content)
+	writeResumeAttachment(w, attachment)
 }

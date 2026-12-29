@@ -142,6 +142,7 @@ type AIApplyRun struct {
 	Approved         bool                `json:"approved"`
 	ApprovedAnswers  []ReviewedAnswer    `json:"approvedAnswers"`
 	ReviewAnswers    []ReviewedAnswer    `json:"reviewAnswers"`
+	ResumeSnapshot *AIApplyResumeSnapshot `json:"resumeSnapshot,omitempty"`
 	ProofScreenshots []AIApplyScreenshot `json:"proofScreenshots"`
 
 	// runnerID is the extension install that holds (or last held) the lease.
@@ -167,6 +168,8 @@ type aiApplyProofStore interface {
 
 // AIApplyRunInput creates a run.
 type AIApplyRunInput struct {
+	ResumeSnapshot *AIApplyResumeSnapshot
+	FreeTrial bool
 	ProfileID     string
 	ApplicationID string
 	JobID         string

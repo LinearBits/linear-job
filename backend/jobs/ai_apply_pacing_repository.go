@@ -224,11 +224,12 @@ select count(*) from jobs.jobtrace_ai_apply_runs where profile_id = $1 and statu
 		limit = aiApplyClaimCandidates
 	}
 	rows, err := tx.Query(ctx, `
-select id::text, origin, site_key, ats_provider from jobs.jobtrace_ai_apply_runs
+select id::text, origin, site_key, ats_provider from jobs.jobtrace_ai_apply_runs r
 where profile_id = $1 and status = 'queued' and channel = 'browser'
+  and (not $3::boolean or `+trialReservationSQL+`)
 order by queued_at
 for update skip locked
-limit $2`, pid, limit)
+limit $2`, pid, limit, pacing != nil && pacing.TrialOnly)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -177,6 +177,15 @@ export interface AIApplyRun {
   proofCapturedAt?: string;
   steps: AIApplyStep[];
   creditCharged: boolean;
+  resumeSnapshot?: {
+    resumeId?: string;
+    variantId?: string;
+    filename: string;
+    contentType: string;
+    sha256: string;
+    size: number;
+    uploadedAt?: string;
+  };
   jobTitle: string;
   jobCompany: string;
   leaseExpiresAt?: string;
@@ -216,7 +225,7 @@ export interface AIApplyOverview {
   counts: Partial<Record<AIApplyRunStatus, number>>;
   runs: AIApplyRun[];
   accounts: SiteAccount[];
-  credits: { balance: number | null; monthly: number };
+  credits: { balance: number | null; monthly: number | null; trial?: boolean; reserved?: number };
   entitled: boolean;
   accountSites: string[];
   /** Today's usage against the pacing limits; null when the server has none. */

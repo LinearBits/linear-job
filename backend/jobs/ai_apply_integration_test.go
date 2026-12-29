@@ -850,6 +850,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 
 	staff := &profile.Profile{ID: profileID, Email: "sam@personal.example", IsAdmin: true}
 	h := NewHandler(repo, fakeAuth{p: staff}, &aiApplyResumes{}, aiApplyProfiles{p: staff}, nil, nil)
+	h.SetFileStore(&fakeDurableJobsFileStore{durable: true})
 	configureHealthyApplyInbox(h)
 	mux := http.NewServeMux()
 	h.Register(mux)
@@ -1290,6 +1291,12 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	}
 	if finished["confirmationUrl"] != "https://acme.wd5.myworkdayjobs.com/thanks" || finished["proofHash"] == "" || finished["applicationStatus"] != "applied" {
 		t.Fatalf("persisted submission proof missing or unsanitized: %v", finished)
+	}
+	if snapshot, ok := finished["resumeSnapshot"].(map[string]any); !ok || snapshot["uploadedAt"] == nil {
+		t.Fatal("submitted résumé snapshot is missing")
+	}
+	if status, _, file := call("GET", "/api/jobs/ai-apply/runs/"+runID+"/submitted-resume", "", nil); status != 200 || string(file) != "%PDF-1.4 sam" {
+		t.Fatalf("submitted résumé download failed: %d", status)
 	}
 	proofCode, proofOut, _ := call("GET", "/api/jobs/ai-apply/runs/"+runID+"/proof", "", nil)
 	if proofCode != 200 || proofOut["verified"] != true || proofOut["proofHash"] != finished["proofHash"] || proofOut["confirmationUrl"] != "https://acme.wd5.myworkdayjobs.com/thanks" {

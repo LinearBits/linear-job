@@ -40,6 +40,10 @@ func (s *resumeSelectionStore) UpdateApplication(_ context.Context, _, _ string,
 
 type anyOwnedResumes struct{ ResumeSource }
 
+func (anyOwnedResumes) ResumeFileForOwner(context.Context, string, string) (string, string, []byte, bool, error) {
+	return "resume.pdf", "application/pdf", []byte("test resume"), true, nil
+}
+
 func (anyOwnedResumes) ResumeMappingForOwner(context.Context, string, string) (json.RawMessage, bool, error) {
 	return json.RawMessage(`{}`), true, nil
 }

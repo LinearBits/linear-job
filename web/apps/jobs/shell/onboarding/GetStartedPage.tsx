@@ -215,7 +215,7 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
 }
 
 const PRO_ADDS = [
-  'AI Apply sends up to 200 applications a month on Greenhouse, Lever, Ashby and Workday, with a check before each one.',
+  'AI Apply includes 200 monthly submissions and 20 active résumés.',
   '20 hosted résumé and cover-letter drafts a month. Your own AI key stays free.',
 ] as const;
 
@@ -236,7 +236,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
     return (
       <div className="flex flex-col gap-2.5 text-[length:var(--fs-xs)]">
         <p className="text-ink2">
-          AI Apply is part of <strong className="text-ink">LinearBits Pro</strong>. You can still
+          Continue with <strong className="text-ink">LinearBits Pro</strong> for more submissions. You can still
           upload résumés, build manual kits, and track applications free.
         </p>
         <div className="flex flex-wrap items-center gap-2">
@@ -300,8 +300,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
   return (
     <div className="flex flex-col gap-3">
       <p className="text-ink2">
-        Choose saved roles in AI Apply and review them before you queue them. Turning it on won’t
-        send an application.
+        Choose saved roles and approve their answers before submission. Free includes five trial submissions once per account.
       </p>
       {error ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
@@ -410,6 +409,11 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             // A refresh after a saved step failed: keep the checklist, say so.
             <JobsInlineError message="Could not refresh your setup steps." onRetry={refresh} />
           ) : null}
+          <nav aria-label="Start your job search" className="flex flex-wrap gap-2">
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.resumes}>Create a résumé</Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.search}>Find or save a job</Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.pipeline}>Continue on your board</Link>
+          </nav>
           <ol className="jobs-card flex flex-col divide-y divide-border-muted overflow-hidden border-border-default bg-surface-100 p-0">
             <Step
               {...stepProps('resume')}
@@ -457,7 +461,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
               title="Set up AI Apply"
               summary={
                 status.aiApplyEntitled === false
-                  ? 'AI Apply is a Pro feature. Upgrade to enable it for roles you choose.'
+                  ? 'Upgrade to Pro for more AI Apply submissions.'
                   : status.matching
                     ? 'AI Apply is ready for roles you choose.'
                     : 'Review saved roles before adding them to the queue.'

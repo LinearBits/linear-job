@@ -1,12 +1,17 @@
 /**
  * @vitest-environment happy-dom
  */
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const billing = vi.hoisted(() => ({ value: null as Record<string, unknown> | null }));
 vi.mock('@linearbits/shared/billing/EntitlementsProvider', () => ({
   useOptionalEntitlements: () => billing.value,
+}));
+
+const access = vi.hoisted(() => vi.fn());
+vi.mock('@jobs/platform/api/jobsFeatureAccess', () => ({
+  getJobsFeatureState: access,
 }));
 
 import { useAiApplyPlan } from './useAiApplyPlan';
@@ -16,11 +21,20 @@ const account = { accountKey: 'member-1', me: { plan_id: 'free' }, meError: fals
 
 beforeEach(() => {
   billing.value = account;
+  access.mockReset().mockResolvedValue('upgrade');
 });
 
 describe('useAiApplyPlan', () => {
-  it('locks only a plan that was read and lacks AI Apply', () => {
-    expect(plan(false)).toBe('locked');
+  it('allows the Free trial when the Jobs server grants access', async () => {
+    billing.value = { ...account, accountKey: 'trial-user' };
+    access.mockResolvedValue('granted');
+    const hook = renderHook(() => useAiApplyPlan(() => false));
+    await waitFor(() => expect(hook.result.current).toBe('granted'));
+  });
+
+  it('locks only a plan that was read and lacks AI Apply', async () => {
+    const hook = renderHook(() => useAiApplyPlan(() => false));
+    await waitFor(() => expect(hook.result.current).toBe('locked'));
     expect(plan(true)).toBe('granted');
   });
 

@@ -358,7 +358,7 @@ func (m *multiResumeMock) ResumeDocumentForVariant(_ context.Context, _, _, _ st
 	return "", "", nil, false, nil
 }
 
-func TestEndToEndPipelineSharedCredentialsAndFallback(t *testing.T) {
+func TestEndToEndPipelineUniqueSitePasswords(t *testing.T) {
 	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 
 	p := &profile.Profile{
@@ -405,7 +405,7 @@ func TestEndToEndPipelineSharedCredentialsAndFallback(t *testing.T) {
 		t.Fatalf("revealed password = %q, want Example-Portal-Pass-1", revResp.Password)
 	}
 
-	// 3. runnerAccount for a brand-new portal uses the shared password AND supplies a random fallback password + valid run-scoped ref.
+	// 3. Each new portal receives its own password even when a legacy password exists.
 	run := &AIApplyRun{
 		ID:          "22222222-2222-4222-8222-222222222222",
 		SiteKey:     "workday:stripe.wd5.myworkdayjobs.com",
@@ -415,23 +415,26 @@ func TestEndToEndPipelineSharedCredentialsAndFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("runnerAccount error: %v", err)
 	}
-	if acct.Password != "Example-Portal-Pass-1" {
-		t.Fatalf("runner password = %q, want shared password", acct.Password)
+	if acct.Password == "" || acct.Password == "Example-Portal-Pass-1" || acct.PasswordRef == "" {
+		t.Fatal("expected a fresh site password and reference")
 	}
 	if acct.SiteUsername != "jordan.senior.swe" {
 		t.Fatalf("runner siteUsername = %q, want jordan.senior.swe", acct.SiteUsername)
 	}
-	if acct.FallbackPassword == "" || acct.FallbackPassword == acct.Password || acct.FallbackPasswordRef == "" {
-		t.Fatalf("expected distinct fallback password & ref, got %+v", acct)
+	other := *run
+	other.SiteKey = "workday:other.wd5.myworkdayjobs.com"
+	other.ID = "22222222-2222-4222-8222-222222222223"
+	next, err := h.runnerAccount(context.Background(), store, p.ID, &other, acct.Email, acct.SiteUsername, "Other")
+	if err != nil || next.Password == "" || next.Password == acct.Password {
+		t.Fatal("expected a different password for the second site")
 	}
-	// Verify fallbackPasswordRef decrypts under the exact run signup scope.
-	fbRaw, err := base64.StdEncoding.DecodeString(acct.FallbackPasswordRef)
+	raw, err := base64.StdEncoding.DecodeString(acct.PasswordRef)
 	if err != nil {
-		t.Fatalf("decode fallbackPasswordRef: %v", err)
+		t.Fatalf("decode passwordRef: %v", err)
 	}
-	fbDec, err := sharedcrypto.DecryptSecretScoped(fbRaw, aiApplySignupScope(p.ID, run.ID))
-	if err != nil || fbDec != acct.FallbackPassword {
-		t.Fatalf("fallback ref mismatch: err=%v dec=%q want=%q", err, fbDec, acct.FallbackPassword)
+	decoded, err := sharedcrypto.DecryptSecretScoped(raw, aiApplySignupScope(p.ID, run.ID))
+	if err != nil || decoded != acct.Password {
+		t.Fatal("password reference did not resolve to the generated password")
 	}
 
 	// 4. Pre-save a per-site portal override via POST /api/jobs/ai-apply/accounts.

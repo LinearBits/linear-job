@@ -1,49 +1,22 @@
 /**
  * @vitest-environment happy-dom
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
 import type { AIApplySettings } from './aiApplyApi';
 import {
   AIApplyReviewSettings,
   consentRecordText,
-  reviewBeforeSubmitOn,
 } from './AIApplyReviewSettings';
 
 const base: AIApplySettings = { enabled: true, mode: 'manual', acceptRequiredConsents: false };
 
 afterEach(() => cleanup());
 
-describe('review before Submit setting', () => {
-  it('reads a missing value as on, the default', () => {
-    expect(reviewBeforeSubmitOn({})).toBe(true);
-    expect(reviewBeforeSubmitOn({ reviewBeforeSubmit: true })).toBe(true);
-    expect(reviewBeforeSubmitOn({ reviewBeforeSubmit: false })).toBe(false);
-  });
-
-  it('turns review off and on through the settings save', () => {
-    const onSettings = vi.fn();
-    const { rerender } = render(
-      <AIApplyReviewSettings settings={base} disabled={false} onSettings={onSettings} />,
-    );
-    const toggle = screen.getByRole('switch', { name: 'Review answers before Submit' });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/On \(recommended, and the default\)/)).toBeTruthy();
-
-    fireEvent.click(toggle);
-    expect(onSettings).toHaveBeenLastCalledWith({ reviewBeforeSubmit: false });
-
-    rerender(
-      <AIApplyReviewSettings
-        settings={{ ...base, reviewBeforeSubmit: false }}
-        disabled={false}
-        onSettings={onSettings}
-      />,
-    );
-    expect(screen.getByText(/submitted without asking you first/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('switch', { name: 'Review answers before Submit' }));
-    expect(onSettings).toHaveBeenLastCalledWith({ reviewBeforeSubmit: true });
-  });
+it('explains mandatory review even for accounts with the old setting off', () => {
+  render(<AIApplyReviewSettings settings={{ ...base, reviewBeforeSubmit: false }} />);
+  expect(screen.getByText(/pauses for new or changed drafts/)).toBeTruthy();
+  expect(screen.queryByRole('switch')).toBeNull();
 });
 
 describe('consent record', () => {
@@ -54,8 +27,6 @@ describe('consent record', () => {
           ...base,
           consent: { at: '2026-12-14T10:30:00Z', version: 'ai-apply-terms-2026-12', actor: 'self' },
         }}
-        disabled={false}
-        onSettings={vi.fn()}
       />,
     );
     const record = screen.getByText(/^Turned on .* by you, /);

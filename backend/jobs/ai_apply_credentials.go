@@ -72,33 +72,12 @@ func (h *Handler) defaultSitePassword(ctx context.Context, profileID string) (st
 	return plain, true, nil
 }
 
-// signupPasswordForRun returns the password + run-scoped ref AI Apply will
-// type on a new employer portal sign-up. When the candidate has configured a
-// shared default password that meets sharedPasswordProblem, that password is
-// used first and a strong random fallback password + ref are also minted so
-// the runner can recover if a specific site rejects the shared password's
-// character policy. A weak saved one is skipped for a per-site password.
-func (h *Handler) signupPasswordForRun(ctx context.Context, profileID, runID string) (plain, refB64, fallbackPlain, fallbackRefB64 string, err error) {
-	if !sharedcrypto.SecretsEncryptionConfigured() {
-		return "", "", "", "", errSecretsUnavailable
-	}
-	customPlain, hasCustom, derr := h.defaultSitePassword(ctx, profileID)
-	if derr == nil && hasCustom && customPlain != "" && sharedPasswordProblem(customPlain) == "" {
-		ref, rerr := sharedcrypto.EncryptSecretScoped(customPlain, aiApplySignupScope(profileID, runID))
-		if rerr != nil {
-			return "", "", "", "", rerr
-		}
-		fbPlain, fbRef, fberr := newSitePassword(profileID, runID)
-		if fberr == nil {
-			return customPlain, base64.StdEncoding.EncodeToString(ref), fbPlain, base64.StdEncoding.EncodeToString(fbRef), nil
-		}
-		return customPlain, base64.StdEncoding.EncodeToString(ref), "", "", nil
-	}
-	p, r, err := newSitePassword(profileID, runID)
+func signupPasswordForRun(profileID, runID string) (string, string, error) {
+	plain, ref, err := newSitePassword(profileID, runID)
 	if err != nil {
-		return "", "", "", "", err
+		return "", "", err
 	}
-	return p, base64.StdEncoding.EncodeToString(r), "", "", nil
+	return plain, base64.StdEncoding.EncodeToString(ref), nil
 }
 
 // handlePutAIApplyCredentials updates the candidate's shared employer-portal

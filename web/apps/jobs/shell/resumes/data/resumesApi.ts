@@ -1,6 +1,11 @@
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { isLocalId } from '@jobs/lib/persistence/localId';
-import { getResumeRecord, listResumeRecords, type ResumeMapping } from '@/platform/api/resumesApi';
+import {
+  getResumeRecord,
+  listResumeRecords,
+  type ResumeMapping,
+  type ResumeSectionId,
+} from '@/platform/api/resumesApi';
 import { FALLBACK_RESUME_FORMAT_CATALOG, type ResumeFormatCatalog } from './resumeFormats';
 import {
   caughtRequestError,

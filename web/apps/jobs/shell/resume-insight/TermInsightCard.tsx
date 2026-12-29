@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowUpRightIcon, CheckIcon, PlusIcon } from 'lucide-react';
+import { interviewQuestionPath } from '@/lib/navigation/interviewQuestionRoute';
 import { pagePath } from '@/lib/navigation/appRoute';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { ResumeMapping } from '@/platform/api/resumesApi';
@@ -162,24 +163,40 @@ export function TermQuestions({
       <ul className="term-card__questions">
         {shown.map((question) => {
           const plain = withoutCodeMarks(question.question);
+          const href =
+            insight.encyclopediaId && !question.personal
+              ? interviewQuestionPath(insight.encyclopediaId, question.id)
+              : null;
           const added = isAdded?.(plain) ?? false;
           return (
             <li key={question.id}>
-              {hasDetail(question) ? (
-                <details>
-                  <summary>
+              <div>
+                {hasDetail(question) ? (
+                  <details>
+                    <summary>
+                      <Prose text={question.question} />
+                      {question.level ? (
+                        <span className="term-card__level">{question.level}</span>
+                      ) : null}
+                    </summary>
+                    <QuestionDetail question={question} audience={audience} />
+                  </details>
+                ) : (
+                  <p dir="auto">
                     <Prose text={question.question} />
-                    {question.level ? (
-                      <span className="term-card__level">{question.level}</span>
-                    ) : null}
-                  </summary>
-                  <QuestionDetail question={question} audience={audience} />
-                </details>
-              ) : (
-                <p dir="auto">
-                  <Prose text={question.question} />
-                </p>
-              )}
+                  </p>
+                )}
+                {href && (
+                  <div className="flex gap-3 pt-1">
+                    <a className="term-card__link" href={href}>
+                      Practice
+                    </a>
+                    <a className="term-card__link" href={href + '&interviewer=1'}>
+                      Interviewer
+                    </a>
+                  </div>
+                )}
+              </div>
               {onAddQuestion ? (
                 <button
                   tabIndex={0}

@@ -61,7 +61,7 @@ func (r *Repository) RevokeOfferShare(ctx context.Context, ownerID, id string) (
 	}
 	sid, err := database.ParseUUID(id)
 	if err != nil {
-		return false, nil
+		return false, nil //nolint:nilerr // invalid UUID cannot match an existing share link
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
 update jobs.offer_share_links

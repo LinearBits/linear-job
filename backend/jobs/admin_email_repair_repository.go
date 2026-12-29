@@ -2,8 +2,6 @@ package jobs
 
 import (
 	"context"
-
-	"github.com/jackc/pgx/v5"
 )
 
 // RepairCanceledRetryingEmailApplies moves any email AI Apply run that was
@@ -57,7 +55,7 @@ where id = $1::uuid and completed_at is null`, p.opID); err != nil {
 update jobs.jobtrace_ai_apply_runs
 set status = 'needs_user', reason = 'email-review', updated_at = now()
 where id = $1::uuid and profile_id = $2::uuid and status = 'canceled'`, p.runID, p.profileID)
-		if err != nil && err != pgx.ErrNoRows {
+		if err != nil {
 			return 0, err
 		}
 		if tag.RowsAffected() > 0 {

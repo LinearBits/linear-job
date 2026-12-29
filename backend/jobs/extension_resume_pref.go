@@ -54,7 +54,7 @@ func (h *Handler) validPreferredVariant(ctx context.Context, profileID, prefResu
 		return "", nil
 	}
 	if _, err := database.ParseUUID(prefVariant); err != nil {
-		return "", nil
+		return "", nil //nolint:nilerr // malformed stored variant ID is treated as unset
 	}
 	parentID, checked, parentFound, err := h.variantParentResumeID(ctx, prefVariant, profileID)
 	if err != nil {

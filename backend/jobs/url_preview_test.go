@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -101,7 +102,7 @@ func TestFetchURLPreviewRejectsNonHTML(t *testing.T) {
 	// Swap scheme/host for the test transport by fetching srv directly via parse-safe helper.
 	reqClient := srv.Client()
 	parsed, _ := u.Parse(srv.URL)
-	if _, err := fetchURLPreview(context.Background(), reqClient, parsed); err != errURLPreviewType {
+	if _, err := fetchURLPreview(context.Background(), reqClient, parsed); !errors.Is(err, errURLPreviewType) {
 		t.Fatalf("err = %v, want errURLPreviewType", err)
 	}
 }

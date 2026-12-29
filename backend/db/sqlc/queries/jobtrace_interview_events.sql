@@ -92,61 +92,18 @@ select
   created_at,
   updated_at
 from jobs.jobtrace_interview_events
-where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid;
+where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
+for update;
 
--- name: SetJobtraceInterviewEventStatus :one
+-- name: UpdateJobtraceInterviewEvent :one
 update jobs.jobtrace_interview_events
 set status = sqlc.arg(status),
-    updated_at = case when status is distinct from sqlc.arg(status) then now() else updated_at end
+    starts_at = sqlc.narg(starts_at)::timestamptz,
+    ends_at = sqlc.narg(ends_at)::timestamptz,
+    timezone = sqlc.arg(timezone),
+    updated_at = clock_timestamp()
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
-returning
-  id::text,
-  profile_id,
-  source_message_id,
-  thread_id::text,
-  coalesce(application_id::text, '')::text as application_id,
-  coalesce(job_id::text, '')::text as job_id,
-  status,
-  title,
-  counterpart,
-  summary,
-  confidence,
-  starts_at,
-  ends_at,
-  timezone,
-  location,
-  action_url,
-  created_at,
-  updated_at;
-
--- name: ReopenJobtraceInterviewEvent :one
--- Undo for "mark handled" / "dismiss": back to scheduled when the event has a
--- time, else back to awaiting the candidate's reply. Open events are untouched.
-update jobs.jobtrace_interview_events
-set status = case when starts_at is not null then 'scheduled' else 'action_required' end,
-  updated_at = now()
-where id = sqlc.arg(id)::uuid
-  and profile_id = sqlc.arg(profile_id)::uuid
-  and status in ('completed', 'dismissed')
-returning
-  id::text,
-  profile_id,
-  source_message_id,
-  thread_id::text,
-  coalesce(application_id::text, '')::text as application_id,
-  coalesce(job_id::text, '')::text as job_id,
-  status,
-  title,
-  counterpart,
-  summary,
-  confidence,
-  starts_at,
-  ends_at,
-  timezone,
-  location,
-  action_url,
-  created_at,
-  updated_at;
+returning updated_at;
 
 -- name: ListUpcomingJobtraceInterviewEvents :many
 select

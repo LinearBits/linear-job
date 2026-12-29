@@ -229,11 +229,12 @@ export async function listInterviewEvents(includeClosed = false): Promise<Interv
 /** `reopen` puts a handled or dismissed event back: scheduled when it has a time, else awaiting a reply. */
 export async function updateInterviewEvent(
   id: string,
-  action: 'complete' | 'dismiss' | 'reopen',
+  action: 'complete' | 'dismiss' | 'reopen' | 'schedule',
+  slot?: { startsAt: string; timezone: string; expectedUpdatedAt: string },
 ): Promise<InterviewEvent> {
   const res = await request<{ interviewEvent: InterviewEvent }>(
     `/api/jobs/interview-events/${encodeURIComponent(id)}/${action}`,
-    { method: 'POST' },
+    { method: 'POST', ...(slot ? { body: JSON.stringify(slot) } : {}) },
   );
   if (!res) throw new Error('Interview update failed');
   return res.interviewEvent;

@@ -11,7 +11,12 @@ export function useInterviewChanges(enabled: boolean, refresh: () => void) {
   useEffect(() => {
     if (!enabled) return;
     return subscribeApplicationEvents((event) => {
-      if (event.kind === 'resync' || event.change.status === 'interviewing' || event.change.source === 'mail') {
+      if (
+        event.kind === 'resync' ||
+        event.change.status === 'interviewing' ||
+        event.change.source === 'mail' ||
+        event.change.source === 'interview'
+      ) {
         refresh();
       }
     }, runtime);

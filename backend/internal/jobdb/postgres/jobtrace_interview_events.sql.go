@@ -111,6 +111,7 @@ select
   updated_at
 from jobs.jobtrace_interview_events
 where id = $1::uuid and profile_id = $2::uuid
+for update
 `
 
 type GetJobtraceInterviewEventParams struct {
@@ -515,165 +516,38 @@ func (q *Queries) ReleaseJobtraceInterviewReminder(ctx context.Context, arg Rele
 	return result.RowsAffected(), nil
 }
 
-const reopenJobtraceInterviewEvent = `-- name: ReopenJobtraceInterviewEvent :one
-update jobs.jobtrace_interview_events
-set status = case when starts_at is not null then 'scheduled' else 'action_required' end,
-  updated_at = now()
-where id = $1::uuid
-  and profile_id = $2::uuid
-  and status in ('completed', 'dismissed')
-returning
-  id::text,
-  profile_id,
-  source_message_id,
-  thread_id::text,
-  coalesce(application_id::text, '')::text as application_id,
-  coalesce(job_id::text, '')::text as job_id,
-  status,
-  title,
-  counterpart,
-  summary,
-  confidence,
-  starts_at,
-  ends_at,
-  timezone,
-  location,
-  action_url,
-  created_at,
-  updated_at
-`
-
-type ReopenJobtraceInterviewEventParams struct {
-	ID        pgtype.UUID `json:"id"`
-	ProfileID pgtype.UUID `json:"profile_id"`
-}
-
-type ReopenJobtraceInterviewEventRow struct {
-	ID              string             `json:"id"`
-	ProfileID       pgtype.UUID        `json:"profile_id"`
-	SourceMessageID int64              `json:"source_message_id"`
-	ThreadID        string             `json:"thread_id"`
-	ApplicationID   string             `json:"application_id"`
-	JobID           string             `json:"job_id"`
-	Status          string             `json:"status"`
-	Title           string             `json:"title"`
-	Counterpart     string             `json:"counterpart"`
-	Summary         string             `json:"summary"`
-	Confidence      int32              `json:"confidence"`
-	StartsAt        pgtype.Timestamptz `json:"starts_at"`
-	EndsAt          pgtype.Timestamptz `json:"ends_at"`
-	Timezone        string             `json:"timezone"`
-	Location        string             `json:"location"`
-	ActionUrl       string             `json:"action_url"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-// Undo for "mark handled" / "dismiss": back to scheduled when the event has a
-// time, else back to awaiting the candidate's reply. Open events are untouched.
-func (q *Queries) ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJobtraceInterviewEventParams) (ReopenJobtraceInterviewEventRow, error) {
-	row := q.db.QueryRow(ctx, reopenJobtraceInterviewEvent, arg.ID, arg.ProfileID)
-	var i ReopenJobtraceInterviewEventRow
-	err := row.Scan(
-		&i.ID,
-		&i.ProfileID,
-		&i.SourceMessageID,
-		&i.ThreadID,
-		&i.ApplicationID,
-		&i.JobID,
-		&i.Status,
-		&i.Title,
-		&i.Counterpart,
-		&i.Summary,
-		&i.Confidence,
-		&i.StartsAt,
-		&i.EndsAt,
-		&i.Timezone,
-		&i.Location,
-		&i.ActionUrl,
-		&i.CreatedAt,
-		&i.UpdatedAt,
-	)
-	return i, err
-}
-
-const setJobtraceInterviewEventStatus = `-- name: SetJobtraceInterviewEventStatus :one
+const updateJobtraceInterviewEvent = `-- name: UpdateJobtraceInterviewEvent :one
 update jobs.jobtrace_interview_events
 set status = $1,
-    updated_at = case when status is distinct from $1 then now() else updated_at end
-where id = $2::uuid and profile_id = $3::uuid
-returning
-  id::text,
-  profile_id,
-  source_message_id,
-  thread_id::text,
-  coalesce(application_id::text, '')::text as application_id,
-  coalesce(job_id::text, '')::text as job_id,
-  status,
-  title,
-  counterpart,
-  summary,
-  confidence,
-  starts_at,
-  ends_at,
-  timezone,
-  location,
-  action_url,
-  created_at,
-  updated_at
+    starts_at = $2::timestamptz,
+    ends_at = $3::timestamptz,
+    timezone = $4,
+    updated_at = clock_timestamp()
+where id = $5::uuid and profile_id = $6::uuid
+returning updated_at
 `
 
-type SetJobtraceInterviewEventStatusParams struct {
-	Status    string      `json:"status"`
-	ID        pgtype.UUID `json:"id"`
-	ProfileID pgtype.UUID `json:"profile_id"`
+type UpdateJobtraceInterviewEventParams struct {
+	Status    string             `json:"status"`
+	StartsAt  pgtype.Timestamptz `json:"starts_at"`
+	EndsAt    pgtype.Timestamptz `json:"ends_at"`
+	Timezone  string             `json:"timezone"`
+	ID        pgtype.UUID        `json:"id"`
+	ProfileID pgtype.UUID        `json:"profile_id"`
 }
 
-type SetJobtraceInterviewEventStatusRow struct {
-	ID              string             `json:"id"`
-	ProfileID       pgtype.UUID        `json:"profile_id"`
-	SourceMessageID int64              `json:"source_message_id"`
-	ThreadID        string             `json:"thread_id"`
-	ApplicationID   string             `json:"application_id"`
-	JobID           string             `json:"job_id"`
-	Status          string             `json:"status"`
-	Title           string             `json:"title"`
-	Counterpart     string             `json:"counterpart"`
-	Summary         string             `json:"summary"`
-	Confidence      int32              `json:"confidence"`
-	StartsAt        pgtype.Timestamptz `json:"starts_at"`
-	EndsAt          pgtype.Timestamptz `json:"ends_at"`
-	Timezone        string             `json:"timezone"`
-	Location        string             `json:"location"`
-	ActionUrl       string             `json:"action_url"`
-	CreatedAt       pgtype.Timestamptz `json:"created_at"`
-	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
-}
-
-func (q *Queries) SetJobtraceInterviewEventStatus(ctx context.Context, arg SetJobtraceInterviewEventStatusParams) (SetJobtraceInterviewEventStatusRow, error) {
-	row := q.db.QueryRow(ctx, setJobtraceInterviewEventStatus, arg.Status, arg.ID, arg.ProfileID)
-	var i SetJobtraceInterviewEventStatusRow
-	err := row.Scan(
-		&i.ID,
-		&i.ProfileID,
-		&i.SourceMessageID,
-		&i.ThreadID,
-		&i.ApplicationID,
-		&i.JobID,
-		&i.Status,
-		&i.Title,
-		&i.Counterpart,
-		&i.Summary,
-		&i.Confidence,
-		&i.StartsAt,
-		&i.EndsAt,
-		&i.Timezone,
-		&i.Location,
-		&i.ActionUrl,
-		&i.CreatedAt,
-		&i.UpdatedAt,
+func (q *Queries) UpdateJobtraceInterviewEvent(ctx context.Context, arg UpdateJobtraceInterviewEventParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, updateJobtraceInterviewEvent,
+		arg.Status,
+		arg.StartsAt,
+		arg.EndsAt,
+		arg.Timezone,
+		arg.ID,
+		arg.ProfileID,
 	)
-	return i, err
+	var updated_at pgtype.Timestamptz
+	err := row.Scan(&updated_at)
+	return updated_at, err
 }
 
 const upsertJobtraceInterviewEvent = `-- name: UpsertJobtraceInterviewEvent :one

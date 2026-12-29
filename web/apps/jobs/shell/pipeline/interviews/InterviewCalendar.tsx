@@ -268,10 +268,10 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium text-ink">{e.title}</span>
                       <span className="block truncate text-ink3">
-                        {e.location || e.counterpart}
+                        {e.status === 'completed' ? 'Done' : e.location || e.counterpart}
                       </span>
                     </span>
-                    {href ? (
+                    {href && e.status !== 'completed' ? (
                       <a
                         href={href}
                         target="_blank"

@@ -7,7 +7,8 @@ import {
   type ExtensionStoreKey,
   type ExtensionStoreLabel,
 } from '@/lib/integrations/extensionStores';
-import { DEFAULT_JOBS_SITE_CONFIG, DEFAULT_SITE_CONFIG } from '@/lib/siteConfig';
+import { DEFAULT_JOBS_SITE_CONFIG } from '@jobs/lib/siteConfig';
+import { DEFAULT_SITE_CONFIG } from '@/lib/siteConfig';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { useJobsSiteConfig } from '@jobs/hooks/useJobsSiteConfig';
 import {

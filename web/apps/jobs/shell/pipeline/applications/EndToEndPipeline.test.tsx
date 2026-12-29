@@ -127,7 +127,7 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
     vi.clearAllMocks();
   });
 
-  it('saves shared employer-portal username & password and pre-adds a per-site override in Setup', async () => {
+  it('saves an application username and a site-specific login in Setup', async () => {
     apiMocks.updateAIApplyCredentials.mockResolvedValue({
       email: 'ahmed@careers.linearbits.com',
       username: 'ahmed.swe',
@@ -154,19 +154,15 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
       </MemoryRouter>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Set my username & password/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Edit username/i }));
     fireEvent.change(screen.getByLabelText(/Preferred portal username/i), {
       target: { value: 'ahmed.swe' },
     });
-    fireEvent.change(screen.getByLabelText(/Shared portal password/i), {
-      target: { value: 'MyStrongPass2026!' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Save credentials/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Save username/i }));
 
     await waitFor(() =>
       expect(apiMocks.updateAIApplyCredentials).toHaveBeenCalledWith({
         username: 'ahmed.swe',
-        password: 'MyStrongPass2026!',
       }),
     );
 
@@ -390,7 +386,7 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
     plan.jobsLeft = null;
   });
 
-  it('surfaces employer portal login, inbox link, and shared credentials inside ApplicationPortalCard', async () => {
+  it('shows the portal login, inbox link and legacy password reveal', async () => {
     apiMocks.getApplicationPortal.mockResolvedValue({
       siteKey: 'workday:datadog.wd5.myworkdayjobs.com',
       siteLabel: 'Datadog (Workday)',
@@ -419,9 +415,11 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
       'https://datadog.wd5.myworkdayjobs.com/en-US/Datadog',
     );
     expect(screen.getByRole('link', { name: /Portal emails/i })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Show previous shared password' }));
+    expect(await screen.findByText('MyStrongPass2026!')).toBeTruthy();
   });
 
-  it('shows retry error, Email only, and Weak password states in ApplicationPortalCard', async () => {
+  it('shows retry, email-only and site password states in ApplicationPortalCard', async () => {
     apiMocks.getApplicationPortal.mockRejectedValueOnce(new Error('network down'));
     const { rerender } = render(
       <MemoryRouter>
@@ -468,11 +466,12 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
         <ApplicationPortalCard applicationId="app-weak" />
       </MemoryRouter>,
     );
-    expect(await screen.findByText('Weak password')).toBeTruthy();
-    expect(screen.getByText(/too short or too common/i)).toBeTruthy();
+    expect(await screen.findByText('No saved login')).toBeTruthy();
+    expect(screen.getByText(/unique password for each new site/i)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Save portal login/i }));
     const urlInput = screen.getByLabelText('Portal URL') as HTMLInputElement;
     expect(urlInput.required).toBe(true);
+    expect(screen.queryByLabelText(/Use my shared/)).toBeNull();
     const pwInput = screen.getByLabelText('Password') as HTMLInputElement;
     fireEvent.change(pwInput, { target: { value: 'temp-secret' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

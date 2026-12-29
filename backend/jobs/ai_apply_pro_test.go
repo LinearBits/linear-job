@@ -11,9 +11,11 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type proGateStore struct {
+	trial aiApplyTrial
 	*featureTestStore
 	extensionDataStore
 	aiApplyLearningStore
@@ -27,6 +29,10 @@ type proGateStore struct {
 	createdRole     bool
 	builtKit        bool
 	extensionUserID string
+}
+
+func (s *proGateStore) readAIApplyTrial(context.Context, string, pgtype.UUID) (aiApplyTrial, error) {
+	return s.trial, nil
 }
 
 func (s *proGateStore) GetAIApplySettings(context.Context, string) (AIApplySettings, error) {
@@ -203,7 +209,42 @@ func (s personalAIStore) IsAIPlatformEligible(context.Context, string) (bool, er
 	return false, nil
 }
 
-func TestAIApplyRequiresProEvenWithBYOKeyAndPreservesSafetyActions(t *testing.T) {
+func TestAIApplyFreeTrial(t *testing.T) {
+	free := &profile.Profile{ID: testProfileID, Email: "free@example.test", PlanID: "free"}
+	store := &proGateStore{
+		featureTestStore: &featureTestStore{},
+		settings:         AIApplySettings{Enabled: false, Mode: "manual"},
+		trial:            aiApplyTrial{Limit: 5, Balance: 5, Reserved: 2, AvailableBalance: 3},
+	}
+	h := newTestHandler(store, fakeAuth{p: free}, nil, nil, nil, nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/jobs/ai-apply", nil))
+	var overview struct {
+		Entitled bool
+		Credits  struct {
+			Trial                         bool
+			Balance, Reserved, TrialLimit int
+			Monthly                       *int
+		}
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &overview); err != nil {
+		t.Fatal(err)
+	}
+	if !overview.Entitled || !overview.Credits.Trial || overview.Credits.Monthly != nil ||
+		overview.Credits.Balance != 3 || overview.Credits.Reserved != 2 || overview.Credits.TrialLimit != 5 {
+		t.Fatalf("overview = %+v", overview)
+	}
+	rec = httptest.NewRecorder()
+	body := strings.NewReader(`{"jobIds":["66666666-6666-4666-8666-666666666666"]}`)
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/runs", body))
+	if rec.Code != http.StatusOK || len(store.queuedRuns) != 1 {
+		t.Fatalf("queue = %d, %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestAIApplyExhaustedTrialRequiresProEvenWithBYOKeyAndPreservesSafetyActions(t *testing.T) {
 	free := &profile.Profile{ID: testProfileID, Email: "free@example.test", PlanID: "free", SubscriptionStatus: "none"}
 	store := &proGateStore{
 		featureTestStore: &featureTestStore{},
@@ -217,7 +258,7 @@ func TestAIApplyRequiresProEvenWithBYOKeyAndPreservesSafetyActions(t *testing.T)
 	jobUUID := "66666666-6666-4666-8666-666666666666"
 	appUUID := "11111111-1111-4111-8111-111111111111"
 
-	// 1. All AI Apply mutations / tools require Pro (402), even when BYO AI key is configured.
+	// 1. An exhausted trial requires Pro even with a personal AI key.
 	gatedCases := []struct {
 		method, path, body string
 	}{

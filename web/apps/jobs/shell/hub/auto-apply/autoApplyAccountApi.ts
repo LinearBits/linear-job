@@ -5,35 +5,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T | nul
   return apiRequestOrThrow<T | null>(path, init);
 }
 
-// --- Feature access ---
-
-/** Why a Jobs feature is or is not open to this viewer (`GET /api/jobs/access`). */
-export type JobsFeatureState = 'granted' | 'upgrade' | 'unavailable' | 'signin';
-
-const FEATURE_STATES: ReadonlySet<string> = new Set([
-  'granted',
-  'upgrade',
-  'unavailable',
-  'signin',
-]);
-
-/** The server's verdict for one feature; null when it could not be read. */
-export async function getJobsFeatureState(
-  feature: 'ai_resume' | 'auto_apply' | 'resumes' | 'jobtrace',
-): Promise<JobsFeatureState | null> {
-  const res = await request<{ features?: Record<string, { state?: unknown }> }>(
-    '/api/jobs/access',
-  ).catch(() => null);
-  const state = res?.features?.[feature]?.state;
-  return typeof state === 'string' && FEATURE_STATES.has(state)
-    ? (state as JobsFeatureState)
-    : null;
-}
+export { getJobsFeatureState, type JobsFeatureState } from '@jobs/platform/api/jobsFeatureAccess';
 
 // --- Credits ---
 
 /** `GET /api/jobs/credits` — the only source of the application-credit balance. */
 export interface JobsCredits {
+  aiApplyTrial?: { limit: number; balance: number; reserved: number; availableBalance: number };
   /** Total credits, including credits held by open runs. */
   balance: number;
   availableBalance: number;
@@ -51,6 +29,7 @@ export async function getCredits(applicationId?: string): Promise<JobsCredits> {
     ? `/api/jobs/credits?applicationId=${encodeURIComponent(applicationId)}`
     : '/api/jobs/credits';
   const res = await request<{
+    aiApplyTrial?: JobsCredits['aiApplyTrial'];
     balance?: unknown;
     availableBalance?: unknown;
     reserved?: unknown;
@@ -63,6 +42,7 @@ export async function getCredits(applicationId?: string): Promise<JobsCredits> {
   const raw = typeof res.balance === 'number' && Number.isFinite(res.balance) ? res.balance : 0;
   const unlimited = res.unlimited === true;
   return {
+    ...(res.aiApplyTrial ? { aiApplyTrial: res.aiApplyTrial } : {}),
     // Infinity, not 0, so a caller that only checks `balance === 0` never blocks staff.
     balance: unlimited ? Number.POSITIVE_INFINITY : raw,
     availableBalance: unlimited

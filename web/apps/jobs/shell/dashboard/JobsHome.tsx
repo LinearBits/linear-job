@@ -227,6 +227,7 @@ function JobsHomeContent() {
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
     interviews: interviews.status === 'ready' ? upcoming : null,
     unread,
+    dueFollowUps: followUps.status === 'ready' ? followUps.data.due.length : 0,
     awaitingReplies: mail.status === 'ready' ? mail.data : 0,
     now,
   };
@@ -379,6 +380,16 @@ function JobsHomeContent() {
         </div>
       ) : null}
 
+      {actions[0] ? (
+        <Link
+          to={actions[0].to}
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-4 py-3"
+          aria-label={`Next action: ${actions[0].title}`}
+        >
+          <span className="text-sm font-medium text-ink">{actions[0].title}</span>
+          <span className="text-sm font-medium text-accent">{actions[0].cta}</span>
+        </Link>
+      ) : null}
       <PrivateReminderLink />
       <div className="jobs-home-lead" {...tourAnchor(TOUR_ANCHORS.jobsCards)}>
         <div className="jobs-home-lead__next">

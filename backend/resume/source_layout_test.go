@@ -563,7 +563,7 @@ func TestSourceLayoutEndpointPrefersStoredOriginal(t *testing.T) {
 	}
 }
 
-func TestUploadStartsInTheFileDesign(t *testing.T) {
+func TestUploadStartsWithModernDesignAndKeepsOriginal(t *testing.T) {
 	store := newOriginalFileFakeStore()
 	h := newUploadHandler(t, store)
 	rec := serve(t, h, multipartResumeRequest(t, "cv.pdf", "application/pdf", styledResumePDF(t)))
@@ -574,7 +574,7 @@ func TestUploadStartsInTheFileDesign(t *testing.T) {
 	if err := json.Unmarshal(store.snapshot().current.Mapping, &m); err != nil {
 		t.Fatal(err)
 	}
-	if m.TemplateID != "classic" || m.Presentation == nil || m.Presentation.SourceStyle == nil ||
+	if m.TemplateID != "modern" || m.Presentation == nil || m.Presentation.SourceStyle == nil ||
 		m.Presentation.SourceStyle.HeadingColor != "#1f4f78" {
 		t.Fatalf("stored mapping = %s", store.snapshot().current.Mapping)
 	}
@@ -587,6 +587,9 @@ func TestUploadStartsInTheFileDesign(t *testing.T) {
 	var txtM Mapping
 	if err := json.Unmarshal(txtStore.snapshot().current.Mapping, &txtM); err != nil {
 		t.Fatal(err)
+	}
+	if txtM.TemplateID != "modern" {
+		t.Fatalf("text upload template = %q", txtM.TemplateID)
 	}
 	if txtM.Presentation != nil && txtM.Presentation.SourceStyle != nil {
 		t.Fatal("a text upload has no sourceStyle to keep")

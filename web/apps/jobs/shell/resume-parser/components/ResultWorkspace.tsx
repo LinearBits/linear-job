@@ -1,6 +1,6 @@
 import { useMemo, type Ref } from 'react';
 import { PageStack, PanelBoundary, SplitView } from '@linearbits/sdk/ui';
-import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
+import { ResumeInsightLayer } from '@jobs/shell/resume-insight/ResumeInsightLayer';
 import { toJobsResumeMapping } from '../lib/jobsResumeBridge';
 import type { ParserResult } from '../lib/types';
 import type { CopyState } from '../lib/useCopyFeedback';

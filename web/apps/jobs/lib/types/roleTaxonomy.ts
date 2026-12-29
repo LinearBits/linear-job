@@ -37,8 +37,8 @@ const ROLE_LABELS: Readonly<Record<RoleCategory, string>> = {
   leadership: 'Eng leadership',
 };
 
-export function roleLabel(category: RoleCategory): string {
-  return ROLE_LABELS[category];
+export function roleLabel(category: string): string {
+  return isRoleCategory(category) ? ROLE_LABELS[category] : 'Not a tech role';
 }
 
 export function isRoleCategory(value: unknown): value is RoleCategory {

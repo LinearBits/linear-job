@@ -3,8 +3,7 @@
 This is the canonical design reference for Linear Jobs. The host platform's
 [architecture](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#jobs) keeps
 only the integration contract (build tags, `shared/jobcontract`, OSS stubs, schema ownership). Paths
-below are relative to this repository unless they start with `../linear-bits/` (the host checkout)
-or `../linear-browser-extension/`.
+below are relative to this repository unless they start with `../linear-bits/` (the host checkout).
 
 For setup, tests and troubleshooting, read [Development](DEVELOPMENT.md). For environment variables,
 read [Configuration](CONFIGURATION.md).
@@ -79,7 +78,7 @@ flowchart LR
 | Module manifests    | `web/modules/career/`                                   | `module.ts` files the host discovers at build time                                                                                                                  |
 | Host contract       | `../linear-bits/backend/shared/jobcontract/`            | Go interfaces both sides compile against: `Runtime`, `Deps`, `Config`, `Worker`                                                                                     |
 | Database migrations | `backend/db/migrations/jobs/`                             | Co-located `jobs` schema migrations registered into `shared/migrate` alongside the host's core migrations                                                                           |
-| Job Companion       | `../linear-browser-extension/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
+| Job Companion       | `browser/extensions/job-companion/` | Browser extension that captures postings and runs AI Apply in the member's own Chrome                                                                               |
 
 ### Request path
 
@@ -337,13 +336,14 @@ is closed, missed reviews appear on the next authorized visit.
 
 ### Résumé Studio
 
+New blank drafts and imports without a more specific design open in Modern. The Sections tab lets users override the template bullet style with round, square or dash markers. Resetting a section restores the template default. The editor, PDF and Word exports use the saved section styles. Existing documents retain their saved design.
+
 Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resumes/ResumeEditor.tsx`,
 `web/apps/jobs/shell/resumes/studio/studio-compact.css` and
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in
 place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`).
 
-The account library supports four live source résumés per member and twenty for the active
-platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
+The account library defaults to four live source résumés on Free and twenty on Pro and for the active platform owner. The Jobs migration updates the previous Pro default in the shared catalog. A positive configured slot limit applies to the member’s uploads, drafts, restores and quota display. The database enforces this quota for uploads, drafts, and restores; the owner's
 studio reads the current limit from `GET /api/resumes/quota`.
 
 **Layout**
@@ -365,8 +365,10 @@ studio reads the current limit from `GET /api/resumes/quota`.
   savings, lenses (page breaks, 6-second scan, ATS text), zoom, save state and settings.
 
 **Hover to explain.** Any term on a résumé explains itself: what it is, questions about it, and
-where this résumé uses it. Every surface shares one host slice,
-`../linear-bits/web/src/shell/resume-insight/`: `ResumeInsightLayer` wraps any drawing of a résumé
+where this résumé uses it. Linear Job owns the shared reader, vocabulary and hover cards in
+`web/apps/jobs/shell/resume-insight/`. The host provides the live skills and loading hook through
+`@/shell/resume-insight` and imports `ResumeDocument` for its interview console.
+`ResumeInsightLayer` wraps any drawing of a résumé
 and takes an `audience`. A `candidate` (the studio, the parser) sees what to be ready to answer; an
 `interviewer` (the recruiter's candidate drawer, the interview console, a shared résumé) sees what
 to ask, and can add a question to their list where there is one. Hovering makes no AI call: the text
@@ -395,14 +397,13 @@ AI.
   RAG**.
 - Each bullet can be compared and reverted in place
   (`web/apps/jobs/shell/resumes/studio/DraftDiffPicker.tsx`). The batch queue
-  (`web/apps/jobs/shell/resumes/studio/TailorBatchQueue.tsx`) takes up to five tracked jobs. It
-  depends on an endpoint that has been removed; see
-  [Retired catalog ingest](#retired-catalog-ingest).
+  (`web/apps/jobs/shell/resumes/studio/TailorBatchQueue.tsx`) takes up to five tracked jobs. It loads the saved application description first and falls back to the linked posting when needed.
 
 `?panel=tailor` opens Tailor, `?panel=encyclopedia` opens Encyclopedia and `?panel=matches` opens
 Matches. Matches no longer ranks openings on the server. To score a résumé,
-paste a job description, which goes to `POST /api/jobs/ats-score`, or open the posting with Job
-Companion.
+open Compare skills on the job card, paste a job description or open the posting with Job Companion. Compare skills loads the selected résumé and role version with the saved description, shows the evidence for matching skills and distinguishes missing evidence from confirmed gaps.
+
+On a saved or in-progress application, choose the base résumé or one of its saved versions. The board scores each role with that selection and reads each distinct document once per response. A submitted card links to the receipt and exact file in AI Apply activity. The runner checks the queued document hash before upload.
 
 Uploads are read field by field ([Reading an upload](#reading-an-upload)): contact headline and
 tagline, each role's and school's location, a project's role and link, skills one per item with
@@ -701,7 +702,7 @@ as **No response** after 60 days of silence, checked hourly in bounded, row-lock
 signed-in owner can disable this or choose 14–365 days in Settings → Pipeline rules or through
 Applications › More › Pipeline rules. Applied needs a known application date. Interviewing closes after half that
 window (at least 14 days, so 30 by default), counted from its last stage move, meaningful mail or
-interview slot; a recruiter reply reopens it to Interviewing, not Applied. Silence never reads
+interview slot. A late recruiter reply preserves the closed outcome. Silence never reads
 `updated_at`: note edits, drafts, catalog matches and automatic acknowledgements do not reset it.
 Meaningful recruiter replies and outbound application mail advance activity. Future reminders,
 pending interviews and active AI Apply runs hold entries open; Saved, Tentative and Offer are never
@@ -731,7 +732,7 @@ interview events (with their scheduling link) require the mail's `In-Reply-To`/`
 a message the candidate sent on that thread (not an earlier inbound Message-ID, which its sender
 chooses) and a meaningful classification. Other interview invites still land in Interviews, but
 without the scheduling link, the application or a stage move. Reminder emails never carry a
-scheduling link; Interviews shows it in-app. Closed rejections and withdrawals are preserved.
+scheduling link; Interviews shows it in-app. Closed applications keep their outcome unless the user reopens them. Older messages cannot override a newer stage. A meaningful reply clears pending follow-ups. Closing an application cancels pending reminders and interview tasks while keeping their history.
 
 ### Changing and deleting applications
 
@@ -1019,6 +1020,8 @@ use plain rows or compact cards with the company logo and no artwork.
 
 ### Home and data freshness
 
+Home highlights the first undismissed action. An upcoming interview or a request to reply comes first, followed by offers, due follow-ups, unread messages and saved jobs. The attention menu keeps other actions available.
+
 Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
 always show, so the Home cards list (in the ⋯ menu, with the weekly report and AI providers) holds
 only the cards below them. Home's toolbar is the setup chip until setup is done, the Needs attention
@@ -1058,6 +1061,8 @@ and dated solves. Automated acknowledgements are excluded from the reply count. 
 tentative applications as active.
 
 ### Companies & Jobs and Salaries & offers
+
+Company cards use the stored logo URL when available. The authenticated logo endpoint can fetch an icon from a known company domain and store a bounded PNG in public object storage. It records the URL and retry time on the company. Missing or unsupported logos fall back to initials.
 
 **Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
 adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. On phones the Filters button expands the company and role filters. The address holds the whole view
@@ -1143,7 +1148,7 @@ read the employer's board, sharing only prompts a new count.
 Job Companion checks an open posting against the pipeline before offering to add it. In **Ask me**
 mode the member confirms each job. In **Automatic** mode it adds the job and offers Undo. See its
 [API
-contract](https://github.com/LinearBits/linear-browser-extension/blob/main/extensions/job-companion/API.md).
+contract](../browser/extensions/job-companion/API.md).
 
 The Job Companion extension's privacy and support pages (`/jobs/legal/browser-extension-privacy`,
 `/jobs/support/browser-extension`) are public and load without the Jobs bundle. Its Pipeline tab
@@ -1170,10 +1175,7 @@ changed. `GET /api/jobs/applications/resume-stats` tracks conversion for each r�
 
 **Which address and account.** Every application goes out from the candidate's apply address
 (`<local>@careers.linearbits.com`), the same alias that email apply and the Jobs inbox use. When a
-site needs an account, AI Apply uses the candidate's shared portal username and encrypted shared
-password (`PUT /api/jobs/ai-apply/credentials`, `GET /api/jobs/ai-apply/credentials/password`). It
-generates a strong password for one site when no shared password is set or the site rejects it, and
-it honors overrides saved for a site (`POST /api/jobs/ai-apply/accounts`). Accounts live in
+site needs an account, AI Apply uses the candidate's portal username and generates a unique encrypted password for that site. It honors overrides saved for a site (`POST /api/jobs/ai-apply/accounts`). Accounts live in
 `jobtrace_site_accounts`. Passwords are envelope-encrypted with `SECRETS_ENCRYPTION_KEY`, revealed
 only on request, and re-encrypted by the host's `rekey-secrets` command on key rotation. Setup
 clears a revealed password when hidden and does not retain copy-only reveals. Each tracked
@@ -1206,11 +1208,11 @@ stage. Signed-in owners can resolve held emails even if auto-apply access has la
 
 **Browser applications.** Every other run is queued in `jobtrace_ai_apply_runs` and worked by the
 opt-in AI Apply runner in Job Companion, in the candidate's own Chrome
-(`/api/extension/v1/ai-apply/*`, see `../linear-browser-extension/extensions/job-companion/API.md`).
+(`/api/extension/v1/ai-apply/*`, see `browser/extensions/job-companion/API.md`).
 The runner claims a run under a 10-minute lease, then fills and submits the form with adapters for
 Workday, Greenhouse, Lever, Ashby, BambooHR and SmartRecruiters. It reads email verification codes
 and links from the apply inbox. The opt-in self-hosted worker
-(`../linear-browser-extension/services/ai-apply-worker/`) runs the same runner in a private Chromium
+(`browser/services/ai-apply-worker/`) runs the same runner in a private Chromium
 profile against the same API.
 
 Browser runs need an active apply inbox. A failed inbox health check keeps work queued without
@@ -1293,14 +1295,13 @@ cancel under `failed` with the reason, and puts the changed ones in `runs` as we
 
 ### AI Apply plan and review
 
-AI Apply requires the `auto_apply` entitlement (Pro). Queuing, claiming, progress events and answers
-answer `402` without it and `503` when the plan cannot be read; a failed read never pauses the
+Pro includes 200 monthly application credits by default. Free includes five browser submissions once per account, separate from monthly email credits. The trial reserves slots while runs are open and records confirmed usage once in the ledger. Queuing, claiming, progress events and answers return `402` without access and `503` when the plan cannot be read; a failed read never pauses the
 runner, cancels a queued email run, or shows a locked control
 (`web/apps/jobs/hooks/useAiApplyPlan.ts` tells locked from checking and unknown). After a downgrade
 a claimed run still reports its result and proof, and the member can still cancel runs, resolve
 email reviews, and mark an `uncertain-submit` run as applied.
 
-With **Review before Submit** on (the default), nothing AI wrote goes out unapproved
+AI Apply requires approval for new or changed AI and template drafts, including when an old review setting is off
 (`backend/jobs/ai_apply_review.go`, `backend/jobs/ai_apply_cover_letter.go`). Browser runs stop at
 Submit and email runs stop before sending, as **Needs you** (`review-before-submit`), with the
 drafted answers and the AI-written cover letter to edit and approve; the approved text is what goes
@@ -1309,6 +1310,8 @@ letter the member wrote or edited is theirs and is not held. The member's own **
 button sends the letter they see in the kit. The hold reads recorded answers, so a draft that gets no
 row of its own (a label with no letters or digits, or two long labels that share a key) goes back as
 `none`; a question asked twice on one form gets the recorded draft.
+
+Browser runs pin the résumé digest at queue time. The runner stores the attached bytes privately under the owner and run. A changed document pauses the run for cancellation and requeue. The run inspector links the confirmed file at `GET /api/jobs/ai-apply/runs/{id}/submitted-resume`. Ambiguous verification requests pause for user input.
 
 ### AI Apply learning
 
@@ -1460,6 +1463,9 @@ Queue responses keep existing open runs outside the live window out of the picke
 for jobs the server says are already applied or missing, and retain selections after retryable
 skips. When active runs exceed the live window, the picker reads a profile-scoped list of active
 application/run IDs and statuses, without loading their step histories, before offering saved roles.
+Before a web queue request, the approval dialog shows the target jobs and destinations, résumé
+availability, saved answer count and available and held credits. Canceling leaves the queue alone.
+The runner checks the current consent, selected file and reviewed answers before submitting.
 Pipeline refreshes this list on live AI Apply changes. The table and board link queued, running
 and needs-you labels to their exact runs, even when the application stays in Saved. The picker refreshes
 that list while open, pauses the check in hidden tabs, resumes it on visibility, and pauses new
@@ -1622,9 +1628,7 @@ endpoints remain available to application-kit and extension callers.
 
 Every candidate signs up on employer sites with one centralized identity: the apply-inbox email, one
 stable username (`jobtrace_ai_apply_settings.site_username`, their name plus digits) for forms that
-ask for a username too, and either their envelope-encrypted shared portal password
-(`PUT /api/jobs/ai-apply/credentials`) or a strong random per-site password when no shared password
-is set (or when an employer portal rejects the shared password policy). The `jobs-apply-identity`
+ask for a username too, and a distinct random password for each new site. Older shared passwords remain accessible for existing logins. The `jobs-apply-identity`
 worker gives every member (a profile with an email) the email and username within ten minutes of
 sign-up, and backfills existing members; guests get theirs when they first open Jobs.
 `/jobs/settings/pipeline` (`GET /api/jobs/portal-identity`, available to every signed-in account
@@ -1991,8 +1995,10 @@ from the defaults, so the next account to sign in never inherits (or pushes) it.
 reader's picks are kept: the next account takes them as its local copy, and an account whose
 set-aside copy is here gets that copy back with the picks laid over it.
 
-The featured roles and the extension store links are the `jobs` block of Learn's site config,
-edited at Admin → Jobs → Settings and read through `useJobsSiteConfig()`. Learn's command palette
+Operators set the extension marketplace links, board view and sort order at Admin → Jobs → Settings.
+The host registers `backend/siteconfig` to validate and publish the `jobs` block. The client reads it
+through `useJobsSiteConfig()` and applies the defaults in `web/apps/jobs/lib/siteConfig.ts`.
+Learn's command palette
 (⌘K) lists the Jobs destinations for viewers Jobs is open to.
 
 The old `/resume` route redirects to `/jobs/resumes`. The Interview Room keeps its own résumé

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useSiteConfig } from '@/platform/config/siteConfigContext';
-import { normalizeJobsSiteConfig, type ResolvedJobsSiteConfig } from '@/lib/siteConfig';
+import { normalizeJobsSiteConfig, type ResolvedJobsSiteConfig } from '@jobs/lib/siteConfig';
 
 export type { ResolvedJobsSiteConfig };
 

@@ -194,6 +194,7 @@ export interface Application extends ApplicationLeadFields, ApplicationCapture {
   notes: string;
   resumeId: string | null;
   resumeVariantId: string | null;
+  submittedRunId?: string;
   coverLetterId?: string | null;
   kitReady?: boolean;
   applyMethod?: ApplyMethod;

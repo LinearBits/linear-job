@@ -302,6 +302,7 @@ export function restoreOriginalLook(
     sectionOrder: current?.sectionOrder ?? detected?.sectionOrder,
     sectionTitles: current?.sectionTitles ?? detected?.sectionTitles,
     sectionAlignments: current?.sectionAlignments,
+    sectionBulletStyles: current?.sectionBulletStyles,
     hiddenSections: current?.hiddenSections,
     lockedTargets: current?.lockedTargets,
   };

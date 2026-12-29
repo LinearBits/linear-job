@@ -90,7 +90,10 @@ func (s *reviewStore) RequeueAIApplyRun(context.Context, string, string, bool) (
 func newReviewStore(token string, reviewOn bool, answers ...RunAnswer) *reviewStore {
 	s := &reviewStore{possibleSubmitFinishStore: newPossibleSubmitFinishStore(token, "open", "fill"), answers: answers}
 	s.run.Channel = "browser"
-	s.aiSettings = AIApplySettings{Enabled: true, Mode: "manual", ReviewBeforeSubmit: reviewOn}
+	s.aiSettings = AIApplySettings{
+		Enabled: true, Mode: "manual", ReviewBeforeSubmit: reviewOn,
+		Consent: &AIApplyConsent{Version: aiApplyTermsVersion, Actor: aiApplyConsentSelf, At: time.Now()},
+	}
 	return s
 }
 
@@ -104,7 +107,7 @@ func postRunnerEvent(t *testing.T, store Store, token, runID, step string) *http
 	return rec
 }
 
-func TestAnswersAwaitingReviewAreTheFreeTextAIApplyWrote(t *testing.T) {
+func TestAnswersAwaitingReviewIncludeOptionFields(t *testing.T) {
 	got := answersAwaitingReview([]RunAnswer{
 		{Key: "why us", Label: "Why us?", Answer: "Because.", Source: "ai"},
 		{Key: "cover", Label: "", Answer: "Dear team", Source: "template"},
@@ -114,8 +117,8 @@ func TestAnswersAwaitingReviewAreTheFreeTextAIApplyWrote(t *testing.T) {
 		{Key: "blank", Label: "Blank", Answer: "  ", Source: "ai"},
 		{Key: "profile", Label: "Email", Answer: "a@b.test", Source: "profile"},
 	})
-	want := []ReviewedAnswer{{Question: "Why us?", Answer: "Because."}, {Question: "cover", Answer: "Dear team"}}
-	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+	want := []ReviewedAnswer{{Question: "Why us?", Answer: "Because."}, {Question: "cover", Answer: "Dear team"}, {Question: "Visa?", Answer: "Yes"}}
+	if len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] {
 		t.Fatalf("awaiting review = %+v, want %+v", got, want)
 	}
 }
@@ -131,10 +134,13 @@ func TestSubmitEventHoldsARunWithUnapprovedAIAnswers(t *testing.T) {
 		wantHeld bool
 	}{
 		{name: "AI answer, review on", reviewOn: true, answers: []RunAnswer{pending}, wantHeld: true},
-		{name: "review off", reviewOn: false, answers: []RunAnswer{pending}},
-		{name: "already approved", reviewOn: true, approved: true, answers: []RunAnswer{pending}},
+		{name: "review off", reviewOn: false, answers: []RunAnswer{pending}, wantHeld: true},
+		{name: "changed answer", reviewOn: true, approved: true, answers: []RunAnswer{pending}, wantHeld: true},
+		{name: "already approved", reviewOn: true, approved: true, answers: []RunAnswer{
+			{Key: "why us", Label: "Why us?", Answer: "Mine.", Source: "ai"},
+		}},
 		{name: "approved, then a new question", reviewOn: true, approved: true, wantHeld: true,
-			answers: []RunAnswer{{Key: "anything else", Label: "Anything else?", Answer: "No.", Source: "ai"}, pending}},
+			answers: []RunAnswer{{Key: "anything else", Label: "Anything else?", Answer: "No.", Source: "ai"}, {Label: "Why us?", Answer: "Mine.", Source: "ai"}}},
 		{name: "nothing AI wrote", reviewOn: true, answers: []RunAnswer{{Key: "salary", Label: "Salary", Answer: "100k", Source: "library"}}},
 	}
 	for _, tc := range cases {
@@ -163,6 +169,38 @@ func TestSubmitEventHoldsARunWithUnapprovedAIAnswers(t *testing.T) {
 				t.Fatalf("review answers=%+v notes=%v", store.reviewSet, store.notifications)
 			}
 		})
+	}
+}
+
+func TestSubmitEventRequiresActiveCandidateConsent(t *testing.T) {
+	const token = "ljx_review_consent"
+	for _, tc := range []struct {
+		name   string
+		change func(*AIApplySettings)
+	}{
+		{name: "disabled", change: func(s *AIApplySettings) { s.Enabled = false }},
+		{name: "missing", change: func(s *AIApplySettings) { s.Consent = nil }},
+		{name: "expired terms", change: func(s *AIApplySettings) { s.Consent.Version = "old" }},
+		{name: "operator", change: func(s *AIApplySettings) { s.Consent.Actor = aiApplyConsentAdmin }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := newReviewStore(token, false)
+			tc.change(&store.aiSettings)
+			rec := postRunnerEvent(t, store, token, store.run.ID, "submit")
+			if rec.Code != http.StatusConflict || len(store.appended) != 0 {
+				t.Fatalf("submit without consent = %d, recorded events %v", rec.Code, store.appended)
+			}
+		})
+	}
+}
+
+func TestSubmitEventCannotBypassUnavailableReviewStorage(t *testing.T) {
+	const token = "ljx_review_offline"
+	store := newPossibleSubmitFinishStore(token, "open", "fill")
+	store.aiSettings = newReviewStore(token, true).aiSettings
+	rec := postRunnerEvent(t, store, token, store.run.ID, "submit")
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("submit with missing review storage = %d, want 503", rec.Code)
 	}
 }
 
@@ -319,7 +357,7 @@ func TestRunnerAnswersWithholdDraftsThatCouldNotBeSavedForReview(t *testing.T) {
 	}{
 		{"saved", true, nil, "template"},
 		{"save failed", true, errors.New("db down"), "none"},
-		{"save failed, review off", false, errors.New("db down"), "template"},
+		{"save failed, review off", false, errors.New("db down"), "none"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newReviewStore(token, tc.reviewOn)

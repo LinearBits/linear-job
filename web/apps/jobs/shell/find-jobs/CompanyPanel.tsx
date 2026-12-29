@@ -10,6 +10,7 @@ import {
   type RadarCompany,
 } from '@jobs/lib/radar/radarIndex';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
+import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import {
@@ -213,6 +214,7 @@ export function CompanyPanel({
     <div className="flex flex-col gap-4 p-4">
       <header className="grid gap-2">
         <div className="flex items-start gap-2">
+          <CompanyAvatar name={company.n} slug={company.s} className="size-10" />
           <div className="min-w-0 flex-1">
             <h2 className="wrap-anywhere text-base font-semibold text-ink max-lg:sr-only">
               {company.n}

@@ -3,9 +3,11 @@ package resume
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 type resumeQuotaStore interface {
@@ -32,7 +34,7 @@ func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
-	limit, err := h.sourceLimit(WithSourceLimit(ctx, sourceLimitForProfile(p)), p.ID)
+	limit, err := h.sourceLimit(WithSourceLimit(ctx, h.profileSourceLimit(ctx, p)), p.ID)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
@@ -41,9 +43,26 @@ func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]int{"limit": limit})
 }
 
+func (h *Handler) profileSourceLimit(ctx context.Context, p *jobcontract.Profile) int {
+	limit := sourceLimitForProfile(p)
+	if h.engine == nil || p == nil || p.IsAnonymous || p.ResolvedAdminRole() == jobcontract.RoleOwner {
+		return limit
+	}
+	if configured := h.engine.MeterLimit(ctx, access.Options(p), access.MeterResumeSlots); configured > 0 {
+		return configured
+	}
+	return limit
+}
+
 func sourceLimitForProfile(p *jobcontract.Profile) int {
-	if p != nil && p.ResolvedAdminRole() == jobcontract.RoleOwner && !p.IsAnonymous && p.AccountStatus == "active" {
+	if p == nil || p.IsAnonymous {
+		return MaxResumesPerOwner
+	}
+	if p.ResolvedAdminRole() == jobcontract.RoleOwner && p.AccountStatus == "active" {
 		return OwnerMaxResumesPerOwner
+	}
+	if jobcontract.EffectivePlanIDAt(p.PlanID, p.SubscriptionStatus, p.CurrentPeriodEnd, time.Now()) == "pro" {
+		return ProMaxResumesPerOwner
 	}
 	return MaxResumesPerOwner
 }

@@ -1,4 +1,9 @@
-import { extractSkillNames, skillDedupKey, skillLabel } from '@jobs/shell/jobs/data/skillSpans';
+import {
+  canonicalSkill,
+  extractSkillNames,
+  skillDedupKey,
+  skillLabel,
+} from '@jobs/shell/jobs/data/skillSpans';
 import type { ResumeMapping, ResumeVariant } from '../data/resumesApi';
 import { resumePlainText } from '../export/resumePlainText';
 import { termPattern } from '../coach/resumeCoach';
@@ -88,6 +93,8 @@ export interface TargetKeyword {
   label: string;
   /** Dedup key shared with the résumé side ("kubernetes"). */
   key: string;
+  requirement?: string | undefined;
+  priority?: 'Required' | 'Preferred' | 'Mentioned' | undefined;
   /** 2 when the posting repeats it or names it as a requirement. */
   weight: 1 | 2;
 }
@@ -154,23 +161,45 @@ function globalTermRegex(pattern: RegExp): RegExp {
 export function extractTargetKeywords(description: string, max = 30): TargetKeyword[] {
   const text = description.slice(0, MAX_JOB_DESCRIPTION);
   if (!text.trim()) return [];
-  const requirementText = text
+  const lines = text
     .split(/\n|(?<=[.;])\s+/)
-    .filter((line) => REQUIREMENT_LINE.test(line))
-    .join('\n');
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const preferred = /\b(preferred|nice to have|bonus|optional|a plus|desirable)\b/i;
 
   const out = new Map<string, TargetKeyword>();
-  const add = (label: string) => {
+  const add = (label: string, acronym = false) => {
     const key = skillDedupKey(label);
     if (!key || out.has(key)) return;
     const pattern = termPattern(label);
     const iter = text.matchAll(globalTermRegex(pattern));
     const seenTwice = !iter.next().done && !iter.next().done;
-    const weight: 1 | 2 = seenTwice || pattern.test(requirementText) ? 2 : 1;
-    out.set(key, { label: skillLabel(label), key, weight });
+    const mentions = lines.filter((line) => pattern.test(line));
+    const required = mentions.find((line) => REQUIREMENT_LINE.test(line) && !preferred.test(line));
+    const preference = mentions.find((line) => preferred.test(line));
+    if (!required && !preference && (acronym || /^(?:qa|apis?)$/i.test(label))) return;
+    const priority = required ? 'Required' : preference ? 'Preferred' : 'Mentioned';
+    const weight: 1 | 2 = seenTwice || required ? 2 : 1;
+    out.set(key, {
+      label: skillLabel(label),
+      key,
+      weight,
+      priority,
+      requirement: required ?? preference ?? mentions[0],
+    });
   };
 
   for (const name of extractSkillNames(text, max)) add(name);
+  for (const line of lines) {
+    const list = line.match(
+      /^(?:required|requirements?|preferred|nice to have|skills|must have)\s*:\s*(.+)$/i,
+    );
+    if (!list) continue;
+    for (const item of list[1]!.split(/[,;]|\band\b/i)) {
+      const name = canonicalSkill(item.trim().replace(/\.$/, ''));
+      if (name) add(name);
+    }
+  }
   for (const match of text.matchAll(/\b([A-Z][A-Za-z0-9]*[A-Z0-9][A-Za-z0-9+#/.-]*)\b/g)) {
     if (out.size >= max) break;
     const token = match[1]!.replace(/[./-]+$/, '');
@@ -178,7 +207,7 @@ export function extractTargetKeywords(description: string, max = 30): TargetKeyw
     if (ACRONYM_STOP.has(token.toUpperCase())) continue;
     // CamelCase/ACRONYM tokens only: "GraphQL", "SOC2", "gRPC" — not "The".
     if (!/[A-Z].*[A-Z0-9]/.test(token.slice(1)) && !/^[A-Z0-9]{2,}$/.test(token)) continue;
-    add(token);
+    add(token, true);
   }
   return [...out.values()].sort((a, b) => b.weight - a.weight).slice(0, max);
 }

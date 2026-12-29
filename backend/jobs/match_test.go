@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"sort"
 	"testing"
 )
@@ -40,6 +41,11 @@ func TestExtractSkills(t *testing.T) {
 			want: []string{"go", "kubernetes", "postgresql"},
 		},
 		{
+			name: "unambiguous standalone alias",
+			text: "Golang",
+			want: []string{"go"},
+		},
+		{
 			name: "multi-word skills",
 			text: "Experience with machine learning and Ruby on Rails required; GitHub Actions a plus.",
 			want: []string{"github actions", "machine learning", "ruby on rails"},
@@ -72,6 +78,31 @@ func TestExtractSkills(t *testing.T) {
 				t.Errorf("extractSkills(%q) = %v, want %v", tc.text, keys, tc.want)
 			}
 		})
+	}
+}
+
+func TestMatchGoFromSummaryAndBullets(t *testing.T) {
+	t.Parallel()
+	job := JobMatchData{
+		Title:       "Backend Engineer",
+		Description: "Required: Go, PostgreSQL and Kubernetes. Preferred: React and AWS. Build reliable APIs.",
+	}
+	for _, tc := range []struct {
+		name    string
+		mapping string
+	}{
+		{"summary", `{"summary":"Backend engineer building PostgreSQL services in Go and React."}`},
+		{"bullet", `{"experience":[{"bullets":[{"text":"Improved Go and PostgreSQL throughput by 30%."}]}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := evaluateJobMatch(json.RawMessage(tc.mapping), job)
+			if !slices.Contains(got.MatchedSkills, "go") || slices.Contains(got.MissingSkills, "go") {
+				t.Fatalf("Go evidence not credited: %+v", got)
+			}
+		})
+	}
+	if got := extractSkills("Go above and beyond. We go in person and go to market.", nil); got["go"] {
+		t.Fatal("ordinary uses of go should not be credited")
 	}
 }
 

@@ -245,53 +245,6 @@ where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
 	return run, claimed, err
 }
 
-// chargeAIApplyCreditTx spends one application credit for runID inside the
-// caller's transaction. The ledger key (profile, 'ai_apply', run) is unique,
-// so a run is never charged twice. When the balance is already empty (a
-// support deduction or an email apply spent it after the run was reserved)
-// it writes a zero-delta credit_debt row instead, which the next monthly
-// grant settles, and returns false.
-func chargeAIApplyCreditTx(ctx context.Context, tx pgx.Tx, pid, rid pgtype.UUID) (bool, error) {
-	if _, err := tx.Exec(ctx, `
-insert into jobs.jobtrace_apply_credits (profile_id, balance)
-values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
-		return false, err
-	}
-	var balance int
-	if err := tx.QueryRow(ctx, `
-select balance from jobs.jobtrace_apply_credits where profile_id = $1 for update`, pid).Scan(&balance); err != nil {
-		return false, err
-	}
-	var already bool
-	if err := tx.QueryRow(ctx, `
-select exists(select 1 from jobs.jobtrace_credit_ledger
-  where profile_id = $1 and reason = 'ai_apply' and ref_id = $2::uuid::text)`, pid, rid).Scan(&already); err != nil {
-		return false, err
-	}
-	if already {
-		return true, nil
-	}
-	if balance < 1 {
-		_, err := tx.Exec(ctx, `
-insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
-select $1, 0, 'credit_debt', $2::uuid::text
-where not exists (select 1 from jobs.jobtrace_credit_ledger
-  where profile_id = $1 and reason = 'credit_debt' and ref_id = $2::uuid::text)`, pid, rid)
-		return false, err
-	}
-	if _, err := tx.Exec(ctx, `
-update jobs.jobtrace_apply_credits set balance = balance - 1, updated_at = now()
-where profile_id = $1`, pid); err != nil {
-		return false, err
-	}
-	if _, err := tx.Exec(ctx, `
-insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
-values ($1, -1, 'ai_apply', $2::uuid::text)`, pid, rid); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
 // aiApplySentDuringRunTx reports whether the application is still saved or
 // was recorded as sent no earlier than the run was created. The charge rule
 // for a run that submitted, or may have: it spends its one credit (the ledger
@@ -471,10 +424,10 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	defer func() { _ = tx.Rollback(ctx) }()
 	var applicationID string
 	var status, channel string
-	var holdsCredit, approvedReview bool
-	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3
-from jobs.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
-		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview)
+	var holdsCredit, approvedReview, trial bool
+	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3, `+trialReservationSQL+`
+from jobs.jobtrace_ai_apply_runs r where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
+		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview, &trial)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -513,7 +466,18 @@ where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUn
 	}
 	// A waiting run still holding its credit keeps it; any other run needs a
 	// free one (an expired needs_user run released its own).
-	if !holdsCredit {
+	if trial {
+		if _, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{}); err != nil {
+			return nil, err
+		}
+		capacity, err := readTrialCapacity(ctx, tx, pid, appID)
+		if err != nil {
+			return nil, err
+		}
+		if capacity.AvailableBalance == 0 {
+			return nil, errAIApplyQueueCapacity
+		}
+	} else if !holdsCredit {
 		credits, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{})
 		if err != nil {
 			return nil, err

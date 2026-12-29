@@ -164,6 +164,7 @@ type Handler struct {
 	autoTailor       *autoTailorGate
 	pacing           *aiApplyPacingCache
 	passwordReveals  *passwordRevealLimiter
+	companyLogos     urlPreviewLimiter
 	urlPreviews      *urlPreviewLimiter
 	urlPreviewClient *http.Client
 }

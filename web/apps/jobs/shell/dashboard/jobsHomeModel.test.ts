@@ -182,13 +182,24 @@ describe('nextActions', () => {
     expect(actions).toEqual([]);
   });
 
+  it('puts an offer ahead of follow-ups and unread messages', () => {
+    const actions = nextActions({
+      ...BASE,
+      stages: stagesFromApplications([application({ status: 'offer' })]),
+      dueFollowUps: 1,
+      unread: 2,
+    });
+    expect(actions.map((action) => action.id)).toEqual(['review-offers', 'due-follow-ups', 'unread']);
+    expect(actions[0]?.to).toBe('/jobs/pipeline?stage=offer');
+  });
+
   it('calls attention to saved roles awaiting applications', () => {
     const actions = nextActions(
       {
         ...BASE,
         stages: {
           active: 3,
-          stages: { tentative: 0, saved: 3, applied: 0, interviewing: 0, offer: 0 },
+          stages: { tentative: 0, saved: 3, in_progress: 0, applied: 0, interviewing: 0, offer: 0 },
           closed: 0,
           appliedLast7: null,
           appliedLast30: null,

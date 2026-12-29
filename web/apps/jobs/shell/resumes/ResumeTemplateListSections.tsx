@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import { canonicalSkill } from '@jobs/shell/jobs/data/skillSpans';
-import { InsightText } from '@/shell/resume-insight/InsightText';
+import { InsightText } from '@jobs/shell/resume-insight/InsightText';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 import {
   certLabel,

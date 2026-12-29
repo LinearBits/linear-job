@@ -15,7 +15,7 @@ import { ResumeAiStudioBar, type ResumeAiDiffResult } from './ai/ResumeAiStudioB
 import { EncyclopediaPanel } from './encyclopedia/EncyclopediaPanel';
 import { ResumeHistoryPanel } from './history/ResumeHistoryPanel';
 import type { ResumeHistoryState } from './history/useResumeHistory';
-import { ResumeMatchesPanel, type StudioMatches } from './matches/ResumeMatchesPanel';
+import { ResumeMatchesPanel } from './matches/ResumeMatchesPanel';
 import { MeaningPanel } from './meaning/MeaningPanel';
 import { ResumeEditorForm } from './ResumeEditorForm';
 import { withTemplate } from './source/originalTemplate';
@@ -41,7 +41,6 @@ export interface ResumeEditorDockContentProps {
   resume: Resume;
   state: ResumeEditorState;
   history: ResumeHistoryState;
-  matches: StudioMatches;
   target: TargetJobState;
   shownTarget: TargetJobState;
   tailor: StudioTailorState;
@@ -84,7 +83,6 @@ export function ResumeEditorDockContent({
   resume,
   state,
   history,
-  matches,
   target,
   shownTarget,
   tailor,
@@ -284,14 +282,12 @@ export function ResumeEditorDockContent({
     case 'matches':
       return (
         <ResumeMatchesPanel
-          matches={matches}
+          target={shownTarget}
+          mapping={shownMapping}
+          tailor={tailor}
           skills={mapping.skills ?? []}
-          onConnectAi={onShowConnectAi}
-          onSave={onFlushBeforeAi}
           resumeId={resume.id}
-          title={title || resume.title}
           isAnonymous={state.isGuest || isLocalId(resume.id)}
-          canWrite={!readOnly}
           onOpenTailored={() => onOpenDock('tailor')}
         />
       );

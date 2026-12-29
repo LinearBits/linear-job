@@ -373,15 +373,15 @@ describe('Get started', () => {
     renderPage();
     expect(
       await screen.findByText(
-        'AI Apply is a Pro feature. Upgrade to enable it for roles you choose.',
+        'Upgrade to Pro for more AI Apply submissions.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText('AI Apply is ready for roles you choose.')).toBeNull();
-    expect(await screen.findByText(/AI Apply is part of/)).toBeTruthy();
+    expect(await screen.findByText(/Continue with/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See Pro plans' })).toBeTruthy();
     fireEvent.click(screen.getByTestId('career-pro-preview-toggle'));
     expect(screen.getByTestId('career-pro-preview-card').textContent).toContain(
-      'AI Apply sends up to 200 applications a month',
+      'AI Apply includes 200 monthly submissions',
     );
   });
 

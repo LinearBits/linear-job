@@ -24,7 +24,7 @@ import {
   EXTENSION_STORE_KEYS,
   trustedStoreHref,
   type ExtensionStoreKey,
-} from '@/lib/integrations/extensionStores';
+} from '@jobs/lib/extensionStores';
 import { countLabel } from '@/lib/utils/plural';
 import type { JobsTab } from './jobsHealth';
 import type { JobsHealth } from './useJobsHealth';

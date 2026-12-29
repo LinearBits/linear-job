@@ -185,7 +185,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
       {
         href: S(P.aiApply),
         title: 'Automation, identity & skip rules',
-        description: 'Submission mode, pacing limits, shared credentials, and decline rules.',
+        description: 'Submission mode, pacing limits, site logins, and decline rules.',
       },
       {
         href: S(P.matching),

@@ -205,6 +205,17 @@ export function drawFlowLines(
     if (!ensureSpace(ctx, line.lineHeight)) return false;
     ctx.col.cursorY -= line.size;
     const x = xForLine(ctx, line);
+    if (line.squareBullet) {
+      const size = line.size * 0.4;
+      pushCommand(ctx, {
+        kind: 'rect',
+        x,
+        y: ctx.col.cursorY + line.size * 0.15,
+        width: size,
+        height: size,
+        color: line.color,
+      });
+    }
     if (line.runs) {
       for (const run of line.runs) {
         pushCommand(ctx, {
@@ -246,6 +257,7 @@ export function linesFor(
     alignment?: ResumeTextAlignment;
     inset?: number | undefined;
     bullet?: boolean | undefined;
+    glyph?: string | undefined;
     width?: number | undefined;
   } = {},
 ): FlowLine[] {
@@ -260,7 +272,7 @@ export function linesFor(
       alignment: options.alignment ?? 'left',
       inset: options.inset,
       bullet: options.bullet,
-      glyph: ctx.bulletGlyph,
+      glyph: options.glyph ?? ctx.bulletGlyph,
     },
     ctx.fonts,
   );

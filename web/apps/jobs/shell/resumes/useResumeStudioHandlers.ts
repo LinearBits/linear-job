@@ -46,7 +46,19 @@ export function useResumeStudioHandlers({
       opts: { view: ResumeStudioView; resumeId?: string; q?: string },
       nav: { replace?: boolean } = {},
     ) => {
-      setSearchParams(buildResumeSearch(opts), { replace: nav.replace ?? false });
+      setSearchParams(
+        (current) => {
+          const params = buildResumeSearch(opts);
+          if (opts.view === 'editor' && viewFromSearch(current) === 'matches') {
+            for (const key of ['panel', 'application', 'variant']) {
+              const value = current.get(key);
+              if (value) params.set(key, value);
+            }
+          }
+          return params;
+        },
+        { replace: nav.replace ?? false },
+      );
     },
     [setSearchParams],
   );

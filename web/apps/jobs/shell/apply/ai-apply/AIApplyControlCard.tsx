@@ -129,7 +129,7 @@ export function AIApplyAutomationSection({
           onChange={(enabled) => onSettings({ enabled })}
         />
       </SettingsRow>
-      <AIApplyReviewSettings settings={settings} disabled={disabled} onSettings={onSettings} />
+      <AIApplyReviewSettings settings={settings} />
       <SettingsRow
         label="Re-apply cooldown"
         help="How long before AI Apply applies to the same role again."

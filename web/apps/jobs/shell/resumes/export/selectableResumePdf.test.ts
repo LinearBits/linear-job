@@ -183,6 +183,29 @@ function contentEntry(
 }
 
 describe('createSelectableResumeContent', () => {
+  it('draws a square and a dash for different sections in the exported PDF', async () => {
+    const mapping = mappingFixture();
+    mapping.presentation = {
+      sectionBulletStyles: { experience: 'square', projects: 'dash' },
+    };
+    const { commands } = await buildSelectableResumeDrawLayout(mapping);
+    expect(
+      commands
+        .flat()
+        .some(
+          (command) =>
+            command.kind === 'rect' && command.width === command.height && command.width > 0,
+        ),
+    ).toBe(true);
+    expect(
+      commands.flat().some((command) => command.kind === 'text' && command.text === '– '),
+    ).toBe(true);
+    const { bytes } = await buildSelectableResumePdf(mapping);
+    expect(standardTextByPage(await PDFDocument.load(bytes)).join('')).toContain(
+      'Engineering Excellence Award',
+    );
+  });
+
   it('normalizes section visibility, custom titles, order, and alignments', () => {
     const mapping = mappingFixture();
     mapping.presentation = {

@@ -156,7 +156,9 @@ export function wrappedFlowLines(
   const fontKey: FontKey = containsNonWinAnsi(text) && fonts.unicode ? 'unicode' : font;
   const safeText = fontKey === 'unicode' ? text : pdfSafeText(text);
   const pdfFont = fontFor(fonts, fontKey);
-  const bulletPrefix = `${glyph} `;
+  // The built-in PDF fonts lack a square glyph. Reserve its width for a vector marker.
+  const squareBullet = bullet && glyph === '▪';
+  const bulletPrefix = squareBullet ? '  ' : `${glyph} `;
   const prefixWidth = bullet ? pdfFont.widthOfTextAtSize(bulletPrefix, size) : 0;
   const bulletInset = bullet ? Math.max(prefixWidth, 10, size * 1.25) : 0;
   const bodyWidth = Math.max(24, width - inset);
@@ -167,6 +169,7 @@ export function wrappedFlowLines(
     : wrapText(safeText, bodyWidth, size, pdfFont);
   return lines.map((line, index) => ({
     text: bullet && index === 0 ? `${bulletPrefix}${line}` : line,
+    ...(squareBullet && index === 0 ? { squareBullet } : {}),
     size,
     lineHeight,
     font: fontKey,
@@ -333,8 +336,9 @@ export function hangingBulletLines(
   lines[0] = {
     ...first,
     inset,
+    ...(glyph === '▪' ? { squareBullet: true } : {}),
     runs: [
-      { text: `${glyph} `, font: 'regular', color, dx: 0 },
+      ...(glyph === '▪' ? [] : [{ text: `${glyph} `, font: 'regular' as const, color, dx: 0 }]),
       { text: first.text, font: first.font, color, dx: indent },
     ],
     width: indent + fontFor(fonts, first.font).widthOfTextAtSize(first.text, size),

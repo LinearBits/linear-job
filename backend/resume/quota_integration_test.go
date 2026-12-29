@@ -10,10 +10,58 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access/accesstest"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )
+
+func TestMemberResumeQuota(t *testing.T) {
+	ctx, pool := resumeIntegrationPool(t)
+	repo := NewRepository(database.NewDB(pool))
+	h := &Handler{engine: accesstest.Engine()}
+	p := &jobcontract.Profile{ID: uuid.NewString(), PlanID: "free", SubscriptionStatus: "active"}
+	if _, err := pool.Exec(ctx, "insert into identity.users (id) values ($1)", p.ID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := database.CleanProfileJobsData(ctx, pool, p.ID); err != nil {
+			t.Error(err)
+		}
+		if _, err := pool.Exec(ctx, "delete from identity.users where id = $1", p.ID); err != nil {
+			t.Error(err)
+		}
+	})
+	create := func(i int) error {
+		quotaCtx := WithSourceLimit(ctx, h.profileSourceLimit(ctx, p))
+		_, err := repo.CreateResume(quotaCtx, p.ID, fmt.Sprintf("Résumé %d", i), "cv.txt", "text/plain",
+			[]byte("source"), "source", json.RawMessage(`{"summary":"Backend engineer."}`), false)
+		return err
+	}
+	for i := 1; i <= 20; i++ {
+		if i == 5 {
+			if err := create(i); !errors.Is(err, ErrResumeLimitReached) {
+				t.Fatalf("fifth Free résumé: %v", err)
+			}
+			p.PlanID = "pro"
+		}
+		if err := create(i); err != nil {
+			t.Fatalf("create %s résumé %d: %v", p.PlanID, i, err)
+		}
+	}
+	if err := create(21); !errors.Is(err, ErrResumeLimitReached) {
+		t.Fatalf("twenty-first Pro résumé: %v", err)
+	}
+	p.PlanID = "free"
+	if err := create(21); !errors.Is(err, ErrResumeLimitReached) {
+		t.Fatalf("create beyond quota after downgrade: %v", err)
+	}
+	saved, err := repo.ListResumes(ctx, p.ID)
+	if err != nil || len(saved) != 20 {
+		t.Fatalf("résumés after downgrade: count %d, err %v", len(saved), err)
+	}
+}
 
 func TestPlatformOwnerResumeQuota(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)

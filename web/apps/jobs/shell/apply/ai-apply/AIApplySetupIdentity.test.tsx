@@ -55,10 +55,10 @@ describe('AI Apply shared portal password', () => {
     updateAIApplyCredentials.mockReset().mockResolvedValue({});
   });
 
-  it('asks for a stronger password or clearing a weak one', async () => {
+  it('lets users remove an older shared password', async () => {
     const onReload = renderPanel(overview({ sharedPasswordWeak: true }));
 
-    expect(screen.getByText(/too short or too common/)).toBeTruthy();
+    expect(screen.getByText(/Previous shared password/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear it' }));
 
     expect(await screen.findByText(/get their own random password/)).toBeTruthy();
@@ -66,23 +66,16 @@ describe('AI Apply shared portal password', () => {
     expect(onReload).toHaveBeenCalled();
   });
 
-  it('refuses a password under 12 characters before it reaches the server', async () => {
-    renderPanel(overview({ sharedPasswordWeak: true }));
-
-    fireEvent.click(screen.getByRole('button', { name: 'Set a stronger password' }));
-    const input = screen.getByPlaceholderText('At least 12 characters');
-    expect(input.getAttribute('minLength')).toBe('12');
-    fireEvent.change(input, { target: { value: 'hunter2hunt' } });
-    fireEvent.submit(input.closest('form')!);
-
-    expect(await screen.findByText('Password must be 12–200 characters.')).toBeTruthy();
-    expect(updateAIApplyCredentials).not.toHaveBeenCalled();
-
-    fireEvent.change(input, { target: { value: 'Bluebird+Kettle+Orbit7' } });
+  it('saves the username independently of site credentials', async () => {
+    renderPanel(overview({ hasCustomPassword: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit username' }));
+    const input = screen.getByLabelText('Preferred portal username');
+    fireEvent.change(input, { target: { value: 'alex.new' } });
     fireEvent.submit(input.closest('form')!);
     await vi.waitFor(() =>
-      expect(updateAIApplyCredentials).toHaveBeenCalledWith({ password: 'Bluebird+Kettle+Orbit7' }),
+      expect(updateAIApplyCredentials).toHaveBeenCalledWith({ username: 'alex.new' }),
     );
+    expect(screen.queryByLabelText(/portal password/)).toBeNull();
   });
 
   it('asks the member to wait after too many password reveals', async () => {
@@ -94,11 +87,11 @@ describe('AI Apply shared portal password', () => {
     expect(await screen.findByText('Too many reveals. Try again later.')).toBeTruthy();
   });
 
-  it('says nothing about strength for a strong password', () => {
-    renderPanel(overview({ sharedPasswordWeak: false }));
+  it('uses a unique password for each new account', () => {
+    renderPanel(overview({ hasCustomPassword: false }));
 
     expect(screen.queryByText(/too short or too common/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear it' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Edit username & password' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit username' })).toBeTruthy();
   });
 });

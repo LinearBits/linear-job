@@ -1,4 +1,3 @@
-import type { ResumeTextAlignment } from '../data/resumesApi';
 import { mixWithWhite, type TemplateHeading } from '../templates/templateCatalog';
 import {
   containsNonWinAnsi,
@@ -277,10 +276,11 @@ function withGutterDates(ctx: PdfLayoutContext, lines: FlowLine[], index: number
 function linesForBlock(
   ctx: PdfLayoutContext,
   block: SelectableResumeEntry | SelectableResumeParagraph,
-  alignment: ResumeTextAlignment,
+  section: SelectableResumeSection,
   dateColumn: boolean,
 ): FlowLine[] {
-  const { col, bodySize, lineHeight, metaSize, metaLineHeight, metaFont, bulletGlyph, fonts } = ctx;
+  const { col, bodySize, lineHeight, metaSize, metaLineHeight, metaFont, fonts } = ctx;
+  const { alignment, bulletGlyph = ctx.bulletGlyph } = section;
   const serifBulletGap = Math.max(2, bodySize * 0.3);
   const inset = dateColumn ? DATE_GUTTER : 0;
   const muted = (text: string) =>
@@ -306,7 +306,7 @@ function linesForBlock(
           },
           fonts,
         )
-      : linesFor(ctx, text, { alignment, bullet: true, inset });
+      : linesFor(ctx, text, { alignment, bullet: true, inset, glyph: bulletGlyph });
   // A narrow side panel has no room beside a line: dates and places go under it.
   const narrow = col.width < 220;
   const dates = block.dates && !dateColumn && !narrow ? metaRun(ctx, block.dates) : null;
@@ -443,7 +443,7 @@ export function drawSections(ctx: PdfLayoutContext, sections: SelectableResumeSe
     setArea(base.left, titleWidth);
     const titleLines = headingLinesFor(ctx, section, titleWidth);
     setArea(contentLeft, contentWidth);
-    const firstBlockLines = linesForBlock(ctx, section.blocks[0]!, section.alignment, dateColumn);
+    const firstBlockLines = linesForBlock(ctx, section.blocks[0]!, section, dateColumn);
 
     let titlePage = ctx.col.pageIndex;
     let titleBottom = ctx.col.cursorY;
@@ -490,7 +490,7 @@ export function drawSections(ctx: PdfLayoutContext, sections: SelectableResumeSe
     for (let index = 0; index < section.blocks.length; index += 1) {
       const block = section.blocks[index]!;
       const blockLines =
-        index === 0 ? firstBlockLines : linesForBlock(ctx, block, section.alignment, dateColumn);
+        index === 0 ? firstBlockLines : linesForBlock(ctx, block, section, dateColumn);
       const height = linesHeight(blockLines);
       if (
         design.continuedHeadings &&

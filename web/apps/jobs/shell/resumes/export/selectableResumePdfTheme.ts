@@ -171,6 +171,7 @@ export interface SelectableResumeParagraph {
 
 export interface SelectableResumeSection {
   id: ResumeSectionId;
+  bulletGlyph?: string | undefined;
   title: string;
   alignment: ResumeTextAlignment;
   blocks: Array<SelectableResumeEntry | SelectableResumeParagraph>;

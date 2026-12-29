@@ -42,6 +42,7 @@ const VISUAL_PRESENTATION_KEYS = [
   'textColor',
   'headerAlignment',
   'sectionAlignments',
+  'sectionBulletStyles',
   'fontFamily',
   'fontScale',
   'lineHeight',

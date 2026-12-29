@@ -5,7 +5,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { InsightText } from '@/shell/resume-insight/InsightText';
+import { InsightText } from '@jobs/shell/resume-insight/InsightText';
 import { findSkillSpans } from '@jobs/shell/jobs/data/skillSpans';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 import type { ResumeMapping, ResumeSectionId } from './data/resumesApi';

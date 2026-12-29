@@ -203,6 +203,10 @@ func (h *Handler) handleCreateApplicationReminder(w http.ResponseWriter, r *http
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
+	if terminalApplicationStatus(app.Status) {
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "reopen the application before setting a reminder")
+		return
+	}
 	var body struct {
 		Note  string `json:"note"`
 		DueAt string `json:"dueAt"`

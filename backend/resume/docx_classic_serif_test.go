@@ -75,6 +75,31 @@ func assertWellFormedXML(t *testing.T, part, content string) {
 	}
 }
 
+func TestBuildResumeDocxSectionBulletStyles(t *testing.T) {
+	t.Parallel()
+	m := classicSerifMapping()
+	m.Presentation = &ResumePresentation{SectionBulletStyles: map[string]string{
+		"experience": "square",
+		"projects":   "dash",
+	}}
+	data := buildDocxDocument(t, m)
+	numbering := readZipEntry(t, data, "word/numbering.xml")
+	assertWellFormedXML(t, "word/numbering.xml", numbering)
+	body := readZipEntry(t, data, "word/document.xml")
+	for _, item := range []struct{ id, glyph, text string }{
+		{"2", "▪", m.Experience[0].Bullets[0].Text},
+		{"3", "–", m.Projects[0].Bullets[0].Text},
+	} {
+		if !strings.Contains(numbering, `<w:lvlText w:val="`+item.glyph+`"/>`) {
+			t.Errorf("missing list for %q", item.glyph)
+		}
+		paragraph, _, _ := strings.Cut(body, item.text)
+		if !strings.Contains(paragraph[strings.LastIndex(paragraph, "<w:p>"):], `<w:numId w:val="`+item.id+`"/>`) {
+			t.Errorf("wrong list for %q", item.text)
+		}
+	}
+}
+
 func TestBuildResumeDocxClassicSerifLayout(t *testing.T) {
 	data := buildDocxDocument(t, classicSerifMapping())
 	for _, part := range []string{

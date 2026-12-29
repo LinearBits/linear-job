@@ -3,11 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, LayersIcon, Loader2Icon, SparklesIcon, ZapIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { fetchJob, listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
+import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { customizeResume, type ResumeVariant, type TokenSavingsStats } from '../data/resumesApi';
 import { StudioCard } from '../workspace/ResumeStudioPanels';
+import { trackedTarget } from './trackedTarget';
 
 const MAX_BATCH_JOBS = 5;
 
@@ -64,10 +65,10 @@ function TailorBatchQueueBody({
       queryFn: async () => {
         const page = await listApplicationsStrict({
           limit: 100,
-          ...(searchQuery.trim() ? { query: searchQuery.trim() } : {}),
+          ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
         });
-        return page.applications.filter(
-          (a) => Boolean(a.jobId) || Boolean(a.notes && a.notes.trim().length >= 80),
+        return page.applications.filter((a) =>
+          Boolean(a.jobId || a.capturedDescription?.trim() || a.detailOmitted),
         );
       },
       staleTime: 0,
@@ -122,23 +123,14 @@ function TailorBatchQueueBody({
     try {
       for (const app of chosen) {
         if (isStale()) return;
-        const jobRes = await fetchJob(app.jobId);
+        const job = await trackedTarget(app);
         if (isStale()) return;
-        if (!jobRes.ok) {
+        if (!job.description) {
           done += 1;
-          if (!firstError) {
-            firstError =
-              jobRes.reason === 'not_found'
-                ? `Posting for ${app.jobTitle || 'tracked role'} was not found.`
-                : 'Could not load job description — check your connection and try again.';
-          }
+          firstError ||= `Add a job description for ${app.jobTitle || 'this role'} before tailoring.`;
           setProgress({ done, total: chosen.length, freeHits, savedTokens });
-          if (jobRes.reason === 'network' || jobRes.reason === 'server') {
-            break;
-          }
           continue;
         }
-        const jd = jobRes.job.description;
         const label = [app.jobTitle, app.jobCompany].filter(Boolean).join(' · ') || 'Tailored role';
         const res = await customizeResume(batchResumeId, {
           focus: app.jobTitle || 'general',
@@ -147,10 +139,10 @@ function TailorBatchQueueBody({
           depth,
           save: true,
           label,
-          jobId: app.jobId,
+          ...(job.jobId ? { jobId: job.jobId } : {}),
           jobTitle: app.jobTitle,
           jobCompany: app.jobCompany,
-          ...(jd ? { jobDescription: jd } : {}),
+          jobDescription: job.description,
         });
         if (isStale()) return;
         done += 1;

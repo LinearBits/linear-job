@@ -2,7 +2,7 @@
 // skill and title. Never used on export paths.
 
 import type { ReactNode } from 'react';
-import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
+import { ResumeInsightLayer } from '@jobs/shell/resume-insight/ResumeInsightLayer';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import { ResumeTemplate } from '../ResumeTemplate';
 import { SkillIntelCard } from './SkillIntelCard';

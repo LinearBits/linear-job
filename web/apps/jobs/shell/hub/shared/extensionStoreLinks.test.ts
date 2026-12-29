@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { normalizeJobsSiteConfig } from '@/lib/siteConfig';
+import { normalizeJobsSiteConfig } from '@jobs/lib/siteConfig';
 import {
   DEFAULT_CHROME_EXTENSION_STORE_URL,
   publishedExtensionStoreLinks,

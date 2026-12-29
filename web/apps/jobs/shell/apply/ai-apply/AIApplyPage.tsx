@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { Loader2Icon } from 'lucide-react';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useEntitlements } from '@/shell/jobsHostSeam';
 import { startCompanionRunner } from '@jobs/shell/hub/shared/companionConnectionIssue';
@@ -43,7 +44,11 @@ export function AIApplyPage() {
   const { can } = useEntitlements();
   const auth = useAuthOptional();
   const accountKey = `${auth?.identityEpoch ?? 0}:${auth?.profile?.id ?? 'guest'}`;
-  if (!can('auto_apply')) {
+  const plan = useAiApplyPlan(can);
+  if (plan === 'checking') {
+    return <Loader2Icon className="size-5 animate-spin" aria-label="Checking AI Apply access" />;
+  }
+  if (plan !== 'granted') {
     return (
       <AIApplyGatedWorkspace key={accountKey} signedIn={!!auth?.profile && !auth.isAnonymous} />
     );

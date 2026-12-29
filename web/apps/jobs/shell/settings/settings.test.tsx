@@ -785,7 +785,9 @@ describe('Jobs settings', () => {
           siteLabel: 'Acme (Workday)',
           loginUrl: 'https://acme.wd5.myworkdayjobs.com/',
           username: 'sam.dev',
-          status: 'active',
+          status: 'verified',
+          createdBy: 'ai',
+          createdAt: '2026-11-01T00:00:00Z',
           updatedAt: '2026-11-01T00:00:00Z',
         },
       ],
@@ -801,7 +803,7 @@ describe('Jobs settings', () => {
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
   });
 
-  it('passes hasSharedPassword to AccountsCard only when the shared password is strong', async () => {
+  it('requires a site password even when an older shared password exists', async () => {
     vi.mocked(getPortalIdentity).mockResolvedValueOnce({
       identity: {
         email: 'sam@careers.linearbits.com',
@@ -835,7 +837,8 @@ describe('Jobs settings', () => {
     renderAt('/jobs/settings/pipeline#site-accounts', <JobsSettingsPage />);
     const strongAccounts = within(await screen.findByRole('region', { name: 'Site accounts' }));
     fireEvent.click(strongAccounts.getByRole('button', { name: /Add portal login/ }));
-    expect(strongAccounts.getByLabelText(/Use my shared Linear Jobs portal password/)).toBeTruthy();
+    expect(strongAccounts.queryByLabelText(/Use my shared Linear Jobs portal password/)).toBeNull();
+    expect((strongAccounts.getByLabelText('Password') as HTMLInputElement).required).toBe(true);
   });
 
   it('updates the anchor offset when the sticky section rail changes height in SettingsLayout', () => {

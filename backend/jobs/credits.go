@@ -58,6 +58,14 @@ func (h *Handler) handleGetCredits(w http.ResponseWriter, r *http.Request) {
 	out := creditsResponse(snapshot.balance, allowance, memberLedger(snapshot.ledger))
 	out.Reserved = snapshot.reserved
 	out.AvailableBalance = snapshot.available()
+	if h.usesAIApplyTrial(ctx, p) {
+		trial, err := h.trialCredits(ctx, p.ID, appID)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "trial balance unavailable")
+			return
+		}
+		out.AIApplyTrial = &trial
+	}
 	if snapshot.ledgerErr != nil {
 		slog.WarnContext(ctx, "jobs: credit activity unavailable", "error", snapshot.ledgerErr)
 		out.LedgerUnavailable = true
@@ -74,6 +82,10 @@ func (h *Handler) availableCredits(ctx context.Context, p *profile.Profile) (int
 }
 
 func (h *Handler) profileCredits(ctx context.Context, p *profile.Profile) (creditSnapshot, error) {
+	if h.usesAIApplyTrial(ctx, p) {
+		trial, err := h.trialCredits(ctx, p.ID, pgtype.UUID{})
+		return creditSnapshot{balance: trial.Balance, reserved: trial.Reserved}, err
+	}
 	return h.loadCreditSnapshot(ctx, p, pgtype.UUID{}, h.monthlyApplyCredits(ctx, p))
 }
 
@@ -102,6 +114,7 @@ var memberCreditReasons = map[string]bool{
 	"email_apply":               true,
 	"email_apply_refund":        true,
 	"ai_apply":                  true,
+	"ai_apply_trial_used":       true,
 	"ai_apply_duplicate":        true,
 	"ai_apply_duplicate_refund": true,
 	"admin_grant":               true,
@@ -114,13 +127,16 @@ var memberCreditReasons = map[string]bool{
 // operator notes become "admin_adjustment" and reference ids (which can name
 // the operator's account) are dropped. The admin console reads the raw rows.
 func memberLedger(ledger []CreditLedgerEntry) []CreditLedgerEntry {
-	out := make([]CreditLedgerEntry, len(ledger))
-	for i, entry := range ledger {
+	out := make([]CreditLedgerEntry, 0, len(ledger))
+	for _, entry := range ledger {
+		if entry.Reason == "ai_apply_trial" {
+			continue
+		}
 		entry.RefID = ""
 		if !memberCreditReasons[entry.Reason] {
 			entry.Reason = "admin_adjustment"
 		}
-		out[i] = entry
+		out = append(out, entry)
 	}
 	return out
 }
@@ -131,6 +147,7 @@ func memberLedger(ledger []CreditLedgerEntry) []CreditLedgerEntry {
 // ledger balance but nothing is ever refused for it. Staff see their real
 // monthly allowance like everyone else.
 type CreditsSummary struct {
+	AIApplyTrial      *aiApplyTrial       `json:"aiApplyTrial,omitempty"`
 	Balance           int                 `json:"balance"`
 	AvailableBalance  int                 `json:"availableBalance"`
 	Reserved          int                 `json:"reserved"`

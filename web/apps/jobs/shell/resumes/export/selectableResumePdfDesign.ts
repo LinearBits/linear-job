@@ -89,6 +89,7 @@ export type DrawCommand = TextCommand | RuleCommand | RectCommand | DotCommand;
 
 export interface FlowLine {
   text: string;
+  squareBullet?: boolean;
   size: number;
   lineHeight: number;
   font: FontKey;
@@ -224,7 +225,8 @@ export function contentRequiresUnicodeFont(content: SelectableResumeContent): bo
   return containsNonWinAnsi(
     JSON.stringify({
       header: content.header,
-      sections: content.sections,
+      // Markers are drawn separately, including the square which is a vector.
+      sections: content.sections.map((section) => section.blocks),
       renderedSectionTitles: content.sections.map((section) =>
         renderedSectionTitle(content.theme, section.title),
       ),

@@ -1,5 +1,6 @@
 import type { ResumeCertificationEntry, ResumeMapping, ResumeSectionId } from '../data/resumesApi';
 import type { TemplateDates } from '../templates/templateCatalog';
+import { BULLET_GLYPHS } from '../sectionBullets';
 import {
   ALIGNMENTS,
   MAX_BULLETS_PER_ENTRY,
@@ -117,8 +118,11 @@ export function createSelectableResumeContent(mapping: ResumeMapping): Selectabl
   ) => {
     const contentBlocks = populatedBlocks(blocks);
     if (hidden.has(id) || contentBlocks.length === 0) return;
+    const style = presentation?.sectionBulletStyles?.[id];
+    const glyph = style && BULLET_GLYPHS[style];
     sections.set(id, {
       id,
+      ...(typeof glyph === 'string' ? { bulletGlyph: glyph } : {}),
       title: sectionTitles[id],
       alignment: alignmentFor(id),
       blocks: contentBlocks,

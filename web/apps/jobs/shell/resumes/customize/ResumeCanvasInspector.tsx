@@ -32,6 +32,8 @@ import {
   clampResumeFontScale,
 } from './resumeCanvasConfig';
 import { availableResumeTemplates, resolveTemplate } from '../ResumeTemplate';
+import { SectionBulletStyle } from './SectionBulletStyle';
+import { BULLET_SECTIONS } from '../sectionBullets';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export type ResumeInspectorTab = 'design' | 'sections' | 'review';
@@ -451,6 +453,14 @@ export function ResumeCanvasInspector({
                     >
                       <PlusIcon />
                     </button>
+                    {BULLET_SECTIONS.includes(section) && (
+                      <SectionBulletStyle
+                        section={section}
+                        presentation={presentation}
+                        onPresentationChange={onPresentationChange}
+                        className="resume-inspector__bullet-style"
+                      />
+                    )}
                   </article>
                 );
               })}

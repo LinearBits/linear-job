@@ -90,7 +90,7 @@ func TestClaimPacketWithholdsADraftCoverLetterUntilApproved(t *testing.T) {
 		{name: "written by AI", source: "ai", reviewOn: true, held: true},
 		{name: "approved", source: "ai", reviewOn: true, approved: true, want: "My letter."},
 		{name: "written or edited by the member", source: "manual", reviewOn: true, want: "Draft letter."},
-		{name: "review off", source: "ai", want: "Draft letter."},
+		{name: "review off", source: "ai", held: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			id := testLetterID
@@ -156,7 +156,7 @@ func TestSubmitEventHoldsAWithheldCoverLetter(t *testing.T) {
 		{name: "no field for it", source: "ai", reviewOn: true, body: `{"runnerId":"runner-1","step":"submit","coverLetterField":false}`},
 		{name: "approved", source: "ai", reviewOn: true, approved: true, body: `{"runnerId":"runner-1","step":"submit"}`},
 		{name: "the member's own", source: "manual", reviewOn: true, body: `{"runnerId":"runner-1","step":"submit"}`},
-		{name: "review off", source: "ai", body: `{"runnerId":"runner-1","step":"submit"}`},
+		{name: "review off", source: "ai", body: `{"runnerId":"runner-1","step":"submit"}`, wantHeld: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newLetterReviewStore(token, tc.reviewOn, tc.source, "Draft letter.")
@@ -224,7 +224,7 @@ func TestDeferredEmailRunHoldsADraftCoverLetterUntilApproved(t *testing.T) {
 		{name: "written by AI", source: "ai", reviewOn: true},
 		{name: "approved", source: "ai", reviewOn: true, approved: true, want: "My letter."},
 		{name: "the member's own", source: "manual", reviewOn: true, want: "Draft letter."},
-		{name: "review off", source: "ai", want: "Draft letter."},
+		{name: "review off", source: "ai"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := &emailLetterStore{

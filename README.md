@@ -15,7 +15,7 @@ A job search workspace that tracks applications, follow-ups, résumés and inter
   </picture>
 </a>
 
-Linear Jobs opens on what needs your attention today: the follow-ups that are due, beside a pipeline of every application by stage. The [Job Companion](https://github.com/LinearBits/linear-browser-extension) browser extension adds jobs to that pipeline from the postings you open, either asking first or automatically. You can also add a job by hand. Linear Jobs does not collect postings itself.
+Linear Jobs opens on what needs your attention today: the follow-ups that are due, beside a pipeline of every application by stage. The [Job Companion](browser/extensions/job-companion/README.md) browser extension adds jobs to that pipeline from the postings you open, either asking first or automatically. You can also add a job by hand. Linear Jobs does not collect postings itself.
 
 This repository holds the source of Jobs: a Go backend, a React app and an operator console. They are compiled into [LinearBits](https://github.com/LinearBits/linear-bits), which provides sign-in, the database and the server.
 
@@ -29,7 +29,7 @@ This repository holds the source of Jobs: a Go backend, a React app and an opera
 <details>
 <summary><strong>Applying</strong></summary>
 
-- **AI Apply** fills and submits applications on employer sites from your own browser. You choose every job. It stops and asks when a question needs you, such as a signature, a legal declaration or a fact it does not have. It needs a plan that includes it. ([Design](docs/ARCHITECTURE.md#ai-apply))
+- **AI Apply** fills and submits applications on employer sites from your own browser. You choose every job. It stops and asks when a question needs you, such as a signature, a legal declaration or a fact it does not have. Free includes five browser submissions once per account. Pro includes 200 monthly credits by default. New drafts require your approval before submission. ([Design](docs/ARCHITECTURE.md#ai-apply))
 - **Application kits** turn a pasted job description into a tailored résumé, a cover letter and a follow-up email. ([Design](docs/ARCHITECTURE.md#application-kits))
 - **Your own AI key.** AI features use a provider key you connect in settings. Rule-based tools work without one. ([Design](docs/ARCHITECTURE.md#ai-providers))
 
@@ -163,7 +163,7 @@ Jobs no longer uses a location service. The geocoder settings from earlier versi
 | [Backend](backend/README.md), [web](web/README.md), [operator console](web/jobsPlatform/README.md), [scripts](scripts/README.md) | Where code lives |
 | [Agent contract](AGENTS.md) | Rules for automated contributors |
 | [Release checklist](RELEASE_CHECKLIST.md) | Checks before publishing source |
-| [Job Companion API](https://github.com/LinearBits/linear-browser-extension/blob/main/extensions/job-companion/API.md) | The contract between the extension and this backend |
+| [Job Companion API](browser/extensions/job-companion/API.md) | The contract between the extension and this backend |
 
 ## First contribution
 

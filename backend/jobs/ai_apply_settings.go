@@ -60,6 +60,16 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		availableBalance, credits = &balance, &snapshot
 	}
 	entitled := h.hasEntitlement(ctx, p, entitlement.FlagAutoApply)
+	trial := h.usesAIApplyTrial(ctx, p)
+	creditDetails := map[string]any{"balance": availableBalance, "trial": trial, "monthly": nil}
+	if credits != nil {
+		creditDetails["reserved"] = credits.reserved
+	}
+	if trial {
+		creditDetails["trialLimit"] = aiApplyTrialLimit
+	} else {
+		creditDetails["monthly"] = h.monthlyApplyCredits(ctx, p)
+	}
 	var pacing *AIApplyPacingView
 	if cfg, pacedStore, paced := h.aiApplyPacing(ctx); paced {
 		if usage, err := pacedStore.AIApplyUsageSummary(ctx, p.ID); err == nil {
@@ -80,7 +90,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		"counts":       counts,
 		"runs":         runs,
 		"accounts":     accounts,
-		"credits":      map[string]any{"balance": availableBalance, "monthly": h.monthlyApplyCredits(ctx, p)},
+		"credits":      creditDetails,
 		"entitled":     entitled,
 		"accountSites": accountATSList(),
 		// Whether AI can draft answers right now; without it runs use saved

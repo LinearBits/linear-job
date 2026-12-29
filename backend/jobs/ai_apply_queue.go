@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type aiApplySkip struct {
@@ -139,10 +140,11 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		opts := aiApplyQueueOptions{ForceReapply: body.ForceReapply, ConfirmNotSubmitted: body.ConfirmNotSubmitted}
 		if body.ResumeID != "" || body.ResumeVariantID != "" {
 			opts.SelectResume = func(app *Application) {
-				h.applyResumeSelection(ctx, p.ID, appID, app.ResumeID, body.ResumeID, body.ResumeVariantID, false, JobMatchData{
+				h.applyResumeSelection(ctx, p.ID, appID, app.ResumeID, body.ResumeID, body.ResumeVariantID, true, JobMatchData{
 					ID: app.JobID, Title: app.JobTitle, CompanyName: app.JobCompany,
 				})
 			}
+			opts.ResumeID, opts.VariantID = strings.TrimSpace(body.ResumeID), strings.TrimSpace(body.ResumeVariantID)
 		}
 		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, opts)
 		if err != nil {
@@ -214,7 +216,8 @@ type aiApplyQueueOptions struct {
 	ConfirmNotSubmitted bool
 	// SelectResume, when set, applies the requested résumé once every check
 	// has passed, so a refused or skipped application keeps the résumé it had.
-	SelectResume func(*Application)
+	SelectResume        func(*Application)
+	ResumeID, VariantID string
 }
 
 // queueAIApplyForApplicationWithOptions routes one application.
@@ -282,9 +285,10 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	}
 	initialGrant := h.monthlyApplyCredits(ctx, p)
 	var balance int
-	if grant != nil && grant.ready && grant.allotment == initialGrant {
+	trial := h.usesAIApplyTrial(ctx, p)
+	if !trial && grant != nil && grant.ready && grant.allotment == initialGrant {
 		balance, err = h.repo.GetCreditBalance(ctx, p.ID, initialGrant)
-	} else {
+	} else if !trial {
 		balance, err = h.creditBalance(ctx, p, initialGrant)
 		if err == nil && grant != nil {
 			grant.allotment = initialGrant
@@ -295,7 +299,13 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		return AIApplyRun{}, false, nil, err
 	}
 	holds := counts[aiRunQueued] + counts[aiRunRunning] + counts[aiRunNeedsUser]
-	if counter, ok := store.(aiApplyCreditHoldCounter); ok {
+	if trial {
+		capacity, err := h.trialCredits(ctx, p.ID, pgtype.UUID{})
+		if err != nil {
+			return AIApplyRun{}, false, nil, err
+		}
+		balance, holds = capacity.Balance, capacity.Reserved
+	} else if counter, ok := store.(aiApplyCreditHoldCounter); ok {
 		if holds, err = counter.CountAIApplyCreditHolds(ctx, p.ID); err != nil {
 			return AIApplyRun{}, false, nil, err
 		}
@@ -312,11 +322,18 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	}
 	if opts.SelectResume != nil {
 		opts.SelectResume(app)
-		if refreshed, rerr := h.repo.GetApplication(ctx, appID, p.ID); rerr == nil && refreshed != nil {
-			app = refreshed
+		refreshed, err := h.repo.GetApplication(ctx, appID, p.ID)
+		if err != nil {
+			return AIApplyRun{}, false, nil, fmt.Errorf("read selected résumé: %w", err)
 		}
+		if refreshed == nil ||
+			(opts.ResumeID != "" && !strings.EqualFold(derefOr(refreshed.ResumeID, ""), opts.ResumeID)) ||
+			!strings.EqualFold(derefOr(refreshed.ResumeVariantID, ""), opts.VariantID) {
+			return skip("the selected résumé is unavailable")
+		}
+		app = refreshed
 	}
-	if settings.AutoTailor {
+	if settings.AutoTailor && opts.SelectResume == nil {
 		h.autoTailorApplication(ctx, p, app)
 	}
 	if !app.KitReady {
@@ -345,6 +362,9 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 
 	// Email-apply jobs never need a browser.
 	if employer := h.employerApplyEmail(ctx, app, applyURL); employer != "" {
+		if trial {
+			return skip("Use Email Apply for this job. Your trial covers browser applications.")
+		}
 		if autoEmailNeedsReview(origin, source) {
 			return skip(untrustedAutoEmailMessage)
 		}
@@ -356,7 +376,7 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		if hold != nil {
 			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, *hold, initialGrant, queueMax, opts.ConfirmNotSubmitted)
 		}
-		sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, appID, emailApplyOptions{Automatic: true, HoldDraftLetter: settings.ReviewBeforeSubmit})
+		sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, appID, emailApplyOptions{Automatic: true, HoldDraftLetter: true})
 		if !emailSendMayHaveLeft(sendErr) {
 			release()
 		}
@@ -415,10 +435,16 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	if aiApplyJobBoardURL(safe) {
 		return skip(aiApplySkipJobBoard)
 	}
+	snapshot, err := h.queuedResumeSnapshot(ctx, p.ID, app)
+	if err != nil {
+		return skip("the selected résumé is unavailable")
+	}
 	provider := detectApplyATS(safe, source)
 	run, created, err := store.ReserveAIApplyRun(ctx, AIApplyRunInput{
 		ProfileID: p.ID, ApplicationID: appID, JobID: app.JobID, Origin: origin, Channel: "browser",
-		Status: aiRunQueued, ApplyURL: safe, ATSProvider: provider, SiteKey: aiApplySiteKey(safe, provider),
+		FreeTrial: trial,
+		Status:    aiRunQueued, ApplyURL: safe, ATSProvider: provider, SiteKey: aiApplySiteKey(safe, provider),
+		ResumeSnapshot:      snapshot,
 		ConfirmNotSubmitted: opts.ConfirmNotSubmitted,
 	}, initialGrant, queueMax)
 	switch {
@@ -446,139 +472,4 @@ func (h *Handler) employerApplyEmail(ctx context.Context, app *Application, appl
 		}
 	}
 	return ExtractMailto(applyURL)
-}
-
-func (h *Handler) handleCancelAIApplyRun(w http.ResponseWriter, r *http.Request) {
-	p, store, run, ok := h.aiApplyRunFromPath(w, r)
-	if !ok {
-		return
-	}
-	updated, err := h.cancelAIApplyRun(r.Context(), store, p.ID, run)
-	if errors.Is(err, errEmailApplyDelivering) {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", emailApplyDeliveringMessage)
-		return
-	}
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "cancel failed")
-		return
-	}
-	if updated == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run already finished")
-		return
-	}
-	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
-}
-
-func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) {
-	p, store, run, ok := h.aiApplyRunFromPath(w, r)
-	if !ok {
-		return
-	}
-	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErrForRequest(w, r, code, "", msg)
-		return
-	}
-	var body struct {
-		ConfirmNotSubmitted bool `json:"confirmNotSubmitted"`
-	}
-	if !decodeOptionalJSONBody(w, r, &body) {
-		return
-	}
-	needsOutcomeReview := run.Reason == "uncertain-submit"
-	for i := len(run.Steps) - 1; i >= 0; i-- {
-		step := run.Steps[i]
-		if step.Step == "retry" {
-			break
-		}
-		if step.Step == "submit" || step.Step == "confirm" {
-			needsOutcomeReview = true
-			break
-		}
-	}
-	if needsOutcomeReview && !body.ConfirmNotSubmitted {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "check the employer site and confirmation email before retrying")
-		return
-	}
-	app, err := h.repo.GetApplication(r.Context(), run.ApplicationID, p.ID)
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	if app == nil || app.Status != "saved" {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this application is no longer waiting to be sent")
-		return
-	}
-	if reason, err := h.applicationEligibilityReason(r.Context(), app.JobID, p.ID); err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not verify job availability")
-		return
-	} else if reason != "" {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", reason)
-		return
-	}
-	if _, err := h.creditBalance(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
-		return
-	}
-	if !ensureAIApplyEnabledOrErr(w, r.Context(), store, p.ID) {
-		return
-	}
-	updated, err := store.RequeueAIApplyRun(r.Context(), p.ID, run.ID, body.ConfirmNotSubmitted)
-	if errors.Is(err, errAIApplyPossibleSubmit) {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "check the employer site and confirmation email before retrying")
-		return
-	}
-	if errors.Is(err, errAIApplyQueueCapacity) {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", noApplicationCreditsMessage)
-		return
-	}
-	if errors.Is(err, errAIApplyRunOpen) {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
-		return
-	}
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "retry failed")
-		return
-	}
-	if updated == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "only failed, canceled, or waiting runs can be retried")
-		return
-	}
-	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
-}
-
-// handleCompleteAIApplyRun records that the candidate confirmed submission
-// after a handoff or a lost post-submit result. A run that reached Submit
-// spends its credit (CompleteAIApplyRun); a pure handoff spends none. A run
-// whose submit is uncertain can be settled without Pro: it was sent, or not,
-// while the plan still held AI Apply.
-func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Request) {
-	p, store, run, ok := h.aiApplyRunFromPath(w, r)
-	if !ok {
-		return
-	}
-	if run.Status != aiRunNeedsUser || run.Reason != "uncertain-submit" {
-		if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-			httputil.WriteErrForRequest(w, r, code, "", msg)
-			return
-		}
-	}
-	if aiApplyStepsHavePossibleSubmit(run.Steps) {
-		if err := h.ensureMonthlyCredits(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {
-			slog.WarnContext(r.Context(), "jobs: AI Apply monthly grant failed before completion", "profile", p.ID, "run", run.ID, "error", err)
-		}
-	}
-	updated, err := store.CompleteAIApplyRun(r.Context(), p.ID, run.ID)
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "completion failed")
-		return
-	}
-	if updated == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "This run can no longer be marked finished. Check the application in your tracker instead.")
-		return
-	}
-	updated = h.persistRunSubmissionProof(r.Context(), store, p.ID, updated, updated.ApplyURL, firstNonBlank(updated.Confirmation, "Candidate-confirmed submission"))
-	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }

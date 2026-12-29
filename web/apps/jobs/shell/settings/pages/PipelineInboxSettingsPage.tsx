@@ -278,8 +278,8 @@ export function PipelineInboxSettingsPage() {
       title="Pipeline & inbox"
       description={
         flags.inbox
-          ? 'Your dedicated Apply email, shared employer-portal login & password, saved site accounts, inbox signature, forwarding, and pipeline rules.'
-          : 'Your shared employer-portal login & password, saved site accounts, and automatic closing rules.'
+          ? 'Your Apply email, username, saved site accounts, inbox signature, forwarding, and pipeline rules.'
+          : 'Your application username, saved site accounts, and automatic closing rules.'
       }
       sections={signedIn ? sections : undefined}
       relatedLinks={RELATED}

@@ -16,4 +16,4 @@ export {
   useLiveTechSkills,
   type EntityTextSpan,
   type TechSkillDef,
-} from '@/shell/resume-insight/vocabulary';
+} from '@jobs/shell/resume-insight/vocabulary';

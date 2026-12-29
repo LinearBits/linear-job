@@ -33,6 +33,7 @@ import { ApplicationMailPanel } from './ApplicationMailPanel';
 import { ApplicationPortalCard } from './ApplicationPortalCard';
 import { ApplicationLinkList } from './ApplicationNotesView';
 import { useApplicationPosting } from './useApplicationPosting';
+import { ApplicationResumePicker } from './ApplicationResumePicker';
 import { useWithdrawByEmail } from './WithdrawByEmail';
 import { ApplicationTimeline } from './ApplicationTimeline';
 import { CredentialPicker } from './CredentialPicker';
@@ -372,6 +373,23 @@ export function ApplicationDetail({
         onOpenAcceptOffer={() => setAcceptingOffer(true)}
       />
 
+      {signedIn && canWrite && (app.status === 'saved' || app.status === 'in_progress') && (
+        <ApplicationResumePicker
+          key={`${app.id}:${app.resumeId}:${app.resumeVariantId}`}
+          app={app}
+          save={async (patch) => {
+            const result = onPatch
+              ? await onPatch(patch, app)
+              : await updateApplication(app.id, { ...patch, expectedUpdatedAt: app.updatedAt });
+            if (!result.ok) {
+              push(result.error || 'Could not save the résumé selection.', 'bad');
+              return false;
+            }
+            if (!onPatch) onReviewed?.();
+            return true;
+          }}
+        />
+      )}
       {signedIn ? (
         <ApplicationLeadMetadataPanel
           app={app}

@@ -33,7 +33,7 @@ func (r *Repository) AcceptOffer(ctx context.Context, profileID, applicationID s
 		return out, err
 	}
 	switch out.PreviousStatus {
-	case "tentative", "withdrawn", "rejected":
+	case "tentative", "withdrawn", "rejected", "accepted", "no_response":
 		return out, errOfferNotAcceptable
 	}
 	var noteVal any
@@ -53,7 +53,7 @@ where id = $1 and profile_id = $2`, aid, pid, acceptedAt.UTC(), noteVal); err !=
 		rows, err := tx.Query(ctx, `
 with open as (
   select id, status from jobs.jobtrace_applications
-  where profile_id = $1 and id <> $2 and status in ('saved', 'applied', 'interviewing')
+  where profile_id = $1 and id <> $2 and status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
   for update
 )
 update jobs.jobtrace_applications a

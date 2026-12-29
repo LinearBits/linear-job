@@ -6,7 +6,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
-import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 
 const virtualWindow = vi.hoisted(() => ({ start: 0 }));
 vi.mock('@tanstack/react-virtual', () => ({
@@ -1441,7 +1440,7 @@ describe('AIApplyPage', () => {
     expect(await screen.findByText('samrivera4821')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy apply email' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy username' })).toBeTruthy();
-    expect(screen.getByText(/use this email and\s+username/)).toBeTruthy();
+    expect(screen.getByText(/one application email and username/)).toBeTruthy();
   });
 
   it('reveals a site account password only on request, and offers no shared password', async () => {
@@ -1449,7 +1448,7 @@ describe('AIApplyPage', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('tab', { name: 'Setup' }));
     await screen.findByText('sam.k2x9@careers.linearbits.com');
-    expect(screen.getByText(/a new random password for that site alone/)).toBeTruthy();
+    expect(screen.getByText(/generates and encrypts a unique password for each new account/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show site password' })).toBeNull();
     expect(screen.queryByText('Kp7!vQ2xZr9#mT4wYb8_')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show password for Acme (Workday)' }));

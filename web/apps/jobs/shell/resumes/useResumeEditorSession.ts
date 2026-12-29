@@ -9,7 +9,6 @@ import { estimateResumePages } from './customize/resumeEditorInsights';
 import { draftExportFor } from './export/draftExport';
 import { resumePlainText } from './export/resumePlainText';
 import { useResumeHistory } from './history/useResumeHistory';
-import type { StudioMatches } from './matches/ResumeMatchesPanel';
 import { parseNotices, unresolvedNoticeCount } from './parseDiagnostics';
 import { useParseProposalReview } from './proposal/ParseProposalReview';
 import type { OutlineSectionId } from './ResumeOutline';
@@ -164,10 +163,6 @@ export function useResumeEditorSession({
     useStudioPreferences(resume.id, (resume.mapping.experience ?? []).length > 3 ? 2 : 1);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const showConnectAi = useCallback(() => setConnectAiOpen(true), []);
-  const matches = useMemo<StudioMatches>(
-    () => ({ phase: isDirty ? 'dirty' : 'ready', rows: [], rank: () => {} }),
-    [isDirty],
-  );
   void showMatches;
   void readOnly;
   void state.isGuest;
@@ -517,7 +512,6 @@ export function useResumeEditorSession({
       flushBeforeAi,
       handleCanvasRewriteBullet,
     },
-    matches,
     history,
     target,
     tailor,

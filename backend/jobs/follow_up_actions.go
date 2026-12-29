@@ -157,6 +157,10 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 				return
 			}
+			if terminalApplicationStatus(updated.Status) {
+				httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "reopen the application before snoozing a follow-up")
+				return
+			}
 			h.publishApplication(profileID, updated, source)
 			h.attachApplicationFits(ctx, profileID, []*Application{updated})
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until, "application": updated})
@@ -279,6 +283,10 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		}
 		if app == nil {
 			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
+			return
+		}
+		if terminalApplicationStatus(app.Status) {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "reopen the application before sending a follow-up")
 			return
 		}
 	}

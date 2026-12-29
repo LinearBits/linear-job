@@ -78,21 +78,18 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 	var (
 		page              ApplicationsPage
 		counts            ApplicationCounts
-		matcher           *resumeMatcher
 		pageErr, countErr error
 	)
 	inParallel(func() {
 		page, pageErr = h.repo.ListApplications(ctx, p.ID, limit, offset, status, search)
 	}, func() {
-		if counts, countErr = h.repo.ApplicationStats(ctx, p.ID); countErr == nil && counts.Total > 0 {
-			matcher = h.applicationFitMatcher(ctx, p.ID)
-		}
+		counts, countErr = h.repo.ApplicationStats(ctx, p.ID)
 	})
 	if err := errors.Join(pageErr, countErr); err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	scoreApplications(matcher, appPointers(page.Applications))
+	h.attachApplicationFits(ctx, p.ID, appPointers(page.Applications))
 	if view == applicationViewSummary {
 		summarizeApplications(page.Applications)
 	}

@@ -42,6 +42,7 @@ func resolvedResumePresentation(templateID string, p *ResumePresentation) *Resum
 	if p != nil {
 		defaults.SectionOrder = p.SectionOrder
 		defaults.SectionAlignments = p.SectionAlignments
+		defaults.SectionBulletStyles = p.SectionBulletStyles
 		defaults.HiddenSections = p.HiddenSections
 		defaults.SectionTitles = p.SectionTitles
 		defaults.LockedTargets = p.LockedTargets

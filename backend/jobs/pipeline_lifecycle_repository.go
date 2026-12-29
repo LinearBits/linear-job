@@ -74,16 +74,31 @@ func (r *Repository) RecordRecruiterActivity(ctx context.Context, profileID, app
 	default:
 		return nil
 	}
-	_, err := r.db.Pool().Exec(ctx, `with prior as (
- select id,profile_id,status from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update
- ), changed as (
- update jobs.jobtrace_applications set pipeline_activity_at=greatest(pipeline_activity_at,$4),
- status=case when jobtrace_applications.status='no_response' and $3='applied' then coalesce((select e.from_status from jobs.jobtrace_application_events e where e.application_id=prior.id and e.profile_id=prior.profile_id and e.kind='stage_change' and e.to_status='no_response' and e.from_status in ('applied','interviewing') order by e.created_at desc limit 1),$3) when jobtrace_applications.status='no_response' then $3 when jobtrace_applications.status in ('saved','applied') and $3 in ('interviewing','offer','rejected') then $3 when jobtrace_applications.status='interviewing' and $3 in ('offer','rejected') then $3 else jobtrace_applications.status end,
- updated_at=now()
- from prior where jobtrace_applications.id=prior.id and jobtrace_applications.status in ('saved','applied','interviewing','offer','no_response')
- returning jobtrace_applications.id,jobtrace_applications.profile_id,jobtrace_applications.status,prior.status as old_status
- ) insert into jobs.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,note)
- select id,profile_id,case when old_status<>status then 'stage_change' else 'email' end,old_status,status,'Recruiter message received: '||$5 from changed`, applicationID, profileID, next, at, label)
+	_, err := r.db.Pool().Exec(ctx, `
+with prior as (
+ select id, profile_id, status from jobs.jobtrace_applications
+ where id=$1::uuid and profile_id=$2::uuid
+   and status in ('saved','applied','interviewing','offer')
+   and stage_entered_at <= $4 and coalesce(pipeline_activity_at, stage_entered_at) <= $4
+ for update
+), changed as (
+ update jobs.jobtrace_applications a
+ set pipeline_activity_at=$4,
+     status=case
+       when prior.status in ('saved','applied') and $3 in ('interviewing','offer','rejected') then $3
+       when prior.status='interviewing' and $3 in ('offer','rejected') then $3
+       else prior.status end,
+     next_follow_up_at=null, snoozed_until=null, next_action='', updated_at=now()
+ from prior where a.id=prior.id and a.profile_id=prior.profile_id
+ returning a.id,a.profile_id,a.status,prior.status as old_status
+), settled as (
+ update jobs.jobtrace_application_events e set completed_at=now()
+ from changed where e.application_id=changed.id and e.profile_id=changed.profile_id
+   and e.kind='reminder' and e.completed_at is null and e.created_at <= $4
+)
+insert into jobs.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,note)
+select id,profile_id,case when old_status<>status then 'stage_change' else 'email' end,
+ old_status,status,'Recruiter message received: '||$5 from changed`, applicationID, profileID, next, at, label)
 	return err
 }
 

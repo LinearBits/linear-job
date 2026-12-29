@@ -64,7 +64,7 @@ describe('createOwnedResume', () => {
     });
     expect(api.createResumeFromMapping).toHaveBeenCalledWith({
       title: 'Untitled résumé',
-      mapping: expect.objectContaining({ summary: '', experience: [] }),
+      mapping: expect.objectContaining({ summary: '', experience: [], templateId: 'modern' }),
     });
   });
 

@@ -50,6 +50,13 @@ type ownedResumeSource struct {
 	id string
 }
 
+func (s ownedResumeSource) ResumeFileForOwner(_ context.Context, resumeID, _ string) (string, string, []byte, bool, error) {
+	if resumeID != s.id {
+		return "", "", nil, false, nil
+	}
+	return "resume.pdf", "application/pdf", []byte("test resume"), true, nil
+}
+
 func (s ownedResumeSource) ResumeMappingForOwner(_ context.Context, resumeID, _ string) (json.RawMessage, bool, error) {
 	if resumeID != s.id {
 		return nil, false, nil

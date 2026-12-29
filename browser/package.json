@@ -1,0 +1,31 @@
+{
+  "name": "@linearbits/jobs-browser",
+  "author": "Ahmed Abdelmaaboud",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "description": "Linear Job Companion and the AI Apply worker",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/LinearBits/linear-job.git"
+  },
+  "workspaces": [
+    "extensions/*"
+  ],
+  "engines": {
+    "node": "24.19.0"
+  },
+  "overrides": {
+    "adm-zip": "^0.6.0"
+  },
+  "scripts": {
+    "check:job-companion": "npm run check -w @linearbits/extension-job-companion",
+    "test:job-companion": "npm test -w @linearbits/extension-job-companion",
+    "test:worker": "node --test services/ai-apply-worker/worker.test.mjs",
+    "test:worker:browser": "npm --prefix services/ai-apply-worker run test:browser",
+    "build:job-companion": "npm run build -w @linearbits/extension-job-companion",
+    "check": "npm run check:job-companion",
+    "test": "npm run test:job-companion && npm run test:worker",
+    "build": "npm run build:job-companion",
+    "package": "npm run package -w @linearbits/extension-job-companion"
+  }
+}

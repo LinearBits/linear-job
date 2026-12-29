@@ -41,12 +41,11 @@ func reviewedAnswersJSON(raw []byte) []ReviewedAnswer {
 	return out
 }
 
-// answersAwaitingReview are the free-text answers AI Apply drafted (by AI or
-// from a template) that the candidate has not reviewed.
+// answersAwaitingReview includes every unreviewed proposal, including option fields.
 func answersAwaitingReview(answers []RunAnswer) []ReviewedAnswer {
 	out := []ReviewedAnswer{}
 	for _, a := range answers {
-		if (a.Source != "ai" && a.Source != "template") || len(a.Options) > 0 || a.Review != "" || strings.TrimSpace(a.Answer) == "" {
+		if (a.Source != "ai" && a.Source != "template") || (a.Review == "correct" && a.CorrectedAnswer == "") || strings.TrimSpace(a.Answer) == "" {
 			continue
 		}
 		out = append(out, ReviewedAnswer{Question: firstNonBlank(a.Label, a.Key), Answer: a.Answer})
@@ -66,13 +65,18 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 	ctx := r.Context()
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "approval settings unavailable")
+		return true
+	}
+	if !settings.Enabled || settings.Consent == nil || settings.Consent.Version != aiApplyTermsVersion ||
+		settings.Consent.Actor != aiApplyConsentSelf {
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "confirm AI Apply in your settings before submitting")
 		return true
 	}
 	learning, hasLearning := h.learningStore()
-	hasReviews := h.storesView().aiApplyReviewStore != nil
-	if !settings.ReviewBeforeSubmit || !hasLearning || !hasReviews {
-		return false
+	if !hasLearning || h.storesView().aiApplyReviewStore == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "answer review unavailable")
+		return true
 	}
 	pending, err := h.answersForReview(ctx, learning, profileID, run, includeLetter)
 	if err != nil {
@@ -98,17 +102,10 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 	return true
 }
 
-// withholdUnrecordedDrafts blanks the answers the hold at Submit reviews
-// when they could not be saved and review before submit is on (or its
-// setting cannot be read): the hold only sees saved answers, so an unsaved
-// draft would go out unreviewed. The runner leaves those fields to the
-// candidate instead.
-func withholdUnrecordedDrafts(ctx context.Context, store aiApplyStore, profileID string, questions []aiQuestion, out []aiAnswer) {
-	if settings, err := store.GetAIApplySettings(ctx, profileID); err == nil && !settings.ReviewBeforeSubmit {
-		return
-	}
+// An unsaved proposal would be invisible to the submit review.
+func withholdUnrecordedDrafts(out []aiAnswer) {
 	for i := range out {
-		if (out[i].Source == "ai" || out[i].Source == "template") && (i >= len(questions) || len(questions[i].Options) == 0) {
+		if out[i].Source == "ai" || out[i].Source == "template" {
 			out[i].Answer, out[i].Source, out[i].Provider = "", "none", ""
 		}
 	}
@@ -118,8 +115,8 @@ func withholdUnrecordedDrafts(ctx context.Context, store aiApplyStore, profileID
 // hold it was told about as its own needs_user finish. The run already
 // stopped there, so that report is answered with the run, not a conflict.
 func runnerEchoesReviewHold(run *AIApplyRun, runnerID, outcome, reason string) bool {
-	return outcome == aiRunNeedsUser && strings.TrimSpace(reason) == aiApplyReviewReason &&
-		run.Status == aiRunNeedsUser && run.Reason == aiApplyReviewReason &&
+	return outcome == aiRunNeedsUser && (run.Reason == aiApplyReviewReason || run.Reason == "resume_changed") &&
+		run.Status == aiRunNeedsUser && strings.TrimSpace(reason) == run.Reason &&
 		runnerID != "" && run.runnerID == clampLen(runnerID, 100)
 }
 

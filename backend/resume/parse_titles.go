@@ -160,8 +160,8 @@ func adoptSuggestedTemplateOver(current, raw json.RawMessage) json.RawMessage {
 		var suggested string
 		_ = json.Unmarshal(mapping["templateId"], &suggested)
 		suggested = strings.TrimSpace(strings.ToLower(suggested))
-		if _, known := templateCatalog[suggested]; !known {
-			suggested = "classic"
+		if _, known := templateCatalog[suggested]; !known || (len(current) == 0 && suggested == "classic") {
+			suggested = "modern"
 		}
 		if encoded, err := json.Marshal(suggested); err == nil {
 			mapping["templateId"] = encoded

@@ -109,6 +109,38 @@ func TestRunVerificationNeedsAnAuthenticatedSender(t *testing.T) {
 	}
 }
 
+func TestRunnerVerificationRequiresOneMessageAndOneApplication(t *testing.T) {
+	now := time.Now()
+	run := &AIApplyRun{
+		ID: "one", Channel: "browser", StartedAt: &now, ATSProvider: "workday",
+		ApplyURL: "https://acme.wd5.myworkdayjobs.com/jobs/1",
+	}
+	mail := inboundApplyMail{
+		From: "no-reply@myworkday.com", Subject: "Verify your email", BodyText: "Your code is 123456",
+		SenderVerified: true, ReceivedAt: now,
+	}
+	unverified := mail
+	unverified.SenderVerified = false
+	if match, ambiguous := matchRunnerVerification(run, []inboundApplyMail{mail, unverified}); match == nil || ambiguous {
+		t.Fatal("expected the single authenticated message")
+	}
+	second := mail
+	second.BodyText = "Your code is 654321"
+	if match, ambiguous := matchRunnerVerification(run, []inboundApplyMail{mail, second}); match != nil || !ambiguous {
+		t.Fatal("two matching messages must require a handoff")
+	}
+	other := *run
+	other.ID = "two"
+	if !competingVerification(run, mail, []AIApplyRun{*run, other}) {
+		t.Fatal("two runs could use the same verification code")
+	}
+	other.ATSProvider = "lever"
+	other.ApplyURL = "https://jobs.lever.co/acme/2"
+	if competingVerification(run, mail, []AIApplyRun{*run, other}) {
+		t.Fatal("an unrelated site must not block verification")
+	}
+}
+
 func TestVerificationOrigin(t *testing.T) {
 	for host, want := range map[string]string{
 		"careers.acme.com":            "acme.com",

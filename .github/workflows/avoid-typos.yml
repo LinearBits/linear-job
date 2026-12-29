@@ -26,6 +26,8 @@ jobs:
         with:
           github_token: ${{ github.token }}
           locale: 'US'
+          # Employer forms and policy rules match these localized terms verbatim.
+          ignore: cheque,programme,condamnation,proteccion
           reporter: github-pr-check
           level: warning
           exclude: |

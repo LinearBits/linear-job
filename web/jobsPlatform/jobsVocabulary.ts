@@ -3,7 +3,7 @@ import {
   isRoleCategory,
   roleLabel,
   type RoleCategory,
-} from '@/lib/jobsPlatform/roleVocabulary';
+} from '@jobs/lib/types/roleTaxonomy';
 
 export { ROLE_CATEGORIES, isRoleCategory, roleLabel, type RoleCategory };
 

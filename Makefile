@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help backend-vet backend-lint backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+.PHONY: browser-check help backend-vet backend-lint backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
 
 help:
 	@echo "make backend-vet | backend-lint | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | arch | check | sqlc-generate"
@@ -27,9 +27,14 @@ sqlc-unused:
 web-arch:
 	node scripts/check-arch.mjs
 
+browser-check:
+	npm --prefix browser run check
+	npm --prefix browser test
+	npm --prefix browser run build
+
 arch: backend-arch sqlc-unused web-arch
 
-check: backend-vet backend-build arch backend-test
+check: backend-vet backend-build arch backend-test browser-check
 
 sqlc-generate:
 	cd backend && sqlc generate

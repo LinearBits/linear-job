@@ -25,7 +25,7 @@ function fitVerdict(score: number): string {
         : 'Low match';
 }
 
-/** "61%": how the main résumé matches this role. Nothing at all when it was never scored. */
+/** Match against the selected résumé, or the main résumé when none is selected. */
 export function FitBadge({ fit, className }: { fit: Fit | undefined; className?: string }) {
   if (!fit) return null;
   const total = fit.matchedSkills.length + fit.missingSkills.length;
@@ -83,11 +83,23 @@ export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }
   const [open, setOpen] = useState(false);
   const description = (app.capturedDescription ?? '').replace(/\n\s*\n+/g, '\n').trim();
   const fit = app.fit;
-  if (!fit && !description && !loading && !retry) return null;
+  if (!fit && !description && !loading && !retry && !app.jobId && !app.submittedRunId) return null;
+  const params = new URLSearchParams({ panel: 'matches', application: app.id });
+  if (app.resumeId) params.set('resume', app.resumeId);
+  if (app.resumeVariantId) params.set('variant', app.resumeVariantId);
+  const matchHref = `${JOBS_PATHS.resumes}?${params}`;
   const total = fit ? fit.matchedSkills.length + fit.missingSkills.length : 0;
   const long = description.length > PREVIEW_LENGTH;
   return (
     <div className="ad-brief">
+      {app.submittedRunId ? (
+        <Link
+          to={`${JOBS_PATHS.applyAI}?run=${encodeURIComponent(app.submittedRunId)}`}
+          className="jobs-btn-soft"
+        >
+          View submission and receipt
+        </Link>
+      ) : null}
       {fit ? (
         <div className="ad-fit">
           <div className="ad-fit__head">
@@ -108,17 +120,22 @@ export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }
                   : 'Scored on role and experience'}
               </span>
             </span>
-            <Link to={JOBS_PATHS.resumes} className="ad-fit__resume">
-              Improve résumé
+            <Link to={matchHref} className="ad-fit__resume">
+              Compare skills
             </Link>
           </div>
-          <SkillList label="Skills you have" skills={fit.matchedSkills} matched />
+          <SkillList label="Matched skills" skills={fit.matchedSkills} matched />
           <SkillList label="Missing from your résumé" skills={fit.missingSkills} />
         </div>
       ) : null}
       {description ? (
         <div className="ad-jd">
           <h4>Job description</h4>
+          {!fit && (
+            <Link to={matchHref} className="ad-fit__resume">
+              Compare skills
+            </Link>
+          )}
           <p>{open || !long ? description : preview(description)}</p>
           {long ? (
             <button

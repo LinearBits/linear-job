@@ -9,6 +9,7 @@ import {
   ShieldAlertIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
+import { apiUrl } from '@linearbits/shared/api/request';
 import { cn } from '@/lib/utils/cn';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
@@ -544,6 +545,24 @@ export function AIApplyRunInspector({
         onPrioritize={onPrioritize}
       />
 
+      {run.channel === 'browser' && run.resumeSnapshot ? (
+        <div className="flex flex-col gap-1 text-sm">
+          {run.status === 'submitted' && run.resumeSnapshot.uploadedAt ? (
+            <a
+              className="font-medium underline underline-offset-2"
+              href={apiUrl(`/api/jobs/ai-apply/runs/${encodeURIComponent(run.id)}/submitted-resume`)}
+              download={run.resumeSnapshot.filename}
+            >
+              Download submitted résumé · {run.resumeSnapshot.filename}
+            </a>
+          ) : (
+            <span>Selected résumé · {run.resumeSnapshot.filename}</span>
+          )}
+          {run.reason === 'resume_changed' ? (
+            <p role="alert">The résumé changed after queueing. Cancel this run and queue the updated version.</p>
+          ) : null}
+        </div>
+      ) : null}
       <AIApplyRunScreenshots shots={run.proofScreenshots} />
 
       {run.status !== 'queued' ? (

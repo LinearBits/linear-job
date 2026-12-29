@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties } from 'react';
 import { certLabel, certList, type ResumeMapping, type ResumeSectionId } from './data/resumesApi';
 import { resolveSectionOrder, type ResumeTemplateEditor } from './customize/editorModel';
 import { InlineResumeText } from './InlineResumeText';
+import { BULLET_GLYPHS } from './sectionBullets';
 import { hasSourceStyle } from './source/originalTemplate';
 import './source/original-template.css';
 import {
@@ -160,11 +161,14 @@ export const ResumeTemplate = forwardRef<HTMLDivElement, ResumeTemplateProps>(
     const sectionTitle = (section: ResumeSectionId, fallback: string) =>
       mapping.presentation?.sectionTitles?.[section]?.trim() || fallback;
     const fontFamily = mapping.presentation?.fontFamily;
-    const sectionStyle = (section: ResumeSectionId): CSSProperties => ({
-      ...(mapping.presentation?.sectionAlignments?.[section]
-        ? { textAlign: mapping.presentation.sectionAlignments[section] }
-        : {}),
-    });
+    const sectionStyle = (section: ResumeSectionId): CSSProperties => {
+      const style = mapping.presentation?.sectionBulletStyles?.[section];
+      const bullet = style && BULLET_GLYPHS[style];
+      return {
+        textAlign: mapping.presentation?.sectionAlignments?.[section],
+        ...(typeof bullet === 'string' ? { '--rs-bullet': JSON.stringify(bullet) } : {}),
+      };
+    };
     const rootStyle = buildResumeTemplateRootStyle(mapping.presentation, look);
 
     const visibleSkills = visibleResumeEntries(skills ?? [], editor, (skill) =>

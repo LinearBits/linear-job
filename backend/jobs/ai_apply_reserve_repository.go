@@ -111,12 +111,26 @@ where application_id=$1 and status in ('queued', 'running', 'needs_user') limit 
 	if queueMax > 0 && credits.queued >= queueMax {
 		return AIApplyRun{}, false, errAIApplyQueueFull
 	}
+	if in.FreeTrial && in.Channel == "browser" {
+		trial, err := readTrialCapacity(ctx, tx, pid, appID)
+		if err != nil {
+			return AIApplyRun{}, false, err
+		}
+		credits.available = trial.AvailableBalance
+	}
 	if credits.available == 0 {
 		return AIApplyRun{}, false, errAIApplyQueueCapacity
 	}
 	id, err := insertAIApplyRun(ctx, tx, pid, appID, jobID, in)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return AIApplyRun{}, false, err
+	}
+	if id != "" && in.FreeTrial && in.Channel == "browser" {
+		if _, err := tx.Exec(ctx, `
+insert into jobs.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
+values ($1, 0, 'ai_apply_trial', $2)`, pid, id); err != nil {
+			return AIApplyRun{}, false, err
+		}
 	}
 	if id != "" && possibleSubmit {
 		if _, err := tx.Exec(ctx, confirmNotSubmittedSQL, pid, appID, aiApplyMaxSteps); err != nil {

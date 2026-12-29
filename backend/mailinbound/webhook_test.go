@@ -502,7 +502,7 @@ func (s *stageRetryStore) InboundMailFlood(context.Context, string) bool        
 func (s *stageRetryStore) RecordRecruiterActivity(context.Context, string, string, string, time.Time) error {
 	return nil
 }
-func (s *stageRetryStore) AdvanceApplicationStatusFromMail(context.Context, string, string, string) error {
+func (s *stageRetryStore) AdvanceApplicationStatusFromMail(context.Context, string, string, string, time.Time) error {
 	s.advanceCall++
 	return s.advanceErr
 }

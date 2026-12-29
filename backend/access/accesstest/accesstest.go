@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 // MemoryEngine implements jobcontract.EntitlementEngine in memory for tests.
@@ -43,9 +44,9 @@ func newEngine(aiResume bool) *MemoryEngine {
 		"pro":     {jobcontract.FlagResumes: true, jobcontract.FlagJobtrace: true, jobcontract.FlagAutoApply: true, jobcontract.FlagAIResume: aiResume},
 	}
 	meters := map[string]map[string]int{
-		"free":    {jobcontract.MeterJobApplies: 5, jobcontract.MeterSavedSearches: 10, jobcontract.MeterTrackedJobs: 20},
-		"starter": {jobcontract.MeterJobApplies: 5, jobcontract.MeterSavedSearches: 10, jobcontract.MeterTrackedJobs: 20},
-		"pro":     {jobcontract.MeterJobApplies: 200, jobcontract.MeterSavedSearches: 50, jobcontract.MeterTrackedJobs: jobcontract.Unlimited},
+		"free":    access.PlanLimits("free"),
+		"starter": access.PlanLimits("starter"),
+		"pro":     access.PlanLimits("pro"),
 	}
 	return &MemoryEngine{
 		flags:  flags,

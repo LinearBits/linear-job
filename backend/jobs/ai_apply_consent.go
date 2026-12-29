@@ -57,7 +57,8 @@ func recordAIApplyConsent(ctx context.Context, store aiApplyStore, profileID str
 	if !settings.Enabled {
 		return nil
 	}
-	if wasEnabled && settings.Consent != nil && settings.Consent.Version == aiApplyTermsVersion {
+	if wasEnabled && settings.Consent != nil && settings.Consent.Version == aiApplyTermsVersion &&
+		(settings.Consent.Actor == aiApplyConsentSelf || actor == aiApplyConsentAdmin) {
 		return nil
 	}
 	consents, ok := store.(aiApplyConsentStore)

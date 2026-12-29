@@ -250,6 +250,9 @@ func mcpGetCredits(ctx context.Context, h *Handler, p *jobcontract.Profile, _ ma
 	if err != nil {
 		return nil, err
 	}
+	if h.usesAIApplyTrial(ctx, p) {
+		return map[string]any{"remaining": remaining, "trialLimit": aiApplyTrialLimit, "monthlyAllowance": nil}, nil
+	}
 	return map[string]any{"remaining": remaining, "monthlyAllowance": h.monthlyApplyCredits(ctx, p)}, nil
 }
 

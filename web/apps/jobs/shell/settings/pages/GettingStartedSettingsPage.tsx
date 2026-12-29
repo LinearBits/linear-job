@@ -58,7 +58,7 @@ export function GettingStartedSettingsPage() {
     <JobsSettingsPageShell
       icon={CompassIcon}
       title="Getting started"
-      description="Complete these steps in order to set up your résumé, targets, form basics, AI Apply, and first kit."
+      description="Start with a résumé or a job. Return here to finish setting up your search and applications."
       wide
       relatedLinks={RELATED}
       actions={

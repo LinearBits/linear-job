@@ -103,6 +103,28 @@ describe('a saved role in the pipeline', () => {
     expect(screen.getByText(/Build fleet software/)).toBeTruthy();
   });
 
+  it('opens the application and selected version in Matches', () => {
+    renderOverview(makeApp({ resumeId: 'resume-1', resumeVariantId: 'version-1' }));
+    expect(screen.getByRole('link', { name: 'Compare skills' }).getAttribute('href')).toBe(
+      '/jobs/resumes?panel=matches&application=app-1&resume=resume-1&variant=version-1',
+    );
+  });
+
+  it('opens the submitted run from a closed job even without a posting or match', () => {
+    const app = makeApp({
+      status: 'accepted',
+      submittedRunId: 'run-1',
+      capturedDescription: '',
+      jobId: '',
+      job: null,
+    });
+    delete app.fit;
+    renderOverview(app);
+    expect(screen.getByRole('link', { name: 'View submission and receipt' }).getAttribute('href')).toBe(
+      '/jobs/apply/ai?run=run-1',
+    );
+  });
+
   it('applies by hand on the employer form, then records it only when confirmed', () => {
     const onMove = vi.fn();
     renderOverview(makeApp(), { onMove });

@@ -55,9 +55,8 @@ Inside `apps/jobs/`, a folder may import only from the ones listed, and code in 
 | `apps/jobs/shell/settings/`, `apps/jobs/shell/privateWorkspace/`, `apps/jobs/shell/legal/` | Settings, the private workspace and public pages                    |
 | `apps/jobs/shell/nav/`, `apps/jobs/shell/layout/`, `apps/jobs/shell/studio/`               | Navigation map, page frame and header                               |
 
-Some components of the former job board remain in `apps/jobs/shell/hub/job-search/`,
-`apps/jobs/shell/companies/`, `apps/jobs/shell/salaries/` and `apps/jobs/shell/market/pulse/` without a
-route. See
+Some components of the former job board remain in `apps/jobs/shell/hub/job-search/` and
+`apps/jobs/shell/salaries/` without a route. See
 [Retired catalog ingest](../docs/ARCHITECTURE.md#retired-catalog-ingest) before you reuse them.
 
 ## Conventions

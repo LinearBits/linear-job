@@ -107,8 +107,11 @@ func TestERPSyncWatermarkWaitsForAFullPostingBatch(t *testing.T) {
 	if got := erpSyncWatermark(started, &since, postings[:1], submissions[:1]); !got.Equal(started) {
 		t.Fatalf("a pass that read everything = %v, want %v", got, started)
 	}
-	if got := erpSyncWatermark(started, nil, postings, submissions); !got.Equal(started) {
-		t.Fatalf("a full replay = %v, want %v", got, started)
+	if got := erpSyncWatermark(started, nil, postings, submissions); !got.Equal(after(lastSubmission)) {
+		t.Fatalf("a full replay that hit the batch limit must wait at %v, got %v", after(lastSubmission), got)
+	}
+	if got := erpSyncWatermark(started, nil, postings[:1], submissions[:1]); !got.Equal(started) {
+		t.Fatalf("a full replay that drained everything = %v, want %v", got, started)
 	}
 }
 

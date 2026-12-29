@@ -1,6 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2Icon, Link2Icon } from 'lucide-react';
+import { CheckCircle2Icon, Link2Icon, Loader2Icon, SparklesIcon } from 'lucide-react';
+import { fetchJobUrlPreview } from './urlPreviewApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { AlreadyTracked } from '@jobs/shell/pipeline/applications/AlreadyTracked';
@@ -67,6 +68,7 @@ const DUPLICATE = 'This posting is already in Pipeline. Your saved notes are unc
 /** Saves one posting to the pipeline: a role from the list, or one typed in. */
 export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () => void }) {
   const signedIn = useSignedIn();
+  const urlInputId = useId();
   /** What the form opened with, or was left with by the last save. */
   const [start, setStart] = useState({
     title: draft.title ?? '',
@@ -80,6 +82,8 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
   const [location, setLocation] = useState(start.location);
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
+  const [fetchingPreview, setFetchingPreview] = useState(false);
+  const [previewNote, setPreviewNote] = useState('');
   const [error, setError] = useState('');
   const [tracked, setTracked] = useState<TrackedJob | null>(null);
   const [saved, setSaved] = useState<{ id: string; title: string; company: string } | null>(null);
@@ -145,6 +149,38 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
     }
   };
 
+  const loadPreview = async () => {
+    const trimmed = url.trim();
+    if (!trimmed || !isWebLink(trimmed) || fetchingPreview || !signedIn) {
+      if (!isWebLink(trimmed)) setError('Paste a valid http or https posting link first.');
+      return;
+    }
+    setFetchingPreview(true);
+    setError('');
+    setPreviewNote('');
+    try {
+      const res = await fetchJobUrlPreview(trimmed);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      const d = res.data;
+      if (d.title && !title.trim()) setTitle(d.title);
+      if (d.company && !company.trim()) setCompany(d.company);
+      if (d.location && !location.trim()) setLocation(d.location);
+      if (d.descriptionExcerpt && !description.trim()) setDescription(d.descriptionExcerpt);
+      setPreviewNote(
+        d.source === 'jsonld'
+          ? 'Autofilled from posting Schema.org details. Review before saving.'
+          : 'Autofilled from page metadata. Review before saving.',
+      );
+    } catch {
+      setError('Could not load details from that link. You can still enter them by hand.');
+    } finally {
+      setFetchingPreview(false);
+    }
+  };
+
   const edited =
     title !== start.title ||
     url !== start.url ||
@@ -180,19 +216,44 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
         className="contents"
       >
         <fieldset disabled={saving} className="jobs-dialog__body grid min-w-0 gap-3">
-          <Labelled label="Job link">
-            <input
-              name="url"
-              type="url"
-              value={url}
-              onChange={(event) => {
-                setUrl(event.target.value);
-                if (!company.trim()) setCompany(companyFromLink(event.target.value));
-              }}
-              placeholder="https://jobs.ashbyhq.com/..."
-              className={FIELD}
-            />
-          </Labelled>
+          <div className="grid gap-1 text-xs font-medium text-ink2">
+            <label htmlFor={urlInputId}>Job link</label>
+            <div className="flex gap-2">
+              <input
+                id={urlInputId}
+                name="url"
+                type="url"
+                value={url}
+                onChange={(event) => {
+                  setUrl(event.target.value);
+                  setPreviewNote('');
+                  if (!company.trim()) setCompany(companyFromLink(event.target.value));
+                }}
+                placeholder="https://jobs.ashbyhq.com/..."
+                className={`${FIELD} min-w-0 flex-1`}
+              />
+              {signedIn ? (
+                <button
+                  type="button"
+                  disabled={fetchingPreview || !url.trim()}
+                  onClick={() => void loadPreview()}
+                  className="jobs-btn-soft shrink-0"
+                >
+                  {fetchingPreview ? (
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                  ) : (
+                    <SparklesIcon className="size-3.5" aria-hidden />
+                  )}
+                  {fetchingPreview ? 'Fetching…' : 'Fetch details'}
+                </button>
+              ) : null}
+            </div>
+            {previewNote ? (
+              <span role="status" className="text-xs text-ink2">
+                {previewNote}
+              </span>
+            ) : null}
+          </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Labelled label="Role title *">
               <input

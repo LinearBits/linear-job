@@ -288,7 +288,7 @@ export function AIApplySimulatorModal({
                     key={i}
                     className="flex items-start gap-2.5 py-1 text-[length:var(--fs-xs)] text-ink"
                   >
-                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--jobs-muted-fill)] text-[11px] font-semibold tabular-nums text-ink2">
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--jobs-muted-fill)] text-[12px] font-semibold tabular-nums text-ink2">
                       {i + 1}
                     </span>
                     <span className="min-w-0 pt-px">{st}</span>

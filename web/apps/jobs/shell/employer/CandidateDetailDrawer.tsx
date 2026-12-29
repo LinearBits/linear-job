@@ -16,6 +16,7 @@ import { track } from '@/lib/analytics/track';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { PanelContext } from '@jobs/hooks/panelContext';
+import { EmployerScorecardPanel } from './EmployerScorecardPanel';
 import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import {
   APPLICANT_STAGES,
@@ -546,6 +547,12 @@ export function CandidateDetailDrawer({
                         void changeInterviewStatus(interview, status)
                       }
                       onCopyLink={(interview) => void copyLink(interview)}
+                    />
+                  </div>
+                  <div className="order-6 min-w-0 xl:order-none">
+                    <EmployerScorecardPanel
+                      organizationId={organization.id}
+                      submissionId={applicantKey}
                     />
                   </div>
                   <div className="order-7 min-w-0 xl:order-none">

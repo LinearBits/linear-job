@@ -180,7 +180,9 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			Message string `json:"message"`
 		} `json:"bounce"`
 	}
-	_ = json.Unmarshal(envelope.Data, &data)
+	if err := json.Unmarshal(envelope.Data, &data); err != nil {
+		slog.WarnContext(r.Context(), "mailinbound: invalid webhook data payload", "eventType", eventType, "error", err)
+	}
 	data.EmailID = pgtext.Text(data.EmailID)
 	eventID := strings.TrimSpace(data.EmailID)
 	if eventID == "" {
@@ -485,14 +487,13 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		}
 	}
 	label := classification.Label
-	// A forward quotes someone else's mail; the import above owns it, so it
-	// must not also move the application the thread belongs to. Only a reply
-	// that quotes mail the candidate sent (trustedThread) moves a stage: a
-	// thread matched by sender and subject may belong to another application.
+	// Only a reply quoting mail the candidate sent moves a stage. Failed stage
+	// writes stay unlabeled and return 500 so retries preserve the transition.
 	if !isForward && trustedThread && classification.Confidence >= 60 {
 		if status := applicationStatusForMailLabel(label); status != "" && thread.ApplicationID != "" {
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
-				slog.WarnContext(ctx, "mailinbound: application transition failed", "message", msg.ID, "error", err)
+				telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "application_transition", "eventType", eventType)
+				return http.StatusInternalServerError, "application transition failed", err
 			}
 		}
 	}

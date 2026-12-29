@@ -35,47 +35,6 @@ func (h *Handler) variantParentResumeID(ctx context.Context, variantID, ownerID 
 	return "", false, false, nil
 }
 
-func (h *Handler) preferredExtensionResumeSelection(ctx context.Context, profileID string) (resumeID, variantID string, found bool, err error) {
-	if h.resumes == nil {
-		return "", "", false, nil
-	}
-	if h.repo != nil {
-		if p, perr := h.repo.GetApplicantProfile(ctx, profileID); perr == nil && p != nil && len(p.Extra) > 0 {
-			var extra map[string]any
-			if json.Unmarshal(p.Extra, &extra) == nil {
-				prefResume, _ := extra["activeResumeId"].(string)
-				prefVariant, _ := extra["activeResumeVariantId"].(string)
-				prefResume = strings.TrimSpace(prefResume)
-				prefVariant = strings.TrimSpace(prefVariant)
-				if prefResume != "" {
-					if _, uerr := database.ParseUUID(prefResume); uerr == nil {
-						if _, ok, rerr := h.resumes.ResumeMappingForOwner(ctx, prefResume, profileID); rerr == nil && ok {
-							validVariant := ""
-							if prefVariant != "" {
-								if _, verr := database.ParseUUID(prefVariant); verr == nil {
-									if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, prefVariant, profileID); perr == nil && checked {
-										if parentFound && parentID == prefResume {
-											validVariant = prefVariant
-										}
-									} else if owned, oerr := h.resumes.ResumeVariantOwnedBy(ctx, prefVariant, profileID); oerr == nil && owned {
-										validVariant = prefVariant
-									}
-								}
-							}
-							return prefResume, validVariant, true, nil
-						}
-					}
-				}
-			}
-		}
-	}
-	latestID, ok, lerr := h.resumes.LatestResumeIDForOwner(ctx, profileID)
-	if lerr != nil || !ok || latestID == "" {
-		return "", "", false, lerr
-	}
-	return latestID, "", true, nil
-}
-
 func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, resumeID, variantID string) (string, json.RawMessage, bool, error) {
 	if h.resumes == nil {
 		return "", nil, false, nil

@@ -2,7 +2,7 @@ import { useId, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
-import { GaugeIcon, MessagesSquareIcon, TargetIcon } from 'lucide-react';
+import { BookOpenIcon, GaugeIcon, MessagesSquareIcon, TargetIcon } from 'lucide-react';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
@@ -72,10 +72,21 @@ function useJobMatch(
 function GapSkill({ skill, encyclopediaOn }: { skill: string; encyclopediaOn: boolean }) {
   const runtime = useAppRuntime();
   const entry = encyclopediaOn ? skillEntryFor(skill, runtime) : null;
+  const label = entry?.name ?? skill;
   const points = entry?.reviewPoints?.slice(0, 2) ?? [];
+  const learnHref = `/learn?q=${encodeURIComponent(label)}`;
   return (
     <li className="resume-prepare__chip">
-      <span>{entry?.name ?? skill}</span>
+      <div className="flex items-center justify-between gap-2">
+        <span>{label}</span>
+        <Link
+          to={learnHref}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--jobs-green-ink)] underline-offset-2 hover:underline"
+        >
+          <BookOpenIcon className="size-3" aria-hidden />
+          Study in Learn
+        </Link>
+      </div>
       {points.length > 0 ? (
         <ul className="resume-prepare__review" aria-label={`Review points for ${skill}`}>
           {points.map((rp) => (

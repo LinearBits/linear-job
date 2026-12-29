@@ -61,8 +61,8 @@ func (h *Handler) handleAIApplyATSHealth(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
-	providers, err := h.atsHealthCache.load("platform", func() ([]ATSProviderHealth, error) {
-		return store.QueryATSProviderHealth(ctx)
+	providers, err := h.atsHealthCache.loadContext(ctx, "platform", func(loadCtx context.Context) ([]ATSProviderHealth, error) {
+		return store.QueryATSProviderHealth(loadCtx)
 	})
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "ats health query failed")

@@ -161,8 +161,10 @@ type Handler struct {
 	shareGate       openingShareGate
 	enrichment      *resumeEnrichmentRegistry
 	autoTailor      *autoTailorGate
-	pacing          *aiApplyPacingCache
-	passwordReveals *passwordRevealLimiter
+	pacing           *aiApplyPacingCache
+	passwordReveals  *passwordRevealLimiter
+	urlPreviews      *urlPreviewLimiter
+	urlPreviewClient *http.Client
 }
 
 func (h *Handler) setRepo(repo Store) {
@@ -455,4 +457,5 @@ func (h *Handler) Register(mux access.Router) {
 	h.registerDeviceNoteRoutes(mux)
 	h.registerCompanyOpeningRoutes(mux)
 	h.registerAIApplyControlRoutes(mux)
+	h.registerNextLevelRoutes(mux)
 }

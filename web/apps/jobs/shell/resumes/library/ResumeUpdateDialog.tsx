@@ -327,7 +327,7 @@ export function ResumeUpdateDialog({
                 Reading sections…
               </span>
             ) : (
-              <span className="block text-[11px] text-ink3">{extensionSentence}</span>
+              <span className="block text-[12px] text-ink3">{extensionSentence}</span>
             )}
           </span>
           <button

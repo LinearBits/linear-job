@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -102,14 +103,33 @@ func shouldGraceConcurrentRefresh(revoked, refreshExpires *time.Time, hasUnusedA
 // app for that candidate is revoked (reused reports it), except during a brief
 // 20-second concurrent-refresh grace window while an unused active sibling exists.
 func (r *Repository) RotateRefreshToken(ctx context.Context, refreshHash, clientID, accessHash, newRefreshHash string, accessExp, refreshExp time.Time) (string, bool, bool, error) {
+	if r.profileLookup == nil {
+		return "", false, false, errors.New("profile lookup is required")
+	}
+	// Resolve the profile outside the row-locked transaction so separate-DB or
+	// remote profile lookups never hold a Postgres FOR UPDATE lock.
+	var lookupProfileID string
+	err := r.db.Pool().QueryRow(ctx, `
+select profile_id::text
+  from jobs.jobtrace_oauth_tokens
+ where refresh_hash = $1 and client_id = $2`, refreshHash, clientID).Scan(&lookupProfileID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, false, nil
+	}
+	if err != nil {
+		return "", false, false, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, lookupProfileID)
+	if err != nil {
+		return "", false, false, err
+	}
+	active := profile != nil && profile.AccountStatus != "suspended" && !profile.IsAnonymous
+
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
 		return "", false, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if r.profileLookup == nil {
-		return "", false, false, errors.New("profile lookup is required")
-	}
 	var id, profileID, scope string
 	var revoked *time.Time
 	var refreshExpires *time.Time
@@ -125,11 +145,9 @@ select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_
 	if err != nil {
 		return "", false, false, err
 	}
-	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
-	if err != nil {
-		return "", false, false, err
+	if profileID != lookupProfileID {
+		return "", false, false, nil
 	}
-	active := profile != nil && profile.AccountStatus != "suspended" && !profile.IsAnonymous
 	if revoked != nil {
 		// revoked_at is the database's clock; reading "now" from there too keeps a
 		// few milliseconds of skew from ending the grace window early.
@@ -211,7 +229,9 @@ select t.id::text, t.profile_id::text, t.client_id, t.scope, t.last_used_at
 	}
 	g.Scopes = strings.Fields(scope)
 	if lastUsed == nil || time.Since(*lastUsed) > 5*time.Minute {
-		_, _ = r.db.Pool().Exec(ctx, `update jobs.jobtrace_oauth_tokens set last_used_at = now() where id = $1::uuid`, g.TokenID)
+		if _, uerr := r.db.Pool().Exec(ctx, `update jobs.jobtrace_oauth_tokens set last_used_at = now() where id = $1::uuid`, g.TokenID); uerr != nil {
+			slog.WarnContext(ctx, "oauth: failed to update token last_used_at", "token_id", g.TokenID, "error", uerr)
+		}
 	}
 	return &g, nil
 }

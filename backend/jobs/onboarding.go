@@ -25,21 +25,23 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 			status["resume"] = found
 		}
 	}
-	if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
-		titles := prefs.Titles
-		if len(titles) == 0 {
-			if titles, err = h.allTargetTitles(ctx, p.ID, prefs); err != nil {
-				slog.WarnContext(ctx, "jobs: setup status role titles unavailable", "profile", p.ID, "error", err)
+	if h.repo != nil {
+		if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
+			titles := prefs.Titles
+			if len(titles) == 0 {
+				if titles, err = h.allTargetTitles(ctx, p.ID, prefs); err != nil {
+					slog.WarnContext(ctx, "jobs: setup status role titles unavailable", "profile", p.ID, "error", err)
+				}
 			}
+			status["preferences"] = len(titles) > 0
 		}
-		status["preferences"] = len(titles) > 0
-	}
-	if vault, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil {
-		if vault != nil {
-			status["applyInbox"] = vault.ApplyInboxEnabled && vault.ApplyInboxAddress != ""
+		if vault, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil {
+			if vault != nil {
+				status["applyInbox"] = vault.ApplyInboxEnabled && vault.ApplyInboxAddress != ""
+			}
+			missing := missingVaultEssentials(vault)
+			status["vault"], status["vaultMissing"] = len(missing) == 0, missing
 		}
-		missing := missingVaultEssentials(vault)
-		status["vault"], status["vaultMissing"] = len(missing) == 0, missing
 	}
 	status["companion"] = h.companionPaired(ctx, p.ID, time.Now())
 	if store := h.storesView().aiApplyStore; store != nil {

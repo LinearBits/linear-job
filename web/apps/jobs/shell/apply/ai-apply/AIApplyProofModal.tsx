@@ -73,9 +73,9 @@ function Field({
 }) {
   return (
     <div className={cn('min-w-0', wide && 'sm:col-span-2')}>
-      <dt className="text-[11px] font-medium text-ink3">{label}</dt>
+      <dt className="text-[12px] font-medium text-ink3">{label}</dt>
       <dd className="mt-0.5 min-w-0 text-[length:var(--fs-xs)] text-ink">{children}</dd>
-      {hint ? <p className="mt-1 text-[11px] text-ink3">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-[12px] text-ink3">{hint}</p> : null}
     </div>
   );
 }
@@ -227,7 +227,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
                 <Field label="Receipt ID">
                   <span
                     title={data.verificationToken}
-                    className="block truncate font-mono text-[11px] text-ink2"
+                    className="block truncate font-mono text-[12px] text-ink2"
                   >
                     {data.verificationToken}
                   </span>
@@ -236,7 +236,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
                   label="Receipt fingerprint"
                   hint="Changes if any detail of this receipt is edited."
                 >
-                  <span className="block break-all rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 font-mono text-[11px] text-ink2">
+                  <span className="block break-all rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 font-mono text-[12px] text-ink2">
                     {data.proofHash}
                   </span>
                 </Field>

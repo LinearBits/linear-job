@@ -113,7 +113,7 @@ function AttentionList({ items }: { items: readonly AttentionItem[] }) {
                 {item.tone === 'bad' ? <span className="sr-only">Urgent: </span> : null}
                 {item.title}
               </p>
-              <p className="text-[11px] leading-4 text-ink3">{item.detail}</p>
+              <p className="text-[12px] leading-4 text-ink3">{item.detail}</p>
             </div>
             {item.action?.kind === 'tab' ? (
               <Link to={tabHref(item.action.tab, item.action.params)} className={btnCls}>
@@ -137,7 +137,8 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
       staleTime: 0,
       queryFn: async () => {
         const res = await fetchAutoApplyStats();
-        return res.ok ? res.data : null;
+        if (!res.ok) throw new Error(res.error || 'Could not load AI Apply stats.');
+        return res.data;
       },
     },
     queryClient,
@@ -294,7 +295,7 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
                 ? `${countLabel(autoApply.profilesWithCredits, 'member')} holding credits`
                 : autoApplyQuery.isPending
                   ? 'Loading AI Apply stats…'
-                  : 'AI Apply stats unavailable. Refresh to try again.'
+                  : 'AI Apply stats unavailable.'
             }
             icon={RocketIcon}
             tone="info"
@@ -306,7 +307,39 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             icon={UsersIcon}
             tone="neutral"
           />
+          {kpis.aiApply ? (
+            <>
+              <StatCard
+                label="Queue / running"
+                value={`${kpis.aiApply.queued} / ${kpis.aiApply.running}`}
+                sub={`${kpis.aiApply.submitted24h} submitted · ${kpis.aiApply.failed24h} failed (24h)`}
+                icon={RocketIcon}
+                tone="neutral"
+              />
+              <StatCard
+                label="Needs user / cooldowns"
+                value={`${kpis.aiApply.needsUser} / ${kpis.aiApply.activeCooldowns}`}
+                sub="Waiting on candidate or site rest"
+                icon={Clock3Icon}
+                tone={kpis.aiApply.activeCooldowns > 0 ? 'warn' : 'good'}
+                to={tabHref('ai')}
+              />
+            </>
+          ) : null}
         </div>
+        {autoApplyQuery.isError ? (
+          <div className="mt-2">
+            <ErrorRetry
+              message={
+                autoApplyQuery.error instanceof Error
+                  ? autoApplyQuery.error.message
+                  : 'Could not load AI Apply stats.'
+              }
+              onRetry={() => void autoApplyQuery.refetch()}
+              layout="banner"
+            />
+          </div>
+        ) : null}
       </Section>
 
       <Section

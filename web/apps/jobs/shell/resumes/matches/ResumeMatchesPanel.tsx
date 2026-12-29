@@ -5,7 +5,13 @@ import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { searchPath } from '@jobs/jobsPaths';
 import type { ResumeSkill } from '../data/resumesApi';
-import type { StudioMatches } from './useResumeMatches';
+
+export type StudioMatches = {
+  phase: 'idle' | 'dirty' | 'ready';
+  rows: readonly never[];
+  message?: string;
+  rank: () => void;
+};
 
 interface Props {
   resumeId: string;

@@ -215,7 +215,7 @@ export function MatchRing({ score, size = 40 }: { score: number; size?: number }
       <span
         className={cn(
           'absolute font-semibold tabular-nums',
-          size < 36 ? 'text-[11px]' : 'text-[length:var(--fs-xs)]',
+          size < 36 ? 'text-[12px]' : 'text-[length:var(--fs-xs)]',
         )}
       >
         {score}%
@@ -228,7 +228,7 @@ export function MatchChip({ score }: { score: number }) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 items-center gap-1 rounded-md bg-[var(--jobs-muted-fill,var(--surface-2))] px-1.5 text-[11px] font-medium tabular-nums text-ink2',
+        'inline-flex h-5 items-center gap-1 rounded-md bg-[var(--jobs-muted-fill,var(--surface-2))] px-1.5 text-[12px] font-medium tabular-nums text-ink2',
       )}
     >
       {score}% match

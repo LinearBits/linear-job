@@ -35,6 +35,7 @@ type ERPSyncReport struct {
 	Applications       int    `json:"applications"`
 	Hired              int    `json:"hired"`
 	Failed             int    `json:"failed"`
+	DeadLettered       int    `json:"deadLettered,omitempty"`
 	SkippedClosedHires int    `json:"skippedClosedHires,omitempty"`
 	LastErrorSummary   string `json:"lastErrorSummary,omitempty"`
 	MorePending        bool   `json:"morePending,omitempty"`
@@ -208,13 +209,25 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 		return report, err
 	}
 	mirrored := map[string]bool{}
+	isolatedFailures := 0
+	recordFailure := func(entityType, entityID string, ferr error) {
+		recordSyncFailure(&report, ferr)
+		if rerr := s.repo.recordERPSyncFailure(ctx, link.OrganizationID, entityType, entityID, ferr); rerr == nil {
+			isolatedFailures++
+			report.DeadLettered++
+		} else {
+			slog.WarnContext(ctx, "jobs: could not persist erp sync failure", "organization_id", link.OrganizationID,
+				"entity_type", entityType, "entity_id", entityID, "error", rerr)
+		}
+	}
 	for _, posting := range postings {
 		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
-			recordSyncFailure(&report, err)
+			recordFailure("posting", posting.ID, err)
 			slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 				"posting_id", posting.ID, "error", err)
 			continue
 		}
+		_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", posting.ID)
 		mirrored[posting.ID] = true
 		report.Postings++
 	}
@@ -247,27 +260,61 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				perr = s.erp.UpsertPosting(ctx, postingMirror(link, posting))
 			}
 			if perr != nil {
-				recordSyncFailure(&report, perr)
+				recordFailure("posting", sub.PostingID, perr)
 				slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 					"posting_id", sub.PostingID, "error", perr)
 				continue
 			}
+			_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", sub.PostingID)
 			mirrored[sub.PostingID] = true
 			report.Postings++
 		}
 		mirroredSub, err := s.mirrorApplicantReport(ctx, link, sub)
 		if err != nil {
-			recordSyncFailure(&report, err)
+			recordFailure("submission", sub.ID, err)
 			slog.WarnContext(ctx, "jobs: erp mirror of applicant failed", "organization_id", link.OrganizationID,
 				"submission_id", sub.ID, "error", err)
 			continue
 		}
+		_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", sub.ID)
 		report.Applications++
 		if mirroredSub.hired {
 			report.Hired++
 		}
 		if mirroredSub.skippedClosed {
 			report.SkippedClosedHires++
+		}
+	}
+	if due, derr := s.repo.dueERPSyncFailures(ctx, link.OrganizationID, 50); derr == nil {
+		for _, item := range due {
+			switch item.EntityType {
+			case "posting":
+				p, perr := s.repo.erpSyncPostingByID(ctx, link.OrganizationID, item.EntityID)
+				if errors.Is(perr, ErrNotFound) {
+					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", item.EntityID)
+					continue
+				}
+				if perr == nil {
+					perr = s.erp.UpsertPosting(ctx, postingMirror(link, p))
+				}
+				if perr != nil {
+					_ = s.repo.recordERPSyncFailure(ctx, link.OrganizationID, "posting", item.EntityID, perr)
+				} else {
+					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", item.EntityID)
+					report.Postings++
+				}
+			case "submission":
+				if serr := s.SyncSubmission(ctx, item.EntityID); serr != nil {
+					if errors.Is(serr, ErrNotFound) {
+						_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)
+					} else {
+						_ = s.repo.recordERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID, serr)
+					}
+				} else {
+					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)
+					report.Applications++
+				}
+			}
 		}
 	}
 	hired, skippedClosed, err := s.reconcileHiresOutcome(ctx, link)
@@ -279,7 +326,9 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	}
 	report.MorePending = len(postings) >= erpSyncBatch || len(submissions) >= erpSyncBatch
 	watermark := erpSyncWatermark(started, since, postings, submissions)
-	if report.Failed == 0 {
+	// Advance watermark when every failure was safely isolated in the dead-letter
+	// table so one permanently failing row cannot freeze the entire organization.
+	if report.Failed == isolatedFailures {
 		if err := s.repo.markERPSynced(ctx, link, watermark); err != nil {
 			return report, err
 		}
@@ -289,15 +338,11 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 
 // erpSyncWatermark is where the next incremental pass starts. A list that
 // reached the batch limit holds it back: the next pass resumes just after the
-// last change that list read (the watermark minus the overlap). The list
-// holds every row sharing that change's updated_at (erpSyncWindow), so the
-// pass moves past it rather than reading the same batch again, and postings
-// past the limit are not skipped when the applicants fit in one batch.
+// last change that list read (the watermark minus the overlap). Both full
+// (oldest-first) and incremental passes hold the watermark back when a batch
+// fills, so rows past erpSyncBatch are never skipped.
 func erpSyncWatermark(started time.Time, since *time.Time, postings []erpSyncPosting, submissions []erpSyncSubmission) time.Time {
 	watermark := started
-	if since == nil {
-		return watermark
-	}
 	resume := func(last time.Time) time.Time { return last.Add(erpSyncOverlap + time.Microsecond) }
 	if len(postings) >= erpSyncBatch {
 		watermark = minTime(watermark, resume(postings[len(postings)-1].UpdatedAt))

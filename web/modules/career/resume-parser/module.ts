@@ -2,9 +2,9 @@ import { LayoutTemplateIcon, ScanTextIcon } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
- * Résumé parser: upload or paste a résumé, analyze it with an in-browser
- * model, review readiness, correct the details, and export a classic résumé
- * or CV. Its screens live in Linear Jobs (`apps/jobs/shell/resume-parser`);
+ * Résumé parser: upload or paste a résumé, parse it with the configured LLM
+ * reader (`readResumeFile`), review readiness, correct the details, and export
+ * a classic résumé or CV. Its screens live in Linear Jobs (`apps/jobs/shell/resume-parser`);
  * with the ERP on, a parsed résumé is handed to Recruitment's intake to file
  * as an applicant.
  */

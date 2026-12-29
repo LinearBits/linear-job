@@ -145,7 +145,7 @@ export function EncyclopediaPanel({
         aside={
           <span
             className={cn(
-              'text-[11px] font-semibold tabular-nums',
+              'text-[12px] font-semibold tabular-nums',
               audit.bulletProofPercent >= 75 ? 'text-good' : 'text-warn',
             )}
           >
@@ -153,20 +153,20 @@ export function EncyclopediaPanel({
           </span>
         }
       >
-        <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+        <div className="grid grid-cols-3 gap-1.5 text-center text-[12px]">
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-ink">{audit.backedSkills.length}</strong>
-            <span className="text-[11px] text-ink3">Backed</span>
+            <span className="text-[12px] text-ink3">Backed</span>
           </div>
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-warn">{audit.unbackedSkills.length}</strong>
-            <span className="text-[11px] text-ink3">Unbacked</span>
+            <span className="text-[12px] text-ink3">Unbacked</span>
           </div>
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-accent">
               {audit.implicitSkills.length}
             </strong>
-            <span className="text-[11px] text-ink3">In bullets</span>
+            <span className="text-[12px] text-ink3">In bullets</span>
           </div>
         </div>
 
@@ -185,14 +185,14 @@ export function EncyclopediaPanel({
 
         {audit.implicitSkills.length > 0 ? (
           <div className="mt-2 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
               Mentioned in bullets · missing from Skills
             </p>
             <div className="flex flex-wrap gap-1">
               {audit.implicitSkills.slice(0, 8).map((item) => (
                 <span
                   key={item.entry.id}
-                  className="inline-flex items-center gap-1 rounded border border-edge bg-panel px-1.5 py-0.5 text-[11px]"
+                  className="inline-flex items-center gap-1 rounded border border-edge bg-panel px-1.5 py-0.5 text-[12px]"
                 >
                   <button
                     tabIndex={0}
@@ -221,7 +221,7 @@ export function EncyclopediaPanel({
 
         {audit.unbackedSkills.length > 0 ? (
           <div className="mt-2 space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+            <p className="text-[12px] font-semibold uppercase tracking-wide text-ink3">
               Listed with zero bullet evidence
             </p>
             <div className="flex flex-wrap gap-1">
@@ -231,7 +231,7 @@ export function EncyclopediaPanel({
                   key={sk.id}
                   type="button"
                   onClick={() => setSelectedId(sk.id)}
-                  className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--warn)_40%,var(--border))] bg-panel px-1.5 py-0.5 text-[11px] text-ink2 hover:text-ink"
+                  className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--warn)_40%,var(--border))] bg-panel px-1.5 py-0.5 text-[12px] text-ink2 hover:text-ink"
                   title="Listed in Skills only — open Encyclopedia vocabulary to write concrete bullet proof"
                 >
                   <AlertTriangleIcon className="h-2.5 w-2.5 text-warn" aria-hidden />
@@ -250,7 +250,7 @@ export function EncyclopediaPanel({
             <span className="resume-studio-card__count">{audit.transferableMatches.length}</span>
           }
         >
-          <ul className="space-y-1.5 text-[11px]">
+          <ul className="space-y-1.5 text-[12px]">
             {audit.transferableMatches.slice(0, 5).map((m) => (
               <li key={m.missingEntry.id} className="rounded-md border border-edge bg-panel p-2">
                 <div className="flex items-center justify-between gap-1">
@@ -262,9 +262,9 @@ export function EncyclopediaPanel({
                   >
                     {m.missingLabel}
                   </button>
-                  <span className="text-[11px] text-good">via {m.viaEntry.name}</span>
+                  <span className="text-[12px] text-good">via {m.viaEntry.name}</span>
                 </div>
-                <p className="mt-0.5 text-[11px] leading-4 text-ink3">{m.bridgeTip}</p>
+                <p className="mt-0.5 text-[12px] leading-4 text-ink3">{m.bridgeTip}</p>
               </li>
             ))}
           </ul>
@@ -278,7 +278,7 @@ export function EncyclopediaPanel({
           defaultOpen={false}
           summary={`${audit.stackAlignments[0]!.matchPercent}% top match`}
         >
-          <div className="space-y-1.5 text-[11px]">
+          <div className="space-y-1.5 text-[12px]">
             {audit.stackAlignments.slice(0, 3).map((align) => (
               <div key={align.stack.id} className="rounded-md border border-edge bg-panel p-2">
                 <div className="flex items-center justify-between gap-2">
@@ -298,7 +298,7 @@ export function EncyclopediaPanel({
                           key={id}
                           type="button"
                           onClick={() => setSelectedId(id)}
-                          className="rounded border border-edge px-1.5 py-0.5 text-[11px] text-ink3 hover:text-ink"
+                          className="rounded border border-edge px-1.5 py-0.5 text-[12px] text-ink3 hover:text-ink"
                         >
                           <LayersIcon className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
                           {def.name}
@@ -351,7 +351,7 @@ export function EncyclopediaPanel({
         </div>
 
         {filteredEntries.length === 0 ? (
-          <p className="text-[11px] text-ink3">
+          <p className="text-[12px] text-ink3">
             {filter === 'gaps'
               ? 'Set a target job in Tailor to inspect missing JD skills here.'
               : 'No matching Encyclopedia entries.'}
@@ -374,8 +374,8 @@ export function EncyclopediaPanel({
                   >
                     <BookOpenIcon className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
                     <span className="min-w-0 flex-1">
-                      <strong className="block truncate text-[11px] text-ink">{skill.name}</strong>
-                      <span className="block truncate text-[11px] text-ink3">{skill.summary}</span>
+                      <strong className="block truncate text-[12px] text-ink">{skill.name}</strong>
+                      <span className="block truncate text-[12px] text-ink3">{skill.summary}</span>
                     </span>
                   </button>
                   {backed ? (
@@ -383,13 +383,13 @@ export function EncyclopediaPanel({
                       tabIndex={0}
                       type="button"
                       onClick={() => backed.samplePath && onJump?.(backed.samplePath)}
-                      className="shrink-0 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-good"
+                      className="shrink-0 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-good"
                       title={`Backed by ${backed.bulletMentions} bullet mention(s)`}
                     >
                       {backed.bulletMentions}× proof
                     </button>
                   ) : unbacked ? (
-                    <span className="shrink-0 text-[11px] font-medium text-warn">Unbacked</span>
+                    <span className="shrink-0 text-[12px] font-medium text-warn">Unbacked</span>
                   ) : !readOnly && onAddSkills ? (
                     <button
                       tabIndex={0}

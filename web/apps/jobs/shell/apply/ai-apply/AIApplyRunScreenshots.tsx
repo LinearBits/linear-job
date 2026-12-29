@@ -51,7 +51,7 @@ export function AIApplyRunScreenshots({
                   loading="lazy"
                   className="aspect-[4/3] w-full rounded-lg border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] object-cover object-top transition group-hover:border-edge2"
                 />
-                <span className="truncate text-[11px] text-ink3">{label}</span>
+                <span className="truncate text-[12px] text-ink3">{label}</span>
               </a>
             </li>
           );

@@ -86,10 +86,10 @@ export function AIApplyQueueRow({
         <span className="flex min-w-0 items-baseline gap-1 text-[12px] leading-4">
           <span className="min-w-0 truncate font-medium text-ink">{title}</span>
           {company ? (
-            <span className="min-w-8 shrink-[8] truncate text-[11px] text-ink3">{company}</span>
+            <span className="min-w-8 shrink-[8] truncate text-[12px] text-ink3">{company}</span>
           ) : null}
         </span>
-        <span className="flex min-w-0 items-center gap-1 text-[11px] leading-3.5 tabular-nums text-ink3">
+        <span className="flex min-w-0 items-center gap-1 text-[12px] leading-3.5 tabular-nums text-ink3">
           {run.status === 'running' ? (
             <span className="font-medium text-ink2">
               {stageName || 'Running'} {progress}/5
@@ -135,7 +135,7 @@ export function AIApplyQueueRow({
             type="button"
             aria-label={`Review ${reviewRequired ? 'outcome' : 'answers'} for ${title}`}
             onClick={() => onSelectRun(run)}
-            className="rounded bg-warnbg px-1.5 py-0.5 text-[11px] font-semibold text-warn hover:brightness-95"
+            className="rounded bg-warnbg px-1.5 py-0.5 text-[12px] font-semibold text-warn hover:brightness-95"
           >
             Review
           </button>
@@ -145,7 +145,7 @@ export function AIApplyQueueRow({
             type="button"
             disabled={pending}
             onClick={() => onRunAction(run, 'complete')}
-            className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2 hover:text-ink disabled:opacity-50"
+            className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2 hover:text-ink disabled:opacity-50"
           >
             I finished it
           </button>

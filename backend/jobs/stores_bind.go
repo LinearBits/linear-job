@@ -92,6 +92,8 @@ type handlerStores struct {
 	pipelinePolicyStore            pipelinePolicyStore
 	pipelineVelocityStore          pipelineVelocityStore
 	preferenceEditStore            preferenceEditStore
+	emailApplyRepairStore          emailApplyRepairStore
+	offerShareStore                offerShareStore
 	profileFillStore               profileFillStore
 	profilePatchStore              profilePatchStore
 	reapplyHistoryStore            reapplyHistoryStore
@@ -396,6 +398,12 @@ func newHandlerStores(repo Store) *handlerStores {
 	if v, ok := repo.(savedSameJobStore); ok {
 		s.savedSameJobStore = v
 	}
+	if v, ok := repo.(emailApplyRepairStore); ok {
+		s.emailApplyRepairStore = v
+	}
+	if v, ok := repo.(offerShareStore); ok {
+		s.offerShareStore = v
+	}
 	if v, ok := repo.(searchFunnelStore); ok {
 		s.searchFunnelStore = v
 	}
@@ -536,6 +544,8 @@ var (
 	_ networkCrmStore                = (*Repository)(nil)
 	_ notificationEmailEnqueuer      = (*Repository)(nil)
 	_ oauthStore                     = (*Repository)(nil)
+	_ emailApplyRepairStore          = (*Repository)(nil)
+	_ offerShareStore                = (*Repository)(nil)
 	_ offerLifecycleStore            = (*Repository)(nil)
 	_ onboardingDeviceStore          = (*Repository)(nil)
 	_ outboundMailCounter            = (*Repository)(nil)

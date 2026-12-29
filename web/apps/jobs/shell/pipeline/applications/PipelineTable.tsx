@@ -410,7 +410,7 @@ export function PipelineTable({
                         logoUrl={app.job?.companyLogoUrl}
                         slug={app.job?.companySlug}
                         className="h-5 w-5 rounded-md border-0"
-                        initialsClassName="text-[11px]"
+                        initialsClassName="text-[12px]"
                       />
                       <span className="min-w-0 text-ink2 [overflow-wrap:anywhere]" title={company}>
                         {company}

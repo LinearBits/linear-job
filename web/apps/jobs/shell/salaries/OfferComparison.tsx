@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   CloudUploadIcon,
   CopyIcon,
-  HandshakeIcon,
   Loader2Icon,
   PlusIcon,
   RotateCcwIcon,
@@ -26,6 +25,7 @@ import {
   updateJobOffer,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { estimateBandPercentile, listStaticCompBands } from '@jobs/lib/radar/staticCompBenchmarks';
+import { OfferStudioWorkbench } from './OfferStudioWorkbench';
 import { MarketCard } from '@jobs/shell/market/marketUi';
 import { NegotiationPlanContent } from '@jobs/shell/pipeline/applications/ApplicationOfferCard';
 import { parseAmount } from './offerAmount';
@@ -149,7 +149,6 @@ export function OfferComparison({
   const [syncing, setSyncing] = useState(false);
   // What Clear wiped, so one click can bring it back.
   const [cleared, setCleared] = useState<OfferDraft[] | null>(null);
-  const [negotiationOpen, setNegotiationOpen] = useState(false);
   const signedIn = useSignedIn();
 
   useEffect(() => {
@@ -537,20 +536,20 @@ export function OfferComparison({
           )}
         </div>
       )}
-      {signedIn && topAnnual > 0 ? (
-        <div className="mt-3 border-t border-[var(--jobs-hairline)] pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[length:var(--fs-xs,0.75rem)] font-semibold text-ink">
-              Negotiation Anchors & Counter Scripts
-            </span>
-            <Button size="xs" variant="quiet" onClick={() => setNegotiationOpen((v) => !v)}>
-              <HandshakeIcon className="h-3.5 w-3.5" aria-hidden />
-              {negotiationOpen ? 'Hide playbook' : 'Open counter-offer playbook'}
-            </Button>
-          </div>
-          {negotiationOpen ? (
-            <div className="mt-2.5 rounded-xl border border-edge bg-panel2/40 p-3">
-              {(() => {
+      <OfferStudioWorkbench
+        currency={currency}
+        offers={offers.map((offer, idx) => ({
+          name: offer.name,
+          base: parseAmount(offer.base),
+          bonus: parseAmount(offer.base) * (parseAmount(offer.bonusPct) / 100),
+          equityYearly: parseAmount(offer.equity),
+          signOn: parseAmount(offer.signOn),
+          benefits: parseAmount(offer.benefits),
+          annualized: totals[idx]?.annualized ?? 0,
+        }))}
+        negotiationSlot={
+          signedIn && topAnnual > 0
+            ? (() => {
                 const bestIdx = totals.findIndex((t) => t.annualized === topAnnual);
                 const leadOffer = offers[Math.max(0, bestIdx)] ?? offers[0]!;
                 return (
@@ -565,11 +564,10 @@ export function OfferComparison({
                     currency={currency}
                   />
                 );
-              })()}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
+              })()
+            : null
+        }
+      />
     </>
   );
 

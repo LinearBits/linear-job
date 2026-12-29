@@ -62,6 +62,7 @@ var jobsModuleRoutes = []struct {
 	{"/api/jobs/interviews", jobcontract.FlagJobsInterviews},
 
 	{"/api/jobs/offers", jobcontract.FlagJobsMarket},
+	{"/api/public/offer-shares", jobcontract.FlagJobsMarket},
 
 	{"/api/jobs/answers", jobcontract.FlagJobsWritingKit},
 	{"/api/jobs/cover-letters", jobcontract.FlagJobsWritingKit},
@@ -168,7 +169,7 @@ type memberRouter struct {
 
 func (m memberRouter) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
 	guard := m.hub.memberGuard
-	if jobs.IsConnectorRoute(pattern) || resume.IsPublicRoute(pattern) {
+	if jobs.IsConnectorRoute(pattern) || jobs.IsPublicRoute(pattern) || resume.IsPublicRoute(pattern) {
 		guard = m.hub.releaseGuard
 	}
 	m.mux.HandleFunc(pattern, withJobsScope(guard(m.hub.moduleGuard(pattern, m.hub.memberOnlyGuard(pattern, handler)))))

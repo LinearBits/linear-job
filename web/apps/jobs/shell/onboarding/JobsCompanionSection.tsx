@@ -97,11 +97,11 @@ function CompanionSidePanelPreview({
             <ChromeIcon className="size-3.5" aria-hidden="true" />
           </span>
           <span>Job Companion</span>
-          <span className="rounded border border-border-default bg-surface-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground-light">
+          <span className="rounded border border-border-default bg-surface-100 px-1.5 py-0.5 font-mono text-[12px] font-medium text-foreground-light">
             Side Panel
           </span>
         </div>
-        <span className="font-mono text-[11px] text-foreground-lighter">Alt+Shift+K</span>
+        <span className="font-mono text-[12px] text-foreground-lighter">Alt+Shift+K</span>
       </div>
 
       <div className="space-y-3.5 p-4 sm:p-5">
@@ -227,18 +227,18 @@ function CompanionSidePanelPreview({
             <>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-md border border-border-muted bg-surface-75 p-3">
-                  <p className="text-[11px] font-medium text-foreground-light">Weekly goal</p>
+                  <p className="text-[12px] font-medium text-foreground-light">Weekly goal</p>
                   <p className="mt-1 text-base font-bold tabular-nums text-foreground">
                     4 / 5 applied
                   </p>
-                  <p className="mt-0.5 text-[11px] text-foreground-lighter">
+                  <p className="mt-0.5 text-[12px] text-foreground-lighter">
                     3-day streak · synced live
                   </p>
                 </div>
                 <div className="rounded-md border border-border-muted bg-surface-75 p-3">
-                  <p className="text-[11px] font-medium text-foreground-light">Next follow-up</p>
+                  <p className="text-[12px] font-medium text-foreground-light">Next follow-up</p>
                   <p className="mt-1 text-sm font-semibold text-foreground">Northstar Cloud</p>
-                  <p className="mt-0.5 text-[11px] text-foreground-lighter">
+                  <p className="mt-0.5 text-[12px] text-foreground-lighter">
                     Due in 3 days · +3d snooze
                   </p>
                 </div>

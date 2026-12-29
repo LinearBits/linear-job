@@ -9,7 +9,7 @@ import { estimateResumePages } from './customize/resumeEditorInsights';
 import { draftExportFor } from './export/draftExport';
 import { resumePlainText } from './export/resumePlainText';
 import { useResumeHistory } from './history/useResumeHistory';
-import { useResumeMatches } from './matches/useResumeMatches';
+import type { StudioMatches } from './matches/ResumeMatchesPanel';
 import { parseNotices, unresolvedNoticeCount } from './parseDiagnostics';
 import { useParseProposalReview } from './proposal/ParseProposalReview';
 import type { OutlineSectionId } from './ResumeOutline';
@@ -164,12 +164,13 @@ export function useResumeEditorSession({
     useStudioPreferences(resume.id, (resume.mapping.experience ?? []).length > 3 ? 2 : 1);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const showConnectAi = useCallback(() => setConnectAiOpen(true), []);
-  const matchingId = showMatches && !readOnly && !state.isGuest ? resume.id : null;
-  const matches = useResumeMatches(
-    matchingId,
-    `${resume.mappingVersion ?? ''}:${resume.updatedAt}`,
-    isDirty,
+  const matches = useMemo<StudioMatches>(
+    () => ({ phase: isDirty ? 'dirty' : 'ready', rows: [], rank: () => {} }),
+    [isDirty],
   );
+  void showMatches;
+  void readOnly;
+  void state.isGuest;
   const applyVersion = useCallback(
     (next: { title: string; mapping: ResumeMapping; isPublic?: boolean | undefined }) => {
       setTitle(next.title);

@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, render, renderHook, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,23 +10,11 @@ vi.mock('@/platform/api/contentApi', async (importOriginal) => ({
   pullTechSkills: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
 }));
 
-import { useResumeMatches } from './useResumeMatches';
 import { ResumeMatchesPanel } from './ResumeMatchesPanel';
 
 afterEach(cleanup);
 
-describe('useResumeMatches (Zero-Crawl)', () => {
-  it('stays local with zero central catalog scoring requests', () => {
-    const { result, rerender } = renderHook(
-      ({ dirty }: { dirty: boolean }) => useResumeMatches('r1', 'v1', dirty),
-      { initialProps: { dirty: false } },
-    );
-    expect(result.current.phase).toBe('ready');
-    expect(result.current.rows).toEqual([]);
-
-    rerender({ dirty: true });
-    expect(result.current.phase).toBe('dirty');
-  });
+describe('ResumeMatchesPanel (Zero-Crawl)', () => {
 
   it('keeps on-device drafts private in ResumeMatchesPanel', () => {
     render(

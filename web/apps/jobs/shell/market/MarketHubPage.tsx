@@ -249,13 +249,13 @@ export function MarketHubPage() {
           >
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-edge bg-bg p-3.5">
-                <p className="text-[11px] font-medium text-ink3">Year-1 Total Comp</p>
+                <p className="text-[12px] font-medium text-ink3">Year-1 Total Comp</p>
                 <p className="mt-1 text-2xl font-bold tabular-nums text-ink">
                   {fmtMoney(breakdown.year1TotalComp, currency)}
                 </p>
               </div>
               <div className="rounded-xl border border-edge bg-bg p-3.5">
-                <p className="text-[11px] font-medium text-ink3">Recurring Annual</p>
+                <p className="text-[12px] font-medium text-ink3">Recurring Annual</p>
                 <p className="mt-1 text-2xl font-bold tabular-nums text-accent">
                   {fmtMoney(breakdown.recurringTotalComp, currency)}
                 </p>
@@ -331,7 +331,7 @@ export function MarketHubPage() {
                 </select>
               </div>
               {selectedBand ? (
-                <div className="grid grid-cols-4 gap-2 pt-1 text-center text-[11px]">
+                <div className="grid grid-cols-4 gap-2 pt-1 text-center text-[12px]">
                   {(['p25', 'p50', 'p75', 'p90'] as const).map((k) => (
                     <div key={k} className="rounded-lg bg-panel2 px-2 py-1.5">
                       <span className="uppercase text-ink3">{k}</span>
@@ -404,7 +404,7 @@ export function MarketHubPage() {
 
           <div className="overflow-x-auto rounded-xl border border-edge">
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="bg-panel2 text-[11px] uppercase tracking-wide text-ink3">
+              <thead className="bg-panel2 text-[12px] uppercase tracking-wide text-ink3">
                 <tr>
                   <th className="px-3 py-2">Role</th>
                   <th className="px-3 py-2">Level</th>

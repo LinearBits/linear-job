@@ -368,7 +368,7 @@ export function AIModelOverrideRow({
               type="button"
               disabled={readOnly || saving}
               onClick={() => onModelChange(candidate)}
-              className={`rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+              className={`rounded border px-1.5 py-0.5 font-mono text-[12px] ${
                 model.trim() === candidate
                   ? 'border-accent bg-accent/10 text-ink'
                   : 'border-edge bg-panel2 text-ink2 hover:text-ink'

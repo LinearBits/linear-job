@@ -346,7 +346,8 @@ func neverDraft(label string) bool {
 	return personalResponseInstructionRe.MatchString(normalizeQuestion(label)) ||
 		isAttestation(label) || certificationRe.MatchString(label) || thirdPartyFactRe.MatchString(label) ||
 		(organizationRe.MatchString(label) && contactFactRe.MatchString(label)) || eeoRe.MatchString(label) ||
-		personalFactRe.MatchString(label) || residenceFactRe.MatchString(label) || candidateIdentityRe.MatchString(label) || eligibilityAndScheduleRe.MatchString(label)
+		personalFactRe.MatchString(label) || residenceFactRe.MatchString(label) || candidateIdentityRe.MatchString(label) ||
+		eligibilityAndScheduleRe.MatchString(label) || isMultilingualOrUncoveredSensitive(label)
 }
 
 func canDraftAIApplyQuestion(q aiQuestion) bool {

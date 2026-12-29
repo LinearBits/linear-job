@@ -33,7 +33,7 @@ export const APPLY_ICON_BTN =
 
 /** A neutral tag: muted fill, no border, 20px tall. */
 export const APPLY_CHIP =
-  'inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 text-[11px] font-medium text-ink2';
+  'inline-flex h-5 max-w-full items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 text-[12px] font-medium text-ink2';
 
 /** A sentence-case eyebrow over a group (12px, muted). */
 export const APPLY_EYEBROW = 'text-[12px] font-medium text-ink3';

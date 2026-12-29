@@ -240,7 +240,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                       <p className="min-w-0 font-medium leading-4 text-ink">{a.label}</p>
                       <span
                         className={cn(
-                          'inline-flex h-5 shrink-0 items-center rounded-md bg-[var(--jobs-muted-fill)] px-1.5 text-[11px] font-medium',
+                          'inline-flex h-5 shrink-0 items-center rounded-md bg-[var(--jobs-muted-fill)] px-1.5 text-[12px] font-medium',
                           a.review === 'correct' && 'text-good',
                           a.review === 'corrected' && 'text-ink',
                           a.review === '' && a.source === 'none' && 'text-warn',

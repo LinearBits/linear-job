@@ -68,7 +68,7 @@ function PulseCard({
           />
           {title}
         </span>
-        {summary ? <span className="text-[11px] font-medium text-ink3">{summary}</span> : null}
+        {summary ? <span className="text-[12px] font-medium text-ink3">{summary}</span> : null}
       </button>
       {!collapsed ? <div className="border-t border-edge/70 px-3 py-2.5">{children}</div> : null}
     </section>
@@ -202,13 +202,13 @@ function RightRailBody({
                         {inspector.title}
                       </span>
                       {inspector.badge ? (
-                        <span className="shrink-0 rounded-full border border-edge bg-panel px-1.5 py-0.5 text-[11px] font-medium text-ink2">
+                        <span className="shrink-0 rounded-full border border-edge bg-panel px-1.5 py-0.5 text-[12px] font-medium text-ink2">
                           {inspector.badge}
                         </span>
                       ) : null}
                     </div>
                     {inspector.subtitle ? (
-                      <div className="mt-0.5 truncate text-[11px] text-ink3">
+                      <div className="mt-0.5 truncate text-[12px] text-ink3">
                         {inspector.subtitle}
                       </div>
                     ) : null}
@@ -229,7 +229,7 @@ function RightRailBody({
               <div className="rounded-xl border border-dashed border-edge bg-panel2/30 p-4 text-center">
                 <EyeIcon className="mx-auto h-6 w-6 text-ink3" aria-hidden />
                 <p className="mt-2 text-[12px] font-semibold text-ink">Nothing selected</p>
-                <p className="mt-1 text-[11px] leading-relaxed text-ink3">
+                <p className="mt-1 text-[12px] leading-relaxed text-ink3">
                   Select an AI Apply run, an application or a job to see its details, history and
                   next steps here.
                 </p>
@@ -237,7 +237,7 @@ function RightRailBody({
                   <Link
                     to={JOBS_PATHS.applyAI}
                     onClick={onCloseDrawer}
-                    className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[11px] font-medium text-ink2 hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[12px] font-medium text-ink2 hover:text-ink"
                   >
                     <BotIcon className="h-3 w-3" aria-hidden />
                     AI Apply
@@ -245,7 +245,7 @@ function RightRailBody({
                   <Link
                     to={JOBS_PATHS.pipeline}
                     onClick={onCloseDrawer}
-                    className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[11px] font-medium text-ink2 hover:text-ink"
+                    className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[12px] font-medium text-ink2 hover:text-ink"
                   >
                     <KanbanIcon className="h-3 w-3" aria-hidden />
                     Pipeline
@@ -276,7 +276,7 @@ function RightRailBody({
                   onClick={onCloseDrawer}
                   className="jobs-pulse-stats__item"
                 >
-                  <div className="flex items-center gap-1 text-[11px] text-ink3">
+                  <div className="flex items-center gap-1 text-[12px] text-ink3">
                     <KanbanIcon className="size-3 shrink-0" aria-hidden />
                     Active applications
                   </div>
@@ -289,7 +289,7 @@ function RightRailBody({
                   onClick={onCloseDrawer}
                   className="jobs-pulse-stats__item"
                 >
-                  <div className="flex items-center gap-1 text-[11px] text-ink3">
+                  <div className="flex items-center gap-1 text-[12px] text-ink3">
                     <InboxIcon className="size-3 shrink-0" aria-hidden />
                     Unread mail
                   </div>
@@ -307,7 +307,7 @@ function RightRailBody({
               collapsed={Boolean(prefs.collapsedPulseWidgets['companion'])}
               onToggle={togglePulseWidget}
             >
-              <p className="text-[11px] leading-relaxed text-ink2">
+              <p className="text-[12px] leading-relaxed text-ink2">
                 {companionIssue
                   ? `${companionIssue.title}. ${companionIssue.detail}`
                   : companion.state.installed
@@ -320,7 +320,7 @@ function RightRailBody({
                 <Link
                   to={APPLY_CARDS.extension.to}
                   onClick={onCloseDrawer}
-                  className="jobs-btn-hue !h-7 !px-2.5 !text-[11px]"
+                  className="jobs-btn-hue !h-7 !px-2.5 !text-[12px]"
                 >
                   <SparklesIcon className="h-3 w-3" aria-hidden />
                   {companionIssue
@@ -332,7 +332,7 @@ function RightRailBody({
                 <Link
                   to={JOBS_PATHS.applyAI}
                   onClick={onCloseDrawer}
-                  className="jobs-btn-soft !h-7 !px-2.5 !text-[11px]"
+                  className="jobs-btn-soft !h-7 !px-2.5 !text-[12px]"
                 >
                   Open AI Apply
                 </Link>
@@ -345,7 +345,7 @@ function RightRailBody({
               collapsed={Boolean(prefs.collapsedPulseWidgets['shortcuts'])}
               onToggle={togglePulseWidget}
             >
-              <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+              <div className="grid grid-cols-2 gap-1.5 text-[12px]">
                 <Link
                   to={JOBS_PATHS.search}
                   onClick={onCloseDrawer}
@@ -394,7 +394,7 @@ function RightRailBody({
               </div>
 
               {rightPins.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-edge bg-panel2/30 p-3 text-[11px] text-ink3">
+                <div className="rounded-xl border border-dashed border-edge bg-panel2/30 p-3 text-[12px] text-ink3">
                   Use any <span className="font-semibold text-ink2">Pin</span> button on a job,
                   application, résumé, company, or AI Apply card and pick{' '}
                   <span className="font-semibold text-ink2">Right dock</span> to pin it here.
@@ -417,13 +417,13 @@ function RightRailBody({
                             {pin.label}
                           </span>
                           {pin.badge ? (
-                            <span className="shrink-0 rounded border border-edge bg-panel px-1 py-0.5 text-[11px] text-ink3">
+                            <span className="shrink-0 rounded border border-edge bg-panel px-1 py-0.5 text-[12px] text-ink3">
                               {pin.badge}
                             </span>
                           ) : null}
                         </div>
                         {pin.subtitle ? (
-                          <div className="mt-0.5 truncate pl-4.5 text-[11px] text-ink3">
+                          <div className="mt-0.5 truncate pl-4.5 text-[12px] text-ink3">
                             {pin.subtitle}
                           </div>
                         ) : null}

@@ -223,7 +223,7 @@ export function StateComplianceDrawer({
           {research.notes ? (
             <section className="space-y-1.5 text-xs text-ink3 pt-1 border-t border-edge">
               <h3 className="font-medium text-ink2">Notes from our research</h3>
-              <p className="leading-relaxed text-[11.5px] line-clamp-6">{research.notes}</p>
+              <p className="leading-relaxed text-[12px] line-clamp-6">{research.notes}</p>
             </section>
           ) : null}
         </div>

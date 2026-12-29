@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { AlertTriangleIcon, Code2Icon, PlugIcon, RefreshCwIcon, SparklesIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertTriangleIcon, PlugIcon, RefreshCwIcon } from 'lucide-react';
 import { getAdminSiteConfig, putAdminSiteConfig } from '@linearbits/shared/api/adminUsersApi';
 import type { SiteConfig } from '@linearbits/shared/api/usersApi';
 import { cn } from '@linearbits/shared/ui/cn';
@@ -22,12 +22,10 @@ import {
 } from '@/lib/integrations/extensionStores';
 import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
 import type { JobsTab } from './jobsHealth';
-import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from './jobsVocabulary';
 import type { JobsHealth } from './useJobsHealth';
 import {
   hydrateSettingsForm,
   JobsSettingsSidebar,
-  ROLE_ICONS,
   sameSettingsForm,
   SettingsCard,
   STORE_ICONS,
@@ -40,10 +38,9 @@ export { storeUrlError } from './JobsSettingsParts';
 type VersionedConfig = SiteConfig & { configVersion?: string };
 
 /**
- * Jobs → Settings: the role categories Jobs Home features, and where the Job
- * Companion extension installs from — the `jobs` block of the site config,
- * saved with the same version check Site Config uses. Beside it: where the
- * catalog comes from, with ways into the boards and feeds.
+ * Jobs → Settings: where the Job Companion extension installs from — the
+ * `jobs` block of the site config, saved with the same version check Site
+ * Config uses. Beside it: live module stats and links to Connections & AI.
  */
 export function JobsSettingsPanel({
   health,
@@ -113,7 +110,6 @@ export function JobsSettingsPanel({
             firefox: form.stores.firefox.trim(),
             safari: form.stores.safari.trim(),
           },
-          featuredRoles: [...form.featuredRoles],
         },
         ...(config?.configVersion ? { expectedVersion: config.configVersion } : {}),
       };
@@ -140,17 +136,6 @@ export function JobsSettingsPanel({
   }, [canSave, config?.configVersion, form, refreshSiteConfig, toast]);
 
   const saveScope = useAdminSaveShortcut(save, canSave);
-
-  const toggleRole = (role: RoleCategory) =>
-    setForm((current) => ({
-      ...current,
-      featuredRoles: current.featuredRoles.includes(role)
-        ? current.featuredRoles.filter((id) => id !== role)
-        : [...current.featuredRoles, role],
-    }));
-
-  const browseOrder: readonly string[] =
-    form.featuredRoles.length > 0 ? form.featuredRoles : ROLE_CATEGORIES;
 
   if (loading && !config) return <LoadingLine>Loading Jobs settings…</LoadingLine>;
   if (loadError && !config) {
@@ -179,107 +164,8 @@ export function JobsSettingsPanel({
           ) : null}
 
           <SettingsCard
-            icon={SparklesIcon}
-            color="#8b5cf6"
-            title="Featured roles on Jobs Home"
-            description="The Browse chips under the Home search, in the order you pick them. Pick none to show all 13 categories."
-            aside={
-              <div className="flex gap-1.5">
-                <button
-                  tabIndex={
-                    readOnly || saving || form.featuredRoles.length === ROLE_CATEGORIES.length
-                      ? -1
-                      : 0
-                  }
-                  type="button"
-                  className={btnCls}
-                  disabled={
-                    readOnly || saving || form.featuredRoles.length === ROLE_CATEGORIES.length
-                  }
-                  onClick={() =>
-                    setForm((current) => ({ ...current, featuredRoles: [...ROLE_CATEGORIES] }))
-                  }
-                >
-                  Select all
-                </button>
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className={btnCls}
-                  disabled={readOnly || saving || form.featuredRoles.length === 0}
-                  onClick={() => setForm((current) => ({ ...current, featuredRoles: [] }))}
-                >
-                  Clear
-                </button>
-              </div>
-            }
-          >
-            <fieldset disabled={readOnly || saving} aria-label="Featured role categories">
-              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-                {ROLE_CATEGORIES.map((role) => {
-                  const visual = ROLE_ICONS[role];
-                  const Icon = visual.icon;
-                  const position = form.featuredRoles.indexOf(role);
-                  const selected = position >= 0;
-                  return (
-                    <li key={role}>
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => toggleRole(role)}
-                        style={{ '--role-hue': visual.color } as CSSProperties}
-                        className={cn(
-                          'flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:color-mix(in_srgb,var(--role-hue)_45%,transparent)]',
-                          selected
-                            ? 'border-[color:color-mix(in_srgb,var(--role-hue)_45%,transparent)] bg-[color:color-mix(in_srgb,var(--role-hue)_10%,transparent)] text-ink'
-                            : 'border-edge bg-panel text-ink2 hover:border-[color:color-mix(in_srgb,var(--role-hue)_35%,transparent)]',
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="grid size-6 shrink-0 place-items-center rounded-md bg-[color:color-mix(in_srgb,var(--role-hue)_14%,transparent)] text-[color:var(--role-hue)]"
-                        >
-                          <Icon className="h-3.5 w-3.5" />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{roleLabel(role)}</span>
-                        {selected ? (
-                          <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[color:var(--role-hue)] text-[10px] font-bold text-white">
-                            {position + 1}
-                          </span>
-                        ) : null}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </fieldset>
-            <div className="mt-3 rounded-lg border border-dashed border-edge bg-panel2/40 px-2.5 py-2">
-              <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wide text-ink3">
-                Members see
-              </p>
-              <ul aria-label="Browse chips preview" className="flex flex-wrap gap-1.5">
-                {browseOrder.map((role) => {
-                  const visual = ROLE_ICONS[role as RoleCategory];
-                  const Icon = visual?.icon ?? Code2Icon;
-                  return (
-                    <li
-                      key={role}
-                      style={{ '--role-hue': visual?.color ?? '#64748b' } as CSSProperties}
-                      className="inline-flex h-6 items-center gap-1 rounded-full border border-edge bg-panel px-2 text-[11px] font-semibold text-ink2"
-                    >
-                      <Icon className="h-3 w-3 text-[color:var(--role-hue)]" aria-hidden="true" />
-                      {roleLabel(role)}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          </SettingsCard>
-
-          <SettingsCard
             icon={PlugIcon}
-            color="#10b981"
+            color="var(--good)"
             title="Job Companion extension listings"
             description="Where the Install buttons send members, per browser. Leave a store empty to hide its button (Chrome falls back to the published listing). Only the store’s own marketplace is accepted."
           >
@@ -310,7 +196,7 @@ export function JobsSettingsPanel({
                       </label>
                       <span
                         className={cn(
-                          'ms-auto rounded-full px-1.5 py-0.5 text-[10.5px] font-semibold',
+                          'ms-auto rounded-full px-2 py-0.5 text-xs font-semibold',
                           status.className,
                         )}
                       >
@@ -334,7 +220,7 @@ export function JobsSettingsPanel({
                       className={cn(inputCls, error && 'border-bad/60')}
                     />
                     {error ? (
-                      <p id={`${inputId}-error`} className="mt-1 text-[11px] text-bad">
+                      <p id={`${inputId}-error`} className="mt-1 text-xs text-bad">
                         {error}
                       </p>
                     ) : null}

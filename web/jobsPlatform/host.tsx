@@ -31,9 +31,9 @@ export type {
 };
 
 export const consoleChrome = {
-  metaLabel: 'block font-sans text-[11px] font-semibold uppercase tracking-[0.08em] text-ink3',
+  metaLabel: 'block font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-ink3',
   badge:
-    'inline-flex min-h-6 items-center rounded-full border border-edge px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] leading-none text-ink3',
+    'inline-flex min-h-6 items-center rounded-full border border-edge px-2 py-0.5 text-[12px] font-semibold uppercase tracking-[0.06em] leading-none text-ink3',
   statusChip:
     'inline-flex min-h-6 max-w-full items-stretch overflow-hidden rounded-lg border border-edge text-xs font-mono',
   statusChipLabel: 'flex shrink-0 items-center bg-panel2 px-2 py-1 text-ink3',

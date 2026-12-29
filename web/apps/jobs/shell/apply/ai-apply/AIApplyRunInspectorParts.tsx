@@ -309,12 +309,12 @@ export function AIApplyRunSteps({ run }: { run: AIApplyRun }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-ink2">{step.detail || STEP_COPY[step.step] || step.step}</p>
                   {unmentionedProviders(step).length ? (
-                    <p className="mt-0.5 text-[11px] text-ink3">
+                    <p className="mt-0.5 text-[12px] text-ink3">
                       AI: {unmentionedProviders(step).join(', ')}
                     </p>
                   ) : null}
                 </div>
-                <time dateTime={step.at} className="shrink-0 text-[11px] tabular-nums text-ink3">
+                <time dateTime={step.at} className="shrink-0 text-[12px] tabular-nums text-ink3">
                   {stepTime(step.at)}
                 </time>
               </li>

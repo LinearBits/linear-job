@@ -58,16 +58,20 @@
 .jobs-app .jobs-home-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 0.5rem 0.75rem;
+  gap: 0.75rem 1rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--jobs-ink-warm, var(--text)) 10%, var(--border-default, var(--border)));
 }
 .jobs-app .jobs-home-head__title {
   margin: 0;
   color: var(--text);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
+  font-family: var(--jobs-font-display);
+  font-size: clamp(1.75rem, 2.5vw, 2.375rem);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 .jobs-app .jobs-home-actions {
   display: flex;

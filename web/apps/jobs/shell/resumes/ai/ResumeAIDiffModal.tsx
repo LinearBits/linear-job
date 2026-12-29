@@ -197,7 +197,7 @@ export function ResumeAIDiffModal({
                 draft.
               </p>
               {(tokenSavings || provider) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
                   {tokenSavings && tokenSavings.savedPercent > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
                       <DatabaseIcon className="size-3 text-good" />
@@ -289,14 +289,14 @@ export function ResumeAIDiffModal({
                     Visual & Layout Redesign Recommendation
                   </span>
                 </label>
-                <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2">
+                <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2">
                   Design Upgrade
                 </span>
               </div>
               {design.rationale && (
-                <p className="mt-1.5 text-[11px] text-ink2 pl-6">{design.rationale}</p>
+                <p className="mt-1.5 text-[12px] text-ink2 pl-6">{design.rationale}</p>
               )}
-              <div className="mt-3 pl-6 flex flex-wrap gap-2 text-[11px]">
+              <div className="mt-3 pl-6 flex flex-wrap gap-2 text-[12px]">
                 {design.templateId && (
                   <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
                     Template: <strong className="capitalize">{design.templateId}</strong>
@@ -361,11 +361,11 @@ export function ResumeAIDiffModal({
                     </label>
                     <div className="flex items-center gap-1.5">
                       {change.placeholder && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2 before:size-1.5 before:rounded-full before:bg-warn before:content-['']">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2 before:size-1.5 before:rounded-full before:bg-warn before:content-['']">
                           Placeholder
                         </span>
                       )}
-                      <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] text-ink2 capitalize">
+                      <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2 capitalize">
                         {change.section}
                       </span>
                     </div>
@@ -373,14 +373,14 @@ export function ResumeAIDiffModal({
 
                   {/* Rationale */}
                   {change.reason && (
-                    <p className="mt-1 text-[11px] text-ink3 italic pl-6">Why: {change.reason}</p>
+                    <p className="mt-1 text-[12px] text-ink3 italic pl-6">Why: {change.reason}</p>
                   )}
 
                   {/* Before / After comparison */}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
                     {change.before ? (
                       <div className="rounded-lg border border-bad/20 bg-bad/5 p-2.5">
-                        <div className="mb-1 text-[11px] font-medium text-bad">Original</div>
+                        <div className="mb-1 text-[12px] font-medium text-bad">Original</div>
                         <div className="text-ink line-through text-ink3 break-words whitespace-pre-wrap">
                           {change.before}
                         </div>
@@ -392,7 +392,7 @@ export function ResumeAIDiffModal({
                     )}
 
                     <div className="rounded-lg border border-good/20 bg-good/5 p-2.5">
-                      <div className="mb-1 text-[11px] font-medium text-good">Proposed Edit</div>
+                      <div className="mb-1 text-[12px] font-medium text-good">Proposed Edit</div>
                       <div className="text-ink font-medium break-words whitespace-pre-wrap">
                         {change.after}
                       </div>

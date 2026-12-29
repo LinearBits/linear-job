@@ -60,7 +60,7 @@ export function HubCard({
                 {title}
               </span>
               {badge ? (
-                <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
+                <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[12px] font-medium text-ink3">
                   {badge}
                 </span>
               ) : null}
@@ -104,7 +104,7 @@ export function HubCard({
               {title}
             </span>
             {badge ? (
-              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
+              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[12px] font-medium text-ink3">
                 {badge}
               </span>
             ) : null}

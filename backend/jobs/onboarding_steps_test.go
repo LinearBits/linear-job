@@ -32,6 +32,8 @@ func (s *onboardingStepsStore) ListExtensionDevices(context.Context, string) ([]
 	return s.devices, s.devicesErr
 }
 
+func boolRef(v bool) *bool { return &v }
+
 func TestMissingVaultEssentials(t *testing.T) {
 	cases := []struct {
 		name  string

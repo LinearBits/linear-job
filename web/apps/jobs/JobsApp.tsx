@@ -13,6 +13,7 @@ import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsHubLayout } from '@jobs/shell/dashboard/JobsHubLayout';
 import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
 import { JobsConnectAIProvider } from '@jobs/shell/settings/JobsConnectAIProvider';
+import { PublicOfferSharePage } from '@jobs/shell/salaries/PublicOfferSharePage';
 import {
   ApplicationsPage,
   FollowUpsPage,
@@ -99,6 +100,7 @@ export function JobsRoutes() {
   return (
     <Routes>
       <Route path="/jobs/overview" element={<JobsOverviewPage />} />
+      <Route path="/jobs/offers/s/:slug" element={<PublicOfferSharePage />} />
       <Route path="/jobs" element={<JobsRootLayout />}>
         <Route element={<JobsHubLayout />}>
           <Route index element={<JobsHome />} />

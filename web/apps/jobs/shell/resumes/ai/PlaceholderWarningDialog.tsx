@@ -108,13 +108,13 @@ export function PlaceholderWarningDialog({
               {preview.map((p, i) => (
                 <span
                   key={i}
-                  className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink"
+                  className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[12px] font-medium text-ink"
                 >
                   {p}
                 </span>
               ))}
               {placeholders.length > 5 && (
-                <span className="text-[11px] text-ink3 self-center">
+                <span className="text-[12px] text-ink3 self-center">
                   +{placeholders.length - 5} more
                 </span>
               )}

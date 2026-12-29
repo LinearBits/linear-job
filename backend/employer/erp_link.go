@@ -39,7 +39,9 @@ type (
 
 // erpApplicationStatus maps a Jobs stage onto the ERP application status a
 // mirror writes. Jobs' hired stays at offer: only the ERP's hireApplicant,
-// which creates the employee, makes an application hired there.
+// which creates the employee, makes an application hired there. ERP's
+// job_applications_status_check has no "withdrawn" value, so withdrawn maps to
+// "rejected".
 func erpApplicationStatus(stage string) string {
 	switch stage {
 	case "screening":
@@ -120,11 +122,13 @@ const erpSyncSubmissionColumns = `
 	s.stage, s.submitted_at`
 
 // erpSyncWindow is the filter and order of one pass over an organization's
-// changes in table (as alias), with erpSyncWindowArgs.
+// changes in table (as alias), with erpSyncWindowArgs. Full scans page
+// oldest-first so a backlog past erpSyncBatch drains forward without skipping
+// older records.
 func erpSyncWindow(table, alias string, since *time.Time) (string, bool) {
 	if since == nil {
 		return ` where ` + alias + `.organization_id=$1::uuid
-		order by ` + alias + `.updated_at desc, ` + alias + `.id desc limit $2`, true
+		order by ` + alias + `.updated_at asc, ` + alias + `.id asc limit $2`, false
 	}
 	return ` where ` + alias + `.organization_id=$1::uuid and ` + alias + `.updated_at >= $2
 		  and ` + alias + `.updated_at <= (select max(page.updated_at) from (

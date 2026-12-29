@@ -4,23 +4,14 @@ import {
   BrainCircuitIcon,
   CheckIcon,
   ChromeIcon,
-  CloudIcon,
-  Code2Icon,
   CompassIcon,
-  DatabaseIcon,
-  FlaskConicalIcon,
   GlobeIcon,
-  LayoutTemplateIcon,
-  LayersIcon,
   Loader2Icon,
   LockIcon,
-  NetworkIcon,
   PlugIcon,
   RotateCcwIcon,
   SaveIcon,
-  ServerIcon,
   ShieldCheckIcon,
-  SmartphoneIcon,
   UsersIcon,
   WrenchIcon,
   type LucideIcon,
@@ -34,10 +25,8 @@ import {
   trustedStoreHref,
   type ExtensionStoreKey,
 } from '@/lib/integrations/extensionStores';
-import { normalizeJobsSiteConfig } from '@/lib/siteConfig';
 import { countLabel } from '@/lib/utils/plural';
 import type { JobsTab } from './jobsHealth';
-import type { RoleCategory } from './jobsVocabulary';
 import type { JobsHealth } from './useJobsHealth';
 
 const URL_MAX = 300;
@@ -47,24 +36,7 @@ const CONFIGURATION_LINKS = [
 ] as const;
 
 export type SettingsForm = {
-  featuredRoles: string[];
   stores: Record<ExtensionStoreKey, string>;
-};
-
-export const ROLE_ICONS: Readonly<Record<RoleCategory, { icon: LucideIcon; color: string }>> = {
-  software: { icon: Code2Icon, color: '#0ea5e9' },
-  frontend: { icon: LayoutTemplateIcon, color: '#d946ef' },
-  backend: { icon: ServerIcon, color: '#6366f1' },
-  fullstack: { icon: LayersIcon, color: '#8b5cf6' },
-  mobile: { icon: SmartphoneIcon, color: '#f43f5e' },
-  data: { icon: DatabaseIcon, color: '#06b6d4' },
-  ai: { icon: BrainCircuitIcon, color: '#a855f7' },
-  devops: { icon: CloudIcon, color: '#3b82f6' },
-  security: { icon: ShieldCheckIcon, color: '#10b981' },
-  qa: { icon: FlaskConicalIcon, color: '#f59e0b' },
-  it_ops: { icon: WrenchIcon, color: '#f97316' },
-  architect: { icon: NetworkIcon, color: '#14b8a6' },
-  leadership: { icon: UsersIcon, color: '#e11d48' },
 };
 
 export const STORE_ICONS: Readonly<Record<ExtensionStoreKey, LucideIcon>> = {
@@ -75,24 +47,17 @@ export const STORE_ICONS: Readonly<Record<ExtensionStoreKey, LucideIcon>> = {
 };
 
 export function hydrateSettingsForm(config: SiteConfig | null): SettingsForm {
-  const jobs = normalizeJobsSiteConfig(config?.jobs);
   const stored: Partial<Record<string, unknown>> = config?.jobs?.extensionStores ?? {};
   const stores = {} as Record<ExtensionStoreKey, string>;
   for (const store of EXTENSION_STORE_KEYS) {
     const value = stored[store];
     stores[store] = typeof value === 'string' ? value.trim() : '';
   }
-  return {
-    featuredRoles: jobs.featuredRoles,
-    stores,
-  };
+  return { stores };
 }
 
 export function sameSettingsForm(a: SettingsForm, b: SettingsForm): boolean {
-  return (
-    a.featuredRoles.join('|') === b.featuredRoles.join('|') &&
-    EXTENSION_STORE_KEYS.every((store) => a.stores[store].trim() === b.stores[store].trim())
-  );
+  return EXTENSION_STORE_KEYS.every((store) => a.stores[store].trim() === b.stores[store].trim());
 }
 
 /** An extension listing: empty, or https on that store's own marketplace host. */
@@ -135,7 +100,7 @@ export function SettingsCard({
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-ink3">{description}</p>
+          <p className="mt-0.5 text-xs leading-snug text-ink3">{description}</p>
         </div>
         {aside ? <div className="shrink-0">{aside}</div> : null}
       </header>
@@ -155,7 +120,7 @@ function Stat({
 }) {
   return (
     <div className="rounded-lg border border-edge bg-panel2/50 px-2.5 py-2">
-      <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-ink3">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-ink3">{label}</dt>
       <dd
         className={cn(
           'mt-0.5 text-[17px] font-semibold tabular-nums leading-tight text-ink',
@@ -200,7 +165,7 @@ export function JobsSettingsSidebar({
     <aside className="grid content-start gap-3 xl:sticky xl:top-3 xl:self-start">
       <SettingsCard
         icon={SaveIcon}
-        color="#60a5fa"
+        color="var(--accent)"
         title="Save changes"
         description="Saved to the site configuration with a version check, so two operators never overwrite each other."
       >
@@ -231,7 +196,7 @@ export function JobsSettingsSidebar({
           </button>
           {dirty ? <UnsavedPill /> : null}
         </div>
-        <p className="mt-2 text-[11px] text-ink3" role="status">
+        <p className="mt-2 text-xs text-ink3" role="status">
           {readOnly
             ? 'View only: changing these needs Site Config · manage.'
             : invalid
@@ -246,7 +211,7 @@ export function JobsSettingsSidebar({
 
       <SettingsCard
         icon={WrenchIcon}
-        color="#f59e0b"
+        color="var(--warn)"
         title="Module configuration"
         description="Manage Job Companion connections, AI providers, and AI Apply."
       >
@@ -281,7 +246,7 @@ export function JobsSettingsSidebar({
           ))}
         </div>
         {kpis ? (
-          <p className="mt-2 text-[11px] text-ink3">
+          <p className="mt-2 text-xs text-ink3">
             {countLabel(kpis.candidates.applications7d, 'application')} tracked in the last 7 d.
           </p>
         ) : null}
@@ -289,11 +254,11 @@ export function JobsSettingsSidebar({
 
       <SettingsCard
         icon={LockIcon}
-        color="#f43f5e"
+        color="var(--bad)"
         title="Who can change this"
-        description="Jobs settings, boards, and feeds are operator-only. The server refuses every one of these writes without an admin session."
+        description="Jobs settings and extension listings are operator-only. The server refuses every one of these writes without an admin session."
       >
-        <ul className="grid gap-1.5 text-[11.5px] text-ink2">
+        <ul className="grid gap-1.5 text-xs text-ink2">
           <li className="flex items-start gap-1.5">
             <ShieldCheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden="true" />
             Admins granted Site Config · manage, plus the platform owner.
@@ -305,7 +270,7 @@ export function JobsSettingsSidebar({
         </ul>
         <p
           className={cn(
-            'mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
+            'mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold',
             canManage ? 'bg-good/10 text-good' : 'bg-warn/10 text-warn',
           )}
         >

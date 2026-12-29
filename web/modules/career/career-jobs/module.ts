@@ -27,7 +27,7 @@ export default defineModule({
   backendModules: [],
   basePath: '/jobs',
   pages: [
-    { path: '', href: '/jobs', title: 'Career OS', icon: BriefcaseIcon },
+    { path: '', href: '/jobs', title: 'Home', icon: BriefcaseIcon },
     { path: 'search', href: '/jobs/search', title: 'Companies & Jobs', icon: SearchIcon },
     { path: 'pipeline', href: '/jobs/pipeline', title: 'Pipeline', icon: KanbanIcon },
     {
@@ -54,7 +54,7 @@ export default defineModule({
     {
       path: 'writing-kit',
       href: '/jobs/apply/profile',
-      title: 'Writing Kit',
+      title: 'Apply Kit',
       icon: PenToolIcon,
       featureFlag: 'jobs_writing_kit',
     },
@@ -74,7 +74,7 @@ export default defineModule({
     {
       path: 'employer',
       href: '/jobs/employer',
-      title: 'Employer Hiring',
+      title: 'Hiring',
       icon: ClipboardCheckIcon,
       featureFlag: 'jobs_hiring',
     },

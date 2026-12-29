@@ -134,7 +134,7 @@ export function DirectoryPeekModal({
         <div className="grid gap-3 overflow-y-auto pr-1 text-xs">
           {resume.mapping.summary ? (
             <div>
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
+              <span className="block text-[12px] font-semibold uppercase tracking-wide text-ink3">
                 Summary
               </span>
               <p className="mt-1 leading-relaxed text-ink2">{resume.mapping.summary}</p>
@@ -143,7 +143,7 @@ export function DirectoryPeekModal({
 
           {(resume.mapping.skills ?? []).length > 0 ? (
             <div>
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
+              <span className="block text-[12px] font-semibold uppercase tracking-wide text-ink3">
                 Skills ({resume.mapping.skills.length})
               </span>
               <div className="mt-1.5 flex flex-wrap gap-1">
@@ -158,7 +158,7 @@ export function DirectoryPeekModal({
 
           {(resume.mapping.experience ?? []).length > 0 ? (
             <div>
-              <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
+              <span className="block text-[12px] font-semibold uppercase tracking-wide text-ink3">
                 Experience ({resume.mapping.experience.length})
               </span>
               <ul className="mt-1.5 grid gap-2">
@@ -171,7 +171,7 @@ export function DirectoryPeekModal({
                       <strong className="text-ink">
                         {[role.role, role.company].filter(Boolean).join(' · ')}
                       </strong>
-                      <span className="text-[11px] text-ink3">
+                      <span className="text-[12px] text-ink3">
                         {[role.start, role.current ? 'Present' : role.end]
                           .filter(Boolean)
                           .join(' – ')}

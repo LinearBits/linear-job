@@ -243,7 +243,7 @@ function SkillCard({
       {expanded ? (
         <div id={bodyId} className="skill-prep__skill-body">
           {skill.summary ? <p className="skill-prep__summary">{skill.summary}</p> : null}
-          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+          <div className="flex flex-wrap items-center gap-3 text-[12px]">
             <a
               href={techHref}
               onClick={(e) => openEncyclopediaRoute(e, techHref)}

@@ -60,10 +60,15 @@ function TailorBatchQueueBody({
 
   const appsQuery = useQuery(
     {
-      queryKey: ['resumes', 'batch-tailor-apps', resumeId],
+      queryKey: ['resumes', 'batch-tailor-apps', resumeId, searchQuery.trim()],
       queryFn: async () => {
-        const page = await listApplicationsStrict({ limit: 30 });
-        return page.applications.filter((a) => Boolean(a.jobId));
+        const page = await listApplicationsStrict({
+          limit: 100,
+          ...(searchQuery.trim() ? { query: searchQuery.trim() } : {}),
+        });
+        return page.applications.filter(
+          (a) => Boolean(a.jobId) || Boolean(a.notes && a.notes.trim().length >= 80),
+        );
       },
       staleTime: 0,
       gcTime: 0,
@@ -198,17 +203,17 @@ function TailorBatchQueueBody({
   };
 
   if (apps === null) {
-    return <p className="text-[11px] text-ink3">Loading tracked jobs…</p>;
+    return <p className="text-[12px] text-ink3">Loading tracked jobs…</p>;
   }
   if (loadError) {
     return (
-      <div role="alert" className="flex items-center justify-between gap-2 text-[11px] text-bad">
+      <div role="alert" className="flex items-center justify-between gap-2 text-[12px] text-bad">
         <span>{loadError}</span>
         <button
           tabIndex={0}
           type="button"
           onClick={() => void appsQuery.refetch()}
-          className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
+          className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[12px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
         >
           Retry
         </button>
@@ -217,7 +222,7 @@ function TailorBatchQueueBody({
   }
   if (apps.length === 0) {
     return (
-      <p className="text-[11px] text-ink3">
+      <p className="text-[12px] text-ink3">
         Save roles in Job Search to batch-tailor this résumé while reusing its warm prompt cache.
       </p>
     );
@@ -229,8 +234,8 @@ function TailorBatchQueueBody({
     : apps;
 
   return (
-    <div className="space-y-2 text-[11px]">
-      <p className="text-[11px] text-ink3">
+    <div className="space-y-2 text-[12px]">
+      <p className="text-[12px] text-ink3">
         Pick up to {MAX_BATCH_JOBS} tracked jobs. Job #1 warms the base-résumé prefix cache; similar
         roles (≥85%) auto-reuse at 0 tokens.
       </p>
@@ -241,7 +246,7 @@ function TailorBatchQueueBody({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Filter tracked jobs…"
           aria-label="Filter tracked jobs"
-          className="w-full rounded border border-edge bg-panel px-2 py-1 text-[11px] text-ink"
+          className="w-full rounded border border-edge bg-panel px-2 py-1 text-[12px] text-ink"
         />
       ) : null}
       <ul className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
@@ -263,20 +268,20 @@ function TailorBatchQueueBody({
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">
                   {app.jobTitle || 'Untitled role'}
                 </span>
-                <span className="shrink-0 truncate text-[11px] text-ink3">{app.jobCompany}</span>
+                <span className="shrink-0 truncate text-[12px] text-ink3">{app.jobCompany}</span>
               </button>
             </li>
           );
         })}
         {visibleApps.length === 0 ? (
-          <li className="px-2 py-1 text-[11px] text-ink3">
+          <li className="px-2 py-1 text-[12px] text-ink3">
             No tracked jobs match “{searchQuery}”.
           </li>
         ) : null}
       </ul>
 
       {progress ? (
-        <p className="text-[11px] font-medium text-ink2" role="status">
+        <p className="text-[12px] font-medium text-ink2" role="status">
           <LayersIcon className="mr-1 inline h-3 w-3 text-accent" aria-hidden />
           {progress.done}/{progress.total} done
           {progress.freeHits > 0 ? ` · ${progress.freeHits} free reuse` : ''}
@@ -320,7 +325,7 @@ export function TailorBatchQueue(props: TailorBatchQueueProps) {
       defaultOpen={false}
       summary="Shared prefix"
       aside={
-        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-good">
+        <span className="inline-flex items-center gap-0.5 text-[12px] font-medium text-good">
           <ZapIcon className="h-2.5 w-2.5" aria-hidden />
           Shared prefix
         </span>

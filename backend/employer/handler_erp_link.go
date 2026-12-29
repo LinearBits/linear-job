@@ -139,6 +139,12 @@ func (h *Handler) handleGetERPLink(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	describeLink(link, companies)
+	openFailures := 0
+	if link != nil {
+		if failures, ferr := h.repo.ListERPSyncFailures(r.Context(), access.OrganizationID, 100); ferr == nil {
+			openFailures = len(failures)
+		}
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"available":     available,
@@ -146,6 +152,7 @@ func (h *Handler) handleGetERPLink(w http.ResponseWriter, r *http.Request) {
 		"canManage":     access.CanAdminister(),
 		"emailVerified": verifiedEmail(p) != "",
 		"companies":     companies,
+		"openFailures":  openFailures,
 	})
 }
 
@@ -272,5 +279,49 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	completed = true
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"report": report})
+}
+
+func (h *Handler) handleListERPSyncFailures(w http.ResponseWriter, r *http.Request) {
+	_, access, ok := h.access(w, r, accessMember, false)
+	if !ok {
+		return
+	}
+	failures, err := h.repo.ListERPSyncFailures(r.Context(), access.OrganizationID, 50)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"failures": failures})
+}
+
+func (h *Handler) handleRetryERPSyncFailures(w http.ResponseWriter, r *http.Request) {
+	_, access, ok := h.access(w, r, accessPublish, false)
+	if !ok {
+		return
+	}
+	if !h.erpSync.enabled(r.Context()) {
+		writeERPUnavailable(w)
+		return
+	}
+	link, err := h.repo.GetERPLink(r.Context(), access.OrganizationID)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	if link == nil {
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "link an ERP workspace first")
+		return
+	}
+	if _, err := h.repo.resetERPSyncFailures(r.Context(), access.OrganizationID); err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "reset failed")
+		return
+	}
+	report, err := h.erpSync.SyncOrganization(r.Context(), *link, false)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusBadGateway, "retry failed")
+		return
+	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"report": report})
 }

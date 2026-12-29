@@ -148,7 +148,7 @@ export function JobsPlatformConsole() {
         icon={BriefcaseBusinessIcon}
         title="Jobs"
         subtitle="Career OS, AI Apply, mail and employers"
-        accent="#60a5fa"
+        accent="var(--accent)"
         tabs={
           <AdminTabs
             id="jobs-view"
@@ -186,8 +186,7 @@ export function JobsPlatformConsole() {
         ) : tab === 'extension' ? (
           <JobsExtensionPanel reload={reload} onChanged={refreshHealth} />
         ) : tab === 'ai' ? (
-          // Refresh remounts the tab: these panels load once on mount.
-          <div key={reload} className="space-y-6">
+          <div className="space-y-6">
             <JobsAiProvidersPanel />
             <JobsAiApplyPacingPanel />
           </div>

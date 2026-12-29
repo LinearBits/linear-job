@@ -40,6 +40,12 @@ func AppURL() string {
 	return strings.TrimRight(strings.TrimSpace(os.Getenv("APP_URL")), "/")
 }
 
+// TrustProxyHeaders reports whether forwarded proxy headers such as
+// X-Forwarded-Proto may be trusted.
+func TrustProxyHeaders() bool {
+	return parseBoolEnv(os.Getenv("TRUST_PROXY_HEADERS"))
+}
+
 // LoadTelegram reads Telegram bot settings from environment variables.
 func LoadTelegram() TelegramConfig {
 	base := strings.TrimRight(strings.TrimSpace(os.Getenv("TELEGRAM_API_BASE")), "/")

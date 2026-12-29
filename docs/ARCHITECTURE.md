@@ -399,8 +399,7 @@ AI.
   [Retired catalog ingest](#retired-catalog-ingest).
 
 `?panel=tailor` opens Tailor, `?panel=encyclopedia` opens Encyclopedia and `?panel=matches` opens
-Matches. Matches no longer ranks openings on the server
-(`web/apps/jobs/shell/resumes/matches/useResumeMatches.ts` returns no rows). To score a résumé,
+Matches. Matches no longer ranks openings on the server. To score a résumé,
 paste a job description, which goes to `POST /api/jobs/ats-score`, or open the posting with Job
 Companion.
 
@@ -1676,7 +1675,7 @@ that application's thread only with the same counterpart.
 **Inbound webhook and forwarding.** The webhook stores one copy per apply alias the mail was sent
 to; past 60 inbound messages an hour a profile's mail is stored but not classified or announced; a
 Receiving API body over 16 MiB is kept as a stub from the webhook's own headers. The personal copy
-is queued only by the insert trigger, to the verified account email and held two minutes; after
+is queued by `enqueueEmailForward` (`backend/jobs/mail_forward_repository.go`), to the verified account email and held two minutes; after
 labeling the webhook releases it (category forwarded) or deletes it, so no editable field picks the
 recipient. `RESEND_API_BASE_URL` points send and the received-mail fetch at another
 Resend-compatible origin (plain http only on loopback, a local fake for end-to-end runs); empty
@@ -2010,8 +2009,8 @@ pass. What remains matters when you change this code:
   UI, company directory, match deck (`shell/apply/overview/`), and dead catalog API wrappers have
   been removed. Live posting reads use `GET /api/jobs/postings/{id}` (`LinkedJobDrawer`, résumé
   Tailor panel, batch tailor queue).
-- **Policy checks.** `backend/jobs/apply_eligibility.go` keeps the pure `applySkipReason` policy
-  evaluator covered by unit tests; catalog-wide handler checks were removed with the board.
+- **Policy checks.** Dead `applySkipReason` catalog checks were retired (`backend/jobs/country_keys.go`
+  retains only the live `countryKey`, `authorizedCountryKeys`, and `remoteAnywhereRe` helpers).
 
 Do not add a new caller to these routes, tables or components. Score a posting with
 `POST /api/jobs/ats-score` or read the saved description on the application instead.

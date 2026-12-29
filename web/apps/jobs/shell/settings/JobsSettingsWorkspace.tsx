@@ -296,7 +296,7 @@ export function JobsSettingsWorkspace() {
                   <SettingsIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                   <span className="truncate">Linear Jobs settings</span>
                   {!signedIn ? (
-                    <span className="ms-auto rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
+                    <span className="ms-auto rounded-full bg-panel2 px-1.5 py-0.5 text-[12px] font-medium text-ink3">
                       Guest
                     </span>
                   ) : null}

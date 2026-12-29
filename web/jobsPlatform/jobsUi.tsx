@@ -121,7 +121,7 @@ export function CompanyLogo({ name, logoUrl }: { name: string; logoUrl: string }
   return (
     <span
       aria-hidden="true"
-      className="grid size-7 shrink-0 place-items-center rounded-md bg-[color:color-mix(in_srgb,var(--accent)_15%,transparent)] text-[11px] font-semibold text-accent"
+      className="grid size-7 shrink-0 place-items-center rounded-md bg-[color:color-mix(in_srgb,var(--accent)_15%,transparent)] text-[12px] font-semibold text-accent"
     >
       {name.trim().charAt(0).toUpperCase() || '?'}
     </span>

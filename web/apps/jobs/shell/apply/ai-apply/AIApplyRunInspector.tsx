@@ -389,7 +389,7 @@ export function AIApplyRunInspector({
                 />
                 <span
                   className={cn(
-                    'truncate text-[11px]',
+                    'truncate text-[12px]',
                     current ? 'font-medium text-ink' : reached ? 'text-ink2' : 'text-ink3',
                   )}
                 >
@@ -446,7 +446,7 @@ export function AIApplyRunInspector({
           </div>
           <div
             data-testid="ai-apply-root-cause-triage"
-            className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-ink3"
+            className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-ink3"
           >
             <span>
               <span className="font-medium text-ink2">{cause.label}</span> · {cause.fix} fix

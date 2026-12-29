@@ -15,8 +15,7 @@ import { ResumeAiStudioBar, type ResumeAiDiffResult } from './ai/ResumeAiStudioB
 import { EncyclopediaPanel } from './encyclopedia/EncyclopediaPanel';
 import { ResumeHistoryPanel } from './history/ResumeHistoryPanel';
 import type { ResumeHistoryState } from './history/useResumeHistory';
-import { ResumeMatchesPanel } from './matches/ResumeMatchesPanel';
-import type { StudioMatches } from './matches/useResumeMatches';
+import { ResumeMatchesPanel, type StudioMatches } from './matches/ResumeMatchesPanel';
 import { MeaningPanel } from './meaning/MeaningPanel';
 import { ResumeEditorForm } from './ResumeEditorForm';
 import { withTemplate } from './source/originalTemplate';

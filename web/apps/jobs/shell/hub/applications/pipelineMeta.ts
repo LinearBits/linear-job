@@ -39,7 +39,12 @@ export function statusLabel(status: ApplicationStatus): string {
 }
 
 export type PipelineStageId =
-  'saved' | 'in_progress' | 'applied' | 'interviewing' | 'offer' | 'closed';
+  | 'saved'
+  | 'in_progress'
+  | 'applied'
+  | 'interviewing'
+  | 'offer'
+  | 'closed';
 
 export interface PipelineStage {
   id: PipelineStageId;

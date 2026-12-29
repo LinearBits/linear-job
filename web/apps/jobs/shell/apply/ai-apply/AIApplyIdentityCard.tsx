@@ -167,6 +167,7 @@ export function IdentityCard({
         {!editingCreds ? (
           <button
             type="button"
+            tabIndex={0}
             className={APPLY_BTN_SOFT}
             onClick={() => {
               setUsernameInput(identity.username || '');
@@ -195,6 +196,7 @@ export function IdentityCard({
           <button
             type="button"
             className={APPLY_BTN_SOFT}
+            tabIndex={savingCreds ? -1 : 0}
             disabled={savingCreds}
             onClick={() => void clearSharedPassword()}
           >
@@ -265,7 +267,8 @@ export function IdentityCard({
                   className={APPLY_BTN_PRIMARY}
                   disabled={
                     savingCreds ||
-                    !usernameInput.trim() || usernameInput.trim() === (identity.username || '')
+                    !usernameInput.trim() ||
+                    usernameInput.trim() === (identity.username || '')
                   }
                 >
                   {savingCreds ? (

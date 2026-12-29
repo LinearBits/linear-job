@@ -8,7 +8,12 @@ export type AIApplyMode = 'manual' | 'auto' | 'hybrid';
 export type AIApplyRunOrigin = 'manual' | 'auto' | 'hybrid';
 
 export type AIApplyRunStatus =
-  'queued' | 'running' | 'needs_user' | 'submitted' | 'failed' | 'canceled';
+  | 'queued'
+  | 'running'
+  | 'needs_user'
+  | 'submitted'
+  | 'failed'
+  | 'canceled';
 
 export interface AIApplySettings {
   enabled: boolean;

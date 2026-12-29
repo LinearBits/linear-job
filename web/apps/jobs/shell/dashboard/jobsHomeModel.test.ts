@@ -189,7 +189,11 @@ describe('nextActions', () => {
       dueFollowUps: 1,
       unread: 2,
     });
-    expect(actions.map((action) => action.id)).toEqual(['review-offers', 'due-follow-ups', 'unread']);
+    expect(actions.map((action) => action.id)).toEqual([
+      'review-offers',
+      'due-follow-ups',
+      'unread',
+    ]);
     expect(actions[0]?.to).toBe('/jobs/pipeline?stage=offer');
   });
 

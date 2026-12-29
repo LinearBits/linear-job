@@ -321,7 +321,11 @@ export function subscribeApplicationEvents(
       try {
         state.siblingTabs = new BroadcastChannel('linear-jobs:application-changed');
         state.siblingTabs.onmessage = () => {
-          if (state.running && document.visibilityState !== 'hidden' && (!state.healthy || state.lostAt)) {
+          if (
+            state.running &&
+            document.visibilityState !== 'hidden' &&
+            (!state.healthy || state.lostAt)
+          ) {
             emit(state, { kind: 'resync' });
           }
         };

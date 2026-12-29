@@ -179,8 +179,16 @@ describe('pipeline badges', () => {
   it('recounts active roles after a recruiter rejection in another view', async () => {
     render(<Badges />);
     await waitFor(() => expect(screen.getByText('active:7 unread:3')).toBeTruthy());
-    api.fetchApplicationCounts.mockResolvedValueOnce({ saved: 2, applied: 3, interviewing: 1, offer: 0 });
-    api.subscribeApplications.mock.calls[0]![0]({ kind: 'change', change: { source: 'mail', status: 'rejected' } });
+    api.fetchApplicationCounts.mockResolvedValueOnce({
+      saved: 2,
+      applied: 3,
+      interviewing: 1,
+      offer: 0,
+    });
+    api.subscribeApplications.mock.calls[0]![0]({
+      kind: 'change',
+      change: { source: 'mail', status: 'rejected' },
+    });
     await waitFor(() => expect(screen.getByText('active:6 unread:3')).toBeTruthy());
   });
 

@@ -20,7 +20,9 @@ beforeEach(() => request.mockReset());
 
 it('requires approval of the selected destination, file and credits before queuing', async () => {
   const preview = {
-    targetSummary: { targets: [{ title: 'Engineer', company: 'Acme', destination: 'jobs.lever.co' }] },
+    targetSummary: {
+      targets: [{ title: 'Engineer', company: 'Acme', destination: 'jobs.lever.co' }],
+    },
     checks: [
       { id: 'profile-resume', detail: 'Selected résumé · engineer.pdf' },
       { id: 'answer-library', detail: '3 saved answers' },
@@ -33,16 +35,23 @@ it('requires approval of the selected destination, file and credits before queui
   const selection = { applicationIds: ['app-1'] };
   expect(await queueAIApply(selection)).toMatchObject({ canceled: true, queued: [] });
   expect(request).toHaveBeenCalledTimes(1);
-  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
-    body: expect.stringMatching(/jobs\.lever\.co[\s\S]+engineer\.pdf[\s\S]+3 saved answers[\s\S]+4 credits available · 1 held/),
-  }));
+  expect(confirm).toHaveBeenCalledWith(
+    expect.objectContaining({
+      body: expect.stringMatching(
+        /jobs\.lever\.co[\s\S]+engineer\.pdf[\s\S]+3 saved answers[\s\S]+4 credits available · 1 held/,
+      ),
+    }),
+  );
   confirm.mockResolvedValueOnce(true);
   request.mockResolvedValueOnce(preview).mockResolvedValueOnce({ queued: [], skipped: [] });
   await queueAIApply(selection);
-  expect(request).toHaveBeenLastCalledWith('/api/jobs/ai-apply/runs', expect.objectContaining({
-    method: 'POST',
-    body: JSON.stringify({ jobIds: [], applicationIds: ['app-1'] }),
-  }));
+  expect(request).toHaveBeenLastCalledWith(
+    '/api/jobs/ai-apply/runs',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ jobIds: [], applicationIds: ['app-1'] }),
+    }),
+  );
 });
 
 it('updates only the selected employer-site account password', async () => {

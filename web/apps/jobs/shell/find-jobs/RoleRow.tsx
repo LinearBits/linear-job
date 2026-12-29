@@ -24,9 +24,7 @@ export function RoleRow({
   ].filter(Boolean);
   return (
     <li className="flex items-start gap-3 px-3 py-2.5">
-      {company ? (
-        <CompanyAvatar name={company} slug={role.companySlug} className="size-8" />
-      ) : null}
+      {company ? <CompanyAvatar name={company} slug={role.companySlug} className="size-8" /> : null}
       <div className="min-w-0 flex-1">
         <a
           href={role.url}

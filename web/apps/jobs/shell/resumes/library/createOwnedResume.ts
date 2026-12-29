@@ -6,7 +6,8 @@ import {
 import { createResumeFromMapping, type Resume } from '../data/resumesApi';
 import { formatResumeAiError } from '../formatResumeAiError';
 
-export const LIMIT_REACHED_COPY = 'You’ve reached your résumé limit. Delete a résumé before adding another.';
+export const LIMIT_REACHED_COPY =
+  'You’ve reached your résumé limit. Delete a résumé before adding another.';
 
 type NewResumeSource = Pick<Resume, 'title' | 'originalFilename' | 'contentType' | 'mapping'>;
 

@@ -309,8 +309,16 @@ describe('InterviewRequestsPanel', () => {
   });
 
   it('moves the same interview between calendar days and keeps its completed date', async () => {
-    const scheduled = { ...request, status: 'scheduled', startsAt: new Date(2099, 6, 21, 10).toISOString() };
-    const moved = { ...scheduled, startsAt: new Date(2099, 6, 26, 14).toISOString(), updatedAt: '2099-07-20T12:00:00Z' };
+    const scheduled = {
+      ...request,
+      status: 'scheduled',
+      startsAt: new Date(2099, 6, 21, 10).toISOString(),
+    };
+    const moved = {
+      ...scheduled,
+      startsAt: new Date(2099, 6, 26, 14).toISOString(),
+      updatedAt: '2099-07-20T12:00:00Z',
+    };
     api.updateInterviewEvent
       .mockResolvedValueOnce(scheduled)
       .mockResolvedValueOnce(moved)
@@ -322,14 +330,20 @@ describe('InterviewRequestsPanel', () => {
       </InterviewEventsProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
-    fireEvent.change(screen.getByLabelText('Interview date and time'), { target: { value: '2099-07-21T10:00' } });
+    fireEvent.change(screen.getByLabelText('Interview date and time'), {
+      target: { value: '2099-07-21T10:00' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save to calendar' }));
     expect(await screen.findByRole('gridcell', { name: 'Jul 21, 1 interview' })).toBeTruthy();
     expect(api.updateInterviewEvent).toHaveBeenCalledWith(request.id, 'schedule', {
-      startsAt: scheduled.startsAt, timezone: expect.any(String), expectedUpdatedAt: request.updatedAt,
+      startsAt: scheduled.startsAt,
+      timezone: expect.any(String),
+      expectedUpdatedAt: request.updatedAt,
     });
     fireEvent.click(screen.getByRole('button', { name: 'Reschedule' }));
-    fireEvent.change(screen.getByLabelText('Interview date and time'), { target: { value: '2099-07-26T14:00' } });
+    fireEvent.change(screen.getByLabelText('Interview date and time'), {
+      target: { value: '2099-07-26T14:00' },
+    });
     fireEvent.click(screen.getByRole('button', { name: 'Save new time' }));
     const day = await screen.findByRole('gridcell', { name: 'Jul 26, 1 interview' });
     expect(screen.queryByRole('gridcell', { name: 'Jul 21, 1 interview' })).toBeNull();

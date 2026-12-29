@@ -63,7 +63,9 @@ export function MailThreadsPanel({
 
   const openRefBridge = useRef<string | null>(null);
   const openSourceBridge = useRef<InboxSource | null>(null);
-  const refreshOpenMailRef = useRef<(id: string, markRead?: boolean) => Promise<void>>(async () => {});
+  const refreshOpenMailRef = useRef<(id: string, markRead?: boolean) => Promise<void>>(
+    async () => {},
+  );
   const refreshOpenFirstPartyRef = useRef<(id: string) => Promise<void>>(async () => {});
   const markMessagesReadRef = useRef<() => void>(() => {});
   const markFirstPartyMessagesReadRef = useRef<() => void>(() => {});
@@ -127,7 +129,8 @@ export function MailThreadsPanel({
         change.kind === 'counts' ||
         openSourceBridge.current !== 'mail' ||
         openRefBridge.current !== change.threadId
-      ) return;
+      )
+        return;
       if (change.kind === 'move') closeItemRef.current();
       else void refreshOpenMailRef.current(change.threadId, false);
     });

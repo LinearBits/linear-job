@@ -71,7 +71,8 @@ interface GuestResumePresentation {
   sectionOrder?: GuestResumeSectionId[] | undefined;
   sectionAlignments?: Partial<Record<GuestResumeSectionId, GuestResumeTextAlignment>> | undefined;
   sectionBulletStyles?:
-    Partial<Record<GuestResumeSectionId, 'round' | 'square' | 'dash'>> | undefined;
+    | Partial<Record<GuestResumeSectionId, 'round' | 'square' | 'dash'>>
+    | undefined;
   fontFamily?: GuestResumeFontFamily | undefined;
   fontScale?: number | undefined;
   lineHeight?: GuestResumeLineHeight | undefined;

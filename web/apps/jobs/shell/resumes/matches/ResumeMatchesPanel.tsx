@@ -161,6 +161,7 @@ function TrackedMatches({
         <p>{applicationQuery.error.message}</p>
         <button
           type="button"
+          tabIndex={0}
           className="jobs-btn-soft"
           onClick={() => void applicationQuery.refetch()}
         >
@@ -187,6 +188,7 @@ function TrackedMatches({
         </h3>
         <button
           type="button"
+          tabIndex={0}
           className="jobs-btn-soft"
           aria-expanded={picking}
           onClick={() => setPicking(!picking)}
@@ -222,13 +224,23 @@ function TrackedMatches({
             }}
           />
           {target.target.description.trim() && (
-            <button type="button" className="jobs-btn-soft" onClick={() => setEditing(false)}>
+            <button
+              type="button"
+              tabIndex={0}
+              className="jobs-btn-soft"
+              onClick={() => setEditing(false)}
+            >
               Done
             </button>
           )}
         </div>
       ) : (
-        <button type="button" className="jobs-btn-soft" onClick={() => setEditing(true)}>
+        <button
+          type="button"
+          tabIndex={0}
+          className="jobs-btn-soft"
+          onClick={() => setEditing(true)}
+        >
           Edit job description
         </button>
       )}
@@ -244,7 +256,7 @@ function TrackedMatches({
           <p>No skills found. Edit the description to include the job requirements.</p>
         ))}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="jobs-btn-hue" onClick={onOpenTailored}>
+        <button type="button" tabIndex={0} className="jobs-btn-hue" onClick={onOpenTailored}>
           Tailor résumé
         </button>
         <Link to={searchPath('')} className="jobs-btn-soft">

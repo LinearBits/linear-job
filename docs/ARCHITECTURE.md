@@ -1763,7 +1763,9 @@ regress a stage, reopen an ended application, or replace an offer. A new thread 
 automatically only when both the literal role title and company identify exactly one of the
 candidate's recent applications; ambiguous or unmatched mail remains in the inbox for review. A
 failed stage write leaves the message unlabeled and returns a retryable webhook error instead of
-acknowledging a lost update.
+acknowledging a lost update. Only replies quoting the candidate's own outbound mail can move a
+stage. The webhook publishes `application.changed` with source `mail` after processing the stage
+and any interview record, so open tabs can read the new status and timeline.
 
 ### Apply preferences and applicant profile
 

@@ -211,7 +211,22 @@ func TestInterviewReplyInTheCandidatesThreadCreatesEventWithLink(t *testing.T) {
 		threads:  map[string]applymail.EmailThread{"sent-1": {ID: "thread-1", ApplicationID: "app-1", JobID: "job-1"}},
 		outbound: map[string]string{"sent-1": "thread-1"},
 	}
-	deliverForTest(t, store, interviewMail(`{"references":["<root@acme.test>","<sent-1@resend.dev>"],`+authenticated+`}`))
+	h := NewHandler(sharedmail.NewService(nil, sharedmail.Config{ApplyMailDomain: "careers.example.test"}), store, nil, nil)
+	var published []string
+	h.SetApplicationChangeHook(func(_ context.Context, profileID, applicationID string) {
+		if len(store.events) != 1 {
+			t.Fatal("published before the interview was stored")
+		}
+		published = append(published, profileID+":"+applicationID)
+	})
+	mail := interviewMail(`{"references":["<root@acme.test>","<sent-1@resend.dev>"],` + authenticated + `}`)
+	profile := &applymail.InboxProfile{ProfileID: "profile-1", ApplyInboxEnabled: true}
+	if code, msg, err := h.deliverInbound(context.Background(), profile, mail, "provider-1", "email.received"); err != nil || code != 0 {
+		t.Fatalf("deliver: %d %s %v", code, msg, err)
+	}
+	if len(published) != 1 || published[0] != "profile-1:app-1" {
+		t.Fatalf("published = %v", published)
+	}
 	if len(store.events) != 1 {
 		t.Fatalf("events = %+v, want one", store.events)
 	}

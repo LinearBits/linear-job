@@ -10,6 +10,7 @@ const (
 	ApplicationChangeSourceExtension = "extension"
 	ApplicationChangeSourceWeb       = "web"
 	ApplicationChangeSourceAIApply   = "ai-apply"
+	ApplicationChangeSourceMail      = "mail"
 )
 
 const (

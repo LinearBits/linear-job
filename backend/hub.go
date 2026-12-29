@@ -127,6 +127,11 @@ func New(deps Deps, cfg Config) *Hub {
 	employerHandler.SetResumeRenderer(resume.BuildResumePDF)
 	employerHandler.SetApplyLimit(jobsHandler.ApplyLimit)
 
+	mailIn := mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI)
+	mailIn.SetApplicationChangeHook(func(ctx context.Context, profileID, applicationID string) {
+		jobsHandler.PublishApplicationChange(ctx, profileID, applicationID, jobs.ApplicationChangeSourceMail)
+	})
+
 	*hub = Hub{
 		auth:          hubAuth,
 		profiles:      deps.Profiles,
@@ -139,7 +144,7 @@ func New(deps Deps, cfg Config) *Hub {
 		jobs:          jobsHandler,
 		resumes:       resumeHandler,
 		employer:      employerHandler,
-		mailIn:        mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
+		mailIn:        mailIn,
 		workspace:     privateworkspace.New(deps.Auth, deps.PrivateWorkspace, privateworkspace.NewFollowUpRepository(db)),
 	}
 	return hub

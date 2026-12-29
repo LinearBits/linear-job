@@ -82,13 +82,14 @@ type outboundDeliveryTelemetryStore interface {
 
 // Handler receives Resend email.received webhooks.
 type Handler struct {
-	mail               *sharedmail.Service
-	repo               InboundStore
-	profiles           AIKeyStore
-	ai                 *resumeopenai.Client
-	eventProcessed     func(context.Context, string) (bool, error)
-	recordWebhookEvent func(context.Context, string, string) (bool, error)
-	fetchReceived      func(context.Context, string) (*sharedmail.ReceivedEmail, error)
+	mail                *sharedmail.Service
+	repo                InboundStore
+	profiles            AIKeyStore
+	ai                  *resumeopenai.Client
+	eventProcessed      func(context.Context, string) (bool, error)
+	recordWebhookEvent  func(context.Context, string, string) (bool, error)
+	fetchReceived       func(context.Context, string) (*sharedmail.ReceivedEmail, error)
+	onApplicationChange func(context.Context, string, string)
 }
 
 // NewHandler wires Resend inbound processing onto an InboundStore.
@@ -106,6 +107,11 @@ func NewHandler(mailSvc *sharedmail.Service, repo InboundStore, profiles AIKeySt
 		h.fetchReceived = mailSvc.FetchReceivedEmail
 	}
 	return h
+}
+
+// SetApplicationChangeHook connects committed mail updates to the host's live application stream.
+func (h *Handler) SetApplicationChangeHook(notify func(context.Context, string, string)) {
+	h.onApplicationChange = notify
 }
 
 // Register mounts the webhook route.
@@ -494,6 +500,10 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
 				telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "application_transition", "eventType", eventType)
 				return http.StatusInternalServerError, "application transition failed", err
+			}
+			if h.onApplicationChange != nil {
+				// Let the interview record land before clients read the new stage and calendar.
+				defer h.onApplicationChange(ctx, profile.ProfileID, thread.ApplicationID)
 			}
 		}
 	}

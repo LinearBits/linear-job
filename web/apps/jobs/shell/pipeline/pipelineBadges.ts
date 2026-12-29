@@ -13,7 +13,7 @@ import {
 import { fetchApplicationCounts } from '@jobs/shell/jobs/data/applicationReads';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { isActiveStatus } from '@jobs/shell/hub/applications/pipelineMeta';
+import { activeApplicationCount } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
 import {
   affectsApplicationAlerts,
@@ -133,7 +133,7 @@ function recountActiveApplications(store: PipelineBadgesStore): void {
   if (accountKey === GUEST) {
     store.activeRefreshVersion += 1;
     publish(store, {
-      active: listGuestApplicationsAsApi().filter((app) => isActiveStatus(app.status)).length,
+      active: activeApplicationCount(listGuestApplicationsAsApi()),
     });
     return;
   }
@@ -141,9 +141,8 @@ function recountActiveApplications(store: PipelineBadgesStore): void {
   void fetchApplicationCounts().then((counts) => {
     if (!counts || version !== store.activeRefreshVersion || accountKey !== store.activeAccountKey)
       return;
-    const { tentative = 0, saved, applied, interviewing, offer } = counts;
     store.activeRefreshVersion += 1;
-    publish(store, { active: Math.max(0, tentative + saved + applied + interviewing + offer) });
+    publish(store, { active: activeApplicationCount([], counts) });
   });
 }
 

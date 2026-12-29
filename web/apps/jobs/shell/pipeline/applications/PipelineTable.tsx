@@ -24,6 +24,7 @@ import {
   PIPELINE_STAGES,
   stageOf,
   statusLabel,
+  inHistory,
   type PipelineStage,
 } from '@jobs/shell/hub/applications/pipelineMeta';
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
@@ -36,6 +37,7 @@ import {
   applicationPay,
   applicationPlace,
   applicationTitle,
+  manualApplyUrl,
   postingNotice,
   stageEvent,
 } from './applicationText';
@@ -182,6 +184,7 @@ export function PipelineTable({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
+  onArchive,
   aiOpenRuns,
   aiApplyingAppId,
   emptyMessage,
@@ -204,6 +207,7 @@ export function PipelineTable({
   aiApplyProLocked?: boolean;
   /** Hides a row until later (this device only); absent for read-only viewers. */
   onSnooze?: ((app: Application, days: number) => void) | undefined;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   aiOpenRuns?: ReadonlyMap<string, AIApplyOpenApplication>;
   aiApplyingAppId?: string | null;
   /** The one row shown when there are no applications to list. */
@@ -330,9 +334,11 @@ export function PipelineTable({
                 app.status === 'rejected' ||
                 app.status === 'withdrawn' ||
                 app.status === 'no_response';
-              const interview = interviews?.get(app.id);
-              const stale = !interview && isStaleApplication(app);
-              const followUp = !interview && needsFollowUp(app);
+              const active = !inHistory(app);
+              const interview = active ? interviews?.get(app.id) : undefined;
+              const followUpDate = active && app.nextFollowUpAt;
+              const stale = active && !interview && isStaleApplication(app);
+              const followUp = active && !interview && needsFollowUp(app);
               const checked = selectedIds.has(app.id);
               const aiOpenRun = aiOpenRuns?.get(app.id);
               const aiApplying = aiApplyingAppId === app.id;
@@ -381,6 +387,11 @@ export function PipelineTable({
                         className="min-w-0 max-w-full text-[14px] font-medium leading-snug tracking-[-0.01em] text-ink [overflow-wrap:anywhere]"
                       >
                         {title}
+                        {app.historyReason === 'archived' || app.historyReason === 'old' ? (
+                          <span className="jobs-tag ml-2 align-middle">
+                            {app.historyReason === 'archived' ? 'Archived' : 'Inactive · 60+ days'}
+                          </span>
+                        ) : null}
                       </span>
                       {place || pay || source ? (
                         <span
@@ -472,7 +483,9 @@ export function PipelineTable({
                         summary={mail?.get(app.id)}
                         roleLabel={`${title} at ${company}`}
                       />
-                      {app.status === 'saved' && (onAIApply || aiOpenRun) ? (
+                      {active &&
+                      app.status === 'saved' &&
+                      (aiOpenRun || (onAIApply && (app.jobId || manualApplyUrl(app)))) ? (
                         aiOpenRun ? (
                           <AIApplyRunLink run={aiOpenRun} />
                         ) : (
@@ -499,7 +512,12 @@ export function PipelineTable({
                           Interview {interviewWhen(interview.startsAt)}
                         </span>
                       ) : null}
-                      {stale ? (
+                      {followUpDate ? (
+                        <span className="jobs-tag" title={app.nextAction || 'Scheduled follow-up'}>
+                          <BellRingIcon aria-hidden />
+                          Follow up {interviewWhen(followUpDate)}
+                        </span>
+                      ) : stale ? (
                         <span className="jobs-tag">
                           <Clock3Icon className="text-warn" aria-hidden />
                           Stale &gt;14d
@@ -541,6 +559,7 @@ export function PipelineTable({
                       canStepBack={stage.id !== PIPELINE_STAGES[0]?.id}
                       canStepForward={stage.id !== PIPELINE_STAGES[PIPELINE_STAGES.length - 1]?.id}
                       onSnooze={onSnooze}
+                      onArchive={onArchive}
                       className="jobs-row-more"
                     />
                   </td>

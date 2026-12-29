@@ -184,6 +184,7 @@ export type ApplicationStatus =
 type ApplyMethod = 'assisted' | 'external' | 'manual' | 'email' | 'internal' | 'ai' | '';
 
 export interface Application extends ApplicationLeadFields, ApplicationCapture {
+  historyReason?: 'archived' | 'old' | 'closed';
   captureSource?: string;
   forwardedEmail?: { sender: string; subject: string; date: string; messageId: number };
   pipelineActivityAt?: string;
@@ -214,6 +215,7 @@ export interface Application extends ApplicationLeadFields, ApplicationCapture {
 }
 
 export interface ApplicationPatch extends ApplicationLeadFields {
+  archived?: boolean;
   status?: ApplicationStatus;
   notes?: string;
   resumeId?: string | null;

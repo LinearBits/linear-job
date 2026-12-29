@@ -81,6 +81,7 @@ select
 from jobs.jobtrace_applications a
 where a.profile_id = sqlc.arg(profile_id)::uuid
   and a.status in ('applied', 'interviewing')
+  and jobs.application_history_reason(a) = ''
   and coalesce(a.pipeline_activity_at,a.applied_at,a.created_at) <= now() - make_interval(days => sqlc.arg(quiet_days)::int)
 order by stage_since asc
 limit 50;

@@ -40,7 +40,20 @@ export function claimGuestApplications(userId: string, ids?: ReadonlySet<string>
 }
 
 export function guestApplicationToApi(app: LocalApplication): Application {
+  const lastActivity = Math.max(
+    Date.parse(app.pipelineActivityAt ?? app.createdAt),
+    Date.parse(app.appliedAt ?? app.createdAt),
+    Date.parse(app.historyReviewedAt ?? app.createdAt),
+  );
+  const old =
+    ['saved', 'in_progress', 'applied'].includes(app.status) &&
+    Date.now() - lastActivity >= 60 * 86_400_000;
   return {
+    ...(app.archived
+      ? { historyReason: 'archived' as const }
+      : old
+        ? { historyReason: 'old' as const }
+        : {}),
     id: app.id,
     jobId: app.jobId,
     status: app.status,
@@ -220,6 +233,11 @@ export function updateGuestApplication(
       };
       if (patch.status && patch.status !== app.status && patch.status !== 'no_response')
         next.pipelineActivityAt = next.updatedAt;
+      if (patch.status && patch.status !== app.status) next.archived = false;
+      if (patch.archived !== undefined) {
+        next.archived = patch.archived;
+        if (!patch.archived) next.historyReviewedAt = next.updatedAt;
+      }
       if (patch.status === 'applied' && !next.appliedAt) {
         next.appliedAt = next.updatedAt;
       }

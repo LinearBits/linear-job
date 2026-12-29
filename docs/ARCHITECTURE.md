@@ -647,6 +647,21 @@ remaining batches sequentially. Failed reads stop automatic loading and expose R
 remain visible until the account is complete; partial Insights never presents a loaded subset's
 response rate as the account headline.
 
+Table, Board, Home and the navigation badge default to active work. **Show history** adds
+rejected, withdrawn, unanswered, archived and inactive roles to the list (`?history=1`).
+Closed and individual closed-outcome filters also reveal those records. History keeps the
+original stage, dates, notes, and contribution to submission totals. Account exports include
+history. The server returns `historyReason` per row and `counts.history` by stage for pagination
+and the active count. The client subtracts device snoozes separately.
+
+The 60-day inactivity rule covers Saved, In progress and Applied. It uses the application date,
+pipeline activity or an explicit restoration. Open reminders, follow-up dates, scheduled or
+action-required interviews and active AI Apply runs keep the role visible. Tentative, Interviewing
+and Offer stay visible. A stage change or new pipeline activity restores an archived role.
+The owner's versioned application PATCH accepts `archived: true` to archive and `archived: false`
+to restore or review an inactive role. Restoring a closed role preserves its outcome.
+Guest records use local storage. Archive state and review dates are included in account exports.
+
 Pipeline filters retain notes presence, recorded AIApply import notes, rejected versus withdrawn,
 inclusive UTC applied-date boundaries, unread email, employer-last mail, and waiting-for-reply mail
 in the URL alongside search and stage. Filter/sort/size changes reset pagination; Clear all filters
@@ -1094,6 +1109,10 @@ it shows beside an offer are fixed reference figures in
 `web/apps/jobs/lib/radar/staticCompBenchmarks.ts`. They are not computed from live postings.
 
 ### Job Companion captures
+
+In local Vite development, a loopback Jobs page pairs through its own `/api` proxy when the API
+also runs on loopback. This lets a build pinned to the web origin use the local server without
+trusting a second origin.
 
 Job Companion saves and explicit **Update job details** use the same capture endpoint. `refreshOnly`
 requires an existing account-owned application and preserves its stage, applied date, notes, and

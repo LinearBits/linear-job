@@ -22,7 +22,7 @@ import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { ApplicationMailSummary } from '@jobs/shell/pipeline/inbox/mailActionsApi';
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
-import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
+import { inHistory, statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import {
   contractTypeLabel,
   employmentTypeLabel,
@@ -38,6 +38,7 @@ import {
   applicationPay,
   applicationPlace,
   applicationTitle,
+  manualApplyUrl,
   postingNotice,
   stageEvent,
 } from './applicationText';
@@ -57,6 +58,7 @@ interface NextMove {
 
 /** The one move a card asks for next: its interview, a nudge, or what its stage waits on. */
 function nextMove(app: Application, interview: InterviewEvent | undefined): NextMove | null {
+  if (inHistory(app)) return null;
   if (interview) {
     return {
       icon: CalendarClockIcon,
@@ -92,6 +94,8 @@ function nextMove(app: Application, interview: InterviewEvent | undefined): Next
         : { icon: SendIcon, text: 'Apply next' };
     case 'applied':
       return { icon: HourglassIcon, text: 'Waiting on a reply' };
+    case 'in_progress':
+      return { icon: SendIcon, text: 'Finish application' };
     case 'interviewing':
       return { icon: MessagesSquareIcon, text: 'Line up the next round' };
     case 'offer':
@@ -120,6 +124,7 @@ export const ApplicationCard = memo(function ApplicationCard({
   onAIApply,
   aiApplyProLocked = false,
   onSnooze,
+  onArchive,
   aiOpenRun,
   aiApplying,
   onDragStart,
@@ -141,6 +146,7 @@ export const ApplicationCard = memo(function ApplicationCard({
   onAIApply?: ((app: Application) => void) | undefined;
   aiApplyProLocked?: boolean;
   onSnooze?: ((app: Application, days: number) => void) | undefined;
+  onArchive?: ((app: Application, archived: boolean) => void) | undefined;
   aiOpenRun?: AIApplyOpenApplication | undefined;
   aiApplying?: boolean;
   onDragStart: (event: DragEvent<HTMLElement>, id: string) => void;
@@ -159,7 +165,10 @@ export const ApplicationCard = memo(function ApplicationCard({
     typeof stageIndex === 'number' &&
     typeof stageCount === 'number' &&
     stageIndex < stageCount - 1;
-  const showAIControl = app.status === 'saved' && Boolean(onAIApply || aiOpenRun);
+  const showAIControl =
+    app.status === 'saved' &&
+    !inHistory(app) &&
+    Boolean(aiOpenRun || (onAIApply && (app.jobId || manualApplyUrl(app))));
   const postingClosed = closed ? null : postingNotice(app);
   const move = nextMove(app, interview);
   const MoveIcon = move?.icon;
@@ -268,6 +277,11 @@ export const ApplicationCard = memo(function ApplicationCard({
             </span>
           </span>
         ) : null}
+        {app.historyReason === 'archived' || app.historyReason === 'old' ? (
+          <span className="jobs-tag">
+            {app.historyReason === 'archived' ? 'Archived' : 'Inactive · 60+ days'}
+          </span>
+        ) : null}
         {app.fit ||
         app.priority === 'high' ||
         app.leadSource ||
@@ -341,6 +355,7 @@ export const ApplicationCard = memo(function ApplicationCard({
         canStepBack={canStepBack}
         canStepForward={canStepForward}
         onSnooze={onSnooze}
+        onArchive={onArchive}
         className="jobs-app-card__more"
       />
     </li>

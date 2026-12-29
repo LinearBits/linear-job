@@ -42,7 +42,7 @@ func TestFloodMailIsNotForwardedToThePersonalInbox(t *testing.T) {
 	}
 	owner := uuid.NewString()
 	email := "flood-" + owner[:8] + "@personal.test"
-	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name, email, is_anonymous) values ($1::uuid, 'Grace Hopper', $2, false)`, owner, email); err != nil {
+	if _, err := pool.Exec(ctx, `insert into identity.users (id, display_name, email, email_verified_at, is_anonymous) values ($1::uuid, 'Grace Hopper', $2, now(), false)`, owner, email); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {

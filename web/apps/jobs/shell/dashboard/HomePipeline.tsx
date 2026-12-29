@@ -113,7 +113,6 @@ function paceLine(stages: StageBreakdown, streakWeeks: number, local: boolean): 
       : null,
     sent > 0 && heardBack > 0 ? `${Math.round((heardBack / sent) * 100)}% interview rate` : null,
     streakWeeks >= 2 ? `${streakWeeks}w streak` : null,
-    stages.closed > 0 ? `${stages.closed} closed` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -153,6 +152,11 @@ export function HomePipeline({
                   <span className="font-medium text-ink">{stages.active}</span> active
                   {pace ? ` · ${pace}` : ''}
                 </p>
+                {stages.history ? (
+                  <Link to={`${JOBS_PATHS.pipeline}?history=1`} className="jobs-card__link">
+                    History ({stages.history})
+                  </Link>
+                ) : null}
                 {local ? (
                   <span className="jobs-pill">On this device</span>
                 ) : (
@@ -172,7 +176,7 @@ export function HomePipeline({
                     ))}
                   </ul>
                 </div>
-              ) : stages.active + stages.closed === 0 ? (
+              ) : stages.active + stages.closed + (stages.history ?? 0) === 0 ? (
                 <CompactPrompt title="Your saved roles will appear here." />
               ) : null}
               {weeks.some((week) => week.applied > 0) ? (

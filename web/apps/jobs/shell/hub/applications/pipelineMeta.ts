@@ -1,6 +1,10 @@
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
-import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
+import type {
+  Application,
+  ApplicationCounts,
+  ApplicationStatus,
+} from '@jobs/shell/jobs/data/jobsApi';
 
 export { isStagePromotion };
 
@@ -35,12 +39,7 @@ export function statusLabel(status: ApplicationStatus): string {
 }
 
 export type PipelineStageId =
-  | 'saved'
-  | 'in_progress'
-  | 'applied'
-  | 'interviewing'
-  | 'offer'
-  | 'closed';
+  'saved' | 'in_progress' | 'applied' | 'interviewing' | 'offer' | 'closed';
 
 export interface PipelineStage {
   id: PipelineStageId;
@@ -128,4 +127,27 @@ export function isActiveStatus(status: ApplicationStatus): boolean {
     status === 'interviewing' ||
     status === 'offer'
   );
+}
+
+export function inHistory(app: Application): boolean {
+  return Boolean(app.historyReason) || stageOf(app.status).id === 'closed';
+}
+
+export function activeApplicationCount(rows: readonly Application[], counts?: ApplicationCounts) {
+  if (!counts) return rows.filter((row) => isActiveStatus(row.status) && !inHistory(row)).length;
+  return APPLICATION_STATUSES.reduce((sum, status) => {
+    if (!isActiveStatus(status)) return sum;
+    return sum + Math.max(0, (counts[status] ?? 0) - (counts.history?.[status] ?? 0));
+  }, 0);
+}
+
+export function withoutHistory(counts: ApplicationCounts): ApplicationCounts {
+  const active = { ...counts, history: {} };
+  for (const status of APPLICATION_STATUSES) {
+    const hidden =
+      counts.history?.[status] ?? (stageOf(status).id === 'closed' ? counts[status] : 0);
+    active[status] = Math.max(0, (counts[status] ?? 0) - (hidden ?? 0));
+    active.total -= (counts[status] ?? 0) - active[status];
+  }
+  return active;
 }

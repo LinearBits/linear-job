@@ -268,7 +268,10 @@ function JobsHomeContent() {
     const deviceRoles =
       pipeline.status === 'ready' &&
       pipeline.data.local &&
-      pipeline.data.stages.active + pipeline.data.stages.closed > 0;
+      pipeline.data.stages.active +
+        pipeline.data.stages.closed +
+        (pipeline.data.stages.history ?? 0) >
+        0;
     return (
       <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
         <div className="jobs-home-columns jobs-home-intro">

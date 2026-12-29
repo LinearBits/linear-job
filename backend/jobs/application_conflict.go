@@ -80,6 +80,9 @@ func keptApplicationFields(upd ApplicationUpdate, app *Application) []string {
 		return nil
 	}
 	kept := []string{}
+	if upd.Archived != nil && *upd.Archived != (app.HistoryReason == "archived") {
+		kept = append(kept, "archived")
+	}
 	text := func(name string, sent *string, current string) {
 		if sent != nil && *sent != current {
 			kept = append(kept, name)

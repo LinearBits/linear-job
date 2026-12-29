@@ -67,6 +67,7 @@ describe('pipeline stages', () => {
       active: 4,
       stages: { tentative: 1, saved: 1, in_progress: 1, applied: 1, interviewing: 0, offer: 0 },
       closed: 3,
+      history: 2,
       appliedLast7: 0,
       appliedLast30: 0,
     });

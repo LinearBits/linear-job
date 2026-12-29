@@ -17,6 +17,7 @@ import (
 // null" from "leave untouched" for the nullable resume links and dates.
 type ApplicationUpdate struct {
 	Status            *string
+	Archived          *bool
 	Notes             *string
 	SetResume         bool
 	ResumeID          *string
@@ -157,7 +158,8 @@ func parseNullableNonNegInt(raw json.RawMessage, maxVal int) (set bool, val *int
 }
 
 func (upd ApplicationUpdate) hasLeadFieldUpdates() bool {
-	return upd.EmploymentType != nil ||
+	return upd.Archived != nil ||
+		upd.EmploymentType != nil ||
 		upd.ContractType != nil ||
 		upd.WorkMode != nil ||
 		upd.SetCompMin ||
@@ -316,6 +318,9 @@ update jobs.jobtrace_applications
                                 when $16::bool and date_trunc('milliseconds', next_follow_up_at)
                                      is distinct from date_trunc('milliseconds', $17::timestamptz) then null
                                 else snoozed_until end,
+       archived_at       = case when $21::bool then coalesce(archived_at, now())
+                                when $21::bool = false then null else archived_at end,
+       history_reviewed_at = case when $21::bool = false then now() else history_reviewed_at end,
        updated_at        = now()
  where id = $1::uuid and profile_id = $2::uuid`,
 		uid, pid,
@@ -332,6 +337,7 @@ update jobs.jobtrace_applications
 		upd.SetNextFollowUpAt, optTimestamptz(upd.NextFollowUpAt),
 		database.OptionalText(upd.NextAction),
 		upd.SetSnoozedUntil, optTimestamptz(upd.SnoozedUntil),
+		upd.Archived,
 	)
 	return err
 }

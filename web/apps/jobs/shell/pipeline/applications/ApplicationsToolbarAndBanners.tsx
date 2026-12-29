@@ -1,4 +1,4 @@
-import { DownloadIcon } from 'lucide-react';
+import { DownloadIcon, HistoryIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { AuthButton } from '@/shell/auth/AuthButton';
@@ -38,6 +38,9 @@ export function BoardSkeleton() {
 }
 
 export function ApplicationsToolbarAndBanners({
+  showHistory,
+  historyCount,
+  onToggleHistory,
   empty,
   filtering,
   signedIn,
@@ -79,6 +82,9 @@ export function ApplicationsToolbarAndBanners({
   onSnoozeApplications,
   onClearSelection,
 }: {
+  showHistory: boolean;
+  historyCount: number;
+  onToggleHistory: () => void;
   empty: boolean;
   filtering: boolean;
   signedIn: boolean;
@@ -120,7 +126,9 @@ export function ApplicationsToolbarAndBanners({
   onSnoozeApplications: (apps: readonly Application[], days: number) => void;
   onClearSelection: () => void;
 }) {
-  const accepted = applications.find((a) => a.status === 'accepted');
+  const accepted = applications.find(
+    (a) => a.status === 'accepted' && a.historyReason !== 'archived',
+  );
 
   return (
     <>
@@ -166,6 +174,19 @@ export function ApplicationsToolbarAndBanners({
               onClear={onClearFilters}
             />
           ) : null}
+          {!empty && (historyCount > 0 || showHistory) ? (
+            <button
+              type="button"
+              aria-pressed={showHistory}
+              title="Rejected, withdrawn, unanswered, archived and inactive roles (60 days)"
+              onClick={onToggleHistory}
+              className="jobs-btn-soft whitespace-nowrap aria-pressed:border-accent aria-pressed:text-accent"
+            >
+              <HistoryIcon className="size-3.5" aria-hidden />
+              {showHistory ? 'Hide history' : 'Show history'}
+              <span className="tabular-nums">{historyCount}</span>
+            </button>
+          ) : null}
           {!empty || followUps.length > 0 ? (
             <TrackerSignalsMenu
               signal={signal}
@@ -185,7 +206,7 @@ export function ApplicationsToolbarAndBanners({
               Clear filters
             </Button>
           ) : null}
-          {!empty && hasMore ? (
+          {!empty && hasMore && (showHistory || filtering || loadingMore) ? (
             <span className="text-[12px] tabular-nums text-ink3">
               {loadingMore ? 'Loading more…' : `${applications.length} of ${total} loaded`}
             </span>

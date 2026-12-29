@@ -52,6 +52,7 @@ function comparable(value: unknown, field: string): string {
 }
 
 function fieldValue(row: Application | ApplicationPatch, field: ConflictField): unknown {
+  if (field === 'archived' && 'id' in row) return row.historyReason === 'archived';
   return (row as Record<string, unknown>)[field];
 }
 
@@ -72,7 +73,11 @@ export function mergeApplicationPatch(
   for (const key of Object.keys(mine) as (keyof ApplicationPatch)[]) {
     if (key === 'expectedUpdatedAt') continue;
     const mineValue = comparable(mine[key], key);
-    if (mineValue === comparable(fieldValue(base, key), key)) continue;
+    if (
+      mineValue === comparable(fieldValue(base, key), key) &&
+      !(key === 'archived' && base.historyReason === 'old')
+    )
+      continue;
     patch[key] = mine[key];
     const theirValue = comparable(fieldValue(theirs, key), key);
     if (theirValue !== comparable(fieldValue(seen, key), key) && theirValue !== mineValue) {

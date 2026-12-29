@@ -135,6 +135,8 @@ export function isValidApplication(value: unknown): value is LocalApplication {
     isString(value.jobId) &&
     isString(value.status) &&
     APPLICATION_STATUSES.has(value.status as ApplicationStatus) &&
+    (value.archived === undefined || typeof value.archived === 'boolean') &&
+    (value.historyReviewedAt === undefined || isString(value.historyReviewedAt)) &&
     isString(value.notes) &&
     isStringOrNull(value.resumeId) &&
     isStringOrNull(value.resumeVariantId) &&

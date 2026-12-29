@@ -21,7 +21,7 @@ func TestMailSendReceiveHardening(t *testing.T) {
 	pool := db.Pool()
 	profileID, otherID := uuid.NewString(), uuid.NewString()
 	for i, id := range []string{profileID, otherID} {
-		if _, err := pool.Exec(ctx, `insert into identity.users (id, email, is_anonymous) values ($1::uuid, $2, false)`, id, fmt.Sprintf("owner%d-%s@example.com", i, id[:8])); err != nil {
+		if _, err := pool.Exec(ctx, `insert into identity.users (id, email, email_verified_at, is_anonymous) values ($1::uuid, $2, now(), false)`, id, fmt.Sprintf("owner%d-%s@example.com", i, id[:8])); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -32,6 +32,7 @@ func TestMailSendReceiveHardening(t *testing.T) {
 		}
 	}()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	inbound := func(counterpart, subject, provider string, raw string) (EmailThread, EmailMessage) {
 		t.Helper()
 		th, msg, err := repo.AppendEmailMessage(ctx, profileID, nil, nil, counterpart, subject, "inbound", provider,
@@ -42,7 +43,7 @@ func TestMailSendReceiveHardening(t *testing.T) {
 		return th, msg
 	}
 
-	// The trigger queues the copy for the account email, held for labeling;
+	// Inbound storage queues the copy for the verified account email, held for labeling;
 	// settling releases or drops it, and never changes the recipient.
 	_, kept := inbound("hr@acme.test", "Interview", uuid.NewString(), `{}`)
 	_, dropped := inbound("news@acme.test", "Newsletter", uuid.NewString(), `{}`)

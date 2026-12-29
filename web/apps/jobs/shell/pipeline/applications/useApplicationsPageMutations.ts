@@ -17,11 +17,7 @@ import {
 import { subscribeApplicationEvents } from './applicationEvents';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
-import {
-  stageOf,
-  statusLabel,
-  type PipelineStage,
-} from '@jobs/shell/hub/applications/pipelineMeta';
+import { statusLabel, type PipelineStage } from '@jobs/shell/hub/applications/pipelineMeta';
 import { applicationTitle } from './applicationText';
 import { formatWake } from './trackerSnooze';
 import type { PipelineApplications } from './pipelineTypes';
@@ -135,7 +131,6 @@ export function useApplicationsPageMoves({
   aiOpenRuns,
   snooze,
   wake,
-  setShowPeripheral,
   setSelectedIds,
   setAnnouncement,
 }: {
@@ -143,7 +138,6 @@ export function useApplicationsPageMoves({
   aiOpenRuns: ReadonlyMap<string, AIApplyOpenApplication>;
   snooze: (id: string, days: number) => string;
   wake: (id: string) => void;
-  setShowPeripheral: (show: boolean) => void;
   setSelectedIds: React.Dispatch<React.SetStateAction<Set<string>>>;
   setAnnouncement: (message: string) => void;
 }) {
@@ -195,8 +189,6 @@ export function useApplicationsPageMoves({
         setAnnouncement(kept);
         return false;
       }
-      if (stageOf(status).id === 'saved' || stageOf(status).id === 'closed')
-        setShowPeripheral(true);
       setAnnouncement(`Moved ${name} to ${statusLabel(status)}.`);
       if (!undo) return true;
       if (status === 'rejected') {
@@ -243,7 +235,7 @@ export function useApplicationsPageMoves({
       });
       return true;
     },
-    [pipeline, push, setAnnouncement, setShowPeripheral, undoBlocker],
+    [pipeline, push, setAnnouncement, undoBlocker],
   );
   moveRef.current = move;
 

@@ -22,6 +22,7 @@ select
   count(*) filter (where a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response') and coalesce(a.applied_at, a.created_at) >= date_trunc('day', now() at time zone $2) at time zone $2)::int,
   count(*) filter (
     where a.status = 'applied'
+      and a.archived_at is null
       and coalesce(a.applied_at, a.created_at) >= now() - interval '21 days'
       and (a.snoozed_until is null or a.snoozed_until <= now())
       and not exists (
@@ -34,7 +35,8 @@ select
   )::int,
   count(*) filter (
     where a.status = 'saved'
-      and a.created_at <= now() - interval '3 days'
+      and jobs.application_history_reason(a) = ''
+      and greatest(a.created_at, a.history_reviewed_at) <= now() - interval '3 days'
       and (a.snoozed_until is null or a.snoozed_until <= now())
   )::int,
   (select count(*)::int from jobs.jobtrace_interview_events ie

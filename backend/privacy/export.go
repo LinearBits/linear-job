@@ -111,7 +111,8 @@ var exportQueries = []jobcontract.ExportQuery{
                      employment_type, contract_type, work_mode, comp_min, comp_max, comp_currency, comp_unit,
                      priority, lead_source, tags, next_follow_up_at, next_action, snoozed_until,
                      pipeline_activity_at, accepted_at, stage_entered_at, applied_at, in_progress_started_at,
-                     in_progress_reminded_at, in_progress_reminder_count, created_at, updated_at
+                     in_progress_reminded_at, in_progress_reminder_count, archived_at, history_reviewed_at,
+                     created_at, updated_at
                 from jobs.jobtrace_applications where profile_id = $1
                 order by created_at desc`,
 	},

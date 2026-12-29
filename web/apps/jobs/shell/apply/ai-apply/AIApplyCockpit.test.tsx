@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { INITIAL_STATE } from '@jobs/shell/hub/shared/companionBridgeState';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyAnalyticsStrip } from './AIApplyAnalyticsStrip';
 import { AIApplyControlRail } from './AIApplyControlRail';
@@ -35,7 +36,7 @@ function makeRun(overrides: Partial<AIApplyRun> = {}): AIApplyRun {
     siteKey: 'acme.greenhouse.io',
     applyUrl: 'https://boards.greenhouse.io/acme/jobs/1',
     attempts: 0,
-    maxAttempts: 3,
+    totalAttempts: 0,
     steps: [],
     creditCharged: false,
     queuedAt: '2026-12-16T18:00:00Z',
@@ -65,7 +66,7 @@ function makeOverview(overrides: Partial<AIApplyOverview> = {}): AIApplyOverview
       inboxStatus: 'active',
       secretsReady: true,
     },
-    runner: { connected: true, extensionVersion: '1.4.0' },
+    runner: { connected: true },
     accounts: [],
     runs: [],
     counts: { queued: 2, needs_user: 1, submitted: 5 },
@@ -93,12 +94,12 @@ function makeOverview(overrides: Partial<AIApplyOverview> = {}): AIApplyOverview
 }
 
 const CONNECTED_BRIDGE: CompanionBridgeState = {
+  ...INITIAL_STATE,
   installed: true,
   connected: true,
-  extensionVersion: '1.4.0',
+  version: '1.4.0',
   aiApplyEnabled: true,
   aiApplyBusy: false,
-  aiApplyActiveRun: null,
 };
 
 describe('AIApplyQueueRail', () => {

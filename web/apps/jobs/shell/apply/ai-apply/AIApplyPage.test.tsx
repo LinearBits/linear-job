@@ -6,7 +6,6 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
-import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 
 const virtualWindow = vi.hoisted(() => ({ start: 0 }));
 vi.mock('@tanstack/react-virtual', () => ({

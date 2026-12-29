@@ -1,4 +1,3 @@
-import type { ResumeTextAlignment } from '../data/resumesApi';
 import { mixWithWhite, type TemplateHeading } from '../templates/templateCatalog';
 import {
   containsNonWinAnsi,

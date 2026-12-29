@@ -199,7 +199,7 @@ describe('nextActions', () => {
         ...BASE,
         stages: {
           active: 3,
-          stages: { tentative: 0, saved: 3, applied: 0, interviewing: 0, offer: 0 },
+          stages: { tentative: 0, saved: 3, in_progress: 0, applied: 0, interviewing: 0, offer: 0 },
           closed: 0,
           appliedLast7: null,
           appliedLast30: null,

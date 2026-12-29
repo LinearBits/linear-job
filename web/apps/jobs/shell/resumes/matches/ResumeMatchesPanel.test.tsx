@@ -12,10 +12,12 @@ vi.mock('@/platform/api/contentApi', async (importOriginal) => ({
 
 import { ResumeMatchesPanel } from './ResumeMatchesPanel';
 import * as jobsApi from '@jobs/shell/jobs/data/jobsApi';
+import { emptyResumeMapping } from '@jobs/store/guestPersistence';
 import type { ResumeMapping } from '../data/resumesApi';
 import type { StudioTailorState } from '../studio/useStudioTailor';
 import { useTargetJob } from '../studio/useTargetJob';
-const mapping = {
+const mapping: ResumeMapping = {
+  ...emptyResumeMapping(),
   skills: [
     { name: 'Go', weight: 4, tags: [], category: '' },
     { name: 'React', weight: 5, tags: [], category: '' },
@@ -24,11 +26,13 @@ const mapping = {
     {
       role: 'Engineer',
       company: 'Example',
+      start: '',
+      end: '',
       bullets: [{ text: 'Built React dashboards.', tags: [] }],
     },
   ],
   projects: [],
-} as ResumeMapping;
+};
 
 function Panel({ guest = false }: { guest?: boolean }) {
   const target = useTargetJob('r1', mapping);

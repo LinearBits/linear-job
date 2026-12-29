@@ -351,6 +351,8 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
           } as jobsApi.Application,
         ],
         total: 3,
+        limit: 30,
+        offset: 0,
       });
     const fetchSpy = vi
       .spyOn(jobsApi, 'fetchJob')
@@ -393,6 +395,7 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
         },
         variant: {
           id: 'var-2',
+          ownerProfileId: 'owner',
           resumeId: 'res-1',
           label: 'Platform Engineer · Datadog',
           focus: 'Platform Engineer',

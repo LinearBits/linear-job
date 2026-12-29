@@ -42,6 +42,7 @@ flowchart LR
 | [`egress-proxy.mjs`](egress-proxy.mjs) | Loopback proxy that blocks private and local network targets |
 | [`worker.test.mjs`](worker.test.mjs) | Unit tests for configuration, isolation, the loop and the proxy |
 | [`browser.test.mjs`](browser.test.mjs) | Real-Chromium test against a simulated API and employer |
+| [`browser-platforms.test.mjs`](browser-platforms.test.mjs) | Chromium tests with Workday, Greenhouse and Lever form fixtures |
 
 The runner itself (`ai-apply.js`, `ai-apply-page.js`, `fill.js` and their local imports) stays in [`extensions/job-companion`](../../extensions/job-companion/). The worker never keeps a second copy in this repository. The HTTP contract is in [API.md](../../extensions/job-companion/API.md#ai-apply-runner).
 
@@ -58,7 +59,7 @@ npm --prefix services/ai-apply-worker run test:browser
 
 `make test-worker-browser` installs what is missing and runs the browser test in one step.
 
-The browser test starts a temporary Chromium profile, a local API and a simulated employer on loopback. It checks a synthetic submission, a pause for human review, recovery after a restart and delivery of a pending report. It sends no applications to real employers.
+The browser tests start temporary Chromium profiles, a local API and simulated employers on loopback. They check recovery after a restart and delivery of a pending report. Each platform fixture exercises account creation, email verification, a new question that requires approval and sign-in on retry. The simulated employer must receive the approved résumé bytes exactly once.
 
 ## Connect one account
 

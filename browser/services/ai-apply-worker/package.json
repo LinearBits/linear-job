@@ -13,7 +13,7 @@
   "scripts": {
     "start": "node worker.mjs",
     "test": "node --test worker.test.mjs",
-    "test:browser": "node --test browser.test.mjs",
+    "test:browser": "node --test --test-concurrency=1 browser.test.mjs browser-platforms.test.mjs",
     "browser:install": "playwright install chromium"
   },
   "dependencies": {

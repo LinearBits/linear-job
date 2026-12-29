@@ -69,8 +69,8 @@ test('real Chromium pauses on review and resumes later work after delivering the
   const fixtureChromium = {
     launchPersistentContext: (profile, options) => chromium.launchPersistentContext(profile, {
       ...options,
-      proxy: { ...options.proxy, bypass: `${options.proxy.bypass},${new URL(employerBase).host}` },
-      args: [...options.args, '--ignore-certificate-errors'],
+      proxy: { server: 'http://127.0.0.1:1', bypass: '127.0.0.1' },
+      args: [...options.args, '--ignore-certificate-errors', '--disable-background-networking'],
     }),
   };
   let worker;

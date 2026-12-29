@@ -294,9 +294,7 @@ function JobsHomeContent() {
               day: 'numeric',
             })}
           </p>
-          <h1 className="jobs-home-head__title jobs-editorial-title text-3xl sm:text-4xl">
-            Today
-          </h1>
+          <h1 className="jobs-home-head__title jobs-editorial-title text-3xl sm:text-4xl">Today</h1>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <SetupChip />

@@ -85,9 +85,7 @@ export function TechSkillInterviewPanel({
                 </div>
                 <div className="font-semibold text-ink text-[12px]">{q.question}</div>
                 {q.conciseAnswer ? (
-                  <div className="text-ink2 text-[12px] mt-0.5 line-clamp-2">
-                    {q.conciseAnswer}
-                  </div>
+                  <div className="text-ink2 text-[12px] mt-0.5 line-clamp-2">{q.conciseAnswer}</div>
                 ) : null}
                 {q.redFlags[0] ? (
                   <div className="text-ink3 text-[12px] mt-0.5">

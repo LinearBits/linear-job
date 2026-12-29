@@ -15,7 +15,8 @@
  */
 .jobs-app {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  --jobs-font-display: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, Cambria, serif;
+  --jobs-font-display:
+    'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', Georgia, Cambria, serif;
   --jobs-radius-control: 0.5rem;
   --jobs-radius-section: 0.75rem;
   --jobs-radius-card: 0.75rem;
@@ -46,15 +47,9 @@
     color-mix(in oklab, var(--jobs-aqua) 8%, var(--jobs-card-surface)) 52%,
     color-mix(in oklab, var(--jobs-sky) 9%, var(--jobs-card-surface)) 100%
   );
-  --jobs-shadow-card:
-    0 1px 2px rgb(36 31 26 / 0.04),
-    0 8px 24px -18px rgb(36 31 26 / 0.14);
-  --jobs-shadow-lift:
-    0 2px 6px rgb(36 31 26 / 0.06),
-    0 14px 30px -18px rgb(36 31 26 / 0.18);
-  --jobs-shadow-paper:
-    0 1px 2px rgb(36 31 26 / 0.05),
-    0 18px 40px -24px rgb(36 31 26 / 0.18);
+  --jobs-shadow-card: 0 1px 2px rgb(36 31 26 / 0.04), 0 8px 24px -18px rgb(36 31 26 / 0.14);
+  --jobs-shadow-lift: 0 2px 6px rgb(36 31 26 / 0.06), 0 14px 30px -18px rgb(36 31 26 / 0.18);
+  --jobs-shadow-paper: 0 1px 2px rgb(36 31 26 / 0.05), 0 18px 40px -24px rgb(36 31 26 / 0.18);
 }
 :root.dark .jobs-app {
   --jobs-paper: #171512;
@@ -74,15 +69,9 @@
     color-mix(in oklab, var(--jobs-aqua) 8%, var(--jobs-card-surface)) 52%,
     color-mix(in oklab, var(--jobs-sky) 10%, var(--jobs-card-surface)) 100%
   );
-  --jobs-shadow-card:
-    0 1px 2px rgb(0 0 0 / 0.24),
-    0 8px 24px -18px rgb(0 0 0 / 0.46);
-  --jobs-shadow-lift:
-    0 2px 6px rgb(0 0 0 / 0.28),
-    0 14px 30px -18px rgb(0 0 0 / 0.52);
-  --jobs-shadow-paper:
-    0 1px 2px rgb(0 0 0 / 0.32),
-    0 18px 40px -24px rgb(0 0 0 / 0.58);
+  --jobs-shadow-card: 0 1px 2px rgb(0 0 0 / 0.24), 0 8px 24px -18px rgb(0 0 0 / 0.46);
+  --jobs-shadow-lift: 0 2px 6px rgb(0 0 0 / 0.28), 0 14px 30px -18px rgb(0 0 0 / 0.52);
+  --jobs-shadow-paper: 0 1px 2px rgb(0 0 0 / 0.32), 0 18px 40px -24px rgb(0 0 0 / 0.58);
 }
 
 .jobs-app .jobs-editorial-title {
@@ -100,7 +89,8 @@
 
 .jobs-app .jobs-studio-surface {
   background: var(--jobs-card-surface);
-  border: 1px solid color-mix(in oklab, var(--jobs-ink-warm) 10%, var(--border-default, var(--border)));
+  border: 1px solid
+    color-mix(in oklab, var(--jobs-ink-warm) 10%, var(--border-default, var(--border)));
   border-radius: var(--jobs-radius-card);
   box-shadow: var(--jobs-shadow-card);
 }

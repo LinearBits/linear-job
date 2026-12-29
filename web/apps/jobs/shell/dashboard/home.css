@@ -62,7 +62,8 @@
   justify-content: space-between;
   gap: 0.75rem 1rem;
   padding-bottom: 0.625rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--jobs-ink-warm, var(--text)) 10%, var(--border-default, var(--border)));
+  border-bottom: 1px solid
+    color-mix(in oklab, var(--jobs-ink-warm, var(--text)) 10%, var(--border-default, var(--border)));
 }
 .jobs-app .jobs-home-head__title {
   margin: 0;

@@ -28,15 +28,13 @@ export function OfferStudioWorkbench({
   const [tab, setTab] = useState<StudioTab>('vesting');
   const [playbookOpen, setPlaybookOpen] = useState(false);
   return (
-    <section
-      aria-label="Offer analysis studio"
-      className="jobs-studio-surface mt-4 grid gap-3 p-4"
-    >
+    <section aria-label="Offer analysis studio" className="jobs-studio-surface mt-4 grid gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] pb-2.5">
         <div>
           <h3 className="jobs-editorial-title text-xl text-ink">Compensation studio</h3>
           <p className="text-xs text-ink3">
-            Explore 4-year equity vesting, approximate take-home pay, counter-offer drafts, and revocable share links.
+            Explore 4-year equity vesting, approximate take-home pay, counter-offer drafts, and
+            revocable share links.
           </p>
         </div>
         <div role="tablist" aria-label="Compensation tools" className="flex flex-wrap gap-1.5">

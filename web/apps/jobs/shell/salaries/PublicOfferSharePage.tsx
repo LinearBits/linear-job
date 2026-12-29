@@ -51,7 +51,8 @@ export function PublicOfferSharePage() {
       </JobsScrollFrame>
     );
   }
-  const currency = typeof query.data.snapshot.currency === 'string' ? query.data.snapshot.currency : 'USD';
+  const currency =
+    typeof query.data.snapshot.currency === 'string' ? query.data.snapshot.currency : 'USD';
   const rows = Array.isArray(query.data.snapshot.offers)
     ? (query.data.snapshot.offers as SharedOfferRow[])
     : [];
@@ -65,21 +66,35 @@ export function PublicOfferSharePage() {
           <p className="jobs-editorial-kicker">Read-only offer snapshot</p>
           <h1 className="jobs-editorial-title mt-1 text-4xl text-ink">{query.data.title}</h1>
           <p className="mt-1 text-xs text-ink3">
-            Link expires {new Date(query.data.expiresAt).toLocaleDateString()}. Figures are shared as of{' '}
-            {new Date(query.data.createdAt).toLocaleDateString()}.
+            Link expires {new Date(query.data.expiresAt).toLocaleDateString()}. Figures are shared
+            as of {new Date(query.data.createdAt).toLocaleDateString()}.
           </p>
         </header>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {rows.map((row, idx) => (
             <article key={idx} className="jobs-studio-surface grid gap-2 p-5">
-              <h2 className="jobs-editorial-title text-xl text-ink">{row.name || `Offer ${idx + 1}`}</h2>
+              <h2 className="jobs-editorial-title text-xl text-ink">
+                {row.name || `Offer ${idx + 1}`}
+              </h2>
               <p className="text-2xl font-semibold tabular-nums text-ink">{fmt(row.annualized)}</p>
               <p className="text-xs text-ink3">Annualized total comp</p>
               <dl className="mt-2 grid grid-cols-2 gap-2 border-t border-[var(--jobs-hairline)] pt-3 text-xs">
-                <div><dt className="text-ink3">Base</dt><dd className="tabular-nums font-medium">{fmt(row.base)}</dd></div>
-                <div><dt className="text-ink3">Bonus</dt><dd className="tabular-nums font-medium">{fmt(row.bonus)}</dd></div>
-                <div><dt className="text-ink3">Equity / yr</dt><dd className="tabular-nums font-medium">{fmt(row.equityYearly)}</dd></div>
-                <div><dt className="text-ink3">Sign-on</dt><dd className="tabular-nums font-medium">{fmt(row.signOn)}</dd></div>
+                <div>
+                  <dt className="text-ink3">Base</dt>
+                  <dd className="tabular-nums font-medium">{fmt(row.base)}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink3">Bonus</dt>
+                  <dd className="tabular-nums font-medium">{fmt(row.bonus)}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink3">Equity / yr</dt>
+                  <dd className="tabular-nums font-medium">{fmt(row.equityYearly)}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink3">Sign-on</dt>
+                  <dd className="tabular-nums font-medium">{fmt(row.signOn)}</dd>
+                </div>
               </dl>
             </article>
           ))}

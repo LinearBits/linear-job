@@ -15,7 +15,6 @@ import { ResumeMatchesPanel } from './ResumeMatchesPanel';
 afterEach(cleanup);
 
 describe('ResumeMatchesPanel (Zero-Crawl)', () => {
-
   it('keeps on-device drafts private in ResumeMatchesPanel', () => {
     render(
       <MemoryRouter>

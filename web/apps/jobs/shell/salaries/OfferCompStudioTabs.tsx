@@ -12,11 +12,7 @@ import {
   VESTING_SCHEDULES,
   type VestingSchedule,
 } from './offerCompModel';
-import {
-  createOfferShare,
-  listOfferShares,
-  revokeOfferShare,
-} from './offerSharesApi';
+import { createOfferShare, listOfferShares, revokeOfferShare } from './offerSharesApi';
 
 export interface StudioOfferInput {
   name: string;
@@ -28,7 +24,13 @@ export interface StudioOfferInput {
   annualized: number;
 }
 
-export function OfferVestingPanel({ offers, currency }: { offers: StudioOfferInput[]; currency: string }) {
+export function OfferVestingPanel({
+  offers,
+  currency,
+}: {
+  offers: StudioOfferInput[];
+  currency: string;
+}) {
   const [scheduleId, setScheduleId] = useState<VestingSchedule['id']>('standard');
   const [growthPct, setGrowthPct] = useState(0);
   const fmt = (n: number) => formatMoney(n, currency, { compact: false, maxFractionDigits: 0 });
@@ -51,7 +53,9 @@ export function OfferVestingPanel({ offers, currency }: { offers: StudioOfferInp
             className="h-9 rounded-lg border border-edge bg-panel px-2.5 text-sm text-ink"
           >
             {VESTING_SCHEDULES.map((s) => (
-              <option key={s.id} value={s.id}>{s.label}</option>
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
             ))}
           </select>
         </label>
@@ -118,7 +122,13 @@ export function OfferVestingPanel({ offers, currency }: { offers: StudioOfferInp
   );
 }
 
-export function OfferTakeHomePanel({ offers, currency }: { offers: StudioOfferInput[]; currency: string }) {
+export function OfferTakeHomePanel({
+  offers,
+  currency,
+}: {
+  offers: StudioOfferInput[];
+  currency: string;
+}) {
   const [locationId, setLocationId] = useState('austin');
   const fmt = (n: number) => formatMoney(n, currency, { compact: false, maxFractionDigits: 0 });
   const populated = offers.filter((o) => o.annualized > 0);
@@ -135,7 +145,9 @@ export function OfferTakeHomePanel({ offers, currency }: { offers: StudioOfferIn
             className="h-9 rounded-lg border border-edge bg-panel px-2.5 text-sm text-ink"
           >
             {LOCATION_PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>{p.label}</option>
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
             ))}
           </select>
         </label>
@@ -146,7 +158,9 @@ export function OfferTakeHomePanel({ offers, currency }: { offers: StudioOfferIn
         </p>
       </div>
       {populated.length === 0 ? (
-        <p className="py-3 text-sm text-ink3">Enter compensation figures to see net take-home estimates.</p>
+        <p className="py-3 text-sm text-ink3">
+          Enter compensation figures to see net take-home estimates.
+        </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {populated.map((offer, idx) => {
@@ -185,7 +199,13 @@ export function OfferTakeHomePanel({ offers, currency }: { offers: StudioOfferIn
   );
 }
 
-export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOfferInput[]; currency: string }) {
+export function OfferCounterScriptPanel({
+  offers,
+  currency,
+}: {
+  offers: StudioOfferInput[];
+  currency: string;
+}) {
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [roleTitle, setRoleTitle] = useState('');
   const [copied, setCopied] = useState(false);
@@ -208,7 +228,15 @@ export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOf
       currencyFormatter: fmt,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chosen?.name, chosen?.base, chosen?.annualized, rival?.name, rival?.annualized, roleTitle, currency]);
+  }, [
+    chosen?.name,
+    chosen?.base,
+    chosen?.annualized,
+    rival?.name,
+    rival?.annualized,
+    roleTitle,
+    currency,
+  ]);
 
   const copy = async () => {
     await navigator.clipboard?.writeText(script);
@@ -217,7 +245,11 @@ export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOf
   };
 
   if (!chosen || chosen.annualized <= 0) {
-    return <p className="py-3 text-sm text-ink3">Enter at least one offer to draft a counter-offer email.</p>;
+    return (
+      <p className="py-3 text-sm text-ink3">
+        Enter at least one offer to draft a counter-offer email.
+      </p>
+    );
   }
   return (
     <div className="grid gap-3">
@@ -230,7 +262,9 @@ export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOf
             className="h-9 rounded-lg border border-edge bg-panel px-2.5 text-sm text-ink"
           >
             {offers.map((o, idx) => (
-              <option key={idx} value={idx}>{o.name.trim() || `Offer ${idx + 1}`}</option>
+              <option key={idx} value={idx}>
+                {o.name.trim() || `Offer ${idx + 1}`}
+              </option>
             ))}
           </select>
         </label>
@@ -245,7 +279,11 @@ export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOf
           />
         </label>
         <button type="button" onClick={() => void copy()} className="jobs-btn-hue">
-          {copied ? <CheckIcon className="size-3.5" aria-hidden /> : <CopyIcon className="size-3.5" aria-hidden />}
+          {copied ? (
+            <CheckIcon className="size-3.5" aria-hidden />
+          ) : (
+            <CopyIcon className="size-3.5" aria-hidden />
+          )}
           {copied ? 'Copied' : 'Copy script'}
         </button>
       </div>
@@ -260,7 +298,13 @@ export function OfferCounterScriptPanel({ offers, currency }: { offers: StudioOf
   );
 }
 
-export function OfferSharePanel({ offers, currency }: { offers: StudioOfferInput[]; currency: string }) {
+export function OfferSharePanel({
+  offers,
+  currency,
+}: {
+  offers: StudioOfferInput[];
+  currency: string;
+}) {
   const signedIn = useSignedIn();
   const runtime = useAppRuntime();
   const queryClient = useQueryClient(runtime.queryClient);
@@ -301,7 +345,8 @@ export function OfferSharePanel({ offers, currency }: { offers: StudioOfferInput
   if (!signedIn) {
     return (
       <p className="py-3 text-sm text-ink3">
-        Sign in to create revocable, expiring read-only snapshot links to share with mentors or partners.
+        Sign in to create revocable, expiring read-only snapshot links to share with mentors or
+        partners.
       </p>
     );
   }
@@ -353,7 +398,9 @@ export function OfferSharePanel({ offers, currency }: { offers: StudioOfferInput
         </button>
       </div>
       {createMutation.isError ? (
-        <p role="alert" className="text-xs text-bad">Could not create share link. Try again.</p>
+        <p role="alert" className="text-xs text-bad">
+          Could not create share link. Try again.
+        </p>
       ) : null}
       <div className="grid gap-2">
         {(sharesQuery.data ?? []).map((share) => {
@@ -366,11 +413,20 @@ export function OfferSharePanel({ offers, currency }: { offers: StudioOfferInput
               <Link2Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
               <span className="min-w-0 flex-1 truncate font-medium text-ink">{share.title}</span>
               <span className="tabular-nums text-ink3">
-                {share.viewCount} views · {active ? `expires ${new Date(share.expiresAt).toLocaleDateString()}` : share.revokedAt ? 'Revoked' : 'Expired'}
+                {share.viewCount} views ·{' '}
+                {active
+                  ? `expires ${new Date(share.expiresAt).toLocaleDateString()}`
+                  : share.revokedAt
+                    ? 'Revoked'
+                    : 'Expired'}
               </span>
               {active ? (
                 <>
-                  <button type="button" className="jobs-btn-soft" onClick={() => void copyLink(share.slug)}>
+                  <button
+                    type="button"
+                    className="jobs-btn-soft"
+                    onClick={() => void copyLink(share.slug)}
+                  >
                     {copiedSlug === share.slug ? 'Copied' : 'Copy link'}
                   </button>
                   <button

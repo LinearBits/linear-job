@@ -110,7 +110,9 @@ export function EmployerScorecardPanel({
             className="h-8 rounded-lg border border-edge bg-panel px-2.5 text-xs text-ink"
           >
             {[5, 4, 3, 2, 1].map((n) => (
-              <option key={n} value={n}>{n} / 5</option>
+              <option key={n} value={n}>
+                {n} / 5
+              </option>
             ))}
           </select>
         </label>
@@ -122,7 +124,9 @@ export function EmployerScorecardPanel({
             className="h-8 rounded-lg border border-edge bg-panel px-2.5 text-xs text-ink"
           >
             {(Object.keys(RECOMMENDATION_LABELS) as ScorecardRecommendation[]).map((rec) => (
-              <option key={rec} value={rec}>{RECOMMENDATION_LABELS[rec]}</option>
+              <option key={rec} value={rec}>
+                {RECOMMENDATION_LABELS[rec]}
+              </option>
             ))}
           </select>
         </label>
@@ -137,13 +141,17 @@ export function EmployerScorecardPanel({
               value={item.score}
               onChange={(e) =>
                 setCriteria((prev) =>
-                  prev.map((row, rIdx) => (rIdx === idx ? { ...row, score: Number(e.target.value) } : row)),
+                  prev.map((row, rIdx) =>
+                    rIdx === idx ? { ...row, score: Number(e.target.value) } : row,
+                  ),
                 )
               }
               className="h-7 rounded-md border border-edge bg-panel px-2 text-xs tabular-nums text-ink"
             >
               {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>{n}</option>
+                <option key={n} value={n}>
+                  {n}
+                </option>
               ))}
             </select>
             <input
@@ -180,7 +188,9 @@ export function EmployerScorecardPanel({
           onClick={() => saveMutation.mutate()}
           className="jobs-btn-hue"
         >
-          {saveMutation.isPending ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
+          {saveMutation.isPending ? (
+            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+          ) : null}
           Save scorecard
         </button>
       </div>

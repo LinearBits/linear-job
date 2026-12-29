@@ -58,45 +58,44 @@ function AIApplyWorkspace() {
   const dockInspector = Boolean(studio && roomy && studio.prefs.rightOpen);
   const viewParam = searchParams.get('view');
   const runParam = searchParams.get('run');
-  const [tab, setTab] = useState<AIApplyTab>(() => tabFromUrl(viewParam));
-  const [stage, setStage] = useState<CockpitStage>(() =>
+  const tab = tabFromUrl(viewParam);
+  const stage: CockpitStage =
     viewParam === 'saved'
       ? 'saved'
       : viewParam === 'deck' || viewParam === 'discover'
         ? 'discover'
-        : 'inspector',
-  );
-  const tabRef = useRef(tab);
-  tabRef.current = tab;
+        : 'inspector';
   const location = useLocation();
   const ownRewrite =
     (location.state as typeof AI_APPLY_OWN_REWRITE | null)?.aiApplyRewrite === true;
 
-  useEffect(() => {
-    const fromUrl = tabFromUrl(viewParam);
-    if (fromUrl !== tabRef.current) setTab(fromUrl);
-    if (viewParam === 'deck' || viewParam === 'discover') setStage('discover');
-    else if (viewParam === 'saved') setStage('saved');
-    else if (fromUrl === 'apply' && !ownRewrite) setStage('inspector');
-  }, [location.key, ownRewrite, viewParam, runParam]);
+  const updateViewParams = useCallback(
+    (nextTab: AIApplyTab, nextStage: CockpitStage) => {
+      const wantView =
+        nextTab === 'apply' ? (nextStage === 'inspector' ? null : nextStage) : nextTab;
+      const strayFilters =
+        nextTab !== 'activity' && ACTIVITY_FILTER_PARAMS.some((key) => searchParams.has(key));
+      if (viewParam === wantView && !strayFilters) return;
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (wantView === null) next.delete('view');
+          else next.set('view', wantView);
+          if (nextTab !== 'activity') for (const key of ACTIVITY_FILTER_PARAMS) next.delete(key);
+          return next;
+        },
+        { replace: true, state: AI_APPLY_OWN_REWRITE },
+      );
+    },
+    [searchParams, setSearchParams, viewParam],
+  );
 
   useEffect(() => {
-    const wantView = tab === 'apply' ? (stage === 'inspector' ? null : stage) : tab;
-    const strayFilters =
-      tab !== 'activity' && ACTIVITY_FILTER_PARAMS.some((key) => searchParams.has(key));
-    if (viewParam === wantView && !strayFilters) return;
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (wantView === null) next.delete('view');
-        else next.set('view', wantView);
-        if (tab !== 'activity') for (const key of ACTIVITY_FILTER_PARAMS) next.delete(key);
-        return next;
-      },
-      { replace: true, state: AI_APPLY_OWN_REWRITE },
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, stage]);
+    if (tab === 'activity') return;
+    if (ACTIVITY_FILTER_PARAMS.some((key) => searchParams.has(key))) {
+      updateViewParams(tab, stage);
+    }
+  }, [searchParams, stage, tab, updateViewParams]);
 
   const [applicationById, setApplicationById] = useState<Map<string, Application>>(() => new Map());
   const [runStatusFilter, setRunStatusFilter] = useState<
@@ -106,7 +105,6 @@ function AIApplyWorkspace() {
   useEffect(() => {
     if (runParam && !ownRewrite) {
       setSelectedRunId(runParam);
-      setStage('inspector');
       if (viewParam === 'activity') setMobileInspectorOpen(true);
     }
   }, [location.key, ownRewrite, runParam, viewParam]);
@@ -247,10 +245,10 @@ function AIApplyWorkspace() {
   useEffect(() => {
     if (ownRewrite || tab !== 'apply' || stage !== 'inspector') return;
     if (selectedActivityRun?.id === runParam && !activeRuns.includes(selectedActivityRun)) {
-      setTab('activity');
+      updateViewParams('activity', 'inspector');
       setMobileInspectorOpen(true);
     }
-  }, [activeRuns, ownRewrite, runParam, selectedActivityRun, stage, tab]);
+  }, [activeRuns, ownRewrite, runParam, selectedActivityRun, stage, tab, updateViewParams]);
 
   const simulatorCandidates = useMemo(() => simulatorCandidatesFrom(activityRuns), [activityRuns]);
 
@@ -267,8 +265,7 @@ function AIApplyWorkspace() {
       }: { stage?: CockpitStage; runId?: string | undefined; then?: (() => void) | undefined } = {},
     ) => {
       const open = () => {
-        setTab(nextTab);
-        setStage(nextStage);
+        updateViewParams(nextTab, nextStage);
         if (runId) setSelectedRunId(runId);
         then?.();
       };
@@ -276,7 +273,7 @@ function AIApplyWorkspace() {
       if (nextTab === tab && sameStage && (!runId || runId === shownRunId)) open();
       else leaveUnsaved(open);
     },
-    [shownRunId, stage, tab],
+    [shownRunId, stage, tab, updateViewParams],
   );
 
   /** In one column the inspector sits under the queue, so a pick there scrolls to it. */

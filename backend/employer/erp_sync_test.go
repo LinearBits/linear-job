@@ -140,3 +140,30 @@ func TestRecordSyncFailureSummarizesFirstErrorAndClampsLength(t *testing.T) {
 		t.Fatalf("report = %+v", report)
 	}
 }
+
+func TestERPRetryDelayAndTruncateSyncError(t *testing.T) {
+	want := map[int]time.Duration{
+		0: 5 * time.Minute,
+		1: 5 * time.Minute,
+		2: 15 * time.Minute,
+		3: time.Hour,
+		4: 6 * time.Hour,
+		5: 24 * time.Hour,
+		9: 24 * time.Hour,
+	}
+	for attempts, d := range want {
+		if got := erpRetryDelay(attempts); got != d {
+			t.Errorf("erpRetryDelay(%d) = %v, want %v", attempts, got, d)
+		}
+	}
+	if got := truncateSyncError(nil); got != "" {
+		t.Errorf("truncateSyncError(nil) = %q", got)
+	}
+	long := make([]byte, 400)
+	for i := range long {
+		long[i] = 'a'
+	}
+	if got := truncateSyncError(errors.New(string(long))); len([]rune(got)) != 300 || got[297:] != "..." {
+		t.Errorf("truncateSyncError length = %d, tail = %q", len([]rune(got)), got[len(got)-3:])
+	}
+}

@@ -285,7 +285,9 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 			report.SkippedClosedHires++
 		}
 	}
-	if due, derr := s.repo.dueERPSyncFailures(ctx, link.OrganizationID, 50); derr == nil {
+	if due, derr := s.repo.dueERPSyncFailures(ctx, link.OrganizationID, 50); derr != nil {
+		slog.WarnContext(ctx, "jobs: erp due dead-letter lookup failed", "organization_id", link.OrganizationID, "error", derr)
+	} else {
 		for _, item := range due {
 			switch item.EntityType {
 			case "posting":

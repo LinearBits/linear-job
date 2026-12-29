@@ -68,6 +68,7 @@ var seekerErasureRules = []jobcontract.ErasureRule{
 	{Table: "jobs.resume_variants", Column: "owner_profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "jobs.resumes", Column: "owner_profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "jobs.resume_upload_usage", Column: "owner_profile_id", Action: jobcontract.ErasureDelete, Optional: true},
+	{Table: "jobs.offer_share_links", Column: "owner_profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{
 		Table: "jobs.jobtrace_credit_ledger", Column: "profile_id", Action: jobcontract.ErasureRetain,
 		Reason: "Financial ledger. Credits are bought; the ledger is the record of " +

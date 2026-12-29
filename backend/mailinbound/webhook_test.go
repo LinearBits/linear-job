@@ -457,3 +457,105 @@ func TestHandleWebhookRoutesExclusivelyOnReceivedForAndCapsFanOut(t *testing.T) 
 		t.Fatalf("capped lookups = %d, want %d", len(store.lookups), maxInboundWebhookRecipients)
 	}
 }
+
+type stageRetryStore struct {
+	InboundStore
+	seen        map[string]bool
+	labelCalls  int
+	advanceErr  error
+	advanceCall int
+}
+
+func (s *stageRetryStore) ResendWebhookEventProcessed(_ context.Context, id string) (bool, error) {
+	return s.seen[id], nil
+}
+func (s *stageRetryStore) TryRecordResendWebhookEvent(_ context.Context, id, _ string) (bool, error) {
+	if s.seen[id] {
+		return false, nil
+	}
+	s.seen[id] = true
+	return true, nil
+}
+func (s *stageRetryStore) LookupInboxProfile(_ context.Context, _ string) (*applymail.InboxProfile, error) {
+	return &applymail.InboxProfile{ProfileID: "prof-1", ApplyInboxEnabled: true}, nil
+}
+func (s *stageRetryStore) HeldInboxProfile(context.Context, string) (*applymail.InboxProfile, error) {
+	return nil, nil
+}
+func (s *stageRetryStore) GetEmailMessageByProviderID(context.Context, string, string) (*applymail.EmailMessage, error) {
+	return nil, nil
+}
+func (s *stageRetryStore) OutboundThreadByMessageIDs(context.Context, string, []string) (*applymail.EmailThread, error) {
+	return &applymail.EmailThread{ID: "thread-1", ApplicationID: "app-1"}, nil
+}
+func (s *stageRetryStore) QuotesOutboundMessage(context.Context, string, string, []string) (bool, error) {
+	return true, nil
+}
+func (s *stageRetryStore) AppendEmailMessageToThread(context.Context, string, string, string, string, string, string, []string, string, string, json.RawMessage) (applymail.EmailMessage, error) {
+	return applymail.EmailMessage{ID: 1, ReceivedAt: time.Now().UTC()}, nil
+}
+func (s *stageRetryStore) MarkEmailMessageSenderVerified(context.Context, int64, string) error {
+	return nil
+}
+func (s *stageRetryStore) ReviveEmailThread(context.Context, string, string) error { return nil }
+func (s *stageRetryStore) InboundMailFlood(context.Context, string) bool           { return false }
+func (s *stageRetryStore) RecordRecruiterActivity(context.Context, string, string, string, time.Time) error {
+	return nil
+}
+func (s *stageRetryStore) AdvanceApplicationStatusFromMail(context.Context, string, string, string) error {
+	s.advanceCall++
+	return s.advanceErr
+}
+func (s *stageRetryStore) SetEmailMessageLabel(context.Context, int64, string, string) (bool, error) {
+	s.labelCalls++
+	return true, nil
+}
+
+func TestInboundMailStageTransitionFailureReturns500BeforeLabeling(t *testing.T) {
+	key := []byte("inbound-webhook-retry-key")
+	secret := "whsec_" + base64.StdEncoding.EncodeToString(key)
+	mailSvc := sharedmail.NewService(nil, sharedmail.Config{
+		ApplyMailDomain:     "careers.example.test",
+		ResendWebhookSecret: secret,
+	})
+	store := &stageRetryStore{
+		seen:       map[string]bool{},
+		advanceErr: errors.New("transient db failure"),
+	}
+	h := NewHandler(mailSvc, store, nil, nil)
+	h.fetchReceived = func(context.Context, string) (*sharedmail.ReceivedEmail, error) {
+		return &sharedmail.ReceivedEmail{
+			ID:      "re_stage_1",
+			From:    "recruiter@employer.example",
+			To:      []string{"ada@careers.example.test"},
+			Subject: "Re: Your application",
+			Text:    "Please choose a time for your interview at https://scheduler.example.com/ada.",
+			RawJSON: json.RawMessage(`{"in_reply_to":"<sent-1@careers.example.test>"}`),
+		}, nil
+	}
+
+	payload := `{"type":"email.received","data":{"email_id":"re_stage_1","received_for":["ada@careers.example.test"]}}`
+	req := httptest.NewRequest(http.MethodPost, "/api/mail/inbound/webhook", strings.NewReader(payload))
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	msgID := "svix-stage-1"
+	mac := hmac.New(sha256.New, key)
+	_, _ = mac.Write([]byte(msgID + "." + ts + "." + payload))
+	req.Header.Set("svix-id", msgID)
+	req.Header.Set("svix-timestamp", ts)
+	req.Header.Set("svix-signature", "v1,"+base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+	rec := httptest.NewRecorder()
+	h.handleWebhook(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if store.advanceCall != 1 {
+		t.Fatalf("advance calls = %d, want 1", store.advanceCall)
+	}
+	if store.labelCalls != 0 {
+		t.Fatalf("label calls = %d, want 0 (must not label before stage transition succeeds)", store.labelCalls)
+	}
+	if store.seen[msgID] {
+		t.Fatal("webhook event must not be committed when stage transition fails")
+	}
+}

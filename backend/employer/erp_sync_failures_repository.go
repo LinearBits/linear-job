@@ -55,9 +55,15 @@ on conflict (organization_id, entity_type, entity_id) do update set
   last_error = excluded.last_error,
   first_failed_at = case when jobs.employer_erp_sync_failures.resolved_at is not null then now() else jobs.employer_erp_sync_failures.first_failed_at end,
   last_failed_at = now(),
-  next_retry_at = now() + make_interval(secs => $5),
+  next_retry_at = now() + case
+    when jobs.employer_erp_sync_failures.resolved_at is not null then interval '5 minutes'
+    when jobs.employer_erp_sync_failures.attempts + 1 = 2 then interval '15 minutes'
+    when jobs.employer_erp_sync_failures.attempts + 1 = 3 then interval '1 hour'
+    when jobs.employer_erp_sync_failures.attempts + 1 = 4 then interval '6 hours'
+    else interval '24 hours'
+  end,
   resolved_at = null`,
-		organizationID, entityType, entityID, msg, erpRetryDelay(2).Seconds())
+		organizationID, entityType, entityID, msg)
 	return err
 }
 

@@ -226,6 +226,12 @@ var exportQueries = []jobcontract.ExportQuery{
                 from jobs.jobtrace_offers where profile_id = $1 order by updated_at desc`,
 	},
 	{
+		// slug is omitted so active share URLs are not copied into downloaded exports.
+		Key: "job_offer_share_links", Table: "jobs.offer_share_links", Optional: true,
+		SQL: `select id::text, title, snapshot, view_count, expires_at, revoked_at, created_at
+                from jobs.offer_share_links where owner_profile_id = $1 order by created_at desc`,
+	},
+	{
 		Key: "job_interview_prep_notes", Table: "jobs.jobtrace_interview_prep_notes", Optional: true,
 		SQL: `select application_id::text, round_name, round_type, scheduled_at, interviewers,
                      questions_asked, notes, rating, outcome, created_at, updated_at

@@ -341,8 +341,16 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
             jobCompany: 'Datadog',
             status: 'saved',
           } as jobsApi.Application,
+          {
+            id: 'app-3',
+            jobId: '',
+            jobTitle: 'Manual posting',
+            jobCompany: 'Example',
+            detailOmitted: true,
+            status: 'saved',
+          } as jobsApi.Application,
         ],
-        total: 2,
+        total: 3,
       });
     const fetchSpy = vi
       .spyOn(jobsApi, 'fetchJob')
@@ -351,6 +359,14 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
         ok: true,
         job: { id: 'job-2', description: 'Build distributed Go services' } as jobsApi.JobDetail,
       });
+    const detailSpy = vi.spyOn(jobsApi, 'getApplication').mockResolvedValue({
+      id: 'app-3',
+      jobId: '',
+      jobTitle: 'Manual posting',
+      jobCompany: 'Example',
+      capturedDescription: 'Maintain React and TypeScript applications.',
+      notes: 'Private notes',
+    } as jobsApi.Application);
     const customizeSpy = vi.spyOn(resumesApi, 'customizeResume').mockResolvedValue({
       ok: true,
       result: {
@@ -431,5 +447,14 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
       expect.objectContaining({ savedTokens: 1500 }),
       true,
     );
+    fireEvent.click(screen.getByRole('button', { name: /Manual posting/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tailor & save 1 variant/i }));
+    await waitFor(() => expect(customizeSpy).toHaveBeenCalledTimes(2));
+    expect(detailSpy).toHaveBeenCalledWith('app-3');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(customizeSpy.mock.calls[1]?.[1]).toMatchObject({
+      jobDescription: 'Maintain React and TypeScript applications.',
+    });
+    expect(customizeSpy.mock.calls[1]?.[1]).not.toHaveProperty('jobId');
   });
 });

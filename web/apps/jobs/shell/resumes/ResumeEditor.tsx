@@ -98,7 +98,6 @@ export function ResumeEditor({
     dialogs,
     prefs,
     services,
-    matches,
     history,
     target,
     tailor,
@@ -389,7 +388,6 @@ export function ResumeEditor({
               resume={resume}
               state={state}
               history={history}
-              matches={matches}
               target={target}
               shownTarget={shownTarget}
               tailor={tailor}

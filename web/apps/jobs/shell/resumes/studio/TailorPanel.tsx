@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { TailorVariantsCard } from './TailorVariantsCard';
 import { countLabel } from '@/lib/utils/plural';
-import { fetchJob } from '@jobs/shell/jobs/data/jobsApi';
+import { trackedTarget } from './trackedTarget';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import {
   scoreResumeAgainstJob,
@@ -77,6 +77,7 @@ export function TailorPanel({
   const [deep, setDeep] = useState<AtsScoreResult | null>(null);
   const [deepBusy, setDeepBusy] = useState(false);
   const [deepError, setDeepError] = useState('');
+  const [postingError, setPostingError] = useState('');
   const { coverage, keywords } = target;
   const steps = tailoringChecklist(mapping, target.target, coverage, tailor.variants);
   const done = steps.filter((step) => step.done).length;
@@ -93,18 +94,18 @@ export function TailorPanel({
     setDeep(null);
     setDeepError('');
     setDeepBusy(false);
-  }, [target.target.description, target.target.role]);
+  }, [mapping, target.target.description, target.target.role]);
 
   const pickApplication = async (app: Application) => {
-    const res = await fetchJob(app.jobId);
-    // A posting that cannot load keeps whatever description was pasted.
-    target.update({
-      role: app.jobTitle,
-      company: app.jobCompany,
-      jobId: app.jobId,
-      ...(res.ok ? { description: res.job.description } : {}),
-    });
-    setEditing(false);
+    setPostingError('');
+    try {
+      const job = await trackedTarget(app);
+      target.update(job);
+      setEditing(!job.description);
+      if (!job.description) setPostingError('Paste the job description to compare skills.');
+    } catch (error) {
+      setPostingError(error instanceof Error ? error.message : 'Could not load this job.');
+    }
   };
 
   const runDeep = async () => {
@@ -150,6 +151,11 @@ export function TailorPanel({
   return (
     <div className="resume-studio-panel">
       <StudioCard title="Target job" aside={pipelinePicker}>
+        {postingError && (
+          <p role="alert" className="rstudio-error">
+            {postingError}
+          </p>
+        )}
         {editing || !target.isSet ? (
           <>
             <div className="grid gap-2 sm:grid-cols-2">
@@ -185,7 +191,10 @@ export function TailorPanel({
               <textarea
                 id={jdId}
                 value={target.target.description}
-                onChange={(e) => target.update({ description: e.target.value })}
+                onChange={(e) => {
+                  setPostingError('');
+                  target.update({ description: e.target.value });
+                }}
                 placeholder="Paste the job post here. What you will do and what they look for matter most."
                 rows={description ? 6 : 4}
                 maxLength={MAX_JOB_DESCRIPTION}
@@ -308,7 +317,7 @@ export function TailorPanel({
           </div>
           {coverage.missing.length > 0 ? (
             <div>
-              <p className={LABEL}>Missing · tap to add to Skills</p>
+              <p className={LABEL}>Missing from your résumé · add only skills you have</p>
               <div className="rstudio-chips">
                 {missingShown.map((keyword) => (
                   <button
@@ -320,7 +329,7 @@ export function TailorPanel({
                     data-weight={keyword.weight}
                     disabled={readOnly}
                     onClick={() => onAddSkills([keyword.label])}
-                    title={keyword.weight === 2 ? 'Named as a requirement' : 'Mentioned once'}
+                    title={keyword.requirement ?? 'Mentioned in this posting'}
                   >
                     <PlusIcon className="h-3 w-3" aria-hidden />
                     {keyword.label}
@@ -337,17 +346,7 @@ export function TailorPanel({
                   </button>
                 ) : null}
               </div>
-              {!readOnly && coverage.missing.length > 1 ? (
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="rstudio-link"
-                  title="Add only the ones you really have."
-                  onClick={() => onAddSkills(coverage.missing.map((k) => k.label))}
-                >
-                  Add all {coverage.missing.length}
-                </button>
-              ) : null}
+
               <TailorTransferableSkills
                 mapping={mapping}
                 missingKeywords={coverage.missing}

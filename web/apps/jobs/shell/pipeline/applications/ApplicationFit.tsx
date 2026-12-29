@@ -83,7 +83,11 @@ export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }
   const [open, setOpen] = useState(false);
   const description = (app.capturedDescription ?? '').replace(/\n\s*\n+/g, '\n').trim();
   const fit = app.fit;
-  if (!fit && !description && !loading && !retry) return null;
+  if (!fit && !description && !loading && !retry && !app.jobId) return null;
+  const params = new URLSearchParams({ panel: 'matches', application: app.id });
+  if (app.resumeId) params.set('resume', app.resumeId);
+  if (app.resumeVariantId) params.set('variant', app.resumeVariantId);
+  const matchHref = `${JOBS_PATHS.resumes}?${params}`;
   const total = fit ? fit.matchedSkills.length + fit.missingSkills.length : 0;
   const long = description.length > PREVIEW_LENGTH;
   return (
@@ -108,17 +112,22 @@ export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }
                   : 'Scored on role and experience'}
               </span>
             </span>
-            <Link to={JOBS_PATHS.resumes} className="ad-fit__resume">
-              Improve résumé
+            <Link to={matchHref} className="ad-fit__resume">
+              Compare skills
             </Link>
           </div>
-          <SkillList label="Skills you have" skills={fit.matchedSkills} matched />
+          <SkillList label="Matched skills" skills={fit.matchedSkills} matched />
           <SkillList label="Missing from your résumé" skills={fit.missingSkills} />
         </div>
       ) : null}
       {description ? (
         <div className="ad-jd">
           <h4>Job description</h4>
+          {!fit && (
+            <Link to={matchHref} className="ad-fit__resume">
+              Compare skills
+            </Link>
+          )}
           <p>{open || !long ? description : preview(description)}</p>
           {long ? (
             <button

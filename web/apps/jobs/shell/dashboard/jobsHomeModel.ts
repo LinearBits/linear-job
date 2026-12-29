@@ -202,6 +202,7 @@ export interface HomeActionInput {
   unread: number;
   /** Threads where the candidate wrote last and has had no reply (0 when unknown or private). */
   awaitingReplies?: number;
+  dueFollowUps?: number;
   now: number;
 }
 
@@ -209,7 +210,7 @@ export interface HomeActionInput {
  * The few things most worth doing next, most urgent first: an interview in
  * the next two days, a request waiting on a reply, unread replies, sent mail
  * still waiting on an answer, and saved roles waiting to be applied to.
- * Follow-ups have their own card.
+ * Offers and due follow-ups take precedence over inbox and saved roles.
  */
 export function nextActions(
   input: HomeActionInput,
@@ -253,6 +254,25 @@ export function nextActions(
       detail: 'An employer is waiting on a time from you.',
       cta: input.hasInbox === false ? 'View interviews' : 'Open request',
       to: input.hasInbox === false ? JOBS_PATHS.interviews : inboxThreadPath(needsReply.threadId),
+    });
+  }
+  const offers = input.stages?.stages.offer ?? 0;
+  if (offers > 0) {
+    actions.push({
+      id: 'review-offers',
+      title: `Review ${offers} ${offers === 1 ? 'offer' : 'offers'}`,
+      detail: 'Check the terms and response deadlines.',
+      cta: 'View offers',
+      to: `${JOBS_PATHS.pipeline}?stage=offer`,
+    });
+  }
+  if (input.dueFollowUps) {
+    actions.push({
+      id: 'due-follow-ups',
+      title: `${input.dueFollowUps} ${input.dueFollowUps === 1 ? 'follow-up' : 'follow-ups'} due`,
+      detail: 'Review the conversation before sending a reply.',
+      cta: 'Review follow-ups',
+      to: JOBS_PATHS.followUps,
     });
   }
   if (input.hasInbox !== false && input.unread > 0) {

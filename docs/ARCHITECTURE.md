@@ -395,14 +395,11 @@ AI.
   RAG**.
 - Each bullet can be compared and reverted in place
   (`web/apps/jobs/shell/resumes/studio/DraftDiffPicker.tsx`). The batch queue
-  (`web/apps/jobs/shell/resumes/studio/TailorBatchQueue.tsx`) takes up to five tracked jobs. It
-  depends on an endpoint that has been removed; see
-  [Retired catalog ingest](#retired-catalog-ingest).
+  (`web/apps/jobs/shell/resumes/studio/TailorBatchQueue.tsx`) takes up to five tracked jobs. It loads the saved application description first and falls back to the linked posting when needed.
 
 `?panel=tailor` opens Tailor, `?panel=encyclopedia` opens Encyclopedia and `?panel=matches` opens
 Matches. Matches no longer ranks openings on the server. To score a résumé,
-paste a job description, which goes to `POST /api/jobs/ats-score`, or open the posting with Job
-Companion.
+open Compare skills on the job card, paste a job description or open the posting with Job Companion. Compare skills loads the selected résumé and role version with the saved description, shows the evidence for matching skills and distinguishes missing evidence from confirmed gaps.
 
 Uploads are read field by field ([Reading an upload](#reading-an-upload)): contact headline and
 tagline, each role's and school's location, a project's role and link, skills one per item with
@@ -1018,6 +1015,8 @@ set its own narrower `max-w-*` wrapper inside the frame. Pages carry no hero ban
 use plain rows or compact cards with the company logo and no artwork.
 
 ### Home and data freshness
+
+Home highlights the first undismissed action. An upcoming interview or a request to reply comes first, followed by offers, due follow-ups, unread messages and saved jobs. The attention menu keeps other actions available.
 
 Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
 always show, so the Home cards list (in the ⋯ menu, with the weekly report and AI providers) holds

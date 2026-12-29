@@ -29,7 +29,7 @@ This repository holds the source of Jobs: a Go backend, a React app and an opera
 <details>
 <summary><strong>Applying</strong></summary>
 
-- **AI Apply** fills and submits applications on employer sites from your own browser. You choose every job. It stops and asks when a question needs you, such as a signature, a legal declaration or a fact it does not have. It needs a plan that includes it. ([Design](docs/ARCHITECTURE.md#ai-apply))
+- **AI Apply** fills and submits applications on employer sites from your own browser. You choose every job. It stops and asks when a question needs you, such as a signature, a legal declaration or a fact it does not have. Free includes five browser submissions once per account. Pro includes 200 monthly credits by default. New drafts require your approval before submission. ([Design](docs/ARCHITECTURE.md#ai-apply))
 - **Application kits** turn a pasted job description into a tailored résumé, a cover letter and a follow-up email. ([Design](docs/ARCHITECTURE.md#application-kits))
 - **Your own AI key.** AI features use a provider key you connect in settings. Rule-based tools work without one. ([Design](docs/ARCHITECTURE.md#ai-providers))
 

@@ -411,7 +411,8 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
           ) : null}
           <nav aria-label="Start your job search" className="flex flex-wrap gap-2">
             <Link className="jobs-btn-soft" to={JOBS_PATHS.resumes}>Create a résumé</Link>
-            <Link className="jobs-btn-soft" to={JOBS_PATHS.search}>Find or save a job</Link>
+            <Link className="jobs-btn-soft" to={JOBS_PATHS.search}>Find jobs</Link>
+            <Link className="jobs-btn-soft" to={`${JOBS_PATHS.pipeline}?add=1`}>Save a job</Link>
             <Link className="jobs-btn-soft" to={JOBS_PATHS.pipeline}>Continue on your board</Link>
           </nav>
           <ol className="jobs-card flex flex-col divide-y divide-border-muted overflow-hidden border-border-default bg-surface-100 p-0">

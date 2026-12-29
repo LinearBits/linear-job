@@ -75,7 +75,11 @@ const DOCK_PANELS: Record<
     hint: '160 tech skills, proof audit, comparisons & reference stacks',
     icon: BookOpenIcon,
   },
-  matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: TargetIcon },
+  matches: {
+    label: 'Matches',
+    hint: 'Compare skills against a saved job or pasted description',
+    icon: TargetIcon,
+  },
   prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCapIcon },
   design: { label: 'Design', hint: 'Template, page fit, color and type', icon: PaletteIcon },
   source: { label: 'File', hint: 'How we read your upload', icon: FileScanIcon },

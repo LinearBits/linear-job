@@ -399,6 +399,18 @@ describe('EmployerWorkspace', () => {
     expect(screen.getByRole('button', { name: /Designer applied/ })).toBeTruthy();
   });
 
+  it('finds a titleless hiring update by its displayed title', async () => {
+    render(<EmployerWorkspace route="dashboard" />);
+    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
+    act(() => apiMocks.notificationHandler?.({ id: 63, kind: 'application' }));
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Activity, 1 unread' }))[0]!);
+    const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+    fireEvent.change(panel.getByRole('searchbox', { name: 'Search hiring activity' }), {
+      target: { value: 'Hiring updated' },
+    });
+    expect(panel.getByRole('button', { name: /Unread: Hiring updated/ })).toBeTruthy();
+  });
+
   it('offers a visible way back to job search before an organization exists', async () => {
     apiMocks.listOrganizations.mockResolvedValue([]);
     const onWorkspaceChange = vi.fn();

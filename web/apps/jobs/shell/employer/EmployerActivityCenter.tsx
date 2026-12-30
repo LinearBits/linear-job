@@ -17,6 +17,10 @@ export function activityIdentity(event: LiveNotificationEvent): string {
   );
 }
 
+function activityTitle(event: LiveNotificationEvent): string {
+  return event.title || 'Hiring updated';
+}
+
 function eventRoute(event: LiveNotificationEvent): EmployerWorkspaceRoute {
   const kind = event.kind?.toLowerCase() ?? '';
   if (kind.includes('message') || kind.includes('reply')) return 'inbox';
@@ -60,7 +64,7 @@ export function EmployerActivityCenter({
   const term = query.trim().toLowerCase();
   const visible = events.filter((event) => {
     if (view === 'unread' && !unreadKeys.has(activityIdentity(event))) return false;
-    return [event.title, event.body, destinationLabels[eventRoute(event)]].some((field) =>
+    return [activityTitle(event), event.body, destinationLabels[eventRoute(event)]].some((field) =>
       field?.toLowerCase().includes(term),
     );
   });
@@ -198,7 +202,7 @@ export function EmployerActivityCenter({
                             )}
                           >
                             {isUnread ? <span className="sr-only">Unread: </span> : null}
-                            {event.title || 'Hiring updated'}
+                            {activityTitle(event)}
                           </span>
                           <span className="shrink-0 text-[12px] tabular-nums text-ink2">
                             {formatEmployerTimestamp(event.createdAt)}

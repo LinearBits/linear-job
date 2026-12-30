@@ -174,9 +174,11 @@ func extensionRouteRequest(pattern, token string) *http.Request {
 }
 
 type insufficientScopeBody struct {
-	Error string `json:"error"`
-	Code  string `json:"code"`
-	Scope string `json:"scope"`
+	Error  string `json:"error"`
+	Code   string `json:"code"`
+	Fields struct {
+		Scope string `json:"scope"`
+	} `json:"fields"`
 }
 
 func decodeInsufficientScope(res *httptest.ResponseRecorder) (insufficientScopeBody, bool) {
@@ -216,7 +218,7 @@ func TestExtensionRoutesRefuseTokensWithoutTheirScope(t *testing.T) {
 		res := httptest.NewRecorder()
 		extensionTestMux(store).ServeHTTP(res, extensionRouteRequest(pattern, token))
 		body, refused := decodeInsufficientScope(res)
-		if !refused || body.Scope != required || !strings.HasPrefix(body.Error, "This browser connection isn't allowed to ") {
+		if !refused || body.Fields.Scope != required || !strings.HasPrefix(body.Error, "This browser connection isn't allowed to ") {
 			t.Errorf("%s with %v: status=%d body=%s; want 403 insufficient_scope for %s", pattern, held, res.Code, res.Body.String(), required)
 		}
 		if res.Header().Get("Cache-Control") != "no-store" {
@@ -241,7 +243,7 @@ func TestExtensionRoutesAdmitTokensByScope(t *testing.T) {
 			_, path, _ := strings.Cut(pattern, " ")
 			if tc.name == "base" && strings.HasPrefix(path, extensionAIApplyRoutePrefix) {
 				body, refused := decodeInsufficientScope(res)
-				if !refused || body.Scope != scopeApplyRun {
+				if !refused || body.Fields.Scope != scopeApplyRun {
 					t.Errorf("%s token on %s: status=%d body=%s; want 403 insufficient_scope apply:run", tc.name, pattern, res.Code, res.Body.String())
 				}
 				continue

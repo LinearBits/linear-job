@@ -10,9 +10,10 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/safe"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Deleted résumés (migration 442).
@@ -158,11 +159,9 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 		if limit != MaxResumesPerOwner {
 			message = fmt.Sprintf("You already have %d résumés. Delete one, then restore this one.", limit)
 		}
-		httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-			"error": message,
-			"code":  "resume_limit_reached",
-			"limit": limit,
-		})
+		prob := httputil.NewProblem(r, http.StatusConflict, "resume_limit_reached", message)
+		prob.Fields = map[string]any{"limit": limit}
+		httputil.WriteProblem(w, r, prob)
 		return
 	}
 	if err != nil {

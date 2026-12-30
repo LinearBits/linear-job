@@ -13,6 +13,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/resumeread"
 	"github.com/LinearBits/linear-bits/shared/safe"
+
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 

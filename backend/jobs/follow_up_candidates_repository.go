@@ -4,9 +4,10 @@ import (
 	"context"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // followUpRankedSQL is the caller's 200 most pressing open applications: every

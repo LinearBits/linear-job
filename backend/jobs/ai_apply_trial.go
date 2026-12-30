@@ -6,8 +6,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LinearBits/linear-job/access"
 )
 
 const aiApplyTrialLimit = access.FreeTrialSubmissions

@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // A tailored résumé keeps a link only to a job its owner may see. Another

@@ -12,8 +12,9 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/safe"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 const (

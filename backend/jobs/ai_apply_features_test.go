@@ -13,8 +13,9 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	"github.com/LinearBits/linear-job/access/accesstest"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LinearBits/linear-job/access/accesstest"
 )
 
 func newFeatureTestHandler(store Store, p *profile.Profile, resumes ResumeSource) *Handler {

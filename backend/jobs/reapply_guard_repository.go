@@ -4,8 +4,9 @@ import (
 	"context"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) ListRecentSubmittedApplications(ctx context.Context, profileID string, since time.Time) ([]priorSubmittedRow, error) {

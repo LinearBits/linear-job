@@ -40,7 +40,7 @@ describe('approveAIApplyRun', () => {
     failWith(422, {
       code: 'answers_incomplete',
       error: 'Approve every answer AI Apply wrote.',
-      missing: ['Why Acme?', 7],
+      fields: { missing: ['Why Acme?', 7] },
     });
 
     await expect(approveAIApplyRun('run-1', [])).resolves.toEqual({

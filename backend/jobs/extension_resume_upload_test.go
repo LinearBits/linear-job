@@ -35,7 +35,7 @@ func TestHandleExtensionUploadResume(t *testing.T) {
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
-		if body, refused := decodeInsufficientScope(rec); !refused || body.Scope != scopeVaultRead {
+		if body, refused := decodeInsufficientScope(rec); !refused || body.Fields.Scope != scopeVaultRead {
 			t.Fatalf("expected 403 insufficient_scope for vault:read, got %d %s", rec.Code, rec.Body.String())
 		}
 		if uploader.called {

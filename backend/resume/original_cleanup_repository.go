@@ -8,8 +8,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) OrphanedOriginalFilesAfter(ctx context.Context, before time.Time, after string, limit int) ([]UserFile, error) {

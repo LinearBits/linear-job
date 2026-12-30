@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/careersite"
 )

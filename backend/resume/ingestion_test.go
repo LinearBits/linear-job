@@ -586,7 +586,8 @@ func TestResumeUploadLimitReturnsStableConflictBeforeStorage(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body["code"] != "resume_limit_reached" || body["limit"] != float64(MaxResumesPerOwner) {
+	fields, _ := body["fields"].(map[string]any)
+	if body["code"] != "resume_limit_reached" || fields["limit"] != float64(MaxResumesPerOwner) {
 		t.Fatalf("unexpected quota response: %v", body)
 	}
 	if calls := store.snapshot().createCalls; calls != 0 {

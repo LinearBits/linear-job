@@ -10,9 +10,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-job/internal/postingtext"
 	"github.com/LinearBits/linear-job/internal/roles"
-	"github.com/jackc/pgx/v5"
 )
 
 func ensureCatalogCompanyTx(ctx context.Context, tx pgx.Tx, organizationID string) (string, error) {

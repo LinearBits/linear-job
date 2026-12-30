@@ -9,9 +9,10 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/google/uuid"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobparse"
-	"github.com/google/uuid"
 )
 
 // ManualApplicationInput creates a standalone tracked role or lead (with or

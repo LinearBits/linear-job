@@ -5,8 +5,9 @@ import (
 	"log/slog"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type contactLeadFieldsStore interface {

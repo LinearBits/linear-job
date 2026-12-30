@@ -192,12 +192,26 @@ export async function pruneStalePages(context, status) {
   return stale.length;
 }
 
+function emitWorkerLog(stream, level, msg, fields = {}) {
+  stream.write(
+    `${JSON.stringify({
+      ts: new Date().toISOString(),
+      level,
+      service: 'ai-apply-worker',
+      msg: String(msg),
+      ...fields,
+    })}\n`,
+  );
+}
+
 async function readToken(file) {
   let text;
   try {
     text = await readFile(file, 'utf8');
     if (process.platform !== 'win32' && (await stat(file)).mode & 0o077) {
-      console.warn(`Other users on this machine can read the connection token. Run: chmod 600 ${file}`);
+      emitWorkerLog(process.stderr, 'warn', 'connection token file permissions are too open; run chmod 600', {
+        path: file,
+      });
     }
   } catch (error) {
     throw new WorkerSetupError(`Cannot read the connection token file ${file} (${error.code}).`);
@@ -401,8 +415,8 @@ export async function runWorkerLoop(
     maxConsecutiveErrors = 10,
     stopTimeoutMs = 6_000,
     closeTimeoutMs = 5_000,
-    log = (line) => console.log(line),
-    logError = (line) => console.error(line),
+    log = (line) => emitWorkerLog(process.stdout, 'info', line),
+    logError = (line) => emitWorkerLog(process.stderr, 'error', line),
   } = {},
 ) {
   let previous = '';

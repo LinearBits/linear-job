@@ -41,8 +41,22 @@ func countApplications(t *testing.T, repo *Repository, profileID string) int {
 
 func applicationIDOf(body map[string]any) string {
 	application, _ := body["application"].(map[string]any)
+	if application == nil {
+		if fields, ok := body["fields"].(map[string]any); ok {
+			application, _ = fields["application"].(map[string]any)
+		}
+	}
 	id, _ := application["id"].(string)
 	return id
+}
+
+func problemFieldBool(body map[string]any, key string) (bool, bool) {
+	fields, ok := body["fields"].(map[string]any)
+	if !ok {
+		return false, false
+	}
+	v, ok := fields[key].(bool)
+	return v, ok
 }
 
 // The same job on Indeed, LinkedIn and the employer's site is one application.
@@ -325,7 +339,7 @@ func TestJoinKeepsSavedDetailsPostgres(t *testing.T) {
 	code, refused := syncTestCall(t, web, http.MethodPost, "/api/jobs/applications/manual", "", map[string]any{
 		"title": "Other", "company": "Other", "url": "https://www.linkedin.com/jobs/view/777", "separate": true,
 	})
-	if code != http.StatusConflict || refused["canAddSeparately"] != false || applicationIDOf(refused) != id {
+	if canAdd, _ := problemFieldBool(refused, "canAddSeparately"); code != http.StatusConflict || canAdd || applicationIDOf(refused) != id {
 		t.Fatalf("the same link as a separate opening: %d %v", code, refused)
 	}
 }
@@ -348,11 +362,11 @@ func TestManualAddOfSavedJobPostgres(t *testing.T) {
 	web := newTestHandler(repo, fakeAuth{p: member}, nil, nil, nil, nil)
 	typed := map[string]any{"title": "Data Engineer", "company": employer + " LLC", "location": "Remote"}
 	code, refused := syncTestCall(t, web, http.MethodPost, manualPath, "", typed)
-	if code != http.StatusConflict || refused["code"] != "already_tracked" || refused["canAddSeparately"] != true || applicationIDOf(refused) != id {
+	if canAdd, _ := problemFieldBool(refused, "canAddSeparately"); code != http.StatusConflict || refused["code"] != "already_tracked" || !canAdd || applicationIDOf(refused) != id {
 		t.Fatalf("typed again: %d %v", code, refused)
 	}
 	code, refused = syncTestCall(t, web, http.MethodPost, manualPath, "", map[string]any{"title": "DE", "company": "Other", "url": posting})
-	if code != http.StatusConflict || refused["canAddSeparately"] != false || applicationIDOf(refused) != id {
+	if canAdd, _ := problemFieldBool(refused, "canAddSeparately"); code != http.StatusConflict || canAdd || applicationIDOf(refused) != id {
 		t.Fatalf("same link: %d %v", code, refused)
 	}
 	if count := countApplications(t, repo, profileID); count != 1 {

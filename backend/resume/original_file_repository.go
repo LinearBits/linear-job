@@ -5,8 +5,9 @@ import (
 	"errors"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // userFilePurposeResumeOriginal is the purpose value for the original file

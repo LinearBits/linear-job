@@ -5,8 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestDeleteApplicationPreservesUnfinishedDelivery(t *testing.T) {

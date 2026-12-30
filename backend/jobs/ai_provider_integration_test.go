@@ -11,8 +11,9 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
-	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-job/internal/jobai"
 )
 
 type aiProviderRoundTripFunc func(*http.Request) (*http.Response, error)

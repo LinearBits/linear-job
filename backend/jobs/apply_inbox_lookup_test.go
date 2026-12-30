@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestGetApplicantProfileByInboxLocalResolvesCurrentAndAliasLocals(t *testing.T) {

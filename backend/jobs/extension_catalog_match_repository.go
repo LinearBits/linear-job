@@ -7,10 +7,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 const catalogMatchJobColumns = `

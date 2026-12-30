@@ -7,8 +7,9 @@ import (
 	"testing"
 	"time"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Send/receive hardening: forward hold and settle, outbound metering, the

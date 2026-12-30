@@ -8,10 +8,11 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 const aiApplyRunColumns = `r.id::text, r.application_id::text, coalesce(a.status, ''), coalesce(r.job_id::text, ''), r.origin, r.channel,

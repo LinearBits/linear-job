@@ -229,7 +229,7 @@ func TestExtensionConnectionErrorsNameTheirCause(t *testing.T) {
 				req.Header.Set("Authorization", "Bearer "+tc.token)
 			}
 			res := serve(connectionTestMux(store, fakeAuth{p: proProfile()}), req)
-			body := decodeJSONAs[map[string]string](t, res)
+			body := decodeJSONAs[map[string]any](t, res)
 			if res.Code != http.StatusUnauthorized || body["code"] != tc.want || body["error"] == "" {
 				t.Fatalf("status = %d body = %v, want 401 %s", res.Code, body, tc.want)
 			}

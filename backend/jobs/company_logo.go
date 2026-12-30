@@ -143,7 +143,7 @@ func (h *Handler) fetchCompanyLogo(ctx context.Context, domain string) (string, 
 	}
 	client := h.urlPreviewClient
 	if client == nil {
-		client = newURLPreviewClient(nil)
+		client = defaultURLPreviewClient
 	}
 	// Keep the guarded DNS transport and limit redirects to the same employer.
 	guarded := *client

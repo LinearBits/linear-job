@@ -7,9 +7,10 @@ import (
 	// the Jobs tables whether or not the runtime is mounted.
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/migrate"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-job/db/migrations"
 	_ "github.com/LinearBits/linear-job/privacy"
-	"github.com/jackc/pgx/v5"
 )
 
 // Compile-time check that *Hub satisfies the open-source host contract.

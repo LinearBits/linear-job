@@ -8,9 +8,10 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // dbUserFileStore reads and writes identity.user_files in the test database,

@@ -11,10 +11,11 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobmail"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (

@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestApplyCreditCapacity(t *testing.T) {

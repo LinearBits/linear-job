@@ -74,7 +74,7 @@ func decodeExtensionUpsert(w http.ResponseWriter, r *http.Request, body *extensi
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge):
-		httputil.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload too large", "code": "payload_too_large"})
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "payload_too_large", "payload too large")
 	case err != nil:
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 	case body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt):

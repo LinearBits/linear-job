@@ -109,14 +109,16 @@ func TestRestoreIntoAFullLibraryIsRefusedPlainly(t *testing.T) {
 		t.Fatalf("status=%d body=%s, want 409", rec.Code, rec.Body.String())
 	}
 	var body struct {
-		Error string `json:"error"`
-		Code  string `json:"code"`
-		Limit int    `json:"limit"`
+		Error  string `json:"error"`
+		Code   string `json:"code"`
+		Fields struct {
+			Limit int `json:"limit"`
+		} `json:"fields"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if body.Code != "resume_limit_reached" || body.Limit != MaxResumesPerOwner || body.Error != resumeRestoreLimitMessage {
+	if body.Code != "resume_limit_reached" || body.Fields.Limit != MaxResumesPerOwner || body.Error != resumeRestoreLimitMessage {
 		t.Fatalf("body = %+v", body)
 	}
 	if _, still := store.deleted["r-1"]; !still {

@@ -13,9 +13,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // --- #10 Application Stage Audit Timeline ---

@@ -133,11 +133,9 @@ func writeInsufficientScope(w http.ResponseWriter, scope string) {
 	if !ok {
 		action = "use this feature."
 	}
-	httputil.WriteJSON(w, http.StatusForbidden, map[string]string{
-		"error": "This browser connection isn't allowed to " + action,
-		"code":  "insufficient_scope",
-		"scope": scope,
-	})
+	prob := httputil.NewProblem(nil, http.StatusForbidden, "insufficient_scope", "This browser connection isn't allowed to "+action)
+	prob.Fields = map[string]any{"scope": scope}
+	httputil.WriteProblem(w, nil, prob)
 }
 
 // extensionTokenScopes is what a new token is minted with. apply:run needs the

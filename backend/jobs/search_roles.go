@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

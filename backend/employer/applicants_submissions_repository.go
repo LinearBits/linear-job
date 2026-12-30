@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/LinearBits/linear-job/eligibility"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
-	"github.com/jackc/pgx/v5"
 )
 
 func (r *Repository) GetApplyTarget(ctx context.Context, catalogJobID string) (ApplyTarget, error) {

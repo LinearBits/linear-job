@@ -3,8 +3,9 @@ package jobhub
 import (
 	"context"
 	"errors"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"testing"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestCrossModuleFiguresNeedADatabase(t *testing.T) {

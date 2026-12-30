@@ -515,9 +515,9 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if len(missing) > 0 {
-		httputil.WriteJSON(w, http.StatusBadRequest, map[string]any{
-			"error": "required answers missing", "missingQuestionIds": missing,
-		})
+		p := httputil.NewProblem(r, http.StatusBadRequest, "missing_required_answers", "required answers missing")
+		p.Fields = map[string]any{"missingQuestionIds": missing}
+		httputil.WriteProblem(w, r, p)
 		return
 	}
 	if h.applyLimit != nil {

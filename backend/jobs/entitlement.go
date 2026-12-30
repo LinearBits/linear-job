@@ -7,8 +7,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LinearBits/linear-job/access"
 )
 
 const noApplicationCreditsMessage = "out of application credits available for this application. Check your balance and any credits held by open AI Apply runs" // #nosec G101 -- user-facing quota copy, not a credential.

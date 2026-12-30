@@ -8,8 +8,9 @@ import (
 	"os"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestApplicantPhotoObjectStoragePostgres(t *testing.T) {

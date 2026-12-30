@@ -13,8 +13,9 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func syncTestProfile(t *testing.T, repo *Repository) string {

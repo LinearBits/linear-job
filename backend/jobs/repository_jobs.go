@@ -4,10 +4,11 @@ import (
 	"context"
 	"encoding/json"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/jobparse"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 func (r *Repository) GetJob(ctx context.Context, id string) (*JobDetail, error) {

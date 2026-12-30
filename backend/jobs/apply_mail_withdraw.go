@@ -9,6 +9,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
@@ -249,7 +250,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 }
 
 func writeWithdrawConflict(w http.ResponseWriter, code, message string) {
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{"code": code, "error": message})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusConflict, code, message))
 }
 
 // cancelRunsForWithdrawal stops an AI Apply run still open on a withdrawn

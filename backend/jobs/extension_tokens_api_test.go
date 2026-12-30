@@ -124,7 +124,7 @@ func TestRotationRefusals(t *testing.T) {
 			store := newConnectionTestStore()
 			tc.mutate(store)
 			res := serve(connectionTestMux(store, fakeAuth{}), bearerRequest(http.MethodPost, "/api/extension/v1/tokens/rotate", ""))
-			if body := decodeJSONAs[map[string]string](t, res); res.Code != tc.status || body["code"] != tc.wantCode {
+			if body := decodeJSONAs[map[string]any](t, res); res.Code != tc.status || body["code"] != tc.wantCode {
 				t.Fatalf("status = %d body = %v", res.Code, body)
 			}
 		})
@@ -215,7 +215,7 @@ func TestPairingCodeMintAndRedeem(t *testing.T) {
 	}
 
 	res = serve(mux, httptest.NewRequest(http.MethodPost, "/api/extension/v1/tokens/redeem", strings.NewReader(`{"code":"`+minted.Code+`"}`)))
-	if body := decodeJSONAs[map[string]string](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
+	if body := decodeJSONAs[map[string]any](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
 		t.Fatalf("second redeem status = %d body = %v", res.Code, body)
 	}
 
@@ -266,7 +266,7 @@ func TestPairingCodeRedeemRejectsMalformedCodes(t *testing.T) {
 	mux := connectionTestMux(store, fakeAuth{})
 	for _, code := range []string{"", "ABCD", "ABCD-EFGU", "ABCD-EFGH-J", "ÄBCD-EFGH"} {
 		res := serve(mux, httptest.NewRequest(http.MethodPost, "/api/extension/v1/tokens/redeem", strings.NewReader(`{"code":"`+code+`"}`)))
-		if body := decodeJSONAs[map[string]string](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
+		if body := decodeJSONAs[map[string]any](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
 			t.Fatalf("code %q: status = %d body = %v", code, res.Code, body)
 		}
 	}

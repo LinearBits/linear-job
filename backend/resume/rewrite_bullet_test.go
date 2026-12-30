@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	"github.com/LinearBits/linear-job/access/accesstest"
 )
 

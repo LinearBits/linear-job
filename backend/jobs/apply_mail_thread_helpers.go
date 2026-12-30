@@ -6,8 +6,9 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func emailThreadFromRow(id, applicationID, jobID, subject, counterpart string, last, created pgtype.Timestamptz) EmailThread {

@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access/accesstest"
 	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-job/access/accesstest"
 )
 
 type dailyJobsSession struct {

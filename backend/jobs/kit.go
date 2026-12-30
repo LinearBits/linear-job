@@ -10,6 +10,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) GetResumeShareCredentialsPref(ctx context.Context, resumeID, ownerID string) (bool, error) {

@@ -15,7 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/config"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
@@ -40,7 +42,7 @@ type telegramBot struct {
 
 // telegramHTTPClient is reused across requests and worker ticks so keep-alive
 // connections are pooled instead of allocating a fresh transport per call.
-var telegramHTTPClient = &http.Client{Timeout: 10 * time.Second}
+var telegramHTTPClient = egress.NewClient(egress.Options{Name: "telegram", Timeout: 10 * time.Second})
 
 // telegramFromEnv reads the bot configuration; nil means Telegram is off.
 func telegramFromEnv() *telegramBot {

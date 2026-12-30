@@ -374,7 +374,7 @@ func TestPairingCodeRedeemEndToEndPostgres(t *testing.T) {
 		t.Fatalf("bootstrap with the redeemed token: %d %s", res.Code, res.Body.String())
 	}
 	res = serve(mux, pairingTestRequest(http.MethodPost, "/api/extension/v1/tokens/redeem", `{"code":"`+minted["code"]+`"}`))
-	if body := decodeJSONAs[map[string]string](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
+	if body := decodeJSONAs[map[string]any](t, res); res.Code != http.StatusBadRequest || body["code"] != "pairing_code_invalid" {
 		t.Fatalf("second redeem: %d %v", res.Code, body)
 	}
 }

@@ -8,8 +8,9 @@ import (
 	"testing"
 	"time"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // TestReviewHardeningRepository covers the repository edges the 2026-11-15

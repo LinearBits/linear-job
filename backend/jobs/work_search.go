@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
 	"github.com/LinearBits/linear-job/access"
 )
 

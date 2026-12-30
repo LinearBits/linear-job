@@ -88,9 +88,11 @@ func TestApplicationPatchConflictReturnsCurrentRowOnBothClients(t *testing.T) {
 			t.Fatalf("extension=%v status = %d: %s", extension, rec.Code, rec.Body.String())
 		}
 		var body struct {
-			Error       string      `json:"error"`
-			Code        string      `json:"code"`
-			Application Application `json:"application"`
+			Error  string `json:"error"`
+			Code   string `json:"code"`
+			Fields struct {
+				Application Application `json:"application"`
+			} `json:"fields"`
 		}
 		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
@@ -98,8 +100,8 @@ func TestApplicationPatchConflictReturnsCurrentRowOnBothClients(t *testing.T) {
 		if body.Error != "This application changed somewhere else. Review the latest version and try again." || body.Code != "conflict" {
 			t.Fatalf("extension=%v conflict body = %s", extension, rec.Body.String())
 		}
-		if body.Application.ID != testAppID || body.Application.Notes != "Edited on the web" || body.Application.Status != "interviewing" || len(body.Application.Tags) != 1 {
-			t.Fatalf("extension=%v conflict application = %+v", extension, body.Application)
+		if body.Fields.Application.ID != testAppID || body.Fields.Application.Notes != "Edited on the web" || body.Fields.Application.Status != "interviewing" || len(body.Fields.Application.Tags) != 1 {
+			t.Fatalf("extension=%v conflict application = %+v", extension, body.Fields.Application)
 		}
 	}
 }
@@ -264,7 +266,7 @@ func TestExtensionCaptureBodyLimitAndAppliedAt(t *testing.T) {
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized capture status = %d", rec.Code)
 	}
-	var tooLarge map[string]string
+	var tooLarge map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &tooLarge); err != nil || tooLarge["error"] != "payload too large" || tooLarge["code"] != "payload_too_large" {
 		t.Fatalf("oversized capture body = %s", rec.Body.String())
 	}

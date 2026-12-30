@@ -9,9 +9,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/LinearBits/linear-job/internal/postingtext"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // NormalizeDescription flattens HTML (or entity-escaped HTML) job descriptions

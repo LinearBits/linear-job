@@ -6,8 +6,9 @@ import (
 	"errors"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // AI Apply statuses. A run is "open" while queued, running, or waiting on the

@@ -4,8 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // ListApplicationsByIDs refreshes a burst of tracker changes in one lookup.

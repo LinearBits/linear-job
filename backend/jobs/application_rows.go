@@ -3,10 +3,11 @@ package jobs
 import (
 	"encoding/json"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // applicationSelectSQL is the one select list and set of joins every read of a

@@ -38,8 +38,9 @@ export async function createManualApplication(
       method: 'POST',
       body: JSON.stringify(input),
       onErrorBody: (body) => {
-        const fields = body as Partial<TrackedJob> & { code?: unknown };
-        if (fields?.code !== 'already_tracked' || !fields.application?.id) return;
+        const envelope = body as { code?: unknown; fields?: Partial<TrackedJob> };
+        const fields = envelope?.fields;
+        if (envelope?.code !== 'already_tracked' || !fields?.application?.id) return;
         tracked = {
           application: fields.application,
           canAddSeparately: fields.canAddSeparately === true,

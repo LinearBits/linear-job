@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/google/uuid"
 )
 
 func TestPipelineLifecycleAndForwardImport(t *testing.T) {

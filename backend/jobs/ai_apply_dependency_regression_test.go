@@ -15,10 +15,11 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func cleanApplyFixtureProfiles(t *testing.T, pool *pgxpool.Pool, ids ...string) {

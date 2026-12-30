@@ -65,11 +65,9 @@ func (h *Handler) writeApplicationConflict(w http.ResponseWriter, ctx context.Co
 		return
 	}
 	h.attachApplicationFits(ctx, profileID, []*Application{current})
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"error":       applicationConflictMessage,
-		"code":        "conflict",
-		"application": current,
-	})
+	prob := httputil.NewProblem(nil, http.StatusConflict, "conflict", applicationConflictMessage)
+	prob.Fields = map[string]any{"application": current}
+	httputil.WriteProblem(w, nil, prob)
 }
 
 // keptApplicationFields names the fields a capture sent that the server kept

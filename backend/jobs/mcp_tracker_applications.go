@@ -9,8 +9,9 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func mcpCreateApplication(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {

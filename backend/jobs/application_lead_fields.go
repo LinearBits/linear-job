@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/pgtext"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // ApplicationUpdate is a partial PATCH; Set* flags distinguish "clear to

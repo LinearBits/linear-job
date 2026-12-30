@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func openPrivacyTestPool(t *testing.T) *pgxpool.Pool {

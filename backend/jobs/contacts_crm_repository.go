@@ -3,8 +3,9 @@ package jobs
 import (
 	"context"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) ListContactTouchSummary(ctx context.Context, profileID string) (map[string]contactTouchAgg, error) {

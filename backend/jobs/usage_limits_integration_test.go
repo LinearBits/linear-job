@@ -7,9 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestExtensionAIUsageKindsAndLimits(t *testing.T) {

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
+
 	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
@@ -63,11 +65,12 @@ type fetcher struct {
 // are refused, so a read never leaves the platforms named in this package.
 func NewReader(transport http.RoundTripper) *Reader {
 	r := &Reader{
-		client: &http.Client{
-			Transport:     transport,
-			Timeout:       requestTimeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		},
+		client: egress.NewClient(egress.Options{
+			Name:       "careersite",
+			Timeout:    requestTimeout,
+			NoRedirect: true,
+			Transport:  transport,
+		}),
 		lanes: make(map[string]*lane, len(boardReaders)),
 		now:   time.Now,
 	}

@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestAdminCreditCorrectionsMoveTheJobsLedgerOnce(t *testing.T) {

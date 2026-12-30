@@ -11,6 +11,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+
 	"github.com/LinearBits/linear-job/access/accesstest"
 )
 

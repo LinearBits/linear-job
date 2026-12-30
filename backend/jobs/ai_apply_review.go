@@ -95,10 +95,8 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is no longer running")
 		return true
 	}
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"code":  "review_required",
-		"error": "Approve the answers AI Apply wrote before it submits.",
-	})
+	p := httputil.NewProblem(r, http.StatusConflict, "review_required", "Approve the answers AI Apply wrote before it submits.")
+	httputil.WriteProblem(w, r, p)
 	return true
 }
 
@@ -237,9 +235,9 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if len(missing) > 0 {
-		httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"code": "answers_incomplete", "error": "Approve every answer AI Apply wrote.", "missing": missing,
-		})
+		prob := httputil.NewProblem(r, http.StatusUnprocessableEntity, "answers_incomplete", "Approve every answer AI Apply wrote.")
+		prob.Fields = map[string]any{"missing": missing}
+		httputil.WriteProblem(w, r, prob)
 		return
 	}
 	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
@@ -275,9 +273,7 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 }
 
 func writeNotAwaitingReview(w http.ResponseWriter) {
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"code": "not_awaiting_review", "error": "This run is not waiting for its answers to be approved.",
-	})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusConflict, "not_awaiting_review", "This run is not waiting for its answers to be approved."))
 }
 
 // learnApprovedAnswers marks the run's recorded answers reviewed: kept as

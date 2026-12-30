@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // PrioritizeAIApplyRun moves a queued run ahead of every other queued run for

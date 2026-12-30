@@ -15,10 +15,11 @@ import (
 	"time"
 
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/jobs"
 )
 
 func TestTooLargeMailWithHostileTextIsStoredOnce(t *testing.T) {

@@ -6,8 +6,9 @@ import (
 	"testing"
 	"time"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Accepting an offer and withdrawing the other open applications is one

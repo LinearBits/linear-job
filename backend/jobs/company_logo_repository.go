@@ -4,8 +4,9 @@ import (
 	"context"
 	"errors"
 
-	"github.com/LinearBits/linear-job/internal/careersite"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-job/internal/careersite"
 )
 
 func (r *Repository) companyLogo(ctx context.Context, slug string) (name, domain, logo string, fresh bool, err error) {

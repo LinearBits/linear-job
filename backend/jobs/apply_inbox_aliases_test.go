@@ -8,8 +8,9 @@ import (
 	"testing"
 
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestLegacyApplyInboxUpgradeKeepsRoutingAndSiteLogins(t *testing.T) {

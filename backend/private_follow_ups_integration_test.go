@@ -7,9 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-job/internal/privateworkspace"
 	"github.com/LinearBits/linear-job/privacy"
-	"github.com/google/uuid"
 )
 
 // Run with the same disposable TEST_DATABASE_URL used by newHubEnv. Separate

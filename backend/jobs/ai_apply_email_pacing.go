@@ -8,6 +8,7 @@ import (
 	"time"
 
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	"github.com/LinearBits/linear-job/access"
 )
 

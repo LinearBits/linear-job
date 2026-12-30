@@ -11,8 +11,9 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // JobOfferDTO represents an offer and its computed annualized compensation.

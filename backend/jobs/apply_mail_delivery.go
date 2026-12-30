@@ -15,6 +15,7 @@ import (
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobmail"
 )
@@ -49,10 +50,10 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 			if hold != nil {
 				wait := max(int(time.Until(hold.Until).Seconds()), 1)
 				w.Header().Set("Retry-After", strconv.Itoa(wait))
-				httputil.WriteJSON(w, http.StatusTooManyRequests, map[string]any{
-					"error":  "AI Apply is spacing out applications so employers do not see a burst. Try again later.",
-					"status": "held", "hold": hold,
-				})
+				prob := httputil.NewProblem(r, http.StatusTooManyRequests, "email_apply_held",
+					"AI Apply is spacing out applications so employers do not see a burst. Try again later.")
+				prob.Fields = map[string]any{"status": "held", "hold": hold}
+				httputil.WriteProblem(w, r, prob)
 				return
 			}
 			release = rel

@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
 	"github.com/LinearBits/linear-job/access"
 )
 
@@ -168,7 +169,7 @@ func (h *Handler) handlePutRoleNote(w http.ResponseWriter, r *http.Request) {
 	}
 	note, err := store.PutRoleNote(r.Context(), p.ID, jobID, text, maxRoleNotes)
 	if errors.Is(err, errRoleNotesFull) {
-		httputil.WriteJSON(w, http.StatusConflict, map[string]any{"code": "role_notes_full", "error": roleNotesFullMessage})
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "role_notes_full", roleNotesFullMessage)
 		return
 	}
 	if err != nil {

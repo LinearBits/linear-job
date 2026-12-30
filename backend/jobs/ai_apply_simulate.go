@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )

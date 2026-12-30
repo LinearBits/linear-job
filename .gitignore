@@ -1,6 +1,8 @@
 .DS_Store
 node_modules/
 dist/
+dist-wxt/
+.wxt/
 /browser/extensions/job-companion/artifacts/
 coverage/
 *.test

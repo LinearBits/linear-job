@@ -74,10 +74,12 @@
   },
   "scripts": {
     "check": "node scripts/check.mjs",
+    "dev": "wxt",
     "test": "node --test tests/*.test.mjs && vitest run tests/autofillExtension.test.ts tests/aiApplyRunner.test.ts",
     "test:chrome": "node tests/browser/realChrome.e2e.mjs && node --test tests/browser/templates.e2e.mjs",
     "canary": "node tests/canary/run.mjs",
-    "build": "node scripts/build.mjs",
+    "build:wxt": "wxt build --mv3 && wxt build -b firefox --mv3",
+    "build": "node scripts/build.mjs && npm run build:wxt",
     "icons": "node scripts/render-icons.mjs",
     "media:check": "node scripts/check-store-media.mjs",
     "package": "node scripts/package.mjs",
@@ -85,7 +87,8 @@
   },
   "devDependencies": {
     "happy-dom": "21.0.4",
-    "vitest": "^4.1.11"
+    "vitest": "^4.1.11",
+    "wxt": "0.21.5"
   },
   "linearbits": {
     "kind": "lib",

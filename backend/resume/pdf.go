@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/LinearBits/linear-job/internal/config"
 )
 
 // A minimal, dependency-free PDF writer that emits real text using the base-14
@@ -184,8 +186,13 @@ func pdfRGBFromHex(value string) (pdfRGB, bool) {
 func (d *pdfDoc) gap(h float64) { d.y -= h }
 
 // BuildResumePDF renders a résumé mapping into a real, selectable-text PDF in
-// its template's design (the same hand-set layout its DOCX export draws).
+// its template's design (the same hand-set layout its DOCX export draws),
+// upgrading automatically to Typst when non-WinAnsi Unicode text is present or
+// LINEAR_RESUME_PDF_ENGINE=typst is set.
 func BuildResumePDF(mapping json.RawMessage) ([]byte, error) {
+	if (strings.EqualFold(config.ResumePDFEngine(), "typst") || containsNonWinAnsi(mapping)) && TypstAvailable() {
+		return BuildResumePDFTypst(mapping)
+	}
 	var m Mapping
 	if err := json.Unmarshal(mapping, &m); err != nil {
 		return nil, err

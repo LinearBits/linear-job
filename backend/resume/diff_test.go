@@ -227,3 +227,43 @@ func TestDiffResumeMappingsWithNoChangesIsAnEmptyList(t *testing.T) {
 		t.Fatalf("no-change diff encodes as %s, want []", encoded)
 	}
 }
+
+func TestDiffResumeMappings_LeadingBulletInsertionDoesNotShiftAllBullets(t *testing.T) {
+	orig := Mapping{
+		Experience: []Experience{
+			{
+				Role:    "Staff Engineer",
+				Company: "Acme",
+				Bullets: []Bullet{
+					{Text: "Scaled ingestion pipeline to 1M events/sec."},
+					{Text: "Cut p99 API latency by 40%."},
+				},
+			},
+		},
+	}
+	upd := Mapping{
+		Experience: []Experience{
+			{
+				Role:    "Staff Engineer",
+				Company: "Acme",
+				Bullets: []Bullet{
+					{Text: "Led platform reliability architecture."},
+					{Text: "Scaled ingestion pipeline to 1M events/sec."},
+					{Text: "Cut p99 API latency by 40%."},
+				},
+			},
+		},
+	}
+	origRaw, _ := json.Marshal(orig)
+	updRaw, _ := json.Marshal(upd)
+	changes, _, err := DiffResumeMappings(origRaw, updRaw)
+	if err != nil {
+		t.Fatalf("DiffResumeMappings failed: %v", err)
+	}
+	if len(changes) != 1 {
+		t.Fatalf("expected 1 added bullet without shifting later bullets, got %d: %+v", len(changes), changes)
+	}
+	if changes[0].Before != "" || changes[0].After != "Led platform reliability architecture." || changes[0].Path != "experience[0].bullets[0]" {
+		t.Fatalf("unexpected change: %+v", changes[0])
+	}
+}

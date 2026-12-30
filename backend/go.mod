@@ -6,6 +6,7 @@ require (
 	github.com/LinearBits/linear-bits/shared v0.0.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/sergi/go-diff v1.4.5
 	golang.org/x/text v0.42.0
 )
 

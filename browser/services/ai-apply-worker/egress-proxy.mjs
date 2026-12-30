@@ -1,11 +1,11 @@
 import { promises as dns } from 'node:dns';
 import http from 'node:http';
 import net from 'node:net';
+import ipaddr from 'ipaddr.js';
 
 export const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 export const DEFAULT_CONNECT_TIMEOUT_MS = 10_000;
 
-const IPV4_HOST_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
 const FALLBACK_CONNECT_CODES = new Set([
   'ENETUNREACH',
   'EHOSTUNREACH',
@@ -21,101 +21,76 @@ export function isLoopbackApiBase(apiBase) {
   return Boolean(apiUrl && LOOPBACK_HOSTS.has(apiUrl.hostname.toLowerCase()));
 }
 
-function parseDottedIPv4(host) {
-  const m = IPV4_HOST_RE.exec(host);
-  if (!m) return null;
-  const octets = m.slice(1).map((n) => Number(n));
-  return octets.every((n) => Number.isInteger(n) && n >= 0 && n <= 255) ? octets : null;
-}
+const BLOCKED_IPV4_CIDRS = [
+  ipaddr.parseCIDR('0.0.0.0/8'),
+  ipaddr.parseCIDR('10.0.0.0/8'),
+  ipaddr.parseCIDR('100.64.0.0/10'),
+  ipaddr.parseCIDR('127.0.0.0/8'),
+  ipaddr.parseCIDR('169.254.0.0/16'),
+  ipaddr.parseCIDR('172.16.0.0/12'),
+  ipaddr.parseCIDR('192.0.0.0/24'),
+  ipaddr.parseCIDR('192.168.0.0/16'),
+  ipaddr.parseCIDR('198.18.0.0/15'),
+  ipaddr.parseCIDR('224.0.0.0/3'),
+];
 
-function isBlockedIPv4Octets(octets, { allowLoopback = false } = {}) {
-  if (!octets) return true;
-  const [a, b, c, d] = octets;
-  if (allowLoopback && a === 127 && b === 0 && c === 0 && d === 1) return false;
-  if (a === 0 || a === 10 || a === 127 || a >= 224) return true;
-  if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT 100.64.0.0/10
-  if (a === 169 && b === 254) return true; // Link-local / cloud metadata 169.254.0.0/16
-  if (a === 172 && b >= 16 && b <= 31) return true; // RFC1918 172.16.0.0/12
-  if (a === 192 && (b === 0 || b === 168)) return true; // 192.0.0.0/24, 192.168.0.0/16
-  if (a === 198 && (b === 18 || b === 19)) return true; // Benchmarking 198.18.0.0/15
-  return false;
-}
+const BLOCKED_IPV6_CIDRS = [
+  ipaddr.parseCIDR('::/128'),
+  ipaddr.parseCIDR('fc00::/7'), // ULA
+  ipaddr.parseCIDR('fe80::/10'), // link-local
+  ipaddr.parseCIDR('fec0::/10'), // deprecated site-local
+  ipaddr.parseCIDR('ff00::/8'), // multicast
+  ipaddr.parseCIDR('64:ff9b::/96'), // NAT64 well-known
+  ipaddr.parseCIDR('64:ff9b:1::/48'), // NAT64 local-use
+  ipaddr.parseCIDR('2001::/32'), // Teredo
+];
 
-function expandIPv6(rawInput) {
-  const stripped =
-    rawInput.startsWith('[') && rawInput.endsWith(']') ? rawInput.slice(1, -1) : rawInput;
-  const raw = stripped.split('%')[0].toLowerCase();
-  if (!raw || !raw.includes(':')) return null;
-  const halves = raw.split('::');
-  if (halves.length > 2) return null;
-  const parsePart = (part) => (part ? part.split(':') : []);
-  const head = parsePart(halves[0]);
-  const tail = halves.length === 2 ? parsePart(halves[1]) : [];
-  const ipv4Tail = tail[tail.length - 1]?.includes('.')
-    ? tail.pop()
-    : halves.length === 1 && head[head.length - 1]?.includes('.')
-      ? head.pop()
-      : null;
-  const v4 = ipv4Tail ? parseDottedIPv4(ipv4Tail) : null;
-  if (ipv4Tail && !v4) return null;
-  const words = [];
-  for (const hex of head) {
-    if (!/^[0-9a-f]{1,4}$/.test(hex)) return null;
-    words.push(parseInt(hex, 16));
+function isBlockedIPv4Addr(addr, { allowLoopback = false } = {}) {
+  if (allowLoopback && addr.octets[0] === 127 && addr.octets[1] === 0 && addr.octets[2] === 0 && addr.octets[3] === 1) {
+    return false;
   }
-  const tailWords = [];
-  for (const hex of tail) {
-    if (!/^[0-9a-f]{1,4}$/.test(hex)) return null;
-    tailWords.push(parseInt(hex, 16));
-  }
-  const v4Words = v4 ? [(v4[0] << 8) | v4[1], (v4[2] << 8) | v4[3]] : [];
-  const totalWords = words.length + tailWords.length + v4Words.length;
-  if (halves.length === 1 ? totalWords !== 8 : totalWords >= 8) return null;
-  return halves.length === 2
-    ? [...words, ...Array(8 - totalWords).fill(0), ...tailWords, ...v4Words]
-    : [...words, ...v4Words];
+  return BLOCKED_IPV4_CIDRS.some((cidr) => addr.match(cidr));
 }
 
 export function isBlockedIpAddress(ip, { allowLoopback = false } = {}) {
-  const clean = String(ip || '').trim().toLowerCase();
-  if (!clean) return true;
-  const octets = parseDottedIPv4(clean);
-  if (octets) return isBlockedIPv4Octets(octets, { allowLoopback });
-  const expanded = expandIPv6(clean);
-  if (!expanded) return true;
-  if (expanded.every((w) => w === 0)) return true; // ::
-  if (expanded.slice(0, 7).every((w) => w === 0) && expanded[7] === 1) {
-    return !allowLoopback; // ::1
+  const raw = String(ip || '').trim().toLowerCase();
+  if (!raw) return true;
+  const unbracketed = raw.startsWith('[') && raw.endsWith(']') ? raw.slice(1, -1) : raw;
+  const clean = unbracketed.split('%')[0];
+  if (!ipaddr.isValid(clean)) return true;
+
+  const parsed = ipaddr.parse(clean);
+  if (parsed.kind() === 'ipv4') {
+    return isBlockedIPv4Addr(parsed, { allowLoopback });
   }
-  if ((expanded[0] & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
-  if ((expanded[0] & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
-  if ((expanded[0] & 0xffc0) === 0xfec0) return true; // fec0::/10 site-local (deprecated, still private)
-  if ((expanded[0] & 0xff00) === 0xff00) return true; // ff00::/8 multicast
-  // NAT64 well-known (64:ff9b::/96) and local-use (64:ff9b:1::/48)
+  // Handle ::1 loopback explicitly before CIDR matching.
+  if (parsed.parts.slice(0, 7).every((p) => p === 0) && parsed.parts[7] === 1) {
+    return !allowLoopback;
+  }
+  if (BLOCKED_IPV6_CIDRS.some((cidr) => parsed.match(cidr))) return true;
+  // IPv4-mapped (::ffff:a.b.c.d), IPv4-compatible (::a.b.c.d), IPv4-translated (::ffff:0:a.b.c.d)
   if (
-    expanded[0] === 0x0064 &&
-    expanded[1] === 0xff9b &&
-    ((expanded[2] === 0 && expanded[3] === 0 && expanded[4] === 0 && expanded[5] === 0) ||
-      expanded[2] === 0x0001)
+    parsed.isIPv4MappedAddress() ||
+    (parsed.parts.slice(0, 6).every((p) => p === 0) && (parsed.parts[6] !== 0 || parsed.parts[7] !== 0)) ||
+    (parsed.parts.slice(0, 4).every((p) => p === 0) && parsed.parts[4] === 0xffff && parsed.parts[5] === 0)
   ) {
-    return true;
+    const v4 = ipaddr.fromByteArray([
+      parsed.parts[6] >> 8,
+      parsed.parts[6] & 0xff,
+      parsed.parts[7] >> 8,
+      parsed.parts[7] & 0xff,
+    ]);
+    return isBlockedIPv4Addr(v4, { allowLoopback: false });
   }
-  if (expanded[0] === 0x2001 && expanded[1] === 0) return true; // Teredo 2001:0::/32
-  if (expanded[0] === 0x2002) {
-    return isBlockedIPv4Octets(
-      [expanded[1] >> 8, expanded[1] & 0xff, expanded[2] >> 8, expanded[2] & 0xff],
-      { allowLoopback: false },
-    );
-  }
-  // IPv4-mapped (::ffff:a.b.c.d), IPv4-compatible (::a.b.c.d), or IPv4-translated (::ffff:0:a.b.c.d)
-  const isV4Mapped =
-    (expanded.slice(0, 5).every((w) => w === 0) && (expanded[5] === 0xffff || expanded[5] === 0)) ||
-    (expanded.slice(0, 4).every((w) => w === 0) && expanded[4] === 0xffff && expanded[5] === 0);
-  if (isV4Mapped) {
-    return isBlockedIPv4Octets(
-      [expanded[6] >> 8, expanded[6] & 0xff, expanded[7] >> 8, expanded[7] & 0xff],
-      { allowLoopback: false },
-    );
+  // 6to4 (2002::/16)
+  if (parsed.parts[0] === 0x2002) {
+    const v4 = ipaddr.fromByteArray([
+      parsed.parts[1] >> 8,
+      parsed.parts[1] & 0xff,
+      parsed.parts[2] >> 8,
+      parsed.parts[2] & 0xff,
+    ]);
+    return isBlockedIPv4Addr(v4, { allowLoopback: false });
   }
   return false;
 }
@@ -145,7 +120,7 @@ export function isPublicWorkerTarget(rawUrl, apiBase, allowLoopback = isLoopback
   ) {
     return false;
   }
-  if (host.includes(':') || parseDottedIPv4(host)) {
+  if (host.includes(':') || ipaddr.isValid(host)) {
     return !isBlockedIpAddress(host, { allowLoopback });
   }
   if (!host.includes('.')) return false;

@@ -5,6 +5,8 @@ import {
 } from '@jobs/platform/api/notificationApi';
 import { activityIdentity } from './EmployerActivityCenter';
 
+const EMPTY_EVENTS: LiveNotificationEvent[] = [];
+
 /**
  * The live activity feed of one company: the last 20 employer events, which
  * of them are unread, and a version that bumps (debounced) whenever fresh
@@ -12,17 +14,18 @@ import { activityIdentity } from './EmployerActivityCenter';
  */
 export function useEmployerActivity(organizationId: string | undefined, onActivity: () => void) {
   const [liveVersion, setLiveVersion] = useState(0);
-  const [events, setEvents] = useState<LiveNotificationEvent[]>([]);
+  const [feed, setFeed] = useState({ organizationId, events: EMPTY_EVENTS });
+  const events = feed.organizationId === organizationId ? feed.events : EMPTY_EVENTS;
   const [unreadKeys, setUnreadKeys] = useState<ReadonlySet<string>>(() => new Set());
   const refreshTimerRef = useRef<number | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!organizationId) return;
-    const subscribedAt = Date.now();
-    setEvents([]);
+    setFeed({ organizationId, events: EMPTY_EVENTS });
     setUnreadKeys(new Set());
     keysRef.current.clear();
+    if (!organizationId) return;
+    const subscribedAt = Date.now();
     const unsubscribe = subscribeNotificationEvents({
       organizationId,
       onEvent: (event) => {
@@ -37,10 +40,10 @@ export function useEmployerActivity(organizationId: string | undefined, onActivi
           const identity = activityIdentity(event);
           if (!keysRef.current.has(identity)) {
             keysRef.current.add(identity);
-            setEvents((current) => {
-              const next = [event, ...current].slice(0, 20);
+            setFeed((current) => {
+              const next = [event, ...current.events].slice(0, 20);
               keysRef.current = new Set(next.map(activityIdentity));
-              return next;
+              return { organizationId, events: next };
             });
             if (isFresh) setUnreadKeys((current) => new Set(current).add(identity));
           }

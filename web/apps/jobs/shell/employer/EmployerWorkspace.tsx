@@ -28,7 +28,7 @@ import { EmployerJobs, NEW_ROLE } from './EmployerJobs';
 import { EmployerSettings } from './EmployerSettings';
 import { OrganizationOnboarding } from './OrganizationOnboarding';
 import { PendingInvitations } from './PendingInvitations';
-import { ErrorState, LoadingState, StatusPill, compactError } from './employerUi';
+import { ErrorState, LoadingState, StatusPill, compactError, isVerified } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useEmployerActivity } from './useEmployerActivity';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
@@ -183,7 +183,7 @@ export function EmployerWorkspace({
   const activeOrganizationId = organization?.id;
   const activeOrganizationName = organization?.name;
   const activityOrganizationId =
-    organization?.verificationStatus === 'verified' ? activeOrganizationId : undefined;
+    organization && isVerified(organization) ? organization.id : undefined;
   const activity = useEmployerActivity(activityOrganizationId, refreshOrganizations);
   const liveVersion = activity.liveVersion;
 

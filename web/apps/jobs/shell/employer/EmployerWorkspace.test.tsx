@@ -85,13 +85,14 @@ vi.mock('@jobs/platform/api/notificationApi', () => ({
       }) => void;
     }) => {
       apiMocks.notificationHandler = onEvent;
-      return () => undefined;
+      return vi.fn();
     },
   ),
 }));
 
 import { AppConfirmDialogHost } from '@/shell/chrome/AppConfirmDialogHost';
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
+import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
 import { EmployerWorkspace } from './EmployerWorkspace';
 
 const organization = {
@@ -449,27 +450,68 @@ describe('EmployerWorkspace', () => {
     expect(screen.getAllByRole('button', { name: /One application/ })).toHaveLength(1);
   });
 
-  it('shows replayed activity history without marking it unread', async () => {
-    render(<EmployerWorkspace route="dashboard" />);
+  it.each(['verified', 'manual_verified'] as const)(
+    'shows read history and new unread activity for %s employers',
+    async (verificationStatus) => {
+      apiMocks.listOrganizations.mockResolvedValue([{ ...organization, verificationStatus }]);
+      render(<EmployerWorkspace route="dashboard" />);
 
-    expect(await screen.findByText('Hiring overview')).toBeTruthy();
-    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
-    act(() =>
-      apiMocks.notificationHandler?.({
-        id: 41,
-        scope: 'employer',
-        kind: 'new_application',
-        title: 'Earlier application',
-        body: 'This arrived before the workspace subscription.',
-        createdAt: '2026-07-27T00:00:00.000Z',
-      }),
-    );
+      expect(await screen.findByText('Hiring overview')).toBeTruthy();
+      await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
+      act(() =>
+        apiMocks.notificationHandler?.({
+          id: 41,
+          scope: 'employer',
+          kind: 'new_application',
+          title: 'Earlier application',
+          body: 'This arrived before the workspace subscription.',
+          createdAt: '2026-07-27T00:00:00.000Z',
+        }),
+      );
 
-    expect(screen.queryByRole('button', { name: /Activity, \d+ unread/ })).toBeNull();
-    const activity = screen.getAllByRole('button', { name: 'Activity' })[0]!;
-    fireEvent.click(activity);
-    expect(screen.getByRole('button', { name: /Earlier application/ })).toBeTruthy();
-  });
+      expect(screen.queryByRole('button', { name: /Activity, \d+ unread/ })).toBeNull();
+      const activity = screen.getAllByRole('button', { name: 'Activity' })[0]!;
+      fireEvent.click(activity);
+      expect(screen.getByRole('button', { name: /Earlier application/ })).toBeTruthy();
+      act(() =>
+        apiMocks.notificationHandler?.({
+          id: 42,
+          scope: 'employer',
+          organizationId: organization.id,
+          title: 'New application',
+          createdAt: new Date().toISOString(),
+        }),
+      );
+      expect(screen.getByRole('button', { name: /Unread: New application/ })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: 'Activity, 1 unread' }).length).toBeGreaterThan(
+        0,
+      );
+    },
+  );
+
+  it.each(['unverified', 'pending', 'manual_pending', 'rejected'] as const)(
+    'closes the stream and clears activity when switching to a %s employer',
+    async (verificationStatus) => {
+      const restricted = { ...organization, id: 'org-2', name: 'Beta', verificationStatus };
+      apiMocks.listOrganizations.mockResolvedValue([organization, restricted]);
+      render(<EmployerWorkspace route="dashboard" />);
+      await waitFor(() => expect(subscribeNotificationEvents).toHaveBeenCalledTimes(1));
+      const unsubscribe = vi.mocked(subscribeNotificationEvents).mock.results[0]!.value;
+      act(() => apiMocks.notificationHandler?.({ id: 43, title: 'Acme application' }));
+      fireEvent.click(screen.getAllByRole('button', { name: 'Activity, 1 unread' })[0]!);
+      expect(screen.getByRole('button', { name: /Acme application/ })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Close activity' }));
+      fireEvent.change(screen.getAllByLabelText('Organization')[0]!, {
+        target: { value: restricted.id },
+      });
+      await waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
+      expect(subscribeNotificationEvents).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('button', { name: /Activity, \d+ unread/ })).toBeNull();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Activity' })[0]!);
+      expect(screen.getByText('No new activity')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Acme application/ })).toBeNull();
+    },
+  );
 
   it('joins a hiring team only once the invitee accepts its invitation', async () => {
     apiMocks.listOrganizations.mockResolvedValue([]);

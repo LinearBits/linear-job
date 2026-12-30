@@ -20,6 +20,11 @@ func ResumeObjectStoragePrimary() bool {
 	return os.Getenv("RESUME_OBJECT_STORAGE_PRIMARY") == "true"
 }
 
+// ResumePDFEngine returns the configured resume PDF backend override (e.g. "typst").
+func ResumePDFEngine() string {
+	return strings.TrimSpace(os.Getenv("LINEAR_RESUME_PDF_ENGINE"))
+}
+
 // MigrationsDir returns an optional filesystem override for migration SQL files.
 func MigrationsDir() string {
 	return strings.TrimSpace(os.Getenv("MIGRATIONS_DIR"))

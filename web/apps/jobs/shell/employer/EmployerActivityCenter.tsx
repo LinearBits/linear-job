@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { BellIcon, CheckCheckIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { SearchField } from '@linearbits/sdk/ui';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import type { LiveNotificationEvent } from '@jobs/platform/api/notificationApi';
@@ -15,6 +17,10 @@ export function activityIdentity(event: LiveNotificationEvent): string {
   );
 }
 
+function activityTitle(event: LiveNotificationEvent): string {
+  return event.title || 'Hiring updated';
+}
+
 function eventRoute(event: LiveNotificationEvent): EmployerWorkspaceRoute {
   const kind = event.kind?.toLowerCase() ?? '';
   if (kind.includes('message') || kind.includes('reply')) return 'inbox';
@@ -25,6 +31,14 @@ function eventRoute(event: LiveNotificationEvent): EmployerWorkspaceRoute {
   }
   return 'dashboard';
 }
+
+const destinationLabels: Record<EmployerWorkspaceRoute, string> = {
+  candidates: 'Candidates',
+  jobs: 'Job postings',
+  inbox: 'Inbox',
+  settings: 'Settings',
+  dashboard: 'Hiring overview',
+};
 
 export function EmployerActivityCenter({
   events,
@@ -39,10 +53,21 @@ export function EmployerActivityCenter({
   onRouteChange: (route: EmployerWorkspaceRoute) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<'all' | 'unread'>('all');
+  const [query, setQuery] = useState('');
+  const searchRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const unread = unreadKeys.size;
+
+  const term = query.trim().toLowerCase();
+  const visible = events.filter((event) => {
+    if (view === 'unread' && !unreadKeys.has(activityIdentity(event))) return false;
+    return [activityTitle(event), event.body, destinationLabels[eventRoute(event)]].some((field) =>
+      field?.toLowerCase().includes(term),
+    );
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -71,7 +96,13 @@ export function EmployerActivityCenter({
         variant="quiet"
         aria-label={unread ? `Activity, ${unread} unread` : 'Activity'}
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (!open) {
+            setView('all');
+            setQuery('');
+          }
+          setOpen(!open);
+        }}
       >
         <span className="relative">
           <BellIcon className="size-4" aria-hidden />
@@ -88,13 +119,12 @@ export function EmployerActivityCenter({
           role="dialog"
           aria-labelledby="employer-activity-title"
           tabIndex={-1}
-          className="jobs-dialog fixed inset-x-3 top-16 z-[65] overflow-hidden outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[22rem]"
+          className="jobs-dialog fixed inset-x-3 top-16 z-[65] flex max-h-[calc(100dvh-5rem)] flex-col overflow-auto overscroll-contain outline-none sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[25rem]"
         >
           <JobsDialogHeader
             titleId="employer-activity-title"
             title="Activity"
-            description={unread ? `${unread} unread` : undefined}
-
+            description={events.length ? 'Latest 20 hiring updates' : undefined}
             icon={BellIcon}
             onClose={() => {
               setOpen(false);
@@ -114,9 +144,34 @@ export function EmployerActivityCenter({
               ) : null
             }
           />
-          {events.length ? (
-            <ol className="max-h-96 divide-y divide-edge overflow-y-auto">
-              {events.map((event) => {
+          {events.length > 0 ? (
+            <div className="grid shrink-0 gap-2 border-b border-edge px-3 py-2.5">
+              <SearchField
+                inputRef={searchRef}
+                label="Search hiring activity"
+                placeholder="Search updates or destinations"
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+              />
+              <JobsSegmented
+                label="Activity to show"
+                size="sm"
+                value={view}
+                onChange={setView}
+                options={[
+                  { id: 'all', label: 'All', badge: events.length },
+                  { id: 'unread', label: 'Unread', badge: unread },
+                ]}
+              />
+            </div>
+          ) : null}
+          {visible.length ? (
+            <ol
+              aria-label="Hiring updates"
+              className="min-h-0 max-h-96 divide-y divide-edge overflow-y-auto"
+            >
+              {visible.map((event) => {
                 const key = activityIdentity(event);
                 const isUnread = unreadKeys.has(key);
                 return (
@@ -129,9 +184,7 @@ export function EmployerActivityCenter({
                         onRouteChange(eventRoute(event));
                         setOpen(false);
                       }}
-                      className={cn(
-                        'jobs-row flex w-full gap-2.5 px-4 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
-                      )}
+                      className="jobs-row flex w-full gap-2.5 px-4 py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                     >
                       <span
                         aria-hidden
@@ -144,28 +197,48 @@ export function EmployerActivityCenter({
                         <span className="flex items-baseline justify-between gap-2">
                           <span
                             className={cn(
-                              'truncate text-sm text-ink',
+                              'min-w-0 break-words text-sm text-ink',
                               isUnread ? 'font-semibold' : 'font-medium',
                             )}
                           >
                             {isUnread ? <span className="sr-only">Unread: </span> : null}
-                            {event.title || 'Hiring updated'}
+                            {activityTitle(event)}
                           </span>
-                          <span className="shrink-0 text-[length:var(--fs-xs)] tabular-nums text-ink3">
+                          <span className="shrink-0 text-[12px] tabular-nums text-ink2">
                             {formatEmployerTimestamp(event.createdAt)}
                           </span>
                         </span>
                         {event.body ? (
-                          <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-ink3">
+                          <span className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-ink2">
                             {event.body}
                           </span>
                         ) : null}
+                        <span className="mt-1 block text-[12px] text-ink2">
+                          {destinationLabels[eventRoute(event)]}
+                        </span>
                       </span>
                     </button>
                   </li>
                 );
               })}
             </ol>
+          ) : events.length ? (
+            <div className="grid justify-items-start gap-2 px-4 py-4">
+              <p role="status" className="text-sm text-ink2">
+                {view === 'unread' && !unread ? 'No unread activity.' : 'No matching updates.'}
+              </p>
+              <Button
+                variant="quiet"
+                size="sm"
+                onClick={() => {
+                  setQuery('');
+                  setView('all');
+                  searchRef.current?.focus();
+                }}
+              >
+                Show all activity
+              </Button>
+            </div>
           ) : (
             <EmptyState
               art="bell"

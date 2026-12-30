@@ -330,6 +330,33 @@ describe('Jobs settings', () => {
     expect(list.queryByText(/Read Jobs/)).toBeNull();
   });
 
+  it('searches connected assistants and explains exactly the granted scopes', async () => {
+    api.listConnectedApps.mockResolvedValueOnce({
+      apps: [
+        { clientId: 'a', clientName: 'Résumé helper', scopes: ['jobs:read'] },
+        { clientId: 'b', clientName: 'Research', scopes: ['workspace:read', 'other:read'] },
+      ],
+    });
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
+    const search = await screen.findByRole('searchbox', { name: 'Search connected assistants' });
+    fireEvent.change(search, { target: { value: ' READ JOBS ' } });
+    expect(screen.queryByRole('button', { name: 'Disconnect Research' })).toBeNull();
+    const row = screen.getByRole('button', { name: 'Permissions for Résumé helper' });
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/Search jobs and see matches/)).toBeTruthy();
+    expect(screen.queryByText(/Approval starts AI Apply/)).toBeNull();
+    fireEvent.click(row);
+    expect(row.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.change(search, { target: { value: 'none' } });
+    expect(screen.getByText('No matching assistants.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(document.activeElement).toBe(search);
+    fireEvent.click(screen.getByRole('button', { name: 'Permissions for Research' }));
+    expect(screen.getByText('other:read')).toBeTruthy();
+    expect(api.disconnectApp).not.toHaveBeenCalled();
+  });
+
   it('links Telegram with a code, then edits the summary hour', async () => {
     api.createTelegramLinkCode.mockResolvedValue({
       code: 'ABCD2345',

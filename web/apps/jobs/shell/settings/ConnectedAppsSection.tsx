@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRightIcon, BotIcon, Loader2Icon } from 'lucide-react';
+import { ArrowUpRightIcon, BotIcon, ChevronDownIcon, Loader2Icon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { ConfirmDialog } from '@linearbits/sdk/ui';
+import { ConfirmDialog, SearchField } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { formatShortDate } from '@jobs/lib/format';
 import { CopyField, LoadingLine, SettingsCard } from './SettingsCard';
-import { ASSISTANT_CONNECTORS, permissionSummary } from './assistantPermissions';
+import { ASSISTANT_CONNECTORS, grantedPermission, permissionSummary } from './assistantPermissions';
 import { disconnectApp, listConnectedApps, type ConnectedApp } from './settingsApi';
 
 export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
@@ -29,6 +29,17 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
   const [blockedAssistant, setBlockedAssistant] = useState<
     (typeof ASSISTANT_CONNECTORS)[number] | null
   >(null);
+
+  const [query, setQuery] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const term = query.trim().toLowerCase();
+  const visibleApps =
+    state?.apps.filter((app) =>
+      [app.clientName, permissionSummary(app.scopes), ...app.scopes].some((value) =>
+        value.toLowerCase().includes(term),
+      ),
+    ) ?? [];
 
   const disconnect = (app: ConnectedApp) => {
     setSelected(null);
@@ -148,54 +159,128 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
       ) : state.apps.length === 0 ? (
         <p className="text-[length:var(--fs-xs)] text-ink3">No assistants connected yet.</p>
       ) : (
-        <ul
-          aria-label="Connected assistants"
-          className="flex flex-col divide-y divide-edge rounded-md border border-edge"
-        >
-          {state.apps.map((app) => (
-            <li
-              key={app.clientId}
-              className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]"
-            >
-              <span className="min-w-[min(12rem,100%)] flex-1">
-                <span
-                  title={app.clientName}
-                  className="block font-medium text-ink [overflow-wrap:anywhere]"
-                >
-                  {app.clientName}
-                </span>
-                <span className="block text-ink2 [overflow-wrap:anywhere]">
-                  {permissionSummary(app.scopes)}
-                </span>
-                <span className="block text-ink3">
-                  {[
-                    app.connectedAt && formatShortDate(app.connectedAt, { invalid: '' })
-                      ? `connected ${formatShortDate(app.connectedAt)}`
-                      : '',
-                    app.lastUsedAt && formatShortDate(app.lastUsedAt, { invalid: '' })
-                      ? `last used ${formatShortDate(app.lastUsedAt)}`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-ink">
+              Connected assistants{' '}
+              <span className="text-[12px] font-normal tabular-nums text-ink2">
+                ({state.apps.length})
+              </span>
+            </h3>
+            {state.apps.length > 1 || query ? (
+              <SearchField
+                label="Search connected assistants"
+                placeholder="Search name or permission"
+                inputRef={searchRef}
+                value={query}
+                onChange={setQuery}
+                onClear={() => setQuery('')}
+                className="w-full sm:w-56"
+              />
+            ) : null}
+          </div>
+          {!visibleApps.length ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-edge px-3 py-3">
+              <span role="status" className="text-sm text-ink2">
+                No matching assistants.
               </span>
               <button
-                tabIndex={0}
                 type="button"
+                tabIndex={0}
                 className="jobs-btn-soft"
-                disabled={readOnly || disconnecting.has(app.clientId)}
-                onClick={() => setSelected(app)}
-                aria-label={`Disconnect ${app.clientName}`}
+                onClick={() => {
+                  setQuery('');
+                  searchRef.current?.focus();
+                }}
               >
-                {disconnecting.has(app.clientId) ? (
-                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                ) : null}
-                Disconnect
+                Clear filter
               </button>
-            </li>
-          ))}
-        </ul>
+            </div>
+          ) : (
+            <ul
+              aria-label="Connected assistants"
+              className="flex flex-col divide-y divide-edge rounded-md border border-edge"
+            >
+              {visibleApps.map((app) => (
+                <li
+                  key={app.clientId}
+                  className="flex flex-wrap items-center gap-2 px-3 py-3 text-[12px]"
+                >
+                  <span className="min-w-[min(12rem,100%)] flex-1">
+                    <span
+                      title={app.clientName}
+                      className="block font-medium text-ink [overflow-wrap:anywhere]"
+                    >
+                      {app.clientName}
+                    </span>
+                    <span className="block text-ink2 [overflow-wrap:anywhere]">
+                      {permissionSummary(app.scopes)}
+                    </span>
+                    <span className="block text-ink2">
+                      {[
+                        app.connectedAt && formatShortDate(app.connectedAt, { invalid: '' })
+                          ? `connected ${formatShortDate(app.connectedAt)}`
+                          : '',
+                        app.lastUsedAt && formatShortDate(app.lastUsedAt, { invalid: '' })
+                          ? `last used ${formatShortDate(app.lastUsedAt)}`
+                          : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  {app.scopes.length ? (
+                    <button
+                      type="button"
+                      tabIndex={0}
+                      className="jobs-btn-soft"
+                      aria-label={`Permissions for ${app.clientName}`}
+                      aria-expanded={expandedId === app.clientId}
+                      onClick={() =>
+                        setExpandedId(expandedId === app.clientId ? null : app.clientId)
+                      }
+                    >
+                      Permissions{' '}
+                      <ChevronDownIcon
+                        aria-hidden
+                        className={expandedId === app.clientId ? 'size-3 rotate-180' : 'size-3'}
+                      />
+                    </button>
+                  ) : null}
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    className="jobs-btn-soft"
+                    disabled={readOnly || disconnecting.has(app.clientId)}
+                    onClick={() => setSelected(app)}
+                    aria-label={`Disconnect ${app.clientName}`}
+                  >
+                    {disconnecting.has(app.clientId) ? (
+                      <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                    ) : null}
+                    Disconnect
+                  </button>
+                  {expandedId === app.clientId ? (
+                    <dl
+                      aria-label={`Granted permissions for ${app.clientName}`}
+                      className="w-full space-y-2 border-t border-edge pt-2"
+                    >
+                      {app.scopes.map((scope) => {
+                        const grant = grantedPermission(scope);
+                        return (
+                          <div key={scope}>
+                            <dt className="font-medium text-ink">{grant?.label ?? scope}</dt>
+                            {grant ? <dd className="mt-0.5 text-ink2">{grant.detail}</dd> : null}
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       <ConfirmDialog
         restoreFocusTo={sectionRef}

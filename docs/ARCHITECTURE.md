@@ -152,6 +152,10 @@ and checkout; its own styles are scoped under `.jobs-app`. The API is `backend/`
 remount on a session or account change so in-memory application, letter, and profile data cannot
 carry into another account; shared provider settings remount on account change as well.
 
+In Hiring, the activity bell keeps the latest 20 events for the selected organization. All and
+Unread show the counts for this feed. Search matches the title, message or destination, and opening
+an update takes the employer to the relevant workspace and marks that event read.
+
 The server does not crawl job boards. It asks an employer's public board for its list of titles only
 when a member looks at that employer, and never keeps a description (see
 [Companies & Jobs](#companies--jobs-and-salaries--offers)). Roles enter the pipeline from Job Companion, a pasted link, a
@@ -1924,7 +1928,9 @@ hashes (`../linear-bits/backend/internal/domains/enterprise/mcp/`).
 The host's consent page is `/connect`
 (`../linear-bits/web/src/surfaces/account/connect/ConnectAppPage.tsx`). Both `/jobs/connect`
 and the **AI assistants** list in Jobs settings call the canonical `/api/mcp/oauth/*` and
-`/api/mcp/connected-apps*` routes.
+`/api/mcp/connected-apps*` routes. Members can search their connected assistants by name or permission
+and expand a row for the descriptions of its granted scopes. Setup links and disconnect controls
+retain the account's existing read-only rules.
 
 ### Telegram
 

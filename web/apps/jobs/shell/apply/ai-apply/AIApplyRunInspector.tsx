@@ -550,7 +550,9 @@ export function AIApplyRunInspector({
           {run.status === 'submitted' && run.resumeSnapshot.uploadedAt ? (
             <a
               className="font-medium underline underline-offset-2"
-              href={apiUrl(`/api/jobs/ai-apply/runs/${encodeURIComponent(run.id)}/submitted-resume`)}
+              href={apiUrl(
+                `/api/jobs/ai-apply/runs/${encodeURIComponent(run.id)}/submitted-resume`,
+              )}
               download={run.resumeSnapshot.filename}
             >
               Download submitted résumé · {run.resumeSnapshot.filename}
@@ -559,7 +561,9 @@ export function AIApplyRunInspector({
             <span>Selected résumé · {run.resumeSnapshot.filename}</span>
           )}
           {run.reason === 'resume_changed' ? (
-            <p role="alert">The résumé changed after queueing. Cancel this run and queue the updated version.</p>
+            <p role="alert">
+              The résumé changed after queueing. Cancel this run and queue the updated version.
+            </p>
           ) : null}
         </div>
       ) : null}

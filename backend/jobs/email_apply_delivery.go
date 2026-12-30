@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/mail"
+
 	"github.com/LinearBits/linear-job/access"
 )
 

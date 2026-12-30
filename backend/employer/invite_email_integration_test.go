@@ -14,8 +14,9 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type sentInvite struct {

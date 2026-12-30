@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	learnresume "github.com/LinearBits/linear-bits/shared/resumekit"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

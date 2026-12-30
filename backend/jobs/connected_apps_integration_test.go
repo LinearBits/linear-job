@@ -17,8 +17,9 @@ import (
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func newConnectedAppsMux(t *testing.T) (*http.ServeMux, *Handler, string, func()) {

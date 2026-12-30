@@ -6,8 +6,9 @@ import (
 	"errors"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // CreateOfferShare inserts a new read-only offer snapshot share link.

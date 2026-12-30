@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
+
 	"github.com/LinearBits/linear-job/internal/config"
 )
 
@@ -171,7 +172,7 @@ type extensionTokenInspector interface {
 
 func writeConnectionError(w http.ResponseWriter, code, message string) {
 	w.Header().Set("Cache-Control", "no-store")
-	httputil.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": message, "code": code})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusUnauthorized, code, message))
 }
 
 // authenticateExtensionConnection resolves the request's bearer token without

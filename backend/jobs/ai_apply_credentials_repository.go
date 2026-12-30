@@ -5,8 +5,9 @@ import (
 	"errors"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) GetAIApplyCredentials(ctx context.Context, profileID string) (AIApplyCredentialsRecord, error) {

@@ -15,6 +15,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/mcp"
+
 	"github.com/LinearBits/linear-job/employer"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/privateworkspace"

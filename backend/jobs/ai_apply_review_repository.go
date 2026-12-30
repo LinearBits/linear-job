@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) RecordAIApplyConsent(ctx context.Context, profileID, version, actor string) (*AIApplyConsent, error) {

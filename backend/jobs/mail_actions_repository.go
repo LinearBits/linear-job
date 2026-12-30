@@ -6,9 +6,10 @@ import (
 	"strconv"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // MailThreadFilter narrows the apply-inbox thread list.

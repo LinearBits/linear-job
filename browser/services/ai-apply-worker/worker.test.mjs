@@ -1196,13 +1196,17 @@ test('a closed browser ends the worker at once, and a browser that will not clos
   await writeFile(tokenFile, 'ljx_test', { mode: 0o644 });
   const context = Object.assign(new EventEmitter(), { serviceWorkers: () => [], async close() {} });
   let launch;
-  const warnings = t.mock.method(console, 'warn', () => {});
+  const stderrWrites = [];
+  t.mock.method(process.stderr, 'write', (chunk) => {
+    stderrWrites.push(String(chunk));
+    return true;
+  });
   const worker = await startWorker(
     { apiBase: 'https://learn.example.test', profileDir: join(dir, 'profile'), tokenFile },
     { launchPersistentContext: async (_dir, options) => ((launch = options), context) },
   );
   assert.equal(launch.acceptDownloads, false);
-  if (process.platform !== 'win32') assert.match(warnings.mock.calls[0].arguments[0], /chmod 600/);
+  if (process.platform !== 'win32') assert.match(stderrWrites.join(''), /chmod 600/);
   context.emit('close');
   const error = await runWorkerLoop(worker, { once: false }, { log() {}, logError() {} }).catch((e) => e);
   assert.match(failureMessage(error), /browser closed unexpectedly/);

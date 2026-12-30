@@ -4,6 +4,7 @@ run:
 linters:
   enable:
     - bodyclose
+    - depguard
     - errcheck
     - errorlint
     - gosec
@@ -24,6 +25,16 @@ linters:
         - G115 # integer overflow conversions audited per call site
     staticcheck:
       checks: ["all", "-ST*", "-QF*"]
+    depguard:
+      rules:
+        no-stdlib-log:
+          files:
+            - "$all"
+            - "!$test"
+            - "!**/cmd/**"
+          deny:
+            - pkg: log$
+              desc: use log/slog with github.com/LinearBits/linear-bits/shared/logging
   exclusions:
     generated: lax
     presets:
@@ -45,8 +56,15 @@ linters:
           - staticcheck
           - unconvert
           - unused
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
 formatters:
   enable:
-    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/LinearBits/linear-job
   exclusions:
     generated: lax

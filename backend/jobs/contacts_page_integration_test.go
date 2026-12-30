@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Pages of contacts cover every contact exactly once, even where created_at

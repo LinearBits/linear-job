@@ -9,8 +9,9 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Another member's private clip and a hidden posting answer a new letter like

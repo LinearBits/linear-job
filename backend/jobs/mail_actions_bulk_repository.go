@@ -6,9 +6,10 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // MailFolderCounts are the thread counts per folder, by MailFolders' rules.

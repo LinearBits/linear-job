@@ -9,8 +9,9 @@ import (
 	"log/slog"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // ReleaseResumeDatabaseCopy rechecks the object and conditionally releases only the

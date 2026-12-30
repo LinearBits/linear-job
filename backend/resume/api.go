@@ -18,6 +18,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/resumeread"
 	"github.com/LinearBits/linear-bits/shared/ttlcache"
+
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
@@ -445,10 +446,7 @@ func (h *Handler) handleUpdateResume(w http.ResponseWriter, r *http.Request) {
 	}
 	resume, ok, err := h.repo.UpdateResume(ctx, id, p.ID, body.Title, body.Mapping, body.IsPublic, body.ExpectedVersion)
 	if errors.Is(err, ErrResumeVersionConflict) {
-		httputil.WriteJSON(w, http.StatusConflict, map[string]string{
-			"error": "this résumé changed since you opened it",
-			"code":  "resume_version_conflict",
-		})
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "resume_version_conflict", "this résumé changed since you opened it")
 		return
 	}
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mcp"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

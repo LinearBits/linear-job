@@ -19,8 +19,9 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type countBarrierAIApplyStore struct {

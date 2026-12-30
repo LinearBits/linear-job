@@ -21,11 +21,12 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/jobs"
 	"github.com/LinearBits/linear-job/privacy"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func openErasedInboxTestPool(t *testing.T) *pgxpool.Pool {

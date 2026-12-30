@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	"github.com/LinearBits/linear-job/access/accesstest"
 )
 

@@ -34,16 +34,17 @@ with due as (
   from due
   where a.id = due.id
   returning
-    a.id::text,
-    a.profile_id::text,
-    coalesce(nullif(btrim(a.job_title), ''), 'Role'),
-    coalesce(nullif(btrim(a.job_company), ''), ''),
-    coalesce(a.in_progress_started_at, a.updated_at, a.created_at),
-    a.updated_at,
-    due.in_progress_reminded_at,
-    due.in_progress_reminder_count
+    a.id::text as id,
+    a.profile_id::text as profile_id,
+    coalesce(nullif(btrim(a.job_title), ''), 'Role') as job_title,
+    coalesce(nullif(btrim(a.job_company), ''), '') as job_company,
+    coalesce(a.in_progress_started_at, a.updated_at, a.created_at) as started_at,
+    a.updated_at as updated_at,
+    due.in_progress_reminded_at as prev_reminded_at,
+    due.in_progress_reminder_count as prev_count
 )
-select * from updated
+select id, profile_id, job_title, job_company, started_at, updated_at, prev_reminded_at, prev_count
+from updated
 order by profile_id, updated_at asc, id`, now, staleBefore, cooldownBefore, maxCount, limit)
 	if err != nil {
 		return nil, err
@@ -73,15 +74,26 @@ order by profile_id, updated_at asc, id`, now, staleBefore, cooldownBefore, maxC
 }
 
 func (r *Repository) ReleaseInProgressReminderClaim(ctx context.Context, _ []string, prev []inProgressReminderRow) error {
-	for _, row := range prev {
-		if _, err := r.db.Pool().Exec(ctx, `
-update jobs.jobtrace_applications
-set in_progress_reminded_at = $2,
-    in_progress_reminder_count = $3
-where id = $1::uuid and profile_id = $4::uuid and status = 'in_progress'`,
-			row.ApplicationID, row.PrevRemindedAt, row.PrevCount, row.ProfileID); err != nil {
-			return err
-		}
+	if len(prev) == 0 {
+		return nil
 	}
-	return nil
+	ids := make([]string, len(prev))
+	profileIDs := make([]string, len(prev))
+	remindedAt := make([]*time.Time, len(prev))
+	counts := make([]int, len(prev))
+	for i, row := range prev {
+		ids[i] = row.ApplicationID
+		profileIDs[i] = row.ProfileID
+		remindedAt[i] = row.PrevRemindedAt
+		counts[i] = row.PrevCount
+	}
+	_, err := r.db.Pool().Exec(ctx, `
+update jobs.jobtrace_applications a
+set in_progress_reminded_at = u.reminded_at,
+    in_progress_reminder_count = u.reminder_count
+from unnest($1::uuid[], $2::uuid[], $3::timestamptz[], $4::int[])
+  as u(id, profile_id, reminded_at, reminder_count)
+where a.id = u.id and a.profile_id = u.profile_id and a.status = 'in_progress'`,
+		ids, profileIDs, remindedAt, counts)
+	return err
 }

@@ -7,8 +7,9 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) CreateOAuthClient(ctx context.Context, c OAuthClient) error {

@@ -10,8 +10,9 @@ import (
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type applyInboxEndpointStore struct {

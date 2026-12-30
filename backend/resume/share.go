@@ -18,8 +18,9 @@ import (
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/ttlcache"
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 // A résumé's private share link: anyone with /jobs/r/{slug} can read it while
@@ -218,10 +219,8 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if name = sharedName(resume.Mapping); name == "" {
-			httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-				"error": "Add your name to this résumé before you share it. The page is published under it.",
-				"code":  "resume_name_required",
-			})
+			httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "resume_name_required",
+				"Add your name to this résumé before you share it. The page is published under it.")
 			return
 		}
 	}

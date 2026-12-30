@@ -10,10 +10,11 @@ import (
 
 	"errors"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type workSearchImportTrace struct{ inserts int }

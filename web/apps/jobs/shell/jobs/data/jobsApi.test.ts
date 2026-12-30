@@ -224,7 +224,7 @@ describe('first-party application client', () => {
         ok: false,
         json: async () => ({
           error: 'required answers missing',
-          missingQuestionIds: ['work-auth', 'locations'],
+          fields: { missingQuestionIds: ['work-auth', 'locations'] },
         }),
       }),
     );

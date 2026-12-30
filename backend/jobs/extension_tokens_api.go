@@ -16,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -69,7 +70,7 @@ func (h *Handler) connectionStore(w http.ResponseWriter) (extensionConnectionSto
 
 func writeConnectionConflict(w http.ResponseWriter, code, message string) {
 	w.Header().Set("Cache-Control", "no-store")
-	httputil.WriteJSON(w, http.StatusConflict, map[string]string{"error": message, "code": code})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusConflict, code, message))
 }
 
 // handleRevokeCurrentExtensionToken disconnects the calling extension.
@@ -258,10 +259,8 @@ func (h *Handler) handleRedeemExtensionPairingCode(w http.ResponseWriter, r *htt
 }
 
 func writePairingCodeInvalid(w http.ResponseWriter) {
-	httputil.WriteJSON(w, http.StatusBadRequest, map[string]string{
-		"error": "That pairing code is invalid, expired or already used. Get a new one from Linear Jobs.",
-		"code":  "pairing_code_invalid",
-	})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusBadRequest, "pairing_code_invalid",
+		"That pairing code is invalid, expired or already used. Get a new one from Linear Jobs."))
 }
 
 func newPairingCode() (string, error) {

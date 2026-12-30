@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // An application AI Apply sends with no credit left is owed, once, and the

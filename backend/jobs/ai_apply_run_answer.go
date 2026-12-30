@@ -131,9 +131,7 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if _, missing := missingFile(run.Steps, run.Reason); missing {
-		httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-			"code": "file_required", "error": "The form needs a file here, not text. Attach it in the employer tab.",
-		})
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "file_required", "The form needs a file here, not text. Attach it in the employer tab.")
 		return
 	}
 	if aiApplyStepsHavePossibleSubmit(run.Steps) {
@@ -199,7 +197,5 @@ func (h *Handler) saveRunAnswerToLibrary(ctx context.Context, profileID string, 
 }
 
 func writeNotAwaitingAnswer(w http.ResponseWriter) {
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"code": "not_awaiting_answer", "error": "This run is not waiting for an answer.",
-	})
+	httputil.WriteProblem(w, nil, httputil.NewProblem(nil, http.StatusConflict, "not_awaiting_answer", "This run is not waiting for an answer."))
 }

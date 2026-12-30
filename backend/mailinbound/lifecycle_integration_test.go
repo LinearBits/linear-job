@@ -16,11 +16,12 @@ import (
 	"time"
 
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/jobs"
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func TestInboundRepliesAdvanceApplicationThroughOffer(t *testing.T) {

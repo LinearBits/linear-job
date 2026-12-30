@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

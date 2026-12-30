@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // dbLearningEvidenceReader reads study events and learning progress from the

@@ -12,6 +12,7 @@ import (
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

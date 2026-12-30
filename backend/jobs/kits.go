@@ -13,9 +13,10 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/google/uuid"
+
 	"github.com/LinearBits/linear-job/internal/jobai"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/google/uuid"
 )
 
 // An application kit from a pasted job description: a tracked application

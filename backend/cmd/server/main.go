@@ -28,9 +28,10 @@ import (
 	"github.com/LinearBits/linear-bits/shared/ratelimit"
 	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-bits/shared/serviceauth"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	jobhub "github.com/LinearBits/linear-job"
 	"github.com/LinearBits/linear-job/internal/config"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 const (

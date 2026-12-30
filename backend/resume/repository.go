@@ -9,12 +9,13 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LinearBits/linear-job/access"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 func syncResumeStructureMeta(ctx context.Context, tx pgx.Tx, resumeID pgtype.UUID, mapping json.RawMessage) error {

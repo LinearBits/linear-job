@@ -3,9 +3,10 @@ package resume
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // pinSnapshot runs write, which adds or re-pins one pinned snapshot, when the

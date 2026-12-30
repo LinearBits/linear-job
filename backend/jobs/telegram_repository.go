@@ -5,8 +5,9 @@ import (
 	"errors"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) GetTelegramLink(ctx context.Context, profileID string) (*TelegramLink, error) {

@@ -5,8 +5,9 @@ import (
 	"strconv"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // aiApplyNeedsUserExpiryDays is how long a run waiting on the candidate keeps

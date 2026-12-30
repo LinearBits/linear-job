@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/logging"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/LinearBits/linear-job/internal/config"
 	"github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func main() {

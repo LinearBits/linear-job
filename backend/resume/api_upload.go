@@ -309,12 +309,9 @@ func writeResumeQuotaError(w http.ResponseWriter, limit, count int) {
 	if limit == MaxResumesPerOwner {
 		message = "You can store up to four source resumes. Delete one before uploading another."
 	}
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"error": message,
-		"code":  "resume_limit_reached",
-		"limit": limit,
-		"count": count,
-	})
+	prob := httputil.NewProblem(nil, http.StatusConflict, "resume_limit_reached", message)
+	prob.Fields = map[string]any{"limit": limit, "count": count}
+	httputil.WriteProblem(w, nil, prob)
 }
 
 func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {

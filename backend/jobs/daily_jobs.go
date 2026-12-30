@@ -10,8 +10,9 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access"
 	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-job/access"
 )
 
 // Free members add or apply to a set number of jobs a day and Pro members to

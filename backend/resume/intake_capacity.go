@@ -23,7 +23,7 @@ func beginResumeIntake(w http.ResponseWriter, r *http.Request) (func(), bool) {
 		return func() { once.Do(func() { <-resumeIntakeSlots }) }, true
 	default:
 		w.Header().Set("Retry-After", "5")
-		httputil.WriteJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "The document reader is busy. Try again in a moment.", "code": "extraction_busy"})
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "extraction_busy", "The document reader is busy. Try again in a moment.")
 		return nil, false
 	}
 }

@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"testing"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestNormalizeMailSubject(t *testing.T) {

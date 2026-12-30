@@ -32,15 +32,17 @@ export async function jobsRequest<T>(
       ...init,
       timeoutMs,
       onErrorBody: (body) => {
-        const fields = body as {
-          missingQuestionIds?: unknown;
+        const envelope = body as {
           code?: unknown;
-          application?: unknown;
+          fields?: {
+            missingQuestionIds?: unknown;
+            application?: unknown;
+          };
         };
-        const ids = fields?.missingQuestionIds;
+        const ids = envelope?.fields?.missingQuestionIds;
         if (Array.isArray(ids)) missingQuestionIds = ids.filter((id) => typeof id === 'string');
-        const current = fields?.application as Partial<Application> | null | undefined;
-        if (fields?.code === 'conflict' && typeof current?.id === 'string') {
+        const current = envelope?.fields?.application as Partial<Application> | null | undefined;
+        if (envelope?.code === 'conflict' && typeof current?.id === 'string') {
           conflict = current as Application;
         }
       },

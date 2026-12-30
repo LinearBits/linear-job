@@ -8,9 +8,10 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/migrate"
 	"github.com/LinearBits/linear-bits/shared/migrate/basebootstrap"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/LinearBits/linear-job/db/migrations"
 	"github.com/LinearBits/linear-job/internal/config"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Migrate applies Jobs' embedded migrations (plus minimal base extension/ledger

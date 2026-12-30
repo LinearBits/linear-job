@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func (r *Repository) CreateManualApplication(ctx context.Context, profileID string, in ManualApplicationInput) (*Application, error) {

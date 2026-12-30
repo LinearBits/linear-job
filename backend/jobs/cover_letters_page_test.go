@@ -8,8 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type coverLettersPageStore struct {

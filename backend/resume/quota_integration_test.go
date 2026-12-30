@@ -11,10 +11,11 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
-	"github.com/LinearBits/linear-job/access/accesstest"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/LinearBits/linear-job/access/accesstest"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestMemberResumeQuota(t *testing.T) {

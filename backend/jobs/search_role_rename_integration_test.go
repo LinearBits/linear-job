@@ -6,8 +6,9 @@ import (
 	"sync"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Two roles renamed to the same name at once: one wins, the other is told

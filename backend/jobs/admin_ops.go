@@ -9,9 +9,10 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // Operator console endpoints (native jobhub; every route needs

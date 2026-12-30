@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 

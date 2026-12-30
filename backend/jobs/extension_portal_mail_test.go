@@ -470,14 +470,14 @@ func TestExtensionRevealAndAccountsValidationAndRateLimit(t *testing.T) {
 	// POST /accounts with useSharedPassword but without vault:read -> 403 insufficient_scope vault:read.
 	store.scopes = []string{scopeApplicationsRead, scopeApplicationsWrite}
 	rec := extReq(http.MethodPost, "/api/extension/v1/accounts", `{"loginUrl":"https://acme.wd5.myworkdayjobs.com/login","username":"ada","useSharedPassword":true}`)
-	if body, refused := decodeInsufficientScope(rec); !refused || body.Scope != scopeVaultRead {
+	if body, refused := decodeInsufficientScope(rec); !refused || body.Fields.Scope != scopeVaultRead {
 		t.Fatalf("useSharedPassword without vault:read = %d %s; want 403 vault:read", rec.Code, rec.Body.String())
 	}
 
 	// credentials/reveal without vault:read -> 403.
 	store.scopes = []string{scopeApplicationsRead, scopeApplicationsWrite}
 	rec = extReq(http.MethodPost, "/api/extension/v1/credentials/reveal", `{"target":"shared"}`)
-	if body, refused := decodeInsufficientScope(rec); !refused || body.Scope != scopeVaultRead {
+	if body, refused := decodeInsufficientScope(rec); !refused || body.Fields.Scope != scopeVaultRead {
 		t.Fatalf("reveal without vault:read = %d %s; want 403 vault:read", rec.Code, rec.Body.String())
 	}
 

@@ -5,9 +5,10 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // MarkEmailMessageSenderVerified records that the receiving server

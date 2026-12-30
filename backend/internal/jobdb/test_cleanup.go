@@ -3,8 +3,9 @@ package jobdb
 import (
 	"context"
 
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 // CleanProfileJobsData removes test rows created for profileIDs across the jobs schema.

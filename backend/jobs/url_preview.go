@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/netguard"
 )
@@ -143,15 +144,18 @@ func resolvePublicIP(ctx context.Context, resolver *net.Resolver, host string) (
 	return addrs[0].Unmap(), nil
 }
 
+var defaultURLPreviewClient = newURLPreviewClient(nil)
+
 func newURLPreviewClient(resolver *net.Resolver) *http.Client {
 	if resolver == nil {
 		resolver = net.DefaultResolver
 	}
-	dialer := &net.Dialer{Timeout: 4 * time.Second, KeepAlive: 0}
+	dialer := &net.Dialer{Timeout: 4 * time.Second, KeepAlive: 30 * time.Second}
 	transport := &http.Transport{
-		DisableKeepAlives:     true,
 		TLSHandshakeTimeout:   4 * time.Second,
 		ResponseHeaderTimeout: 5 * time.Second,
+		IdleConnTimeout:       60 * time.Second,
+		MaxIdleConnsPerHost:   16,
 		DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			host, port, err := net.SplitHostPort(address)
 			if err != nil {
@@ -170,20 +174,22 @@ func newURLPreviewClient(resolver *net.Resolver) *http.Client {
 			return dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
 		},
 	}
-	return &http.Client{
+	client := egress.NewClient(egress.Options{
+		Name:      "url_preview",
 		Timeout:   urlPreviewTimeout,
 		Transport: transport,
-		CheckRedirect: func(req *http.Request, via []*http.Request) error {
-			if len(via) >= urlPreviewMaxHops {
-				return errors.New("too many redirects")
-			}
-			if _, err := validatePreviewURL(req.URL.String()); err != nil {
-				return err
-			}
-			req.Header.Set("User-Agent", urlPreviewUserAgent)
-			return nil
-		},
+	})
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if len(via) >= urlPreviewMaxHops {
+			return errors.New("too many redirects")
+		}
+		if _, err := validatePreviewURL(req.URL.String()); err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", urlPreviewUserAgent)
+		return nil
 	}
+	return client
 }
 
 func (h *Handler) handleURLPreview(w http.ResponseWriter, r *http.Request) {
@@ -215,7 +221,7 @@ func (h *Handler) handleURLPreview(w http.ResponseWriter, r *http.Request) {
 	}
 	client := h.urlPreviewClient
 	if client == nil {
-		client = newURLPreviewClient(nil)
+		client = defaultURLPreviewClient
 	}
 	preview, err := fetchURLPreview(r.Context(), client, parsed)
 	if err != nil {

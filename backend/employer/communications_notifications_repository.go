@@ -58,30 +58,31 @@ func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, or
 	if workspace == "employer" {
 		defaults = employerPreferenceDefaults
 	}
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return err
+	events := make([]string, len(defaults))
+	channels := make([]string, len(defaults))
+	cadences := make([]string, len(defaults))
+	enableds := make([]bool, len(defaults))
+	for i, pref := range defaults {
+		events[i] = pref.Event
+		channels[i] = pref.Channel
+		cadences[i] = pref.Cadence
+		enableds[i] = pref.Enabled
 	}
-	defer database.RollbackTx(ctx, tx)
-	for _, pref := range defaults {
-		if _, err := tx.Exec(ctx, `
-			insert into jobs.notification_preferences(
-			  profile_id, organization_id, workspace, event, channel, cadence, enabled
-			)
-			select $1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6, $7
-			where not exists (
-			  select 1 from jobs.notification_preferences
-			  where profile_id=$1::uuid
-			    and organization_id is not distinct from nullif($2, '')::uuid
-			    and workspace=$3 and event=$4 and channel=$5
-			)
-			on conflict do nothing`,
-			profileID, organizationID, workspace, pref.Event, pref.Channel,
-			pref.Cadence, pref.Enabled); err != nil {
-			return err
-		}
-	}
-	return tx.Commit(ctx)
+	_, err := r.db.Pool().Exec(ctx, `
+		insert into jobs.notification_preferences(
+		  profile_id, organization_id, workspace, event, channel, cadence, enabled
+		)
+		select $1::uuid, nullif($2, '')::uuid, $3, d.event, d.channel, d.cadence, d.enabled
+		from unnest($4::text[], $5::text[], $6::text[], $7::bool[]) as d(event, channel, cadence, enabled)
+		where not exists (
+		  select 1 from jobs.notification_preferences p
+		  where p.profile_id = $1::uuid
+		    and p.organization_id is not distinct from nullif($2, '')::uuid
+		    and p.workspace = $3 and p.event = d.event and p.channel = d.channel
+		)
+		on conflict do nothing`,
+		profileID, organizationID, workspace, events, channels, cadences, enableds)
+	return err
 }
 
 func (r *Repository) ListPreferences(ctx context.Context, profileID, organizationID, workspace string) ([]NotificationPreference, error) {
@@ -124,42 +125,66 @@ func (r *Repository) ListPreferences(ctx context.Context, profileID, organizatio
 }
 
 func (r *Repository) PutPreferences(ctx context.Context, profileID, organizationID, workspace string, preferences []NotificationPreference) ([]NotificationPreference, error) {
+	if len(preferences) == 0 {
+		return r.ListPreferences(ctx, profileID, organizationID, workspace)
+	}
+	events := make([]string, len(preferences))
+	channels := make([]string, len(preferences))
+	cadences := make([]string, len(preferences))
+	enableds := make([]bool, len(preferences))
+	timezones := make([]string, len(preferences))
+	quietStarts := make([]string, len(preferences))
+	quietEnds := make([]string, len(preferences))
+	for i, pref := range preferences {
+		events[i] = pref.Event
+		channels[i] = pref.Channel
+		cadences[i] = pref.Cadence
+		enableds[i] = pref.Enabled
+		timezones[i] = pref.Timezone
+		quietStarts[i] = stringValue(pref.QuietHoursStart)
+		quietEnds[i] = stringValue(pref.QuietHoursEnd)
+	}
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer database.RollbackTx(ctx, tx)
-	for _, pref := range preferences {
-		tag, err := tx.Exec(ctx, `
-			update jobs.notification_preferences
-			set cadence=$6, enabled=$7, timezone=$8,
-			  quiet_hours_start=nullif($9, '')::time,
-			  quiet_hours_end=nullif($10, '')::time,
-			  updated_at=now()
-			where profile_id=$1::uuid
-			  and organization_id is not distinct from nullif($2, '')::uuid
-			  and workspace=$3 and event=$4 and channel=$5`,
-			profileID, organizationID, workspace, pref.Event, pref.Channel,
-			pref.Cadence, pref.Enabled, pref.Timezone,
-			stringValue(pref.QuietHoursStart), stringValue(pref.QuietHoursEnd))
-		if err != nil {
-			return nil, err
-		}
-		if tag.RowsAffected() == 0 {
-			if _, err := tx.Exec(ctx, `
-				insert into jobs.notification_preferences(
-				  profile_id, organization_id, workspace, event, channel, cadence,
-				  enabled, timezone, quiet_hours_start, quiet_hours_end
-				) values (
-				  $1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6, $7, $8,
-				  nullif($9, '')::time, nullif($10, '')::time
-				)`,
-				profileID, organizationID, workspace, pref.Event, pref.Channel,
-				pref.Cadence, pref.Enabled, pref.Timezone,
-				stringValue(pref.QuietHoursStart), stringValue(pref.QuietHoursEnd)); err != nil {
-				return nil, err
-			}
-		}
+	if _, err := tx.Exec(ctx, `
+		update jobs.notification_preferences p
+		set cadence = u.cadence,
+		  enabled = u.enabled,
+		  timezone = u.timezone,
+		  quiet_hours_start = nullif(u.quiet_start, '')::time,
+		  quiet_hours_end = nullif(u.quiet_end, '')::time,
+		  updated_at = now()
+		from unnest($4::text[], $5::text[], $6::text[], $7::bool[], $8::text[], $9::text[], $10::text[])
+		  as u(event, channel, cadence, enabled, timezone, quiet_start, quiet_end)
+		where p.profile_id = $1::uuid
+		  and p.organization_id is not distinct from nullif($2, '')::uuid
+		  and p.workspace = $3 and p.event = u.event and p.channel = u.channel`,
+		profileID, organizationID, workspace,
+		events, channels, cadences, enableds, timezones, quietStarts, quietEnds); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `
+		insert into jobs.notification_preferences(
+		  profile_id, organization_id, workspace, event, channel, cadence,
+		  enabled, timezone, quiet_hours_start, quiet_hours_end
+		)
+		select $1::uuid, nullif($2, '')::uuid, $3, u.event, u.channel, u.cadence,
+		  u.enabled, u.timezone, nullif(u.quiet_start, '')::time, nullif(u.quiet_end, '')::time
+		from unnest($4::text[], $5::text[], $6::text[], $7::bool[], $8::text[], $9::text[], $10::text[])
+		  as u(event, channel, cadence, enabled, timezone, quiet_start, quiet_end)
+		where not exists (
+		  select 1 from jobs.notification_preferences p
+		  where p.profile_id = $1::uuid
+		    and p.organization_id is not distinct from nullif($2, '')::uuid
+		    and p.workspace = $3 and p.event = u.event and p.channel = u.channel
+		)
+		on conflict do nothing`,
+		profileID, organizationID, workspace,
+		events, channels, cadences, enableds, timezones, quietStarts, quietEnds); err != nil {
+		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err

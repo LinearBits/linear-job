@@ -11,12 +11,13 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type extensionBatchStatusMatch struct {

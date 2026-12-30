@@ -13,8 +13,9 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // The browser runner's half of AI Apply, under /api/extension/v1/ai-apply and
@@ -542,9 +543,7 @@ func (h *Handler) handleRunnerResume(w http.ResponseWriter, r *http.Request) {
 		h.PublishApplicationChange(r.Context(), profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 		h.notifyRun(r.Context(), profileID, held, "AI Apply needs you: "+run.JobTitle,
 			"The résumé changed. Review it, cancel this run and queue the job again.")
-		httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-			"code": "resume_changed", "error": "The selected résumé changed. Review it before applying.",
-		})
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "resume_changed", "The selected résumé changed. Review it before applying.")
 		return
 	}
 	if err != nil {

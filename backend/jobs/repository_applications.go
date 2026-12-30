@@ -5,10 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 func (r *Repository) ListApplications(ctx context.Context, profileID string, limit, offset int, status, search string) (ApplicationsPage, error) {

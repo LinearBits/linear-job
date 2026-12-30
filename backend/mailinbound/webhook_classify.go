@@ -13,6 +13,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/textutil"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-job/internal/jobai"
 )

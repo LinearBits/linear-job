@@ -4,8 +4,9 @@ import (
 	"context"
 	"sort"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // QueryATSProviderHealth is the platform's board reliability over the last 30

@@ -10,6 +10,7 @@ import (
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+
 	"github.com/LinearBits/linear-job/internal/applymail"
 )
 

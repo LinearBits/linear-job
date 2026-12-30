@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func scanApplicant(row rowScanner, includePrivate bool) (Applicant, error) {

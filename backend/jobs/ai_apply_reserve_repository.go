@@ -6,8 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // aiApplyUnsettledSubmitSQL is a run that submitted, or may have, and the

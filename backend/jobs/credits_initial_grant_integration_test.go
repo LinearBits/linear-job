@@ -4,8 +4,9 @@ import (
 	"context"
 	"testing"
 
-	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
+
+	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // The first balance a member gets is on the ledger, so the ledger adds up to

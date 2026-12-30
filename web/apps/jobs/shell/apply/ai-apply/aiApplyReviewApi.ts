@@ -22,7 +22,7 @@ export type ApproveRunResult =
 interface ErrorBody {
   code?: unknown;
   error?: unknown;
-  missing?: unknown;
+  fields?: { missing?: unknown };
 }
 
 /**
@@ -51,8 +51,9 @@ export async function approveAIApplyRun(
   }
   const code = typeof failure.body?.code === 'string' ? failure.body.code : '';
   if (res.status === 422 && code === 'answers_incomplete') {
-    const missing = Array.isArray(failure.body?.missing)
-      ? failure.body.missing.filter((item): item is string => typeof item === 'string')
+    const missingRaw = failure.body?.fields?.missing;
+    const missing = Array.isArray(missingRaw)
+      ? missingRaw.filter((item): item is string => typeof item === 'string')
       : [];
     return { ok: false, error: 'Approve every answer AI Apply wrote.', missing };
   }

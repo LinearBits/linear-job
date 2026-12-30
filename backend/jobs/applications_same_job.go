@@ -72,12 +72,12 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 	if app == nil {
 		return false
 	}
-	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"code":             "already_tracked",
-		"error":            "this job is already in your pipeline",
+	prob := httputil.NewProblem(r, http.StatusConflict, "already_tracked", "this job is already in your pipeline")
+	prob.Fields = map[string]any{
 		"application":      app,
 		"canAddSeparately": record.MatchedBy == matchedBySameJob,
-	})
+	}
+	httputil.WriteProblem(w, r, prob)
 	return true
 }
 

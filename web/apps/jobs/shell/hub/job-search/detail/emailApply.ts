@@ -39,9 +39,11 @@ export async function applyByEmail(applicationId: string): Promise<EmailApplyOut
     },
   );
   const body: Body = res.ok ? (res.data ?? {}) : (refused ?? {});
-  const status = text(body.status);
-  if (status === 'held' || (!res.ok && res.status === 429 && isBody(body.hold))) {
-    const hold = isBody(body.hold) ? body.hold : {};
+  const problemFields = isBody(body.fields) ? body.fields : {};
+  const status = text(body.status) || text(problemFields.status);
+  const holdRaw = isBody(body.hold) ? body.hold : isBody(problemFields.hold) ? problemFields.hold : null;
+  if (status === 'held' || (!res.ok && res.status === 429 && holdRaw)) {
+    const hold = holdRaw ?? {};
     return {
       status: 'held',
       message: text(body.detail) || text(body.error) || text(body.message),

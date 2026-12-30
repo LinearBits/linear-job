@@ -34,17 +34,13 @@ func (h *Handler) handleGetResumeSourceLayout(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if len(data) > maxSourceLayoutBytes {
-		httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]string{
-			"error": "This file is too large to show its layout.", "code": "layout_too_large",
-		})
+		httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "layout_too_large", "This file is too large to show its layout.")
 		return
 	}
 	layout, err := AnalyzeSourceLayout(filename, contentType, data)
 	if err != nil {
 		slog.DebugContext(r.Context(), "resume: source layout unreadable", "resume", r.PathValue("id"), "err", err)
-		httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]string{
-			"error": "We couldn’t read this file’s layout.", "code": "layout_unreadable",
-		})
+		httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "layout_unreadable", "We couldn’t read this file’s layout.")
 		return
 	}
 	if layout == nil {

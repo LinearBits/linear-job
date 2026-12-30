@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 
+	"github.com/jackc/pgx/v5"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
-	"github.com/jackc/pgx/v5"
 )
 
 func (r *Repository) GetResumeShare(ctx context.Context, resumeID, ownerID string) (ResumeShare, bool, error) {

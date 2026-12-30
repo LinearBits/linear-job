@@ -18,8 +18,9 @@ backend-arch:
 	GOWORK=off $(GO) -C backend test ./internal/archtest -count=1
 
 backend-test:
-	@if [ -n "$(BACKEND_TEST_EXCLUDE)" ]; then \
-		pkgs=$$(GOWORK=off $(GO) -C backend list ./... | grep -vE '$(BACKEND_TEST_EXCLUDE)'); \
+	@set -e; if [ -n '$(value BACKEND_TEST_EXCLUDE)' ]; then \
+		all_pkgs=$$(GOWORK=off $(GO) -C backend list ./...); \
+		pkgs=$$(printf '%s\n' "$$all_pkgs" | grep -vE '$(value BACKEND_TEST_EXCLUDE)'); \
 		GOWORK=off $(GO) -C backend test -short $(if $(GO_TEST_COUNT),-count=$(GO_TEST_COUNT),) $$pkgs; \
 	else \
 		GOWORK=off $(GO) -C backend test -short $(if $(GO_TEST_COUNT),-count=$(GO_TEST_COUNT),) ./...; \

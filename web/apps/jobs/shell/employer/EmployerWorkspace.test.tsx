@@ -363,6 +363,42 @@ describe('EmployerWorkspace', () => {
     expect(screen.getAllByRole('button', { name: 'Activity' }).length).toBeGreaterThan(0);
   });
 
+  it('filters recent hiring updates by text and read state without marking them read', async () => {
+    render(<EmployerWorkspace route="dashboard" />);
+    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
+    act(() => {
+      apiMocks.notificationHandler?.({
+        id: 61,
+        title: 'Designer applied',
+        kind: 'new_application',
+        createdAt: '2000-01-01T00:00:00Z',
+      });
+      apiMocks.notificationHandler?.({
+        id: 62,
+        title: 'Interview reply',
+        body: 'Friday works',
+        kind: 'message',
+      });
+    });
+    const trigger = (await screen.findAllByRole('button', { name: 'Activity, 1 unread' }))[0]!;
+    fireEvent.click(trigger);
+    const panel = within(screen.getByRole('dialog', { name: 'Activity' }));
+    const search = panel.getByRole('searchbox', { name: 'Search hiring activity' });
+    fireEvent.change(search, { target: { value: 'CANDIDATES' } });
+    expect(panel.getByRole('button', { name: /Designer applied/ })).toBeTruthy();
+    expect(panel.queryByRole('button', { name: /Interview reply/ })).toBeNull();
+    fireEvent.click(panel.getByRole('radio', { name: /Unread/ }));
+    expect(panel.getByRole('status').textContent).toBe('No matching updates.');
+    fireEvent.click(panel.getByRole('button', { name: 'Show all activity' }));
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: 'Friday' } });
+    expect(panel.getByRole('button', { name: /Unread: Interview reply/ })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.click(trigger);
+    expect(screen.getByRole('button', { name: /Designer applied/ })).toBeTruthy();
+  });
+
   it('offers a visible way back to job search before an organization exists', async () => {
     apiMocks.listOrganizations.mockResolvedValue([]);
     const onWorkspaceChange = vi.fn();

@@ -47,9 +47,13 @@ const permissions = [
   },
 ];
 
+export function grantedPermission(scope: string) {
+  return permissions.find((permission) => permission.scope === scope);
+}
+
 export function permissionSummary(scopes: string[]): string {
   return (
-    scopes.map((scope) => permissions.find((p) => p.scope === scope)?.label ?? scope).join(' · ') ||
+    scopes.map((scope) => grantedPermission(scope)?.label ?? scope).join(' · ') ||
     'No permissions reported'
   );
 }

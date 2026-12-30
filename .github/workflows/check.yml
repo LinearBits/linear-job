@@ -107,10 +107,12 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: browser/package-lock.json
+          cache-dependency-path: |
+            browser/package-lock.json
+            browser/services/ai-apply-worker/package-lock.json
       - run: npm ci --prefix browser --no-audit --no-fund
-      - run: make browser-check
       - run: npm ci --prefix browser/services/ai-apply-worker --no-audit --no-fund
+      - run: make browser-check
       - run: npm --prefix browser/services/ai-apply-worker run browser:install
       - run: npm --prefix browser run test:worker:browser
       - run: npm --prefix browser run test:chrome -w @linearbits/extension-job-companion

@@ -41,7 +41,11 @@ export async function applyByEmail(applicationId: string): Promise<EmailApplyOut
   const body: Body = res.ok ? (res.data ?? {}) : (refused ?? {});
   const problemFields = isBody(body.fields) ? body.fields : {};
   const status = text(body.status) || text(problemFields.status);
-  const holdRaw = isBody(body.hold) ? body.hold : isBody(problemFields.hold) ? problemFields.hold : null;
+  const holdRaw = isBody(body.hold)
+    ? body.hold
+    : isBody(problemFields.hold)
+      ? problemFields.hold
+      : null;
   if (status === 'held' || (!res.ok && res.status === 429 && holdRaw)) {
     const hold = holdRaw ?? {};
     return {

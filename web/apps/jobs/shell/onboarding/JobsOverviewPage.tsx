@@ -1,4 +1,4 @@
-import { type MouseEvent, useEffect, useState } from 'react';
+import { lazy, Suspense, type MouseEvent, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -22,16 +22,21 @@ import {
   LandingSectionHeader,
 } from '@/shell/landing/LandingPrimitives';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import aiApplyHeroArt from './art/jobs-ai-apply-hero.webp';
+import nessHeroArt from './art/hero-ness.webp';
+import type { JobsHeroGateId } from './JobsAiApplyFlowCanvas';
 import { JobsAiApplyShowcase } from './JobsAiApplyShowcase';
 import { JobsCompanionSection } from './JobsCompanionSection';
 import { JobsFeatureGallery } from './JobsFeatureGallery';
 import './jobs-overview.css';
 
-type HeroGateId = 'preflight' | 'approval' | 'receipts';
+const LazyJobsAiApplyFlowCanvas = lazy(() =>
+  Promise.all([import('@xyflow/react/dist/style.css'), import('./JobsAiApplyFlowCanvas')]).then(
+    ([, m]) => ({ default: m.JobsAiApplyFlowCanvas }),
+  ),
+);
 
 const HERO_GATES: readonly {
-  readonly id: HeroGateId;
+  readonly id: JobsHeroGateId;
   readonly label: string;
   readonly tone: 'emerald' | 'sky' | 'violet';
   readonly caption: string;
@@ -47,8 +52,7 @@ const HERO_GATES: readonly {
     id: 'approval',
     label: 'Human approval gate',
     tone: 'violet',
-    caption:
-      'New AI-drafted answers and cover letters pause at Needs You until you approve.',
+    caption: 'New AI-drafted answers and cover letters pause at Needs You until you approve.',
   },
   {
     id: 'receipts',
@@ -112,7 +116,7 @@ const CAPABILITIES = [
 export function JobsOverviewPage() {
   const navigate = useNavigate();
   const extensionOn = useFeatureFlag('jobs_extension');
-  const [activeGate, setActiveGate] = useState<HeroGateId>('approval');
+  const [activeGate, setActiveGate] = useState<JobsHeroGateId>('approval');
 
   const gate = HERO_GATES.find((item) => item.id === activeGate) ?? HERO_GATES[0]!;
 
@@ -228,7 +232,8 @@ export function JobsOverviewPage() {
 
                 {!viewer.loading && !viewer.signedIn && (
                   <p className="lb-hero-fine">
-                    Browse companies and save roles free. Sign in to sync your pipeline and AI Apply.
+                    Browse companies and save roles free. Sign in to sync your pipeline and AI
+                    Apply.
                   </p>
                 )}
 
@@ -247,51 +252,77 @@ export function JobsOverviewPage() {
                   </div>
                   <div className="jobs-site-hero__trust-item">
                     <dt className="jobs-site-hero__trust-dt">Proof</dt>
-                    <dd className="jobs-site-hero__trust-dd">SHA-256 receipts &amp; credit refund</dd>
+                    <dd className="jobs-site-hero__trust-dd">
+                      SHA-256 receipts &amp; credit refund
+                    </dd>
                   </div>
                 </dl>
               </div>
 
-              <figure className="jobs-plate m-0">
-                <div className="jobs-plate__media">
+              <div className="jobs-hero-stage">
+                <div className="jobs-hero-stage__frame">
+                  <span className="jobs-hero-stage__cast-tag">
+                    <span className="jobs-hero-stage__cast-dot" aria-hidden="true" />
+                    <span>Ness · Big O City</span>
+                  </span>
                   <img
-                    src={aiApplyHeroArt}
-                    alt="AI Apply workflow showing a résumé folio and applicant vault passing through an emerald preflight scanner arch, a central crystal human approval gate, and three calmly paced sky-blue trajectory ribbons landing on verified receipt shields"
-                    width={1440}
-                    height={810}
+                    src={nessHeroArt}
+                    alt="Ness, Big O City’s digital detective, leaning over the interactive Linear Jobs AI Apply canvas"
+                    width={370}
+                    height={543}
                     fetchPriority="high"
                     decoding="async"
-                    className="jobs-plate__img"
+                    className="jobs-hero-stage__character"
                   />
-                </div>
-                <figcaption className="jobs-plate__bar">
-                  <div className="jobs-gate-pills" role="group" aria-label="AI Apply safety stages">
-                    {HERO_GATES.map((item) => (
-                      <button
-                        key={item.id}
-                        tabIndex={0}
-                        type="button"
-                        aria-pressed={activeGate === item.id}
-                        data-tone={item.tone}
-                        onClick={() => setActiveGate(item.id)}
-                        className="jobs-gate-pill"
+                  <figure className="jobs-plate jobs-plate--canvas m-0">
+                    <div className="jobs-plate__canvas">
+                      <Suspense
+                        fallback={
+                          <div className="jobs-flow-fallback" role="status">
+                            Loading AI Apply canvas…
+                          </div>
+                        }
                       >
-                        {item.id === 'preflight' ? (
-                          <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                        ) : item.id === 'approval' ? (
-                          <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-                        ) : (
-                          <WandSparklesIcon className="size-3.5" aria-hidden="true" />
-                        )}
-                        <span>{item.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
-                    {gate.caption}
-                  </p>
-                </figcaption>
-              </figure>
+                        <LazyJobsAiApplyFlowCanvas
+                          activeGate={activeGate}
+                          onSelectGate={setActiveGate}
+                        />
+                      </Suspense>
+                    </div>
+                    <figcaption className="jobs-plate__bar">
+                      <div
+                        className="jobs-gate-pills"
+                        role="group"
+                        aria-label="AI Apply safety stages"
+                      >
+                        {HERO_GATES.map((item) => (
+                          <button
+                            key={item.id}
+                            tabIndex={0}
+                            type="button"
+                            aria-pressed={activeGate === item.id}
+                            data-tone={item.tone}
+                            onClick={() => setActiveGate(item.id)}
+                            className="jobs-gate-pill"
+                          >
+                            {item.id === 'preflight' ? (
+                              <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
+                            ) : item.id === 'approval' ? (
+                              <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
+                            ) : (
+                              <WandSparklesIcon className="size-3.5" aria-hidden="true" />
+                            )}
+                            <span>{item.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
+                        {gate.caption}
+                      </p>
+                    </figcaption>
+                  </figure>
+                </div>
+              </div>
             </div>
           </section>
 
@@ -355,7 +386,10 @@ export function JobsOverviewPage() {
           {!viewer.loading && viewer.isPaidOrStaff ? (
             <LandingActivePlanPill isStaff={viewer.isStaff} onNavigate={onNavigate} />
           ) : !viewer.loading && !viewer.signedIn ? (
-            <section className="lb-band lb-band--tight lb-band--surface" aria-labelledby="jobs-cta-title">
+            <section
+              className="lb-band lb-band--tight lb-band--surface"
+              aria-labelledby="jobs-cta-title"
+            >
               <div className="lb-landing__container">
                 <div className="lb-card lb-cta-band flex flex-wrap items-center justify-between gap-5 p-6 sm:p-8">
                   <div className="max-w-xl">

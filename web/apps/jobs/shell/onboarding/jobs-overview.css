@@ -351,10 +351,558 @@
 
 @media (prefers-reduced-motion: reduce) {
   .jobs-plate__img,
-  .jobs-gate-pill {
+  .jobs-gate-pill,
+  .jobs-flow-node,
+  .jobs-flow-jewel,
+  .jobs-flow-stage__aura {
     transition: none;
   }
-  .jobs-plate:hover .jobs-plate__img {
+  .jobs-plate:hover .jobs-plate__img,
+  .jobs-flow-node:hover,
+  .jobs-flow-jewel:hover {
     transform: none;
   }
+  .jobs-flow-jewel__halo,
+  .jobs-flow-edge__wire,
+  .jobs-flow-edge__pulse {
+    animation: none;
+  }
+  .jobs-flow-edge__pulse {
+    display: none;
+  }
+}
+
+/* ── Hero Character + Artistic React Flow AI Apply Canvas ──────────────── */
+
+.jobs-hero-stage {
+  position: relative;
+  padding-top: clamp(8.75rem, 28vw, 11.5rem);
+}
+
+@media (min-width: 1024px) {
+  .jobs-hero-stage {
+    padding-top: 10rem;
+  }
+}
+
+.jobs-hero-stage__frame {
+  position: relative;
+}
+
+.jobs-hero-stage__cast-tag {
+  position: absolute;
+  left: 0.75rem;
+  bottom: calc(100% + 0.5rem);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tint-sky-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-sky-bg) 14%);
+  color: var(--tint-sky);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--shadow-sm);
+}
+
+.jobs-hero-stage__cast-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 9999px;
+  background: var(--tint-sky);
+  flex-shrink: 0;
+}
+
+.jobs-hero-stage__character {
+  position: absolute;
+  left: 56%;
+  bottom: 100%;
+  z-index: 4;
+  display: block;
+  width: clamp(7.5rem, 24vw, 9.5rem);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, 14.8%);
+  filter: drop-shadow(0 12px 18px color-mix(in oklab, var(--text) 16%, transparent));
+}
+
+@media (min-width: 1024px) {
+  .jobs-hero-stage__character {
+    left: 58%;
+    width: clamp(8.5rem, 11vw, 10rem);
+  }
+}
+
+@media (max-width: 479px) {
+  .jobs-hero-stage__cast-tag {
+    left: 0.5rem;
+    bottom: calc(100% + 0.375rem);
+  }
+  .jobs-hero-stage__character {
+    left: 62%;
+  }
+}
+
+:root.dark .jobs-hero-stage__character {
+  filter: drop-shadow(0 14px 22px color-mix(in oklab, var(--studio) 72%, transparent));
+}
+
+.jobs-plate--canvas {
+  border-color: color-mix(in oklab, var(--tint-sky) 34%, var(--border-stronger));
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 28px 72px -34px color-mix(in oklab, var(--tint-sky) 38%, transparent);
+}
+
+.jobs-plate__canvas {
+  position: relative;
+  height: clamp(19.5rem, 32vw, 24.5rem);
+  background: var(--surface-75);
+}
+
+.jobs-flow-fallback {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  font-size: 0.8125rem;
+  color: var(--text-3);
+}
+
+.jobs-flow-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      34rem 20rem at 50% 48%,
+      color-mix(in oklab, var(--tint-sky) 10%, transparent),
+      transparent 72%
+    ),
+    var(--surface-75);
+}
+
+.jobs-flow-stage__aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    opacity 280ms var(--jobs-ease-out),
+    background 280ms var(--jobs-ease-out);
+  background: radial-gradient(
+    22rem 14rem at 52% 46%,
+    color-mix(in oklab, var(--tint-violet) 19%, transparent),
+    transparent 74%
+  );
+}
+
+.jobs-flow-stage[data-active-gate='preflight'] .jobs-flow-stage__aura {
+  background: radial-gradient(
+    22rem 14rem at 34% 48%,
+    color-mix(in oklab, var(--tint-emerald) 18%, transparent),
+    transparent 74%
+  );
+}
+
+.jobs-flow-stage[data-active-gate='receipts'] .jobs-flow-stage__aura {
+  background: radial-gradient(
+    24rem 16rem at 72% 48%,
+    color-mix(in oklab, var(--tint-sky) 20%, transparent),
+    transparent 74%
+  );
+}
+
+.jobs-flow-canvas {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+}
+
+.jobs-flow-dots {
+  color: color-mix(in oklab, var(--border-stronger) 75%, transparent);
+}
+
+.jobs-flow-handle {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border: 1.5px solid var(--surface-100);
+  background: var(--border-stronger);
+}
+
+.jobs-flow-node {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 9.75rem;
+  padding: 0.5625rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-default);
+  background: color-mix(in oklab, var(--surface-100) 92%, var(--studio) 8%);
+  color: var(--text);
+  text-align: start;
+  cursor: grab;
+  backdrop-filter: blur(8px);
+  box-shadow: var(--surface-rim), var(--shadow-sm);
+  transition:
+    border-color 180ms var(--jobs-ease-out),
+    box-shadow 180ms var(--jobs-ease-out),
+    transform 180ms var(--jobs-ease-out),
+    opacity 180ms var(--jobs-ease-out);
+}
+
+.jobs-flow-node:active {
+  cursor: grabbing;
+}
+
+.jobs-flow-node:focus-visible,
+.jobs-flow-jewel:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.jobs-flow-node[data-active='false'] {
+  opacity: 0.76;
+}
+
+.jobs-flow-node:hover {
+  opacity: 1;
+  border-color: var(--border-control-hover);
+  transform: translateY(-1px);
+  box-shadow: var(--surface-rim), var(--shadow-md);
+}
+
+.jobs-flow-node--vault,
+.jobs-flow-node--scanner {
+  min-width: 11rem;
+}
+
+.jobs-flow-node--receipt {
+  min-width: 11.25rem;
+}
+
+.jobs-flow-node[data-active='true'][data-tone='emerald'],
+.jobs-flow-node--vault[data-active='true'] {
+  border-color: var(--tint-emerald-line);
+  background: color-mix(in oklab, var(--surface-100) 84%, var(--tint-emerald-bg) 16%);
+  box-shadow:
+    var(--surface-rim),
+    0 12px 28px -14px color-mix(in oklab, var(--tint-emerald) 55%, transparent);
+}
+
+.jobs-flow-node[data-active='true'][data-tone='sky'] {
+  border-color: var(--tint-sky-line);
+  background: color-mix(in oklab, var(--surface-100) 84%, var(--tint-sky-bg) 16%);
+  box-shadow:
+    var(--surface-rim),
+    0 12px 28px -14px color-mix(in oklab, var(--tint-sky) 55%, transparent);
+}
+
+.jobs-flow-node__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.jobs-flow-node__icon {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 0.4375rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  color: var(--text-2);
+}
+
+.jobs-flow-node[data-tone='emerald'] .jobs-flow-node__icon,
+.jobs-flow-node--vault .jobs-flow-node__icon {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+}
+
+.jobs-flow-node[data-tone='sky'] .jobs-flow-node__icon {
+  border-color: var(--tint-sky-line);
+  background: var(--tint-sky-bg);
+  color: var(--tint-sky);
+}
+
+.jobs-flow-node__badge {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-3);
+}
+
+.jobs-flow-node[data-active='true'][data-tone='emerald'] .jobs-flow-node__badge,
+.jobs-flow-node--vault[data-active='true'] .jobs-flow-node__badge {
+  color: var(--tint-emerald);
+}
+
+.jobs-flow-node[data-active='true'][data-tone='sky'] .jobs-flow-node__badge {
+  color: var(--tint-sky);
+}
+
+.jobs-flow-node__title {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.jobs-flow-node__metric {
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+/* ── Center Sculpted Human Approval Gate Jewel ─────────────────────────── */
+
+.jobs-flow-jewel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3125rem;
+  min-width: 11.25rem;
+  padding: 0.875rem 0.9375rem;
+  border-radius: 1rem;
+  border: 1.5px solid var(--tint-violet-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-violet-bg) 14%);
+  color: var(--text);
+  text-align: center;
+  cursor: grab;
+  backdrop-filter: blur(12px);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-violet) 55%, transparent);
+  transition:
+    border-color 220ms var(--jobs-ease-out),
+    background-color 220ms var(--jobs-ease-out),
+    box-shadow 220ms var(--jobs-ease-out),
+    transform 180ms var(--jobs-ease-out);
+}
+
+.jobs-flow-jewel:active {
+  cursor: grabbing;
+}
+
+.jobs-flow-jewel:hover {
+  transform: translateY(-2px);
+}
+
+.jobs-flow-jewel[data-tone='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-emerald-bg) 14%);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-emerald) 52%, transparent);
+}
+
+.jobs-flow-jewel[data-tone='sky'] {
+  border-color: var(--tint-sky-line);
+  background: color-mix(in oklab, var(--surface-100) 86%, var(--tint-sky-bg) 14%);
+  box-shadow:
+    var(--surface-rim),
+    var(--shadow-floating),
+    0 18px 40px -20px color-mix(in oklab, var(--tint-sky) 52%, transparent);
+}
+
+.jobs-flow-jewel__halo {
+  position: absolute;
+  inset: -0.375rem;
+  border-radius: 1.25rem;
+  border: 1px dashed color-mix(in oklab, var(--tint-violet) 48%, transparent);
+  pointer-events: none;
+  animation: jobs-jewel-breathe 3.6s ease-in-out infinite;
+}
+
+.jobs-flow-jewel[data-tone='emerald'] .jobs-flow-jewel__halo {
+  border-color: color-mix(in oklab, var(--tint-emerald) 48%, transparent);
+}
+
+.jobs-flow-jewel[data-tone='sky'] .jobs-flow-jewel__halo {
+  border-color: color-mix(in oklab, var(--tint-sky) 48%, transparent);
+}
+
+@keyframes jobs-jewel-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.92;
+    transform: scale(1.02);
+  }
+}
+
+.jobs-flow-jewel__core {
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--tint-violet-line);
+  background: var(--tint-violet-bg);
+  color: var(--tint-violet);
+}
+
+.jobs-flow-jewel[data-tone='emerald'] .jobs-flow-jewel__core {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+}
+
+.jobs-flow-jewel[data-tone='sky'] .jobs-flow-jewel__core {
+  border-color: var(--tint-sky-line);
+  background: var(--tint-sky-bg);
+  color: var(--tint-sky);
+}
+
+.jobs-flow-jewel__label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.jobs-flow-jewel__status {
+  font-size: 0.875rem;
+  font-weight: 750;
+  color: var(--text);
+}
+
+.jobs-flow-jewel__sub {
+  padding: 0.125rem 0.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+/* ── Signal Edges & Floating HUD ───────────────────────────────────────── */
+
+.jobs-flow-edge-group .jobs-flow-edge__wire {
+  stroke: var(--border-stronger);
+  stroke-width: 1.75;
+  stroke-dasharray: 4 6;
+  opacity: 0.55;
+}
+
+.jobs-flow-edge-group[data-active='true'] .jobs-flow-edge__wire {
+  stroke-width: 2.4;
+  stroke-dasharray: 8 5;
+  opacity: 1;
+  animation: jobs-signal-flow 1.3s linear infinite;
+}
+
+.jobs-flow-edge-group[data-active='true'][data-tone='emerald'] .jobs-flow-edge__wire,
+.jobs-flow-edge-group[data-active='true'][data-tone='emerald'] .jobs-flow-edge__glow {
+  stroke: var(--tint-emerald);
+}
+
+.jobs-flow-edge-group[data-active='true'][data-tone='violet'] .jobs-flow-edge__wire,
+.jobs-flow-edge-group[data-active='true'][data-tone='violet'] .jobs-flow-edge__glow {
+  stroke: var(--tint-violet);
+}
+
+.jobs-flow-edge-group[data-active='true'][data-tone='sky'] .jobs-flow-edge__wire,
+.jobs-flow-edge-group[data-active='true'][data-tone='sky'] .jobs-flow-edge__glow {
+  stroke: var(--tint-sky);
+}
+
+.jobs-flow-edge__glow {
+  stroke-width: 7;
+  opacity: 0.18;
+  stroke-linecap: round;
+}
+
+.jobs-flow-edge__pulse {
+  fill: var(--tint-violet);
+}
+
+.jobs-flow-edge-group[data-tone='emerald'] .jobs-flow-edge__pulse {
+  fill: var(--tint-emerald);
+}
+
+.jobs-flow-edge-group[data-tone='sky'] .jobs-flow-edge__pulse {
+  fill: var(--tint-sky);
+}
+
+@keyframes jobs-signal-flow {
+  from {
+    stroke-dashoffset: 26;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.jobs-flow-lanes {
+  display: flex;
+  justify-content: space-between;
+  left: 0;
+  right: 0;
+  margin: 0.5rem 0.75rem 0;
+  pointer-events: none;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  opacity: 0.72;
+}
+
+.jobs-flow-hud {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0.5rem;
+}
+
+.jobs-flow-hud__pill {
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: color-mix(in oklab, var(--surface-100) 86%, transparent);
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.jobs-flow-hud__reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-control);
+  background: var(--surface-100);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jobs-flow-hud__reset:hover {
+  border-color: var(--border-control-hover);
+  background: var(--surface-200);
 }

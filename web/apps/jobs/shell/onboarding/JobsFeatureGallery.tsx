@@ -126,7 +126,8 @@ export function JobsFeatureGallery({ onNavigate }: { readonly onNavigate: Landin
             </h3>
             <p className="text-sm leading-relaxed text-foreground-light text-pretty">
               Track every saved role, applied timestamp, recruiter contact, and interview round in
-              one table or board—with a dedicated inbox and offer comparator ready when replies land.
+              one table or board—with a dedicated inbox and offer comparator ready when replies
+              land.
             </p>
             <ul className="space-y-2.5 text-sm text-foreground-light">
               {PIPELINE_POINTS.map((point) => (

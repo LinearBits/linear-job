@@ -9,10 +9,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import {
-  DialogShortcutHint,
-  PillChoiceGroup,
-} from '@linearbits/design/ui/DialogStudio';
+import { DialogShortcutHint, PillChoiceGroup } from '@linearbits/design/ui/DialogStudio';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';

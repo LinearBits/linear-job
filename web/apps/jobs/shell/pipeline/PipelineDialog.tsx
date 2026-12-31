@@ -1,9 +1,6 @@
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import {
-  DialogTemplateToggle,
-  useDialogSubmitShortcut,
-} from '@linearbits/design/ui/DialogStudio';
+import { DialogTemplateToggle, useDialogSubmitShortcut } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';

@@ -358,7 +358,9 @@ export function NewKitDialog({
             <FormProgressPill
               completed={readySteps}
               total={2}
-              nextLabel={tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined}
+              nextLabel={
+                tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
+              }
             />
             <DialogShortcutHint label="to build" />
           </div>

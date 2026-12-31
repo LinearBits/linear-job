@@ -10,6 +10,12 @@ import {
   VideoIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import {
+  DialogShortcutHint,
+  PillChoiceGroup,
+  QuickFillChips,
+  useDialogSubmitShortcut,
+} from '@linearbits/design/ui/DialogStudio';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { cn } from '@/lib/utils/cn';
@@ -186,8 +192,13 @@ export function LogActivityModal({
     onClose();
   };
 
+  const handleSubmitShortcut = useDialogSubmitShortcut(() => {
+    formRef.current?.requestSubmit();
+  });
+  const formRef = useRef<HTMLFormElement>(null);
+
   return (
-    <div className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-end justify-center motion-safe:animate-fade-in sm:items-center sm:p-4">
       <button
         type="button"
         tabIndex={-1}
@@ -200,7 +211,8 @@ export function LogActivityModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-b-none sm:rounded-b-[calc(var(--radius)+0.5rem)]"
+        onKeyDown={handleSubmitShortcut}
+        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-b-none motion-safe:animate-dialog-in sm:rounded-b-[calc(var(--radius)+0.5rem)]"
       >
         <JobsDialogHeader
           titleId={titleId}
@@ -211,6 +223,7 @@ export function LogActivityModal({
         />
 
         <form
+          ref={formRef}
           noValidate
           onSubmit={handleSubmit}
           className="flex min-h-0 flex-1 flex-col"
@@ -262,7 +275,7 @@ export function LogActivityModal({
               </div>
             </fieldset>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="flex flex-col gap-3">
               <div>
                 <label htmlFor={fieldId('date')} className={labelClass}>
                   Date{' '}
@@ -280,6 +293,23 @@ export function LogActivityModal({
                   className={inputClass}
                   {...errorProps('date')}
                 />
+                <QuickFillChips
+                  label="Quick dates"
+                  className="mt-1.5"
+                  activeValue={date}
+                  onPick={(val) => setDate(val as IsoDate)}
+                  options={[
+                    { label: 'Today', value: today },
+                    {
+                      label: 'Yesterday',
+                      value: (() => {
+                        const y = new Date();
+                        y.setDate(y.getDate() - 1);
+                        return todayIso(y);
+                      })(),
+                    },
+                  ]}
+                />
                 {errors.date ? (
                   <p
                     id={fieldId('date-error')}
@@ -290,21 +320,16 @@ export function LogActivityModal({
                 ) : null}
               </div>
               <div>
-                <label htmlFor={fieldId('method')} className={labelClass}>
-                  How you made contact
-                </label>
-                <select
-                  id={fieldId('method')}
+                <span className={labelClass}>How you made contact</span>
+                <PillChoiceGroup
+                  aria-label="How you made contact"
                   value={method}
-                  onChange={(e) => setMethod(e.target.value as ManualActivityMethod)}
-                  className={cn(inputClass, 'cursor-pointer')}
-                >
-                  {METHOD_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(val) => setMethod(val as ManualActivityMethod)}
+                  options={METHOD_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                  }))}
+                />
               </div>
             </div>
 
@@ -427,6 +452,7 @@ export function LogActivityModal({
           </div>
 
           <div className="jobs-dialog__foot">
+            <DialogShortcutHint className="me-auto" label="to save" />
             <Button size="sm" variant="quiet" type="button" onClick={close}>
               Cancel
             </Button>

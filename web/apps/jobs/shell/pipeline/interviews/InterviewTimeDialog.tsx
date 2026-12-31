@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { CalendarClockIcon } from 'lucide-react';
+import { DialogShortcutHint, QuickFillChips } from '@linearbits/design/ui/DialogStudio';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -16,6 +17,7 @@ export function InterviewTimeDialog({
   current: InterviewEvent;
   onClose: () => void;
 }) {
+  const formRef = useRef<HTMLFormElement>(null);
   const { schedule, reload } = useInterviewEvents();
   const { push: toast } = useToast();
   const [value, setValue] = useState(() =>
@@ -25,6 +27,12 @@ export function InterviewTimeDialog({
   const [error, setError] = useState('');
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const stale = current.updatedAt !== event.updatedAt;
+  const quickSlot = (daysAhead: number, hour: number) => {
+    const slot = new Date();
+    slot.setDate(slot.getDate() + daysAhead);
+    slot.setHours(hour, 0, 0, 0);
+    return localNowValue(slot);
+  };
 
   const submit = async (form: FormEvent<HTMLFormElement>) => {
     form.preventDefault();
@@ -54,23 +62,40 @@ export function InterviewTimeDialog({
       description={event.title}
       icon={CalendarClockIcon}
       onClose={onClose}
+      onSubmitShortcut={() => {
+        if (!busy && value && !stale) formRef.current?.requestSubmit();
+      }}
       busy={busy}
     >
-      <form onSubmit={(form) => void submit(form)}>
+      <form ref={formRef} onSubmit={(form) => void submit(form)}>
         <div className="jobs-dialog__body grid gap-3">
-          <label className="grid gap-1.5 text-sm font-medium text-ink">
-            Interview date and time
-            <input
-              autoFocus
-              required
-              type="datetime-local"
-              min={localNowValue()}
-              value={value}
-              onChange={(input) => setValue(input.target.value)}
+          <div className="grid gap-1.5">
+            <label className="grid gap-1.5 text-sm font-medium text-ink">
+              Interview date and time
+              <input
+                autoFocus
+                required
+                type="datetime-local"
+                min={localNowValue()}
+                value={value}
+                onChange={(input) => setValue(input.target.value)}
+                disabled={busy}
+                className="h-10 w-full min-w-0 rounded-theme border border-edge bg-panel px-3 text-ink focus:border-edge2"
+              />
+            </label>
+            <QuickFillChips
+              label="Quick interview times"
+              activeValue={value}
+              onPick={setValue}
               disabled={busy}
-              className="h-10 w-full min-w-0 rounded-theme border border-edge bg-panel px-3 text-ink focus:border-edge2"
+              options={[
+                { label: 'Tomorrow 10:00', value: quickSlot(1, 10) },
+                { label: 'Tomorrow 14:00', value: quickSlot(1, 14) },
+                { label: '+2d 10:00', value: quickSlot(2, 10) },
+                { label: '+3d 14:00', value: quickSlot(3, 14) },
+              ]}
             />
-          </label>
+          </div>
           <p className="text-xs text-ink2">
             {timezone.replace(/_/g, ' ')} · Save the agreed time to your Jobs calendar. Send any
             changes to the recruiter by email.
@@ -84,6 +109,7 @@ export function InterviewTimeDialog({
           ) : null}
         </div>
         <div className="jobs-dialog__foot">
+          <DialogShortcutHint className="me-auto" label="to save" />
           <PipelineDialogCancel />
           <Button
             type="submit"

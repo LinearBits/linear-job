@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
@@ -13,6 +13,7 @@ import {
 } from '@/platform/api/calendlyApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
+import { PillChoiceGroup, SyntaxClauseChip } from '@linearbits/design/ui/DialogStudio';
 import { ShareEventModal } from '@/shell/jobsCalendlyShareSeam';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -59,8 +60,17 @@ export function ScheduleInterviewDrawer({
 }) {
   const runtime = useAppRuntime();
   const [busy, setBusy] = useState(false);
+  const [durationMinutes, setDurationMinutes] = useState<'30' | '45' | '60'>('45');
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const durationOptions = useMemo(
+    () => [
+      { value: '30' as const, label: '30 min' },
+      { value: '45' as const, label: '45 min' },
+      { value: '60' as const, label: '60 min' },
+    ],
+    [],
+  );
 
   // Keyed on what identifies the posting: the parent hands a fresh job object
   // on every application update, which used to refetch and flash the loader.
@@ -108,7 +118,7 @@ export function ScheduleInterviewDrawer({
       const eventType = await createEventType({
         title: `Interview — ${job.companyName || job.title}`,
         kind: 'interview',
-        durationMinutes: 45,
+        durationMinutes: Number(durationMinutes),
         ...(job.source !== 'local' ? { jobId: job.id } : {}),
         ...(application ? { applicationId: application.id } : {}),
         jobTitle: job.title,
@@ -199,7 +209,21 @@ export function ScheduleInterviewDrawer({
               </div>
             </div>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid gap-3">
+              <div className="grid gap-1.5">
+                <div className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-medium text-ink2">
+                  <span id="schedule-interview-duration-label">Interview length</span>
+                  <SyntaxClauseChip>for</SyntaxClauseChip>
+                </div>
+                <PillChoiceGroup
+                  ariaLabelledBy="schedule-interview-duration-label"
+                  options={durationOptions}
+                  value={durationMinutes}
+                  onChange={setDurationMinutes}
+                  disabled={busy}
+                  size="sm"
+                />
+              </div>
               {!phase.hasHours ? (
                 <p className="text-[length:var(--fs-xs)] text-ink2">
                   No weekly hours yet: we start you on weekdays, 9 to 5. Change them in the

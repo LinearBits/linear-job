@@ -80,7 +80,7 @@ describe('studio phone overrides', () => {
   });
 
   it('keeps the current page and a chevron on the phone drawer trigger', () => {
-    const phone = /jobs-nav .*max-width: 20rem/;
+    const phone = /jobs-nav .*max-width: 30rem/;
     expect(sizeOf('.jobs-app .jobs-topbar-page-icon', 'display', phone)).toBe('block');
     expect(sizeOf('.jobs-app .jobs-topbar-btn--drawer .jobs-nav-label', 'display', phone)).toBe(
       'block',

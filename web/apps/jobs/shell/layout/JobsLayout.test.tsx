@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -137,26 +137,22 @@ describe('JobsLayout', () => {
     expect(screen.getByTestId('jobs-header-tools').getAttribute('data-hide-bell')).toBe('true');
     expect(screen.getByTestId('jobs-header-tools').closest('[data-tour="jobs.nav"]')).toBeTruthy();
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
-    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
-
-    act(() => setUnifiedRailVisible(true));
     expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
-
-    act(() => setUnifiedRailVisible(false));
-    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
   });
 
-  it('keeps the nav drawer beside the rail for guests and on phones', () => {
+  it('keeps one workspace menu and the host drawer for guests and phones', () => {
     header.available = true;
     setUnifiedRailVisible(true);
     const view = render(tree());
-    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+    expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
+    expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     view.unmount();
 
     signIn();
     header.phone = true;
     render(tree());
-    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+    expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
+    expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
   });
 });

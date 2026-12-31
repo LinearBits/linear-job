@@ -93,6 +93,23 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
     vi.unstubAllEnvs();
   });
 
+  it('renders Ness leaning over the interactive AI Apply React Flow canvas', async () => {
+    render(
+      <MemoryRouter initialEntries={['/jobs/overview']}>
+        <JobsOverviewPage />
+      </MemoryRouter>,
+    );
+
+    const canvas = await screen.findByTestId('jobs-ai-apply-flow-canvas');
+    expect(canvas.getAttribute('data-active-gate')).toBe('approval');
+
+    fireEvent.click(screen.getByRole('button', { name: /Preflight scan/i }));
+    expect(canvas.getAttribute('data-active-gate')).toBe('preflight');
+
+    fireEvent.click(screen.getByRole('button', { name: /Paced ATS receipts/i }));
+    expect(canvas.getAttribute('data-active-gate')).toBe('receipts');
+  });
+
   it('renders interactive role feedback, all 6 Jobs capabilities, and the Job Companion Chrome extension for signed-out guests', () => {
     vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
     render(
@@ -101,10 +118,28 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(
-      'Linear Jobs',
+    const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe(
+      '/company',
     );
+    expect(breadcrumb.getByText('Linear Jobs')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /Ness, Big O City/i })).toBeTruthy();
+    expect(screen.getByText('Ness · Big O City')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create a free account/i })).toBeTruthy();
+
+    // Interactive AI Apply guardrail deck (Preflight -> Needs you -> Proof)
+    const aiDeck = within(screen.getByTestId('jobs-ai-apply-deck'));
+    fireEvent.click(aiDeck.getByRole('button', { name: /Run dry-run check/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('0 credits spent');
+
+    fireEvent.click(aiDeck.getByRole('tab', { name: /Needs you/i }));
+    fireEvent.click(aiDeck.getByRole('button', { name: /Approve exact text/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('Approved words locked');
+
+    fireEvent.click(aiDeck.getByRole('tab', { name: /Proof/i }));
+    expect(aiDeck.getByText(/sha256:9f4c/i)).toBeTruthy();
+    fireEvent.click(aiDeck.getByRole('button', { name: /Save reusable answer to library/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('learned this reusable answer');
 
     // Live tailor + pipeline stage feedback
     const stage = within(screen.getByTestId('jobs-live-feedback-stage'));

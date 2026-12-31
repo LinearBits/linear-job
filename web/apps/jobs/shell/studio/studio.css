@@ -139,23 +139,6 @@
 .jobs-app .jobs-area-tabs::-webkit-scrollbar {
   display: none;
 }
-.jobs-app .jobs-area-tabs__name {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 0.375rem;
-  margin-block: 0.625rem;
-  padding-inline-end: 0.75rem;
-  border-inline-end: 1px solid var(--border-default, var(--border));
-  color: var(--text);
-  font-size: max(12px, 0.8125rem);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-}
-.jobs-app .jobs-area-tabs__name .jobs-nav-icon {
-  color: var(--accent-text);
-}
 .jobs-app .jobs-area-tabs__list {
   display: flex;
   flex: none;
@@ -168,50 +151,41 @@
 .jobs-app .jobs-area-tabs__list > li {
   display: flex;
 }
+/* The full touch target surrounds a compact, tinted current-page marker. */
 .jobs-app .jobs-area-tab {
   position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding-inline: 0.625rem;
+  padding-inline: 0.75rem;
   color: var(--text-2);
   font-size: max(13px, 0.875rem);
   font-weight: 500;
   line-height: 1;
   text-decoration: none;
   white-space: nowrap;
-  transition: color 140ms ease;
 }
 .jobs-app .jobs-area-tab .jobs-nav-icon {
   width: 0.875rem;
   height: 0.875rem;
-  color: var(--text-3);
-  transition: color 140ms ease;
 }
-.jobs-app .jobs-area-tab::after {
-  content: '';
+.jobs-app .jobs-area-tab::before {
   position: absolute;
-  inset-inline: 0.375rem;
-  inset-block-end: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: transparent;
+  z-index: -1;
+  inset: 0.3125rem 0;
+  border-radius: var(--jobs-radius-control);
+  content: '';
 }
-.jobs-app .jobs-area-tab:hover {
-  color: var(--text);
-}
-.jobs-app .jobs-area-tab:hover::after {
-  background: var(--border-strong, var(--border));
+.jobs-app .jobs-area-tab:hover::before {
+  background: var(--jobs-muted-fill);
 }
 .jobs-app .jobs-area-tab.is-active {
-  color: var(--text);
-  font-weight: 600;
+  color: var(--jh-ink);
+  font-weight: 650;
 }
-.jobs-app .jobs-area-tab.is-active .jobs-nav-icon {
-  color: var(--accent-text);
-}
-.jobs-app .jobs-area-tab.is-active::after {
-  background: var(--accent);
+.jobs-app .jobs-area-tab.is-active::before {
+  background: var(--jh-soft);
 }
 .jobs-app .jobs-area-tab:focus-visible {
   outline: 2px solid var(--ring);
@@ -219,9 +193,6 @@
   border-radius: var(--jobs-radius-control);
 }
 @media (max-width: 639px) {
-  .jobs-app .jobs-area-tabs__name {
-    display: none;
-  }
   .jobs-app .jobs-area-tabs__row {
     min-height: 44px;
   }
@@ -727,28 +698,8 @@
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-btn--drawer {
     display: inline-flex;
   }
-  .jobs-app .jobs-topbar-link,
-  .jobs-app .jobs-topbar-crumb {
-    display: none;
-  }
-  .jobs-app .jobs-topbar-home + .jobs-workspace {
-    margin-inline-start: 0;
-  }
-  .jobs-app .jobs-topbar-home + .jobs-workspace::before {
-    display: none;
-  }
-}
-@container jobs-nav (max-width: 23rem) {
-  .jobs-app
-    .jobs-topbar[data-mode='full']
-    .jobs-workspace:not([data-space='apply'])
-    .jobs-filter-pill
-    > svg:first-child {
-    display: none;
-  }
-}
-@container jobs-nav (max-width: 20rem) {
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-nav,
+  .jobs-app .jobs-topbar-crumb,
   .jobs-app .jobs-topbar-drawer-icon {
     display: none;
   }
@@ -762,8 +713,10 @@
     display: block;
   }
   .jobs-app .jobs-topbar-btn--drawer .jobs-topbar-page-icon {
-    color: var(--accent-text);
+    color: var(--jh-ink);
   }
+}
+@container jobs-nav (max-width: 20rem) {
   .jobs-app .jobs-topbar[data-mode='tools'] .jobs-workspace .jobs-filter-pill > span:first-of-type {
     display: none;
   }
@@ -867,38 +820,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-block-size: var(--studio-header-h, 2.75rem);
-  padding-inline: 0.75rem 0.5rem;
-  border-bottom: 1px solid var(--jobs-hairline);
+  min-block-size: 3.5rem;
+  padding-inline: 0.875rem 0.5rem;
+  border-block-end: 1px solid var(--jobs-hairline);
 }
-
 .jobs-app .jobs-drawer__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.625rem;
   color: var(--text);
-  font-size: var(--fs-sm, 0.875rem);
+  font-size: 0.9375rem;
   font-weight: 650;
 }
-
-.jobs-app .jobs-drawer__role {
-  flex-shrink: 0;
-  padding: 0.5rem 0.5rem 0;
+.jobs-app .jobs-drawer__mark {
+  box-sizing: content-box;
+  width: 1.0625rem;
+  height: 1.0625rem;
+  padding: 0.375rem;
+  border-radius: var(--jobs-radius-control);
+  background: var(--jh-soft);
+  color: var(--jh-ink);
 }
-
 .jobs-app .jobs-drawer__body {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0.25rem 0.5rem 0.75rem;
+  padding: 0.625rem 0.625rem max(0.75rem, env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-}
-
-.jobs-app .jobs-drawer__foot {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: 1px;
-  padding: 0.5rem 0.5rem max(0.5rem, env(safe-area-inset-bottom, 0px));
-  border-top: 1px solid var(--jobs-hairline);
 }
 
 .jobs-app .jobs-tree,
@@ -908,7 +857,9 @@
   gap: 1px;
 }
 .jobs-app .jobs-tree-children {
+  margin-inline-start: 0.875rem;
   padding-inline-start: 0.5rem;
+  border-inline-start: 1px solid var(--jobs-hairline);
   transform-origin: top;
   transition:
     opacity 120ms ease,
@@ -941,15 +892,15 @@
   color: var(--text-2);
   font-size: var(--studio-nav-font, 0.8125rem);
   font-weight: 500;
-  text-align: left;
+  text-align: start;
   transition:
     background-color 120ms ease,
     color 120ms ease;
 }
 
 .jobs-app .jobs-tree-branch {
-  color: var(--text-3);
-  font-size: 12px;
+  color: var(--text-2);
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -1035,13 +986,6 @@
   font-size: 10px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
-}
-
-/* A touch-only phone has no keyboard: its drawer leaves the shortcuts sheet out. */
-@media (hover: none) and (pointer: coarse) {
-  .jobs-app .jobs-studio-drawer [data-keyboard-only] {
-    display: none;
-  }
 }
 
 .jobs-studio-sidebar--right {

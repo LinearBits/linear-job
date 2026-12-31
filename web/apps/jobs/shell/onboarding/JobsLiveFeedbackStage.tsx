@@ -47,7 +47,7 @@ export function JobsLiveFeedbackStage({
 
   return (
     <div className="lb-stage" data-testid="jobs-live-feedback-stage">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-muted bg-surface-75 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-muted bg-surface-75 px-4 py-3">
         <div className="flex gap-1.5" role="group" aria-label="Sample target roles">
           {DEMO_ROLES.map((item, idx) => (
             <button
@@ -71,69 +71,105 @@ export function JobsLiveFeedbackStage({
             </button>
           ))}
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-border-brand bg-surface-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-accent">
+        <span className="lb-tint-pill lb-tint-pill--emerald font-semibold tabular-nums">
           <TargetIcon className="size-3" aria-hidden="true" />
           {match}% fit
         </span>
       </div>
 
-      <div className="space-y-3.5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 className="text-base font-bold text-foreground">{role.title}</h2>
-            <p className="text-xs text-foreground-light">
-              {role.company} · {role.location}
-            </p>
-          </div>
-          <span className="rounded-md border border-border-default bg-surface-75 px-2.5 py-1 text-xs font-semibold text-foreground">
-            Pipeline: {stage}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          {role.skills.map((skill) => (
-            <span
-              key={skill}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs',
-                tailored
-                  ? 'border-border-brand bg-surface-100 font-medium text-foreground'
-                  : 'border-border-muted bg-surface-75 text-foreground-light',
-              )}
-            >
-              {tailored && <CheckIcon className="size-3 text-accent" aria-hidden="true" />}
-              {skill}
+      <div className="flex flex-1 flex-col justify-between gap-4 p-4 sm:p-5">
+        <div className="space-y-3.5">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-base font-bold text-foreground">{role.title}</h3>
+              <p className="text-xs text-foreground-light">
+                {role.company} · {role.location}
+              </p>
+            </div>
+            <span className="rounded-md border border-border-default bg-surface-75 px-2.5 py-1 text-xs font-semibold text-foreground">
+              Pipeline: {stage}
             </span>
-          ))}
-        </div>
+          </div>
 
-        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={() => setTailored(true)}
-            className="lb-btn lb-btn--primary lb-btn--sm max-sm:min-h-11"
-          >
-            <SparklesIcon className="size-3.5" aria-hidden="true" />
-            {tailored ? 'Résumé tailored' : 'Tailor résumé & kit'}
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={() => setStageIdx((curr) => (curr + 1) % STAGES.length)}
-            className="lb-btn lb-btn--ghost lb-btn--sm max-sm:min-h-11"
-          >
-            {stage === 'Interview' ? 'Reset stage' : `Advance to ${STAGES[stageIdx + 1]}`}
-          </button>
-        </div>
+          <div className="flex flex-wrap gap-1.5">
+            {role.skills.map((skill) => (
+              <span
+                key={skill}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs',
+                  tailored
+                    ? 'border-border-brand bg-surface-100 font-medium text-foreground'
+                    : 'border-border-muted bg-surface-75 text-foreground-light',
+                )}
+              >
+                {tailored && <CheckIcon className="size-3 text-accent" aria-hidden="true" />}
+                {skill}
+              </span>
+            ))}
+          </div>
 
-        <LandingFeedbackBadge tone={tailored || stageIdx > 0 ? 'success' : 'info'}>
-          {stage === 'Interview'
-            ? `Interview stage active — ${role.interviewNote} queued in Jobs Interviews.`
-            : tailored
-              ? `Tailored bullets raised role match to ${role.tailoredMatch}% and drafted your cover letter.`
-              : 'Try tailoring a résumé or moving this sample role through the pipeline.'}
-        </LandingFeedbackBadge>
+          <div className="grid grid-cols-3 gap-1.5" aria-label="Pipeline progression">
+            {STAGES.map((label, idx) => (
+              <div
+                key={label}
+                className={cn(
+                  'rounded-md border px-2.5 py-2 text-center text-xs font-medium',
+                  idx <= stageIdx
+                    ? 'border-border-brand bg-surface-100 font-semibold text-foreground'
+                    : 'border-border-muted bg-surface-75 text-foreground-lighter',
+                )}
+              >
+                {label}
+              </div>
+            ))}
+          </div>
+
+          <div className="jobs-check-row">
+            <div className="min-w-0">
+              <p className="font-semibold text-foreground">Role kit readiness</p>
+              <p className="text-foreground-light">
+                {tailored
+                  ? 'Tailored résumé, cover letter & prep checklist synced'
+                  : 'Base résumé attached · ready to tailor for this JD'}
+              </p>
+            </div>
+            <span
+              className={
+                tailored ? 'lb-tint-pill lb-tint-pill--emerald' : 'lb-tint-pill lb-tint-pill--sky'
+              }
+            >
+              {tailored ? 'Tailored' : 'Draft'}
+            </span>
+          </div>
+
+          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => setTailored(true)}
+              className="lb-btn lb-btn--primary lb-btn--sm max-sm:min-h-11"
+            >
+              <SparklesIcon className="size-3.5" aria-hidden="true" />
+              {tailored ? 'Résumé tailored' : 'Tailor résumé & kit'}
+            </button>
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => setStageIdx((curr) => (curr + 1) % STAGES.length)}
+              className="lb-btn lb-btn--ghost lb-btn--sm max-sm:min-h-11"
+            >
+              {stage === 'Interview' ? 'Reset stage' : `Advance to ${STAGES[stageIdx + 1]}`}
+            </button>
+          </div>
+
+          <LandingFeedbackBadge className="w-full" tone={tailored || stageIdx > 0 ? 'success' : 'info'}>
+            {stage === 'Interview'
+              ? `Interview stage active — ${role.interviewNote} queued in Jobs Interviews.`
+              : tailored
+                ? `Tailored bullets raised role match to ${role.tailoredMatch}% and drafted your cover letter.`
+                : 'Try tailoring a résumé or moving this sample role through the pipeline.'}
+          </LandingFeedbackBadge>
+        </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-3 text-xs">
           <LandingLink
@@ -141,7 +177,7 @@ export function JobsLiveFeedbackStage({
             onNavigate={onNavigate}
             className="font-medium text-foreground-light hover:text-foreground"
           >
-            Rehearse in Mock Interviews →
+            Rehearse in Mock Interviews
           </LandingLink>
           <LandingLink
             href={signedIn ? JOBS_PATHS.pipeline : JOBS_PATHS.search}

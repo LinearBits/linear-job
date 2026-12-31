@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { JobsNavLink } from './JobsNavLink';
 import { resolveJobsRoute, shortLabel } from './jobsNav';
-import { useJobsWorkspaces, useNavBadges } from './useJobsNav';
+import { useJobsSignedIn, useJobsWorkspaces, useNavBadges } from './useJobsNav';
 
 /**
  * The open area's pages as one row of links under the header. The rail lists
@@ -13,6 +13,7 @@ import { useJobsWorkspaces, useNavBadges } from './useJobsNav';
 export function JobsAreaTabs() {
   const { pathname } = useLocation();
   const workspaces = useJobsWorkspaces();
+  const signedIn = useJobsSignedIn();
   const badgeFor = useNavBadges();
   const navRef = useRef<HTMLElement>(null);
   const route = resolveJobsRoute(pathname);
@@ -22,7 +23,6 @@ export function JobsAreaTabs() {
   useScrollRow(navRef, { selector: '[aria-current="page"]', key: `${pathname} ${counts}` });
 
   if (!workspace || workspace.pages.length < 2) return null;
-  const AreaIcon = workspace.icon;
 
   return (
     <nav
@@ -32,10 +32,6 @@ export function JobsAreaTabs() {
       className="jobs-area-tabs"
     >
       <div className="jobs-area-tabs__row">
-        <span className="jobs-area-tabs__name" aria-hidden>
-          <AreaIcon className="jobs-nav-icon" />
-          {workspace.label}
-        </span>
         <ul className="jobs-area-tabs__list">
           {workspace.pages.map((page) => (
             <li key={page.id}>
@@ -47,6 +43,7 @@ export function JobsAreaTabs() {
                 active={route.page?.id === page.id}
                 badge={badgeFor(page)}
                 requiresAuth={page.requiresAuth}
+                signedIn={signedIn}
                 className="jobs-area-tab"
               />
             </li>

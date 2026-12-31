@@ -1,19 +1,16 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { parsePath, useLocation } from 'react-router-dom';
 import {
+  BriefcaseBusinessIcon,
   ChevronDownIcon,
-  KeyboardIcon,
   PinIcon,
-  SearchIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import {
   isNavActive,
-  JOBS_UTILITY_PAGES,
   resolveJobsRoute,
   shortLabel,
   workspaceSections,
@@ -25,11 +22,8 @@ import {
   useNavBadges,
   workspaceBadge,
 } from '@jobs/shell/nav/useJobsNav';
-import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { useJobsStudio } from './JobsStudioContext';
 import { pinIcon } from './pinIcon';
-
-const SETTINGS = JOBS_UTILITY_PAGES.find((page) => page.id === 'settings')!;
 
 function samePinnedAddress(address: string, pin: string): boolean {
   const current = parsePath(address);
@@ -92,58 +86,22 @@ function Branch({
   );
 }
 
-function ActionRow({
-  icon: Icon,
-  label,
-  keyboardOnly,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  keyboardOnly?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      tabIndex={0}
-      type="button"
-      data-keyboard-only={keyboardOnly ? '' : undefined}
-      onClick={onClick}
-      className="jobs-tree-row"
-    >
-      <Icon className="jobs-nav-icon" aria-hidden />
-      <span className="jobs-nav-label">{label}</span>
-    </button>
-  );
-}
-
-/**
- * The side menu where the header has no room (phones) or no rail lists the
- * workspaces: every workspace and its pages, pins, the role search, Settings
- * and help. The header's ≡ opens it; picking a page closes it.
- */
 export function JobsNavDrawer() {
   const { pathname, search, hash } = useLocation();
   const address = pathname + search + hash;
   const current = resolveJobsRoute(pathname);
-  const { prefs, mobileNavOpen, setMobileNavOpen, requestOpenShortcuts, requestOpenPalette } =
-    useJobsStudio();
+  const { prefs, mobileNavOpen, setMobileNavOpen } = useJobsStudio();
   const workspaces = useJobsWorkspaces();
   const inside = current.workspace?.id ?? 'home';
   // Home has no branch of its own to open: show the pipeline's pages under it.
   const openBranch = inside === 'home' ? 'pipeline' : inside;
   const badgeFor = useNavBadges();
   const signedIn = useJobsSignedIn();
-  const accessDenied = useJobsAccessDenied();
   const globalSearchEnabled = useFeatureGate()(['global_search']);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const shownAddress = useRef(address);
   const close = () => setMobileNavOpen(false);
-  const closeThen = (action: () => void) => () => {
-    close();
-    action();
-  };
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -199,7 +157,10 @@ export function JobsNavDrawer() {
       {mobileNavOpen ? (
         <div className="jobs-drawer">
           <header className="jobs-drawer__head">
-            <span className="jobs-drawer__title">Jobs</span>
+            <span className="jobs-drawer__title">
+              <BriefcaseBusinessIcon className="jobs-drawer__mark" aria-hidden />
+              Linear Jobs
+            </span>
             <button
               tabIndex={0}
               type="button"
@@ -210,12 +171,6 @@ export function JobsNavDrawer() {
               <XIcon className="jobs-nav-icon" aria-hidden />
             </button>
           </header>
-
-          {signedIn && !accessDenied ? (
-            <div className="jobs-drawer__role">
-              <RoleSwitcher className="w-full" />
-            </div>
-          ) : null}
 
           <nav aria-label="All Jobs pages" className="jobs-drawer__body">
             <ul className="jobs-tree">
@@ -295,28 +250,6 @@ export function JobsNavDrawer() {
               ) : null}
             </ul>
           </nav>
-
-          <footer className="jobs-drawer__foot">
-            <ActionRow
-              icon={SearchIcon}
-              label="Jump to a page or action"
-              onClick={closeThen(requestOpenPalette)}
-            />
-            <JobsNavLink
-              to={SETTINGS.to}
-              icon={SETTINGS.icon}
-              label={SETTINGS.label}
-              active={isNavActive(SETTINGS, pathname)}
-              className="jobs-tree-row"
-              onNavigate={close}
-            />
-            <ActionRow
-              icon={KeyboardIcon}
-              label="Keyboard shortcuts"
-              keyboardOnly
-              onClick={closeThen(requestOpenShortcuts)}
-            />
-          </footer>
         </div>
       ) : null}
     </dialog>

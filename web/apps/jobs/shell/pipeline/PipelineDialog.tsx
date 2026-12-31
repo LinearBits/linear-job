@@ -51,7 +51,7 @@ export function PipelineDialog({
   sideRailToggleLabel?: string;
   sideRailCount?: number;
   /** Triggered by `⌘/Ctrl+Enter` or `⌘/Ctrl+S` (IME-safe). */
-  onSubmitShortcut?: () => void;
+  onSubmitShortcut?: (() => void) | undefined;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();

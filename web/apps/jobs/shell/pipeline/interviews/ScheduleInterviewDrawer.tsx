@@ -216,7 +216,7 @@ export function ScheduleInterviewDrawer({
                   <SyntaxClauseChip>for</SyntaxClauseChip>
                 </div>
                 <PillChoiceGroup
-                  ariaLabelledBy="schedule-interview-duration-label"
+                  aria-labelledby="schedule-interview-duration-label"
                   options={durationOptions}
                   value={durationMinutes}
                   onChange={setDurationMinutes}

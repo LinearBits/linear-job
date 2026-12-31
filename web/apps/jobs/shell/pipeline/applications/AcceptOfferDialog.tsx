@@ -136,7 +136,7 @@ export function AcceptOfferDialog({
           {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
         </div>
         <div className="jobs-dialog__foot">
-          <DialogShortcutHint action="accept" className="me-auto hidden sm:inline-flex" />
+          <DialogShortcutHint label="to accept" className="me-auto hidden sm:inline-flex" />
           <PipelineDialogCancel />
           <Button type="submit" variant="primary" size="sm" disabled={busy}>
             {busy ? (

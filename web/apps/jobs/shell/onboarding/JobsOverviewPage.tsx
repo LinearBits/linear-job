@@ -109,7 +109,7 @@ export function JobsOverviewPage() {
     <LandingShell
       level={2}
       pillar="jobs"
-      crumbs={[{ label: 'LinearBits', href: '/' }, { label: 'Linear Jobs' }]}
+      crumbs={[{ label: 'LinearBits', href: '/company' }, { label: 'Linear Jobs' }]}
       subNav={[
         { label: 'Overview', href: JOBS_PATHS.overview, active: true },
         { label: 'Find Jobs', href: JOBS_PATHS.search },

@@ -101,9 +101,11 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('navigation', { name: 'Breadcrumb' }).textContent).toContain(
-      'Linear Jobs',
+    const breadcrumb = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
+    expect(breadcrumb.getByRole('link', { name: 'LinearBits' }).getAttribute('href')).toBe(
+      '/company',
     );
+    expect(breadcrumb.getByText('Linear Jobs')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create a free account/i })).toBeTruthy();
 
     // Live tailor + pipeline stage feedback

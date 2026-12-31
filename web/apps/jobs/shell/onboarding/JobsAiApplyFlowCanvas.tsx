@@ -551,6 +551,7 @@ function JobsAiApplyFlowInner({
         {hasDragged ? (
           <button
             type="button"
+            tabIndex={0}
             onClick={resetLayout}
             className="jobs-flow-hud__reset"
             aria-label="Reset AI Apply canvas layout"

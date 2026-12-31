@@ -5,12 +5,17 @@ on:
     branches: [development, main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   host:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       revision: ${{ steps.host.outputs.revision }}
     steps:
@@ -36,6 +41,7 @@ jobs:
   check-backend:
     needs: host
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -57,10 +63,8 @@ jobs:
         env:
           GOWORK: 'off'
         run: |
-          go vet ./...
           go vet -tags=integration ./...
           go build ./...
-          go test ./internal/archtest -count=1
           go test -short ./... -count=1
       - name: golangci-lint
         uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7
@@ -72,6 +76,7 @@ jobs:
   check-web-arch:
     needs: host
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: linear-job
@@ -91,28 +96,44 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          # The workspace's pinned Node (sparse checkouts keep root files).
           node-version-file: linear-bits/.nvmrc
       - run: node scripts/check-sqlc-unused.mjs
       - run: node scripts/check-arch.mjs
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
 
   browser:
-    runs-on: macos-15
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             browser/package-lock.json
             browser/services/ai-apply-worker/package-lock.json
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('browser/services/ai-apply-worker/package-lock.json') }}
       - run: npm ci --prefix browser --no-audit --no-fund
       - run: npm ci --prefix browser/services/ai-apply-worker --no-audit --no-fund
       - run: make browser-check
-      - run: npm --prefix browser/services/ai-apply-worker run browser:install
+      - name: Install Playwright Chromium (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npm --prefix browser/services/ai-apply-worker exec playwright install -- --with-deps chromium
+      - name: Install Playwright Chromium system deps (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npm --prefix browser/services/ai-apply-worker exec playwright install-deps -- chromium
+      - name: Let Chrome create its sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - run: npm --prefix browser run test:worker:browser
-      - run: npm --prefix browser run test:chrome -w @linearbits/extension-job-companion
+      - name: Run real Chrome extension tests
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+        run: npm --prefix browser run test:chrome -w @linearbits/extension-job-companion

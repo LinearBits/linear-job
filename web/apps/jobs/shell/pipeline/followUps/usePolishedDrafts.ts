@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useState } from 'react';
 import type { FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
 import type { FollowUpHistoryResponse } from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { itemKey } from '../applications/FollowUpRow';
@@ -8,30 +8,37 @@ import { itemKey } from '../applications/FollowUpRow';
  * so a reload would bring the first one back.
  */
 export function usePolishedDrafts() {
-  const drafts = useRef(new Map<string, { from: string; subject: string; body: string }>());
+  const [drafts, setDrafts] = useState(
+    () => new Map<string, { from: string; subject: string; body: string }>(),
+  );
 
-  const withPolished = useCallback((next: FollowUpHistoryResponse): FollowUpHistoryResponse => {
-    const keep = (row: FollowUpQueueItem) => {
-      const draft = drafts.current.get(itemKey(row));
-      return draft && draft.from === row.suggestedBody
-        ? { ...row, suggestedSubject: draft.subject, suggestedBody: draft.body }
-        : row;
-    };
-    return { ...next, due: next.due.map(keep), upcoming: next.upcoming.map(keep) };
-  }, []);
+  const withPolished = useCallback(
+    (next: FollowUpHistoryResponse): FollowUpHistoryResponse => {
+      const keep = (row: FollowUpQueueItem) => {
+        const draft = drafts.get(itemKey(row));
+        return draft && draft.from === row.suggestedBody
+          ? { ...row, suggestedSubject: draft.subject, suggestedBody: draft.body }
+          : row;
+      };
+      return { ...next, due: next.due.map(keep), upcoming: next.upcoming.map(keep) };
+    },
+    [drafts],
+  );
 
   const keepPolished = useCallback(
     (updated: FollowUpQueueItem, shown: FollowUpQueueItem[] = []) => {
       const key = itemKey(updated);
       const before = shown.find((row) => itemKey(row) === key)?.suggestedBody;
-      const kept = drafts.current.get(key);
-      // Polishing a polished draft again still answers the server's first one.
-      const from = kept && (before === undefined || kept.body === before) ? kept.from : before;
-      if (from === undefined) return;
-      drafts.current.set(key, {
-        from,
-        subject: updated.suggestedSubject,
-        body: updated.suggestedBody,
+      setDrafts((current) => {
+        const kept = current.get(key);
+        // Polishing a polished draft again still answers the server's first one.
+        const from = kept && (before === undefined || kept.body === before) ? kept.from : before;
+        if (from === undefined) return current;
+        return new Map(current).set(key, {
+          from,
+          subject: updated.suggestedSubject,
+          body: updated.suggestedBody,
+        });
       });
     },
     [],

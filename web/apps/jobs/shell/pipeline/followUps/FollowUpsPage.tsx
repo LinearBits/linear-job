@@ -1,13 +1,4 @@
-import {
-  lazy,
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BellRingIcon,
@@ -29,19 +20,14 @@ import {
   JobsSegmented,
   type JobsSegment,
 } from '@jobs/design/components/JobsCommandRow';
-import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
-import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { useSignedInUserId } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { actOnFollowUp, type FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
-import {
-  getFollowUpHistory,
-  type FollowUpHistoryResponse,
-} from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { createApplication, listAllApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import { upsertApplicationByUrl } from '../applications/applicationsByUrlApi';
 import { CsvImportDialog } from '../applications/CsvImportDialog';
 import { FollowUpRow, itemKey } from '../applications/FollowUpRow';
+import { useFollowUpHistory } from './useFollowUpHistory';
 import { usePolishedDrafts } from './usePolishedDrafts';
 import { downloadTrackerXlsx } from '../applications/trackerXlsx';
 import { FollowUpHistoryRow } from './FollowUpHistoryRow';
@@ -69,8 +55,6 @@ const HISTORY_CHANNELS = [
   { id: 'touch', label: 'CRM touch' },
 ] as const;
 
-const CHANGE_BATCH_MS = 400;
-
 function EmptyRow({
   filtered,
   onClear,
@@ -94,7 +78,44 @@ function EmptyRow({
 }
 
 export function FollowUpsPage() {
-  const signedIn = useSignedIn();
+  const userId = useSignedInUserId();
+  if (!userId) {
+    return (
+      <div className="grid gap-3">
+        <JobsCommandRow
+          title="Follow-ups"
+          hue="amber"
+          subtitle="Due reminders, scheduled follow-ups, and completed outreach history"
+        />
+        <ProductAuthGate
+          variant="pipeline"
+          icon={<CalendarClockIcon className="h-6 w-6" strokeWidth={1.5} />}
+          eyebrow="Follow-ups"
+          title="Track follow-ups and outreach history"
+          lede="Keep every reminder, follow-up date, email, LinkedIn touchpoint, and Excel import synced in one place."
+          features={[
+            {
+              icon: <BellRingIcon className="h-4 w-4" />,
+              label: 'Due and upcoming scheduled follow-ups across roles and contacts',
+            },
+            {
+              icon: <HistoryIcon className="h-4 w-4" />,
+              label: 'Permanent log of completed emails, LinkedIn touches, and reminders',
+            },
+            {
+              icon: <DownloadIcon className="h-4 w-4" />,
+              label: 'Direct Excel (.xlsx) & CSV import/export with priority and rate metadata',
+            },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  return <SignedInFollowUps key={userId} userId={userId} />;
+}
+
+function SignedInFollowUps({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const { push } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -105,10 +126,6 @@ export function FollowUpsPage() {
       ? rawView
       : 'all';
 
-  const [data, setData] = useState<FollowUpHistoryResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [channelFilter, setChannelFilter] = useState<string>('all');
   const [importing, setImporting] = useState(false);
@@ -118,62 +135,9 @@ export function FollowUpsPage() {
     initial: { applicationId?: string; to?: string; subject: string; body: string };
   } | null>(null);
 
-  const requests = useRef(0);
+  const { history, loading, refreshing, error, refresh } = useFollowUpHistory(userId);
   const { withPolished, keepPolished } = usePolishedDrafts();
-
-  const load = useCallback(
-    async (background = false) => {
-      requests.current += 1;
-      if (background) setRefreshing(true);
-      else setLoading(true);
-      setError(null);
-      try {
-        setData(withPolished(await getFollowUpHistory(150)));
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Could not load follow-ups.');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [withPolished],
-  );
-
-  /** A background check never replaces the list on screen with a spinner or an error. */
-  const refreshQuietly = useCallback(async () => {
-    const request = ++requests.current;
-    const next = await getFollowUpHistory(150).catch(() => null);
-    if (!next || request !== requests.current) return;
-    setData(withPolished(next));
-    setError(null);
-  }, [withPolished]);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    void load(false);
-  }, [signedIn, load]);
-
-  // Saves from the Companion or another page arrive in bursts, and nothing says so to a hidden tab.
-  useEffect(() => {
-    if (!signedIn) return;
-    let timer = 0;
-    const refreshSoon = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => void refreshQuietly(), CHANGE_BATCH_MS);
-    };
-    const refreshWhenShown = () => {
-      if (document.visibilityState !== 'hidden') refreshSoon();
-    };
-    const stopLocal = onApplicationsChanged(refreshSoon);
-    const stopCompanion = onCompanionApplicationsChanged(refreshSoon);
-    document.addEventListener('visibilitychange', refreshWhenShown);
-    return () => {
-      window.clearTimeout(timer);
-      stopLocal();
-      stopCompanion();
-      document.removeEventListener('visibilitychange', refreshWhenShown);
-    };
-  }, [signedIn, refreshQuietly]);
+  const data = useMemo(() => (history ? withPolished(history) : null), [history, withPolished]);
 
   const setView = (next: FollowUpView) => {
     setSearchParams(
@@ -194,25 +158,17 @@ export function FollowUpsPage() {
     setChannelFilter('all');
   };
 
-  const filteredDue = useMemo(() => {
-    const list = data?.due ?? [];
-    if (!normalizedQuery) return list;
-    return list.filter((item) =>
-      `${item.jobTitle} ${item.company} ${item.reason} ${item.nextAction ?? ''} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''}`
-        .toLowerCase()
-        .includes(normalizedQuery),
-    );
-  }, [data?.due, normalizedQuery]);
-
-  const filteredUpcoming = useMemo(() => {
-    const list = data?.upcoming ?? [];
-    if (!normalizedQuery) return list;
-    return list.filter((item) =>
-      `${item.jobTitle} ${item.company} ${item.reason} ${item.nextAction ?? ''} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''}`
-        .toLowerCase()
-        .includes(normalizedQuery),
-    );
-  }, [data?.upcoming, normalizedQuery]);
+  const { filteredDue, filteredUpcoming } = useMemo(() => {
+    const filter = (rows: FollowUpQueueItem[] = []) => {
+      if (!normalizedQuery) return rows;
+      return rows.filter((item) =>
+        `${item.jobTitle} ${item.company} ${item.reason} ${item.nextAction ?? ''} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''}`
+          .toLowerCase()
+          .includes(normalizedQuery),
+      );
+    };
+    return { filteredDue: filter(data?.due), filteredUpcoming: filter(data?.upcoming) };
+  }, [data, normalizedQuery]);
 
   const filteredHistory = useMemo(() => {
     const list = data?.history ?? [];
@@ -278,59 +234,16 @@ export function FollowUpsPage() {
       push('Email sent. Could not update the reminder. Mark it done without sending again.', 'bad');
     }
     setCompose(null);
-    void load(true);
+    void refresh();
   }
 
   function updateQueueItem(listKey: 'due' | 'upcoming', updated: FollowUpQueueItem) {
     keepPolished(updated, data?.[listKey]);
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            [listKey]: prev[listKey].map((row) =>
-              itemKey(row) === itemKey(updated) ? updated : row,
-            ),
-          }
-        : prev,
-    );
   }
 
   const openApplication = (appId: string) => {
     navigate(`${JOBS_PATHS.pipeline}?app=${encodeURIComponent(appId)}`);
   };
-
-  if (!signedIn) {
-    return (
-      <div className="grid gap-3">
-        <JobsCommandRow
-          title="Follow-ups"
-          hue="amber"
-          subtitle="Due reminders, scheduled follow-ups, and completed outreach history"
-        />
-        <ProductAuthGate
-          variant="pipeline"
-          icon={<CalendarClockIcon className="h-6 w-6" strokeWidth={1.5} />}
-          eyebrow="Follow-ups"
-          title="Track follow-ups and outreach history"
-          lede="Keep every reminder, follow-up date, email, LinkedIn touchpoint, and Excel import synced in one place."
-          features={[
-            {
-              icon: <BellRingIcon className="h-4 w-4" />,
-              label: 'Due and upcoming scheduled follow-ups across roles and contacts',
-            },
-            {
-              icon: <HistoryIcon className="h-4 w-4" />,
-              label: 'Permanent log of completed emails, LinkedIn touches, and reminders',
-            },
-            {
-              icon: <DownloadIcon className="h-4 w-4" />,
-              label: 'Direct Excel (.xlsx) & CSV import/export with priority and rate metadata',
-            },
-          ]}
-        />
-      </div>
-    );
-  }
 
   const firstVisit =
     data !== null && data.due.length + data.upcoming.length + data.history.length === 0;
@@ -374,7 +287,7 @@ export function FollowUpsPage() {
               variant="quiet"
               aria-label="Refresh follow-ups"
               loading={refreshing}
-              onClick={() => void load(true)}
+              onClick={() => void refresh()}
             >
               {refreshing ? null : <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />}
             </Button>
@@ -427,7 +340,7 @@ export function FollowUpsPage() {
           badgeTone="warning"
           title={error}
           actions={
-            <Button size="xs" onClick={() => void load(false)}>
+            <Button size="xs" onClick={() => void refresh()}>
               Retry
             </Button>
           }
@@ -456,7 +369,7 @@ export function FollowUpsPage() {
                 <FollowUpRow
                   key={itemKey(item)}
                   item={item}
-                  onRemove={() => void load(true)}
+                  onRemove={() => void refresh()}
                   onOpen={
                     item.applicationId ? () => openApplication(item.applicationId) : undefined
                   }
@@ -494,7 +407,7 @@ export function FollowUpsPage() {
                 <FollowUpRow
                   key={itemKey(item)}
                   item={item}
-                  onRemove={() => void load(true)}
+                  onRemove={() => void refresh()}
                   onOpen={
                     item.applicationId ? () => openApplication(item.applicationId) : undefined
                   }
@@ -545,7 +458,7 @@ export function FollowUpsPage() {
                   key={item.id}
                   item={item}
                   onOpenApplication={openApplication}
-                  onScheduledFollowUp={() => void load(true)}
+                  onScheduledFollowUp={() => void refresh()}
                 />
               ))}
             </ul>
@@ -567,7 +480,7 @@ export function FollowUpsPage() {
               `Imported ${summary.imported} role${summary.imported === 1 ? '' : 's'} (${summary.skipped} skipped${summary.failed ? `, ${summary.failed} failed` : ''}).`,
               summary.failed ? 'warn' : 'good',
             );
-            void load(true);
+            void refresh();
           }}
         />
       ) : null}

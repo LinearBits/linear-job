@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
 
@@ -293,101 +292,57 @@ func mcpLogFollowUp(ctx context.Context, h *Handler, p *jobcontract.Profile, arg
 			return nil, mcpUserError{"Invalid contactId."}
 		}
 	}
-	targetType := strings.ToLower(argString(args, "targetType"))
-	if targetType == "" {
-		if appID != "" {
-			targetType = "application"
-		} else if contactID != "" {
-			targetType = "contact"
-		}
+	target, err := resolveFollowUpTarget(argString(args, "targetType"), appID, contactID)
+	if err != nil {
+		return nil, mcpUserError{"Invalid follow-up target."}
 	}
-	touchApp := appID != "" && targetType != "contact"
-	touchContact := contactID != "" && targetType != "application"
-	if !touchApp && !touchContact {
+	if !target.application() && !target.contact() {
 		return nil, mcpUserError{"Provide applicationId or contactId."}
 	}
+	writer := applicationWriter{ProfileID: p.ID, Source: ApplicationChangeSourceWeb}
 	now := time.Now().UTC()
-	followUpDays := argInt(args, "followUpDays", 0, 0, 90)
 	switch action {
 	case "snooze":
 		days := argInt(args, "snoozeDays", 3, 1, 60)
-		until := now.Add(time.Duration(days) * 24 * time.Hour)
-		if touchApp {
-			updated, err := h.repo.UpdateApplication(ctx, appID, p.ID, ApplicationUpdate{SetSnoozedUntil: true, SnoozedUntil: &until})
-			if err != nil {
-				return nil, err
-			}
-			if updated == nil {
-				return nil, mcpUserError{"Application not found."}
-			}
-			h.publishApplication(p.ID, updated, ApplicationChangeSourceWeb)
-			return map[string]any{"ok": true, "snoozedUntil": until, "application": appBrief(*updated)}, nil
+		until := now.AddDate(0, 0, days)
+		app, err := h.snoozeQueuedFollowUp(ctx, writer, target, until, now)
+		if err != nil {
+			return nil, mcpFollowUpError(err)
 		}
-		if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: p.ID, ContactID: contactID, FollowUpAt: &until}, now); err != nil {
-			if errors.Is(err, errContactMissing) {
-				return nil, mcpUserError{"Contact not found."}
-			}
-			return nil, err
+		out := map[string]any{"ok": true, "snoozedUntil": until}
+		if app != nil {
+			out["application"] = appBrief(*app)
 		}
-		return map[string]any{"ok": true, "snoozedUntil": until}, nil
-
-	case "done":
-		nextAt := followUpAfter(now, followUpDays, 0)
-		note := clampLen(strings.TrimSpace(pgtext.Text(argString(args, "note"))), 240)
-		if note == "" {
-			note = "Marked follow-up complete"
+		return out, nil
+	case "done", "log_outreach":
+		next := followUpAfter(now, argInt(args, "followUpDays", 0, 0, 90), 0)
+		in := queuedFollowUpCompletion{
+			note: argString(args, "note"), channel: argString(args, "channel"),
+			outreach: action == "log_outreach", nextAt: next,
 		}
-		if touchApp {
-			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, false, nil); err != nil {
-				if errors.Is(err, errFollowUpApplicationMissing) {
-					return nil, mcpUserError{"Application not found."}
-				}
-				return nil, err
-			}
+		channel, err := h.completeQueuedFollowUp(ctx, writer, target, in, now)
+		if err != nil {
+			return nil, mcpFollowUpError(err)
 		}
-		if touchContact {
-			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: p.ID, ContactID: contactID, FollowUpAt: nextAt}, now); err != nil {
-				if errors.Is(err, errContactMissing) {
-					return nil, mcpUserError{"Contact not found."}
-				}
-				return nil, err
-			}
+		out := map[string]any{"ok": true, "nextFollowUpAt": next}
+		if in.outreach {
+			out["channel"] = channel
 		}
-		return map[string]any{"ok": true, "nextFollowUpAt": nextAt}, nil
-
-	case "log_outreach":
-		ch := strings.ToLower(argString(args, "channel"))
-		if !touchChannels[ch] {
-			ch = "email"
-		}
-		summary := clampLen(strings.TrimSpace(pgtext.Text(argString(args, "note"))), 1000)
-		if summary == "" {
-			summary = "Sent follow-up outreach"
-		}
-		nextAt := followUpAfter(now, followUpDays, 0)
-		if touchApp {
-			note := fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))
-			if err := h.finishApplicationFollowUp(ctx, p.ID, appID, nextAt, note, true, nil); err != nil {
-				if errors.Is(err, errFollowUpApplicationMissing) {
-					return nil, mcpUserError{"Application not found."}
-				}
-				return nil, err
-			}
-		}
-		if touchContact {
-			if err := h.updateContactFollowUp(ctx, ContactTouchInput{
-				ProfileID: p.ID, ContactID: contactID, ApplicationID: appID,
-				Channel: ch, Direction: "outbound", Summary: summary, FollowUpAt: nextAt,
-			}, now); err != nil {
-				if errors.Is(err, errContactMissing) {
-					return nil, mcpUserError{"Contact not found."}
-				}
-				return nil, err
-			}
-		}
-		return map[string]any{"ok": true, "channel": ch, "nextFollowUpAt": nextAt}, nil
-
+		return out, nil
 	default:
 		return nil, mcpUserError{"action must be log_outreach, done, or snooze."}
+	}
+}
+
+func mcpFollowUpError(err error) error {
+	switch {
+	case errors.Is(err, errFollowUpApplicationMissing):
+		return mcpUserError{"Application not found."}
+	case errors.Is(err, errContactMissing):
+		return mcpUserError{"Contact not found."}
+	case errors.Is(err, errFollowUpClosed):
+		return mcpUserError{"Reopen the application before snoozing a follow-up."}
+	default:
+		return err
 	}
 }

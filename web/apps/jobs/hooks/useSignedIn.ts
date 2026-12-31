@@ -6,6 +6,10 @@ import { useAuth } from '@/platform/session/authContext';
  * can write locally but get 401 from `/api/jobs/*` vault/credits/etc.
  */
 export function useSignedIn(): boolean {
+  return useSignedInUserId() !== null;
+}
+
+export function useSignedInUserId(): string | null {
   const { configured, loading, userId, isAnonymous } = useAuth();
-  return configured && !loading && !!userId && !isAnonymous;
+  return configured && !loading && userId && !isAnonymous ? userId : null;
 }

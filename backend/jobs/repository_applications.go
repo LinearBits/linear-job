@@ -290,8 +290,8 @@ func (r *Repository) advanceApplicationFromMail(ctx context.Context, id, profile
 	if status != "applied" && status != "interviewing" && status != "offer" && status != "rejected" {
 		return nil, fmt.Errorf("unsupported mail application status %q", status)
 	}
-	return r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) bool {
-		return stageAdvances(current, status) && current != "offer"
+	return r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) (bool, error) {
+		return stageAdvances(current, status) && current != "offer", nil
 	}, movedStageNote(status)+" from mail", receivedAt)
 }
 
@@ -310,8 +310,8 @@ func (r *Repository) AdvanceTrackedApplication(ctx context.Context, id, profileI
 		app, err := r.GetApplication(ctx, id, profileID)
 		return app, "", err
 	}
-	app, err := r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) bool {
-		return stageAdvances(current, status)
+	app, err := r.updateApplication(ctx, id, profileID, ApplicationUpdate{Status: &status}, func(current string) (bool, error) {
+		return stageAdvances(current, status), nil
 	}, "", nil)
 	if err != nil {
 		return nil, "", err
@@ -325,7 +325,7 @@ func (r *Repository) AdvanceTrackedApplication(ctx context.Context, id, profileI
 
 // updateApplication reads the stage under the row lock and returns it as
 // previousStatus; a non-empty stageNote writes that move's timeline event too.
-func (r *Repository) updateApplication(ctx context.Context, id, profileID string, upd ApplicationUpdate, advanceAllowed func(string) bool, stageNote string, receivedAt *time.Time) (*Application, error) {
+func (r *Repository) updateApplication(ctx context.Context, id, profileID string, upd ApplicationUpdate, checkStage func(string) (bool, error), stageNote string, receivedAt *time.Time) (*Application, error) {
 	uid, ok := database.ResourceUUID(id)
 	if !ok {
 		return nil, nil
@@ -361,7 +361,8 @@ func (r *Repository) updateApplication(ctx context.Context, id, profileID string
 		return nil, err
 	}
 	cancelRuns := upd.Status != nil && *upd.Status != "saved"
-	if upd.Status != nil || upd.ExpectedUpdatedAt != nil || upd.hasLeadFieldUpdates() {
+	readStage := upd.Status != nil || upd.ExpectedUpdatedAt != nil || checkStage != nil
+	if readStage || upd.hasLeadFieldUpdates() {
 		tx, err := r.db.Pool().Begin(ctx)
 		if err != nil {
 			return nil, err
@@ -377,7 +378,7 @@ where application_id=$1::uuid and profile_id=$2::uuid
 			}
 		}
 		var current string
-		if upd.Status != nil || upd.ExpectedUpdatedAt != nil {
+		if readStage {
 			var sameVersion, currentMail bool
 			if err := tx.QueryRow(ctx, `select status,
        $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz),
@@ -392,8 +393,13 @@ from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for up
 			if !sameVersion {
 				return nil, errApplicationVersionConflict
 			}
-			if !currentMail || (advanceAllowed != nil && !advanceAllowed(current)) {
+			if !currentMail {
 				return nil, nil
+			}
+			if checkStage != nil {
+				if allowed, err := checkStage(current); err != nil || !allowed {
+					return nil, err
+				}
 			}
 		}
 		if _, err := postgres.New(tx).UpdateJobtraceApplication(ctx, params); err != nil {

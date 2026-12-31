@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -9,6 +9,7 @@ import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged'
 import { FollowUpsPage } from './FollowUpsPage';
 
 const toast = vi.hoisted(() => ({ push: vi.fn() }));
+const session = vi.hoisted(() => ({ userId: 'follow-ups-owner' }));
 
 vi.mock('@linearbits/shared/ui/toast', () => ({
   useToast: () => ({ push: toast.push }),
@@ -20,6 +21,7 @@ const mockDownloadTrackerXlsx = vi.fn();
 const mockListAllApplicationsStrict = vi.fn();
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({
+  useSignedInUserId: () => session.userId,
   useSignedIn: () => true,
 }));
 
@@ -52,6 +54,7 @@ vi.mock('../applications/trackerXlsx', () => ({
 describe('FollowUpsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    session.userId = 'follow-ups-owner';
     mockListAllApplicationsStrict.mockResolvedValue({
       ok: true,
       applications: [],
@@ -112,6 +115,94 @@ describe('FollowUpsPage', () => {
   });
 
   afterEach(() => cleanup());
+
+  it('keeps the fresh queue when the initial response arrives after a change event', async () => {
+    let finishFirst!: (rows: unknown) => void;
+    mockGetFollowUpHistory.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = resolve;
+      }),
+    );
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(1));
+    const signal = mockGetFollowUpHistory.mock.calls[0]![1] as AbortSignal;
+    notifyApplicationsChanged(['app-1']);
+    await screen.findByText(/Senior Java Engineer · DueCo/, {}, { timeout: 3_000 });
+    expect(signal.aborted).toBe(true);
+    await act(async () => {
+      finishFirst({
+        due: [],
+        upcoming: [],
+        history: [],
+        counts: { due: 0, upcoming: 0, history: 0 },
+      });
+    });
+    expect(screen.getByText(/Senior Java Engineer · DueCo/)).toBeTruthy();
+  });
+
+  it('discards an in-flight refresh when the signed-in account switches', async () => {
+    const page = () => (
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    await screen.findByText(/Senior Java Engineer · DueCo/);
+    const previous = await mockGetFollowUpHistory.mock.results[0]!.value;
+    let finishOld!: (rows: unknown) => void;
+    mockGetFollowUpHistory.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishOld = resolve;
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh follow-ups' }));
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(2));
+    const signal = mockGetFollowUpHistory.mock.calls[1]![1] as AbortSignal;
+
+    session.userId = 'second-owner';
+    mockGetFollowUpHistory.mockResolvedValue({
+      ...previous,
+      due: [{ ...previous.due[0], company: 'Second Account Company' }],
+    });
+    rerender(page());
+    expect(screen.queryByText(/DueCo/)).toBeNull();
+    await screen.findByText(/Second Account Company/);
+    expect(signal.aborted).toBe(true);
+    await act(async () => {
+      finishOld(previous);
+    });
+    expect(screen.getByText(/Second Account Company/)).toBeTruthy();
+    expect(screen.queryByText(/DueCo/)).toBeNull();
+  });
+
+  it('does not refresh the previous account when a pending Done action finishes', async () => {
+    const page = () => (
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>
+    );
+    const { rerender } = render(page());
+    await screen.findByText(/Senior Java Engineer · DueCo/);
+    let finishDone!: (value: unknown) => void;
+    mockActOnFollowUp.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishDone = resolve;
+      }),
+    );
+    fireEvent.click(screen.getAllByRole('button', { name: 'Done' })[0]!);
+    await waitFor(() => expect(mockActOnFollowUp).toHaveBeenCalledOnce());
+    session.userId = 'another-owner';
+    rerender(page());
+    await waitFor(() => expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      finishDone({ ok: true, data: { ok: true } });
+    });
+    expect(mockGetFollowUpHistory).toHaveBeenCalledTimes(2);
+  });
 
   it('renders Due, Upcoming, and Completed History sections and filters by view/search', async () => {
     render(

@@ -198,9 +198,104 @@ func (s *followUpEventStore) GetApplication(context.Context, string, string) (*A
 	return &app, nil
 }
 
-func (s *followUpEventStore) UpdateApplication(context.Context, string, string, ApplicationUpdate) (*Application, error) {
+func (s *followUpEventStore) SnoozeApplicationFollowUp(context.Context, string, string, time.Time) (*Application, error) {
 	app := s.app
 	return &app, nil
+}
+
+func TestMCPFollowUpChangesNotifyTheApplicationOnly(t *testing.T) {
+	profile := proProfile()
+	appID, contactID := uuid.NewString(), uuid.NewString()
+	store := &mcpTrackerTestStore{}
+	store.apps = []Application{{ID: appID, Status: "applied"}}
+	h := newTestHandler(store, fakeAuth{p: profile}, nil, nil, nil, nil)
+	bus := NewApplicationEventBus()
+	h.SetApplicationEventBus(bus)
+	events, _, stop, _ := bus.Subscribe(profile.ID, 0)
+	defer stop()
+	for _, action := range []string{"done", "log_outreach", "snooze"} {
+		_, err := mcpLogFollowUp(t.Context(), h, profile, map[string]any{
+			"action": action, "applicationId": appID, "contactId": contactID,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case ev := <-events:
+			if ev.Change.ApplicationID != appID || ev.Change.Source != ApplicationChangeSourceWeb {
+				t.Fatalf("%s published %+v", action, ev.Change)
+			}
+		default:
+			t.Fatalf("%s did not publish a change", action)
+		}
+	}
+	if len(store.finished) != 2 || len(store.contactFU) != 0 {
+		t.Fatalf("default target wrote %d completions and %d contact touches", len(store.finished), len(store.contactFU))
+	}
+	_, err := mcpLogFollowUp(t.Context(), h, profile, map[string]any{
+		"action": "log_outreach", "targetType": "both", "applicationId": appID, "contactId": contactID,
+	})
+	if err == nil || len(store.finished) != 2 || len(store.contactFU) != 0 {
+		t.Fatalf("ambiguous target changed follow-ups: err=%v", err)
+	}
+}
+
+func TestFollowUpSnoozePreservesClosedApplication(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := t.Context()
+	profile := proProfile()
+	profile.ID = uuid.NewString()
+	appID := uuid.NewString()
+	if _, err := db.Exec(ctx, `insert into identity.users (id) values ($1)`, profile.ID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = jobdb.CleanProfileJobsData(context.Background(), db, profile.ID)
+		_, _ = db.Exec(context.Background(), `delete from identity.users where id=$1`, profile.ID)
+	})
+	original := time.Now().UTC().Add(-24 * time.Hour).Truncate(time.Second)
+	if _, err := db.Exec(ctx, `insert into jobs.jobtrace_applications (id,profile_id,status,job_title,updated_at)
+		values ($1,$2,'rejected','Engineer',$3)`, appID, profile.ID, original); err != nil {
+		t.Fatal(err)
+	}
+	h := newTestHandler(NewRepository(db), fakeAuth{p: profile}, nil, nil, nil, nil)
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/api/jobs/follow-ups/act", strings.NewReader(`{"action":"snooze","applicationId":"`+appID+`"}`))
+	h.handleFollowUpAction(rec, req)
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("closed application snooze returned %d: %s", rec.Code, rec.Body.String())
+	}
+	_, err := mcpLogFollowUp(ctx, h, profile, map[string]any{"action": "snooze", "applicationId": appID})
+	var userErr mcpUserError
+	if !errors.As(err, &userErr) || !strings.Contains(userErr.Error(), "Reopen") {
+		t.Fatalf("MCP snooze returned %v", err)
+	}
+	var updated time.Time
+	var snoozed *time.Time
+	if err := db.QueryRow(ctx, `select updated_at, snoozed_until from jobs.jobtrace_applications where id=$1`, appID).Scan(&updated, &snoozed); err != nil {
+		t.Fatal(err)
+	}
+	if !updated.Equal(original) || snoozed != nil {
+		t.Fatalf("failed snooze modified the closed application: updated %v, snoozed %v", updated, snoozed)
+	}
+	if _, err := db.Exec(ctx, `update jobs.jobtrace_applications set status='interviewing' where id=$1`, appID); err != nil {
+		t.Fatal(err)
+	}
+	due := time.Now().UTC().AddDate(0, 0, 7).Truncate(time.Second)
+	rec = httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/jobs/follow-ups/act", strings.NewReader(
+		`{"action":"snooze","snoozeDays":2,"applicationId":"`+appID+`","dueAt":"`+due.Format(time.RFC3339)+`"}`))
+	h.handleFollowUpAction(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("reopened application snooze returned %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := db.QueryRow(ctx, `select snoozed_until from jobs.jobtrace_applications where id=$1`, appID).Scan(&snoozed); err != nil {
+		t.Fatal(err)
+	}
+	if snoozed == nil || !snoozed.Equal(due.AddDate(0, 0, 2)) {
+		t.Fatalf("snoozed date %v does not extend the selected due date", snoozed)
+	}
 }
 
 func (s *followUpEventStore) FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool, *time.Time) error {

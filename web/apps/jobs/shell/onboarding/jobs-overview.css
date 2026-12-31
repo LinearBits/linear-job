@@ -1,0 +1,360 @@
+/*
+ * Public Linear Jobs showcase stylesheet (`/jobs/overview`).
+ * Built exclusively on LinearBits Studio semantic tokens so Light, Dark,
+ * More-Contrast, and Color-Blind themes stay crisp with zero raw color literals.
+ */
+
+.jobs-site {
+  --jobs-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* ── Hero Band & AI Apply Centerpiece ──────────────────────────────────── */
+
+.jobs-site-hero {
+  position: relative;
+  overflow: clip;
+  padding-block: 2.25rem 3rem;
+  border-bottom: 1px solid var(--border-muted);
+  background:
+    radial-gradient(
+      52rem 28rem at 76% -8%,
+      color-mix(in oklab, var(--tint-sky) 13%, transparent),
+      transparent 66%
+    ),
+    radial-gradient(
+      34rem 22rem at 12% 16%,
+      color-mix(in oklab, var(--tint-emerald) 9%, transparent),
+      transparent 72%
+    ),
+    var(--studio);
+}
+
+@media (min-width: 768px) {
+  .jobs-site-hero {
+    padding-block: 3rem 3.5rem;
+  }
+}
+
+.jobs-site-hero__grid-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    linear-gradient(
+      to right,
+      color-mix(in oklab, var(--border-default) 48%, transparent) 1px,
+      transparent 1px
+    ),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--border-default) 48%, transparent) 1px,
+      transparent 1px
+    );
+  background-size: 3.5rem 3.5rem;
+  mask-image: radial-gradient(ellipse 84% 72% at 62% 24%, black 18%, transparent 82%);
+  -webkit-mask-image: radial-gradient(ellipse 84% 72% at 62% 24%, black 18%, transparent 82%);
+  opacity: 0.45;
+}
+
+.jobs-site-hero__layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 2rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .jobs-site-hero__layout {
+    grid-template-columns: minmax(0, 0.84fr) minmax(0, 1.16fr);
+    gap: 2.5rem;
+  }
+}
+
+.jobs-site-hero__kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  margin: 0 0 0.875rem;
+  padding: 0.25rem 0.6875rem;
+  border-radius: 9999px;
+  border: 1px solid var(--tint-sky-line);
+  background: var(--tint-sky-bg);
+  color: var(--tint-sky);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.jobs-site-hero__title {
+  margin: 0;
+  font-size: clamp(2.125rem, 3.9vw, 3.35rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.jobs-site-hero__trust {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem 1.25rem;
+  margin: 1.5rem 0 0;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-muted);
+}
+
+.jobs-site-hero__trust-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.jobs-site-hero__trust-dt {
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+
+.jobs-site-hero__trust-dd {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ── Studio Visual Plate Framing ───────────────────────────────────────── */
+
+.jobs-plate {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--border-stronger) 78%, var(--tint-sky) 22%);
+  background: var(--surface-100);
+  box-shadow: var(--surface-rim), var(--shadow-floating);
+}
+
+.jobs-plate__media {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--surface-200);
+}
+
+.jobs-plate__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 360ms var(--jobs-ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .jobs-plate:hover .jobs-plate__img {
+    transform: scale(1.018);
+  }
+}
+
+.jobs-plate__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem 0.75rem;
+  border-top: 1px solid var(--border-default);
+  background: var(--surface-100);
+  padding: 0.75rem 1rem;
+}
+
+.jobs-gate-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.jobs-gate-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-default);
+  background: var(--surface-75);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--jobs-ease-out),
+    border-color 150ms var(--jobs-ease-out),
+    color 150ms var(--jobs-ease-out),
+    transform 120ms var(--jobs-ease-out);
+}
+
+.jobs-gate-pill:active {
+  transform: scale(0.97);
+}
+
+.jobs-gate-pill:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.jobs-gate-pill[aria-pressed='true'][data-tone='emerald'] {
+  border-color: var(--tint-emerald-line);
+  background: var(--tint-emerald-bg);
+  color: var(--tint-emerald);
+  font-weight: 600;
+}
+
+.jobs-gate-pill[aria-pressed='true'][data-tone='sky'] {
+  border-color: var(--tint-sky-line);
+  background: var(--tint-sky-bg);
+  color: var(--tint-sky);
+  font-weight: 600;
+}
+
+.jobs-gate-pill[aria-pressed='true'][data-tone='violet'] {
+  border-color: var(--tint-violet-line);
+  background: var(--tint-violet-bg);
+  color: var(--tint-violet);
+  font-weight: 600;
+}
+
+/* ── AI Apply Interactive Control Deck ─────────────────────────────────── */
+
+.jobs-ai-deck-grid {
+  display: grid;
+  gap: 1.25rem;
+  align-items: stretch;
+}
+
+@media (min-width: 1024px) {
+  .jobs-ai-deck-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 1.5rem;
+  }
+}
+
+.jobs-ai-deck-grid > .lb-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+.jobs-ai-deck-panel {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .jobs-ai-deck-panel {
+    min-height: 22.5rem;
+  }
+}
+
+@media (max-width: 479px) {
+  .jobs-site-hero .lb-hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.jobs-check-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border-muted);
+  background: var(--surface-75);
+  padding: 0.5625rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+/* ── Editorial Visual Spreads ──────────────────────────────────────────── */
+
+.jobs-spread {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+@media (min-width: 1024px) {
+  .jobs-spread {
+    grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.76fr);
+    gap: 2.25rem;
+  }
+
+  .jobs-spread--reverse {
+    grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.24fr);
+  }
+}
+
+/* ── Browser-Framed Job Companion Showcase ─────────────────────────────── */
+
+.jobs-companion-showcase {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .jobs-companion-showcase {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    gap: 2rem;
+  }
+}
+
+.jobs-browser-chrome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--border-default);
+  background: var(--surface-200);
+  padding: 0.5rem 0.875rem;
+}
+
+.jobs-browser-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+
+.jobs-browser-dot {
+  width: 0.5625rem;
+  height: 0.5625rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border-stronger);
+  background: var(--surface-100);
+}
+
+.jobs-browser-url {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 0.375rem;
+  border: 1px solid var(--border-default);
+  background: var(--surface-100);
+  padding: 0.1875rem 0.5625rem;
+  font-family: var(--mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  color: var(--text-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-plate__img,
+  .jobs-gate-pill {
+    transition: none;
+  }
+  .jobs-plate:hover .jobs-plate__img {
+    transform: none;
+  }
+}

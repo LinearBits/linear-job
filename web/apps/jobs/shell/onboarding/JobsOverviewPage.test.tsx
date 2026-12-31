@@ -108,6 +108,20 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
     expect(breadcrumb.getByText('Linear Jobs')).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create a free account/i })).toBeTruthy();
 
+    // Interactive AI Apply guardrail deck (Preflight -> Needs you -> Proof)
+    const aiDeck = within(screen.getByTestId('jobs-ai-apply-deck'));
+    fireEvent.click(aiDeck.getByRole('button', { name: /Run dry-run check/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('0 credits spent');
+
+    fireEvent.click(aiDeck.getByRole('tab', { name: /Needs you/i }));
+    fireEvent.click(aiDeck.getByRole('button', { name: /Approve exact text/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('Approved words locked');
+
+    fireEvent.click(aiDeck.getByRole('tab', { name: /Proof/i }));
+    expect(aiDeck.getByText(/sha256:9f4c/i)).toBeTruthy();
+    fireEvent.click(aiDeck.getByRole('button', { name: /Save reusable answer to library/i }));
+    expect(aiDeck.getByRole('status').textContent).toContain('learned this reusable answer');
+
     // Live tailor + pipeline stage feedback
     const stage = within(screen.getByTestId('jobs-live-feedback-stage'));
     fireEvent.click(stage.getByRole('button', { name: /Tailor résumé & kit/i }));

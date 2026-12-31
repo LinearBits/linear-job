@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { DownloadIcon, LanguagesIcon, Loader2Icon } from 'lucide-react';
+import { DialogShortcutHint } from '@linearbits/design/ui/DialogStudio';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { downloadResumeVariantExport, type ResumeVariant } from '../data/resumesApi';
 import { notifyResumeVariantSaved } from '../data/resumeVariantSaved';
@@ -78,6 +79,7 @@ export function ResumeTranslateDialog({
       description="Makes a translated copy with AI. Your résumé stays as it is."
       icon={LanguagesIcon}
       onClose={onClose}
+      onSubmitShortcut={!done && !busy ? () => void run() : undefined}
     >
       <div className="jobs-dialog__body grid gap-3">
         {done ? (
@@ -128,7 +130,8 @@ export function ResumeTranslateDialog({
                 </option>
               ))}
             </select>
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
+              <DialogShortcutHint label="to translate" className="me-auto" />
               <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
                 Cancel
               </button>

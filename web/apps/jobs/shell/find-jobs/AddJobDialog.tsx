@@ -235,10 +235,10 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
             />
           </div>
           <div className="grid gap-1 text-xs font-medium text-ink2">
-            <label htmlFor={urlInputId} className="inline-flex items-center gap-1.5">
-              <span>Job link</span>
+            <div className="inline-flex items-center gap-1.5">
+              <label htmlFor={urlInputId}>Job link</label>
               <SyntaxClauseChip>autofill</SyntaxClauseChip>
-            </label>
+            </div>
             <div className="flex gap-2">
               <input
                 id={urlInputId}

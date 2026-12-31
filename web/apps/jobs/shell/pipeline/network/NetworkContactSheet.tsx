@@ -1,5 +1,10 @@
 import { useId, useState } from 'react';
 import { PencilIcon, UserPlusIcon } from 'lucide-react';
+import {
+  DialogShortcutHint,
+  QuickFillChips,
+  SyntaxClauseChip,
+} from '@linearbits/design/ui/DialogStudio';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
@@ -155,6 +160,7 @@ export function ContactSheet({
       dirty={dirty}
       discardBody="This contact has not been saved."
       busy={busy}
+      shortcutHint={<DialogShortcutHint label="to save" />}
       footer={
         <>
           <SideSheetCancel />
@@ -265,17 +271,30 @@ export function ContactSheet({
               ))}
             </select>
           </label>
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">
-              Next follow-up <span className="font-normal text-ink3">(optional)</span>
-            </span>
+          <div className="grid gap-1">
+            <div className="flex items-center gap-1.5 font-medium text-ink2">
+              <label htmlFor={`${formId}-followup`}>Next follow-up</label>
+              <SyntaxClauseChip>optional</SyntaxClauseChip>
+            </div>
             <input
+              id={`${formId}-followup`}
               type="date"
               value={draft.nextFollowUpAt}
               onChange={(e) => set({ nextFollowUpAt: e.target.value })}
               className={FIELD}
             />
-          </label>
+            <QuickFillChips
+              label="Quick follow-up date"
+              activeValue={draft.nextFollowUpAt}
+              onPick={(value) => set({ nextFollowUpAt: value })}
+              options={[3, 7, 14, 30].map((days) => {
+                const d = new Date();
+                d.setDate(d.getDate() + days);
+                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                return { label: `+${days}d`, value: iso };
+              })}
+            />
+          </div>
         </div>
         <label className="grid gap-1">
           <span className="font-medium text-ink2">

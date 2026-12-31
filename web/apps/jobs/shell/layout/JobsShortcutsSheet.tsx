@@ -180,7 +180,7 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
   return createPortal(
     <div
       data-hue="indigo"
-      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-50 flex items-start justify-center p-3 pt-[8vh]"
+      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-3 pt-[8vh]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

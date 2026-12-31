@@ -255,7 +255,7 @@ describe('WorkSearchExportDialog', () => {
   it('clamps a decade-long custom range instead of blowing up the dialog', async () => {
     render(<WorkSearchExportDialog signedIn onClose={() => {}} />);
     await waitFor(() => expect(screen.getByText(/2 activities across/)).toBeTruthy());
-    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'custom' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2016-01-01' } });
     fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-08-01' } });
     await waitFor(() =>
@@ -288,7 +288,7 @@ describe('WorkSearchExportDialog', () => {
     fireEvent.change(screen.getByLabelText('State'), { target: { value: 'WA' } });
     expect(onStateChange).toHaveBeenCalledWith('WA');
 
-    fireEvent.change(screen.getByLabelText('Period'), { target: { value: 'custom' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Custom' }));
     expect(screen.getByRole('alert').textContent).toContain('Choose both start and end dates');
     expect(
       (screen.getByRole('button', { name: /Download PDF/i }) as HTMLButtonElement).disabled,

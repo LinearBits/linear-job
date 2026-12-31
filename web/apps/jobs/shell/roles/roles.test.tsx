@@ -100,7 +100,7 @@ describe('role searches', () => {
     fireEvent.change(screen.getByLabelText('Target titles (comma separated)'), {
       target: { value: 'Platform Engineer, SRE' },
     });
-    fireEvent.click(screen.getByLabelText('Minimum salary'));
+    fireEvent.click(screen.getByRole('button', { name: 'Minimum salary' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add role' }));
     await waitFor(() =>
       expect(api.createRole).toHaveBeenCalledWith({

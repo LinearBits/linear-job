@@ -354,7 +354,7 @@ export function JobsQuickPalette({
 
   return createPortal(
     <div
-      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-50 flex items-start justify-center p-3 pt-[10vh]"
+      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-3 pt-[10vh]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

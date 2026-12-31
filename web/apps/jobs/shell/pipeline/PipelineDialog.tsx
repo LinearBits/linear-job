@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
   DialogTemplateToggle,
@@ -62,7 +62,18 @@ export function PipelineDialog({
   const showRail = Boolean(sideRail) && railOpen;
   const panel = useGuardedClose(onClose, { dirty, discardBody, busy });
   const close = () => void panel.close();
-  const handleSubmitKey = useDialogSubmitShortcut(onSubmitShortcut, { disabled: busy });
+  const autoSubmit = useCallback(() => {
+    if (onSubmitShortcut) {
+      onSubmitShortcut();
+      return;
+    }
+    const forms = panelRef.current?.querySelectorAll<HTMLFormElement>('form');
+    if (forms?.length === 1) forms[0]!.requestSubmit();
+  }, [onSubmitShortcut]);
+  const handleSubmitKey = useDialogSubmitShortcut(autoSubmit, {
+    allowSaveChord: Boolean(onSubmitShortcut),
+    disabled: busy,
+  });
   const toggleRail = () => {
     const next = !railOpen;
     if (controlledRailOpen === undefined) setUncontrolledRailOpen(next);
@@ -87,7 +98,7 @@ export function PipelineDialog({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={description ? descriptionId : undefined}
-          onKeyDown={onSubmitShortcut ? handleSubmitKey : undefined}
+          onKeyDown={handleSubmitKey}
           className={cn(
             'jobs-dialog relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden overscroll-contain motion-safe:animate-dialog-in md:flex-row',
             showRail ? 'max-w-[66rem]' : 'max-w-lg',

@@ -363,7 +363,7 @@ export function JobDetailDrawer({
   const notice = actions.notice;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
+    <div className="fixed inset-0 z-[var(--z-modal,100)] flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
       <button
         tabIndex={0}
         type="button"

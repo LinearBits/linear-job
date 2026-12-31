@@ -10,6 +10,7 @@ import {
   ShieldCheckIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { PillChoiceGroup } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
@@ -303,7 +304,7 @@ export function WorkSearchExportDialog({
     'flex cursor-pointer items-start gap-2.5 rounded-xl border border-edge bg-panel p-2.5 text-[length:var(--fs-xs)] text-ink transition hover:border-edge2 has-[:checked]:border-edge2 has-[:checked]:bg-panel2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-edge2';
 
   return (
-    <div className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+    <div className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-end justify-center motion-safe:animate-fade-in sm:items-center sm:p-4">
       <button
         type="button"
         tabIndex={-1}
@@ -316,7 +317,7 @@ export function WorkSearchExportDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="work-search-export-title"
-        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-b-none sm:rounded-b-[calc(var(--radius)+0.5rem)]"
+        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-b-none motion-safe:animate-dialog-in sm:rounded-b-[calc(var(--radius)+0.5rem)]"
       >
         <JobsDialogHeader
           titleId="work-search-export-title"
@@ -408,7 +409,7 @@ export function WorkSearchExportDialog({
 
                 <section className="grid gap-2">
                   <StepHeading step={2}>State and benefit weeks</StepHeading>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid gap-2.5">
                     <label className="flex flex-col gap-1">
                       <span className={labelClass}>State</span>
                       <select
@@ -423,22 +424,26 @@ export function WorkSearchExportDialog({
                         ))}
                       </select>
                     </label>
-                    <label className="flex flex-col gap-1">
-                      <span className={labelClass}>Period</span>
-                      <select
+                    <div className="flex flex-col gap-1">
+                      <span id="work-search-period-label" className={labelClass}>
+                        Period
+                      </span>
+                      <PillChoiceGroup
+                        aria-labelledby="work-search-period-label"
                         value={preset}
-                        onChange={(e) => setPreset(e.target.value as RangePreset)}
-                        className={inputClass}
-                      >
-                        <option value="last4">Last 4 weeks</option>
-                        <option value="last8">Last 8 weeks</option>
-                        <option value="last12">Last 12 weeks</option>
-                        <option value="all">All history</option>
-                        <option value="custom">Custom range</option>
-                      </select>
-                    </label>
+                        onChange={setPreset}
+                        showIndicator={false}
+                        options={[
+                          { value: 'last4', label: '4w' },
+                          { value: 'last8', label: '8w' },
+                          { value: 'last12', label: '12w' },
+                          { value: 'all', label: 'All' },
+                          { value: 'custom', label: 'Custom' },
+                        ]}
+                      />
+                    </div>
                     {preset === 'custom' && (
-                      <>
+                      <div className="grid grid-cols-2 gap-2">
                         <label className="flex flex-col gap-1">
                           <span className={labelClass}>From</span>
                           <input
@@ -465,7 +470,7 @@ export function WorkSearchExportDialog({
                             {customRangeError}
                           </p>
                         )}
-                      </>
+                      </div>
                     )}
                   </div>
                 </section>

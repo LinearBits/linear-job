@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
 import { Maximize2Icon, Minimize2Icon, XIcon, type LucideIcon } from 'lucide-react';
 import {
   DialogShortcutHint,
@@ -87,7 +87,18 @@ export function SideSheet({
   const showRail = Boolean(sideRail) && railOpen;
   const panel = useGuardedClose(onClose, { dirty, discardBody, busy });
   const close = () => void panel.close();
-  const handleSubmitKey = useDialogSubmitShortcut(onSubmitShortcut, { disabled: busy });
+  const autoSubmit = useCallback(() => {
+    if (onSubmitShortcut) {
+      onSubmitShortcut();
+      return;
+    }
+    const forms = panelRef.current?.querySelectorAll<HTMLFormElement>('form');
+    if (forms?.length === 1) forms[0]!.requestSubmit();
+  }, [onSubmitShortcut]);
+  const handleSubmitKey = useDialogSubmitShortcut(autoSubmit, {
+    allowSaveChord: Boolean(onSubmitShortcut),
+    disabled: busy,
+  });
   const toggleRail = () => {
     const next = !railOpen;
     if (controlledRailOpen === undefined) setUncontrolledRailOpen(next);
@@ -145,7 +156,7 @@ export function SideSheet({
           aria-labelledby={titleId}
           aria-describedby={subtitle ? subtitleId : undefined}
           data-hue={hue}
-          onKeyDown={onSubmitShortcut ? handleSubmitKey : undefined}
+          onKeyDown={handleSubmitKey}
           className={cn(
             'jobs-dialog relative flex h-full w-full flex-col overflow-hidden border-s border-border-default bg-surface-100 transition-[max-width] duration-200 motion-safe:animate-sheet-in-right motion-reduce:transition-none max-sm:rounded-none max-sm:border-0 md:flex-row',
             showRail

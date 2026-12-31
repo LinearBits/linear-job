@@ -71,7 +71,7 @@ export function ResumeDeleteDialog({
 
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center p-4"
       onClick={() => {
         if (deleting) return;
         onCancel();

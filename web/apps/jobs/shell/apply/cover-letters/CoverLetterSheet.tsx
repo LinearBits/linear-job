@@ -9,6 +9,10 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import {
+  DialogShortcutHint,
+  PillChoiceGroup,
+} from '@linearbits/design/ui/DialogStudio';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -94,6 +98,16 @@ export function CoverLetterSheet({
       dirty={editDirty}
       discardBody="Your changes to this letter have not been saved."
       busy={savingEdit}
+      onSubmitShortcut={
+        editing &&
+        !savingEdit &&
+        Boolean(editBody.trim()) &&
+        !editTooLong &&
+        !hasLetterPlaceholders(editBody)
+          ? () => onSaveEdit(openLetter.id)
+          : undefined
+      }
+      shortcutHint={editing ? <DialogShortcutHint label="to save" /> : undefined}
       footer={
         editing ? (
           <>
@@ -209,27 +223,25 @@ export function CoverLetterSheet({
         )}
         {editing ? (
           <>
-            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)]">
-              <input
-                ref={editTitleRef}
-                aria-label="Cover letter title"
-                className={INPUT_CLASS}
-                placeholder="Title"
-                value={editTitle}
-                onChange={(e) => onEditTitleChange(e.target.value)}
-              />
-              <select
-                aria-label="Cover letter tone"
+            <input
+              ref={editTitleRef}
+              aria-label="Cover letter title"
+              className={INPUT_CLASS}
+              placeholder="Title"
+              value={editTitle}
+              onChange={(e) => onEditTitleChange(e.target.value)}
+            />
+            <div className="grid gap-1">
+              <span id={`${editWarningId}-tone`} className="text-[12px] font-medium text-ink2">
+                Tone
+              </span>
+              <PillChoiceGroup
+                aria-labelledby={`${editWarningId}-tone`}
                 value={editTone}
-                onChange={(e) => onEditToneChange(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                {COVER_LETTER_TONES.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
+                onChange={onEditToneChange}
+                showIndicator={false}
+                options={COVER_LETTER_TONES.map((t) => ({ value: t.value, label: t.label }))}
+              />
             </div>
             <textarea
               ref={editBodyRef}

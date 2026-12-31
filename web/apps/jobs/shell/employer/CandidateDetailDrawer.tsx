@@ -249,7 +249,7 @@ export function CandidateDetailDrawer({
 
   return (
     <PanelContext.Provider value={panel}>
-      <div className="jobs-dialog-backdrop fixed inset-0 z-50 flex justify-end" role="presentation">
+      <div className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex justify-end" role="presentation">
         <button
           type="button"
           tabIndex={-1}

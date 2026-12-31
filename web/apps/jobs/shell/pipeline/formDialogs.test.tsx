@@ -94,7 +94,7 @@ const FORMS: [string, (onClose: () => void) => ReactElement, Field[], string][] 
     (onClose) => <LogActivityModal owner={{ kind: 'guest' }} onClose={onClose} />,
     [
       ['Date *', '2026-01-05'],
-      ['How you made contact', 'Phone'],
+      ['How you made contact', 'radio:Phone call'],
       'Employer or organization *',
       'Job title or event *',
       'Person you contacted (optional)',
@@ -125,7 +125,7 @@ const FORMS: [string, (onClose: () => void) => ReactElement, Field[], string][] 
         onLogged={vi.fn()}
       />
     ),
-    [[/^Channel/, 'email'], ['Follow up in (days)', '3'], 'Message or note'],
+    [[/^Channel/, 'radio:Email'], ['Follow up in (days)', '3'], 'Message or note'],
     'This outreach has not been logged.',
   ],
   [
@@ -166,7 +166,11 @@ it.each(FIELDS)('%s asks before it drops a changed %s', async (_name, label, val
   // The message composer opens on its templates; the form is one pick away.
   const template = screen.queryByRole('button', { name: /^Checking in after applying/ });
   if (template) fireEvent.click(template);
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  if (value.startsWith('radio:')) {
+    fireEvent.click(screen.getByRole('radio', { name: value.slice(6) }));
+  } else {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
   fireEvent.keyDown(document, { key: 'Escape' });
   await act(async () => {});
   expect(confirm).toHaveBeenCalledExactlyOnceWith(body);

@@ -10,6 +10,33 @@ import { localTimezone } from '@jobs/lib/format';
 import { compactError } from './employerUi';
 import { defaultPreferences, NOTIFICATION_EVENTS } from './employerSettingsHelpers';
 
+function materializeWildcard(
+  current: NotificationPreference[],
+  event: string,
+  channel: NotificationChannel,
+): NotificationPreference[] {
+  const hasSpecific = current.some(
+    (preference) => preference.event === event && preference.channel === channel,
+  );
+  if (hasSpecific) return current;
+  const wildcard = current.find(
+    (preference) => preference.event === '*' && preference.channel === channel,
+  );
+  if (!wildcard) return current;
+  const explicit = NOTIFICATION_EVENTS.filter(
+    (candidate) =>
+      !current.some(
+        (preference) => preference.event === candidate.event && preference.channel === channel,
+      ),
+  ).map((candidate) => ({ ...wildcard, event: candidate.event }));
+  return [
+    ...current.filter(
+      (preference) => !(preference.event === '*' && preference.channel === channel),
+    ),
+    ...explicit,
+  ];
+}
+
 export function useEmployerNotifications({
   organizationId,
   saving,
@@ -89,33 +116,7 @@ export function useEmployerNotifications({
     preferencesEditRevisionRef.current += 1;
     setSettingsDirty(true);
     setPreferences((current) => {
-      let next = current;
-      const hasSpecific = current.some(
-        (preference) => preference.event === event && preference.channel === channel,
-      );
-      // A per-event toggle must not be silently overridden by an enabled catch-all
-      // '*' preference on the same channel. Materialize the wildcard into explicit
-      // per-event rows (so untouched events keep its value) before applying the toggle.
-      if (!hasSpecific) {
-        const wildcard = current.find(
-          (preference) => preference.event === '*' && preference.channel === channel,
-        );
-        if (wildcard) {
-          const explicit = NOTIFICATION_EVENTS.filter(
-            (candidate) =>
-              !current.some(
-                (preference) =>
-                  preference.event === candidate.event && preference.channel === channel,
-              ),
-          ).map((candidate) => ({ ...wildcard, event: candidate.event }));
-          next = [
-            ...current.filter(
-              (preference) => !(preference.event === '*' && preference.channel === channel),
-            ),
-            ...explicit,
-          ];
-        }
-      }
+      const next = materializeWildcard(current, event, channel);
       const existing = next.find(
         (preference) => preference.event === event && preference.channel === channel,
       );
@@ -154,27 +155,25 @@ export function useEmployerNotifications({
     preferencesEditRevisionRef.current += 1;
     setSettingsDirty(true);
     setPreferences((current) => {
-      const existing = current.find(
+      const next = materializeWildcard(current, event, 'email');
+      const existing = next.find(
         (preference) => preference.event === event && preference.channel === 'email',
       );
       if (existing) {
-        return current.map((preference) =>
+        return next.map((preference) =>
           preference === existing
             ? { ...preference, cadence, enabled: cadence !== 'off' }
             : preference,
         );
       }
-      const fallback = current.find(
-        (preference) => preference.event === '*' && preference.channel === 'email',
-      );
       return [
-        ...current,
+        ...next,
         {
-          workspace: fallback?.workspace ?? 'employer',
+          workspace: 'employer',
           event,
           channel: 'email',
           cadence,
-          timezone: fallback?.timezone ?? localTimezone(),
+          timezone: localTimezone(),
           enabled: cadence !== 'off',
         },
       ];

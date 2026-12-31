@@ -307,7 +307,14 @@ export function createPairing(deps) {
       when: entry.createdAt + PENDING_PAIR_TTL_MS + 1000,
     });
     const windowId = await openConfirmWindow();
-    if (windowId) await writePending({ ...entry, windowId });
+    if (windowId) {
+      const latest = await readPending();
+      if (latest?.id === entry.id) {
+        await writePending({ ...latest, windowId });
+      } else {
+        await extensionApi.windows?.remove?.(windowId)?.catch?.(() => {});
+      }
+    }
     return {
       ok: true,
       paired: false,
@@ -334,17 +341,22 @@ export function createPairing(deps) {
   }
 
   async function confirmPairing(id, accept, sender) {
-    const entry = await livePending();
-    if (!entry || !id || entry.id !== id) {
-      throw new Error('This pairing request expired. Start pairing again from Linear Jobs.');
-    }
-    if (!accept) {
-      await discardPending(entry);
-      announceSettled(entry);
-      return { ok: true, paired: false, canceled: true };
+    if (confirming) {
+      throw new Error('A pairing confirmation is already in progress.');
     }
     confirming = true;
+    let acceptedEntry = null;
     try {
+      const entry = await livePending();
+      if (!entry || !id || entry.id !== id) {
+        throw new Error('This pairing request expired. Start pairing again from Linear Jobs.');
+      }
+      if (!accept) {
+        await discardPending(entry);
+        announceSettled(entry);
+        return { ok: true, paired: false, canceled: true };
+      }
+      acceptedEntry = entry;
       await writePending(null);
       // The confirmation window closes itself after its own button; the popup's button leaves it behind.
       if (entry.windowId && sender?.url !== extensionApi.runtime.getURL('pair-confirm.html')) {
@@ -360,11 +372,16 @@ export function createPairing(deps) {
       });
       return { ok: true, ...result, pairingPending: false };
     } catch (error) {
-      void connection.revokeToken({ apiBase: entry.apiBase, connectionToken: entry.token });
+      if (acceptedEntry) {
+        void connection.revokeToken({
+          apiBase: acceptedEntry.apiBase,
+          connectionToken: acceptedEntry.token,
+        });
+      }
       throw error;
     } finally {
       confirming = false;
-      announceSettled(entry);
+      if (acceptedEntry) announceSettled(acceptedEntry);
     }
   }
 

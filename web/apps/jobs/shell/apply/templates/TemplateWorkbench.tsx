@@ -101,6 +101,7 @@ export function TemplateWorkbench({
   const [seed, setSeed] = useState<TemplateSeed | null>(null);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   /** The text as it was last copied or saved: it is safe to leave. */
   const [settled, setSettled] = useState<string | null>(null);
@@ -190,6 +191,7 @@ export function TemplateWorkbench({
       : null;
   const isLetter = template?.family === 'cover_letter';
   const blocker =
+    (!body.trim() ? 'Write a message before saving.' : null) ??
     unfinishedTemplateMessage(`${subject}\n${body}`) ??
     overLimitMessage(
       body,
@@ -198,7 +200,8 @@ export function TemplateWorkbench({
     );
 
   const save = async () => {
-    if (!template || blocker || saving) return;
+    if (!template || blocker || saving || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setSaveError(null);
     const jobTitle = draft.values['role'] || role;
@@ -225,6 +228,7 @@ export function TemplateWorkbench({
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Could not save. Try again.');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

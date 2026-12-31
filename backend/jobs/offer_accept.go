@@ -43,6 +43,7 @@ type offerLifecycleStore interface {
 type offerAcceptance struct {
 	PreviousStatus string
 	Withdrawn      map[string][]string
+	CanceledRuns   int
 }
 
 func (a offerAcceptance) withdrawnIDs() []string {
@@ -145,21 +146,26 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	aiPaused := false
-	canceledRuns := 0
+	canceledRuns := accepted.CanceledRuns
 	if pauseAI {
 		if store := h.storesView().aiApplyStore; store != nil {
-			if settings, serr := store.GetAIApplySettings(ctx, p.ID); serr == nil && settings.Enabled {
+			settings, serr := store.GetAIApplySettings(ctx, p.ID)
+			if serr != nil {
+				slog.WarnContext(r.Context(), "jobs: accept-offer load AI Apply settings failed", "profile", p.ID, "error", serr)
+			} else if settings.Enabled {
 				settings.Enabled = false
-				if _, uerr := store.UpsertAIApplySettings(ctx, p.ID, settings); uerr == nil {
+				if _, uerr := store.UpsertAIApplySettings(ctx, p.ID, settings); uerr != nil {
+					slog.WarnContext(r.Context(), "jobs: accept-offer pause AI Apply failed", "profile", p.ID, "error", uerr)
+				} else {
 					aiPaused = true
 				}
 			}
 		}
 		if credStore, ok := h.aiApplyCredentialsStore(); ok {
-			if n, cerr := credStore.CancelOpenAIApplyRuns(ctx, p.ID, "Offer accepted"); cerr == nil {
-				canceledRuns = n
-			} else {
+			if n, cerr := credStore.CancelOpenAIApplyRuns(ctx, p.ID, "Offer accepted"); cerr != nil {
 				slog.WarnContext(r.Context(), "jobs: accept-offer cancel open runs failed", "profile", p.ID, "error", cerr)
+			} else {
+				canceledRuns += n
 			}
 		}
 		if prefs, perr := h.repo.GetApplyPreferences(ctx, p.ID); perr != nil {
@@ -172,6 +178,10 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 	}
 
 	withdrawnIDs := accepted.withdrawnIDs()
+	h.PublishApplicationChange(ctx, p.ID, appID, ApplicationChangeSourceWeb)
+	for _, wid := range withdrawnIDs {
+		h.PublishApplicationChange(ctx, p.ID, wid, ApplicationChangeSourceWeb)
+	}
 	updated, err := h.repo.GetApplication(ctx, appID, p.ID)
 	if err != nil || updated == nil {
 		updated = app

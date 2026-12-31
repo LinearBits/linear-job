@@ -3,10 +3,14 @@ package notify
 import (
 	"context"
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 type fakeDeliveryStore struct {
@@ -207,7 +211,9 @@ func TestNotificationEmailsLinkToTheirPageAndPreferences(t *testing.T) {
 type queuedDeliveryStore struct {
 	items        []delivery
 	errOnID      int64
+	reevalErr    error
 	deliveredIDs []int64
+	deferredIDs  []int64
 	deadLettered []int64
 }
 
@@ -222,12 +228,16 @@ func (s *queuedDeliveryStore) Claim(context.Context, time.Time) (*delivery, erro
 
 func (s *queuedDeliveryStore) Reevaluate(_ context.Context, item delivery, _ time.Time) (deliveryDisposition, time.Time, error) {
 	if item.ID == s.errOnID {
+		if s.reevalErr != nil {
+			return suppressDelivery, time.Time{}, s.reevalErr
+		}
 		return suppressDelivery, time.Time{}, errors.New("corrupt tz")
 	}
 	return deliverNow, time.Time{}, nil
 }
 
-func (s *queuedDeliveryStore) Defer(context.Context, delivery, time.Time) (bool, error) {
+func (s *queuedDeliveryStore) Defer(_ context.Context, item delivery, _ time.Time) (bool, error) {
+	s.deferredIDs = append(s.deferredIDs, item.ID)
 	return true, nil
 }
 
@@ -263,5 +273,81 @@ func TestRunDeliveryPassContinuesAndDeadLettersOnReevaluateError(t *testing.T) {
 	}
 	if len(store.deliveredIDs) != 1 || store.deliveredIDs[0] != 2 {
 		t.Fatalf("expected item 2 to still be delivered after item 1 error, got %v", store.deliveredIDs)
+	}
+}
+
+func TestRunDeliveryPassDefersOnTransientReevaluateError(t *testing.T) {
+	store := &queuedDeliveryStore{
+		errOnID:   1,
+		reevalErr: wrapTransientCoreError(errors.New("core connection refused")),
+		items: []delivery{
+			{ID: 1, ToAddress: "a@example.com", Subject: "s1", Body: "b1", Attempts: maxAttempts, Workspace: "candidate", Event: "reply"},
+		},
+	}
+	sender := &fakeSender{}
+	runDeliveryPass(t.Context(), store, sender, time.Now)
+	if len(store.deferredIDs) != 1 || store.deferredIDs[0] != 1 {
+		t.Fatalf("expected transient error to defer item 1, deferred=%v dead=%v", store.deferredIDs, store.deadLettered)
+	}
+	if len(store.deadLettered) != 0 {
+		t.Fatalf("transient Core outage dead-lettered item: %v", store.deadLettered)
+	}
+	if isTransientReevaluateError(wrapTransientCoreError(&httpport.StatusError{Status: http.StatusBadRequest, Message: "bad request"})) {
+		t.Fatal("400 status error must not be treated as transient")
+	}
+	if !isTransientReevaluateError(wrapTransientCoreError(&httpport.StatusError{Status: http.StatusServiceUnavailable, Message: "unavailable"})) {
+		t.Fatal("503 status error must be treated as transient")
+	}
+	if isTransientReevaluateError(wrapTransientDBError(&pgconn.PgError{Code: "22P02"})) {
+		t.Fatal("invalid input syntax DB error must not be treated as transient")
+	}
+	if !isTransientReevaluateError(wrapTransientDBError(&pgconn.PgError{Code: "08006"})) {
+		t.Fatal("connection failure DB error must be treated as transient")
+	}
+}
+
+type stubProfileLookup struct {
+	summary *jobcontract.ProfileSummary
+}
+
+func (s stubProfileLookup) ProfileSummaryByID(context.Context, string) (*jobcontract.ProfileSummary, error) {
+	return s.summary, nil
+}
+func (s stubProfileLookup) ProfileSummariesByIDs(context.Context, []string) (map[string]jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ProfileSummaryByVerifiedEmail(context.Context, string) (*jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ListProfileSummariesWithEmail(context.Context, string, int) ([]jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ListProfileIDsMatchingNameOrEmail(context.Context, string, int) ([]string, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, int) ([]string, error) {
+	return nil, nil
+}
+
+func TestEnqueueSkipsUnverifiedEmail(t *testing.T) {
+	zero := time.Time{}
+	for name, verifiedAt := range map[string]*time.Time{"nil": nil, "zero": &zero} {
+		queued, err := Enqueue(t.Context(), nil, stubProfileLookup{
+			summary: &jobcontract.ProfileSummary{
+				ID:              "p1",
+				Email:           "member@example.com",
+				EmailVerifiedAt: verifiedAt,
+			},
+		}, Params{
+			ProfileID: "p1",
+			Workspace: WorkspaceCandidate,
+			Event:     "reply",
+			DedupeKey: "reply:1",
+			Subject:   "Reply",
+			Body:      "Body",
+		})
+		if err != nil || queued {
+			t.Fatalf("%s: Enqueue = (%v, %v), want (false, nil)", name, queued, err)
+		}
 	}
 }

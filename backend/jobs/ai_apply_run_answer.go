@@ -126,6 +126,10 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Only you can sign. Finish this one in the employer tab.")
 		return
 	}
+	if certificationRe.MatchString(q.Label) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Only you can certify or agree to declarations. Finish this one in the employer tab.")
+		return
+	}
 	if run.Status != aiRunNeedsUser || !strings.HasPrefix(run.Reason, unknownFieldPrefix) {
 		writeNotAwaitingAnswer(w)
 		return
@@ -146,6 +150,14 @@ func (h *Handler) handleAnswerAIApplyRun(w http.ResponseWriter, r *http.Request)
 	row := askedQuestion(rows, q.Label)
 	if row != nil {
 		q = aiQuestion{Label: row.Label, Type: row.FieldType, Options: row.Options}
+		if signatureRe.MatchString(q.Label) {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Only you can sign. Finish this one in the employer tab.")
+			return
+		}
+		if certificationRe.MatchString(q.Label) {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Only you can certify or agree to declarations. Finish this one in the employer tab.")
+			return
+		}
 		if msg := fieldAnswerProblem(q, answer); msg != "" {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 			return

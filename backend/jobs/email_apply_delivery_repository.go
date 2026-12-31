@@ -50,6 +50,27 @@ where o.id=$1::uuid and o.profile_id=$2::uuid and o.application_id=$3::uuid
 	return "", nil
 }
 
+// HasDeliveringEmailApply reports whether an email apply operation for the
+// application is already sent (awaiting finalization) or actively leased by a worker.
+func (r *Repository) HasDeliveringEmailApply(ctx context.Context, profileID, applicationID string) (bool, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return false, err
+	}
+	aid, err := database.ParseUUID(applicationID)
+	if err != nil {
+		return false, err
+	}
+	var delivering bool
+	err = r.db.Pool().QueryRow(ctx, `
+select exists(
+  select 1 from jobs.jobtrace_email_apply_operations
+  where profile_id = $1 and application_id = $2 and completed_at is null
+    and (state = 'sent' or (lease_token <> '' and coalesce(lease_expires_at > now(), false)))
+)`, pid, aid).Scan(&delivering)
+	return delivering, err
+}
+
 type emailApplyRow interface {
 	Scan(dest ...any) error
 }

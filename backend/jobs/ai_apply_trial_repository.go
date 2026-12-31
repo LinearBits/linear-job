@@ -23,8 +23,7 @@ func (r *Repository) readAIApplyTrial(ctx context.Context, profileID string, app
 const trialReservationSQL = `exists (select 1 from jobs.jobtrace_credit_ledger l
   where l.profile_id = r.profile_id and l.ref_id = r.id::text and l.reason = 'ai_apply_trial')`
 
-const trialHoldSQL = `(` + aiApplyHoldsCreditSQL + ` or
-  (r.status in ('failed', 'canceled', 'needs_user') and (r.reason = 'uncertain-submit' or ` + aiApplyPossibleSubmitSQL + `)))`
+const trialHoldSQL = `(` + aiApplyHoldsCreditSQL + ` or ` + aiApplyUnsettledSubmitSQL + `)`
 
 func readTrialCapacity(
 	ctx context.Context,

@@ -271,9 +271,11 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	record, created, err := extStore.UpsertExtensionCapture(ctx, profileID, capture)
 	if writeDailyJobLimit(w, err) {
+		edits.undo()
 		return
 	}
 	if err != nil {
+		edits.undo()
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "import failed")
 		return
 	}

@@ -141,7 +141,12 @@ func (r *Repository) CreateContact(ctx context.Context, in ContactInput) (Contac
 	if in.Relationship == "" {
 		in.Relationship = "unknown"
 	}
-	row, err := r.db.Q.CreateContact(ctx, postgres.CreateContactParams{
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return Contact{}, err
+	}
+	defer database.RollbackTx(ctx, tx)
+	row, err := r.db.Q.WithTx(tx).CreateContact(ctx, postgres.CreateContactParams{
 		ProfileID:    pid,
 		CompanyID:    companyID,
 		CompanyName:  in.CompanyName,
@@ -158,9 +163,12 @@ func (r *Repository) CreateContact(ctx context.Context, in ContactInput) (Contac
 	}
 	c := contactFromRow(postgres.GetContactRow(row))
 	if in.LeadStatus != "" || in.SetNextFollowUpAt || in.SetTags {
-		if err := r.saveContactLeadFields(ctx, c.ID, in.ProfileID, in.LeadStatus, in.SetNextFollowUpAt, in.NextFollowUpAt, in.SetTags, in.Tags); err != nil {
+		if err := saveContactLeadFieldsTx(ctx, tx, c.ID, in.ProfileID, in.LeadStatus, in.SetNextFollowUpAt, in.NextFollowUpAt, in.SetTags, in.Tags); err != nil {
 			return Contact{}, err
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return Contact{}, err
 	}
 	r.attachContactLeadFields(ctx, []*Contact{&c})
 	return c, nil
@@ -333,7 +341,12 @@ func (r *Repository) UpdateContact(ctx context.Context, in ContactInput) (*Conta
 	if err != nil {
 		return nil, err
 	}
-	row, err := r.db.Q.UpdateContact(ctx, postgres.UpdateContactParams{
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer database.RollbackTx(ctx, tx)
+	row, err := r.db.Q.WithTx(tx).UpdateContact(ctx, postgres.UpdateContactParams{
 		CompanyID:    companyID,
 		CompanyName:  in.CompanyName,
 		FullName:     in.FullName,
@@ -353,9 +366,12 @@ func (r *Repository) UpdateContact(ctx context.Context, in ContactInput) (*Conta
 	}
 	c := contactFromRow(postgres.GetContactRow(row))
 	if in.LeadStatus != "" || in.SetNextFollowUpAt || in.SetTags {
-		if err := r.saveContactLeadFields(ctx, c.ID, in.ProfileID, in.LeadStatus, in.SetNextFollowUpAt, in.NextFollowUpAt, in.SetTags, in.Tags); err != nil {
+		if err := saveContactLeadFieldsTx(ctx, tx, c.ID, in.ProfileID, in.LeadStatus, in.SetNextFollowUpAt, in.NextFollowUpAt, in.SetTags, in.Tags); err != nil {
 			return nil, err
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
 	}
 	r.attachContactLeadFields(ctx, []*Contact{&c})
 	return &c, nil

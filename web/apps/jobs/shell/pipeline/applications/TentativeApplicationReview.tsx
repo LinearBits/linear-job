@@ -39,30 +39,56 @@ export function TentativeApplicationReview({
 
   const save = async () => {
     if (saving) return;
+    const cleanTitle = title.trim();
+    const cleanCompany = company.trim();
+    if (!cleanTitle || !cleanCompany) {
+      setError('Enter both a role and company before confirming.');
+      return;
+    }
+    let appliedAt: string | null = null;
+    if (status !== 'saved') {
+      const today = localToday();
+      const parsed = /^\d{4}-\d{2}-\d{2}$/.test(appliedDate)
+        ? new Date(`${appliedDate}T12:00:00`)
+        : null;
+      const valid =
+        parsed !== null &&
+        !Number.isNaN(parsed.getTime()) &&
+        localDateOf(parsed.toISOString()) === appliedDate;
+      if (!valid) {
+        setError('Enter a valid application date.');
+        return;
+      }
+      if (appliedDate > today) {
+        setError('Application date cannot be in the future.');
+        return;
+      }
+      appliedAt = appliedDate === today ? new Date().toISOString() : parsed.toISOString();
+    }
     setSaving(true);
     setError('');
-    const result = await platformFetchResult<{ application: Application }>(
-      `/api/jobs/applications/${encodeURIComponent(app.id)}/review`,
-      {
-        method: 'POST',
-        body: JSON.stringify({
-          title,
-          company,
-          status,
-          appliedAt:
-            status === 'saved'
-              ? null
-              : appliedDate === localToday()
-                ? new Date().toISOString()
-                : new Date(`${appliedDate}T12:00:00`).toISOString(),
-        }),
-      },
-    );
-    setSaving(false);
-    if (!result.ok) setError(result.error);
-    else {
-      notifyApplicationsChanged();
-      onReviewed?.();
+    try {
+      const result = await platformFetchResult<{ application: Application }>(
+        `/api/jobs/applications/${encodeURIComponent(app.id)}/review`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            title: cleanTitle,
+            company: cleanCompany,
+            status,
+            appliedAt,
+          }),
+        },
+      );
+      if (!result.ok) setError(result.error);
+      else {
+        notifyApplicationsChanged();
+        onReviewed?.();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not confirm application. Try again.');
+    } finally {
+      setSaving(false);
     }
   };
 

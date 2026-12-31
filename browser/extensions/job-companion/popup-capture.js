@@ -111,7 +111,9 @@ globalThis.LinearJobPopupCapture = function createPopupCapture(ctx) {
           : '',
       );
     } catch {
-      if (job === state.job) showAlert('');
+      if (jobKey(job) === jobKey(state.job)) {
+        showAlert('Could not check for duplicates right now.');
+      }
     }
   }
 

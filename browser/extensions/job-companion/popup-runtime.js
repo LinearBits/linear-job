@@ -257,9 +257,14 @@ globalThis.LinearJobPopupRuntime = function createPopupRuntime(ctx) {
 
   // Offers Undo for a stage change when the role was already tracked; the
   // server keeps applications, so an untracked role cannot be un-saved.
-  function undoStageAction(previous, next, activityAt = '') {
-    const job = state.job;
+  function undoStageAction(previous, next, activityAt = '', snapshot = null) {
+    const job = snapshot?.job ?? state.job;
     if (!job || !isTrackedStatus(previous) || previous === next) return null;
+    const notes =
+      snapshot?.notes !== undefined
+        ? snapshot.notes
+        : elements.candidateNotes?.value?.trim() || '';
+    const tags = [...(snapshot?.tags ?? getCurrentTags() ?? [])];
     const c = getControllers();
     return {
       label: 'Undo',
@@ -268,8 +273,8 @@ globalThis.LinearJobPopupRuntime = function createPopupRuntime(ctx) {
           const result = await send('setStatus', {
             job,
             status: previous,
-            notes: elements.candidateNotes.value.trim(),
-            tags: getCurrentTags(),
+            notes,
+            tags,
             undoOf: next,
             undoAt: activityAt,
           });
@@ -293,21 +298,26 @@ globalThis.LinearJobPopupRuntime = function createPopupRuntime(ctx) {
         return;
       }
       const previous = state.currentStatus;
+      const job = state.job;
+      const notes = elements.candidateNotes?.value?.trim() || '';
+      const tags = [...(getCurrentTags() || [])];
       withBusy(`Moving to ${statusLabel(newStatus, false)}…`, async () => {
         await requestOrigins([state.settings.apiBase]);
         const result = await send('setStatus', {
-          job: state.job,
+          job,
           status: newStatus,
-          notes: elements.candidateNotes.value.trim(),
-          tags: getCurrentTags(),
+          notes,
+          tags,
         });
-        render({
-          ...result,
-          job: state.job,
-          settings: state.settings,
-          status: result.status || newStatus,
-        });
-        await c.recordRecentJob(state.job);
+        if (state.job === job) {
+          render({
+            ...result,
+            job,
+            settings: state.settings,
+            status: result.status || newStatus,
+          });
+        }
+        await c.recordRecentJob(job);
         c.renderToday().catch(() => {});
         if (newStatus === 'offer') c.celebrate();
         if (result.conflict) {
@@ -323,7 +333,7 @@ globalThis.LinearJobPopupRuntime = function createPopupRuntime(ctx) {
               : `Status updated to ${statusLabel(newStatus, false)}.`
           }${result.queued ? ' Saved locally · will sync.' : ''}`,
           kind: result.queued ? 'warn' : 'ok',
-          action: undoStageAction(previous, newStatus, result.activityAt),
+          action: undoStageAction(previous, newStatus, result.activityAt, { job, notes, tags }),
         };
       });
     });

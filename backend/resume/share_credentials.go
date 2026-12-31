@@ -26,6 +26,10 @@ type VerifiedResumePortfolio struct {
 	Credentials    []VerifiedCredentialSummary `json:"credentials"`
 }
 
+type resumeShareAtomicStore interface {
+	SetResumeShareWithCredentialsPref(ctx context.Context, resumeID, ownerID string, enabled bool, newSlug string, rotate, includeCredentials bool) (ResumeShare, bool, error)
+}
+
 type verifiedPortfolioStore interface {
 	GetResumeShareCredentialsPref(ctx context.Context, resumeID, ownerID string) (bool, error)
 	SetResumeShareCredentialsPref(ctx context.Context, resumeID, ownerID string, include bool) (bool, error)

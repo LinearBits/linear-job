@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -285,5 +287,29 @@ func TestStandaloneHandlerAuthAndImpersonationThroughHub(t *testing.T) {
 	reqMultiWS.Header.Add("Upgrade", "websocket")
 	if _, status, msg := ports.ProfileFromRequest(reqMultiWS.Context(), reqMultiWS); status != http.StatusForbidden || msg != "read-only while impersonating" {
 		t.Fatalf("multi-value Upgrade impersonated WS = (%d, %q), want 403 read-only", status, msg)
+	}
+}
+
+func TestSPADistDirServesJobsClientRoutes(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte("<!doctype html><html><body>Jobs SPA</body></html>"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SPA_DIST_DIR", dir)
+
+	handler := buildHTTPHandler(nil, nil)
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/jobs/search", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Jobs SPA") {
+		t.Fatalf("/jobs/search status=%d body=%q", rec.Code, rec.Body.String())
+	}
+
+	reqAPI := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/jobs/unknown", nil)
+	recAPI := httptest.NewRecorder()
+	handler.ServeHTTP(recAPI, reqAPI)
+	if recAPI.Code != http.StatusNotFound {
+		t.Fatalf("/api/jobs/unknown status=%d, want 404", recAPI.Code)
 	}
 }

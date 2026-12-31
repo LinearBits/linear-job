@@ -47,6 +47,10 @@ func (s *guardedEmailApplyStore) QuarantineEmailApply(context.Context, EmailAppl
 	return true, nil
 }
 
+func (s *guardedEmailApplyStore) RescheduleEmailApply(context.Context, EmailApplyOperation, time.Time, string) (bool, error) {
+	return false, nil
+}
+
 func TestEmailApplyStopsBeforeProviderSendWhenStateOrLeaseChanged(t *testing.T) {
 	for _, tc := range []struct {
 		name, reason string

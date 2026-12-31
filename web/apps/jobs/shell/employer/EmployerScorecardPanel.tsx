@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ClipboardCheckIcon, Loader2Icon, Trash2Icon } from 'lucide-react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   deleteApplicantScorecard,
@@ -50,7 +51,7 @@ export function EmployerScorecardPanel({
     {
       mutationFn: () =>
         upsertApplicantScorecard(organizationId, submissionId, {
-          stage,
+          stage: stage.trim(),
           overallScore,
           recommendation,
           rubric: criteria,
@@ -73,7 +74,34 @@ export function EmployerScorecardPanel({
     runtime.queryClient,
   );
 
+  const resetSave = saveMutation.reset;
+  const resetDelete = deleteMutation.reset;
+  useEffect(() => {
+    setStage('interview');
+    setOverallScore(4);
+    setRecommendation('yes');
+    setSummary('');
+    setCriteria(DEFAULT_CRITERIA.map((label) => ({ label, score: 4, note: '' })));
+    resetSave();
+    resetDelete();
+  }, [submissionId, resetSave, resetDelete]);
+
+  const confirmDelete = async (scorecardId: string) => {
+    if (deleteMutation.isPending) return;
+    if (
+      !(await requestConfirm({
+        title: 'Delete scorecard?',
+        body: 'Remove this interview scorecard? This can’t be undone.',
+        confirmLabel: 'Delete scorecard',
+      }))
+    ) {
+      return;
+    }
+    deleteMutation.mutate(scorecardId);
+  };
+
   const data = query.data;
+  const cleanStage = stage.trim();
 
   return (
     <section
@@ -91,6 +119,19 @@ export function EmployerScorecardPanel({
           </span>
         ) : null}
       </header>
+
+      {query.isError ? (
+        <div role="alert" className="flex items-center justify-between gap-2 text-xs text-bad">
+          <span>Could not load scorecards.</span>
+          <button
+            type="button"
+            className="shrink-0 font-semibold text-accent hover:underline"
+            onClick={() => void query.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : null}
 
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="grid gap-1 text-xs font-medium text-ink2">
@@ -184,9 +225,12 @@ export function EmployerScorecardPanel({
         ) : null}
         <button
           type="button"
-          tabIndex={saveMutation.isPending ? -1 : 0}
-          disabled={saveMutation.isPending}
-          onClick={() => saveMutation.mutate()}
+          tabIndex={saveMutation.isPending || !cleanStage ? -1 : 0}
+          disabled={saveMutation.isPending || !cleanStage}
+          onClick={() => {
+            if (!cleanStage) return;
+            saveMutation.mutate();
+          }}
           className="jobs-btn-hue"
         >
           {saveMutation.isPending ? (
@@ -195,6 +239,12 @@ export function EmployerScorecardPanel({
           Save scorecard
         </button>
       </div>
+
+      {deleteMutation.isError ? (
+        <p role="alert" className="text-xs text-bad">
+          Could not delete scorecard.
+        </p>
+      ) : null}
 
       {(data?.scorecards ?? []).length > 0 ? (
         <ul className="grid gap-2 border-t border-[var(--jobs-hairline)] pt-2.5">
@@ -211,10 +261,11 @@ export function EmployerScorecardPanel({
                 </span>
                 <button
                   type="button"
-                  tabIndex={0}
+                  tabIndex={deleteMutation.isPending ? -1 : 0}
+                  disabled={deleteMutation.isPending}
                   aria-label="Delete scorecard"
-                  onClick={() => deleteMutation.mutate(card.id)}
-                  className="ml-auto text-ink3 hover:text-bad"
+                  onClick={() => void confirmDelete(card.id)}
+                  className="ml-auto text-ink3 hover:text-bad disabled:opacity-50"
                 >
                   <Trash2Icon className="size-3.5" aria-hidden />
                 </button>

@@ -60,6 +60,7 @@ export function ScheduleInterviewDrawer({
 }) {
   const runtime = useAppRuntime();
   const [busy, setBusy] = useState(false);
+  const creatingRef = useRef(false);
   const [durationMinutes, setDurationMinutes] = useState<'30' | '45' | '60'>('45');
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
@@ -102,7 +103,8 @@ export function ScheduleInterviewDrawer({
         : { kind: 'ready', ...scheduleQuery.data };
 
   const create = async () => {
-    if (phase.kind !== 'ready') return;
+    if (phase.kind !== 'ready' || creatingRef.current || busy) return;
+    creatingRef.current = true;
     setBusy(true);
     setNotice(null);
     try {
@@ -114,6 +116,10 @@ export function ScheduleInterviewDrawer({
           );
           return;
         }
+        runtime.queryClient.setQueryData(['jobs', 'schedule-interview-drawer', jobKey], {
+          eventType: phase.eventType,
+          hasHours: true,
+        });
       }
       const eventType = await createEventType({
         title: `Interview — ${job.companyName || job.title}`,
@@ -140,6 +146,7 @@ export function ScheduleInterviewDrawer({
           : 'The booking link could not be created. Try again.',
       );
     } finally {
+      creatingRef.current = false;
       setBusy(false);
     }
   };

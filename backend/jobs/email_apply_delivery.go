@@ -76,6 +76,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		reason := emailApplyContentReviewReason(op)
 		availabilityReason, err := h.applicationEligibilityReason(ctx, op.JobID, op.ProfileID)
 		if err != nil {
+			h.rescheduleEmailApply(ctx, op, now, err)
 			return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
 		}
 		if availabilityReason != "" {
@@ -84,6 +85,7 @@ func (h *Handler) deliverEmailApplyOperation(ctx context.Context, op EmailApplyO
 		if guard := h.storesView().emailApplySendGuardStore; guard != nil {
 			guardReason, err := guard.EmailApplySendReviewReason(ctx, op)
 			if err != nil {
+				h.rescheduleEmailApply(ctx, op, now, err)
 				return fmt.Errorf("%w: pre-send check: %w", errEmailApplyPending, err)
 			}
 			if guardReason != "" {

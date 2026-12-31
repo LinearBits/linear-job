@@ -272,15 +272,21 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		routeAddrs = append(routeAddrs, received.To...)
 		routeAddrs = append(routeAddrs, data.To...)
 	}
-	var locals []string
-	if h.mail != nil {
-		for _, domain := range h.mail.InboundMailDomains() {
-			locals = append(locals, localPartsForDomain(routeAddrs, domain)...)
-		}
-	}
+	locals := h.inboundLocalParts(routeAddrs)
 	if len(locals) > maxInboundWebhookRecipients {
-		slog.WarnContext(r.Context(), "mailinbound: capping excessive recipient fan-out", "count", len(locals), "cap", maxInboundWebhookRecipients)
-		locals = locals[:maxInboundWebhookRecipients]
+		slog.WarnContext(r.Context(), "mailinbound: refusing excessive recipient fan-out without queueing",
+			"count", len(locals), "cap", maxInboundWebhookRecipients)
+		telemetry.Event(
+			r.Context(), "webhook.inbound_mail",
+			"outcome", "failure",
+			"stage", "recipient_fanout",
+			"reason", "too_many_recipients",
+			"count", len(locals),
+			"cap", maxInboundWebhookRecipients,
+		)
+		w.Header().Set("Retry-After", "60")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "too_many_recipients", "too many recipients for synchronous delivery")
+		return
 	}
 
 	if len(locals) == 0 {

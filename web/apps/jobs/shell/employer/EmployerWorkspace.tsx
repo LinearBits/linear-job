@@ -1,19 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import {
-  BriefcaseIcon,
-  BriefcaseBusinessIcon,
-  Building2Icon,
-  ChevronDownIcon,
-  InboxIcon,
-  LayoutDashboardIcon,
-  SearchIcon,
-  SettingsIcon,
-  UsersIcon,
-} from 'lucide-react';
+import { Building2Icon, ChevronDownIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
-import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import {
   listEmployerOrganizations,
   type EmployerOrganization,
@@ -23,6 +11,7 @@ import { EmployerCandidates } from './EmployerCandidates';
 import { EmployerActivityCenter } from './EmployerActivityCenter';
 import { EmployerCommandMenu } from './EmployerCommandMenu';
 import { EmployerDashboard } from './EmployerDashboard';
+import { EMPLOYER_NAVIGATION, HiringBar, HiringTabs } from './EmployerHiringBar';
 import { EmployerInbox } from './EmployerInbox';
 import { EmployerJobs, NEW_ROLE } from './EmployerJobs';
 import { EmployerSettings } from './EmployerSettings';
@@ -33,19 +22,6 @@ import type { EmployerWorkspaceRoute } from './types';
 import { useEmployerActivity } from './useEmployerActivity';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { leaveUnsaved, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
-import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
-
-const NAVIGATION: Array<{
-  route: EmployerWorkspaceRoute;
-  label: string;
-  icon: typeof LayoutDashboardIcon;
-}> = [
-  { route: 'dashboard', label: 'Overview', icon: LayoutDashboardIcon },
-  { route: 'jobs', label: 'Roles', icon: BriefcaseBusinessIcon },
-  { route: 'candidates', label: 'Candidates', icon: UsersIcon },
-  { route: 'inbox', label: 'Inbox', icon: InboxIcon },
-  { route: 'settings', label: 'Settings', icon: SettingsIcon },
-];
 
 export type { EmployerWorkspaceRoute };
 
@@ -102,9 +78,11 @@ export function EmployerWorkspace({
   organizationIdRef.current = organizationId;
   // The organization id the list was last read for, and whether that read is out.
   const [recheck, setRecheck] = useState({ id: '', pending: false });
+  const [recheckError, setRecheckError] = useState('');
   const loadOrganizations = useCallback(async () => {
     setLoading(true);
     setError('');
+    setRecheckError('');
     try {
       const next = await listEmployerOrganizations();
       // A fresh list already answers for the requested organization.
@@ -131,6 +109,7 @@ export function EmployerWorkspace({
   useEffect(() => {
     if (!organizationId || !organizations.length) return;
     if (organizations.some((item) => item.id === organizationId)) {
+      setRecheckError('');
       setSelectedId(organizationId);
       return;
     }
@@ -139,21 +118,32 @@ export function EmployerWorkspace({
     // list once more, then select it or fall back to the first organization.
     if (recheck.id !== organizationId) {
       setRecheck({ id: organizationId, pending: true });
+      setRecheckError('');
       const settle = () =>
         setRecheck((current) =>
           current.id === organizationId ? { ...current, pending: false } : current,
         );
       void listEmployerOrganizations()
-        .then(setOrganizations, () => undefined)
+        .then(
+          (next) => {
+            setOrganizations(next);
+            setRecheckError('');
+          },
+          (nextError) => {
+            setRecheckError(
+              compactError(nextError, 'Could not verify access to the requested organization.'),
+            );
+          },
+        )
         .finally(settle);
       return;
     }
-    if (recheck.pending) return;
+    if (recheck.pending || recheckError) return;
     const fallbackId = organizations[0]?.id ?? '';
     if (!fallbackId) return;
     setSelectedId(fallbackId);
     onOrganizationChange?.(fallbackId);
-  }, [onOrganizationChange, organizationId, organizations, recheck]);
+  }, [onOrganizationChange, organizationId, organizations, recheck, recheckError]);
 
   const refreshOrganizations = useCallback(async () => {
     try {
@@ -206,7 +196,7 @@ export function EmployerWorkspace({
     // Before a company exists (onboarding) the tab still says where you are,
     // instead of keeping the previous page's title.
     document.title = activeOrganizationName
-      ? `${NAVIGATION.find((item) => item.route === activeRoute)?.label ?? 'Hiring'} · Hiring · ${activeOrganizationName}`
+      ? `${EMPLOYER_NAVIGATION.find((item) => item.route === activeRoute)?.label ?? 'Hiring'} · Hiring · ${activeOrganizationName}`
       : 'Hiring · Jobs · LinearBits';
   }, [activeOrganizationName, activeRoute]);
 
@@ -298,6 +288,10 @@ export function EmployerWorkspace({
 
   function selectOrganization(nextId: string) {
     leaveFor('dashboard', () => {
+      setRoleToOpen('');
+      setCandidatesJobId('');
+      setInboxThreadId('');
+      setRecheckError('');
       setSelectedId(nextId);
       onOrganizationChange?.(nextId);
       commitNavigate('dashboard');
@@ -308,7 +302,9 @@ export function EmployerWorkspace({
     leaveFor(null, () => onWorkspaceChange?.('candidate'));
   }
 
-  function mergeOrganization(updated: EmployerOrganization) {
+  function mergeOrganization(
+    updated: Partial<EmployerOrganization> & Pick<EmployerOrganization, 'id'>,
+  ) {
     setOrganizations((current) =>
       current.map((organizationItem) =>
         organizationItem.id === updated.id ? { ...organizationItem, ...updated } : organizationItem,
@@ -451,6 +447,16 @@ export function EmployerWorkspace({
         className="jobs-scroll-frame min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none"
       >
         <div className="mx-auto grid w-full max-w-[96rem] grid-cols-[minmax(0,1fr)] content-start gap-3 px-3 pb-3 pt-2 sm:px-4 lg:px-5">
+          {recheckError ? (
+            <ErrorState
+              title="Could not verify organization access"
+              message={recheckError}
+              onRetry={() => {
+                setRecheckError('');
+                setRecheck({ id: '', pending: false });
+              }}
+            />
+          ) : null}
           {activeRoute === 'dashboard' ? (
             <PendingInvitations onAccepted={joinOrganization} />
           ) : null}
@@ -516,84 +522,6 @@ export function EmployerWorkspace({
         onPostRole={() => openRole(NEW_ROLE)}
         onWorkspaceChange={onWorkspaceChange ? switchToCandidateWorkspace : undefined}
       />
-    </div>
-  );
-}
-
-/** The workspace views. A row too narrow for them scrolls and fades the edge it cuts. */
-function HiringTabs({
-  active,
-  onNavigate,
-}: {
-  active: EmployerWorkspaceRoute;
-  onNavigate: (route: EmployerWorkspaceRoute) => void;
-}) {
-  const navRef = useRef<HTMLElement>(null);
-  useScrollRow(navRef, { selector: '[aria-current="page"]', key: active });
-  return (
-    <nav
-      ref={navRef}
-      aria-label="Hiring"
-      className="h-full overflow-x-auto overflow-y-hidden [scrollbar-width:none]"
-    >
-      <ul className="flex h-full min-w-max items-stretch gap-0.5">
-        {NAVIGATION.map(({ route: itemRoute, label, icon: Icon }) => {
-          const current = active === itemRoute;
-          return (
-            <li key={itemRoute} className="flex">
-              <button
-                tabIndex={0}
-                type="button"
-                aria-current={current ? 'page' : undefined}
-                onClick={() => onNavigate(itemRoute)}
-                className={cn(
-                  'jobs-section-tab -mb-px inline-flex items-center gap-1.5 border-b-2 px-2.5 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60',
-                  current
-                    ? 'border-accent text-ink'
-                    : 'border-transparent text-ink3 hover:text-ink',
-                )}
-              >
-                <Icon className="jobs-section-tab__icon size-3.5 max-sm:hidden" aria-hidden />
-                {label}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
-  );
-}
-
-/**
- * The Hiring section bar: the section's icon and title, the workspace views,
- * and its tools on the right. Mirrors `JobsSectionBar`, whose tabs are route
- * links; these views are buttons so unsaved Roles and Settings edits can stop
- * the switch, and the workspace also renders outside a router.
- */
-function HiringBar({ nav, tools }: { nav?: ReactNode; tools?: ReactNode }) {
-  return (
-    <div
-      className="jobs-section-bar z-20 flex h-11 shrink-0 items-stretch gap-3 border-b border-border-default bg-surface-100 px-3 sm:px-4"
-      {...tourAnchor(TOUR_ANCHORS.jobsSection)}
-    >
-      <div className={cn('flex min-w-0 shrink-0 items-center gap-2', nav && 'max-lg:sr-only')}>
-        <BriefcaseIcon className="size-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
-        <h1 className="truncate text-[13px] font-semibold tracking-tight text-foreground">
-          Hiring
-        </h1>
-      </div>
-      {nav ? (
-        <>
-          <span
-            aria-hidden
-            className="hidden h-5 w-px shrink-0 self-center bg-border-default lg:block"
-          />
-          <div className="min-w-0 flex-1">{nav}</div>
-        </>
-      ) : (
-        <div className="flex-1" />
-      )}
-      {tools ? <div className="flex shrink-0 items-center gap-1.5">{tools}</div> : null}
     </div>
   );
 }

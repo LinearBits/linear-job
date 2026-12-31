@@ -97,12 +97,19 @@ describe('useCompanionBridge account binding', () => {
       result.current.runAiApplyNow(),
       result.current.setAiApplyRunner(true),
       result.current.focusRunTab('run-1'),
+      result.current.getTelemetry(),
       result.current.getRunSnapshot('run-1'),
       result.current.openJob('https://jobs.example.com/1'),
     ].map((command) => Promise.resolve(command).catch(() => undefined));
     await settle();
 
-    for (const type of ['runAiApplyNow', 'setAiApplyRunner', 'focusRunTab', 'getRunSnapshot']) {
+    for (const type of [
+      'runAiApplyNow',
+      'setAiApplyRunner',
+      'focusRunTab',
+      'getTelemetry',
+      'getRunSnapshot',
+    ]) {
       expect(posted(post, type).at(-1)?.payload.accountFingerprint).toBe(FINGERPRINT);
     }
     expect(posted(post, 'openJob').at(-1)?.payload).not.toHaveProperty('accountFingerprint');

@@ -230,9 +230,31 @@ export function useInboxActions({
     }
   };
 
+  const markNotificationRead = (notification: JobsNotification, trackError: boolean) => {
+    if (notification.readAt || pendingUpdateReadsRef.current.has(notification.id)) return;
+    pendingUpdateReadsRef.current.add(notification.id);
+    void markInboxRead(notification.id)
+      .then(() => {
+        const readAt = new Date().toISOString();
+        setUpdates((previous) =>
+          previous.map((item) => (item.id === notification.id ? { ...item, readAt } : item)),
+        );
+        setUpdatesUnread((count) => Math.max(0, count - 1));
+        setActiveNotification((previous) =>
+          previous?.id === notification.id ? { ...previous, readAt } : previous,
+        );
+        setUpdateReadError((id) => (id === notification.id ? null : id));
+      })
+      .catch(() => {
+        if (trackError) setUpdateReadError(notification.id);
+      })
+      .finally(() => pendingUpdateReadsRef.current.delete(notification.id));
+  };
+
   const openNotification = async (notification: JobsNotification) => {
     const mailThreadId = parseBodyMetadata(notification.body, 'mail-thread:');
     if (mailThreadId) {
+      markNotificationRead(notification, false);
       await openThread(mailThreadId);
       return;
     }
@@ -248,23 +270,7 @@ export function useInboxActions({
     setFirstPartyMessages([]);
     resetPane();
     setUpdateReadError(null);
-    if (!notification.readAt && !pendingUpdateReadsRef.current.has(notification.id)) {
-      pendingUpdateReadsRef.current.add(notification.id);
-      void markInboxRead(notification.id)
-        .then(() => {
-          const readAt = new Date().toISOString();
-          setUpdates((previous) =>
-            previous.map((item) => (item.id === notification.id ? { ...item, readAt } : item)),
-          );
-          setUpdatesUnread((count) => Math.max(0, count - 1));
-          setActiveNotification((previous) =>
-            previous?.id === notification.id ? { ...previous, readAt } : previous,
-          );
-          setUpdateReadError((id) => (id === notification.id ? null : id));
-        })
-        .catch(() => setUpdateReadError(notification.id))
-        .finally(() => pendingUpdateReadsRef.current.delete(notification.id));
-    }
+    markNotificationRead(notification, true);
   };
 
   const revealPane = () => {

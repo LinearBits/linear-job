@@ -13,14 +13,17 @@ import (
 
 type impersonationCtxKey struct{}
 
-// requestAuthState caches the per-request Core session lookup so
-// IsImpersonating (evaluated inside Hub.memberOnlyGuard before the handler
-// runs) and ProfileFromRequest share one ResolveSession HTTP call and never
-// observe a stale false flag in standalone mode.
+const requestSessionCacheTTL = 5 * time.Second
+
+// requestAuthState caches the per-request Core session lookup for a short TTL
+// so IsImpersonating (evaluated inside Hub.memberOnlyGuard before the handler
+// runs) and ProfileFromRequest share one ResolveSession HTTP call within a
+// request while long-lived streams still re-validate revoked sessions.
 type requestAuthState struct {
 	mu              sync.Mutex
 	cookie          string
 	sessionResolved bool
+	resolvedAt      time.Time
 	ident           *httpport.SessionIdentity
 	sessionStatus   int
 	sessionMsg      string
@@ -44,10 +47,18 @@ func authStateFromContext(ctx context.Context) *requestAuthState {
 // interfaces required by jobhub.New in standalone mode.
 type corePorts struct {
 	client *httpport.Client
+	now    func() time.Time
 }
 
 func newCorePorts(client *httpport.Client) *corePorts {
-	return &corePorts{client: client}
+	return &corePorts{client: client, now: time.Now}
+}
+
+func (c *corePorts) currentTime() time.Time {
+	if c != nil && c.now != nil {
+		return c.now()
+	}
+	return time.Now()
 }
 
 var (
@@ -57,10 +68,11 @@ var (
 )
 
 func (c *corePorts) resolveSessionCached(ctx context.Context, st *requestAuthState, cookie string) (*httpport.SessionIdentity, int, string) {
+	now := c.currentTime()
 	if st != nil {
 		st.mu.Lock()
 		defer st.mu.Unlock()
-		if st.sessionResolved && st.cookie == cookie {
+		if st.sessionResolved && st.cookie == cookie && !st.resolvedAt.IsZero() && now.Sub(st.resolvedAt) < requestSessionCacheTTL {
 			return st.ident, st.sessionStatus, st.sessionMsg
 		}
 	}
@@ -77,6 +89,7 @@ func (c *corePorts) resolveSessionCached(ctx context.Context, st *requestAuthSta
 	if st != nil {
 		st.cookie = cookie
 		st.sessionResolved = true
+		st.resolvedAt = c.currentTime()
 		st.ident = ident
 		st.sessionStatus = status
 		st.sessionMsg = msg
@@ -93,8 +106,9 @@ func (c *corePorts) IsImpersonating(ctx context.Context) bool {
 	if st == nil {
 		return false
 	}
+	now := c.currentTime()
 	st.mu.Lock()
-	resolved := st.sessionResolved
+	resolved := st.sessionResolved && !st.resolvedAt.IsZero() && now.Sub(st.resolvedAt) < requestSessionCacheTTL
 	cookie := st.cookie
 	imp := st.ident != nil && st.ident.IsImpersonating
 	st.mu.Unlock()

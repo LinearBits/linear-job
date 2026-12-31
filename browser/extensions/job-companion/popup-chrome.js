@@ -28,6 +28,7 @@ globalThis.LinearJobPopupChrome = function createPopupChrome(ctx) {
   };
 
   let activePendingPairing = null;
+  let pendingPairingInFlight = false;
   const telemetryDescription = elements.telemetryNote?.textContent;
 
   function wireLightDismissDialog(dialogEl) {
@@ -132,6 +133,10 @@ globalThis.LinearJobPopupChrome = function createPopupChrome(ctx) {
     elements.pendingPairingText.textContent = activePendingPairing.confirmationWindowOpen
       ? `Approve connecting Job Companion to ${target}?`
       : `Confirmation popup could not open — approve connecting Job Companion to ${target} here:`;
+    if (elements.pendingPairingConnect)
+      elements.pendingPairingConnect.disabled = pendingPairingInFlight;
+    if (elements.pendingPairingCancel)
+      elements.pendingPairingCancel.disabled = pendingPairingInFlight;
   }
 
   async function refreshPendingPairing() {
@@ -144,8 +149,12 @@ globalThis.LinearJobPopupChrome = function createPopupChrome(ctx) {
   }
 
   async function respondToPendingPairing(accept) {
+    if (pendingPairingInFlight) return;
     const pending = activePendingPairing;
     if (!pending?.id) return;
+    pendingPairingInFlight = true;
+    if (elements.pendingPairingConnect) elements.pendingPairingConnect.disabled = true;
+    if (elements.pendingPairingCancel) elements.pendingPairingCancel.disabled = true;
     try {
       await send('confirmPairing', { id: pending.id, accept });
       renderPendingPairing(null);
@@ -163,6 +172,10 @@ globalThis.LinearJobPopupChrome = function createPopupChrome(ctx) {
     } catch (error) {
       renderPendingPairing(null);
       setStatus(error?.message || 'Could not complete connection.', 'err');
+    } finally {
+      pendingPairingInFlight = false;
+      if (elements.pendingPairingConnect) elements.pendingPairingConnect.disabled = false;
+      if (elements.pendingPairingCancel) elements.pendingPairingCancel.disabled = false;
     }
   }
 

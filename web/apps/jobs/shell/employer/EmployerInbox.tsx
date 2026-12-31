@@ -73,6 +73,7 @@ export function EmployerInbox({
   const [refreshing, setRefreshing] = useState(false);
   const [failedList, setFailedList] = useState<'' | 'refresh' | 'view'>('');
   const [threadRefreshFailed, setThreadRefreshFailed] = useState(false);
+  const sendingThreadIdsRef = useRef(new Set<string>());
   const listRequestRef = useRef(0);
   const threadRequestRef = useRef(0);
   const openThreadIdRef = useRef('');
@@ -171,7 +172,7 @@ export function EmployerInbox({
             ? current.filter((thread) => thread.id !== id)
             : current.map((thread) => (thread.id === id ? { ...thread, unreadCount: 0 } : thread)),
         );
-        if (wasUnread) {
+        if (wasUnread && !preserveContent) {
           setUnreadTotal((current) => Math.max(0, current - 1));
           if (unreadOnly) setTotalThreads((current) => Math.max(0, current - 1));
         }
@@ -224,7 +225,8 @@ export function EmployerInbox({
   const submitReply = useCallback(
     async (targetId: string, rawBody: string) => {
       const body = rawBody.trim();
-      if (!targetId || !body) return;
+      if (!targetId || !body || sendingThreadIdsRef.current.has(targetId)) return;
+      sendingThreadIdsRef.current.add(targetId);
       const existingAttempt = replyAttemptsRef.current[targetId];
       const attempt =
         existingAttempt?.body === body
@@ -272,6 +274,7 @@ export function EmployerInbox({
       } catch (nextError) {
         if (openThreadIdRef.current === targetId) setThreadError(compactError(nextError));
       } finally {
+        sendingThreadIdsRef.current.delete(targetId);
         setSendingThreads((current) => {
           const next = { ...current };
           delete next[targetId];

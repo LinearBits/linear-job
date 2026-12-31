@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -107,11 +108,11 @@ func TestStandaloneFlagSyncAndBYOKAndHiringWiring(t *testing.T) {
 	coreMux.HandleFunc("POST /api/internal/v1/storage/active-upload", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"provider":  "google_drive",
-			"remoteId":  "drv-1",
-			"url":       "https://drive.google.com/file/d/drv-1",
-			"filename":  "resume.pdf",
-			"size":      3,
+			"provider": "google_drive",
+			"remoteId": "drv-1",
+			"url":      "https://drive.google.com/file/d/drv-1",
+			"filename": "resume.pdf",
+			"size":     3,
 		})
 	})
 	coreMux.HandleFunc("GET /api/internal/v1/hiring/status", func(w http.ResponseWriter, _ *http.Request) {
@@ -167,5 +168,133 @@ func TestStandaloneFlagSyncAndBYOKAndHiringWiring(t *testing.T) {
 	}
 	if wiring.erpHiring == nil || !wiring.erpHiring.Available(context.Background()) {
 		t.Fatal("expected ERP hiring HTTP adapter wired and available")
+	}
+}
+
+func TestHandleInternalWebhookErrorsAndRetryableErasure(t *testing.T) {
+	post := func(h http.HandlerFunc, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/api/internal/v1/events/webhook", bytes.NewReader([]byte(body)))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	t.Run("duplicate returns 204 without erasing", func(t *testing.T) {
+		erased := false
+		h := handleInternalWebhookWithOps(internalWebhookOps{
+			recordDelivery: func(context.Context, string, string) (bool, error) { return false, nil },
+			eraseProfile: func(context.Context, string) error {
+				erased = true
+				return nil
+			},
+		})
+		rec := post(h, `{"id":1,"topic":"account.erased","profile_id":"p1"}`)
+		if rec.Code != http.StatusNoContent || erased {
+			t.Fatalf("code=%d erased=%v, want 204/false", rec.Code, erased)
+		}
+	})
+
+	t.Run("db error returns 500 without erasing", func(t *testing.T) {
+		erased := false
+		h := handleInternalWebhookWithOps(internalWebhookOps{
+			recordDelivery: func(context.Context, string, string) (bool, error) { return false, errors.New("db down") },
+			eraseProfile: func(context.Context, string) error {
+				erased = true
+				return nil
+			},
+		})
+		rec := post(h, `{"id":2,"topic":"account.erased","profile_id":"p1"}`)
+		if rec.Code != http.StatusInternalServerError || erased {
+			t.Fatalf("code=%d erased=%v, want 500/false", rec.Code, erased)
+		}
+	})
+
+	t.Run("erasure error deletes delivery row and returns 500", func(t *testing.T) {
+		var deletedEvent, deletedTopic string
+		h := handleInternalWebhookWithOps(internalWebhookOps{
+			recordDelivery: func(context.Context, string, string) (bool, error) { return true, nil },
+			deleteDelivery: func(_ context.Context, eventID, topic string) error {
+				deletedEvent, deletedTopic = eventID, topic
+				return nil
+			},
+			eraseProfile: func(context.Context, string) error { return errors.New("erase failed") },
+		})
+		rec := post(h, `{"id":3,"topic":"account.erased","profile_id":"p1"}`)
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("code=%d, want 500", rec.Code)
+		}
+		if deletedEvent != "3" || deletedTopic != "account.erased" {
+			t.Fatalf("deleted=(%q,%q), want (3,account.erased)", deletedEvent, deletedTopic)
+		}
+	})
+
+	t.Run("erasure success retains delivery row and returns 204", func(t *testing.T) {
+		deleted := false
+		h := handleInternalWebhookWithOps(internalWebhookOps{
+			recordDelivery: func(context.Context, string, string) (bool, error) { return true, nil },
+			deleteDelivery: func(context.Context, string, string) error {
+				deleted = true
+				return nil
+			},
+			eraseProfile: func(context.Context, string) error { return nil },
+		})
+		rec := post(h, `{"id":4,"topic":"account.erased","profile_id":"p1"}`)
+		if rec.Code != http.StatusNoContent || deleted {
+			t.Fatalf("code=%d deleted=%v, want 204/false", rec.Code, deleted)
+		}
+	})
+}
+
+func TestRequestAuthStateExpiresAfterTTL(t *testing.T) {
+	const secret = "jobs-session-ttl-test-secret-0123456789"
+	sessionValid := true
+	resolveCalls := 0
+	coreMux := http.NewServeMux()
+	coreMux.HandleFunc("POST /api/internal/v1/auth/resolve-session", func(w http.ResponseWriter, _ *http.Request) {
+		resolveCalls++
+		if !sessionValid {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(httpport.SessionIdentity{ProfileID: "prof-1"})
+	})
+	coreMux.HandleFunc("GET /api/internal/v1/profiles/prof-1", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(jobcontract.Profile{ID: "prof-1"})
+	})
+	srv := httptest.NewServer(coreMux)
+	defer srv.Close()
+
+	signer, err := serviceauth.NewSigner(secret, "linear-jobs", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := httpport.NewClient(httpport.Config{
+		BaseURL:  srv.URL,
+		Signer:   signer,
+		Audience: "linear-core",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	ports := newCorePorts(client)
+	ports.now = func() time.Time { return now }
+
+	req := httptest.NewRequestWithContext(withRequestAuthState(context.Background(), "lb_session=abc"), http.MethodGet, "/api/jobs/notifications/stream", nil)
+	req.Header.Set("Cookie", "lb_session=abc")
+
+	_ = ports.IsImpersonating(req.Context())
+	p, status, _ := ports.ProfileFromRequest(req.Context(), req)
+	if status != 0 || p == nil || resolveCalls != 1 {
+		t.Fatalf("within TTL: status=%d profile=%+v calls=%d, want 0/non-nil/1", status, p, resolveCalls)
+	}
+
+	sessionValid = false
+	now = now.Add(requestSessionCacheTTL + time.Millisecond)
+	p, status, _ = ports.ProfileFromRequest(req.Context(), req)
+	if status != http.StatusUnauthorized || p != nil || resolveCalls != 2 {
+		t.Fatalf("after TTL revocation: status=%d profile=%+v calls=%d, want 401/nil/2", status, p, resolveCalls)
 	}
 }

@@ -320,13 +320,25 @@
       if (anchors.length < (feedSeen ? 1 : 2)) return;
       feedSeen = true;
 
+      const hasFeedBadge = (anchor) => {
+        let sib = anchor.nextElementSibling;
+        while (sib?.matches?.('[data-lj-feed-badge], [data-lj-board-why]')) {
+          if (sib.matches('[data-lj-feed-badge]')) return true;
+          sib = sib.nextElementSibling;
+        }
+        return false;
+      };
       const batch = anchors.slice(0, 80);
       const urlMap = new Map();
       for (const a of batch) {
         // A list that reuses its rows shows another job behind the same link.
         if (state.feedProcessed.has(a)) {
-          for (const next of [a.nextElementSibling, a.nextElementSibling?.nextElementSibling])
-            if (next?.matches?.('[data-lj-feed-badge], [data-lj-board-why]')) next.remove();
+          let next = a.nextElementSibling;
+          while (next?.matches?.('[data-lj-feed-badge], [data-lj-board-why]')) {
+            const cur = next;
+            next = next.nextElementSibling;
+            cur.remove();
+          }
           boardFilter?.forget?.(a);
         }
         state.feedProcessed.set(a, a.getAttribute('href') || '');
@@ -373,8 +385,7 @@
         const hit = res.statuses[url] || res.statuses[canonKey];
         if (!labels[hit?.status]) continue;
         for (const anchor of list) {
-          if (!anchor.isConnected || anchor.parentElement?.querySelector('[data-lj-feed-badge]'))
-            continue;
+          if (!anchor.isConnected || hasFeedBadge(anchor)) continue;
           const badge = document.createElement('span');
           badge.setAttribute('data-lj-feed-badge', hit.status);
           badge.textContent = `Linear · ${labels[hit.status]}`;

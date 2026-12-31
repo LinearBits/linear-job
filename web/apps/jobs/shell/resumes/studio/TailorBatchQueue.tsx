@@ -224,6 +224,8 @@ function TailorBatchQueueBody({
   const visibleApps = needle
     ? apps.filter((app) => `${app.jobTitle} ${app.jobCompany}`.toLowerCase().includes(needle))
     : apps;
+  const visibleIds = new Set(visibleApps.map((app) => app.id));
+  const hiddenSelectedCount = selectedIds.filter((id) => !visibleIds.has(id)).length;
 
   return (
     <div className="space-y-2 text-[12px]">
@@ -231,7 +233,7 @@ function TailorBatchQueueBody({
         Pick up to {MAX_BATCH_JOBS} tracked jobs. Job #1 warms the base-résumé prefix cache; similar
         roles (≥85%) auto-reuse at 0 tokens.
       </p>
-      {apps.length > 6 ? (
+      {searchQuery !== '' || apps.length > 6 ? (
         <input
           type="search"
           value={searchQuery}
@@ -240,6 +242,13 @@ function TailorBatchQueueBody({
           aria-label="Filter tracked jobs"
           className="w-full rounded border border-edge bg-panel px-2 py-1 text-[12px] text-ink"
         />
+      ) : null}
+      {hiddenSelectedCount > 0 ? (
+        <p role="status" className="text-[12px] font-medium text-warn">
+          {hiddenSelectedCount} selected {hiddenSelectedCount === 1 ? 'job is' : 'jobs are'} hidden
+          by your filter. Clear the filter to include or deselect{' '}
+          {hiddenSelectedCount === 1 ? 'it' : 'them'}.
+        </p>
       ) : null}
       <ul className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
         {visibleApps.map((app) => {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Loader2Icon, MailWarningIcon, RefreshCwIcon } from 'lucide-react';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
@@ -48,25 +48,66 @@ export function AIApplyEmailReviews({
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState('');
+  const noteRef = useRef(note);
+  noteRef.current = note;
+  const lastOpenedSelectedIdRef = useRef<string | null>(null);
+  const pendingConfirmIdRef = useRef<string | null>(null);
+  const activeSelectedIdRef = useRef<string | null>(selectedId);
+  activeSelectedIdRef.current = selectedId;
   useUnsavedGuard(note.trim() !== '');
   useEffect(() => {
-    if (!selectedId) return;
+    if (!selectedId) {
+      lastOpenedSelectedIdRef.current = null;
+      pendingConfirmIdRef.current = null;
+      return;
+    }
+    if (lastOpenedSelectedIdRef.current === selectedId) return;
     const index = reviews.findIndex((review) => review.id === selectedId);
     if (index < 0) return;
-    setVisibleCount((count) => Math.max(count, index + 1));
-    setReviewingId(selectedId);
-    setChecked(false);
-    setNote('');
-    const frame = window.requestAnimationFrame(() =>
-      document
-        .getElementById(`email-review-${selectedId}`)
-        ?.closest('li')
-        ?.scrollIntoView?.({ block: 'nearest' }),
-    );
-    return () => window.cancelAnimationFrame(frame);
-    // Only a new pick opens an email; a refreshed list keeps the one being reviewed.
+    let frame: number | undefined;
+    const scrollIntoView = () => {
+      frame = window.requestAnimationFrame(() =>
+        document
+          .getElementById(`email-review-${selectedId}`)
+          ?.closest('li')
+          ?.scrollIntoView?.({ block: 'nearest' }),
+      );
+    };
+    if (reviewingId === selectedId) {
+      lastOpenedSelectedIdRef.current = selectedId;
+      pendingConfirmIdRef.current = null;
+      setVisibleCount((count) => Math.max(count, index + 1));
+      scrollIntoView();
+      return () => {
+        if (frame !== undefined) window.cancelAnimationFrame(frame);
+      };
+    }
+    const openPicked = () => {
+      if (activeSelectedIdRef.current !== selectedId) return;
+      pendingConfirmIdRef.current = null;
+      lastOpenedSelectedIdRef.current = selectedId;
+      setVisibleCount((count) => Math.max(count, index + 1));
+      setReviewingId(selectedId);
+      setChecked(false);
+      setNote('');
+      scrollIntoView();
+    };
+    if (noteRef.current.trim()) {
+      if (pendingConfirmIdRef.current === selectedId) return;
+      pendingConfirmIdRef.current = selectedId;
+      leaveUnsaved(openPicked, () => {
+        pendingConfirmIdRef.current = null;
+        lastOpenedSelectedIdRef.current = selectedId;
+      });
+    } else {
+      openPicked();
+    }
+    return () => {
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+    };
+    // Only pick changes or newly loaded reviews open a pending deep link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId]);
+  }, [selectedId, reviews]);
   if (reviews.length === 0 && !error && !hasMore) return null;
 
   const showReview = (id: string) => {

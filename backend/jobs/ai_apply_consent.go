@@ -28,6 +28,10 @@ type aiApplyConsentStore interface {
 	RecordAIApplyConsent(ctx context.Context, profileID, version, actor string) (*AIApplyConsent, error)
 }
 
+type aiApplySettingsAndConsentStore interface {
+	SaveAIApplySettingsWithConsent(ctx context.Context, profileID string, settings AIApplySettings, recordConsent bool, version, actor string) (AIApplySettings, error)
+}
+
 type aiApplyConsentRow struct {
 	at      *time.Time
 	version string

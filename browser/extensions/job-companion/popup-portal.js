@@ -11,6 +11,7 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
   let secretTimer = null;
   let secretGen = 0;
   let fillInFlight = false;
+  let saveInFlight = false;
   let credSeq = 0;
   let lastPortalContextKey = '';
 
@@ -166,6 +167,9 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
       renderPortalCredentials();
     } catch {
       if (seq !== credSeq) return;
+      portalData = null;
+      clearPortalSecret();
+      renderPortalCredentials();
       const hint = $('portalHint');
       if (hint) hint.textContent = 'Could not load portal credentials. Refresh to retry.';
     }
@@ -271,14 +275,37 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
       if (form) form.hidden = true;
     });
     $('portalSaveSubmitBtn')?.addEventListener('click', async () => {
+      if (saveInFlight) return;
       const url = $('portalSaveUrlInput')?.value?.trim() || '';
       const label = $('portalSaveLabelInput')?.value?.trim() || '';
       const username = $('portalSaveUsernameInput')?.value?.trim() || '';
       const pw = $('portalSavePasswordInput')?.value || '';
+      let parsedUrl = null;
+      try {
+        parsedUrl = new URL(url);
+      } catch {
+        // Rejected below.
+      }
+      const isLoopback = Boolean(
+        parsedUrl && ['localhost', '127.0.0.1', '[::1]', '::1'].includes(parsedUrl.hostname),
+      );
+      if (!parsedUrl || (parsedUrl.protocol !== 'https:' && !(parsedUrl.protocol === 'http:' && isLoopback))) {
+        setStatus('Enter an HTTPS portal URL (or loopback HTTP for local development).', 'warn');
+        $('portalSaveUrlInput')?.focus?.();
+        return;
+      }
+      if (pw.length < 6 || pw.length > 200) {
+        setStatus('Password must be 6–200 characters.', 'warn');
+        $('portalSavePasswordInput')?.focus?.();
+        return;
+      }
       const loginEmail = username.includes('@')
         ? username
         : portalData?.portalAccount?.loginEmail || portalData?.identity?.email || '';
       const siteKey = portalData?.siteKey && url === portalData?.portalUrl ? portalData.siteKey : '';
+      const btn = $('portalSaveSubmitBtn');
+      saveInFlight = true;
+      if (btn) btn.disabled = true;
       try {
         await send('savePortalAccount', {
           loginUrl: url,
@@ -296,6 +323,9 @@ globalThis.LinearJobPopupPortal = function createPopupPortal(ctx) {
         await loadPortalCredentials();
       } catch (err) {
         setStatus(err?.message || 'Could not save portal login.', 'err');
+      } finally {
+        saveInFlight = false;
+        if (btn) btn.disabled = false;
       }
     });
 

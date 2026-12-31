@@ -233,7 +233,7 @@ function SignedInFollowUps({ userId }: { userId: string }) {
     if (!recorded?.ok) {
       push('Email sent. Could not update the reminder. Mark it done without sending again.', 'bad');
     }
-    setCompose(null);
+    setCompose((current) => (current?.item === item ? null : current));
     void refresh();
   }
 

@@ -17,6 +17,7 @@ import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { PanelLoading } from '../PanelLoading';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { ApplyErrorNotice } from '../applyUi';
 import { UnansweredQuestions } from './UnansweredQuestions';
 import { AnswerAuditCard } from './AnswerAuditCard';
@@ -52,6 +53,8 @@ export function AnswerLibraryPanel() {
   const [suggesting, setSuggesting] = useState(false);
   const [enrichingFromResume, setEnrichingFromResume] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const defaultBusyRef = useRef(new Set<string>());
   const [formError, setFormError] = useState<string | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<{ title: string; message: string } | null>(null);
@@ -69,11 +72,10 @@ export function AnswerLibraryPanel() {
   const questionRef = useRef<HTMLInputElement>(null);
 
   const editingAnswer = editingId ? data.answers.find((item) => item.id === editingId) : undefined;
-  useUnsavedGuard(
-    Boolean(question.trim() || answer.trim()) ||
-      (editingAnswer !== undefined &&
-        (editQuestion !== editingAnswer.question || editAnswer !== editingAnswer.answer)),
-  );
+  const editDirty =
+    editingAnswer !== undefined &&
+    (editQuestion !== editingAnswer.question || editAnswer !== editingAnswer.answer);
+  useUnsavedGuard(Boolean(question.trim() || answer.trim()) || editDirty);
 
   const handleEnrichFromResume = async () => {
     if (enrichingFromResume || !signedIn) return;
@@ -208,7 +210,7 @@ export function AnswerLibraryPanel() {
   const editTooLong = overLimitMessage(editAnswer, ANSWER_MAX_CHARS, 'answer');
 
   const handleAdd = async () => {
-    if (!question.trim()) return;
+    if (savingRef.current || saving || !question.trim()) return;
     if (!answer.trim()) {
       setFormError('Enter an answer before saving.');
       return;
@@ -218,6 +220,7 @@ export function AnswerLibraryPanel() {
       setFormError(problem);
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setFormError(null);
     const version = formRevision.current;
@@ -233,11 +236,14 @@ export function AnswerLibraryPanel() {
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Save failed');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleDefault = async (a: Answer) => {
+    if (defaultBusyRef.current.has(a.id)) return;
+    defaultBusyRef.current.add(a.id);
     setActionError(null);
     try {
       await updateAnswer(a.id, { isDefault: !a.isDefault });
@@ -247,15 +253,22 @@ export function AnswerLibraryPanel() {
         title: 'Could not update the default answer',
         message: err instanceof Error ? err.message : 'Update failed',
       });
+    } finally {
+      defaultBusyRef.current.delete(a.id);
     }
   };
 
   const startEdit = (a: Answer) => {
-    editRevision.current += 1;
-    setEditError(null);
-    setEditingId(a.id);
-    setEditQuestion(a.question);
-    setEditAnswer(a.answer);
+    if (editingId === a.id) return;
+    const open = () => {
+      editRevision.current += 1;
+      setEditError(null);
+      setEditingId(a.id);
+      setEditQuestion(a.question);
+      setEditAnswer(a.answer);
+    };
+    if (editDirty) leaveUnsaved(open);
+    else open();
   };
 
   const handleEditSave = async (id: string) => {

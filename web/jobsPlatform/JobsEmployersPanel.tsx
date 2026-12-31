@@ -160,16 +160,18 @@ export function JobsEmployersPanel({
           />
         </div>
       ) : null}
-      <AdminTable
-        label="Employers waiting for verification"
-        rows={state.rows}
-        columns={columns}
-        rowKey={(row) => row.organizationId}
-        loading={state.loading}
-        defaultSort={{ id: 'requested', direction: 'asc' }}
-        minWidth="34rem"
-        empty={<div className={consoleChrome.empty}>No employer is waiting for verification.</div>}
-      />
+      {state.error && state.rows.length === 0 ? null : (
+        <AdminTable
+          label="Employers waiting for verification"
+          rows={state.rows}
+          columns={columns}
+          rowKey={(row) => row.organizationId}
+          loading={state.loading}
+          defaultSort={{ id: 'requested', direction: 'asc' }}
+          minWidth="34rem"
+          empty={<div className={consoleChrome.empty}>No employer is waiting for verification.</div>}
+        />
+      )}
       <div className={FOOTER_CLASS}>
         <span>{countLabel(state.rows.length, 'request')} waiting, oldest first</span>
       </div>

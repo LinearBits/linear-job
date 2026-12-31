@@ -21,6 +21,12 @@ const aiApplyPossibleSubmitSQL = `(
     where value->>'step' = 'retry'), 0)
 )`
 
+const aiApplyActiveEmailOpSQL = `(r.channel = 'email' and exists (
+  select 1 from jobs.jobtrace_email_apply_operations o
+  where o.application_id = r.application_id and o.profile_id = r.profile_id
+    and o.completed_at is null
+))`
+
 // aiApplyLeaseAttemptsSQL is how many claims a run gets before a lapsed lease
 // or a browser restart fails it instead of queueing it again.
 const aiApplyLeaseAttemptsSQL = `3`
@@ -296,7 +302,7 @@ func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id strin
 	var runCreatedAt time.Time
 	err = tx.QueryRow(ctx, `
 select r.application_id::text, `+aiApplyPossibleSubmitSQL+`, r.created_at from jobs.jobtrace_ai_apply_runs r
-where r.id = $1 and r.profile_id = $2
+where r.id = $1 and r.profile_id = $2 and r.channel = 'browser'
   and (r.status = 'needs_user' or (r.status in ('failed', 'canceled')
     and (r.reason = 'uncertain-submit' or `+aiApplyPossibleSubmitSQL+`)))
 for update`, rid, pid).Scan(&applicationID, &possibleSubmit, &runCreatedAt)
@@ -343,11 +349,11 @@ where id = $1::uuid and profile_id = $2`, applicationID, pid); err != nil {
 		}
 	}
 	if _, err := tx.Exec(ctx, `
-update jobs.jobtrace_ai_apply_runs
+update jobs.jobtrace_ai_apply_runs r
 set status = 'canceled', reason = 'application already submitted',
     lease_expires_at = null, finished_at = now(), updated_at = now()
-where profile_id = $1 and application_id = $2::uuid and id <> $3
-  and status in ('queued', 'running', 'needs_user')`, pid, applicationID, rid); err != nil {
+where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
+  and r.status in ('queued', 'running', 'needs_user') and not `+aiApplyPossibleSubmitSQL, pid, applicationID, rid); err != nil {
 		return nil, err
 	}
 	tag, err := tx.Exec(ctx, `
@@ -423,68 +429,79 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	requeued, err := r.requeueAIApplyRunTx(ctx, tx, pid, rid, id, confirmedNotSubmitted)
+	if err != nil || !requeued {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return r.GetAIApplyRun(ctx, profileID, id)
+}
+
+func (r *Repository) requeueAIApplyRunTx(ctx context.Context, tx pgx.Tx, pid, rid pgtype.UUID, id string, confirmedNotSubmitted bool) (bool, error) {
 	var applicationID string
 	var status, channel string
 	var holdsCredit, approvedReview, trial bool
-	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3, `+trialReservationSQL+`
+	err := tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3, `+trialReservationSQL+`
 from jobs.jobtrace_ai_apply_runs r where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
 		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview, &trial)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return false, nil
 	}
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	// An email run goes back to the email worker only from an approved review.
 	if channel != "browser" && (status != aiRunNeedsUser || !approvedReview) ||
 		(status != aiRunFailed && status != aiRunCanceled && status != aiRunNeedsUser) {
-		return nil, nil
+		return false, nil
 	}
 	var applicationStatus string
 	err = tx.QueryRow(ctx, `select status from jobs.jobtrace_applications
 where id=$1::uuid and profile_id=$2 for no key update`, applicationID, pid).Scan(&applicationStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
+		return false, nil
 	}
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	if applicationStatus != "saved" {
-		return nil, nil
+		return false, nil
 	}
 	appID, err := database.ParseUUID(applicationID)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	var otherPossibleSubmit bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.jobtrace_ai_apply_runs r
 where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUnsettledSubmitSQL+`)`,
 		pid, appID, rid).Scan(&otherPossibleSubmit); err != nil {
-		return nil, err
+		return false, err
 	}
 	if otherPossibleSubmit && !confirmedNotSubmitted {
-		return nil, errAIApplyPossibleSubmit
+		return false, errAIApplyPossibleSubmit
 	}
 	// A waiting run still holding its credit keeps it; any other run needs a
 	// free one (an expired needs_user run released its own).
 	if trial {
 		if _, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{}); err != nil {
-			return nil, err
+			return false, err
 		}
 		capacity, err := readTrialCapacity(ctx, tx, pid, appID)
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 		if capacity.AvailableBalance == 0 {
-			return nil, errAIApplyQueueCapacity
+			return false, errAIApplyQueueCapacity
 		}
 	} else if !holdsCredit {
 		credits, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{})
 		if err != nil {
-			return nil, err
+			return false, err
 		}
 		if credits.available == 0 {
-			return nil, errAIApplyQueueCapacity
+			return false, errAIApplyQueueCapacity
 		}
 	}
 	tag, err := tx.Exec(ctx, `
@@ -502,25 +519,22 @@ where r.profile_id = $1 and r.id = $2
 		pid, rid, confirmedNotSubmitted, aiApplyMaxSteps)
 	if err != nil {
 		if database.IsUniqueViolation(err) {
-			return nil, errAIApplyRunOpen
+			return false, errAIApplyRunOpen
 		}
-		return nil, err
+		return false, err
 	}
 	if tag.RowsAffected() == 0 {
-		return nil, nil
+		return false, nil
 	}
 	if otherPossibleSubmit {
 		if _, err := tx.Exec(ctx, confirmNotSubmittedSQL, pid, appID, aiApplyMaxSteps); err != nil {
-			return nil, err
+			return false, err
 		}
 	}
 	if err := clearRunAlerts(ctx, tx, pid, applicationID, id); err != nil {
-		return nil, err
+		return false, err
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, err
-	}
-	return r.GetAIApplyRun(ctx, profileID, id)
+	return true, nil
 }
 
 func (r *Repository) RecentInboundApplyMail(ctx context.Context, profileID string, since time.Time, limit int) ([]inboundApplyMail, error) {

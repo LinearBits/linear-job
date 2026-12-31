@@ -260,6 +260,10 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", msg)
 		return
 	}
+	if !libraryReusable(aiQuestion{Label: question}) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "This question cannot be saved for reuse across applications.")
+		return
+	}
 	ctx := r.Context()
 	library, err := h.repo.ListAnswers(ctx, p.ID)
 	if err != nil {

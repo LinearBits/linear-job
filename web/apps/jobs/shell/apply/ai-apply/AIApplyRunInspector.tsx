@@ -127,6 +127,12 @@ export function AIApplyRunInspector({
   const [copiedDiagnostic, setCopiedDiagnostic] = useState<'no' | 'yes' | 'failed'>('no');
 
   useEffect(() => {
+    setSuggesting(false);
+    setSavingAnswer(false);
+    setSavingPassword(false);
+  }, [run?.id]);
+
+  useEffect(() => {
     setConfirmNotSubmitted(false);
     setAnswerText('');
     setSavedAnswer('');
@@ -201,22 +207,24 @@ export function AIApplyRunInspector({
 
   const handleSuggestAnswer = async () => {
     if (!unknownQuestion || suggesting) return;
+    const forRun = run.id;
     setSuggesting(true);
     setAnswerNotice(null);
     try {
-      const forRun = run.id;
       const drafted = await suggestAnswer(unknownQuestion, run.jobId);
       // The inspector is reused across runs; drop a draft for a run no longer open.
       if (currentRunIdRef.current !== forRun) return;
       if (drafted.trim()) setAnswerText(drafted);
       else setAnswerNotice({ kind: 'err', text: NO_AI_DRAFT });
     } catch (err) {
-      setAnswerNotice({
-        kind: 'err',
-        text: errorText(err, 'Could not draft an answer with AI. Type one manually below.'),
-      });
+      if (currentRunIdRef.current === forRun) {
+        setAnswerNotice({
+          kind: 'err',
+          text: errorText(err, 'Could not draft an answer with AI. Type one manually below.'),
+        });
+      }
     } finally {
-      setSuggesting(false);
+      if (currentRunIdRef.current === forRun) setSuggesting(false);
     }
   };
 
@@ -228,6 +236,7 @@ export function AIApplyRunInspector({
       setAnswerNotice({ kind: 'err', text: problem });
       return;
     }
+    const forRun = run.id;
     setSavingAnswer(true);
     setAnswerNotice(null);
     try {
@@ -240,14 +249,14 @@ export function AIApplyRunInspector({
       const question = row?.label.trim() ?? unknownQuestion;
       if (andRetry && answerKeptWithRun) {
         const saveToLibrary = row?.reusable !== false;
-        const requeued = await answerAIApplyRun(run.id, {
+        const requeued = await answerAIApplyRun(forRun, {
           question,
           answer,
           saveToLibrary,
           ...(saveToLibrary && answerCategory ? { category: answerCategory } : {}),
         });
         if (requeued) {
-          if (currentRunIdRef.current === run.id) setSavedAnswer(answer);
+          if (currentRunIdRef.current === forRun) setSavedAnswer(answer);
           onAnswerSaved?.(
             question,
             `Answer saved for this job${!row ? '' : saveToLibrary ? ' and in your Answer Library' : ' only'}. ${run.jobTitle || 'The application'} is back in the queue.`,
@@ -259,46 +268,44 @@ export function AIApplyRunInspector({
         if (!saveToLibrary) throw new Error('This application changed. Refresh and try again.');
       }
       await createAnswer({ category: answerCategory ?? 'general', question, answer });
-      if (currentRunIdRef.current === run.id) setSavedAnswer(answer);
+      if (currentRunIdRef.current === forRun) setSavedAnswer(answer);
       onAnswerSaved?.(question);
       if (andRetry && answerRetryOffered) {
         onAction(run, 'retry');
-        setAnswerNotice({ kind: 'ok', text: 'Answer saved to your library and run re-queued.' });
-      } else {
+        if (currentRunIdRef.current === forRun) {
+          setAnswerNotice({ kind: 'ok', text: 'Answer saved to your library and run re-queued.' });
+        }
+      } else if (currentRunIdRef.current === forRun) {
         setAnswerNotice({ kind: 'ok', text: 'Saved to your Answer Library.' });
       }
     } catch (err) {
-      setAnswerNotice({
-        kind: 'err',
-        text: errorText(err, 'Could not save the answer. Try again.'),
-      });
+      if (currentRunIdRef.current === forRun) {
+        setAnswerNotice({ kind: 'err', text: errorText(err, 'Could not save the answer. Try again.') });
+      }
     } finally {
-      setSavingAnswer(false);
+      if (currentRunIdRef.current === forRun) setSavingAnswer(false);
     }
   };
 
   const handleSaveSitePassword = async () => {
-    if (!siteAccount || newPassword.length < 6 || newPassword.length > 200 || savingPassword) {
-      return;
-    }
+    if (!siteAccount || newPassword.length < 6 || newPassword.length > 200 || savingPassword) return;
+    const forRun = run.id;
     setSavingPassword(true);
     setPasswordNotice(null);
     try {
       await updateSiteAccountPassword(siteAccount.id, newPassword);
-      setNewPassword('');
-      setEditingPassword(false);
-      setPasswordNotice({
-        kind: 'ok',
-        text: 'Password updated. AI Apply will use it on the next attempt.',
-      });
+      if (currentRunIdRef.current === forRun) {
+        setNewPassword('');
+        setEditingPassword(false);
+        setPasswordNotice({ kind: 'ok', text: 'Password updated. AI Apply will use it on the next attempt.' });
+      }
       onAccountsChanged();
     } catch (err) {
-      setPasswordNotice({
-        kind: 'err',
-        text: errorText(err, 'Could not update the site password.'),
-      });
+      if (currentRunIdRef.current === forRun) {
+        setPasswordNotice({ kind: 'err', text: errorText(err, 'Could not update the site password.') });
+      }
     } finally {
-      setSavingPassword(false);
+      if (currentRunIdRef.current === forRun) setSavingPassword(false);
     }
   };
 

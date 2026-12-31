@@ -205,7 +205,7 @@ function ComposeForm({
       subjectRef.current?.focus();
       return;
     }
-    if (!cleanBody) {
+    if (!cleanBody || !leaveOutSignature(body, loadedSignature)) {
       setError('Write a message first.');
       bodyRef.current?.focus();
       return;

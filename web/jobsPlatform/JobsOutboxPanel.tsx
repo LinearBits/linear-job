@@ -307,52 +307,54 @@ export function JobsOutboxPanel({
           <ErrorRetry message={list.error} onRetry={() => setNonce((n) => n + 1)} layout="banner" />
         </div>
       ) : null}
-      <AdminTable
-        label={`${info.label} needing an operator`}
-        rows={list.rows}
-        columns={columns}
-        rowKey={(row) => `${row.kind}:${row.id}`}
-        loading={list.loading}
-        minWidth="40rem"
-        detail={{
-          title: (row) => row.subject || row.toAddress,
-          subtitle: () => info.label,
-          fields: (row) => [
-            { label: 'Id', value: <span className="font-mono text-[12px]">{row.id}</span> },
-            { label: 'State', value: row.state },
-            {
-              label: 'Next attempt',
-              value: <When iso={row.nextAttemptAt} empty="Not scheduled" />,
-            },
-            {
-              label: 'Profile id',
-              value: <span className="font-mono text-[12px]">{row.profileId}</span>,
-            },
-            { label: 'Last error', value: row.lastError, wide: true },
-          ],
-        }}
-        empty={
-          <div className={consoleChrome.empty}>
-            {stateFilter ? (
-              <>
-                No {stateFilter === 'suppressed' ? 'suppressed' : 'dead-lettered'} notification.{' '}
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className={LINK_CLASS}
-                  onClick={() => updateParams({ state: null })}
-                >
-                  Show all
-                </button>
-              </>
-            ) : kind === 'email_apply' ? (
-              'No email application is waiting for a decision.'
-            ) : (
-              `Nothing stuck. Every ${kind === 'forward' ? 'forward' : 'notification'} is delivered or still retrying on its own.`
-            )}
-          </div>
-        }
-      />
+      {list.error && list.rows.length === 0 ? null : (
+        <AdminTable
+          label={`${info.label} needing an operator`}
+          rows={list.rows}
+          columns={columns}
+          rowKey={(row) => `${row.kind}:${row.id}`}
+          loading={list.loading}
+          minWidth="40rem"
+          detail={{
+            title: (row) => row.subject || row.toAddress,
+            subtitle: () => info.label,
+            fields: (row) => [
+              { label: 'Id', value: <span className="font-mono text-[12px]">{row.id}</span> },
+              { label: 'State', value: row.state },
+              {
+                label: 'Next attempt',
+                value: <When iso={row.nextAttemptAt} empty="Not scheduled" />,
+              },
+              {
+                label: 'Profile id',
+                value: <span className="font-mono text-[12px]">{row.profileId}</span>,
+              },
+              { label: 'Last error', value: row.lastError, wide: true },
+            ],
+          }}
+          empty={
+            <div className={consoleChrome.empty}>
+              {stateFilter ? (
+                <>
+                  No {stateFilter === 'suppressed' ? 'suppressed' : 'dead-lettered'} notification.{' '}
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    className={LINK_CLASS}
+                    onClick={() => updateParams({ state: null })}
+                  >
+                    Show all
+                  </button>
+                </>
+              ) : kind === 'email_apply' ? (
+                'No email application is waiting for a decision.'
+              ) : (
+                `Nothing stuck. Every ${kind === 'forward' ? 'forward' : 'notification'} is delivered or still retrying on its own.`
+              )}
+            </div>
+          }
+        />
+      )}
       <div className={FOOTER_CLASS}>
         <RangeLine
           offset={page * PAGE_SIZE}

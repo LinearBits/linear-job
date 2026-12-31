@@ -201,8 +201,24 @@ globalThis.LinearJobPopupTemplateEditor = function createPopupTemplateEditor(
     });
     text.addEventListener('input', draw);
 
+    let saving = false;
+    const saveBtn = submit('Save', 'btn btn-primary btn-sm');
+
+    const syntaxErrors = () => {
+      const half = kit
+        .templateSegments(text.value, {})
+        .some(({ kind, text: words }) => kind === 'text' && /\{\{|\}\}/.test(words));
+      const errors = kit
+        .templateProblems(text.value)
+        .filter(({ code }) => code !== 'unknown-filter')
+        .map(({ message }) => message);
+      if (half) errors.push('A field needs both {{ and }}, like {{company}}.');
+      return errors;
+    };
+
     async function submitForm(event) {
       event.preventDefault();
+      if (saving) return;
       const words = text.value.trim();
       if (!words) {
         text.focus();
@@ -212,6 +228,12 @@ globalThis.LinearJobPopupTemplateEditor = function createPopupTemplateEditor(
       if (tooLong()) {
         text.focus();
         setStatus(tooLong(), 'warn');
+        return;
+      }
+      const errors = syntaxErrors();
+      if (errors.length) {
+        text.focus();
+        setStatus(errors[0], 'warn');
         return;
       }
       const others = savedOnes();
@@ -231,12 +253,19 @@ globalThis.LinearJobPopupTemplateEditor = function createPopupTemplateEditor(
         variables: variables.filter(({ key }) => used.has(key)),
         basedOn: start.basedOn,
       };
-      const kept = await save(
-        item ? others.map((other) => (other.id === item.id ? next : other)) : [next, ...others],
-        'Saved.',
-      );
-      const made = kept?.find(({ id }) => id === next.id);
-      if (made) done(body, kit.asTemplate(made), at);
+      saving = true;
+      saveBtn.disabled = true;
+      try {
+        const kept = await save(
+          item ? others.map((other) => (other.id === item.id ? next : other)) : [next, ...others],
+          'Saved.',
+        );
+        const made = kept?.find(({ id }) => id === next.id);
+        if (made) done(body, kit.asTemplate(made), at);
+      } finally {
+        saving = false;
+        saveBtn.disabled = false;
+      }
     }
 
     function cancel() {
@@ -295,7 +324,7 @@ globalThis.LinearJobPopupTemplateEditor = function createPopupTemplateEditor(
         h(
           'div',
           { class: 't-bar tpl-actions' },
-          submit('Save', 'btn btn-primary btn-sm'),
+          saveBtn,
           button('Cancel', { onclick: cancel }),
           h('span', { class: 't-grow' }),
           item &&

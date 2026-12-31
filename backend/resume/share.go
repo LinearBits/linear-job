@@ -229,7 +229,32 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not make a link")
 		return
 	}
-	share, found, err := store.SetResumeShare(r.Context(), r.PathValue("id"), p.ID, body.Enabled, slug, body.Rotate)
+	resumeID := r.PathValue("id")
+	if body.IncludeVerifiedCredentials != nil {
+		if atomic, ok := h.repo.(resumeShareAtomicStore); ok {
+			share, found, err := atomic.SetResumeShareWithCredentialsPref(r.Context(), resumeID, p.ID, body.Enabled, slug, body.Rotate, *body.IncludeVerifiedCredentials)
+			if err != nil {
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
+				return
+			}
+			if !found {
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
+				return
+			}
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"share": share})
+			return
+		}
+	}
+	var (
+		prevShare ResumeShare
+		prevFound bool
+		prevErr   error
+	)
+	ps, hasPortfolioStore := h.repo.(verifiedPortfolioStore)
+	if hasPortfolioStore && body.IncludeVerifiedCredentials != nil {
+		prevShare, prevFound, prevErr = store.GetResumeShare(r.Context(), resumeID, p.ID)
+	}
+	share, found, err := store.SetResumeShare(r.Context(), resumeID, p.ID, body.Enabled, slug, body.Rotate)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
@@ -238,15 +263,23 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	if ps, ok := h.repo.(verifiedPortfolioStore); ok {
+	if hasPortfolioStore {
 		if body.IncludeVerifiedCredentials != nil {
-			saved, perr := ps.SetResumeShareCredentialsPref(r.Context(), r.PathValue("id"), p.ID, *body.IncludeVerifiedCredentials)
+			saved, perr := ps.SetResumeShareCredentialsPref(r.Context(), resumeID, p.ID, *body.IncludeVerifiedCredentials)
 			if perr != nil {
+				if prevErr == nil && prevFound {
+					rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+					if _, _, rerr := store.SetResumeShare(rollbackCtx, resumeID, p.ID, prevShare.Enabled, prevShare.Slug, prevShare.Slug != "" && prevShare.Slug != share.Slug); rerr != nil {
+						slog.WarnContext(r.Context(), "resume: failed to roll back share state after credential preference error",
+							"resume_id", resumeID, "error", rerr)
+					}
+					cancel()
+				}
 				httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "could not save credential sharing preference")
 				return
 			}
 			share.IncludeVerifiedCredentials = saved
-		} else if include, perr := ps.GetResumeShareCredentialsPref(r.Context(), r.PathValue("id"), p.ID); perr == nil {
+		} else if include, perr := ps.GetResumeShareCredentialsPref(r.Context(), resumeID, p.ID); perr == nil {
 			share.IncludeVerifiedCredentials = include
 		}
 	}

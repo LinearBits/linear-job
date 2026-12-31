@@ -31,7 +31,12 @@ on conflict (site_key) do update set
       then 1
     else least(jobs.jobtrace_ai_apply_site_pacing.strikes + 1, 20)
   end,
-  last_strike_at = now()
+  last_strike_at = case
+    when jobs.jobtrace_ai_apply_site_pacing.cooldown_until is not null
+      and jobs.jobtrace_ai_apply_site_pacing.cooldown_until > now()
+      then jobs.jobtrace_ai_apply_site_pacing.last_strike_at
+    else now()
+  end
 returning strikes`, siteKey).Scan(&strikes)
 	if err != nil {
 		return time.Time{}, err

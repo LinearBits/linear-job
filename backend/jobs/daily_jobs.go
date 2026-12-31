@@ -164,36 +164,47 @@ func startsApplying(from, to string) bool {
 // takeDailyApply counts applying to a job already in the pipeline. One added in
 // this period was counted then.
 func (h *Handler) takeDailyApply(ctx context.Context, p *jobcontract.Profile, app *Application) error {
+	_, err := h.takeDailyApplyWithUndo(ctx, p, app)
+	return err
+}
+
+func (h *Handler) takeDailyApplyWithUndo(ctx context.Context, p *jobcontract.Profile, app *Application) (func(), error) {
+	noop := func() {}
 	if h.engine == nil || p == nil || app == nil {
-		return nil
+		return noop, nil
 	}
 	now := time.Now()
 	a, known, err := h.engine.AllowanceFor(ctx, access.Options(p), jobcontract.MeterTrackedJobs, now)
 	if err != nil {
 		slog.WarnContext(ctx, "jobs: daily job allowance unavailable", "profile", p.ID, "error", err)
-		return nil
+		return noop, nil
 	}
 	if !known || a.Unlimited {
-		return nil
+		return noop, nil
 	}
 	added, _ := jobcontract.AllowancePeriodRef(a.Period, app.CreatedAt)
 	if current, _ := jobcontract.AllowancePeriodRef(a.Period, now); added == current {
-		return nil
+		return noop, nil
 	}
-	_, err = h.takeDailyJob(ctx, p, applicationJobRef(app.ID))
-	return err
+	return h.takeDailyJob(ctx, p, applicationJobRef(app.ID))
 }
 
 func (h *Handler) takeDailyApplyFor(ctx context.Context, profileID string, app *Application) error {
+	_, err := h.takeDailyApplyForWithUndo(ctx, profileID, app)
+	return err
+}
+
+func (h *Handler) takeDailyApplyForWithUndo(ctx context.Context, profileID string, app *Application) (func(), error) {
+	noop := func() {}
 	if h.engine == nil {
-		return nil
+		return noop, nil
 	}
 	p, err := h.profileByID(ctx, profileID)
 	if err != nil {
 		slog.WarnContext(ctx, "jobs: daily job allowance unavailable", "profile", profileID, "error", err)
-		return nil
+		return noop, nil
 	}
-	return h.takeDailyApply(ctx, p, app)
+	return h.takeDailyApplyWithUndo(ctx, p, app)
 }
 
 // jobTrackedStore reports whether the member already tracks a catalog job.
@@ -249,26 +260,40 @@ func untrackedJobReason(err error) string {
 // 402 body when the member's allowance is spent, else nil. A retry of the same
 // job is free for the rest of the period.
 func (h *Handler) ApplyLimit(ctx context.Context, p *jobcontract.Profile, jobID string) (map[string]any, error) {
+	refusal, _, err := h.ApplyLimitWithUndo(ctx, p, jobID)
+	return refusal, err
+}
+
+// ApplyLimitWithUndo counts a first-party application to a catalog job and
+// returns an undo closure so callers can refund the slot if the apply fails.
+func (h *Handler) ApplyLimitWithUndo(ctx context.Context, p *jobcontract.Profile, jobID string) (map[string]any, func(), error) {
+	noop := func() {}
 	if h.engine == nil {
-		return nil, nil
+		return nil, noop, nil
 	}
 	var app *Application
 	if store := h.storesView().applicationForJobReader; store != nil {
 		var err error
 		if app, err = store.ApplicationForJob(ctx, p.ID, jobID); err != nil {
-			return nil, err
+			return nil, noop, err
 		}
 	}
-	var err error
+	var (
+		undo = noop
+		err  error
+	)
 	switch {
 	case app == nil:
-		_, err = h.takeDailyJob(ctx, p, "job:"+jobID)
+		undo, err = h.takeDailyJob(ctx, p, "job:"+jobID)
 	case startsApplying(app.Status, "applied"):
-		err = h.takeDailyApply(ctx, p, app)
+		undo, err = h.takeDailyApplyWithUndo(ctx, p, app)
 	}
 	var limit *dailyJobLimitError
 	if errors.As(err, &limit) {
-		return limit.body, nil
+		return limit.body, noop, nil
 	}
-	return nil, err
+	if err != nil {
+		return nil, noop, err
+	}
+	return nil, undo, nil
 }

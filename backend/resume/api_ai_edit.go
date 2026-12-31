@@ -143,7 +143,10 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var origMapping Mapping
-	_ = json.Unmarshal(resume.Mapping, &origMapping)
+	if err := json.Unmarshal(resume.Mapping, &origMapping); err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "invalid resume mapping")
+		return
+	}
 	chunks := h.loadEmbeddedChunks(ctx, resume)
 	scope := strings.ToLower(strings.TrimSpace(body.Scope))
 	query := strings.TrimSpace(strings.Join([]string{body.Focus, body.TargetRole, body.JobDescription, body.Section}, " "))
@@ -291,7 +294,10 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var origMapping Mapping
-	_ = json.Unmarshal(resume.Mapping, &origMapping)
+	if err := json.Unmarshal(resume.Mapping, &origMapping); err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "invalid resume mapping")
+		return
+	}
 	chunks := h.loadEmbeddedChunks(ctx, resume)
 	scope := strings.ToLower(strings.TrimSpace(body.Scope))
 	query := strings.TrimSpace(strings.Join([]string{instruction, body.Focus, body.TargetRole, body.JobDescription, body.Section}, " "))
@@ -438,7 +444,10 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var origMapping Mapping
-	_ = json.Unmarshal(resume.Mapping, &origMapping)
+	if err := json.Unmarshal(resume.Mapping, &origMapping); err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "invalid resume mapping")
+		return
+	}
 	chunks := h.loadEmbeddedChunks(ctx, resume)
 	scope := strings.ToLower(strings.TrimSpace(body.Scope))
 	query := strings.TrimSpace(strings.Join([]string{body.Instruction, body.Focus, body.TargetRole, body.JobDescription, body.TemplateHint}, " "))

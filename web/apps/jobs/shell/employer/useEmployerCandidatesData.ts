@@ -94,6 +94,7 @@ export function useEmployerCandidatesData({
   const countedOutRef = useRef(new Set<string>());
   const referenceRequestRef = useRef(0);
   const movingIdsRef = useRef(new Set<string>());
+  const assigningIdsRef = useRef(new Set<string>());
 
   const assignable = useMemo(() => members.filter((member) => member.profileId), [members]);
 
@@ -307,6 +308,8 @@ export function useEmployerCandidatesData({
   const assignApplicant = useCallback(
     async (current: ApplicantSummary, profileId: string): Promise<ApplicantSummary | null> => {
       const id = applicantId(current);
+      if (assigningIdsRef.current.has(id)) return null;
+      assigningIdsRef.current.add(id);
       setMutating(`assign:${id}`);
       setActionError('');
       try {
@@ -317,7 +320,8 @@ export function useEmployerCandidatesData({
         setActionError(compactError(nextError));
         return null;
       } finally {
-        setMutating('');
+        assigningIdsRef.current.delete(id);
+        setMutating((value) => (value === `assign:${id}` ? '' : value));
       }
     },
     [organization.id, replaceApplicant],
@@ -382,7 +386,7 @@ export function useEmployerCandidatesData({
       if (from) trackStageChange(from, stage);
     }
     const failed = results.filter((result) => result.status === 'rejected').length;
-    setMutating('');
+    setMutating((value) => (value === 'bulk' ? '' : value));
     if (failed > 0) {
       setActionError(
         `${failed} of ${ids.length} couldn’t be moved (some may be in a final stage). The list was refreshed.`,
@@ -413,7 +417,7 @@ export function useEmployerCandidatesData({
       );
       await loadApplicants();
     } finally {
-      setMutating('');
+      setMutating((value) => (value === 'bulk-assign' ? '' : value));
     }
   }
 
@@ -472,7 +476,7 @@ export function useEmployerCandidatesData({
     } catch (nextError) {
       setActionError(compactError(nextError));
     } finally {
-      setMutating('');
+      setMutating((value) => (value === 'export-all' ? '' : value));
     }
   }
 

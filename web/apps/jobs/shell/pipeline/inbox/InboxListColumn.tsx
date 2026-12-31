@@ -533,22 +533,32 @@ export function InboxListColumn({
         {mixedSources &&
         offset === 0 &&
         (firstPartyNextOffset < firstPartyTotal || updatesHasMore) ? (
-          <button
-            tabIndex={firstPartyLoadingMore || updatesLoadingMore ? -1 : 0}
-            type="button"
-            disabled={firstPartyLoadingMore || updatesLoadingMore}
-            onClick={() =>
-              void Promise.all([
-                firstPartyNextOffset < firstPartyTotal ? onLoadMoreFirstParty() : Promise.resolve(),
-                updatesHasMore ? onLoadMoreUpdates() : Promise.resolve(),
-              ])
-            }
-            className="mx-text-btn m-2 w-[calc(100%-1rem)] justify-center"
-          >
-            {firstPartyLoadingMore || updatesLoadingMore
-              ? 'Loading older inbox items…'
-              : 'Load older inbox items'}
-          </button>
+          <div className="m-2 grid gap-1.5">
+            {effectiveFolder === 'unread' ? (
+              <p role="note" className="px-1 text-[12px] leading-4 text-ink3">
+                Employer conversations and updates here scan loaded pages only until older items are
+                loaded.
+              </p>
+            ) : null}
+            <button
+              tabIndex={firstPartyLoadingMore || updatesLoadingMore ? -1 : 0}
+              type="button"
+              disabled={firstPartyLoadingMore || updatesLoadingMore}
+              onClick={() =>
+                void Promise.all([
+                  firstPartyNextOffset < firstPartyTotal
+                    ? onLoadMoreFirstParty()
+                    : Promise.resolve(),
+                  updatesHasMore ? onLoadMoreUpdates() : Promise.resolve(),
+                ])
+              }
+              className="mx-text-btn w-full justify-center"
+            >
+              {firstPartyLoadingMore || updatesLoadingMore
+                ? 'Loading older inbox items…'
+                : 'Load older inbox items'}
+            </button>
+          </div>
         ) : null}
       </div>
       {pages > 1 ? (

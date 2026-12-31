@@ -1,10 +1,13 @@
 package resume
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/LinearBits/linear-bits/shared/llm"
 )
 
 func TestRegister(t *testing.T) {
@@ -82,5 +85,27 @@ func TestEditResume_ValidationAndNotFound(t *testing.T) {
 	recOther := serve(t, hOther, reqOther)
 	if recOther.Code != http.StatusNotFound {
 		t.Fatalf("non-owner status=%d, want %d", recOther.Code, http.StatusNotFound)
+	}
+}
+
+func TestAIHandlersRejectCorruptResumeMapping(t *testing.T) {
+	corrupt := json.RawMessage(`{"summary":123}`)
+	store := &fakeStore{
+		resume: &Resume{ID: "r1", OwnerProfileID: ownerID, Mapping: corrupt},
+	}
+	ai := llm.NewServerClientWithModel("sk-test", "gpt-4o-mini")
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, ai)
+	for path, body := range map[string]string{
+		"/api/resumes/r1/ai/polish":   `{}`,
+		"/api/resumes/r1/ai/edit":     `{"instruction":"tighten summary"}`,
+		"/api/resumes/r1/ai/redesign": `{}`,
+	} {
+		rec := serve(t, h, httptest.NewRequest(http.MethodPost, path, strings.NewReader(body)))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("%s corrupt mapping status=%d body=%s, want 500", path, rec.Code, rec.Body.String())
+		}
+	}
+	if _, _, _, err := h.tailorResumeWithRAG(t.Context(), ownerID, store.resume, ai, "backend", "SWE", "go", "full", "SWE", true, nil); err == nil {
+		t.Fatal("tailorResumeWithRAG accepted corrupt mapping")
 	}
 }

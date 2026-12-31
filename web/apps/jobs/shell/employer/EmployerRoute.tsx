@@ -67,6 +67,8 @@ export function EmployerRoute() {
           (previous) => {
             const next = new URLSearchParams(previous);
             next.set('org', nextOrganizationId);
+            next.delete('thread');
+            next.delete('applicant');
             return next;
           },
           { replace: true },

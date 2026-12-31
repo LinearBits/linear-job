@@ -87,18 +87,29 @@ globalThis.LinearJobPopupTrack = function createPopupTrack(ctx) {
     });
 
     let clearDeadLettersArmed = false;
-    elements.clearDeadLetters?.addEventListener('click', async () => {
+    let clearDeadLettersTimer = null;
+    const disarmClearDeadLetters = () => {
+      clearDeadLettersArmed = false;
+      if (clearDeadLettersTimer !== null && typeof clearTimeout === 'function') {
+        clearTimeout(clearDeadLettersTimer);
+      }
+      clearDeadLettersTimer = null;
+      if (elements.clearDeadLetters) elements.clearDeadLetters.textContent = 'Clear all';
+    };
+    elements.clearDeadLetters?.addEventListener('click', async (event) => {
+      if (event?.detail > 1) return;
       if (!clearDeadLettersArmed) {
         clearDeadLettersArmed = true;
         elements.clearDeadLetters.textContent = 'Click again to clear';
-        setTimeout(() => {
-          clearDeadLettersArmed = false;
-          elements.clearDeadLetters.textContent = 'Clear all';
-        }, 5000);
+        if (clearDeadLettersTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(clearDeadLettersTimer);
+        }
+        if (typeof setTimeout === 'function') {
+          clearDeadLettersTimer = setTimeout(disarmClearDeadLetters, 5000);
+        }
         return;
       }
-      clearDeadLettersArmed = false;
-      elements.clearDeadLetters.textContent = 'Clear all';
+      disarmClearDeadLetters();
       try {
         const res = await send('clearDeadLetters');
         await notes.loadDeadLetters();

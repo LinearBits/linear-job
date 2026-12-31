@@ -220,6 +220,15 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				"entity_type", entityType, "entity_id", entityID, "error", rerr)
 		}
 	}
+	recordRetryFailure := func(entityType, entityID string, ferr error) {
+		recordSyncFailure(&report, ferr)
+		if rerr := s.repo.recordERPSyncFailure(ctx, link.OrganizationID, entityType, entityID, ferr); rerr == nil {
+			isolatedFailures++
+		} else {
+			slog.WarnContext(ctx, "jobs: could not persist erp sync retry failure", "organization_id", link.OrganizationID,
+				"entity_type", entityType, "entity_id", entityID, "error", rerr)
+		}
+	}
 	for _, posting := range postings {
 		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
 			recordFailure("posting", posting.ID, err)
@@ -261,8 +270,9 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 			}
 			if perr != nil {
 				recordFailure("posting", sub.PostingID, perr)
+				recordFailure("submission", sub.ID, perr)
 				slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
-					"posting_id", sub.PostingID, "error", perr)
+					"posting_id", sub.PostingID, "submission_id", sub.ID, "error", perr)
 				continue
 			}
 			_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", sub.PostingID)
@@ -300,7 +310,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 					perr = s.erp.UpsertPosting(ctx, postingMirror(link, p))
 				}
 				if perr != nil {
-					_ = s.repo.recordERPSyncFailure(ctx, link.OrganizationID, "posting", item.EntityID, perr)
+					recordRetryFailure("posting", item.EntityID, perr)
 				} else {
 					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "posting", item.EntityID)
 					report.Postings++
@@ -310,7 +320,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 					if errors.Is(serr, ErrNotFound) {
 						_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)
 					} else {
-						_ = s.repo.recordERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID, serr)
+						recordRetryFailure("submission", item.EntityID, serr)
 					}
 				} else {
 					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)

@@ -93,6 +93,8 @@ export function CoverLettersPanel({
     ? (remainingHostedDrafts ?? aiRoute.hostedDrafts)
     : null;
   const generatingRef = useRef(false);
+  const refiningRef = useRef(false);
+  const savingRef = useRef(false);
 
   const aiMetaQuery = useQuery(
     {
@@ -236,7 +238,10 @@ export function CoverLettersPanel({
   const handleRefine = async () => {
     // Guard re-entrancy here, not just on the button: Enter in the instruction
     // field calls this directly and would otherwise fire concurrent AI calls.
-    if (refining || aiLocked || !draft.trim() || !refineInstruction.trim()) return;
+    if (refiningRef.current || refining || aiLocked || !draft.trim() || !refineInstruction.trim()) {
+      return;
+    }
+    refiningRef.current = true;
     setRefining(true);
     setError(null);
     const version = formRevision.current;
@@ -268,6 +273,7 @@ export function CoverLettersPanel({
         }
       }
     } finally {
+      refiningRef.current = false;
       setRefining(false);
     }
   };
@@ -275,7 +281,7 @@ export function CoverLettersPanel({
   const draftTooLong = overLimitMessage(draft, LETTER_MAX_CHARS, 'letter');
 
   const handleSave = async () => {
-    if (!draft.trim()) return;
+    if (savingRef.current || saving || !draft.trim()) return;
     if (draftTooLong) {
       setError(draftTooLong);
       return;
@@ -284,6 +290,7 @@ export function CoverLettersPanel({
       setError('Finish all template fields with your own facts before saving.');
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     const version = formRevision.current;
@@ -305,6 +312,7 @@ export function CoverLettersPanel({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Save failed');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

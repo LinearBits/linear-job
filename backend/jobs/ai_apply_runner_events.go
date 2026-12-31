@@ -385,6 +385,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 				h.notifyRun(ctx, profileID, requeued, "AI Apply will retry: "+run.JobTitle,
 					"The employer site temporarily blocked the request ("+needsUserCopy(reason)+"). The application is back in the queue.")
 			}
+			h.PublishApplicationChange(context.WithoutCancel(ctx), profileID, requeued.ApplicationID, ApplicationChangeSourceAIApply)
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": requeued})
 			return
 		}

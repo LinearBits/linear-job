@@ -447,19 +447,17 @@ order by last_message_at desc limit 1`, pid, counterpart, appUUID, jobUUID))
 			return EmailThread{}, EmailMessage{}, err
 		}
 	}
-	queries := r.db.Q
-	var tx pgx.Tx
+	pool := r.db.Pool()
+	if pool == nil {
+		return EmailThread{}, EmailMessage{}, fmt.Errorf("database unavailable")
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return EmailThread{}, EmailMessage{}, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	queries := r.db.Q.WithTx(tx)
 	if thread.ID == "" {
-		pool := r.db.Pool()
-		if pool == nil {
-			return EmailThread{}, EmailMessage{}, fmt.Errorf("database unavailable")
-		}
-		tx, err = pool.Begin(ctx)
-		if err != nil {
-			return EmailThread{}, EmailMessage{}, err
-		}
-		defer func() { _ = tx.Rollback(ctx) }()
-		queries = r.db.Q.WithTx(tx)
 		row, err := queries.InsertJobtraceEmailThread(ctx, postgres.InsertJobtraceEmailThreadParams{
 			ProfileID:     pid,
 			ApplicationID: appUUID,
@@ -477,7 +475,7 @@ order by last_message_at desc limit 1`, pid, counterpart, appUUID, jobUUID))
 			return EmailThread{}, EmailMessage{}, err
 		}
 		// An unlinked thread the anchored mail joined takes its anchors.
-		if err := r.db.Pool().QueryRow(ctx, `
+		if err := tx.QueryRow(ctx, `
 update jobs.jobtrace_email_threads
    set last_message_at = now(),
        application_id = coalesce(application_id, $2::uuid),
@@ -518,31 +516,20 @@ returning coalesce(application_id::text, ''), coalesce(job_id::text, '')`, tid, 
 		return EmailThread{}, EmailMessage{}, err
 	}
 	if msgRow.ThreadID != thread.ID {
-		// A retry of mail already stored: it stays in its thread, and the thread
-		// this call opened for it is rolled back rather than left empty.
-		if tx != nil {
-			_ = tx.Rollback(ctx)
-		}
+		// A retry of mail already stored: it stays in its thread, and any thread
+		// creation or anchor update this call performed is rolled back.
+		_ = tx.Rollback(ctx)
 		existing, gerr := r.GetEmailThread(ctx, msgRow.ThreadID, profileID)
 		if gerr != nil || existing == nil {
 			return EmailThread{}, EmailMessage{}, fmt.Errorf("stored message thread lookup failed: %w", gerr)
 		}
 		thread = *existing
 	} else {
-		var q postgres.DBTX = r.db.Pool()
-		if tx != nil {
-			q = tx
-		}
-		if err := r.enqueueEmailForward(ctx, q, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
-			if tx != nil {
-				_ = tx.Rollback(ctx)
-			}
+		if err := r.enqueueEmailForward(ctx, tx, msgRow.ID, profileID, from, direction, forwardEmail); err != nil {
 			return EmailThread{}, EmailMessage{}, err
 		}
-		if tx != nil {
-			if err := tx.Commit(ctx); err != nil {
-				return EmailThread{}, EmailMessage{}, err
-			}
+		if err := tx.Commit(ctx); err != nil {
+			return EmailThread{}, EmailMessage{}, err
 		}
 	}
 	msg := EmailMessage{

@@ -132,7 +132,7 @@ export function InterviewRoomScheduler({
   };
 
   const schedule = async () => {
-    if (busy) return;
+    if (savingRef.current || busy) return;
     const startsAt = new Date(start);
     const endsAt = new Date(end);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) {
@@ -147,41 +147,40 @@ export function InterviewRoomScheduler({
       setError('Use an https:// meeting link.');
       return;
     }
+    savingRef.current = true;
     setBusy(true);
     setError('');
     let roomSessionId: string | null = null;
     let link = meetingUrl.trim();
-    if (where === 'room') {
-      // A room kept from a failed attempt is reused, never doubled.
-      if (!pendingRoomRef.current) {
-        const room = await createInterviewSession(
-          [round?.title, applicant.jobTitle, applicant.candidateName].filter(Boolean).join(' · '),
-        );
-        if (!room.ok || !room.data) {
-          setBusy(false);
-          setError(
-            room.ok
-              ? 'The Interview Room could not be created. Try again.'
-              : `${room.error || 'The Interview Room could not be created.'} You can use another video link instead.`,
-          );
-          return;
-        }
-        pendingRoomRef.current = {
-          id: room.data.id,
-          link: buildInterviewInviteUrl(
-            { focus: 'canvas', sessionKind: 'interview' },
-            room.data.roomCode ?? '',
-            room.data.guestToken,
-          ),
-        };
-      }
-      roomSessionId = pendingRoomRef.current.id;
-      link = pendingRoomRef.current.link;
-    } else {
-      discardPendingRoom();
-    }
-    savingRef.current = true;
     try {
+      if (where === 'room') {
+        // A room kept from a failed attempt is reused, never doubled.
+        if (!pendingRoomRef.current) {
+          const room = await createInterviewSession(
+            [round?.title, applicant.jobTitle, applicant.candidateName].filter(Boolean).join(' · '),
+          );
+          if (!room.ok || !room.data) {
+            setError(
+              room.ok
+                ? 'The Interview Room could not be created. Try again.'
+                : `${room.error || 'The Interview Room could not be created.'} You can use another video link instead.`,
+            );
+            return;
+          }
+          pendingRoomRef.current = {
+            id: room.data.id,
+            link: buildInterviewInviteUrl(
+              { focus: 'canvas', sessionKind: 'interview' },
+              room.data.roomCode ?? '',
+              room.data.guestToken,
+            ),
+          };
+        }
+        roomSessionId = pendingRoomRef.current.id;
+        link = pendingRoomRef.current.link;
+      } else {
+        discardPendingRoom();
+      }
       const created = await createEmployerInterview(organizationId, applicantKey, {
         startsAt: startsAt.toISOString(),
         endsAt: endsAt.toISOString(),

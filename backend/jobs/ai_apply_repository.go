@@ -318,6 +318,16 @@ returning site_username`, pid, candidate).Scan(&username)
 }
 
 func (r *Repository) UpsertAIApplySettings(ctx context.Context, profileID string, in AIApplySettings) (AIApplySettings, error) {
+	return r.upsertAIApplySettings(ctx, profileID, in, false, "", "")
+}
+
+// SaveAIApplySettingsWithConsent updates AI Apply settings and, when
+// recordConsent is true, records the consent stamp in the same transaction.
+func (r *Repository) SaveAIApplySettingsWithConsent(ctx context.Context, profileID string, in AIApplySettings, recordConsent bool, version, actor string) (AIApplySettings, error) {
+	return r.upsertAIApplySettings(ctx, profileID, in, recordConsent, version, actor)
+}
+
+func (r *Repository) upsertAIApplySettings(ctx context.Context, profileID string, in AIApplySettings, recordConsent bool, consentVersion, consentActor string) (AIApplySettings, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return AIApplySettings{}, err
@@ -344,7 +354,29 @@ where profile_id = $1 for update`, pid).Scan(&wasEnabled, &oldLimit)
 	}
 	var s AIApplySettings
 	var consent aiApplyConsentRow
-	err = tx.QueryRow(ctx, `
+	if recordConsent {
+		err = tx.QueryRow(ctx, `
+insert into jobs.jobtrace_ai_apply_settings
+  (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
+   review_before_submit, consent_at, consent_version, consent_actor)
+values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0), $9, $10, now(), $11, $12)
+on conflict (profile_id) do update set
+  enabled = excluded.enabled, mode = excluded.mode,
+  accept_required_consents = excluded.accept_required_consents,
+  auto_threshold = excluded.auto_threshold, review_queue_cap = excluded.review_queue_cap,
+  auto_tailor = excluded.auto_tailor, daily_limit = excluded.daily_limit,
+  reapply_cooldown_days = excluded.reapply_cooldown_days,
+  review_before_submit = excluded.review_before_submit,
+  consent_at = now(), consent_version = excluded.consent_version, consent_actor = excluded.consent_actor,
+  updated_at = now()
+returning enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days,
+  review_before_submit, consent_at, consent_version, consent_actor`,
+			pid, in.Enabled, in.Mode, in.AcceptRequiredConsents, in.AutoThreshold, in.ReviewQueueCap, in.AutoTailor, in.DailyLimit, in.ReapplyCooldownDays,
+			in.ReviewBeforeSubmit, consentVersion, consentActor).
+			Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
+				&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
+	} else {
+		err = tx.QueryRow(ctx, `
 insert into jobs.jobtrace_ai_apply_settings
   (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
    review_before_submit)
@@ -358,10 +390,11 @@ on conflict (profile_id) do update set
   review_before_submit = excluded.review_before_submit, updated_at = now()
 returning enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days,
   review_before_submit, consent_at, consent_version, consent_actor`,
-		pid, in.Enabled, in.Mode, in.AcceptRequiredConsents, in.AutoThreshold, in.ReviewQueueCap, in.AutoTailor, in.DailyLimit, in.ReapplyCooldownDays,
-		in.ReviewBeforeSubmit).
-		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
-			&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
+			pid, in.Enabled, in.Mode, in.AcceptRequiredConsents, in.AutoThreshold, in.ReviewQueueCap, in.AutoTailor, in.DailyLimit, in.ReapplyCooldownDays,
+			in.ReviewBeforeSubmit).
+			Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
+				&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
+	}
 	if err != nil {
 		return AIApplySettings{}, err
 	}

@@ -6,8 +6,10 @@ import (
 	"errors"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 func (r *Repository) RecordAIApplyConsent(ctx context.Context, profileID, version, actor string) (*AIApplyConsent, error) {
@@ -65,11 +67,15 @@ func (r *Repository) ApproveAIApplyRun(ctx context.Context, profileID, runID str
 	if err != nil {
 		return false, err
 	}
+	return approveAIApplyRunTx(ctx, r.db.Pool(), pid, rid, answers)
+}
+
+func approveAIApplyRunTx(ctx context.Context, db postgres.DBTX, pid, rid pgtype.UUID, answers []ReviewedAnswer) (bool, error) {
 	payload, err := json.Marshal(answers)
 	if err != nil {
 		return false, err
 	}
-	tag, err := r.db.Pool().Exec(ctx, `
+	tag, err := db.Exec(ctx, `
 update jobs.jobtrace_ai_apply_runs r
    set approved = true, approved_answers = $3::jsonb,
        steps = (case when jsonb_array_length(r.steps) >= $5 then r.steps - 0 else r.steps end)
@@ -83,6 +89,38 @@ update jobs.jobtrace_ai_apply_runs r
 		return false, err
 	}
 	return tag.RowsAffected() == 1, nil
+}
+
+// ApproveAndRequeueAIApplyRun stores the candidate's approved answers and
+// requeues the run in a single transaction, so a failed requeue never leaves
+// an approval persisted without queueing the run.
+func (r *Repository) ApproveAndRequeueAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (*AIApplyRun, bool, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, false, err
+	}
+	rid, err := database.ParseUUID(runID)
+	if err != nil {
+		return nil, false, err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	approved, err := approveAIApplyRunTx(ctx, tx, pid, rid, answers)
+	if err != nil || !approved {
+		return nil, false, err
+	}
+	requeued, err := r.requeueAIApplyRunTx(ctx, tx, pid, rid, runID, false)
+	if err != nil || !requeued {
+		return nil, true, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, true, err
+	}
+	run, err := r.GetAIApplyRun(ctx, profileID, runID)
+	return run, true, err
 }
 
 // needsYouRun is one run a needs-you digest names.

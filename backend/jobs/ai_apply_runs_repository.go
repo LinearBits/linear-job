@@ -566,7 +566,7 @@ update jobs.jobtrace_ai_apply_runs
    set resume_snapshot = resume_snapshot || jsonb_build_object('uploadedAt', now()), updated_at = now()
  where profile_id = $1 and id = $2 and runner_id = $3
    and status = 'running' and lease_expires_at > now()
-   and resume_snapshot->>'sha256' = $4`, pid, rid, runnerID, digest)
+   and resume_snapshot->>'sha256' = $4`, pid, rid, clampLen(runnerID, 100), digest)
 	if err != nil {
 		return false, fmt.Errorf("record résumé snapshot: %w", err)
 	}

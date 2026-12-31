@@ -64,6 +64,7 @@ returning a.id::text, open.status`, pid, aid)
 		if err != nil {
 			return out, err
 		}
+		var withdrawnUUIDs []string
 		for rows.Next() {
 			var id, from string
 			if err := rows.Scan(&id, &from); err != nil {
@@ -71,10 +72,25 @@ returning a.id::text, open.status`, pid, aid)
 				return out, err
 			}
 			out.Withdrawn[from] = append(out.Withdrawn[from], id)
+			withdrawnUUIDs = append(withdrawnUUIDs, id)
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
 			return out, err
+		}
+		if len(withdrawnUUIDs) > 0 {
+			tag, err := tx.Exec(ctx, `
+update jobs.jobtrace_ai_apply_runs r
+set status = 'canceled', reason = 'Offer accepted',
+    lease_expires_at = null, finished_at = now(), updated_at = now()
+where r.profile_id = $1 and r.application_id = any($2::uuid[])
+  and r.status in ('queued', 'running', 'needs_user')
+  and not `+aiApplyPossibleSubmitSQL+`
+  and not `+aiApplyActiveEmailOpSQL, pid, withdrawnUUIDs)
+			if err != nil {
+				return out, err
+			}
+			out.CanceledRuns = int(tag.RowsAffected())
 		}
 	}
 	return out, tx.Commit(ctx)

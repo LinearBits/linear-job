@@ -89,18 +89,33 @@ export function useInboxFeeds({
   const [appFilter, setAppFilter] = useState(initialApplicationId);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
-  // Three feeds share one banner: a good answer from one must not hide another's failure.
-  const feedErrorsRef = useRef<Record<InboxFeed, string | null>>({
+  // Three feeds and user actions share one banner: a good answer from one must not hide another's failure.
+  const feedErrorsRef = useRef<Record<InboxFeed | 'actions', string | null>>({
     mail: null,
     employers: null,
     updates: null,
+    actions: null,
   });
-  const reportFeed = useCallback((feed: InboxFeed, message: string | null) => {
+  const readAllInFlightRef = useRef(false);
+  const firstPartyLoadingMoreRef = useRef(false);
+  const reportFeed = useCallback((feed: InboxFeed | 'actions', message: string | null) => {
     const errors = feedErrorsRef.current;
     if (message === null && errors[feed] === null && feed !== 'mail') return;
     errors[feed] = message;
-    setError(errors.mail ?? errors.employers ?? errors.updates);
+    setError(errors.actions ?? errors.mail ?? errors.employers ?? errors.updates);
   }, []);
+  const setErrorAndSync = useCallback<React.Dispatch<React.SetStateAction<string | null>>>(
+    (next) => {
+      setError((previous) => {
+        const value = typeof next === 'function' ? next(previous) : next;
+        if (value === null) {
+          feedErrorsRef.current.actions = null;
+        }
+        return value;
+      });
+    },
+    [],
+  );
 
   const mailLoadedRef = useRef(false);
   const countsAbortRef = useRef<AbortController | null>(null);
@@ -297,16 +312,17 @@ export function useInboxFeeds({
   );
 
   useEffect(() => {
-    firstPartyListVersionRef.current += 1;
     const scope = `${signedIn}:${parsed.text}`;
-    const keepOlderPages =
-      firstPartyScopeRef.current === scope && firstPartyPagingRef.current > PAGE_SIZE;
-    firstPartyScopeRef.current = scope;
-    if (!keepOlderPages) {
+    const scopeChanged = firstPartyScopeRef.current !== scope;
+    const keepOlderPages = !scopeChanged && firstPartyPagingRef.current > PAGE_SIZE;
+    if (scopeChanged) {
+      firstPartyScopeRef.current = scope;
+      firstPartyListVersionRef.current += 1;
+      firstPartyLoadingMoreRef.current = false;
       setFirstPartyTotal(0);
       setFirstPartyNextOffset(0);
+      setFirstPartyLoadingMore(false);
     }
-    setFirstPartyLoadingMore(false);
     if (!signedIn) {
       setFirstPartyThreads([]);
       setFirstPartyUnread(0);
@@ -322,7 +338,9 @@ export function useInboxFeeds({
       );
       setFirstPartyUnread(response.unread);
       setFirstPartyTotal(response.total);
-      if (!keepOlderPages) setFirstPartyNextOffset(response.offset + response.threads.length);
+      if (!keepOlderPages && !firstPartyLoadingMoreRef.current) {
+        setFirstPartyNextOffset(response.offset + response.threads.length);
+      }
       const openId = openRef.current;
       if (
         openId &&
@@ -358,9 +376,12 @@ export function useInboxFeeds({
   ]);
 
   const loadMoreFirstParty = async () => {
-    if (firstPartyLoadingMore || firstPartyNextOffset >= firstPartyTotal) return;
+    if (firstPartyLoadingMoreRef.current || firstPartyLoadingMore || firstPartyNextOffset >= firstPartyTotal) {
+      return;
+    }
     const version = firstPartyListVersionRef.current;
     const pageOffset = firstPartyNextOffset;
+    firstPartyLoadingMoreRef.current = true;
     setFirstPartyLoadingMore(true);
     try {
       const response = await listFirstPartyMessageThreads({
@@ -379,10 +400,13 @@ export function useInboxFeeds({
       );
     } catch (err) {
       if (version === firstPartyListVersionRef.current) {
-        setError(err instanceof Error ? err.message : 'Could not load older conversations');
+        reportFeed('actions', err instanceof Error ? err.message : 'Could not load older conversations');
       }
     } finally {
-      if (version === firstPartyListVersionRef.current) setFirstPartyLoadingMore(false);
+      if (version === firstPartyListVersionRef.current) {
+        firstPartyLoadingMoreRef.current = false;
+        setFirstPartyLoadingMore(false);
+      }
     }
   };
 
@@ -465,6 +489,8 @@ export function useInboxFeeds({
   };
 
   const handleReadAll = async () => {
+    if (readAllInFlightRef.current) return;
+    readAllInFlightRef.current = true;
     try {
       const results = await Promise.allSettled([
         markAllMailRead(),
@@ -497,12 +523,14 @@ export function useInboxFeeds({
       }
       refreshCounts();
       if (results.some((result) => result.status === 'rejected')) {
-        setError('Some inbox sources could not be marked read. Retry to finish.');
+        reportFeed('actions', 'Some inbox sources could not be marked read. Retry to finish.');
       } else {
-        setError(null);
+        reportFeed('actions', null);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not mark all as read');
+      reportFeed('actions', err instanceof Error ? err.message : 'Could not mark all as read');
+    } finally {
+      readAllInFlightRef.current = false;
     }
   };
 
@@ -547,7 +575,7 @@ export function useInboxFeeds({
     setAppFilter,
     appFilterLabel,
     error,
-    setError,
+    setError: setErrorAndSync,
     label,
     setLabel,
     parsed,

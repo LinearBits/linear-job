@@ -228,10 +228,14 @@ test('Apply Studio syncs all résumé versions + tailored variants, filters, rec
     await ids.openApplyUrlBtn.dispatch('click');
     assert.equal(openedTabs[0].url, 'https://boards.greenhouse.io/acme/jobs/123');
 
-    ids.quickFollowUpDate.value = '2026-12-24';
+    const future = new Date();
+    future.setDate(future.getDate() + 7);
+    const pad = (n) => String(n).padStart(2, '0');
+    const futureIso = `${future.getFullYear()}-${pad(future.getMonth() + 1)}-${pad(future.getDate())}`;
+    ids.quickFollowUpDate.value = futureIso;
     await ids.markAppliedCustomBtn.dispatch('click');
     assert.equal(customCalls.length, 1);
-    assert.match(customCalls[0].iso, /^2026-12-24T/);
+    assert.match(customCalls[0].iso, new RegExp(`^${futureIso}T`));
   } finally {
     globalThis.document = prevDoc;
   }

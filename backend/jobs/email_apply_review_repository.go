@@ -203,6 +203,9 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		}
 		return EmailApplyResolutionResult{}, ErrEmailApplyResolutionConflict
 	}
+	if resolution == EmailApplyConfirmedSent && strings.HasPrefix(op.LastError, "prepared email ") {
+		return EmailApplyResolutionResult{}, fmt.Errorf("%w: email was stopped before sending and cannot be confirmed sent", ErrEmailApplyResolutionConflict)
+	}
 	if resolution == EmailApplyConfirmedSent && providerID == "" {
 		providerID = "manual-confirmation:" + op.ID
 	}

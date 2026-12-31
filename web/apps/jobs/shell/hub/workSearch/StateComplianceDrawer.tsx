@@ -48,18 +48,18 @@ export function StateComplianceDrawer({
       role="dialog"
       aria-modal="true"
       aria-labelledby="state-drawer-title"
-      className="fixed inset-0 z-[var(--z-modal,100)] flex justify-end bg-black/40 backdrop-blur-sm transition-opacity animate-in fade-in duration-200"
+      className="fixed inset-0 z-[var(--z-modal,100)] flex justify-end bg-black/40 backdrop-blur-sm transition-opacity motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <div
         ref={drawerRef}
-        className="relative flex h-full w-full max-w-lg flex-col border-l border-edge bg-surface shadow-2xl transition-transform animate-in slide-in-from-right duration-200"
+        className="relative flex h-full w-full max-w-lg flex-col border-s border-edge bg-surface shadow-2xl transition-transform motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:duration-200"
       >
         {/* Header */}
         <div className="flex items-start justify-between border-b border-edge px-5 py-4">
-          <div className="min-w-0 pr-2">
+          <div className="min-w-0 pe-2">
             <div className="flex items-center gap-2">
               <span className="grid size-7 place-items-center rounded-md bg-panel2 font-bold tabular-nums text-ink text-sm">
                 {spec.code}
@@ -81,7 +81,7 @@ export function StateComplianceDrawer({
             type="button"
             aria-label="Close drawer"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-ink3 transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+            className="grid size-8 place-items-center rounded-lg text-ink3 transition-[color,background-color,transform] hover:bg-panel2 hover:text-ink active:scale-[0.95] pointer-coarse:size-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
             <XIcon className="size-4" aria-hidden />
           </button>

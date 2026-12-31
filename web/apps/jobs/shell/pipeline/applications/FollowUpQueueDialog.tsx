@@ -153,7 +153,7 @@ export function FollowUpQueueDialog({
             <a
               href="/jobs/pipeline/follow-ups"
               onClick={onClose}
-              className="ml-auto px-2 py-1 text-[12px] font-medium text-accent hover:underline"
+              className="ms-auto px-2 py-1 text-[12px] font-medium text-accent hover:underline"
             >
               Open full Follow-ups &amp; History →
             </a>

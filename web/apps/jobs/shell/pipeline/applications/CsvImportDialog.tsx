@@ -305,7 +305,7 @@ export function CsvImportDialog({
                 {fileName ?? 'or paste the rows below'}
               </span>
               {workbook && workbook.sheetNames.length > 1 ? (
-                <label className="ml-auto inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2">
+                <label className="ms-auto inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2">
                   Sheet
                   <select
                     aria-label="Workbook sheet"

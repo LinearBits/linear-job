@@ -197,7 +197,7 @@ export function AIApplySimulatorModal({
             ) : null}
             <label
               className={cn(
-                'ml-auto inline-flex min-h-8 select-none items-center gap-2 text-[12px] font-medium',
+                'ms-auto inline-flex min-h-8 select-none items-center gap-2 text-[12px] font-medium',
                 aiAvailable ? 'cursor-pointer text-ink2' : 'cursor-not-allowed text-ink3',
               )}
             >

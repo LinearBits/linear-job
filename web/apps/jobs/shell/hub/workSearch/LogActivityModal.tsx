@@ -234,7 +234,7 @@ export function LogActivityModal({
               <p
                 id={fieldId('save-error')}
                 role="alert"
-                className="rounded-lg border border-edge border-l-2 border-l-bad bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
+                className="rounded-lg border border-edge border-s-2 border-s-bad bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
               >
                 {saveError}
               </p>

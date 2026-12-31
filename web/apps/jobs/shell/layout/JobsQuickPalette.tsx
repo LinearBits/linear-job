@@ -507,7 +507,7 @@ export function JobsQuickPalette({
                 onClose();
                 onOpenShortcuts();
               }}
-              className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-ink2 transition hover:bg-panel2 hover:text-ink"
+              className="ms-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-ink2 transition hover:bg-panel2 hover:text-ink"
             >
               <KeyboardIcon className="h-3 w-3" aria-hidden />
               All shortcuts

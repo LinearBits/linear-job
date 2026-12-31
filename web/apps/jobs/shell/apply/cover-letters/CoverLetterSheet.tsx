@@ -108,7 +108,7 @@ export function CoverLetterSheet({
       footer={
         editing ? (
           <>
-            <LetterStats text={editBody} className="mr-auto" />
+            <LetterStats text={editBody} className="me-auto" />
             <SideSheetCancel onCancel={onCancelEdit} />
             <button
               type="button"
@@ -129,7 +129,7 @@ export function CoverLetterSheet({
           </>
         ) : confirmDelete ? (
           <>
-            <span className="mr-auto text-[length:var(--fs-xs)] font-medium text-bad">
+            <span className="me-auto text-[length:var(--fs-xs)] font-medium text-bad">
               Delete this letter? This can’t be undone.
             </span>
             <button
@@ -158,7 +158,7 @@ export function CoverLetterSheet({
           </>
         ) : (
           <>
-            <LetterStats text={openLetter.body} className="mr-auto" />
+            <LetterStats text={openLetter.body} className="me-auto" />
             <MoreMenu label="More letter actions" iconOnly>
               {(close) => (
                 <>

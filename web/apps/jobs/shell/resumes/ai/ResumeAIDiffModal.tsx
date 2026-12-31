@@ -294,9 +294,9 @@ export function ResumeAIDiffModal({
                 </span>
               </div>
               {design.rationale && (
-                <p className="mt-1.5 text-[12px] text-ink2 pl-6">{design.rationale}</p>
+                <p className="mt-1.5 text-[12px] text-ink2 ps-6">{design.rationale}</p>
               )}
-              <div className="mt-3 pl-6 flex flex-wrap gap-2 text-[12px]">
+              <div className="mt-3 ps-6 flex flex-wrap gap-2 text-[12px]">
                 {design.templateId && (
                   <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
                     Template: <strong className="capitalize">{design.templateId}</strong>
@@ -373,7 +373,7 @@ export function ResumeAIDiffModal({
 
                   {/* Rationale */}
                   {change.reason && (
-                    <p className="mt-1 text-[12px] text-ink3 italic pl-6">Why: {change.reason}</p>
+                    <p className="mt-1 text-[12px] text-ink3 italic ps-6">Why: {change.reason}</p>
                   )}
 
                   {/* Before / After comparison */}

@@ -329,7 +329,7 @@ export function WorkSearchExportDialog({
 
         <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto">
           {loadError || manualError ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-edge border-l-2 border-l-bad bg-panel2 p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-edge border-s-2 border-s-bad bg-panel2 p-4">
               <p className="flex items-start gap-2 text-[length:var(--fs-xs)] font-semibold text-bad">
                 <AlertTriangleIcon className="mt-px size-4 shrink-0" aria-hidden />
                 {loadError

@@ -166,7 +166,7 @@ export function ResumeCommandPalette({
           <span className="inline-flex items-center gap-1">
             <Kbd keys={['↵']} /> run
           </span>
-          <span className="ml-auto inline-flex items-center gap-1">
+          <span className="ms-auto inline-flex items-center gap-1">
             <CommandIcon className="h-3 w-3" /> Résumé actions
           </span>
         </div>

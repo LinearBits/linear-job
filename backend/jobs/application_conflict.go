@@ -39,9 +39,20 @@ func (v *applicationVersion) UnmarshalJSON(data []byte) error {
 // writeApplicationUpdateError answers a failed application PATCH for the web
 // and the extension alike, and reports whether there was an error.
 func (h *Handler) writeApplicationUpdateError(w http.ResponseWriter, r *http.Request, id, profileID string, err error) bool {
+	var readErr applicationStageReadError
 	switch {
 	case err == nil:
 		return false
+	case errors.As(err, &readErr):
+		httputil.LogAndWriteErrForRequest(w, r, readErr.error, http.StatusInternalServerError, "could not read current application stage")
+	case errors.Is(err, errApplicationStageMissing):
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", err.Error())
+	case errors.Is(err, errTentativeImportOnly):
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Tentative entries are created by forwarded email imports")
+	case errors.Is(err, errTentativeReviewRequired):
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Review the forwarded application before changing its stage")
+	case writeDailyJobLimit(w, err):
+		return true
 	case errors.Is(err, errApplicationVersionConflict):
 		h.writeApplicationConflict(w, r.Context(), id, profileID)
 	case errors.Is(err, errApplicationResumeSelection):

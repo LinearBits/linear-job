@@ -209,16 +209,6 @@ func plausiblePastDate(at time.Time) bool {
 	return at.Year() >= 2000 && !at.After(time.Now().Add(24*time.Hour))
 }
 
-// lockedPreviousStatus is the stage the update moved the application from, as
-// the repository read it under the row lock; a concurrent move between the
-// handler's own read and the update would otherwise name a stale stage.
-func lockedPreviousStatus(app *Application, read string) string {
-	if app != nil && app.previousStatus != "" {
-		return app.previousStatus
-	}
-	return read
-}
-
 func movedStageNote(status string) string {
 	return "Moved to " + applicationStatusLabel(status)
 }
@@ -307,11 +297,8 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		}
 	}
 
-	prevStatus, allowed := h.validateApplicationStageChange(w, r, id, p.ID, upd.Status)
-	if !allowed {
-		return
-	}
-	app, err := h.repo.UpdateApplication(ctx, id, p.ID, upd)
+	writer := applicationWriter{ProfileID: p.ID, Source: ApplicationChangeSourceWeb}
+	app, err := h.patchApplication(ctx, writer, id, upd)
 	if h.writeApplicationUpdateError(w, r, id, p.ID, err) {
 		return
 	}
@@ -319,10 +306,6 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	if from := lockedPreviousStatus(app, prevStatus); upd.Status != nil && from != app.Status {
-		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", from, app.Status, movedStageNote(app.Status))
-	}
-	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	h.attachApplicationFits(r.Context(), p.ID, []*Application{app})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": app})
 }
@@ -403,33 +386,4 @@ func parseNullableUUID(raw json.RawMessage) (set bool, id *string, err error) {
 
 type applicationDatedCreator interface {
 	CreateApplicationWithAppliedAt(ctx context.Context, profileID, jobID, status, jobTitle, jobCompany string, at time.Time) (*Application, bool, error)
-}
-
-// validateApplicationStageChange answers the request and returns false when the
-// stage may not change, including when applying would pass the daily limit.
-func (h *Handler) validateApplicationStageChange(w http.ResponseWriter, r *http.Request, id, profileID string, next *string) (string, bool) {
-	if next == nil {
-		return "", true
-	}
-	prev, err := h.repo.GetApplication(r.Context(), id, profileID)
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not read current application stage")
-		return "", false
-	}
-	if prev == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
-		return "", false
-	}
-	if *next == "tentative" && prev.Status != "tentative" {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Tentative entries are created by forwarded email imports")
-		return "", false
-	}
-	if prev.Status == "tentative" && *next != "tentative" {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Review the forwarded application before changing its stage")
-		return "", false
-	}
-	if startsApplying(prev.Status, *next) && writeDailyJobLimit(w, h.takeDailyApplyFor(r.Context(), profileID, prev)) {
-		return "", false
-	}
-	return prev.Status, true
 }

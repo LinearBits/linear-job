@@ -58,6 +58,51 @@ func TestApplicationResumeSelectionErrorAcrossClients(t *testing.T) {
 	}
 }
 
+func TestMCPApplicationStageRejections(t *testing.T) {
+	for _, tc := range []struct{ name, current, requested, message string }{
+		{"missing application", "", "interviewing", "Application not found."},
+		{"unreviewed import", "tentative", "interviewing", "Review the forwarded application in the Jobs UI before changing its stage."},
+		{"reserved stage", "saved", "tentative", "Invalid status."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &applicationMutationStore{extensionCompanionTestStore: &extensionCompanionTestStore{}}
+			if tc.current != "" {
+				store.application = &Application{ID: testAppID, Status: tc.current}
+			}
+			profile := proProfile()
+			h := newTestHandler(store, fakeAuth{p: profile}, nil, nil, nil, nil)
+			_, err := mcpUpdateApplication(t.Context(), h, profile, map[string]any{
+				"applicationId": testAppID, "status": tc.requested,
+			})
+			var userErr mcpUserError
+			if !errors.As(err, &userErr) || userErr.Error() != tc.message {
+				t.Fatalf("got %v, want MCP error %q", err, tc.message)
+			}
+			if store.writes != 0 || len(store.events) != 0 {
+				t.Fatalf("rejected patch wrote %d times and recorded %d events", store.writes, len(store.events))
+			}
+		})
+	}
+}
+
+func TestMCPApplicationStageEventUsesLockedPreviousStage(t *testing.T) {
+	store := &applicationMutationStore{extensionCompanionTestStore: &extensionCompanionTestStore{
+		updatedApp: &Application{ID: testAppID, Status: "offer", previousStatus: "interviewing"},
+	}}
+	store.application = &Application{ID: testAppID, Status: "applied"}
+	profile := proProfile()
+	h := newTestHandler(store, fakeAuth{p: profile}, nil, nil, nil, nil)
+	_, err := mcpUpdateApplication(t.Context(), h, profile, map[string]any{
+		"applicationId": testAppID, "status": "offer",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(store.events) != 1 || store.events[0].FromStatus != "interviewing" || store.events[0].ToStatus != "offer" {
+		t.Fatalf("unexpected timeline after a concurrent stage change: %+v", store.events)
+	}
+}
+
 func TestApplicationMutationGuardsMatchAcrossWebAndCompanion(t *testing.T) {
 	for _, extension := range []bool{false, true} {
 		for _, tc := range []struct {

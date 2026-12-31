@@ -1,0 +1,157 @@
+{
+  "retrievedAt": "2026-09-09",
+  "assets": [
+    {
+      "companyId": "google",
+      "file": "google.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/google-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "5bcaca44adebed6dda51fb7fbe6bb4d59c6438db591736fbfc3f9bfa425010bb",
+      "sha256": "60621156176ad62d5da7ee93bcd53c0f12eec99122fd6bad6c348a027cb6aa8b",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "meta",
+      "file": "meta.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/meta-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "3f521ee95d7299f2b3eecb5df17c1cd79fabd1d6046aa889497fcdd5125b982d",
+      "sha256": "c289fab17fec1375dfb0a4a4c551a4cba7409558198945a9c731c1c42ef6e1fc",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "amazon",
+      "file": "amazon.svg",
+      "source": "https://github.com/simple-icons/simple-icons/blob/0af835e2949a9222965522780e5e0810d3c53382/icons/amazon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "f7ef379d2ea0da19e63e74e394ec6a1423e335ef785a456729da66a840858dbf",
+      "sha256": "d5049325d627b2192cb83db6d3c7bc17ead384273085be5145318b1eabdca8f9",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "microsoft",
+      "file": "microsoft.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/microsoft-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "0a70bb4ba26d5cf9bbd377a82c7a14c845cda823032547505f7f8baa9921740a",
+      "sha256": "6df8c1407677af13c395872a636af240de4fb60d794fd9004b01f7513dac74ac",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "apple",
+      "file": "apple.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/apple.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "dfeba12cf996e22f174f2b991b0d8d50c722bdf79db8342c607d55cb8b6c5b1e",
+      "sha256": "942b76dae23ab1155868fb07ed0c665ca26ae1992ca1cc1bdce73408338074ef",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "adobe",
+      "file": "adobe.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/adobe-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "443e0339c7ef407c61b77d01f10a2b884b658dcbb1dda1db34521b5b6998c1ae",
+      "sha256": "ec87360d828823eb05384a18fab86552b3d14dbaccf69fe8aa4af8c77ce405e6",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "bloomberg",
+      "file": "bloomberg.svg",
+      "source": "https://github.com/UXAspects/UXAspects/blob/562e22f2ffa7e76e8b80632fa0496884430dc46d/src/icons/ux/bloomberg.svg",
+      "license": "Apache-2.0",
+      "sourceSha256": "066dd63637c51467b85b50874ad06fe8d2a06bf92a3b0f0fffe778f6893a0250",
+      "sha256": "f37085a3d4d283a848ecf31c348c5973d8a6381ee4284800d9f52de35e6357ef",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "uber",
+      "file": "uber.svg",
+      "source": "https://github.com/simple-icons/simple-icons/blob/0af835e2949a9222965522780e5e0810d3c53382/icons/uber.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "8e580232236d43c715637618ce31621f2afc802a22af9b12706dc153c6a52002",
+      "sha256": "e993753f72f06a7f44c6660a75bfc5eb538d20af52adf35d4e46d20b6214bed2",
+      "modifications": [
+        "Retained the U-symbol contour centered in a square viewBox for small-badge legibility; remaining wordmark omitted."
+      ]
+    },
+    {
+      "companyId": "airbnb",
+      "file": "airbnb.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/airbnb-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "050c76a11ae102c77be34a32a149ef6c226f6b3b6b51f862b31af19645887013",
+      "sha256": "27740cfa28d81e06553fa18cbd9e164f3df514f5cf1f6eee4ed1385f66c39a6b",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "linkedin",
+      "file": "linkedin.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/linkedin-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "e14ad9c44fe2388edfd215688583a79a1c27148116191b5e73a85d96b5edc673",
+      "sha256": "6aca0afa55def3737cc9a092b1ac722541952dd53ca97de536cd0563ecc0f7ff",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "salesforce",
+      "file": "salesforce.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/salesforce.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "64146dd7e51386eb07349e2003496ef5be920683a64a4e41d63c91684a107d3f",
+      "sha256": "5a71cb157f4bdaea1e0817dd95b7b059820d792a087d7f60e5b6573e45bae2cf",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    },
+    {
+      "companyId": "oracle",
+      "file": "oracle.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/oracle.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "282101a714c62e917154dce433c3f8a8815f4755172ce8d1c379f253ef4800b9",
+      "sha256": "58594885aca87cf86381a213af6eb04e004b46aa043d3027bda13c6c22b75de1",
+      "modifications": [
+        "Retained the O-symbol contours and adjusted the viewBox; remaining wordmark omitted."
+      ]
+    },
+    {
+      "companyId": "nvidia",
+      "file": "nvidia.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/nvidia.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "5a7d8491e42d335210691072118ed3a17b056e0c98882903af6b2133cb07ddeb",
+      "sha256": "e141da11f21d9d2046175b93cb2d87c76d2eb1b036e5fe2919e5fda413fb3784",
+      "modifications": ["Retained the eye-symbol path and adjusted the viewBox; wordmark omitted."]
+    },
+    {
+      "companyId": "netflix",
+      "file": "netflix.svg",
+      "source": "https://github.com/gilbarbara/logos/blob/a5b65275e761a8347a99eded1101c6b130a06e52/logos/netflix-icon.svg",
+      "license": "CC0-1.0",
+      "sourceSha256": "4c0352402f204bac956259133530fe72465db2535250523ebf6fe38542554674",
+      "sha256": "87e914a0c67357e19cd58b3c6833928c7e0e8ca7ca55ca5c6a504e71297fd279",
+      "modifications": [
+        "Removed editor metadata, fixed pixel dimensions, and redundant title/role; geometry and colors unchanged."
+      ]
+    }
+  ]
+}

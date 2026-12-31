@@ -123,9 +123,12 @@ func run() error {
 			CareersMailDomain:   cfg.CareersMailDomain,
 		})
 	}
+	standaloneRuntime := configureStandaloneDeps(&deps, cfg, client, signer)
 
-	hub := jobhub.New(deps, jobcontract.Config{HostManagedMCP: false})
+	hub := jobhub.New(deps, jobcontract.Config{HostManagedMCP: standaloneRuntime.hostManagedMCP()})
+	wireStandaloneHub(hub, standaloneRuntime)
 	handler := buildHTTPHandlerWithOptions(hub, pool, cfg.TrustProxyHeaders, cfg.AllowedOrigins)
+	handler = wrapStandaloneInternalRoutes(handler, hub, pool, standaloneRuntime)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

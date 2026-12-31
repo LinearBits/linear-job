@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Loader2Icon, SendIcon, SparklesIcon } from 'lucide-react';
+import {
+  DialogShortcutHint,
+  PillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+} from '@linearbits/design/ui/DialogStudio';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
@@ -118,22 +124,30 @@ export function OutreachDialog({
         }}
       >
         <div className="jobs-dialog__body grid gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Channel</span>
-              <select
+          <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_10rem]">
+            <div className="grid gap-1">
+              <span id="outreach-channel-label" className="font-medium text-ink2">
+                Channel
+              </span>
+              <PillChoiceGroup
+                aria-labelledby="outreach-channel-label"
                 value={channel}
-                onChange={(e) => setChannel(e.target.value as 'linkedin' | 'email' | 'call')}
-                className={FIELD}
-              >
-                <option value="linkedin">LinkedIn message</option>
-                <option value="email">Email</option>
-                <option value="call">Call or coffee chat</option>
-              </select>
-            </label>
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Follow up in (days)</span>
+                onChange={setChannel}
+                showIndicator={false}
+                options={[
+                  { value: 'linkedin', label: 'LinkedIn' },
+                  { value: 'email', label: 'Email' },
+                  { value: 'call', label: 'Call' },
+                ]}
+              />
+            </div>
+            <div className="grid gap-1">
+              <div className="flex items-center gap-1.5 font-medium text-ink2">
+                <label htmlFor="outreach-follow-days">Follow up in (days)</label>
+                <SyntaxClauseChip>days</SyntaxClauseChip>
+              </div>
               <input
+                id="outreach-follow-days"
                 type="number"
                 min={1}
                 max={90}
@@ -142,7 +156,18 @@ export function OutreachDialog({
                 onBlur={() => setFollowDays(String(followUpDays))}
                 className={FIELD}
               />
-            </label>
+              <QuickFillChips
+                label="Follow-up days"
+                activeValue={followDays}
+                onPick={setFollowDays}
+                options={[
+                  { label: '3d', value: '3' },
+                  { label: '7d', value: '7' },
+                  { label: '14d', value: '14' },
+                  { label: '30d', value: '30' },
+                ]}
+              />
+            </div>
           </div>
           {contact.matchingApplications.length > 0 ? (
             <label className="grid gap-1">
@@ -207,6 +232,7 @@ export function OutreachDialog({
               onInsert={insertTemplate}
             />
           </div>
+          <DialogShortcutHint label="to log" className="hidden md:inline-flex" />
           <PipelineDialogCancel />
           <Button
             type="submit"

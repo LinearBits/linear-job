@@ -37,7 +37,7 @@ export function CandidateCompareDialog({
 
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-50 grid items-end sm:items-center sm:p-6"
+      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] grid items-end sm:items-center sm:p-6"
       onMouseDown={(event) => {
         if (event.currentTarget === event.target) onClose();
       }}

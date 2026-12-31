@@ -1,0 +1,26 @@
+[
+  {
+    "name": "multi-degree-em-dash",
+    "text": "Ahmed Abdelmaaboud\nSoftware Engineer\nahmed@example.com\n\nEDUCATION\nM.S., Computer Science \u2014 Maharishi University of Management, Fairfield, IA (2017)\n\u2022 Diploma, Telecom Applications Development \u2014 ITI / Ministry of Communication, Giza, Egypt (2012)\n\u2022 B.S., Computer Science \u2014 Cairo University, Cairo, Egypt (2010)\n",
+    "education": [
+      {"institution": "Maharishi University of Management", "degree": "M.S.", "field": "Computer Science", "location": "Fairfield, IA", "endDate": "2017"},
+      {"institution": "ITI / Ministry of Communication", "degree": "Diploma", "field": "Telecom Applications Development", "location": "Giza, Egypt", "endDate": "2012"},
+      {"institution": "Cairo University", "degree": "B.S.", "field": "Computer Science", "location": "Cairo, Egypt", "endDate": "2010"}
+    ]
+  },
+  {
+    "name": "single-degree-two-line",
+    "text": "Alex Morgan\nStaff Software Engineer\nalex.morgan@example.com\n\nEDUCATION\nUniversity of Illinois\nB.S. in Computer Science\n2014 - 2018\n",
+    "education": [
+      {"institution": "University of Illinois", "degree": "B.S.", "field": "Computer Science", "endDate": "2018"}
+    ]
+  },
+  {
+    "name": "bulleted-bsc-variant",
+    "text": "Jordan Lee\njordan@example.com\n\nEDUCATION\n\u2022 B.Sc., Software Engineering \u2014 Stanford University, Palo Alto, CA (2015)\n\u2022 MBA, Business Administration \u2014 Northwind College (2019)\n",
+    "education": [
+      {"institution": "Stanford University", "degree": "B.Sc.", "field": "Software Engineering", "location": "Palo Alto, CA", "endDate": "2015"},
+      {"institution": "Northwind College", "degree": "MBA", "field": "Business Administration", "endDate": "2019"}
+    ]
+  }
+]

@@ -68,7 +68,7 @@ export function PlaceholderWarningDialog({
 
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm"
+      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center p-4 bg-ink/40 backdrop-blur-sm"
       onClick={onClose}
       role="presentation"
     >

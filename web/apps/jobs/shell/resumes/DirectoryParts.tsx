@@ -100,7 +100,7 @@ export function DirectoryPeekModal({
   return (
     <div
       ref={peekRef}
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+      className="fixed inset-0 z-[var(--z-modal,100)] grid place-items-center bg-black/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={peekTitleId}

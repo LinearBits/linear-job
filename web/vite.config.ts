@@ -1,0 +1,67 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import react from '@vitejs/plugin-react';
+import { defineConfig, loadEnv } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+import { normalizePwaBase, serviceWorkerScopeForBase } from '@linearbits/shared/pwa/scope';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const base = normalizePwaBase(process.env.VITE_APP_BASE_PATH || '/jobs/');
+const swScope = serviceWorkerScopeForBase(base);
+
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, here, '');
+  const jobsApiTarget = env.VITE_JOBS_API_URL || 'http://127.0.0.1:8082';
+  const coreApiTarget = env.VITE_CORE_API_URL || 'http://127.0.0.1:8080';
+
+  return {
+    base,
+    plugins: [
+      react(),
+      VitePWA({
+        registerType: 'autoUpdate',
+        injectRegister: 'auto',
+        scope: swScope,
+        manifest: {
+          name: 'Linear Jobs',
+          short_name: 'Linear Jobs',
+          description: 'Job search, pipeline tracking, Resume Studio, AI Apply, and hiring workspace.',
+          start_url: base,
+          scope: swScope,
+          display: 'standalone',
+          theme_color: '#171717',
+          background_color: '#171717',
+        },
+        workbox: {
+          maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          navigateFallback: `${base}index.html`,
+          navigateFallbackAllowlist: [/^\/jobs(?:\/|$)/],
+          navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/ws(?:\/|$)/, /^\/healthz$/],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        },
+      }),
+    ],
+    resolve: {
+      alias: {
+        '@': path.join(here, 'standalone'),
+        '@jobs': path.join(here, 'apps/jobs'),
+        '@jobs-platform': path.join(here, 'jobsPlatform'),
+        '@linearbits/jobs-contracts': path.join(here, 'host-contracts'),
+      },
+    },
+    server: {
+      port: 5176,
+      strictPort: true,
+      proxy: {
+        '/api/jobs': { target: jobsApiTarget, changeOrigin: true },
+        '/api/resumes': { target: jobsApiTarget, changeOrigin: true },
+        '/api': { target: coreApiTarget, changeOrigin: true },
+        '/healthz': { target: jobsApiTarget, changeOrigin: true },
+      },
+    },
+    build: {
+      outDir: path.join(here, 'dist'),
+      emptyOutDir: true,
+    },
+  };
+});

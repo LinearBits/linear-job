@@ -58,7 +58,7 @@ export function JobsDialogHeader({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+          className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 pointer-coarse:size-11"
         >
           <XIcon className="h-4 w-4" aria-hidden />
         </button>

@@ -78,7 +78,7 @@ export function DirectoryCard({
               ? `Opening ${resumeLabel(entry)}`
               : `View ${resumeLabel(entry)}`
           }
-          className="resume-directory-card__secondary h-8 flex-1 rounded-lg border border-edge bg-panel px-3 text-xs font-medium text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-50"
+          className="resume-directory-card__secondary h-8 flex-1 rounded-lg border border-edge bg-panel px-3 text-xs font-medium text-ink2 transition-[border-color,background-color,color,transform] duration-150 hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink active:scale-[0.97] disabled:opacity-50"
         >
           {isOpening && !opening.customize ? (
             <Loader2Icon className="h-3 w-3 animate-spin mx-auto" aria-hidden />
@@ -96,7 +96,7 @@ export function DirectoryCard({
               ? `Opening ${resumeLabel(entry)} to tailor`
               : `Tailor ${resumeLabel(entry)}`
           }
-          className="resume-directory-card__primary inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-xs font-semibold text-[var(--accent-contrast)] transition hover:brightness-95 disabled:opacity-50"
+          className="resume-directory-card__primary inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-xs font-semibold text-[var(--accent-contrast)] transition-[filter,transform] duration-150 hover:brightness-95 active:scale-[0.97] disabled:opacity-50"
         >
           {isOpening && opening.customize ? (
             <Loader2Icon className="mx-auto h-3 w-3 animate-spin" aria-hidden />

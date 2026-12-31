@@ -249,7 +249,10 @@ export function CandidateDetailDrawer({
 
   return (
     <PanelContext.Provider value={panel}>
-      <div className="jobs-dialog-backdrop fixed inset-0 z-50 flex justify-end" role="presentation">
+      <div
+        className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex justify-end"
+        role="presentation"
+      >
         <button
           type="button"
           tabIndex={-1}
@@ -262,7 +265,7 @@ export function CandidateDetailDrawer({
           role="dialog"
           aria-modal="true"
           aria-labelledby="candidate-detail-title"
-          className="jobs-dialog relative z-10 h-full w-full max-w-xl overflow-y-auto overscroll-contain rounded-none border-y-0 border-r-0 bg-bg sm:rounded-l-[calc(var(--radius)+0.5rem)] xl:max-w-[62rem]"
+          className="jobs-dialog relative z-10 h-full w-full max-w-xl overflow-y-auto overscroll-contain rounded-none border-y-0 border-e-0 bg-bg sm:rounded-s-[calc(var(--radius)+0.5rem)] xl:max-w-[62rem]"
         >
           <header className="jobs-dialog__head sticky top-0 z-10 bg-panel/95 backdrop-blur">
             <Monogram name={detail?.candidateName ?? 'Application'} size="md" />
@@ -416,7 +419,7 @@ export function CandidateDetailDrawer({
                     ) : null}
                   </div>
                 </div>
-                <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4 xl:border-l xl:border-[var(--jobs-hairline)] xl:pl-5">
+                <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4 xl:border-s xl:border-[var(--jobs-hairline)] xl:ps-5">
                   <div className="order-2 grid min-w-0 gap-2.5 xl:order-none">
                     <div className="grid gap-2.5 rounded-theme bg-[var(--jobs-muted-fill)] p-2.5 sm:grid-cols-2">
                       <EmployerField

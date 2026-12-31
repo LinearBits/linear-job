@@ -103,7 +103,7 @@ export function ApplicationDetailRemoveFooter({
 }) {
   return (
     <div role="alert" className="flex flex-wrap items-center justify-end gap-2">
-      <span className="mr-auto text-[length:var(--fs-xs)] text-ink2">
+      <span className="me-auto text-[length:var(--fs-xs)] text-ink2">
         Remove this application permanently? This can’t be undone.
       </span>
       <Button variant="quiet" size="xs" onClick={onCancel}>

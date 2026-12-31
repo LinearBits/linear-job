@@ -63,22 +63,25 @@ export function HomeCard({
       aria-labelledby={id}
       className="jobs-card jobs-home-card flex min-w-0 flex-col border-border-default bg-surface-100"
     >
-      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
+      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border-muted/70 px-4 py-1.5">
         <h2
           id={id}
-          className="min-w-0 flex-[1_1_8rem] break-words text-[14px] font-semibold text-foreground"
+          className="min-w-0 flex-[1_1_8rem] break-words text-[14px] font-semibold tracking-[-0.01em] text-foreground"
         >
           {title}
           {count > 0 ? <span className="jobs-home-card__count">{count}</span> : null}
         </h2>
         {action ? (
-          <Link to={action.to} className="jobs-card__link ms-auto shrink-0">
+          <Link to={action.to} className="jobs-card__link group/link ms-auto shrink-0">
             {action.label}
-            <ArrowRightIcon className="h-3 w-3" aria-hidden />
+            <ArrowRightIcon
+              className="h-3 w-3 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover/link:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100 rtl:group-hover/link:-translate-x-0.5"
+              aria-hidden
+            />
           </Link>
         ) : null}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 pt-1">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 pt-3">{children}</div>
     </section>
   );
 }

@@ -1,0 +1,53 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "linearml-resume"
+version = "0.1.0"
+license = "AGPL-3.0-or-later"
+authors = [{ name = "Ahmed Abdelmaaboud" }]
+description = "FastAPI service for deterministic resume extraction and parsing."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "beautifulsoup4>=4.13,<5",
+  "dateparser>=1.2,<2",
+  "fastapi>=0.139,<0.140",
+  "lxml>=6,<7",
+  "markdown-it-py>=4,<5",
+  "odfpy>=1.4,<2",
+  "phonenumbers>=9,<10",
+  "pydantic-settings>=2.10,<3",
+  "pypdf[crypto]>=7.2,<8",
+  "python-docx>=1.2,<2",
+  "python-multipart>=0.0.20,<1",
+  "rapidfuzz>=3.13,<4",
+  "striprtf>=0.0.29,<1",
+  "uvicorn[standard]>=0.35,<1",
+]
+
+[project.scripts]
+linearml-resume-api = "linearml_resume.main:run"
+linear-ml-resume = "linearml_resume.main:run"
+
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/tests", "/Dockerfile", "/.env.example"]
+exclude = ["**/.runtime", "**/.env", "**/.env.local", "**/.venv"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/linearml_resume", "src/linearml_core"]
+
+[tool.pytest.ini_options]
+addopts = "-ra --strict-markers"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

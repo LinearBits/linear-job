@@ -87,38 +87,42 @@ export function HubCard({
     <li>
       <Link
         to={to}
-        className={cn(
-          focusRing,
-          'group flex h-full min-w-0 items-start gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-3.5 transition-colors hover:border-border-control-hover hover:bg-[var(--jh-soft)] motion-reduce:transition-none',
-        )}
+        className="jobs-card jobs-card--interactive group flex h-full min-w-0 flex-col gap-3 p-4 motion-reduce:transition-none"
       >
-        <span
-          aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:border-[var(--jh-line)] group-hover:bg-[var(--jh-soft)] group-hover:text-[var(--jh-ink)]"
-        >
-          <Icon className="size-4" />
+        <span className="flex w-full items-start justify-between gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-[var(--jobs-radius-icon,var(--radius))] border border-border-muted bg-surface-75 text-foreground-light shadow-[var(--surface-rim,none)] transition-[border-color,color,background-color] duration-150 group-hover:border-[var(--jh-line)] group-hover:bg-[var(--jh-soft)] group-hover:text-[var(--jh-ink)]"
+          >
+            <Icon className="size-4" strokeWidth={1.6} />
+          </span>
+          {badge ? (
+            <span className="rounded-full border border-border-muted bg-surface-75/80 px-2 py-0.5 font-mono text-[12px] leading-4 font-medium text-ink3 tabular-nums">
+              {badge}
+            </span>
+          ) : null}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-1.5">
-            <span className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-center justify-between gap-2">
+            <span
+              className={cn(
+                chromeText.sm,
+                'min-w-0 [overflow-wrap:anywhere] font-semibold tracking-[-0.01em] text-ink',
+              )}
+            >
               {title}
             </span>
-            {badge ? (
-              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[12px] font-medium text-ink3">
-                {badge}
-              </span>
-            ) : null}
+            {chevron}
           </span>
-          <span className={cn(chromeText.xs, '[overflow-wrap:anywhere] text-ink3')}>
+          <span className={cn(chromeText.xs, 'line-clamp-2 leading-[1.45] text-ink3')}>
             {description}
           </span>
           {summary !== undefined ? (
-            <span className={cn(chromeText.xs, 'mt-1 font-medium text-[var(--jh-ink)]')}>
+            <span className={cn(chromeText.xs, 'mt-auto pt-1.5 font-medium text-[var(--jh-ink)]')}>
               {summary}
             </span>
           ) : null}
         </span>
-        <span className="mt-0.5">{chevron}</span>
       </Link>
     </li>
   );

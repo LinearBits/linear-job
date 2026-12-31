@@ -1,0 +1,54 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "useDefineForClassFields": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "forceConsistentCasingInFileNames": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./standalone/*"],
+      "@jobs/*": ["./apps/jobs/*"],
+      "@jobs-platform/*": ["./jobsPlatform/*"],
+      "@test/*": ["./standalone/test/*"],
+      "@linearbits/jobs-contracts/*": ["./host-contracts/*"],
+      "@linearbits/sdk": ["./node_modules/@linearbits/sdk/dist/index.d.ts"],
+      "@linearbits/sdk/*": ["./node_modules/@linearbits/sdk/dist/*.d.ts"]
+    }
+  },
+  "include": [
+    "./standalone/**/*.ts",
+    "./standalone/**/*.tsx",
+    "./apps/**/*.ts",
+    "./apps/**/*.tsx",
+    "./jobsPlatform/**/*.ts",
+    "./jobsPlatform/**/*.tsx",
+    "./modules/**/*.ts",
+    "./modules/**/*.tsx",
+    "./host-contracts/**/*.ts",
+    "./host-contracts/**/*.tsx"
+  ],
+  "exclude": [
+    "./node_modules",
+    "./dist",
+    "./standalone/testSetup.ts",
+    "./**/*.test.ts",
+    "./**/*.test.tsx",
+    "./**/*.spec.ts",
+    "./**/*.spec.tsx"
+  ]
+}

@@ -10,6 +10,11 @@ import {
   SendIcon,
   SparklesIcon,
 } from 'lucide-react';
+import {
+  DialogShortcutHint,
+  FormProgressPill,
+  PillChoiceGroup,
+} from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
@@ -169,12 +174,18 @@ export function NewKitDialog({
 
   const linkInvalid = linkTouched && linkError;
   const typed = [posting, jobTitle, company, jobUrl, instructions].some((text) => text.trim());
+  const readySteps = (tooShort ? 0 : 1) + (activeResumeId ? 1 : 0);
   return (
     <PipelineDialog
       title="New application kit"
       description="Paste a job description; get a tracked application with a tailored résumé, a cover letter and a follow-up."
       icon={PackagePlusIcon}
       onClose={onClose}
+      onSubmitShortcut={() => {
+        if (!busy && !tooShort && activeResumeId && jobLink !== null) {
+          void submit({ preventDefault: () => undefined } as FormEvent);
+        }
+      }}
       dirty={!busy && typed}
       discardBody="What you entered for this kit has not been used yet."
       className="max-w-4xl"
@@ -310,22 +321,14 @@ export function NewKitDialog({
                   </select>
                 )}
               </div>
-              <div className="grid gap-1">
-                <label htmlFor={`${ids}-tone`} className={APPLY_LABEL}>
-                  Letter tone
-                </label>
-                <select
-                  id={`${ids}-tone`}
-                  className={APPLY_INPUT}
+              <div className="grid gap-1.5">
+                <span className={APPLY_LABEL}>Letter tone</span>
+                <PillChoiceGroup
+                  aria-label="Letter tone"
                   value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                >
-                  {TONES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setTone}
+                  options={TONES.map((t) => ({ value: t.value, label: t.label }))}
+                />
               </div>
             </div>
             <div className="grid gap-1">
@@ -351,6 +354,16 @@ export function NewKitDialog({
           </div>
         </div>
         <div className="jobs-dialog__foot">
+          <div className="me-auto flex flex-wrap items-center gap-2.5">
+            <FormProgressPill
+              completed={readySteps}
+              total={2}
+              nextLabel={
+                tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
+              }
+            />
+            <DialogShortcutHint label="to build" />
+          </div>
           <PipelineDialogCancel />
           <button
             tabIndex={busy || tooShort || !activeResumeId ? -1 : 0}

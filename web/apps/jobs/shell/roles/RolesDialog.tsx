@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LayersIcon, Loader2Icon, PauseIcon, PlayIcon, Trash2Icon } from 'lucide-react';
+import {
+  MultiPillChoiceGroup,
+  QuickFillChips,
+  SyntaxClauseChip,
+} from '@linearbits/design/ui/DialogStudio';
 import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { contractTypeLabel, employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
@@ -428,9 +433,15 @@ export function RolesDialog({
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 sm:col-span-2">
-                <span className={LABEL}>Minimum hourly rate (optional, $/hr)</span>
+              <div className="grid gap-1 sm:col-span-2">
+                <div className="flex items-center gap-1.5">
+                  <label htmlFor="roles-min-hourly" className={LABEL}>
+                    Minimum hourly rate (optional, $/hr)
+                  </label>
+                  <SyntaxClauseChip>$/hr</SyntaxClauseChip>
+                </div>
                 <input
+                  id="roles-min-hourly"
                   type="number"
                   min={0}
                   step="any"
@@ -439,29 +450,33 @@ export function RolesDialog({
                   value={minHourlyRate}
                   onChange={(e) => setMinHourlyRate(e.target.value)}
                 />
-              </label>
+                <QuickFillChips
+                  label="Hourly rate presets"
+                  activeValue={minHourlyRate}
+                  onPick={setMinHourlyRate}
+                  options={[
+                    { label: '$65', value: '65' },
+                    { label: '$75', value: '75' },
+                    { label: '$95', value: '95' },
+                    { label: '$120', value: '120' },
+                    { label: 'Any', value: '' },
+                  ]}
+                />
+              </div>
             </div>
             {copyFrom ? (
-              <fieldset className="flex flex-wrap gap-x-3 gap-y-1.5">
-                <legend className={`${LABEL} mb-1`}>What to copy</legend>
-                {ROLE_COPY_PARTS.map((part) => (
-                  <label
-                    key={part.id}
-                    className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={copy.includes(part.id)}
-                      onChange={(e) =>
-                        setCopy((prev) =>
-                          e.target.checked ? [...prev, part.id] : prev.filter((p) => p !== part.id),
-                        )
-                      }
-                    />
-                    {part.label}
-                  </label>
-                ))}
-              </fieldset>
+              <div className="grid gap-1.5">
+                <span className={LABEL}>What to copy</span>
+                <MultiPillChoiceGroup
+                  aria-label="What to copy"
+                  values={copy}
+                  onChange={setCopy}
+                  options={ROLE_COPY_PARTS.map((part) => ({
+                    value: part.id,
+                    label: part.label,
+                  }))}
+                />
+              </div>
             ) : null}
             <p className="text-[length:var(--fs-2xs)] text-ink3">
               Set the rest under AI Apply › Settings once this role is picked.

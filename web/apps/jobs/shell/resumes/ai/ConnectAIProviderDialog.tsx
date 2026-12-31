@@ -397,7 +397,7 @@ function ConnectDialogBody({
 
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-3 backdrop-blur-sm sm:p-4"
+      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center bg-ink/40 p-3 backdrop-blur-sm sm:p-4"
       onClick={close}
       role="presentation"
     >

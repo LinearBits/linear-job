@@ -162,7 +162,10 @@ export function JobsLiveFeedbackStage({
             </button>
           </div>
 
-          <LandingFeedbackBadge className="w-full" tone={tailored || stageIdx > 0 ? 'success' : 'info'}>
+          <LandingFeedbackBadge
+            className="w-full"
+            tone={tailored || stageIdx > 0 ? 'success' : 'info'}
+          >
             {stage === 'Interview'
               ? `Interview stage active — ${role.interviewNote} queued in Jobs Interviews.`
               : tailored

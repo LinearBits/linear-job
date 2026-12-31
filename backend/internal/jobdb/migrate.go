@@ -21,7 +21,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	return migrate.Tree(fsys).Migrate(ctx, pool, migrate.ApprovalFromEnv())
+	return migrateWithConfiguredModules(ctx, pool, fsys)
 }
 
 func resolveMigrateFS(dir string) (fs.FS, error) {

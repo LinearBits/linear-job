@@ -1,6 +1,12 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2Icon, Link2Icon, Loader2Icon, SparklesIcon } from 'lucide-react';
+import {
+  DialogShortcutHint,
+  FormProgressPill,
+  QuickFillChips,
+  SyntaxClauseChip,
+} from '@linearbits/design/ui/DialogStudio';
 import { fetchJobUrlPreview } from './urlPreviewApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -188,6 +194,8 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
     location !== start.location ||
     Boolean(description.trim());
 
+  const requiredDone = (title.trim() ? 1 : 0) + (company.trim() ? 1 : 0);
+
   return (
     <PipelineDialog
       title="Add a job"
@@ -199,6 +207,9 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       icon={Link2Icon}
       className="max-w-xl"
       onClose={onClose}
+      onSubmitShortcut={() => {
+        if (!saving) void save();
+      }}
       dirty={edited && !tracked}
       discardBody="This job has not been saved."
       busy={saving}
@@ -216,8 +227,18 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
         className="contents"
       >
         <fieldset disabled={saving} className="jobs-dialog__body grid min-w-0 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <FormProgressPill
+              completed={requiredDone}
+              total={2}
+              nextLabel={!title.trim() ? 'Role title' : !company.trim() ? 'Company' : undefined}
+            />
+          </div>
           <div className="grid gap-1 text-xs font-medium text-ink2">
-            <label htmlFor={urlInputId}>Job link</label>
+            <div className="inline-flex items-center gap-1.5">
+              <label htmlFor={urlInputId}>Job link</label>
+              <SyntaxClauseChip>autofill</SyntaxClauseChip>
+            </div>
             <div className="flex gap-2">
               <input
                 id={urlInputId}
@@ -279,16 +300,29 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
               />
             </Labelled>
           </div>
-          <Labelled label="Location / work mode">
-            <input
-              name="location"
-              type="text"
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="Remote (US) or Austin, TX"
-              className={FIELD}
+          <div className="grid gap-1.5">
+            <Labelled label="Location / work mode">
+              <input
+                name="location"
+                type="text"
+                value={location}
+                onChange={(event) => setLocation(event.target.value)}
+                placeholder="Remote (US) or Austin, TX"
+                className={FIELD}
+              />
+            </Labelled>
+            <QuickFillChips
+              label="Quick work modes"
+              activeValue={location}
+              onPick={setLocation}
+              options={[
+                { label: 'Remote (US)', value: 'Remote (US)' },
+                { label: 'Remote (Global)', value: 'Remote (Global)' },
+                { label: 'Hybrid', value: 'Hybrid' },
+                { label: 'On-site', value: 'On-site' },
+              ]}
             />
-          </Labelled>
+          </div>
           <Labelled label="Job description (scores your match)">
             <textarea
               name="description"
@@ -335,6 +369,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
           ) : null}
         </fieldset>
         <div className="jobs-dialog__foot">
+          <DialogShortcutHint className="me-auto" label="to save" />
           <PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>
           <button tabIndex={0} type="submit" disabled={saving} className="jobs-btn-hue">
             {saving ? 'Saving…' : 'Save to Pipeline'}

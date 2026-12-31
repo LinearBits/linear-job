@@ -9,6 +9,10 @@ coverage/
 *.out
 .tmp/
 .local/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
 
 # Local agent skills
 .agents/*

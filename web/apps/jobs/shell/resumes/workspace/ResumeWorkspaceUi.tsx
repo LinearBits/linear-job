@@ -106,7 +106,7 @@ export function ResumeDialog({
   if (!open) return null;
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-start justify-center p-4 pt-[min(12vh,6rem)]"
+      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-4 pt-[min(12vh,6rem)]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();

@@ -46,8 +46,7 @@ const EXTENSION_HIGHLIGHTS = [
   {
     id: 'capture',
     title: '26+ ATS platforms & LinkedIn',
-    detail:
-      'Capture roles from Greenhouse, Lever, Ashby, Workday, and LinkedIn in one click.',
+    detail: 'Capture roles from Greenhouse, Lever, Ashby, Workday, and LinkedIn in one click.',
     icon: BookmarkCheckIcon,
   },
   {

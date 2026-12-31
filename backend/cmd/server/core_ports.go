@@ -157,32 +157,32 @@ func (c *corePorts) RecordAIUsageEvent(ctx context.Context, event jobcontract.AI
 	return c.client.RecordAIUsageEvent(ctx, event)
 }
 
-func (c *corePorts) GetAIProviderForProfile(context.Context, string, string) (jobcontract.AIProviderCredential, bool, error) {
-	return jobcontract.AIProviderCredential{}, false, nil
+func (c *corePorts) GetAIProviderForProfile(ctx context.Context, profileID, provider string) (jobcontract.AIProviderCredential, bool, error) {
+	return c.client.GetAIProviderForProfile(ctx, profileID, provider)
 }
 
-func (c *corePorts) GetActiveAIProviderForProfile(context.Context, string) (jobcontract.AIProviderCredential, bool, error) {
-	return jobcontract.AIProviderCredential{}, false, nil
+func (c *corePorts) GetActiveAIProviderForProfile(ctx context.Context, profileID string) (jobcontract.AIProviderCredential, bool, error) {
+	return c.client.GetActiveAIProviderForProfile(ctx, profileID)
 }
 
-func (c *corePorts) ListAIProviderIntegrations(context.Context, string) ([]jobcontract.AIProviderIntegrationStatus, error) {
-	return []jobcontract.AIProviderIntegrationStatus{}, nil
+func (c *corePorts) ListAIProviderIntegrations(ctx context.Context, profileID string) ([]jobcontract.AIProviderIntegrationStatus, error) {
+	return c.client.ListAIProviderIntegrations(ctx, profileID)
 }
 
-func (c *corePorts) GetAIFeatureRoutesForProfile(context.Context, string) (map[string]jobcontract.AIFeatureRoute, error) {
-	return map[string]jobcontract.AIFeatureRoute{}, nil
+func (c *corePorts) GetAIFeatureRoutesForProfile(ctx context.Context, profileID string) (map[string]jobcontract.AIFeatureRoute, error) {
+	return c.client.GetAIFeatureRoutesForProfile(ctx, profileID)
 }
 
-func (c *corePorts) GetOpenAIKeyForProfile(context.Context, string) (string, bool, error) {
-	return "", false, nil
+func (c *corePorts) GetOpenAIKeyForProfile(ctx context.Context, profileID string) (string, bool, error) {
+	return c.client.GetOpenAIKeyForProfile(ctx, profileID)
 }
 
 func (c *corePorts) IsAIPlatformEligible(ctx context.Context, profileID string) (bool, error) {
 	return c.client.IsAIPlatformEligible(ctx, profileID)
 }
 
-func (c *corePorts) UploadToActiveStorage(context.Context, string, string, string, []byte) (jobcontract.StorageUploadResult, error) {
-	return jobcontract.StorageUploadResult{}, jobcontract.ErrStorageNotConfigured
+func (c *corePorts) UploadToActiveStorage(ctx context.Context, profileID, filename, contentType string, data []byte) (jobcontract.StorageUploadResult, error) {
+	return c.client.UploadToActiveStorage(ctx, profileID, filename, contentType, data)
 }
 
 func (c *corePorts) Require(ctx context.Context, opts jobcontract.ResolveOptions, flag string) (int, string) {

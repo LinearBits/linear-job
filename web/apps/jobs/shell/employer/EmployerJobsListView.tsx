@@ -359,7 +359,7 @@ export function EmployerJobsListView({
                       <FilePlus2Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
                       {template.title}
                     </span>
-                    <span className="mt-0.5 line-clamp-2 block text-[length:var(--fs-xs)] leading-snug text-ink3">
+                    <span className="mt-0.5 line-clamp-2 text-[length:var(--fs-xs)] leading-snug text-ink3">
                       {template.when ?? 'One of your templates'}
                     </span>
                   </button>

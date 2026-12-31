@@ -87,10 +87,7 @@ export function HubCard({
     <li>
       <Link
         to={to}
-        className={cn(
-          focusRing,
-          'jobs-card jobs-card--interactive group flex h-full min-w-0 flex-col gap-3 p-4 motion-reduce:transition-none',
-        )}
+        className="jobs-card jobs-card--interactive group flex h-full min-w-0 flex-col gap-3 p-4 motion-reduce:transition-none"
       >
         <span className="flex w-full items-start justify-between gap-2">
           <span

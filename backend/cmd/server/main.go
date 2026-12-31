@@ -221,6 +221,9 @@ func buildHTTPHandlerWithOptions(hub *jobhub.Hub, pool *pgxpool.Pool, trustProxy
 	if hub != nil {
 		hub.Register(mux)
 	}
+	if spa := httputil.NewSPAHandler(strings.TrimSpace(os.Getenv("SPA_DIST_DIR"))); spa != nil {
+		mux.Handle("/", spa)
+	}
 	limiter := ratelimit.NewKeyed(globalRateBurst, globalRateWindow)
 	ipResolver := clientip.ResolverFromEnv()
 	return logging.RequestIDMiddleware(trustProxyHeaders)(

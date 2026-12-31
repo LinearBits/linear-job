@@ -247,31 +247,18 @@ func mcpUpdateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 		upd.ExpectedUpdatedAt = ts
 	}
 
-	prevStatus := ""
-	if upd.Status != nil {
-		prev, err := h.repo.GetApplication(ctx, id, p.ID)
-		if err != nil {
-			return nil, err
-		}
-		if prev == nil {
-			return nil, mcpUserError{"Application not found."}
-		}
-		if prev.Status == "tentative" {
-			return nil, mcpUserError{"Review the forwarded application in the Jobs UI before changing its stage."}
-		}
-		if startsApplying(prev.Status, *upd.Status) {
-			if err := h.takeDailyApplyFor(ctx, p.ID, prev); err != nil {
-				var limit *dailyJobLimitError
-				if errors.As(err, &limit) {
-					return nil, mcpUserError{limit.msg}
-				}
-				return nil, err
-			}
-		}
-		prevStatus = prev.Status
+	writer := applicationWriter{ProfileID: p.ID, Source: ApplicationChangeSourceWeb}
+	app, err := h.patchApplication(ctx, writer, id, upd)
+	if errors.Is(err, errApplicationStageMissing) {
+		return nil, mcpUserError{"Application not found."}
 	}
-
-	app, err := h.repo.UpdateApplication(ctx, id, p.ID, upd)
+	if errors.Is(err, errTentativeReviewRequired) {
+		return nil, mcpUserError{"Review the forwarded application in the Jobs UI before changing its stage."}
+	}
+	var limit *dailyJobLimitError
+	if errors.As(err, &limit) {
+		return nil, mcpUserError{limit.msg}
+	}
 	if errors.Is(err, errApplicationVersionConflict) {
 		return nil, mcpUserError{applicationConflictMessage}
 	}
@@ -284,10 +271,6 @@ func mcpUpdateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 	if app == nil {
 		return nil, mcpUserError{"Application not found."}
 	}
-	if from := lockedPreviousStatus(app, prevStatus); upd.Status != nil && from != app.Status {
-		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", from, app.Status, movedStageNote(app.Status))
-	}
-	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	out := appBrief(*app)
 	out["notes"] = app.Notes
 	out["priority"] = app.Priority

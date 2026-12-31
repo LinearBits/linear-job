@@ -268,11 +268,7 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 			}
 		}
 	}
-	prevStatus, allowed := h.validateApplicationStageChange(w, r, id, profileID, upd.Status)
-	if !allowed {
-		return
-	}
-	updated, err := h.repo.UpdateApplication(r.Context(), id, profileID, upd)
+	updated, err := h.patchApplication(r.Context(), writer, id, upd)
 	if h.writeApplicationUpdateError(w, r, id, profileID, err) {
 		return
 	}
@@ -280,11 +276,6 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
-	h.recordApplicationWriter(r.Context(), writer, updated.ID)
-	if from := lockedPreviousStatus(updated, prevStatus); upd.Status != nil && from != updated.Status {
-		h.recordWriterStageEvent(r.Context(), writer, updated.ID, from, updated.Status, movedStageNote(updated.Status))
-	}
-	h.publishApplication(profileID, updated, writer.Source)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"status":      updated.Status,
 		"application": updated,

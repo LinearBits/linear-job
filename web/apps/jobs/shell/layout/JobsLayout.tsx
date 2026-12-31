@@ -34,7 +34,6 @@ import { jobsPageTitle, jobsRouteHasTour, resolveJobsRoute } from '@jobs/shell/n
 import '@jobs/shell/studio/studio.css';
 import { JobsPageFallback } from './JobsPageFallback';
 import { useJobsDensity } from './useJobsDensity';
-import { useJobsRailToolsMode } from './useJobsRailToolsMode';
 
 export { JobsPageFallback };
 
@@ -99,7 +98,6 @@ function JobsLayoutContent() {
   const accessDenied = useJobsAccessDenied();
   const actionsInHeader = useAppHeaderActionsAvailable();
   const signedIn = Boolean(auth.configured && !auth.loading && userId && !auth.isAnonymous);
-  const railTools = useJobsRailToolsMode(actionsInHeader ? 'header' : 'page', signedIn);
   const jobsRoute = resolveJobsRoute(pathname);
   const { hue } = jobsRoute;
   const tourable = !accessDenied && jobsRouteHasTour(jobsRoute);
@@ -162,7 +160,7 @@ function JobsLayoutContent() {
           <JobsRightRail />
         </div>
         <JobsStudioBar />
-        {railTools ? null : <JobsNavDrawer />}
+        {actionsInHeader ? null : <JobsNavDrawer />}
         <RolesDialogHost />
         <MailOutboxBar />
       </div>

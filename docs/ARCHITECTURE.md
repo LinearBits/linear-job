@@ -899,8 +899,8 @@ hooks in `web/apps/jobs/shell/nav/useJobsNav.ts`; header and drawer links share
 Desktop has two levels and no more. The platform rail lists the areas; under the header,
 `web/apps/jobs/shell/nav/JobsAreaTabs.tsx` lists the pages of the area the member is in as one tab
 row (Applications, Follow-ups, Inbox, Interviews, Network, Work search under Pipeline). The row sits
-on the page frame's 96rem measure, scrolls sideways when it is too long, and is hidden for an area
-with one page. A page keeps one name everywhere: the tab, the page title, the Jump palette and the
+on the page frame's 96rem measure, marks the current page with the area's color, scrolls sideways
+when it is too long, and is hidden for an area with one page. A page keeps one name everywhere: the tab, the page title, the Jump palette and the
 drawer all read the label in the navigation map.
 
 Where Jobs runs without the platform header (tests and embeds),
@@ -913,9 +913,11 @@ waiting for input. Choosing a page never submits an application.
 
 Left and right arrows move across the header and switch open menus. Down opens a menu at the current
 page or first link. Escape returns focus to the trigger. The menus stay mounted as Learn's rail
-expands. The remaining width after the tools determines when links and menus fold into the drawer or
-rail. On phones and small tablets the ellipsis opens the member's tools, including credits and
-notifications.
+expands. When the standalone header has 30rem or less for navigation, one current-page trigger
+opens a drawer with workspace pages and saved pins. The workspace menu owns Jump, Jobs settings,
+role searches and keyboard shortcuts at every width. On phones and small tablets the ellipsis
+opens the member's standalone tools, including credits and notifications. In the platform, the
+host supplies the navigation drawer.
 
 ### Shared controls and unsaved edits
 

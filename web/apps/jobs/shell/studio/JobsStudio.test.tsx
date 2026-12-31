@@ -239,6 +239,11 @@ describe('Jobs Studio components', () => {
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
+    const drawer = within(screen.getByRole('dialog', { name: 'Jobs navigation' }));
+    expect(drawer.queryByRole('link', { name: /settings/i })).toBeNull();
+    for (const name of [/jump to a page/i, /keyboard shortcuts/i, /role search/i]) {
+      expect(drawer.queryByRole('button', { name })).toBeNull();
+    }
     expect(within(pages).getByRole('button', { name: 'Find jobs', expanded: true })).toBeTruthy();
     for (const name of [/^Pipeline/, 'Apply']) {
       const trigger = within(pages).getByRole('button', { name, expanded: false });

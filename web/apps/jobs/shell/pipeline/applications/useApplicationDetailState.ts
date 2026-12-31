@@ -34,6 +34,8 @@ export function useApplicationDetailNotes({
   const { push } = useToast();
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const [notes, setNotes] = useState(app.notes);
+  const notesDraftRef = useRef(notes);
+  notesDraftRef.current = notes;
   // Saved notes read as prose; the raw text is one click away. Empty notes open ready to type.
   const [editingNotes, setEditingNotes] = useState(!app.notes.trim());
   const [savingNotes, setSavingNotes] = useState(false);
@@ -44,7 +46,7 @@ export function useApplicationDetailNotes({
   // Set by a failed notes save: the rollback render must restore this draft,
   // not read it as unedited and replace it with the rolled-back notes.
   const keepDraftRef = useRef<string | null>(null);
-  const pendingNotes = useRef<{ draft: string } | null>(null);
+  const pendingNotes = useRef<{ draft: string; promise: Promise<void> } | null>(null);
 
   useEffect(() => {
     const previous = synced.current;
@@ -53,6 +55,7 @@ export function useApplicationDetailNotes({
     if (keepDraftRef.current !== null) {
       const draft = keepDraftRef.current;
       keepDraftRef.current = null;
+      notesDraftRef.current = draft;
       setNotes(draft);
       return;
     }
@@ -61,9 +64,12 @@ export function useApplicationDetailNotes({
       setSavingNotes(false);
       setEditingNotes(!app.notes.trim());
     }
-    setNotes((draft) =>
-      previous.id !== app.id || draft.trim() === previous.notes.trim() ? app.notes : draft,
-    );
+    setNotes((draft) => {
+      const next =
+        previous.id !== app.id || draft.trim() === previous.notes.trim() ? app.notes : draft;
+      notesDraftRef.current = next;
+      return next;
+    });
   }, [app.id, app.notes]);
 
   const notesDirty = notes.trim() !== app.notes.trim();
@@ -76,42 +82,58 @@ export function useApplicationDetailNotes({
 
   const handleNotesChange = (draft: string) => {
     keepDraftRef.current = null;
+    notesDraftRef.current = draft;
     if (pendingNotes.current) pendingNotes.current.draft = draft;
     setNotes(draft);
   };
 
   const saveNotes = async (next: string) => {
     if (pendingNotes.current) return;
-    const pending = { draft: next };
+    const appId = app.id;
+    let resolvePending!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      resolvePending = resolve;
+    });
+    const pending = { draft: next, promise };
     pendingNotes.current = pending;
     keepDraftRef.current = null;
     setSavingNotes(true);
-    const result = await onSaveNotes(next.trim(), notesBase.get());
-    const stillEditing = pendingNotes.current === pending;
-    if (stillEditing) {
-      pendingNotes.current = null;
-      setSavingNotes(false);
-    }
-    if (result.ok) {
-      notesBase.rebase(result.application);
-      push(
-        result.resolution === 'theirs' ? 'Kept the notes saved elsewhere.' : 'Notes saved.',
-        'good',
-      );
-      if (stillEditing && pending.draft === next && next.trim()) setEditingNotes(false);
-    } else {
+    try {
+      const result = await onSaveNotes(next.trim(), notesBase.get());
+      const stillEditing = pendingNotes.current === pending && synced.current.id === appId;
       if (stillEditing) {
-        keepDraftRef.current = pending.draft;
-        setNotes(pending.draft);
+        pendingNotes.current = null;
+        setSavingNotes(false);
       }
-      push(result.error, 'bad');
+      if (result.ok) {
+        if (synced.current.id === appId) notesBase.rebase(result.application);
+        push(
+          result.resolution === 'theirs' ? 'Kept the notes saved elsewhere.' : 'Notes saved.',
+          'good',
+        );
+        if (stillEditing && pending.draft === next && next.trim()) setEditingNotes(false);
+      } else {
+        if (stillEditing) {
+          keepDraftRef.current = pending.draft;
+          notesDraftRef.current = pending.draft;
+          setNotes(pending.draft);
+        }
+        push(result.error, 'bad');
+      }
+    } finally {
+      if (pendingNotes.current === pending) {
+        pendingNotes.current = null;
+        if (synced.current.id === appId) setSavingNotes(false);
+      }
+      resolvePending();
     }
   };
 
   const startEditing = (append?: string) => {
     setEditingNotes(true);
     if (append !== undefined) {
-      const draft = `${notes.trimEnd()}${notes.trim() ? '\n\n' : ''}${append}`;
+      const draft = `${notesDraftRef.current.trimEnd()}${notesDraftRef.current.trim() ? '\n\n' : ''}${append}`;
+      notesDraftRef.current = draft;
       if (pendingNotes.current) pendingNotes.current.draft = draft;
       setNotes(draft);
     }
@@ -124,23 +146,57 @@ export function useApplicationDetailNotes({
   };
 
   const discardNotes = () => {
+    notesDraftRef.current = app.notes;
     if (pendingNotes.current) pendingNotes.current.draft = app.notes;
     setNotes(app.notes);
     if (hasNotes) setEditingNotes(false);
   };
 
   const attachCredential = async (credential: Credential) => {
-    const line = credentialNoteLine(credential);
-    const draft = notes.trim();
-    const next = draft ? `${draft}\n${line}` : line;
     const appId = app.id;
-    const result = await onSaveNotes(next, notesBase.get());
-    if (result.ok) {
-      notesBase.rebase(result.application);
-      // Stepped to another role meanwhile: this role's notes are not that editor's draft.
-      if (synced.current.id === appId) setNotes(next);
-      push('Credential attached. Its verify link is under Links.', 'good');
-    } else push(result.error, 'bad');
+    // Serialize behind any in-flight save or prior attach so concurrent edits are preserved.
+    while (pendingNotes.current && synced.current.id === appId) {
+      await pendingNotes.current.promise;
+    }
+    if (synced.current.id !== appId) return;
+    const line = credentialNoteLine(credential);
+    const beforeDraft = notesDraftRef.current;
+    const draft = beforeDraft.trim();
+    const next = draft ? `${draft}\n${line}` : line;
+    let resolvePending!: () => void;
+    const promise = new Promise<void>((resolve) => {
+      resolvePending = resolve;
+    });
+    const pending = { draft: next, promise };
+    pendingNotes.current = pending;
+    setSavingNotes(true);
+    try {
+      const result = await onSaveNotes(next, notesBase.get());
+      if (result.ok) {
+        // Stepped to another role meanwhile: this role's notes are not that editor's draft.
+        if (synced.current.id === appId) {
+          notesBase.rebase(result.application);
+          if (notesDraftRef.current === beforeDraft) {
+            notesDraftRef.current = next;
+            setNotes(next);
+          } else if (!notesDraftRef.current.includes(line)) {
+            const merged = notesDraftRef.current.trim()
+              ? `${notesDraftRef.current.trimEnd()}\n${line}`
+              : line;
+            notesDraftRef.current = merged;
+            pending.draft = merged;
+            setNotes(merged);
+          }
+        }
+        push('Credential attached. Its verify link is under Links.', 'good');
+      } else push(result.error, 'bad');
+    } finally {
+      if (pendingNotes.current === pending) {
+        pendingNotes.current = null;
+        if (synced.current.id === appId) setSavingNotes(false);
+      }
+      resolvePending();
+    }
   };
 
   return {

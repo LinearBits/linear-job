@@ -189,9 +189,16 @@ type extensionCaptureEditStore interface {
 // pending means they still have to be written after the capture (a new row);
 // kept means the server kept its own values.
 type extensionCaptureEdits struct {
-	update  ApplicationUpdate
-	pending bool
-	kept    bool
+	update    ApplicationUpdate
+	pending   bool
+	kept      bool
+	undoDaily func()
+}
+
+func (e extensionCaptureEdits) undo() {
+	if e.undoDaily != nil {
+		e.undoDaily()
+	}
 }
 
 func newExtensionCaptureEdits(body extensionUpsertRequest) extensionCaptureEdits {
@@ -261,12 +268,18 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 		}
 	}
 	prevStatus := ""
-	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
+	prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID)
+	if getErr != nil {
+		return "", edits, getErr
+	}
+	if prior != nil {
 		prevStatus = prior.Status
 		if !body.RefreshOnly && existing.MatchedBy != "clientEventId" && prior.Status != "tentative" && startsApplying(prior.Status, body.Status) {
-			if err := h.takeDailyApplyFor(ctx, profileID, prior); err != nil {
+			undo, err := h.takeDailyApplyForWithUndo(ctx, profileID, prior)
+			if err != nil {
 				return "", edits, err
 			}
+			edits.undoDaily = undo
 		}
 		if (existing.MatchedBy == matchedBySameJob || attachID != "") && body.ObservedUpdatedAt.at == nil {
 			edits.keepSaved(prior)
@@ -278,10 +291,11 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	}
 	result, err := guarded.ApplyExtensionCaptureEdits(ctx, profileID, existing.ApplicationID, edits.update, body.ClientEventID, body.ObservedUpdatedAt.at)
 	if err != nil {
-		slog.WarnContext(ctx, "jobs: extension upsert lead fields failed", "error", err)
+		edits.undo()
+		return prevStatus, edits, err
 	}
-	edits.pending = err == nil && result == extensionEditsMissing
-	edits.kept = err == nil && result == extensionEditsKept
+	edits.pending = result == extensionEditsMissing
+	edits.kept = result == extensionEditsKept
 	return prevStatus, edits, nil
 }
 

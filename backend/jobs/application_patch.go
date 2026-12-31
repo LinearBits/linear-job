@@ -26,6 +26,7 @@ func lockedPreviousStatus(app *Application, previous string) string {
 
 func (h *Handler) patchApplication(ctx context.Context, writer applicationWriter, id string, upd ApplicationUpdate) (*Application, error) {
 	previous := ""
+	undoDaily := func() {}
 	if upd.Status != nil {
 		current, err := h.repo.GetApplication(ctx, id, writer.ProfileID)
 		if err != nil {
@@ -41,14 +42,17 @@ func (h *Handler) patchApplication(ctx context.Context, writer applicationWriter
 		case previous == "tentative" && *upd.Status != "tentative":
 			return nil, errTentativeReviewRequired
 		case startsApplying(previous, *upd.Status):
-			if err := h.takeDailyApplyFor(ctx, writer.ProfileID, current); err != nil {
-				return nil, err
+			var derr error
+			undoDaily, derr = h.takeDailyApplyForWithUndo(ctx, writer.ProfileID, current)
+			if derr != nil {
+				return nil, derr
 			}
 		}
 	}
 
 	app, err := h.repo.UpdateApplication(ctx, id, writer.ProfileID, upd)
 	if err != nil || app == nil {
+		undoDaily()
 		return nil, err
 	}
 	h.recordApplicationWriter(ctx, writer, app.ID)

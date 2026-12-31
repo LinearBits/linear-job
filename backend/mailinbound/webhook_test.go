@@ -441,7 +441,25 @@ func TestHandleWebhookRoutesExclusivelyOnReceivedForAndCapsFanOut(t *testing.T) 
 		t.Fatalf("lookups = %v, want [attacker] only", store.lookups)
 	}
 
-	// Excessive recipients in ReceivedFor are capped at maxInboundWebhookRecipients.
+	// Duplicate local-parts collapse before checking the fan-out cap.
+	store.lookups = nil
+	dups := make([]string, maxInboundWebhookRecipients+5)
+	for i := range dups {
+		dups[i] = "same@careers.example.test"
+	}
+	dupPayload, _ := json.Marshal(map[string]any{
+		"type": "email.received",
+		"data": map[string]any{"email_id": "re_dup", "received_for": dups},
+	})
+	if code := send("svix-rf-dup", string(dupPayload)); code != http.StatusOK {
+		t.Fatalf("duplicate recipients status = %d, want 200", code)
+	}
+	if len(store.lookups) != 1 || store.lookups[0] != "same" {
+		t.Fatalf("deduplicated lookups = %v, want [same]", store.lookups)
+	}
+
+	// Excessive distinct recipients in ReceivedFor are refused with 503 rather
+	// than silently truncated and acknowledged with 200.
 	store.lookups = nil
 	many := make([]string, maxInboundWebhookRecipients+10)
 	for i := range many {
@@ -451,11 +469,11 @@ func TestHandleWebhookRoutesExclusivelyOnReceivedForAndCapsFanOut(t *testing.T) 
 		"type": "email.received",
 		"data": map[string]any{"email_id": "re_2", "received_for": many},
 	})
-	if code := send("svix-rf-2", string(payload)); code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", code)
+	if code := send("svix-rf-2", string(payload)); code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", code)
 	}
-	if len(store.lookups) != maxInboundWebhookRecipients {
-		t.Fatalf("capped lookups = %d, want %d", len(store.lookups), maxInboundWebhookRecipients)
+	if len(store.lookups) != 0 {
+		t.Fatalf("lookups = %d, want 0 when refusing excess fan-out", len(store.lookups))
 	}
 }
 

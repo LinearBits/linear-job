@@ -421,8 +421,12 @@ func (h *Handler) decideMatch(ctx context.Context, p *jobcontract.Profile, app *
 		if !ok {
 			return nil, mcpUserError{"AI Apply is not available."}
 		}
-		if err := ensureAIApplyEnabled(ctx, store, p.ID); err != nil {
+		settings, err := store.GetAIApplySettings(ctx, p.ID)
+		if err != nil {
 			return nil, err
+		}
+		if !settings.Enabled || settings.Consent == nil || settings.Consent.Version != aiApplyTermsVersion || settings.Consent.Actor != aiApplyConsentSelf {
+			return nil, mcpUserError{"Confirm and enable AI Apply in your settings before approving matches."}
 		}
 		grant := aiApplyGrantCache{}
 		run, _, skip, err := h.queueAIApplyForApplication(ctx, store, p, app.ID, "manual", &grant)

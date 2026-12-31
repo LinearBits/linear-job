@@ -115,7 +115,7 @@ func (h *Handler) PurgeApplicantPhoto(ctx context.Context, profileID string) {
 // runnerMayAttachScreenshot: the run's own runner, while it holds the lease
 // or shortly after the run stopped on the page it captured.
 func runnerMayAttachScreenshot(run *AIApplyRun, runnerID string, now time.Time) bool {
-	if runnerID == "" || run.runnerID != runnerID {
+	if runnerID == "" || run.runnerID != clampLen(runnerID, 100) {
 		return false
 	}
 	switch run.Status {

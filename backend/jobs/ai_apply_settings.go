@@ -195,14 +195,27 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	if body.ReapplyCooldownDays != nil {
 		current.ReapplyCooldownDays = *body.ReapplyCooldownDays
 	}
-	if err := recordAIApplyConsent(ctx, store, p.ID, wasEnabled, &current, aiApplyConsentActor(h.impersonating(ctx))); err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "consent record failed")
-		return
-	}
-	saved, err := store.UpsertAIApplySettings(ctx, p.ID, current)
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings save failed")
-		return
+	actor := aiApplyConsentActor(h.impersonating(ctx))
+	var saved AIApplySettings
+	if atomicStore, ok := store.(aiApplySettingsAndConsentStore); ok {
+		needConsent := current.Enabled && !(wasEnabled && current.Consent != nil &&
+			current.Consent.Version == aiApplyTermsVersion &&
+			(current.Consent.Actor == aiApplyConsentSelf || actor == aiApplyConsentAdmin))
+		saved, err = atomicStore.SaveAIApplySettingsWithConsent(ctx, p.ID, current, needConsent, aiApplyTermsVersion, actor)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings save failed")
+			return
+		}
+	} else {
+		if err := recordAIApplyConsent(ctx, store, p.ID, wasEnabled, &current, actor); err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "consent record failed")
+			return
+		}
+		saved, err = store.UpsertAIApplySettings(ctx, p.ID, current)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings save failed")
+			return
+		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"settings": saved})
 }
@@ -322,7 +335,17 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 	}
 	loginURL := account.LoginURL
 	if body.LoginURL != nil {
-		loginURL = stripQuery(safeApplyURL(*body.LoginURL))
+		raw := strings.TrimSpace(*body.LoginURL)
+		if raw == "" {
+			loginURL = ""
+		} else {
+			safe := safeApplyURL(raw)
+			if safe == "" {
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "loginUrl must be a valid public https URL")
+				return
+			}
+			loginURL = stripQuery(safe)
+		}
 	}
 	saved, err := store.UpsertSiteAccount(ctx, p.ID, SiteAccountInput{
 		SiteKey: account.SiteKey, SiteLabel: siteLabel, LoginURL: loginURL,

@@ -35,7 +35,9 @@ export function EmployerSettings({
   onDirtyChange,
 }: {
   organization: EmployerOrganization;
-  onOrganizationUpdated: (organization: EmployerOrganization) => void;
+  onOrganizationUpdated: (
+    organization: Partial<EmployerOrganization> & Pick<EmployerOrganization, 'id'>,
+  ) => void;
   refreshVersion?: number;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -54,6 +56,9 @@ export function EmployerSettings({
   // A role picked from a member's select keeps focus there; the status still announces it.
   const focusSuccessRef = useRef(true);
   const preferencesDirtyRef = useRef(false);
+  const domainActionInFlightRef = useRef(false);
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
   const organizationEditRevisionRef = useRef(0);
   const domainEditRevisionRef = useRef(0);
   const organizationDirtyRef = useRef({
@@ -214,8 +219,9 @@ export function EmployerSettings({
 
   async function saveOrganization(event: FormEvent) {
     event.preventDefault();
-    if (organizationBusy) return;
+    if (organizationBusy || ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) return;
     const editRevision = organizationEditRevisionRef.current;
+    savingRef.current = 'organization';
     setSaving('organization');
     setError('');
     setSuccess('');
@@ -245,6 +251,7 @@ export function EmployerSettings({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
+      savingRef.current = '';
       setSaving('');
     }
   }
@@ -263,18 +270,23 @@ export function EmployerSettings({
 
   async function claimDomain() {
     const domainValue = domain.trim().toLowerCase();
-    if (!domainValue || organizationBusy) return;
+    if (!domainValue || organizationBusy || domainActionInFlightRef.current) return;
     if (!isValidDomain(domainValue)) {
       setSuccess('');
       setError('Enter a valid company domain, for example company.com.');
       return;
     }
-    if (!(await confirmDomainChange())) return;
-    const editRevision = domainEditRevisionRef.current;
-    setSaving('claim');
-    setError('');
-    setSuccess('');
+    domainActionInFlightRef.current = true;
+    let started = false;
     try {
+      if (!(await confirmDomainChange())) return;
+      if (ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) return;
+      const editRevision = domainEditRevisionRef.current;
+      started = true;
+      savingRef.current = 'claim';
+      setSaving('claim');
+      setError('');
+      setSuccess('');
       const challenge = await claimEmployerOrganization(organization.id, {
         domain: domainValue,
       });
@@ -284,7 +296,7 @@ export function EmployerSettings({
       }
       syncSettingsDirty();
       onOrganizationUpdated({
-        ...organization,
+        id: organization.id,
         domain: challenge.domain,
         verificationStatus: 'pending',
       });
@@ -293,13 +305,20 @@ export function EmployerSettings({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
-      setSaving('');
+      domainActionInFlightRef.current = false;
+      if (started) {
+        savingRef.current = '';
+        setSaving('');
+      }
     }
   }
 
   async function verifyDomain() {
     const claimedDomain = organization.domain?.trim().toLowerCase() ?? '';
-    if (!claimedDomain || organizationBusy) return;
+    if (!claimedDomain || organizationBusy || ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) {
+      return;
+    }
+    savingRef.current = 'verify';
     setSaving('verify');
     setError('');
     setSuccess('');
@@ -310,7 +329,7 @@ export function EmployerSettings({
       }
       syncSettingsDirty();
       onOrganizationUpdated({
-        ...organization,
+        id: organization.id,
         domain: claimedDomain,
         verificationStatus: result.status,
       });
@@ -322,31 +341,38 @@ export function EmployerSettings({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
+      savingRef.current = '';
       setSaving('');
     }
   }
 
   async function requestManualVerification() {
     const domainValue = domain.trim().toLowerCase();
-    if (!domainValue || organizationBusy) return;
+    if (!domainValue || organizationBusy || domainActionInFlightRef.current) return;
     if (!isValidDomain(domainValue)) {
       setSuccess('');
       setError('Enter a valid company domain, for example company.com.');
       return;
     }
-    if (!(await confirmDomainChange())) return;
-    const editRevision = domainEditRevisionRef.current;
-    setSaving('manual-verify');
-    setError('');
-    setSuccess('');
+    domainActionInFlightRef.current = true;
+    let started = false;
     try {
+      if (!(await confirmDomainChange())) return;
+      if (ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) return;
+      const editRevision = domainEditRevisionRef.current;
+      started = true;
+      savingRef.current = 'manual-verify';
+      setSaving('manual-verify');
+      setError('');
+      setSuccess('');
       const result = await requestManualEmployerVerification(organization.id, domainValue);
+      setClaimChallenge(null);
       if (editRevision === domainEditRevisionRef.current) {
         organizationDirtyRef.current.domain = false;
       }
       syncSettingsDirty();
       onOrganizationUpdated({
-        ...organization,
+        id: organization.id,
         domain: domainValue,
         verificationStatus: result.status,
       });
@@ -357,7 +383,11 @@ export function EmployerSettings({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
-      setSaving('');
+      domainActionInFlightRef.current = false;
+      if (started) {
+        savingRef.current = '';
+        setSaving('');
+      }
     }
   }
 

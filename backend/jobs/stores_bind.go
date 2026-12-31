@@ -4,6 +4,7 @@ package jobs
 // once at construction (or lazily on first access for struct-literal handlers
 // in unit tests) so request handlers never perform runtime h.repo.(...) assertions.
 type handlerStores struct {
+	activeEmailApplyOpStore        activeEmailApplyOpStore
 	adminOpsStore                  adminOpsStore
 	aiApplyAnalyticsStore          aiApplyAnalyticsStore
 	aiApplyAnswerStore             aiApplyAnswerStore
@@ -121,6 +122,9 @@ func newHandlerStores(repo Store) *handlerStores {
 	s := &handlerStores{}
 	if repo == nil {
 		return s
+	}
+	if v, ok := repo.(activeEmailApplyOpStore); ok {
+		s.activeEmailApplyOpStore = v
 	}
 	if v, ok := repo.(adminOpsStore); ok {
 		s.adminOpsStore = v

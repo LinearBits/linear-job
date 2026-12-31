@@ -220,8 +220,8 @@ export function JobsAiProvidersPanel() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {(data.catalog ?? []).map((provider) => {
             const isDisabled = disabledProviders.includes(provider.id);
-            const keyCount = stats.byProvider[provider.id] ?? 0;
-            const callCount = usage24h.byProvider[provider.id]?.calls ?? 0;
+            const keyCount = stats?.byProvider?.[provider.id] ?? 0;
+            const callCount = usage24h?.byProvider?.[provider.id]?.calls ?? 0;
             return (
               <div
                 key={provider.id}

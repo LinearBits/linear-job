@@ -63,7 +63,7 @@ func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookupPor
 	if err != nil {
 		return false, fmt.Errorf("resolve notification email recipient: %w", err)
 	}
-	if profile == nil || profile.IsAnonymous {
+	if profile == nil || profile.IsAnonymous || profile.EmailVerifiedAt == nil || profile.EmailVerifiedAt.IsZero() {
 		return false, nil
 	}
 	toAddress := strings.ToLower(strings.TrimSpace(profile.Email))

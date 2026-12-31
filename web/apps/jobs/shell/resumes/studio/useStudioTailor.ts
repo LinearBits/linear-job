@@ -353,6 +353,13 @@ export function useStudioTailor({
       }
       track('jobs_resume_tailor', { signed_in: 'yes' });
       toast(`Saved “${saveLabel}” as a variant.`, 'good');
+    } catch (err) {
+      if (activeResume.current === resumeId) {
+        toast(
+          err instanceof Error && err.message ? err.message : 'Could not save that variant.',
+          'bad',
+        );
+      }
     } finally {
       if (activeResume.current === resumeId) setBusy(null);
     }

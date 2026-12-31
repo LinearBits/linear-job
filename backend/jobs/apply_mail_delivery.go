@@ -20,6 +20,18 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobmail"
 )
 
+var (
+	errEmailApplyNotFound           = errors.New("not found")
+	errEmailApplyNoCredits          = errors.New(noApplicationCreditsMessage)
+	errEmailApplyProviderHealth     = errors.New("apply inbox provider health is unavailable")
+	errEmailApplyMailNotConfigured  = errors.New("mail not configured")
+	errEmailApplyAliasesUnsupported = errors.New("mail not configured for apply aliases")
+	errEmailApplyInboxDisabled      = errors.New("enable your apply inbox before email apply")
+	errEmailApplyNoJob              = errors.New("application has no job")
+	errEmailApplyNoEmployerEmail    = errors.New("employer email not available for this job")
+	errEmailApplyKitRequired        = errors.New("kit required")
+)
+
 func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, ok := h.requireSignedIn(w, r)
@@ -33,8 +45,16 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	}
 	// A new send is paced like AI Apply; resuming one already prepared is not.
 	release := func() {}
-	if current, gerr := h.repo.GetApplication(ctx, id, p.ID); gerr == nil && current != nil && current.Status == "saved" {
-		if writeDailyJobLimit(w, h.takeDailyApply(ctx, p, current)) {
+	undoDaily := func() {}
+	current, gerr := h.repo.GetApplication(ctx, id, p.ID)
+	if gerr != nil {
+		httputil.LogAndWriteErrForRequest(w, r, gerr, http.StatusInternalServerError, "query failed")
+		return
+	}
+	if current != nil && current.Status == "saved" {
+		var derr error
+		undoDaily, derr = h.takeDailyApplyWithUndo(ctx, p, current)
+		if writeDailyJobLimit(w, derr) {
 			return
 		}
 		applyURL := firstNonBlank(current.SourceURL, current.CanonicalURL)
@@ -44,10 +64,12 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 		if employer := h.employerApplyEmail(ctx, current, applyURL); employer != "" {
 			hold, rel, perr := h.takeEmailSlot(ctx, p.ID, "manual", emailSiteKey(employer))
 			if perr != nil {
+				undoDaily()
 				httputil.LogAndWriteErrForRequest(w, r, perr, http.StatusInternalServerError, "pacing check failed")
 				return
 			}
 			if hold != nil {
+				undoDaily()
 				wait := max(int(time.Until(hold.Until).Seconds()), 1)
 				w.Header().Set("Retry-After", strconv.Itoa(wait))
 				prob := httputil.NewProblem(r, http.StatusTooManyRequests, "email_apply_held",
@@ -62,6 +84,7 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	app, balance, err := h.applyApplicationByEmail(ctx, p, id)
 	if !emailSendMayHaveLeft(err) {
 		release()
+		undoDaily()
 	}
 	if err != nil {
 		var unavailable *applicationUnavailableError
@@ -105,16 +128,20 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 		// The client sees a fixed message per outcome: err can wrap database
 		// or provider text, which is logged, never echoed.
 		status, msg := http.StatusInternalServerError, "email apply failed"
-		detail := err.Error()
 		switch {
-		case strings.Contains(detail, "not found"):
+		case errors.Is(err, errEmailApplyNotFound):
 			status, msg = http.StatusNotFound, "application not found"
-		case strings.Contains(detail, "credits"):
+		case errors.Is(err, errEmailApplyNoCredits):
 			status, msg = http.StatusPaymentRequired, "not enough apply credits"
-		case strings.Contains(detail, "provider health"):
+		case errors.Is(err, errEmailApplyProviderHealth):
 			status, msg = http.StatusServiceUnavailable, "apply inbox provider health is unavailable"
-		case strings.Contains(detail, "inbox") || strings.Contains(detail, "employer email") || strings.Contains(detail, "mail not") || strings.Contains(detail, "kit"):
-			status, msg = http.StatusBadRequest, emailApplyBadRequestMessage(detail)
+		case errors.Is(err, errEmailApplyInboxDisabled),
+			errors.Is(err, errEmailApplyMailNotConfigured),
+			errors.Is(err, errEmailApplyAliasesUnsupported),
+			errors.Is(err, errEmailApplyNoJob),
+			errors.Is(err, errEmailApplyNoEmployerEmail),
+			errors.Is(err, errEmailApplyKitRequired):
+			status, msg = http.StatusBadRequest, emailApplyBadRequestMessage(err.Error())
 		}
 		if status >= 500 {
 			httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
@@ -145,24 +172,24 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 	}
 	profileID := p.ID
 	if h.mail == nil || !h.mail.Available() {
-		return nil, 0, fmt.Errorf("mail not configured")
+		return nil, 0, errEmailApplyMailNotConfigured
 	}
 	vault, err := h.careerInboxForSend(ctx, profileID)
 	if err != nil {
 		return nil, 0, err
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
-		return nil, 0, fmt.Errorf("enable your apply inbox before email apply")
+		return nil, 0, errEmailApplyInboxDisabled
 	}
 	if !h.currentApplyInboxHealth(ctx, vault, p.Email).Active {
-		return nil, 0, fmt.Errorf("apply inbox provider health is unavailable")
+		return nil, 0, errEmailApplyProviderHealth
 	}
 	app, err := h.repo.GetApplication(ctx, applicationID, profileID)
 	if err != nil {
 		return nil, 0, err
 	}
 	if app == nil {
-		return nil, 0, fmt.Errorf("not found")
+		return nil, 0, errEmailApplyNotFound
 	}
 	if app.Status == "saved" {
 		if reason, err := h.applicationEligibilityReason(ctx, app.JobID, profileID); err != nil {
@@ -187,10 +214,10 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 		return h.finishPreparedEmailApply(ctx, app, prepared)
 	}
 	if !h.mail.SupportsExplicitFrom() {
-		return nil, 0, fmt.Errorf("mail not configured for apply aliases")
+		return nil, 0, errEmailApplyAliasesUnsupported
 	}
 	if app.JobID == "" {
-		return nil, 0, fmt.Errorf("application has no job")
+		return nil, 0, errEmailApplyNoJob
 	}
 	stored, applyURL, err := h.repo.GetJobApplyEmail(ctx, app.JobID)
 	if err != nil {
@@ -201,12 +228,12 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 		employer = ExtractMailto(app.Job.ApplyURL)
 	}
 	if employer == "" {
-		return nil, 0, fmt.Errorf("employer email not available for this job")
+		return nil, 0, errEmailApplyNoEmployerEmail
 	}
 
 	if !app.KitReady {
 		if err := h.autoBuildMinimalKit(ctx, profileID, applicationID); err != nil {
-			return nil, 0, fmt.Errorf("kit required: %w", err)
+			return nil, 0, fmt.Errorf("%w: %w", errEmailApplyKitRequired, err)
 		}
 		app, err = h.repo.GetApplication(ctx, applicationID, profileID)
 		if err != nil || app == nil {
@@ -278,7 +305,7 @@ func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *pro
 func (h *Handler) finishPreparedEmailApply(ctx context.Context, app *Application, prepared EmailApplyPrepareResult) (*Application, int, error) {
 	switch prepared.Disposition {
 	case EmailApplyOutOfCredits:
-		return nil, prepared.Balance, fmt.Errorf("%s", noApplicationCreditsMessage)
+		return nil, prepared.Balance, errEmailApplyNoCredits
 	case EmailApplyBusy:
 		return nil, prepared.Balance, errEmailApplyPending
 	case EmailApplyNeedsReview:

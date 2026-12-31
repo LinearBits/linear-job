@@ -164,6 +164,12 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 	if !ok || !h.admitUploadProcessing(w, r, p.ID, len(upload.data)) {
 		return
 	}
+	keepBudget := false
+	defer func() {
+		if !keepBudget {
+			h.releaseUploadProcessing(ctx, p.ID, len(upload.data))
+		}
+	}()
 	extracted, outcome := h.extractResumeText(ctx, upload.filename, upload.contentType, upload.data)
 	if outcome != nil {
 		writeResumeExtractionErr(w, *outcome)
@@ -197,12 +203,13 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 		if layout, err := AnalyzeSourceLayout(upload.filename, upload.contentType, upload.data); err == nil && layout != nil {
 			body["sourceLayout"] = layout
 		}
+		keepBudget = true
 		httputil.WriteJSON(w, http.StatusOK, body)
 		return
 	}
 	mapping := adoptParsedSectionTitlesOver(nil, adoptSuggestedTemplateOver(nil, reading.mapping))
 	mapping = withUploadSourceLayout(upload.filename, upload.contentType, upload.data, mapping)
-	h.saveNewResume(w, r, p.ID, upload, extracted, mapping, reading.diagnostics(mapping, extracted.Text, extracted.Extraction))
+	keepBudget = h.saveNewResume(w, r, p.ID, upload, extracted, mapping, reading.diagnostics(mapping, extracted.Text, extracted.Extraction))
 }
 
 // Studio drafts carry an already edited mapping, never an uploaded source.
@@ -254,9 +261,10 @@ func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner st
 	return true
 }
 
-// saveNewResume stores a new résumé. diagnostics describe the AI reading of an
-// uploaded file, and are nil for a draft made in the Studio.
-func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner string, upload *resumeUploadForm, extracted extractedResume, mapping json.RawMessage, diagnostics *ResumeParseDiagnostics) {
+// saveNewResume stores a new résumé and reports whether it was saved.
+// diagnostics describe the AI reading of an uploaded file, and are nil for a
+// draft made in the Studio.
+func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner string, upload *resumeUploadForm, extracted extractedResume, mapping json.RawMessage, diagnostics *ResumeParseDiagnostics) bool {
 	ctx := r.Context()
 	mode := "basic"
 	if diagnostics != nil {
@@ -277,31 +285,32 @@ func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner st
 			limit, limitErr := h.sourceLimit(ctx, owner)
 			if limitErr != nil {
 				httputil.LogAndWriteErrForRequest(w, r, limitErr, http.StatusInternalServerError, "query failed")
-				return
+				return false
 			}
 			writeResumeQuotaError(w, limit, limit)
-			return
+			return false
 		}
 		if errors.Is(err, ErrResumeRetainedLimitReached) {
 			p := httputil.NewProblem(r, http.StatusConflict, "resume_retained_limit_reached", "You have reached the 64 retained-résumé limit. Files in trash count until their recovery period ends.")
 			p.Details = map[string]any{"limit": MaxRetainedResumes}
 			httputil.WriteProblem(w, r, p)
-			return
+			return false
 		}
 		if errors.Is(err, ErrResumeStorageLimitReached) {
 			p := httputil.NewProblem(r, http.StatusConflict, "resume_storage_limit_reached", "Your retained résumé files have reached the 512 MiB storage limit. Files in trash count until their recovery period ends.")
 			p.Details = map[string]any{"byteLimit": MaxRetainedResumeBytes}
 			httputil.WriteProblem(w, r, p)
-			return
+			return false
 		}
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "create failed")
-		return
+		return false
 	}
 	if mode == "ai" {
 		h.storeOriginalFile(ctx, owner, resume.ID, upload.filename, upload.contentType, upload.data)
 	}
 	h.notifyMappingChanged(ctx, resume.ID, owner, mapping)
 	httputil.WriteJSON(w, http.StatusCreated, resume)
+	return true
 }
 
 func writeResumeQuotaError(w http.ResponseWriter, limit, count int) {
@@ -349,9 +358,16 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
-	if !h.admitUploadProcessing(w, r, p.ID, max(1, resume.FileSizeBytes)) {
+	budgetSize := max(1, resume.FileSizeBytes)
+	if !h.admitUploadProcessing(w, r, p.ID, budgetSize) {
 		return
 	}
+	keepBudget := false
+	defer func() {
+		if !keepBudget {
+			h.releaseUploadProcessing(ctx, p.ID, budgetSize)
+		}
+	}()
 	rawText := resume.RawText
 	fallbackMapping := resume.Mapping
 	parseMode := resume.ParseMode
@@ -427,6 +443,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "resume processing is busy; retry shortly")
 		return
 	}
+	keepBudget = true
 	httputil.WriteJSON(w, http.StatusAccepted, processing)
 }
 

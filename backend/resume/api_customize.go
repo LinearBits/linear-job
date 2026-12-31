@@ -337,7 +337,9 @@ func (h *Handler) tailorResumeWithRAG(
 		depth = "full"
 	}
 	var origMapping Mapping
-	_ = json.Unmarshal(resume.Mapping, &origMapping)
+	if err := json.Unmarshal(resume.Mapping, &origMapping); err != nil {
+		return nil, TokenSavingsStats{}, false, fmt.Errorf("decode resume mapping: %w", err)
+	}
 	chunks := h.loadEmbeddedChunks(ctx, resume)
 	// Use career-evidence content hash (excludes contact, templateId, presentation)
 	// so fixing a phone number or switching templates never busts tailor reuse or

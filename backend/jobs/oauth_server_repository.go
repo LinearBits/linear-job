@@ -189,18 +189,28 @@ values ($1, $2::uuid, $3, $4, $5, $6, $7)`, clientID, profileID, accessHash, new
 }
 
 func (r *Repository) RevokeByRefresh(ctx context.Context, refreshHash, clientID string) error {
-	if clientID != "" {
-		_, err := r.db.Pool().Exec(ctx, `
-update jobs.jobtrace_oauth_tokens t set revoked_at = now()
-  from jobs.jobtrace_oauth_tokens s
- where s.refresh_hash = $1 and s.client_id = $2 and t.profile_id = s.profile_id and t.client_id = s.client_id and t.revoked_at is null`, refreshHash, clientID)
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
 		return err
 	}
-	_, err := r.db.Pool().Exec(ctx, `
+	defer database.RollbackTx(ctx, tx)
+	if _, err := tx.Exec(ctx, `
+with matched as (
+  select distinct s.profile_id, s.client_id
+    from jobs.jobtrace_oauth_tokens s
+   where s.refresh_hash = $1 and ($2::text = '' or s.client_id = $2)
+),
+codes as (
+  delete from jobs.jobtrace_oauth_codes c
+   using matched m
+   where c.profile_id = m.profile_id and c.client_id = m.client_id
+)
 update jobs.jobtrace_oauth_tokens t set revoked_at = now()
-  from jobs.jobtrace_oauth_tokens s
- where s.refresh_hash = $1 and t.profile_id = s.profile_id and t.client_id = s.client_id and t.revoked_at is null`, refreshHash)
-	return err
+  from matched m
+ where t.profile_id = m.profile_id and t.client_id = m.client_id and t.revoked_at is null`, refreshHash, clientID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *Repository) LookupAccessToken(ctx context.Context, accessHash string) (*tokenGrant, error) {

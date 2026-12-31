@@ -169,15 +169,19 @@ export function useEmployerJobMutations({
       setDirty(false);
       setSaveState('saved');
     } catch (nextError) {
-      if (isNonTechRoleError(nextError)) setRoleError(nextError.message);
-      else setSaveError(compactError(nextError));
+      if (session === editorSession.current) {
+        if (isNonTechRoleError(nextError)) setRoleError(nextError.message);
+        else setSaveError(compactError(nextError));
+      }
     } finally {
       lifecycleInFlight.current = false;
-      setActioning('');
+      setActioning((current) => (current === action ? '' : current));
     }
   }
 
   async function duplicate(job: EmployerJob) {
+    if (lifecycleInFlight.current) return;
+    lifecycleInFlight.current = true;
     const session = editorSession.current;
     setActioning(`duplicate:${job.id}`);
     setListActionError('');
@@ -189,7 +193,8 @@ export function useEmployerJobMutations({
     } catch (nextError) {
       setListActionError(compactError(nextError));
     } finally {
-      setActioning('');
+      lifecycleInFlight.current = false;
+      setActioning((current) => (current === `duplicate:${job.id}` ? '' : current));
     }
   }
 

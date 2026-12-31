@@ -90,6 +90,9 @@ export function CandidateDetailDrawer({
   useBodyScrollLock(true);
 
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
+  const detailRef = useRef<ApplicantDetail | null>(null);
+  detailRef.current = detail;
+  const addingNoteRef = useRef(false);
   const [notes, setNotes] = useState<ApplicantNote[]>([]);
   const [interviews, setInterviews] = useState<EmployerInterview[]>([]);
   const [loading, setLoading] = useState(true);
@@ -162,7 +165,8 @@ export function CandidateDetailDrawer({
 
   const addNote = async () => {
     const body = noteBody.trim();
-    if (!body) return;
+    if (!body || addingNoteRef.current || busy === 'note') return;
+    addingNoteRef.current = true;
     setBusy('note');
     setNotesError('');
     try {
@@ -172,6 +176,7 @@ export function CandidateDetailDrawer({
     } catch (nextError) {
       setNotesError(compactError(nextError));
     } finally {
+      addingNoteRef.current = false;
       setBusy('');
     }
   };
@@ -186,11 +191,20 @@ export function CandidateDetailDrawer({
     setBusy('message');
     setMessageError('');
     try {
-      const page = await listEmployerMessageThreads(organization.id, {
-        q: detail.candidateEmail || detail.candidateName,
-        limit: 50,
-      });
-      const thread = page.items.find((item) => item.applicantId === applicantKey);
+      // Backend list endpoint only supports q/unreadOnly/limit/offset (no applicantId filter).
+      const query = detail.candidateEmail || detail.candidateName;
+      let offset = 0;
+      let thread;
+      while (!thread) {
+        const page = await listEmployerMessageThreads(organization.id, {
+          q: query,
+          limit: 50,
+          ...(offset > 0 ? { offset } : {}),
+        });
+        thread = page.items.find((item) => item.applicantId === applicantKey);
+        if (thread || page.items.length === 0 || offset + page.items.length >= page.total) break;
+        offset += page.items.length;
+      }
       if (thread) {
         track('jobs_candidate_message');
         await panel.close(() => onOpenConversation(thread.id));
@@ -540,10 +554,14 @@ export function CandidateDetailDrawer({
                         track('jobs_interview_book', { signed_in: 'yes' });
                         // Scheduling advances an early-stage candidate; it never
                         // reopens a final stage or moves an offer back.
-                        if (shouldAdvanceToInterview(detail.stage)) {
-                          const next = { ...detail, stage: 'interview' as const };
-                          setDetail(next);
-                          onApplicantChange(next);
+                        setDetail((curr) =>
+                          curr && shouldAdvanceToInterview(curr.stage)
+                            ? { ...curr, stage: 'interview' as const }
+                            : curr,
+                        );
+                        const current = detailRef.current;
+                        if (current && shouldAdvanceToInterview(current.stage)) {
+                          onApplicantChange({ ...current, stage: 'interview' as const });
                         }
                       }}
                       onChangeStatus={(interview, status) =>

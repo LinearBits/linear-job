@@ -424,11 +424,14 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 			packet.Job.Description = clampLen(job.Description, aiApplyDescriptionLimit)
 		}
 	}
-	if letter, err := h.applicationCoverLetter(ctx, p.ID, app); err == nil {
+	letter, err := h.applicationCoverLetter(ctx, p.ID, app)
+	if err != nil {
+		return runnerPacket{}, fmt.Errorf("cover letter: %w", err)
+	}
+	if letter != nil {
 		text, draft := letterForRun(letter, run)
 		switch {
-		case hasUnresolvedTemplateFields(text):
-		case draft:
+		case hasUnresolvedTemplateFields(text), draft:
 			packet.Policy["coverLetterHeld"] = true
 		default:
 			packet.CoverLetter = text

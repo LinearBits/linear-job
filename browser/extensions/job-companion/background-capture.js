@@ -86,6 +86,7 @@ export function createCapture(deps) {
   const checked = createCheckedTabs(extensionApi);
   /** The job each tab's latest notice is about, so its buttons never act on another one. */
   const notices = new Map();
+  const inFlightNotices = new Set();
   const noticeMarks = createNoticeMarks(extensionApi);
   /** The connection whose plan has no room for more jobs, and when to try it again. */
   let jobLimit = null;
@@ -158,17 +159,24 @@ export function createCapture(deps) {
 
   const jobMark = (job) => shortHash([job?.title, job?.company].join('|'));
 
-  /** The notice a button belongs to, once. */
-  async function takeNotice(tabId, id, pageUrl) {
+  /** Looks up the notice a button belongs to without removing it until the action succeeds. */
+  async function peekNotice(tabId, id, pageUrl) {
+    if (!id) return null;
     const held = notices.get(tabId);
-    if (!id || (held && held.id !== id)) return null;
-    notices.delete(tabId);
-    const mark = await noticeMarks.take(tabId, id);
-    if (held || !mark) return held || null;
+    if (held && held.id !== id) return null;
+    if (held) return held;
+    const mark = await noticeMarks.get(tabId);
+    if (!mark || mark.id !== id) return null;
     // Chrome stopped the worker since, and only marks were kept: the page says which job it is.
     if (mark.page !== shortHash(pageUrl)) return null;
     const job = await extractFromTab(tabId, pageUrl).catch(() => null);
     return job && jobMark(job) === mark.named ? { ...mark, job, pageUrl } : null;
+  }
+
+  async function consumeNotice(tabId, id) {
+    if (!id) return;
+    if (notices.get(tabId)?.id === id) notices.delete(tabId);
+    await noticeMarks.take(tabId, id);
   }
 
   /** Shows a notice about `job` on the page it was read from, and nowhere else. */
@@ -464,27 +472,42 @@ export function createCapture(deps) {
 
   /** A notice's button acts on the job the notice named; the pill's own, on the page. */
   async function handleOverlayAction(action, tabId, pageUrl, noticeId = '') {
-    const notice = await takeNotice(tabId, noticeId, pageUrl);
-    const noticed = Boolean(notice);
-    const fromPill = !noticeId && (action === 'overlay:joinJob' || action === 'overlay:saveSeparate');
-    if (
-      !fromPill &&
-      (!noticed || notice.owner !== shortHash((await getSettings()).connectionToken))
-    ) {
+    const flightKey = noticeId ? `${tabId}:${noticeId}` : '';
+    if (flightKey && inFlightNotices.has(flightKey)) {
       throw new ExtensionStateError(STALE_NOTICE, 'stale_notice', 409);
     }
-    if (action === 'overlay:undoCapture') return undoCapture(notice, tabId, pageUrl);
-    const job = noticed ? notice.job : await extractFromTab(tabId, pageUrl);
-    if (action === 'overlay:joinJob') {
-      const { ok, text } = await joinSameJob(job, tabId, noticed ? notice.applicationId : '');
-      return { ok, text };
+    if (flightKey) inFlightNotices.add(flightKey);
+    try {
+      const notice = await peekNotice(tabId, noticeId, pageUrl);
+      const noticed = Boolean(notice);
+      const fromPill = !noticeId && (action === 'overlay:joinJob' || action === 'overlay:saveSeparate');
+      if (
+        !fromPill &&
+        (!noticed || notice.owner !== shortHash((await getSettings()).connectionToken))
+      ) {
+        throw new ExtensionStateError(STALE_NOTICE, 'stale_notice', 409);
+      }
+      let result;
+      if (action === 'overlay:undoCapture') {
+        result = await undoCapture(notice, tabId, pageUrl);
+      } else {
+        const job = noticed ? notice.job : await extractFromTab(tabId, pageUrl);
+        if (action === 'overlay:joinJob') {
+          const { ok, text } = await joinSameJob(job, tabId, noticed ? notice.applicationId : '');
+          result = { ok, text };
+        } else if (action === 'overlay:addJob') {
+          const saved = await upsertFromPopup(job, notice.status || 'saved', 'overlay-pill', tabId);
+          result = { ok: true, text: addedText(saved) };
+        } else {
+          await upsertFromPopup(job, 'saved', 'separate-job', tabId, { separate: true });
+          result = { ok: true, text: 'Added as a new job.' };
+        }
+      }
+      if (noticed) await consumeNotice(tabId, notice.id);
+      return result;
+    } finally {
+      if (flightKey) inFlightNotices.delete(flightKey);
     }
-    if (action === 'overlay:addJob') {
-      const saved = await upsertFromPopup(job, notice.status || 'saved', 'overlay-pill', tabId);
-      return { ok: true, text: addedText(saved) };
-    }
-    await upsertFromPopup(job, 'saved', 'separate-job', tabId, { separate: true });
-    return { ok: true, text: 'Added as a new job.' };
   }
 
   async function setMode(mode) {

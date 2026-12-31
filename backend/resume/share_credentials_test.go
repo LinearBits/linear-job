@@ -167,6 +167,9 @@ func TestShareCredentialsFailedOptOutIsNotAcknowledged(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("failed opt-out acknowledged: %d %s", rec.Code, rec.Body.String())
 	}
+	if store.sets != 2 {
+		t.Fatalf("expected share update to be rolled back on pref error, sets=%d want 2", store.sets)
+	}
 }
 
 // A failed portfolio read served the résumé without the verified proof its

@@ -33,6 +33,10 @@ type aiApplyReviewStore interface {
 	ApproveAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (bool, error)
 }
 
+type aiApplyApproveAndRequeueStore interface {
+	ApproveAndRequeueAIApplyRun(ctx context.Context, profileID, runID string, answers []ReviewedAnswer) (*AIApplyRun, bool, error)
+}
+
 func reviewedAnswersJSON(raw []byte) []ReviewedAnswer {
 	out := []ReviewedAnswer{}
 	if len(raw) > 0 && json.Unmarshal(raw, &out) != nil {
@@ -45,10 +49,14 @@ func reviewedAnswersJSON(raw []byte) []ReviewedAnswer {
 func answersAwaitingReview(answers []RunAnswer) []ReviewedAnswer {
 	out := []ReviewedAnswer{}
 	for _, a := range answers {
-		if (a.Source != "ai" && a.Source != "template") || (a.Review == "correct" && a.CorrectedAnswer == "") || strings.TrimSpace(a.Answer) == "" {
+		if (a.Source != "ai" && a.Source != "template") || a.Review == "corrected" || (a.Review == "correct" && a.CorrectedAnswer == "") {
 			continue
 		}
-		out = append(out, ReviewedAnswer{Question: firstNonBlank(a.Label, a.Key), Answer: a.Answer})
+		answer := firstNonBlank(a.CorrectedAnswer, a.Answer)
+		if strings.TrimSpace(answer) == "" {
+			continue
+		}
+		out = append(out, ReviewedAnswer{Question: firstNonBlank(a.Label, a.Key), Answer: answer})
 	}
 	return out
 }
@@ -243,17 +251,34 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
 		return
 	}
-	approved, err := reviews.ApproveAIApplyRun(ctx, p.ID, run.ID, mergeApprovedAnswers(run, answers))
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "approve failed")
-		return
+	merged := mergeApprovedAnswers(run, answers)
+	var (
+		approved bool
+		updated  *AIApplyRun
+		err      error
+	)
+	if atomicStore, ok := reviews.(aiApplyApproveAndRequeueStore); ok {
+		updated, approved, err = atomicStore.ApproveAndRequeueAIApplyRun(ctx, p.ID, run.ID, merged)
+		if err != nil && !approved {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "approve failed")
+			return
+		}
+		if !approved {
+			writeNotAwaitingReview(w)
+			return
+		}
+	} else {
+		approved, err = reviews.ApproveAIApplyRun(ctx, p.ID, run.ID, merged)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "approve failed")
+			return
+		}
+		if !approved {
+			writeNotAwaitingReview(w)
+			return
+		}
+		updated, err = store.RequeueAIApplyRun(ctx, p.ID, run.ID, false)
 	}
-	if !approved {
-		writeNotAwaitingReview(w)
-		return
-	}
-	h.learnApprovedAnswers(ctx, p.ID, run.ID, answers)
-	updated, err := store.RequeueAIApplyRun(ctx, p.ID, run.ID, false)
 	switch {
 	case errors.Is(err, errAIApplyQueueCapacity):
 		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", noApplicationCreditsMessage)
@@ -268,6 +293,7 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this application is no longer waiting to be sent")
 		return
 	}
+	h.learnApprovedAnswers(ctx, p.ID, run.ID, answers)
 	h.PublishApplicationChange(ctx, p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }

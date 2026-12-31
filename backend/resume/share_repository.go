@@ -70,6 +70,41 @@ returning share_enabled, share_slug, share_views`, rid, oid, enabled, newSlug, r
 	return out, true, nil
 }
 
+// SetResumeShareWithCredentialsPref updates share link state and the verified
+// credentials opt-in flag in a single atomic statement.
+func (r *Repository) SetResumeShareWithCredentialsPref(ctx context.Context, resumeID, ownerID string, enabled bool, newSlug string, rotate, includeCredentials bool) (ResumeShare, bool, error) {
+	rid, ok := database.ResourceUUID(resumeID)
+	if !ok {
+		return ResumeShare{}, false, nil
+	}
+	oid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return ResumeShare{}, false, err
+	}
+	var out ResumeShare
+	var slug *string
+	err = r.db.Pool().QueryRow(ctx, `
+update jobs.resumes
+   set share_enabled = $3,
+       share_slug = case when $5 then $4 when $3 then coalesce(share_slug, $4) else share_slug end,
+       share_views = case when $5 then 0 else share_views end,
+       include_verified_credentials = $6
+ where id = $1 and owner_profile_id = $2 and deleted_at is null
+returning share_enabled, share_slug, share_views, coalesce(include_verified_credentials, false)`,
+		rid, oid, enabled, newSlug, rotate, includeCredentials,
+	).Scan(&out.Enabled, &slug, &out.Views, &out.IncludeVerifiedCredentials)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ResumeShare{}, false, nil
+	}
+	if err != nil {
+		return ResumeShare{}, false, err
+	}
+	if slug != nil {
+		out.Slug, out.Path = *slug, sharePath(*slug)
+	}
+	return out, true, nil
+}
+
 func (r *Repository) GetSharedResume(ctx context.Context, slug string) (*SharedResume, error) {
 	var out SharedResume
 	var mapping []byte

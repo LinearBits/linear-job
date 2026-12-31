@@ -160,6 +160,10 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "body required")
 		return
 	}
+	if tooLong(text, maxCoverLetterLen) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "message is too long")
+		return
+	}
 	if applymail.HasUnresolvedTemplateFields(text) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(text))
 		return
@@ -356,6 +360,10 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	text := strings.TrimSpace(body.Body)
 	if text == "" {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "body required")
+		return
+	}
+	if tooLong(text, maxCoverLetterLen) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "message is too long")
 		return
 	}
 	if applymail.HasUnresolvedTemplateFields(text) {

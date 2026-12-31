@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
@@ -65,6 +66,25 @@ func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventI
 // for the account email: released when the candidate forwards this category
 // (everything, unless they narrowed it), dropped otherwise. Idempotent, so a
 // redelivery may call it again.
+func (h *Handler) inboundLocalParts(routeAddrs []string) []string {
+	if h.mail == nil {
+		return nil
+	}
+	var locals []string
+	seen := make(map[string]bool)
+	for _, domain := range h.mail.InboundMailDomains() {
+		for _, local := range localPartsForDomain(routeAddrs, domain) {
+			key := strings.ToLower(local)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			locals = append(locals, local)
+		}
+	}
+	return locals
+}
+
 func (h *Handler) forwardIfWanted(ctx context.Context, profile *applymail.InboxProfile, messageID int64, label, subject string) {
 	if h.repo == nil || profile == nil {
 		return

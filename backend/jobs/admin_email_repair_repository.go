@@ -22,6 +22,19 @@ where r.channel = 'email'
   and o.completed_at is null
   and o.state not in ('needs_review', 'sent')
   and (o.lease_token = '' or coalesce(o.lease_expires_at <= now(), true))
+  and r.id = (
+    select latest.id from jobs.jobtrace_ai_apply_runs latest
+    where latest.application_id = o.application_id and latest.profile_id = o.profile_id
+    order by latest.created_at desc, latest.id desc
+    limit 1
+  )
+  and not exists (
+    select 1 from jobs.jobtrace_ai_apply_runs newer
+    where newer.application_id = o.application_id and newer.profile_id = o.profile_id
+      and newer.channel = 'email' and newer.id <> r.id
+      and newer.status in ('queued', 'running', 'needs_user', 'submitted')
+      and (newer.created_at, newer.id) >= (r.created_at, r.id)
+  )
 for update of o skip locked`)
 	if err != nil {
 		return 0, err

@@ -280,10 +280,41 @@ export function createBridgeHandler(deps) {
         return { ok: true, focused: Boolean(focused) };
       }
       case 'bridge:getTelemetry': {
+        let verified = false;
+        if (message.accountFingerprint !== undefined) {
+          await connection.verifyAccountFingerprint(message.accountFingerprint);
+          verified = true;
+        }
         const [aiApply, cachedBoot] = await Promise.all([
           aiApplyRunner.getState({ refresh: message.refresh === true }),
           readBootstrapCache(),
         ]);
+        if (!verified) {
+          return {
+            ok: true,
+            telemetry: {
+              active: null,
+              last: null,
+              recentEvents: [],
+              status: null,
+              enabled: aiApply?.enabled === true,
+              permission: aiApply?.permission,
+              error: null,
+            },
+            aiApply: null,
+            aiApplyEnabled: Boolean(aiApply?.enabled),
+            aiApplyEntitled: true,
+            aiApplyBusy: false,
+            aiApplyPermission:
+              typeof aiApply?.permission === 'boolean' ? aiApply.permission : null,
+            aiApplyQueued: 0,
+            aiApplyNeedsUser: 0,
+            aiApplyActiveStep: null,
+            aiApplyPauseReason: '',
+            activeRunTitle: null,
+            applyInboxAddress: null,
+          };
+        }
         return {
           ok: true,
           telemetry: {

@@ -3,6 +3,7 @@ package resume
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
@@ -23,7 +24,24 @@ type uploadBudgetStore interface {
 	ReserveUploadProcessing(context.Context, string, int64) (bool, error)
 }
 
+type uploadBudgetReleaser interface {
+	ReleaseUploadProcessing(context.Context, string, int64) error
+}
+
 var _ uploadBudgetStore = (*Repository)(nil)
+var _ uploadBudgetReleaser = (*Repository)(nil)
+
+func (h *Handler) releaseUploadProcessing(ctx context.Context, owner string, size int) {
+	releaser, ok := h.repo.(uploadBudgetReleaser)
+	if !ok || owner == "" || size <= 0 {
+		return
+	}
+	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := releaser.ReleaseUploadProcessing(releaseCtx, owner, int64(size)); err != nil {
+		slog.WarnContext(ctx, "resume: failed to release upload processing budget", "owner", owner, "size", size, "error", err)
+	}
+}
 
 func (h *Handler) admitUploadProcessing(w http.ResponseWriter, r *http.Request, owner string, size int) bool {
 	store, ok := h.repo.(uploadBudgetStore)

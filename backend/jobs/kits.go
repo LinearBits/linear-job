@@ -439,13 +439,13 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not finish the kit")
 		return
 	}
+	delivered = true
 	kit, err := store.GetKit(saveCtx, p.ID, appID)
 	if err != nil || kit == nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	h.attachKitLetter(saveCtx, p.ID, kit)
-	delivered = true
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"kit": kit, "warnings": nonNilSlice(warnings), "usedAi": ai != nil})
 }
 

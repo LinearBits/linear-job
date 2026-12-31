@@ -50,6 +50,9 @@ export function useEmployerTeam({
   const membersRequestRef = useRef(0);
   // After the first load, live refreshes keep the team and toggles on screen and enabled.
   const membersLoadedRef = useRef(false);
+  const actionInFlightRef = useRef(false);
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
 
   const isSelf = (member: EmployerMembership) =>
     Boolean(selfProfileId && member.profileId && member.profileId === selfProfileId);
@@ -84,7 +87,9 @@ export function useEmployerTeam({
 
   async function invite(event: FormEvent) {
     event.preventDefault();
-    if (!inviteEmail.trim() || saving) return;
+    if (!inviteEmail.trim() || saving || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
+    savingRef.current = 'invite';
     setSaving('invite');
     setError('');
     setSuccess('');
@@ -101,11 +106,16 @@ export function useEmployerTeam({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
+      actionInFlightRef.current = false;
+      savingRef.current = '';
       setSaving('');
     }
   }
 
   async function resendInvite(member: EmployerMembership) {
+    if (saving || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
+    savingRef.current = `member:${member.id}`;
     setSaving(`member:${member.id}`);
     setError('');
     setSuccess('');
@@ -122,27 +132,36 @@ export function useEmployerTeam({
     } catch (nextError) {
       setInviteWarning(compactError(nextError));
     } finally {
+      actionInFlightRef.current = false;
+      savingRef.current = '';
       setSaving('');
     }
   }
 
   async function changeRole(member: EmployerMembership, role: EmployerRole) {
-    // Demoting yourself takes effect at once and can lock you out of this page.
-    if (
-      isSelf(member) &&
-      role !== 'admin' &&
-      !(await requestConfirm({
-        title: `Change your own role to ${ROLE_LABELS[role]}?`,
-        body: `Change your own role to ${ROLE_LABELS[role]}? You lose team and company settings until an owner or admin changes it back.`,
-        confirmLabel: 'Change role',
-      }))
-    ) {
-      return;
-    }
-    setSaving(`member:${member.id}`);
-    setError('');
-    setSuccess('');
+    if (saving || actionInFlightRef.current) return;
+    actionInFlightRef.current = true;
+    let started = false;
     try {
+      // Demoting yourself takes effect at once and can lock you out of this page.
+      if (
+        isSelf(member) &&
+        role !== 'admin' &&
+        !(await requestConfirm({
+          title: `Change your own role to ${ROLE_LABELS[role]}?`,
+          body: `Change your own role to ${ROLE_LABELS[role]}? You lose team and company settings until an owner or admin changes it back.`,
+          confirmLabel: 'Change role',
+        }))
+      ) {
+        return;
+      }
+      if (savingRef.current) return;
+      started = true;
+      savingRef.current = `member:${member.id}`;
+      setSaving(`member:${member.id}`);
+      setError('');
+      setSuccess('');
+      setInviteWarning('');
       const updated = await updateEmployerMember(organization.id, member.id, { role });
       setMembers((current) => current.map((item) => (item.id === member.id ? updated : item)));
       focusSuccessRef.current = false;
@@ -152,41 +171,56 @@ export function useEmployerTeam({
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
-      setSaving('');
+      actionInFlightRef.current = false;
+      if (started) {
+        savingRef.current = '';
+        setSaving('');
+      }
     }
   }
 
   async function removeMember(member: EmployerMembership) {
+    if (saving || actionInFlightRef.current) return;
     const memberLabel = member.displayName || member.email || 'this member';
     const isPending = member.status === 'pending';
-    if (
-      !(await requestConfirm({
-        title: isPending
-          ? 'Revoke invitation?'
-          : isSelf(member)
-            ? `Leave ${organization.name}?`
-            : 'Remove team member?',
-        body: isPending
-          ? `Revoke the pending invitation for ${memberLabel}?`
-          : isSelf(member)
-            ? `Leave ${organization.name}? You lose access to its roles, candidates and inbox until someone invites you again.`
-            : `Remove ${memberLabel} from the organization?`,
-        confirmLabel: isPending ? 'Revoke' : isSelf(member) ? 'Leave' : 'Remove',
-      }))
-    ) {
-      return;
-    }
-    setSaving(`member:${member.id}`);
-    setError('');
-    setSuccess('');
+    actionInFlightRef.current = true;
+    let started = false;
     try {
+      if (
+        !(await requestConfirm({
+          title: isPending
+            ? 'Revoke invitation?'
+            : isSelf(member)
+              ? `Leave ${organization.name}?`
+              : 'Remove team member?',
+          body: isPending
+            ? `Revoke the pending invitation for ${memberLabel}?`
+            : isSelf(member)
+              ? `Leave ${organization.name}? You lose access to its roles, candidates and inbox until someone invites you again.`
+              : `Remove ${memberLabel} from the organization?`,
+          confirmLabel: isPending ? 'Revoke' : isSelf(member) ? 'Leave' : 'Remove',
+        }))
+      ) {
+        return;
+      }
+      if (savingRef.current) return;
+      started = true;
+      savingRef.current = `member:${member.id}`;
+      setSaving(`member:${member.id}`);
+      setError('');
+      setSuccess('');
+      setInviteWarning('');
       await removeEmployerMember(organization.id, member.id);
       setMembers((current) => current.filter((item) => item.id !== member.id));
       setSuccess(isPending ? `Invitation for ${memberLabel} revoked.` : `${memberLabel} removed.`);
     } catch (nextError) {
       setError(compactError(nextError));
     } finally {
-      setSaving('');
+      actionInFlightRef.current = false;
+      if (started) {
+        savingRef.current = '';
+        setSaving('');
+      }
     }
   }
 

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 type contactLeadFieldsStore interface {
@@ -69,6 +70,10 @@ select id::text, lead_status, next_follow_up_at, tags
 }
 
 func (r *Repository) saveContactLeadFields(ctx context.Context, id, profileID string, status string, setFollowUp bool, followUpAt *time.Time, setTags bool, tags []string) error {
+	return saveContactLeadFieldsTx(ctx, r.db.Pool(), id, profileID, status, setFollowUp, followUpAt, setTags, tags)
+}
+
+func saveContactLeadFieldsTx(ctx context.Context, db postgres.DBTX, id, profileID string, status string, setFollowUp bool, followUpAt *time.Time, setTags bool, tags []string) error {
 	cid, err := database.ParseUUID(id)
 	if err != nil {
 		return err
@@ -86,7 +91,7 @@ func (r *Repository) saveContactLeadFields(ctx context.Context, id, profileID st
 	if cleanTags == nil {
 		cleanTags = []string{}
 	}
-	tag, err := r.db.Pool().Exec(ctx, `
+	tag, err := db.Exec(ctx, `
 update jobs.jobtrace_contacts
    set lead_status       = coalesce($3::text, lead_status),
        next_follow_up_at = case when $4::bool then $5::timestamptz else next_follow_up_at end,

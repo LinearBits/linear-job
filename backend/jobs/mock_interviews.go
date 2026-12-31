@@ -481,6 +481,7 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "mock interview not found")
 		return
 	}
+	scored = true
 	updated, err := store.GetMockInterview(ctx, p.ID, m.ID)
 	if err != nil || updated == nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
@@ -495,7 +496,6 @@ func (h *Handler) handleAnswerMockInterview(w http.ResponseWriter, r *http.Reque
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	scored = true
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interview": updated})
 }
 

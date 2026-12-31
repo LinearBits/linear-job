@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
 	"github.com/LinearBits/linear-bits/shared/mcp"
 	"github.com/LinearBits/linear-bits/shared/serviceauth"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	jobhub "github.com/LinearBits/linear-job"
@@ -207,7 +209,15 @@ func handleInternalCreditsAdjust(hub *jobhub.Hub, client *httpport.Client) http.
 			return
 		}
 		if adjusted && client != nil && strings.TrimSpace(req.ActorID) != "" && strings.TrimSpace(req.AuditAction) != "" {
-			_ = client.RecordAdminAudit(r.Context(), &jobcontract.Profile{ID: req.ActorID}, r, req.AuditAction, req.ProfileID, req.AuditSummary)
+			if err := client.RecordAdminAudit(r.Context(), &jobcontract.Profile{ID: req.ActorID}, r, req.AuditAction, req.ProfileID, req.AuditSummary); err != nil {
+				slog.WarnContext(r.Context(), "jobs standalone: credit adjustment admin audit dispatch failed",
+					"actorId", req.ActorID,
+					"profileId", req.ProfileID,
+					"action", req.AuditAction,
+					"delta", req.Delta,
+					"error", err,
+				)
+			}
 		}
 		httputil.WriteJSON(w, http.StatusOK, jobcontract.CreditAdjustmentResult{
 			Balance:  balance,
@@ -388,6 +398,47 @@ func handleInternalERPEvent(hub *jobhub.Hub) http.HandlerFunc {
 }
 
 func handleInternalWebhook(hub *jobhub.Hub, pool *pgxpool.Pool) http.HandlerFunc {
+	var ops internalWebhookOps
+	if pool != nil {
+		ops.recordDelivery = func(ctx context.Context, eventID, topic string) (bool, error) {
+			var inserted string
+			err := pool.QueryRow(ctx,
+				`INSERT INTO jobs.inbound_webhook_deliveries (event_id, topic)
+				 VALUES ($1, $2)
+				 ON CONFLICT (event_id) DO NOTHING
+				 RETURNING event_id`,
+				eventID, topic,
+			).Scan(&inserted)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return false, nil
+			}
+			if err != nil {
+				return false, err
+			}
+			return inserted != "", nil
+		}
+		ops.deleteDelivery = func(ctx context.Context, eventID, topic string) error {
+			_, err := pool.Exec(ctx,
+				`DELETE FROM jobs.inbound_webhook_deliveries
+				 WHERE event_id = $1 AND topic = $2`,
+				eventID, topic,
+			)
+			return err
+		}
+	}
+	ops.eraseProfile = func(ctx context.Context, profileID string) error {
+		return eraseProfileData(ctx, hub, pool, profileID)
+	}
+	return handleInternalWebhookWithOps(ops)
+}
+
+type internalWebhookOps struct {
+	recordDelivery func(ctx context.Context, eventID, topic string) (bool, error)
+	deleteDelivery func(ctx context.Context, eventID, topic string) error
+	eraseProfile   func(ctx context.Context, profileID string) error
+}
+
+func handleInternalWebhookWithOps(ops internalWebhookOps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			ID         int64           `json:"id"`
@@ -411,26 +462,32 @@ func handleInternalWebhook(hub *jobhub.Hub, pool *pgxpool.Pool) http.HandlerFunc
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_event", "event id and topic are required")
 			return
 		}
-		if pool != nil {
-			var inserted string
-			err := pool.QueryRow(r.Context(),
-				`INSERT INTO jobs.inbound_webhook_deliveries (event_id, topic)
-				 VALUES ($1, $2)
-				 ON CONFLICT (event_id) DO NOTHING
-				 RETURNING event_id`,
-				eventID, topic,
-			).Scan(&inserted)
-			if err == nil && inserted == "" {
+		recorded := false
+		if ops.recordDelivery != nil {
+			inserted, err := ops.recordDelivery(r.Context(), eventID, topic)
+			if err != nil {
+				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "webhook idempotency check failed")
+				return
+			}
+			if !inserted {
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
-			if inserted == "" {
-				w.WriteHeader(http.StatusNoContent)
-				return
-			}
+			recorded = true
 		}
-		if topic == "account.erased" && strings.TrimSpace(body.ProfileID) != "" {
-			if err := eraseProfileData(r.Context(), hub, pool, strings.TrimSpace(body.ProfileID)); err != nil {
+		if topic == "account.erased" && strings.TrimSpace(body.ProfileID) != "" && ops.eraseProfile != nil {
+			if err := ops.eraseProfile(r.Context(), strings.TrimSpace(body.ProfileID)); err != nil {
+				if recorded && ops.deleteDelivery != nil {
+					cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
+					if delErr := ops.deleteDelivery(cleanupCtx, eventID, topic); delErr != nil {
+						slog.WarnContext(r.Context(), "jobs standalone: failed to release webhook delivery row after erasure error",
+							"eventId", eventID,
+							"topic", topic,
+							"error", delErr,
+						)
+					}
+					cancel()
+				}
 				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "erasure webhook failed")
 				return
 			}

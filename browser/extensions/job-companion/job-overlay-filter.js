@@ -105,6 +105,16 @@
       bar.lastChild.textContent = shown ? 'Hide again' : 'Show';
     }
 
+    function nextOverlaySiblings(anchor, selector = '[data-lj-feed-badge], [data-lj-board-why]') {
+      const found = [];
+      let sib = anchor.nextElementSibling;
+      while (sib?.matches?.('[data-lj-feed-badge], [data-lj-board-why]')) {
+        if (sib.matches(selector)) found.push(sib);
+        sib = sib.nextElementSibling;
+      }
+      return found;
+    }
+
     /** `urlMap` is link → its anchors; `marks` is link → { mode, why }. */
     function apply(urlMap, marks) {
       if (!marks || typeof marks !== 'object' || !Object.keys(marks).length) return;
@@ -121,7 +131,7 @@
           if (target.hasAttribute('data-lj-board')) continue;
           target.setAttribute('data-lj-board', card ? mark.mode : 'dim');
           if (shown) target.toggleAttribute('data-lj-shown', true);
-          const told = anchor.parentElement?.querySelector('[data-lj-feed-badge], [data-lj-board-why]');
+          const told = nextOverlaySiblings(anchor).length > 0;
           if (!told && mark.why) {
             const why = document.createElement('span');
             why.setAttribute('data-lj-board-why', '');
@@ -136,9 +146,11 @@
     /** The link now leads to another job: what was decided for the old one no longer holds. */
     function forget(anchor) {
       urlOf.delete(anchor);
+      for (const pill of nextOverlaySiblings(anchor, '[data-lj-board-why]')) pill.remove();
       const card = anchor.closest('[data-lj-board]');
       card?.removeAttribute('data-lj-board');
       card?.removeAttribute('data-lj-shown');
+      drawBar();
     }
 
     function teardown() {

@@ -255,13 +255,19 @@ export function LinkForm({
     },
     runtime.queryClient,
   );
-  const apps: Application[] | null = appsQuery.isPending ? null : (appsQuery.data ?? []);
+  const apps: Application[] | null =
+    appsQuery.isPending || appsQuery.isError ? null : (appsQuery.data ?? []);
+  const currentAppMissing =
+    Boolean(thread.applicationId) &&
+    apps !== null &&
+    !apps.some((app) => app.id === thread.applicationId);
 
   return (
     <form
       className="grid gap-1.5 p-1"
       onSubmit={(e) => {
         e.preventDefault();
+        if (saving || apps === null) return;
         setSaving(true);
         setError(null);
         linkMailThread(thread.id, value)
@@ -273,7 +279,18 @@ export function LinkForm({
       <label htmlFor={selectId} className="text-[12px] font-semibold text-ink2">
         Which application is this mail about?
       </label>
-      {apps === null ? (
+      {appsQuery.isError ? (
+        <div role="alert" className="flex items-center justify-between gap-2 text-[12px] text-bad">
+          <span>Could not load your applications.</span>
+          <button
+            type="button"
+            className="shrink-0 font-semibold text-accent hover:underline"
+            onClick={() => void appsQuery.refetch()}
+          >
+            Retry
+          </button>
+        </div>
+      ) : apps === null ? (
         <p className="flex items-center gap-1.5 text-[12px] text-ink3">
           <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
           Loading your roles…
@@ -286,6 +303,11 @@ export function LinkForm({
           onChange={(e) => setValue(e.target.value)}
         >
           <option value="">Not linked</option>
+          {currentAppMissing && thread.applicationId ? (
+            <option value={thread.applicationId}>
+              {[thread.jobTitle, thread.jobCompany].filter(Boolean).join(' · ') || 'Current role'}
+            </option>
+          ) : null}
           {apps.map((app) => (
             <option key={app.id} value={app.id}>
               {app.jobTitle || 'Untitled role'}

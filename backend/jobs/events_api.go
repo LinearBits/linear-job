@@ -150,6 +150,12 @@ func (h *Handler) handleApplicationEvents(w http.ResponseWriter, r *http.Request
 				return
 			}
 		case <-keepalive.C:
+			if h.auth != nil {
+				checkProfile, code, _ := h.auth.ProfileFromRequest(r.Context(), r)
+				if code != 0 || checkProfile == nil || checkProfile.IsAnonymous || checkProfile.ID != p.ID {
+					return
+				}
+			}
 			_, _ = fmt.Fprint(w, ": heartbeat\n\n")
 			if controller.Flush() != nil {
 				return

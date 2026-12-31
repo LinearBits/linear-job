@@ -332,13 +332,16 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	possible := possibleDuplicate(r.Context(), store, profileID, capture.lookup())
 	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, capture)
 	if writeDailyJobLimit(w, err) {
+		edits.undo()
 		return
 	}
 	if errors.Is(err, errExtensionRefreshUntracked) {
+		edits.undo()
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "save this job before refreshing its details")
 		return
 	}
 	if err != nil {
+		edits.undo()
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "save failed")
 		return
 	}

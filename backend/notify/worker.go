@@ -2,15 +2,19 @@ package notify
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-job/access"
@@ -124,6 +128,21 @@ func runDeliveryPass(
 		disposition, deferredUntil, err := store.Reevaluate(ctx, *item, now().UTC())
 		if err != nil {
 			nextAttempt := now().UTC().Add(retryDelay(item.Attempts))
+			if isTransientReevaluateError(err) {
+				ok, deferErr := store.Defer(ctx, *item, nextAttempt)
+				outcome := "deferred"
+				if deferErr != nil || !ok {
+					outcome = "defer_failed"
+				}
+				telemetry.Failure(
+					ctx, "notification.email.delivery", err,
+					"stage", "preference_recheck",
+					"reason", "transient_dependency",
+					"outcome", outcome,
+					"outboxId", item.ID,
+				)
+				continue
+			}
 			_, deadLettered, retryErr := store.Reschedule(
 				ctx, *item, nextAttempt, truncateError(err.Error()),
 			)
@@ -286,6 +305,44 @@ func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, er
 	return &item, nil
 }
 
+type transientReevaluateError struct {
+	err error
+}
+
+func (e transientReevaluateError) Error() string { return e.err.Error() }
+func (e transientReevaluateError) Unwrap() error { return e.err }
+
+func isTransientReevaluateError(err error) bool {
+	var te transientReevaluateError
+	return errors.As(err, &te)
+}
+
+func wrapTransientCoreError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var se *httpport.StatusError
+	if errors.As(err, &se) && se.Status >= 400 && se.Status < 500 &&
+		se.Status != http.StatusRequestTimeout && se.Status != http.StatusTooManyRequests {
+		return err
+	}
+	return transientReevaluateError{err: err}
+}
+
+func wrapTransientDBError(err error) error {
+	if err == nil {
+		return nil
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && len(pgErr.Code) >= 2 {
+		switch pgErr.Code[:2] {
+		case "22", "23", "42":
+			return err
+		}
+	}
+	return transientReevaluateError{err: err}
+}
+
 func (s *postgresStore) Reevaluate(
 	ctx context.Context,
 	item delivery,
@@ -296,9 +353,10 @@ func (s *postgresStore) Reevaluate(
 	}
 	profile, err := s.profiles.ProfileSummaryByID(ctx, item.ProfileID)
 	if err != nil {
-		return suppressDelivery, time.Time{}, err
+		return suppressDelivery, time.Time{}, wrapTransientCoreError(err)
 	}
-	if profile == nil || profile.IsAnonymous || profile.AccountStatus == "suspended" {
+	if profile == nil || profile.IsAnonymous || profile.AccountStatus == "suspended" ||
+		profile.EmailVerifiedAt == nil || profile.EmailVerifiedAt.IsZero() {
 		return suppressDelivery, time.Time{}, nil
 	}
 	targetEmail := strings.ToLower(strings.TrimSpace(item.ToAddress))
@@ -319,7 +377,7 @@ func (s *postgresStore) Reevaluate(
 			item.OrganizationID, item.ProfileID,
 		).Scan(&member)
 		if err != nil {
-			return suppressDelivery, time.Time{}, err
+			return suppressDelivery, time.Time{}, wrapTransientDBError(err)
 		}
 		if !member {
 			return suppressDelivery, time.Time{}, nil
@@ -333,7 +391,7 @@ func (s *postgresStore) Reevaluate(
 	}
 	preference, err := resolveDeliveryPreference(ctx, s.pool, params)
 	if err != nil {
-		return suppressDelivery, time.Time{}, err
+		return suppressDelivery, time.Time{}, wrapTransientDBError(err)
 	}
 	if !preference.Enabled || preference.Cadence == "off" {
 		return suppressDelivery, time.Time{}, nil

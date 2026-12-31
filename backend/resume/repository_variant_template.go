@@ -107,10 +107,15 @@ func (r *Repository) UpdateResumeVariantTemplate(
 	}
 	var baseMapping []byte
 	var baseContentHash string
-	_ = r.db.Pool().QueryRow(ctx, `
+	if err := r.db.Pool().QueryRow(ctx, `
 		select mapping, content_hash from jobs.resumes
 		where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
-	`, rid, uid).Scan(&baseMapping, &baseContentHash)
+	`, rid, uid).Scan(&baseMapping, &baseContentHash); err != nil {
+		if database.IsNoRows(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
 
 	var baseVer *int
 	if row.BaseMappingVersion.Valid {

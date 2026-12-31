@@ -76,6 +76,17 @@ where organization_id = $1::uuid and entity_type = $2 and entity_id = $3::uuid a
 	return err
 }
 
+// CountERPSyncFailures returns the exact count of unresolved ERP sync
+// dead-letter entries for org.
+func (r *Repository) CountERPSyncFailures(ctx context.Context, organizationID string) (int, error) {
+	var count int
+	err := r.db.Pool().QueryRow(ctx, `
+select count(*)::int
+from jobs.employer_erp_sync_failures
+where organization_id = $1::uuid and resolved_at is null`, organizationID).Scan(&count)
+	return count, err
+}
+
 // ListERPSyncFailures returns unresolved ERP sync dead-letter entries for org.
 func (r *Repository) ListERPSyncFailures(ctx context.Context, organizationID string, limit int) ([]ERPSyncFailure, error) {
 	if limit <= 0 || limit > 100 {

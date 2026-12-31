@@ -202,6 +202,20 @@ export async function dispatchAIApply(input: {
         if (timer !== undefined) clearTimeout(timer);
       });
       if (ping && typeof ping === 'object') {
+        const nestedAi =
+          ping.aiApply && typeof ping.aiApply === 'object'
+            ? (ping.aiApply as Record<string, unknown>)
+            : null;
+        const rawPause =
+          typeof ping.aiApplyPauseReason === 'string'
+            ? ping.aiApplyPauseReason
+            : ping.aiApplyPauseReason === null
+              ? null
+              : typeof nestedAi?.pauseReason === 'string'
+                ? nestedAi.pauseReason
+                : nestedAi && 'pauseReason' in nestedAi && nestedAi.pauseReason === null
+                  ? null
+                  : undefined;
         state = {
           ...state,
           installed: true,
@@ -209,9 +223,28 @@ export async function dispatchAIApply(input: {
           aiApplyPermission:
             typeof ping.aiApplyPermission === 'boolean'
               ? ping.aiApplyPermission
-              : state.aiApplyPermission,
+              : typeof nestedAi?.permission === 'boolean'
+                ? nestedAi.permission
+                : state.aiApplyPermission,
+          aiApplyEnabled:
+            typeof ping.aiApplyEnabled === 'boolean'
+              ? ping.aiApplyEnabled
+              : typeof nestedAi?.enabled === 'boolean'
+                ? nestedAi.enabled
+                : state.aiApplyEnabled,
+          aiApplyPauseReason: rawPause === undefined ? state.aiApplyPauseReason : rawPause || null,
           needsReconnect:
-            typeof ping.needsReconnect === 'boolean' ? ping.needsReconnect : state.needsReconnect,
+            typeof ping.needsReconnect === 'boolean'
+              ? ping.needsReconnect
+              : nestedAi?.needsReconnect === true
+                ? true
+                : state.needsReconnect,
+          accountMismatch:
+            typeof ping.accountMismatch === 'boolean'
+              ? ping.accountMismatch
+              : state.accountMismatch,
+          pairingPending:
+            typeof ping.pairingPending === 'boolean' ? ping.pairingPending : state.pairingPending,
         };
       }
     }

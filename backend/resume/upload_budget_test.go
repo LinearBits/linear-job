@@ -12,17 +12,28 @@ import (
 
 type budgetedUploadFake struct {
 	*originalFileFakeStore
-	failure error
-	calls   int
-	size    int64
-	owner   string
+	failure       error
+	calls         int
+	releaseCalls  int
+	releasedOwner string
+	releasedSize  int64
+	size          int64
+	owner         string
+	accept        bool
 }
 
 func (s *budgetedUploadFake) ReserveUploadProcessing(_ context.Context, owner string, size int64) (bool, error) {
 	s.calls++
 	s.owner = owner
 	s.size = size
-	return false, s.failure
+	return s.accept, s.failure
+}
+
+func (s *budgetedUploadFake) ReleaseUploadProcessing(_ context.Context, owner string, size int64) error {
+	s.releaseCalls++
+	s.releasedOwner = owner
+	s.releasedSize = size
+	return nil
 }
 
 func TestUploadBudgetRejectsBeforeProcessing(t *testing.T) {
@@ -87,5 +98,20 @@ func TestReprocessingWithoutAIAccessSpendsNoBudget(t *testing.T) {
 		if result.Code != http.StatusForbidden || repo.calls != 0 {
 			t.Fatalf("status=%d budget calls=%d, want 403 with no reservation", result.Code, repo.calls)
 		}
+	}
+}
+
+func TestUploadBudgetReleasedOnExtractionError(t *testing.T) {
+	repo := &budgetedUploadFake{originalFileFakeStore: newOriginalFileFakeStore(), accept: true}
+	h := newUploadHandler(t, repo)
+	data := []byte("%PDF- corrupt pdf that fails extraction")
+	req := multipartResumeRequest(t, "cv.pdf", "application/pdf", data)
+	req.URL.Path = "/api/resumes"
+	result := serve(t, h, req)
+	if result.Code < 400 {
+		t.Fatalf("expected extraction failure, got %d: %s", result.Code, result.Body.String())
+	}
+	if repo.calls != 1 || repo.releaseCalls != 1 || repo.releasedOwner != ownerID || repo.releasedSize != int64(len(data)) {
+		t.Fatalf("expected budget release on extraction error: %+v", repo)
 	}
 }

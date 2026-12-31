@@ -181,10 +181,10 @@ join jobs.jobtrace_ai_apply_runs r on r.profile_id = $1 and r.id <> $2 and r.app
 join jobs.jobtrace_applications a on a.id = r.application_id and a.profile_id = $1 and a.status = 'saved'
 left join jobs.jobtrace_jobs j on j.id = a.job_id
 left join jobs.jobtrace_companies c on c.id = j.company_id
-where r.updated_at >= $3::timestamptz
-  and ((r.status = 'running' and r.lease_expires_at > now()
-      and (coalesce(r.started_at, now()), r.id) < (me.started_at, me.id))
-    or (`+aiApplyUnsettledSubmitSQL+`))
+where (r.updated_at >= $3::timestamptz
+    and r.status = 'running' and r.lease_expires_at > now()
+    and (coalesce(r.started_at, now()), r.id) < (me.started_at, me.id))
+  or (`+aiApplyUnsettledSubmitSQL+`)
 limit 500)`, pid, rid, since)
 	if err != nil {
 		return nil, err

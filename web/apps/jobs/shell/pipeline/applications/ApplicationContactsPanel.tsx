@@ -6,6 +6,7 @@ import { Notice } from '@linearbits/design/components';
 import { track } from '@/lib/analytics/track';
 import { AuthButton } from '@/shell/auth/AuthButton';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import {
   createContact,
   createContactTouch,
@@ -150,32 +151,76 @@ export function ApplicationContactsPanel({
     }
   };
 
-  const openAdd = () => {
-    if (busy) return;
-    pendingAttachment.current = null;
-    setError('');
-    if (!showAdd) closeEdit();
-    setShowAdd((value) => !value);
-  };
-
-  const openEdit = (contact: JobContact) => {
-    if (busy) return;
-    pendingAttachment.current = null;
-    setShowAdd(false);
-    setError('');
-    setEditingId(contact.id);
-    setFullName(contact.fullName);
-    setRole(contact.role);
-    setEmail(contact.email);
-    setRelationship(contact.relationship);
-  };
-
-  const closeEdit = () => {
-    setEditingId(null);
+  const clearContactFields = () => {
     setFullName('');
     setRole('');
     setEmail('');
     setRelationship('recruiter');
+  };
+
+  const clearFollowUp = () => {
+    setFollowUpContact(null);
+    setSummary('');
+    setFollowUpAt('');
+  };
+
+  const closeAdd = () => {
+    pendingAttachment.current = null;
+    setError('');
+    clearContactFields();
+    setShowAdd(false);
+  };
+
+  const openAdd = () => {
+    if (busy) return;
+    const toggle = () => {
+      if (showAdd) {
+        closeAdd();
+      } else {
+        pendingAttachment.current = null;
+        setError('');
+        closeEdit();
+        setShowAdd(true);
+      }
+    };
+    if ((showAdd && contactEdited) || (!showAdd && editingId && contactEdited)) {
+      leaveUnsaved(toggle);
+    } else {
+      toggle();
+    }
+  };
+
+  const openEdit = (contact: JobContact) => {
+    if (busy || editingId === contact.id) return;
+    const start = () => {
+      pendingAttachment.current = null;
+      setShowAdd(false);
+      setError('');
+      setEditingId(contact.id);
+      setFullName(contact.fullName);
+      setRole(contact.role);
+      setEmail(contact.email);
+      setRelationship(contact.relationship);
+    };
+    if ((showAdd || Boolean(editingId)) && contactEdited) leaveUnsaved(start);
+    else start();
+  };
+
+  const closeEdit = () => {
+    setEditingId(null);
+    clearContactFields();
+  };
+
+  const openFollowUp = (contact: JobContact) => {
+    if (busy || followUpContact?.id === contact.id) return;
+    const start = () => {
+      setError('');
+      setFollowUpContact(contact);
+      setSummary('');
+      setFollowUpAt('');
+    };
+    if (followUpContact && (summary.trim() || followUpAt)) leaveUnsaved(start);
+    else start();
   };
 
   const saveEdit = async () => {
@@ -221,7 +266,7 @@ export function ApplicationContactsPanel({
         return next;
       });
       if (editingId === contact.id) closeEdit();
-      if (followUpContact?.id === contact.id) setFollowUpContact(null);
+      if (followUpContact?.id === contact.id) clearFollowUp();
     } else {
       setError(result.error);
     }
@@ -233,8 +278,11 @@ export function ApplicationContactsPanel({
     setBusy(true);
     setError('');
     const result = await setApplicationContact(applicationId, contactId, 'detach');
-    if (result.ok) setContacts((current) => current.filter((contact) => contact.id !== contactId));
-    else setError(result.error);
+    if (result.ok) {
+      setContacts((current) => current.filter((contact) => contact.id !== contactId));
+      if (editingId === contactId) closeEdit();
+      if (followUpContact?.id === contactId) clearFollowUp();
+    } else setError(result.error);
     setBusy(false);
   };
 
@@ -271,9 +319,7 @@ export function ApplicationContactsPanel({
       });
       track('jobs_follow_up');
       onFollowUpScheduled?.();
-      setFollowUpContact(null);
-      setSummary('');
-      setFollowUpAt('');
+      clearFollowUp();
     } else {
       setError(result.error);
     }
@@ -368,7 +414,7 @@ export function ApplicationContactsPanel({
             >
               Save contact
             </Button>
-            <Button variant="quiet" size="xs" disabled={busy} onClick={openAdd}>
+            <Button variant="quiet" size="xs" disabled={busy} onClick={closeAdd}>
               Cancel
             </Button>
           </div>
@@ -426,7 +472,7 @@ export function ApplicationContactsPanel({
                   followUps.has(contact.id) ? (followUps.get(contact.id) ?? '') : undefined
                 }
                 canWrite={canWrite}
-                onFollowUp={() => setFollowUpContact(contact)}
+                onFollowUp={() => openFollowUp(contact)}
                 onEdit={() => openEdit(contact)}
                 onDetach={() => void detach(contact.id)}
                 onRemove={() => void remove(contact)}
@@ -475,7 +521,7 @@ export function ApplicationContactsPanel({
             >
               Schedule follow-up
             </Button>
-            <Button variant="quiet" size="xs" onClick={() => setFollowUpContact(null)}>
+            <Button variant="quiet" size="xs" onClick={clearFollowUp}>
               Cancel
             </Button>
           </div>

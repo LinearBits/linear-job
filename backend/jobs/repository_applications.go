@@ -420,11 +420,13 @@ from jobs.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for up
 			}
 		}
 		if cancelRuns {
-			if _, err := tx.Exec(ctx, `update jobs.jobtrace_ai_apply_runs
+			if _, err := tx.Exec(ctx, `update jobs.jobtrace_ai_apply_runs r
 set status='canceled', reason=$3, lease_expires_at=null,
   finished_at=now(), updated_at=now()
-where application_id=$1::uuid and profile_id=$2::uuid
-  and status in ('queued', 'running', 'needs_user')`,
+where r.application_id=$1::uuid and r.profile_id=$2::uuid
+  and r.status in ('queued', 'running', 'needs_user')
+  and not `+aiApplyPossibleSubmitSQL+`
+  and not `+aiApplyActiveEmailOpSQL,
 				uid, pid, "application moved to "+*upd.Status); err != nil {
 				return nil, err
 			}

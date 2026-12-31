@@ -37,6 +37,7 @@ const ACCOUNT_BOUND_COMMANDS = new Set([
   'setAiApplyRunner',
   'runAiApplyNow',
   'focusRunTab',
+  'getTelemetry',
   'getRunSnapshot',
 ]);
 export const PAIRING_CONFIRM_TTL_MS = 2 * 60_000;

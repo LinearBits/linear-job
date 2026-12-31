@@ -15,6 +15,15 @@ globalThis.LinearJobPopupApplyStudio = function createPopupApplyStudio(ctx) {
   let shownResume = '';
 
   const clip = (v, n = 60) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
+  const localToday = () => {
+    const now = new Date();
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      iso: `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`,
+      ms: start.getTime(),
+    };
+  };
   const shortDate = (iso) => {
     const d = iso ? new Date(iso) : null;
     return d && !Number.isNaN(d.getTime())
@@ -262,6 +271,8 @@ globalThis.LinearJobPopupApplyStudio = function createPopupApplyStudio(ctx) {
   }
 
   function renderAppliedState() {
+    const dateInput = $('quickFollowUpDate');
+    if (dateInput) dateInput.min = localToday().iso;
     // The stage lookup can bring the résumé already on this application.
     if (resumeInUse(state) !== shownResume) renderResumeStudio();
     renderExternalApplyButton();
@@ -426,14 +437,22 @@ globalThis.LinearJobPopupApplyStudio = function createPopupApplyStudio(ctx) {
       openApp(id ? `/pipeline?app=${encodeURIComponent(id)}` : '/pipeline').catch(() => {});
     });
     $('markAppliedCustomBtn')?.addEventListener('click', () => {
-      const raw = $('quickFollowUpDate')?.value || '';
+      const dateInput = $('quickFollowUpDate');
+      const raw = dateInput?.value || '';
       if (!raw) {
         setStatus('Pick a follow-up date first, or click +3d / +7d.', 'warn');
+        dateInput?.focus?.();
         return;
       }
       const parsed = new Date(`${raw}T09:00:00`);
       if (Number.isNaN(parsed.getTime())) {
         setStatus('Enter a valid follow-up date.', 'warn');
+        dateInput?.focus?.();
+        return;
+      }
+      if (parsed.getTime() < localToday().ms) {
+        setStatus('Pick today or a future follow-up date.', 'warn');
+        dateInput?.focus?.();
         return;
       }
       markAppliedWithFollowUp?.(null, parsed.toISOString());

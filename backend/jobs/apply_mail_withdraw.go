@@ -21,6 +21,10 @@ type withdrawalContactStore interface {
 	WithdrawalContacts(ctx context.Context, profileID, applicationID string) ([]withdrawalContact, error)
 }
 
+type activeEmailApplyOpStore interface {
+	HasDeliveringEmailApply(ctx context.Context, profileID, applicationID string) (bool, error)
+}
+
 // withdrawalTarget is where a withdrawal goes: an address, and the thread to
 // reply on when the address came from the application's mail.
 type withdrawalTarget struct {
@@ -132,12 +136,26 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		return
 	}
 	switch app.Status {
+	case "saved":
+		writeWithdrawConflict(w, "not_submitted", "This application has not been submitted yet.")
+		return
 	case "withdrawn":
 		writeWithdrawConflict(w, "already_withdrawn", "This application is already withdrawn.")
 		return
 	case "tentative":
 		writeWithdrawConflict(w, "tentative", "Review the forwarded application before changing its stage.")
 		return
+	}
+	if activeStore := h.storesView().activeEmailApplyOpStore; activeStore != nil {
+		delivering, derr := activeStore.HasDeliveringEmailApply(ctx, p.ID, app.ID)
+		if derr != nil {
+			httputil.LogAndWriteErrForRequest(w, r, derr, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if delivering {
+			writeWithdrawConflict(w, "email_apply_delivering", "The application email is currently being delivered; try again once delivery finishes.")
+			return
+		}
 	}
 	if h.mail == nil || !h.mail.Available() {
 		writeMailNotConfigured(w)
@@ -192,6 +210,9 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
+	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, target.address) {
+		return
+	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
 	if !ok {
 		return
@@ -233,11 +254,15 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	if err != nil {
 		slog.WarnContext(r.Context(), "jobs: store withdrawal mail failed", "application", app.ID, "error", err)
 	}
-	h.cancelRunsForWithdrawal(ctx, p.ID, app.ID)
+	var warnings []string
+	if err := h.cancelRunsForWithdrawal(ctx, p.ID, app.ID); err != nil {
+		warnings = append(warnings, "Open AI Apply run could not be canceled automatically; check AI Apply status.")
+	}
 	withdrawn := "withdrawn"
 	updated, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{Status: &withdrawn})
 	if err != nil || updated == nil {
 		slog.WarnContext(r.Context(), "jobs: application not marked withdrawn after the withdrawal mail", "application", app.ID, "error", err)
+		warnings = append(warnings, "Withdrawal email was sent, but the application status could not be updated automatically.")
 		updated = app
 	} else {
 		if from := lockedPreviousStatus(updated, app.Status); from != updated.Status {
@@ -246,7 +271,11 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		h.publishApplication(p.ID, updated, ApplicationChangeSourceWeb)
 	}
 	h.attachApplicationFits(ctx, p.ID, []*Application{updated})
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": updated, "message": msg, "to": target.address})
+	resp := map[string]any{"application": updated, "message": msg, "to": target.address}
+	if len(warnings) > 0 {
+		resp["warnings"] = warnings
+	}
+	httputil.WriteJSON(w, http.StatusOK, resp)
 }
 
 func writeWithdrawConflict(w http.ResponseWriter, code, message string) {
@@ -255,18 +284,32 @@ func writeWithdrawConflict(w http.ResponseWriter, code, message string) {
 
 // cancelRunsForWithdrawal stops an AI Apply run still open on a withdrawn
 // application, so it is not submitted after the employer was told.
-func (h *Handler) cancelRunsForWithdrawal(ctx context.Context, profileID, applicationID string) {
+func (h *Handler) cancelRunsForWithdrawal(ctx context.Context, profileID, applicationID string) error {
 	store := h.storesView().aiApplyStore
-	ok := store != nil
-	if !ok {
-		return
+	if store == nil {
+		return nil
 	}
 	run, err := store.GetOpenAIApplyRunForApplication(ctx, profileID, applicationID)
-	if err != nil || run == nil {
-		return
+	if err != nil {
+		slog.WarnContext(ctx, "jobs: lookup open AI Apply run for withdrawal failed", "application", applicationID, "error", err)
+		return err
+	}
+	if run == nil {
+		return nil
+	}
+	if run.Channel == "email" {
+		if emails := h.storesView().aiApplyEmailCancelStore; emails != nil {
+			if _, err := emails.CancelEmailAIApplyRun(ctx, profileID, run.ID, "application withdrawn"); err != nil {
+				slog.WarnContext(ctx, "jobs: email AI Apply run left open on a withdrawn application", "run", run.ID, "error", err)
+				return err
+			}
+			return nil
+		}
 	}
 	if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, "application withdrawn", "", false,
 		[]string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, ""); err != nil {
 		slog.WarnContext(ctx, "jobs: AI Apply run left open on a withdrawn application", "run", run.ID, "error", err)
+		return err
 	}
+	return nil
 }

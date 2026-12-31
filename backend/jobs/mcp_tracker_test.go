@@ -64,6 +64,14 @@ func (s *mcpTrackerTestStore) FinishApplicationFollowUp(_ context.Context, _, ap
 	return nil
 }
 
+func (s *mcpTrackerTestStore) SnoozeApplicationFollowUp(ctx context.Context, profileID, appID string, until time.Time) (*Application, error) {
+	app, err := s.GetApplication(ctx, appID, profileID)
+	if app != nil {
+		app.SnoozedUntil = &until
+	}
+	return app, err
+}
+
 func (s *mcpTrackerTestStore) UpdateContactFollowUp(_ context.Context, in ContactTouchInput, _ time.Time) error {
 	s.contactFU = append(s.contactFU, in)
 	return nil

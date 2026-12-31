@@ -830,7 +830,9 @@ default cadence (three days for contract, part-time and first-priority leads), a
 due. Done, snooze, logged outreach and email sent from the apply inbox sync across devices (each one
 on an application publishes `application.changed` to its open tabs), and a draft can be polished with
 AI. The follow-up list sends the scheduled date with Done and Snooze. Snoozing an upcoming
-application follow-up adds the requested days to its due date. Done clears the selected
+application follow-up adds the requested days to its due date. A closed application must
+be reopened before a follow-up can be snoozed. The web app, Job Companion and MCP use the
+same scheduling rules. Done clears the selected
 reminder and preserves other future commitments.
 
 Fast-track planning (`GET /api/jobs/fast-track/daily-plan`, `POST /api/jobs/fast-track/playbook`)

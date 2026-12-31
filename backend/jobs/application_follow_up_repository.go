@@ -10,6 +10,17 @@ import (
 
 var errFollowUpApplicationMissing = errors.New("application not found")
 
+// SnoozeApplicationFollowUp checks the stage while holding the application's update lock.
+func (r *Repository) SnoozeApplicationFollowUp(ctx context.Context, profileID, appID string, until time.Time) (*Application, error) {
+	update := ApplicationUpdate{SetSnoozedUntil: true, SnoozedUntil: &until}
+	return r.updateApplication(ctx, appID, profileID, update, func(stage string) (bool, error) {
+		if terminalApplicationStatus(stage) {
+			return false, errFollowUpClosed
+		}
+		return true, nil
+	}, "", nil)
+}
+
 // Completion closes the current reminder without pretending the user contacted
 // an employer. Only confirmed outreach starts a new no-response interval.
 func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool, dueAt *time.Time) error {

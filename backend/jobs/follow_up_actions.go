@@ -79,20 +79,13 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	action := strings.ToLower(strings.TrimSpace(body.Action))
-	targetType := strings.ToLower(strings.TrimSpace(body.TargetType))
-	if targetType == "" {
-		if strings.TrimSpace(body.ApplicationID) != "" {
-			targetType = "application"
-		} else if strings.TrimSpace(body.ContactID) != "" {
-			targetType = "contact"
-		}
-	}
-	if targetType != "" && targetType != "application" && targetType != "contact" {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid follow-up target")
-		return
-	}
 	appID := strings.TrimSpace(body.ApplicationID)
 	contactID := strings.TrimSpace(body.ContactID)
+	target, err := resolveFollowUpTarget(body.TargetType, appID, contactID)
+	if err != nil {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
+		return
+	}
 	if appID != "" {
 		if _, err := database.ParseUUID(appID); err != nil {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid applicationId")
@@ -107,10 +100,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 	}
 
 	now := time.Now().UTC()
-	// A queue item names one target; the other id only links the touch to it.
-	touchApp := appID != "" && targetType != "contact"
-	touchContact := contactID != "" && targetType != "application"
-
+	writer := applicationWriter{ProfileID: profileID, Source: source}
 	switch action {
 	case "polish_ai":
 		subj := clampLen(strings.TrimSpace(pgtext.Text(body.Subject)), 200)
@@ -142,104 +132,50 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			days = 3
 		}
 		until := now.Add(time.Duration(days) * 24 * time.Hour)
-		if touchApp {
-			if body.DueAt != nil && body.DueAt.After(now) {
-				until = body.DueAt.AddDate(0, 0, days)
-			}
-			updated, err := h.repo.UpdateApplication(ctx, appID, profileID, ApplicationUpdate{
-				SetSnoozedUntil: true,
-				SnoozedUntil:    &until,
-			})
-			if err != nil {
-				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "snooze failed")
-				return
-			}
-			if updated == nil {
-				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
-				return
-			}
-			if terminalApplicationStatus(updated.Status) {
-				httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "reopen the application before snoozing a follow-up")
-				return
-			}
-			h.publishApplication(profileID, updated, source)
-			h.attachApplicationFits(ctx, profileID, []*Application{updated})
-			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until, "application": updated})
-			return
+		if target.application() && body.DueAt != nil && body.DueAt.After(now) {
+			until = body.DueAt.AddDate(0, 0, days)
 		}
-		if touchContact {
-			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: profileID, ContactID: contactID, FollowUpAt: &until}, now); err != nil {
-				writeFollowUpContactErr(w, err, "snooze failed")
-				return
-			}
+		app, err := h.snoozeQueuedFollowUp(ctx, writer, target, until, now)
+		switch {
+		case errors.Is(err, errFollowUpTargetMissing):
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
+		case errors.Is(err, errFollowUpApplicationMissing):
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", err.Error())
+		case errors.Is(err, errFollowUpClosed):
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
+		case err != nil && target.contact():
+			writeFollowUpContactErr(w, err, "snooze failed")
+		case err != nil:
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "snooze failed")
+		case app != nil:
+			h.attachApplicationFits(ctx, profileID, []*Application{app})
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until, "application": app})
+		default:
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until})
-			return
 		}
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
-		return
 
-	case "done":
-		if !touchApp && !touchContact {
-			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
-			return
+	case "done", "log_outreach":
+		in := queuedFollowUpCompletion{note: body.Note, nextAt: followUpAfter(now, body.FollowUpDays, 0), dueAt: body.DueAt}
+		if action == "log_outreach" {
+			in.outreach, in.channel, in.dueAt = true, body.Channel, nil
+			in.note = firstNonBlank(body.Note, body.Body, body.Subject)
 		}
-		nextAt := followUpAfter(now, body.FollowUpDays, 0)
-		if touchApp {
-			note := clampLen(strings.TrimSpace(pgtext.Text(body.Note)), 240)
-			if note == "" {
-				note = "Marked follow-up complete"
-			}
-			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, false, body.DueAt); err != nil {
-				writeFollowUpApplicationErr(w, err)
-				return
-			}
-			h.PublishApplicationChange(ctx, profileID, appID, source)
+		_, err := h.completeQueuedFollowUp(ctx, writer, target, in, now)
+		switch {
+		case errors.Is(err, errFollowUpTargetMissing):
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
+		case err != nil && target.application():
+			writeFollowUpApplicationErr(w, err)
+		case err != nil && in.outreach:
+			writeFollowUpContactErr(w, err, "outreach could not be recorded")
+		case err != nil:
+			writeFollowUpContactErr(w, err, "update failed")
+		default:
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "nextFollowUpAt": in.nextAt})
 		}
-		if touchContact {
-			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: profileID, ContactID: contactID, FollowUpAt: nextAt}, now); err != nil {
-				writeFollowUpContactErr(w, err, "update failed")
-				return
-			}
-		}
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "nextFollowUpAt": nextAt})
-		return
-
-	case "log_outreach":
-		if !touchApp && !touchContact {
-			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "applicationId or contactId required")
-			return
-		}
-		ch := strings.ToLower(strings.TrimSpace(body.Channel))
-		if !touchChannels[ch] {
-			ch = "email"
-		}
-		summary := clampLen(strings.TrimSpace(pgtext.Text(firstNonBlank(body.Note, body.Body, body.Subject))), 1000)
-		if summary == "" {
-			summary = "Sent follow-up outreach"
-		}
-		nextAt := followUpAfter(now, body.FollowUpDays, 0)
-		if touchApp {
-			note := fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))
-			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, true, nil); err != nil {
-				writeFollowUpApplicationErr(w, err)
-				return
-			}
-			h.PublishApplicationChange(ctx, profileID, appID, source)
-		}
-		if touchContact {
-			if err := h.updateContactFollowUp(ctx, ContactTouchInput{
-				ProfileID: profileID, ContactID: contactID, ApplicationID: appID,
-				Channel: ch, Direction: "outbound", Summary: summary, FollowUpAt: nextAt,
-			}, now); err != nil {
-				writeFollowUpContactErr(w, err, "outreach could not be recorded")
-				return
-			}
-		}
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "nextFollowUpAt": nextAt})
-		return
 
 	case "send_email":
-		h.sendFollowUpEmail(w, r, profileID, source, body, appID, contactID, touchApp, touchContact, now)
+		h.sendFollowUpEmail(w, r, profileID, source, body, appID, contactID, target.application(), target.contact(), now)
 		return
 
 	default:
@@ -395,6 +331,7 @@ func followUpAfter(now time.Time, days, fallback int) *time.Time {
 
 type applicationFollowUpWriter interface {
 	FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool, *time.Time) error
+	SnoozeApplicationFollowUp(context.Context, string, string, time.Time) (*Application, error)
 }
 
 func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool, dueAt *time.Time) error {

@@ -35,8 +35,15 @@ export function ApplyCard({
         className,
       )}
     >
-      <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-        {Icon ? <Icon className="size-3.5 shrink-0 text-foreground-lighter" aria-hidden /> : null}
+      <header className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+        {Icon ? (
+          <span
+            aria-hidden
+            className="grid size-7 shrink-0 place-items-center rounded-[var(--jobs-radius-icon,var(--radius))] border border-border-muted bg-surface-75 text-foreground-lighter shadow-[var(--surface-rim,none)]"
+          >
+            <Icon className="size-3.5" strokeWidth={1.6} />
+          </span>
+        ) : null}
         {/* A phone wraps the hint instead of cutting it off mid-sentence. */}
         <div className="min-w-[min(100%,12rem)] flex-1">
           <h2 id={headingId} title={title} className="heading-default truncate text-foreground">

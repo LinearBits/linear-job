@@ -204,6 +204,8 @@
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
   background: var(--surface-100, var(--surface));
+  background-image: var(--card-sheen, none);
+  box-shadow: var(--card-shadow, var(--jobs-shadow-card));
 }
 :where(.jobs-app .jobs-card--accent)::before {
   content: '';
@@ -219,16 +221,38 @@
 
 :where(.jobs-app .jobs-card--interactive) {
   transition:
-    border-color 0.16s ease,
-    background-color 0.16s ease;
+    border-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    background-color 160ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    box-shadow 180ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    transform 140ms var(--ease-ui-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
-:where(.jobs-app .jobs-card--interactive:hover) {
-  border-color: var(--border-control-hover, color-mix(in oklab, var(--text) 15%, var(--border)));
-  background: var(--jobs-muted-fill);
+@media (hover: hover) and (pointer: fine) {
+  :where(.jobs-app .jobs-card--interactive:hover) {
+    border-color: var(--border-control-hover, color-mix(in oklab, var(--text) 18%, var(--border)));
+    background-color: color-mix(
+      in oklab,
+      var(--jobs-muted-fill) 72%,
+      var(--surface-100, var(--surface))
+    );
+    box-shadow: var(--card-shadow-hover, var(--jobs-shadow-lift));
+    transform: translateY(-1px);
+  }
+}
+:where(.jobs-app .jobs-card--interactive:active) {
+  transform: scale(0.99);
 }
 :where(.jobs-app .jobs-card--interactive):is(:focus-visible, :has(:focus-visible)) {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.jobs-app .jobs-card--interactive) {
+    transition: none;
+  }
+  :where(.jobs-app .jobs-card--interactive:hover),
+  :where(.jobs-app .jobs-card--interactive:active) {
+    transform: none;
+  }
 }
 
 :where(.jobs-app .jobs-card--active) {

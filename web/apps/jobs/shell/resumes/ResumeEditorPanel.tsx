@@ -47,7 +47,7 @@ export function ResumeStudioLoader({
 /** The résumé studio's editor. Its code loads apart from the library's. */
 export function ResumeEditorPanel(props: ComponentProps<typeof ResumeEditor>) {
   return (
-    <Suspense fallback={<ResumeStudioLoader label="Opening résumé…" />}>
+    <Suspense fallback={<ResumeStudioLoader headingLevel="h1" label="Opening résumé…" />}>
       <LazyEditor {...props} />
     </Suspense>
   );

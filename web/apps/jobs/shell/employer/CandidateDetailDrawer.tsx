@@ -281,7 +281,7 @@ export function CandidateDetailDrawer({
           aria-labelledby="candidate-detail-title"
           className="jobs-dialog relative z-10 h-full w-full max-w-xl overflow-y-auto overscroll-contain rounded-none border-y-0 border-e-0 bg-bg sm:rounded-s-[calc(var(--radius)+0.5rem)] xl:max-w-[62rem]"
         >
-          <header className="jobs-dialog__head sticky top-0 z-10 bg-panel/95 backdrop-blur">
+          <header className="jobs-dialog__head sticky top-0 z-10 bg-panel">
             <Monogram name={detail?.candidateName ?? 'Application'} size="md" />
             <div className="min-w-0 flex-1">
               <h2

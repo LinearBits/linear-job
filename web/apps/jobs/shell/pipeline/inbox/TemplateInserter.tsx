@@ -80,7 +80,13 @@ export function TemplateInserter({
         <ChevronDownIcon className="h-3 w-3 text-ink3" aria-hidden />
       </button>
       {request ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <span role="status" className="text-[12px] text-ink3">
+              Loading templates…
+            </span>
+          }
+        >
           <WritingInsertPanel request={request} onRequest={onRequest} {...insert} />
         </Suspense>
       ) : null}

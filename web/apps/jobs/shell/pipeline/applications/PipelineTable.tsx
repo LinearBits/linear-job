@@ -149,7 +149,7 @@ function SortButton({
       type="button"
       onClick={() => onSort(sortKey)}
       className={cn(
-        'group/sort inline-flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+        'group/sort inline-flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:text-ink max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
         active && 'text-ink2',
         className,
       )}
@@ -379,7 +379,7 @@ export function PipelineTable({
                       onClick={() => onOpen(app.id)}
                       onKeyDown={(e) => handleRowKey(app, e)}
                       title={place ? `${title} · ${place}` : title}
-                      className="flex min-h-6 w-full min-w-0 @min-[34rem]/tracker:min-w-[10rem] flex-col items-start justify-center gap-0.5 text-start outline-none focus-visible:underline max-sm:min-h-10"
+                      className="flex min-h-6 w-full min-w-0 @min-[34rem]/tracker:min-w-[10rem] flex-col items-start justify-center gap-0.5 text-start outline-none focus-visible:underline max-sm:min-h-11"
                     >
                       <span className="sr-only">
                         {closed
@@ -441,7 +441,7 @@ export function PipelineTable({
                       {canMove ? (
                         // The native select sits invisibly over its label: phones force
                         // form controls to 16px, which made the stage column the widest.
-                        <span className="relative inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md ps-1 pe-0.5 text-[length:var(--fs-xs)] text-ink2 transition-colors focus-within:ring-2 focus-within:ring-[var(--jh-glow)] hover:bg-[var(--jh-soft-2)] hover:text-ink max-sm:h-10">
+                        <span className="relative inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md ps-1 pe-0.5 text-[length:var(--fs-xs)] text-ink2 transition-colors focus-within:ring-2 focus-within:ring-[var(--jh-glow)] hover:bg-[var(--jh-soft-2)] hover:text-ink max-sm:h-11">
                           <span aria-hidden>{statusLabel(app.status)}</span>
                           {app.status === 'tentative' ? null : (
                             <ChevronDownIcon className="size-3 text-ink3" aria-hidden />

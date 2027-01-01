@@ -91,10 +91,17 @@
   font-size: max(12px, var(--fs-sm));
   font-weight: 600;
 }
-@media (pointer: coarse) {
+@media (pointer: coarse), (max-width: 639px) {
   .jobs-app .jobs-home-add,
   .jobs-app .jobs-home-head .jobs-btn-soft,
-  .jobs-app .jobs-setup-chip {
+  .jobs-app .jobs-setup-chip,
+  .jobs-app .jobs-follow-up__actions > button,
+  .jobs-app .jobs-follow-up__actions > a {
+    min-height: 44px;
+  }
+  .jobs-app .jobs-setup-chip__close,
+  .jobs-app .jobs-home-head .jobs-more--icon > .jobs-filter-pill {
+    min-width: 44px;
     min-height: 44px;
   }
 }

@@ -144,19 +144,19 @@
   }
 }
 
-/* Touch screens: the "⋯" grows to a 40px target, and the card head leaves it room. */
-@media (pointer: coarse) {
+/* Touch screens and phones: the "⋯" grows to a 44px target, and the card head leaves it room. */
+@media (pointer: coarse), (max-width: 639px) {
   .jobs-app .jobs-more--icon.jobs-app-card__more > .jobs-filter-pill,
   .jobs-app .jobs-more--icon.jobs-row-more > .jobs-filter-pill {
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
   }
   .jobs-app .jobs-app-card__more {
     top: 0.125rem;
     right: 0.125rem;
   }
   .jobs-app .jobs-app-card__head {
-    padding-right: 2.5rem;
+    padding-right: 2.75rem;
   }
 }
 

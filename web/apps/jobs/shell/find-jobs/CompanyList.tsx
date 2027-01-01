@@ -49,7 +49,7 @@ export function WatchButton({
       aria-label={pinned ? `Stop watching ${company.n}` : `Watch ${company.n}`}
       title={pinned ? 'Watching' : 'Watch'}
       className={cn(
-        'grid size-8 shrink-0 place-items-center rounded-lg border transition-colors disabled:opacity-50',
+        'grid size-8 shrink-0 place-items-center rounded-lg border transition-colors max-sm:size-11 disabled:opacity-50',
         pinned
           ? 'border-accent bg-accent/10 text-accent'
           : 'border-transparent text-ink3 hover:border-edge hover:text-ink',
@@ -148,7 +148,7 @@ export function CompanyList({
                     type="button"
                     aria-current={open || undefined}
                     onClick={() => onOpen(company)}
-                    className="wrap-anywhere text-start after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+                    className="wrap-anywhere text-start max-sm:inline-flex max-sm:min-h-11 max-sm:items-center after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
                   >
                     {company.n}
                   </button>

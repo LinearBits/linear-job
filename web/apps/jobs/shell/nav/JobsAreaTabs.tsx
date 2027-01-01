@@ -5,24 +5,21 @@ import { JobsNavLink } from './JobsNavLink';
 import { resolveJobsRoute, shortLabel } from './jobsNav';
 import { useJobsSignedIn, useJobsWorkspaces, useNavBadges } from './useJobsNav';
 
-/**
- * The open area's pages as one row of links under the header. The rail lists
- * the areas (Pipeline, Find jobs, Apply kit); this row lists what is inside
- * the open one. An area with a single page shows no row.
- */
-export function JobsAreaTabs() {
-  const { pathname } = useLocation();
-  const workspaces = useJobsWorkspaces();
+function JobsAreaTabsRow({
+  workspace,
+  activePageId,
+  pathname,
+}: {
+  workspace: ReturnType<typeof useJobsWorkspaces>[number];
+  activePageId: string | undefined;
+  pathname: string;
+}) {
   const signedIn = useJobsSignedIn();
   const badgeFor = useNavBadges();
   const navRef = useRef<HTMLElement>(null);
-  const route = resolveJobsRoute(pathname);
-  const workspace = workspaces.find((entry) => entry.id === route.workspace?.id);
   // Counts load after the page and widen the tabs before the open one.
-  const counts = workspace?.pages.map((page) => badgeFor(page)?.count ?? 0).join() ?? '';
+  const counts = workspace.pages.map((page) => badgeFor(page)?.count ?? 0).join();
   useScrollRow(navRef, { selector: '[aria-current="page"]', key: `${pathname} ${counts}` });
-
-  if (!workspace || workspace.pages.length < 2) return null;
 
   return (
     <nav
@@ -40,7 +37,7 @@ export function JobsAreaTabs() {
                 icon={page.icon}
                 label={shortLabel(page)}
                 subtitle={page.subtitle}
-                active={route.page?.id === page.id}
+                active={activePageId === page.id}
                 badge={badgeFor(page)}
                 requiresAuth={page.requiresAuth}
                 signedIn={signedIn}
@@ -51,5 +48,28 @@ export function JobsAreaTabs() {
         </ul>
       </div>
     </nav>
+  );
+}
+
+/**
+ * The open area's pages as one row of links under the header. The rail lists
+ * the areas (Pipeline, Find jobs, Apply kit); this row lists what is inside
+ * the open one. An area with a single page shows no row.
+ */
+export function JobsAreaTabs() {
+  const { pathname } = useLocation();
+  const workspaces = useJobsWorkspaces();
+  const route = resolveJobsRoute(pathname);
+  const workspace = workspaces.find((entry) => entry.id === route.workspace?.id);
+
+  if (!workspace || workspace.pages.length < 2) return null;
+
+  return (
+    <JobsAreaTabsRow
+      key={workspace.id}
+      workspace={workspace}
+      activePageId={route.page?.id}
+      pathname={pathname}
+    />
   );
 }

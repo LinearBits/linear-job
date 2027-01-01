@@ -59,7 +59,13 @@ export function TextTemplateTools({
       {open ? (
         // React passes a submit in the dialog up to the form around these buttons.
         <div className="contents" onSubmit={(event) => event.stopPropagation()}>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <span role="status" className="text-[12px] text-ink3">
+                Loading templates…
+              </span>
+            }
+          >
             <TextTemplateDialog
               {...source}
               value={value}

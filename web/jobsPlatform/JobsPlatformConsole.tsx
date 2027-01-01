@@ -103,9 +103,10 @@ export function JobsPlatformConsole() {
   const tab = parseJobsTab(searchParams.get('tab'));
   const [reload, setReload] = useState(0);
   const tabsHostRef = useRef<HTMLDivElement>(null);
-  const [tabEdges, setTabEdges] = useState<{ start: boolean; end: boolean }>({
+  const [tabEdges, setTabEdges] = useState<{ start: boolean; end: boolean; rtl: boolean }>({
     start: false,
     end: false,
+    rtl: false,
   });
   const health = useJobsHealth(reload);
   const refreshHealth = health.refresh;
@@ -117,16 +118,21 @@ export function JobsPlatformConsole() {
     if (!tablist) return;
 
     const updateEdges = () => {
+      const rtl = getComputedStyle(tablist).direction === 'rtl';
       const maxScroll = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
       if (maxScroll <= 1) {
-        setTabEdges((prev) => (prev.start || prev.end ? { start: false, end: false } : prev));
+        setTabEdges((prev) =>
+          prev.start || prev.end || prev.rtl !== rtl ? { start: false, end: false, rtl } : prev,
+        );
         return;
       }
       // scrollLeft is negative in some RTL implementations, positive in LTR.
       const offset = Math.abs(tablist.scrollLeft);
       const start = offset > 2;
       const end = offset < maxScroll - 2;
-      setTabEdges((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+      setTabEdges((prev) =>
+        prev.start === start && prev.end === end && prev.rtl === rtl ? prev : { start, end, rtl },
+      );
     };
 
     updateEdges();
@@ -148,13 +154,14 @@ export function JobsPlatformConsole() {
     active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [tab]);
 
+  const fadeDir = tabEdges.rtl ? 'to left' : 'to right';
   const tabFadeMask =
     tabEdges.start && tabEdges.end
-      ? 'linear-gradient(to right, transparent 0, #000 24px, #000 calc(100% - 28px), transparent 100%)'
+      ? `linear-gradient(${fadeDir}, transparent 0, #000 24px, #000 calc(100% - 28px), transparent 100%)`
       : tabEdges.end
-        ? 'linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%)'
+        ? `linear-gradient(${fadeDir}, #000 0, #000 calc(100% - 28px), transparent 100%)`
         : tabEdges.start
-          ? 'linear-gradient(to right, transparent 0, #000 24px, #000 100%)'
+          ? `linear-gradient(${fadeDir}, transparent 0, #000 24px, #000 100%)`
           : undefined;
 
   const openTab = useCallback(
@@ -192,7 +199,7 @@ export function JobsPlatformConsole() {
 
   return (
     <div
-      className="admin-workbench-shell flex h-full min-h-0 flex-col bg-bg"
+      className="admin-workbench-shell flex h-full min-h-0 flex-col bg-bg [&_button[aria-label^='About']]:max-sm:min-h-11 [&_button[aria-label^='About']]:max-sm:min-w-11"
       data-admin-workbench="jobs"
     >
       <ModuleHeader

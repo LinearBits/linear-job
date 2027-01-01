@@ -41,7 +41,7 @@
 
 .jobs-app .resume-canvas-toolbar__context span {
   color: var(--text-3);
-  font-size: var(--fs-2xs, 10px);
+  font-size: var(--fs-2xs, 12px);
   white-space: nowrap;
 }
 
@@ -107,7 +107,7 @@
   min-height: 32px;
   padding-left: 0.45rem;
   color: var(--text-3);
-  font-size: var(--fs-2xs, 10px);
+  font-size: var(--fs-2xs, 12px);
   font-weight: 650;
   white-space: nowrap;
 }

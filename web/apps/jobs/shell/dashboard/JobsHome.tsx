@@ -420,7 +420,16 @@ function JobsHomeContent() {
       <HomeCompanion />
 
       {reportOpen ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading report…
+            </div>
+          }
+        >
           <WeeklyCareerReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />
         </Suspense>
       ) : null}

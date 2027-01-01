@@ -52,7 +52,16 @@ export function InterviewRequestsPage() {
           <section aria-label="Your interviews" className="grid min-w-0 gap-2">
             <InterviewRequestsPanel />
           </section>
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <p
+                role="status"
+                className="rounded-lg border border-edge bg-panel px-4 py-3 text-[12px] text-ink3"
+              >
+                Loading interview loops…
+              </p>
+            }
+          >
             <InterviewLoopsPanel />
           </Suspense>
           <InterviewStageList />

@@ -22,11 +22,16 @@ export function ParserActions({
   return (
     <>
       {result && (
-        <Btn icon={<RotateCcwIcon className="size-3.5" />} onClick={onNewResume}>
+        <Btn
+          className="max-sm:min-h-11"
+          icon={<RotateCcwIcon className="size-3.5" />}
+          onClick={onNewResume}
+        >
           New résumé
         </Btn>
       )}
       <Btn
+        className="max-sm:min-h-11"
         icon={<BriefcaseBusinessIcon className="size-3.5" />}
         disabled={busy}
         onClick={onOpenJobsLibrary}

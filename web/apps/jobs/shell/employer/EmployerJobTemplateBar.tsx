@@ -114,7 +114,13 @@ export function EmployerJobTemplateBar({
         }}
       />
       {open !== null ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <span role="status" className="text-[12px] text-ink3">
+              Loading template…
+            </span>
+          }
+        >
           <JobPostTemplateDialog
             view={view}
             startId={open}

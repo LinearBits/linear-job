@@ -11,11 +11,14 @@ import {
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
+import { BriefcaseIcon, InboxIcon, KeyboardIcon } from 'lucide-react';
 import {
   AppHeaderActions,
   AppHeaderContextPortal,
+  SidebarPulsePortal,
   useAppHeaderActionsAvailable,
 } from '@/shell/AppHeaderContext';
+import { useActiveApplicationsCount, useInboxUnread } from '@jobs/shell/pipeline';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
@@ -68,6 +71,55 @@ export function JobsLayout() {
     <PrivateRemindersProvider>
       <JobsLayoutContent />
     </PrivateRemindersProvider>
+  );
+}
+
+function JobsRailPulse() {
+  const activeApps = useActiveApplicationsCount();
+  const unreadInbox = useInboxUnread();
+  const triggerJump = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
+  };
+
+  return (
+    <div className="flex flex-col gap-1.5 text-xs">
+      <div className="grid grid-cols-2 gap-1.5">
+        <Link
+          to="/jobs/pipeline"
+          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200"
+        >
+          <span className="flex items-center gap-1 text-ink3">
+            <BriefcaseIcon aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">Active</span>
+          </span>
+          <span className="text-sm font-semibold tabular-nums text-ink">{activeApps}</span>
+        </Link>
+        <Link
+          to="/jobs/pipeline?tab=inbox"
+          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200"
+        >
+          <span className="flex items-center gap-1 text-ink3">
+            <InboxIcon aria-hidden="true" className="size-3 shrink-0" />
+            <span className="truncate">Inbox</span>
+          </span>
+          <span className="text-sm font-semibold tabular-nums text-ink">{unreadInbox}</span>
+        </Link>
+      </div>
+      <div className="flex items-center justify-between gap-2 text-ink3">
+        <span className="truncate">Quick jump</span>
+        <button
+          type="button"
+          tabIndex={0}
+          onClick={triggerJump}
+          aria-label="Open keyboard jump hints"
+          title="Press g to jump between areas"
+          className="inline-flex shrink-0 items-center gap-1 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-1.5 py-0.5 text-xs font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink"
+        >
+          <KeyboardIcon aria-hidden="true" className="size-3 shrink-0" />
+          <kbd className="font-mono text-xs leading-none">g</kbd>
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -158,6 +210,11 @@ function JobsLayoutContent() {
                 <JobsHeaderTools signedIn={signedIn} hideBell />
               </div>
             </AppHeaderActions>
+            {signedIn ? (
+              <SidebarPulsePortal>
+                <JobsRailPulse />
+              </SidebarPulsePortal>
+            ) : null}
           </>
         ) : (
           <JobsTopBar placement="page" />

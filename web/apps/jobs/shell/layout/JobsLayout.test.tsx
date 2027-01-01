@@ -29,7 +29,13 @@ vi.mock('@/shell/AppHeaderContext', () => ({
   AppHeaderActions: ({ children }: { children: ReactNode }) => (header.available ? children : null),
   AppHeaderContextPortal: ({ children }: { children: ReactNode }) =>
     header.available ? children : null,
+  SidebarPulsePortal: ({ children }: { children: ReactNode }) =>
+    header.available ? children : null,
   useAppHeaderActionsAvailable: () => header.available,
+}));
+vi.mock('@jobs/shell/pipeline', () => ({
+  useActiveApplicationsCount: () => 4,
+  useInboxUnread: () => 2,
 }));
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/utils/useMediaQuery')>()),
@@ -139,6 +145,12 @@ describe('JobsLayout', () => {
     expect(screen.getByTestId('jobs-header-tools').getAttribute('data-hide-bell')).toBe('true');
     expect(screen.getByTestId('jobs-area-tabs').closest('[data-tour="jobs.nav"]')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('href')).toBe('/jobs');
+    expect(screen.getByRole('link', { name: /Active\s*4/ }).getAttribute('href')).toBe(
+      '/jobs/pipeline',
+    );
+    expect(screen.getByRole('link', { name: /Inbox\s*2/ }).getAttribute('href')).toBe(
+      '/jobs/pipeline?tab=inbox',
+    );
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
   });

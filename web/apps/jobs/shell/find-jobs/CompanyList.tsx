@@ -148,7 +148,7 @@ export function CompanyList({
                     type="button"
                     aria-current={open || undefined}
                     onClick={() => onOpen(company)}
-                    className="wrap-anywhere text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
+                    className="wrap-anywhere text-start after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
                   >
                     {company.n}
                   </button>

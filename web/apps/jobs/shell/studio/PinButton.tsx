@@ -164,7 +164,7 @@ export function PinButton({
                 aria-label={`Pin destination for ${item.label}`}
                 style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
                 onClick={(e) => e.stopPropagation()}
-                className="fixed z-50 w-56 rounded-xl border border-edge bg-panel p-1.5 shadow-xl ring-1 ring-black/10 dark:ring-white/10"
+                className="fixed z-[var(--z-popover,400)] w-56 rounded-xl border border-edge bg-panel p-1.5 shadow-xl ring-1 ring-black/10 dark:ring-white/10"
               >
                 <div className="px-2 py-1 text-[12px] font-medium text-ink3">Pin to Studio</div>
                 <button

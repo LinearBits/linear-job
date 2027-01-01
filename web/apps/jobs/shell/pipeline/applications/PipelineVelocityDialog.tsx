@@ -111,24 +111,24 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 {report.channelConversion.length === 0 ? (
                   <p className="text-ink3">No submitted channels recorded yet.</p>
                 ) : (
-                  <table className="w-full text-left tabular-nums">
+                  <table className="w-full text-start tabular-nums">
                     <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
                         <th className="py-1 font-medium">Channel</th>
-                        <th className="py-1 text-right font-medium">Sent</th>
-                        <th className="py-1 text-right font-medium">Int %</th>
-                        <th className="py-1 text-right font-medium">Offer %</th>
+                        <th className="py-1 text-end font-medium">Sent</th>
+                        <th className="py-1 text-end font-medium">Int %</th>
+                        <th className="py-1 text-end font-medium">Offer %</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--jobs-hairline)]">
                       {report.channelConversion.map((ch) => (
                         <tr key={ch.channel}>
                           <td className="py-1.5 font-medium text-ink">{ch.label}</td>
-                          <td className="py-1.5 text-right text-ink2">{ch.submitted}</td>
-                          <td className="py-1.5 text-right text-ink2">
+                          <td className="py-1.5 text-end text-ink2">{ch.submitted}</td>
+                          <td className="py-1.5 text-end text-ink2">
                             {ch.interviewRate.toFixed(0)}%
                           </td>
-                          <td className="py-1.5 text-right text-ink2">
+                          <td className="py-1.5 text-end text-ink2">
                             {ch.offerRate.toFixed(0)}%
                           </td>
                         </tr>
@@ -146,24 +146,24 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 {report.matchBandBreakdown.length === 0 ? (
                   <p className="text-ink3">Link résumés to score conversion across match bands.</p>
                 ) : (
-                  <table className="w-full text-left tabular-nums">
+                  <table className="w-full text-start tabular-nums">
                     <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
                         <th className="py-1 font-medium">Score band</th>
-                        <th className="py-1 text-right font-medium">Sent</th>
-                        <th className="py-1 text-right font-medium">Reply %</th>
-                        <th className="py-1 text-right font-medium">Int %</th>
+                        <th className="py-1 text-end font-medium">Sent</th>
+                        <th className="py-1 text-end font-medium">Reply %</th>
+                        <th className="py-1 text-end font-medium">Int %</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[var(--jobs-hairline)]">
                       {report.matchBandBreakdown.map((band) => (
                         <tr key={band.band}>
                           <td className="py-1.5 font-medium text-ink">{band.band}</td>
-                          <td className="py-1.5 text-right text-ink2">{band.submitted}</td>
-                          <td className="py-1.5 text-right text-ink2">
+                          <td className="py-1.5 text-end text-ink2">{band.submitted}</td>
+                          <td className="py-1.5 text-end text-ink2">
                             {band.responseRate.toFixed(0)}%
                           </td>
-                          <td className="py-1.5 text-right text-ink2">
+                          <td className="py-1.5 text-end text-ink2">
                             {band.interviewRate.toFixed(0)}%
                           </td>
                         </tr>
@@ -234,28 +234,28 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                       <BriefcaseBusinessIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                       Conversion by job type
                     </h3>
-                    <table className="w-full text-left tabular-nums">
+                    <table className="w-full text-start tabular-nums">
                       <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
                           <th className="py-1 font-medium">Type</th>
-                          <th className="py-1 text-right font-medium">Sent</th>
-                          <th className="py-1 text-right font-medium">Reply %</th>
-                          <th className="py-1 text-right font-medium">Int %</th>
-                          <th className="py-1 text-right font-medium">Reply d</th>
+                          <th className="py-1 text-end font-medium">Sent</th>
+                          <th className="py-1 text-end font-medium">Reply %</th>
+                          <th className="py-1 text-end font-medium">Int %</th>
+                          <th className="py-1 text-end font-medium">Reply d</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--jobs-hairline)]">
                         {report.jobTypeConversion!.map((jt) => (
                           <tr key={jt.employmentType}>
                             <td className="py-1.5 font-medium text-ink">{jt.label}</td>
-                            <td className="py-1.5 text-right text-ink2">{jt.submitted}</td>
-                            <td className="py-1.5 text-right text-ink2">
+                            <td className="py-1.5 text-end text-ink2">{jt.submitted}</td>
+                            <td className="py-1.5 text-end text-ink2">
                               {jt.responseRate.toFixed(0)}%
                             </td>
-                            <td className="py-1.5 text-right text-ink2">
+                            <td className="py-1.5 text-end text-ink2">
                               {jt.interviewRate.toFixed(0)}%
                             </td>
-                            <td className="py-1.5 text-right text-ink3">
+                            <td className="py-1.5 text-end text-ink3">
                               {jt.medianDaysToReply != null
                                 ? `${jt.medianDaysToReply.toFixed(1)}d`
                                 : '—'}
@@ -273,24 +273,24 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                       <Share2Icon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                       Conversion by lead source
                     </h3>
-                    <table className="w-full text-left tabular-nums">
+                    <table className="w-full text-start tabular-nums">
                       <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
                           <th className="py-1 font-medium">Source</th>
-                          <th className="py-1 text-right font-medium">Sent</th>
-                          <th className="py-1 text-right font-medium">Reply %</th>
-                          <th className="py-1 text-right font-medium">Int %</th>
+                          <th className="py-1 text-end font-medium">Sent</th>
+                          <th className="py-1 text-end font-medium">Reply %</th>
+                          <th className="py-1 text-end font-medium">Int %</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-[var(--jobs-hairline)]">
                         {report.leadSourceConversion!.slice(0, 6).map((ls) => (
                           <tr key={ls.leadSource}>
                             <td className="py-1.5 font-medium text-ink">{ls.label}</td>
-                            <td className="py-1.5 text-right text-ink2">{ls.submitted}</td>
-                            <td className="py-1.5 text-right text-ink2">
+                            <td className="py-1.5 text-end text-ink2">{ls.submitted}</td>
+                            <td className="py-1.5 text-end text-ink2">
                               {ls.responseRate.toFixed(0)}%
                             </td>
-                            <td className="py-1.5 text-right text-ink2">
+                            <td className="py-1.5 text-end text-ink2">
                               {ls.interviewRate.toFixed(0)}%
                             </td>
                           </tr>

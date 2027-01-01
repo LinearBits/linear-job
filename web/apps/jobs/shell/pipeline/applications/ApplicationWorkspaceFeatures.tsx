@@ -157,7 +157,7 @@ export function ApplicationDetailFeatures({
               className="h-8 rounded-theme border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink"
             />
             <Button type="submit" size="xs" disabled={busy || !remNote.trim()}>
-              <PlusIcon className="mr-1 h-3 w-3" aria-hidden />
+              <PlusIcon className="me-1 h-3 w-3" aria-hidden />
               Remind
             </Button>
             <SuggestionChips

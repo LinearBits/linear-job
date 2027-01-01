@@ -90,12 +90,16 @@ export function WritingInsertPanel({
   const written = current().body.trim() !== '';
   return (
     <>
-      <div className="fixed inset-0 z-40" onClick={() => onRequest(null)} aria-hidden="true" />
+      <div
+        className="fixed inset-0 z-[var(--z-dropdown,60)]"
+        onClick={() => onRequest(null)}
+        aria-hidden="true"
+      />
       <div
         ref={menuRef}
         role="menu"
         aria-label="Templates"
-        className="absolute bottom-full start-0 z-50 mb-1 flex max-h-[min(26rem,60dvh)] w-80 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain rounded-lg border border-[var(--jobs-hairline)] bg-panel p-1 shadow-theme-lg focus:outline-none"
+        className="absolute bottom-full start-0 z-[var(--z-popover,400)] mb-1 flex max-h-[min(26rem,60dvh)] w-80 max-w-[calc(100vw-2rem)] flex-col overflow-y-auto overscroll-contain rounded-lg border border-[var(--jobs-hairline)] bg-panel p-1 shadow-theme-lg focus:outline-none"
       >
         {items.map((template) => {
           const Icon = TEMPLATE_FAMILY_ICONS[template.family];

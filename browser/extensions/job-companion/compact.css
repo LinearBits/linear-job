@@ -61,7 +61,7 @@ input, select, textarea, button { min-width: 0; max-width: 100%; }
   .tab { font-size: 12px; gap: 4px; }
   .tab .i { width: 14px; height: 14px; }
   .appbar .kbd-hint { display: none; }
-  .tab-badge { position: absolute; top: 2px; right: 1px; font-size: 9px; line-height: 13px; height: 13px; min-width: 13px; padding: 0 3px; }
+  .tab-badge { position: absolute; top: 2px; right: 1px; font-size: 12px; line-height: 13px; height: 13px; min-width: 13px; padding: 0 3px; }
   .footer-actions .text-link { margin-left: 4px; }
   .sec > summary { padding-inline: 10px; gap: 6px; }
   .apply-start .btn-row { gap: 3px; }

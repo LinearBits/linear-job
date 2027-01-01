@@ -500,21 +500,21 @@ export function ResumeCanvasXrayLegend() {
       aria-label="X-Ray diagnostic legend"
     >
       <span className="font-medium text-ink">X-Ray</span>
-      {/* Swatches match the marks on the page. */}
+      {/* Swatches match the semantic marks on the page. */}
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-emerald-100 ring-1 ring-emerald-300" />
+        <span className="h-2.5 w-2.5 rounded-sm bg-[color-mix(in_srgb,var(--good)_22%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--good)_55%,transparent)]" />
         Quantified metrics
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-amber-100 ring-1 ring-amber-300" />
+        <span className="h-2.5 w-2.5 rounded-sm bg-[color-mix(in_srgb,var(--warn)_22%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--warn)_55%,transparent)]" />
         Weak verbs
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-rose-100 ring-1 ring-rose-300" />
+        <span className="h-2.5 w-2.5 rounded-sm bg-[color-mix(in_srgb,var(--bad)_22%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--bad)_55%,transparent)]" />
         Buzzwords
       </span>
       <span className="inline-flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-teal-100 ring-1 ring-teal-300" />
+        <span className="h-2.5 w-2.5 rounded-sm bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] ring-1 ring-[color-mix(in_srgb,var(--accent)_55%,transparent)]" />
         Skills — hover to inspect
       </span>
     </div>

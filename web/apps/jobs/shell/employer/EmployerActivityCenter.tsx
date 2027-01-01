@@ -107,7 +107,7 @@ export function EmployerActivityCenter({
         <span className="relative">
           <BellIcon className="size-4" aria-hidden />
           {unread ? (
-            <span className="absolute -right-1.5 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-bad px-0.5 text-[12px] font-semibold leading-none text-bad-foreground ring-2 ring-panel">
+            <span className="absolute -end-1.5 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-bad px-0.5 text-[12px] font-semibold leading-none text-bad-foreground ring-2 ring-panel">
               {unread > 9 ? '9+' : unread}
             </span>
           ) : null}
@@ -119,7 +119,7 @@ export function EmployerActivityCenter({
           role="dialog"
           aria-labelledby="employer-activity-title"
           tabIndex={-1}
-          className="jobs-dialog fixed inset-x-3 top-16 z-[65] flex max-h-[calc(100dvh-5rem)] flex-col overflow-auto overscroll-contain outline-none sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[25rem]"
+          className="jobs-dialog fixed inset-x-3 top-16 z-[var(--z-popover,400)] flex max-h-[calc(100dvh-5rem)] flex-col overflow-auto overscroll-contain outline-none sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[25rem]"
         >
           <JobsDialogHeader
             titleId="employer-activity-title"

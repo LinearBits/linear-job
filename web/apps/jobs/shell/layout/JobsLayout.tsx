@@ -41,9 +41,9 @@ function JobsAccessDenied() {
   return (
     <div className="grid flex-1 place-items-center p-6">
       <div role="status">
-        <h1 className="sr-only">Jobs is not open to your account yet</h1>
         <JobsEmptyState
           art="lock"
+          headingLevel="h1"
           title="Jobs is not open to your account yet"
           hint="Jobs is in an admin preview. It will appear here as soon as it opens to members."
         />
@@ -134,7 +134,6 @@ function JobsLayoutContent() {
               data-hue={hue}
               data-header-icon-action=""
               className="jobs-app flex min-w-0 items-center gap-1"
-              {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
             >
               <JobsHeaderTools signedIn={signedIn} hideBell />
             </div>
@@ -142,7 +141,11 @@ function JobsLayoutContent() {
         ) : (
           <JobsTopBar placement="page" />
         )}
-        {actionsInHeader && !accessDenied ? <JobsAreaTabs /> : null}
+        {actionsInHeader && !accessDenied ? (
+          <div {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}>
+            <JobsAreaTabs />
+          </div>
+        ) : null}
         <GuestSaveFailureNotice />
         <DailyJobLimitNotice />
         <div className="jobs-studio-shell">

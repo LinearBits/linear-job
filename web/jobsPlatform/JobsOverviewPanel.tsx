@@ -56,7 +56,8 @@ const ATTENTION_STYLE: Record<AttentionItem['tone'], { icon: typeof InfoIcon; cl
     },
   };
 
-const STAT_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-2';
+const STAT_GRID =
+  'grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] [&>*:last-child:nth-child(odd)]:max-sm:col-span-2';
 
 function Section({
   title,

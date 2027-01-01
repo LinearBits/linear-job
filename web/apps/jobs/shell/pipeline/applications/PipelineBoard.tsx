@@ -185,7 +185,7 @@ function StageHeader({
       </h3>
       {count ? (
         <span
-          className="ml-auto shrink-0 rounded border border-[var(--jobs-hairline)] bg-panel px-1.5 text-[length:var(--fs-xs)] tabular-nums text-ink2"
+          className="ms-auto shrink-0 rounded border border-[var(--jobs-hairline)] bg-panel px-1.5 text-[length:var(--fs-xs)] tabular-nums text-ink2"
           title={
             count.total > count.shown
               ? `${count.shown} loaded of ${count.total} in this stage`

@@ -342,15 +342,6 @@ export function ResumesPage() {
     }
   });
 
-  const headerTitle =
-    view === 'directory'
-      ? 'Public résumés'
-      : view === 'editor'
-        ? canEditResume
-          ? 'Edit résumé'
-          : 'View résumé'
-        : 'Résumé Studio';
-
   const leaveView = () => {
     editorDirtyRef.current = false;
     if (focusedView) {
@@ -449,9 +440,9 @@ export function ResumesPage() {
         }
         {...(keepShowing ? { inert: true, 'aria-busy': true } : {})}
       >
-        {showLanding || isParserView ? null : <h1 className="sr-only">{headerTitle}</h1>}
         {loading || showOpeningLoader ? (
           <ResumeStudioLoader
+            headingLevel="h1"
             label={
               loading || (hubWaiting && !resumes.length)
                 ? 'Loading Résumé Studio…'

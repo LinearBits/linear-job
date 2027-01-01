@@ -17,6 +17,7 @@ export function JobsEmptyState({
   hue,
   compact = false,
   inline = false,
+  headingLevel = 'p',
   role,
   className,
 }: {
@@ -27,9 +28,11 @@ export function JobsEmptyState({
   hue?: JobsHue;
   compact?: boolean;
   inline?: boolean;
+  headingLevel?: 'h1' | 'h2' | 'p';
   role?: 'status' | 'alert';
   className?: string;
 }) {
+  const Heading = headingLevel;
   return (
     <div
       role={role}
@@ -41,12 +44,12 @@ export function JobsEmptyState({
       <JobsIllustration art={art} />
       {inline ? (
         <div className="jobs-empty__text">
-          <p className="jobs-empty__title">{title}</p>
+          <Heading className="jobs-empty__title">{title}</Heading>
           {hint ? <p className="jobs-empty__hint">{hint}</p> : null}
         </div>
       ) : (
         <>
-          <p className="jobs-empty__title">{title}</p>
+          <Heading className="jobs-empty__title">{title}</Heading>
           {hint ? <p className="jobs-empty__hint">{hint}</p> : null}
         </>
       )}

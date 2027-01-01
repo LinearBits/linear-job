@@ -85,7 +85,7 @@
   border-radius: 999px;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   text-overflow: ellipsis;
@@ -110,7 +110,7 @@
 }
 .tile-copy span {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.35;
 }
 .sprint-bar {
@@ -210,7 +210,7 @@
 .t-day {
   padding: 8px 2px 2px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -253,7 +253,7 @@ div.t-row-copy {
 }
 .t-row-copy .muted {
   overflow: hidden;
-  font-size: 11.5px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -322,7 +322,7 @@ button.t-row-copy:hover strong {
 }
 .t-note {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.45;
 }
 
@@ -348,7 +348,7 @@ button.t-row-copy:hover strong {
 }
 .t-stat span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 .t-bars {
   display: grid;
@@ -370,7 +370,7 @@ button.t-row-copy:hover strong {
 }
 .t-bars b {
   color: var(--ink-2);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
@@ -387,7 +387,7 @@ button.t-row-copy:hover strong {
 }
 .t-bars small {
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 @media (max-width: 379px) {
@@ -489,7 +489,7 @@ button.t-row-copy:hover strong {
   background: var(--surface);
   color: var(--ink-2);
   font: inherit;
-  font-size: 11.5px;
+  font-size: 12px;
   text-decoration: none;
   cursor: pointer;
 }
@@ -585,7 +585,7 @@ button.t-row-copy:hover strong {
 .flag q {
   grid-column: 2;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.4;
   quotes: '“' '”';
 }

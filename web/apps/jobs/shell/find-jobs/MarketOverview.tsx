@@ -57,17 +57,17 @@ export function MarketOverview({
       </header>
       <table className="w-full text-[12px]">
         <thead>
-          <tr className="text-left text-ink3">
+          <tr className="text-start text-ink3">
             <th scope="col" className="pb-1 font-normal">
               Type
             </th>
-            <th scope="col" className="pb-1 text-right font-normal">
+            <th scope="col" className="pb-1 text-end font-normal">
               Companies
             </th>
-            <th scope="col" className="pb-1 text-right font-normal">
+            <th scope="col" className="pb-1 text-end font-normal">
               Open roles
             </th>
-            <th scope="col" className="pb-1 text-right font-normal">
+            <th scope="col" className="pb-1 text-end font-normal">
               New
             </th>
           </tr>
@@ -75,7 +75,7 @@ export function MarketOverview({
         <tbody>
           {byType.map((type) => (
             <tr key={type.id} className="border-t border-edge">
-              <th scope="row" className="py-1.5 text-left font-medium">
+              <th scope="row" className="py-1.5 text-start font-medium">
                 <button
                   tabIndex={0}
                   type="button"
@@ -85,13 +85,13 @@ export function MarketOverview({
                   {type.label}
                 </button>
               </th>
-              <td className="text-right tabular-nums text-ink2">
+              <td className="text-end tabular-nums text-ink2">
                 {type.companies.toLocaleString()}
               </td>
-              <td className="text-right tabular-nums text-ink">
+              <td className="text-end tabular-nums text-ink">
                 {type.open ? type.open.toLocaleString() : '–'}
               </td>
-              <td className="text-right tabular-nums text-good">
+              <td className="text-end tabular-nums text-good">
                 {type.fresh ? `+${type.fresh.toLocaleString()}` : ''}
               </td>
             </tr>
@@ -108,7 +108,7 @@ export function MarketOverview({
                   tabIndex={0}
                   type="button"
                   onClick={() => onOpen(company)}
-                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-panel2"
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-start text-xs hover:bg-panel2"
                 >
                   <span className="truncate font-medium text-ink">{company.n}</span>
                   <span className="shrink-0 tabular-nums text-good">+{fresh.toLocaleString()}</span>

@@ -76,7 +76,7 @@ function MailRow({ thread }: { thread: EmailThread }) {
             ) : null}
             <time
               dateTime={thread.lastMessageAt}
-              className="ml-auto shrink-0 pl-1 text-[12px] tabular-nums text-ink3"
+              className="ms-auto shrink-0 ps-1 text-[12px] tabular-nums text-ink3"
             >
               {relativeTime(thread.lastMessageAt)}
             </time>
@@ -167,7 +167,7 @@ export function ApplicationMailPanel({
           <MailIcon aria-hidden />
           Messages
           {unread > 0 ? (
-            <span className="jobs-tag ml-1 tabular-nums">
+            <span className="jobs-tag ms-1 tabular-nums">
               <span aria-hidden className="jobs-dot jobs-dot--accent" />
               {unread} unread
             </span>

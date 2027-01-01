@@ -185,7 +185,7 @@
       align-items: center;
       gap: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 10px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.04em;
       text-transform: uppercase;
@@ -243,7 +243,7 @@
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      font-size: 11px;
+      font-size: 12px;
       color: var(--lj-muted);
     }
     .lj-hud-step-text {
@@ -255,7 +255,7 @@
     .lj-hud-fields {
       flex-shrink: 0;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 10px;
+      font-size: 12px;
       color: var(--lj-ink);
     }
     .lj-hud-actions {
@@ -267,7 +267,7 @@
     .lj-hud-btn {
       min-height: 26px;
       padding: 4px 9px;
-      font-size: 11px;
+      font-size: 12px;
       border: 1px solid var(--lj-line);
     }
     .lj-hud-btn-primary {
@@ -280,6 +280,7 @@
     }
     @media (pointer: coarse) {
       :host { --lj-control-size: 44px; }
+      .lj-hud-dismiss, .lj-chip, .lj-hud-btn { min-height: 44px; min-width: 44px; }
     }
     @media (prefers-reduced-motion: reduce) {
       button, .lj-chevron { transition: none; }
@@ -313,7 +314,7 @@
         margin-left: 6px;
         padding: 2px 8px;
         border-radius: 999px;
-        font: 600 11px/1.3 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+        font: 600 12px/1.3 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
         background: #fcfcfc;
         color: #171717;
         border: 1px solid #e6e6e6;

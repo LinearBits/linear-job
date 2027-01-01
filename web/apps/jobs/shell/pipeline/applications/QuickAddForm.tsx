@@ -422,7 +422,7 @@ export function QuickAddDialog({
                 </label>
                 <div className="relative">
                   <Link2Icon
-                    className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
+                    className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
                     aria-hidden
                   />
                   <input
@@ -436,7 +436,7 @@ export function QuickAddDialog({
                     autoCorrect="off"
                     spellCheck={false}
                     placeholder="https://careers.example.com/jobs/123"
-                    className={`${FIELD} pl-8`}
+                    className={`${FIELD} ps-8`}
                   />
                 </div>
                 {link.trim() && !jobId && !external ? (
@@ -496,7 +496,7 @@ export function QuickAddDialog({
           ) : null}
         </div>
         {jobsLeft ? (
-          <p className="px-4 pb-2 text-right text-[length:var(--fs-xs)] text-ink3">
+          <p className="px-4 pb-2 text-end text-[length:var(--fs-xs)] text-ink3">
             {jobsLeft.left} of {jobsLeft.limit} jobs left today.
             {upgrade ? (
               <>
@@ -514,7 +514,7 @@ export function QuickAddDialog({
         {missing.length > 0 ? (
           <p
             id={`${id}-missing`}
-            className="px-4 pb-2 text-right text-[length:var(--fs-xs)] text-ink3"
+            className="px-4 pb-2 text-end text-[length:var(--fs-xs)] text-ink3"
           >
             Add {missing.join(' and ')} to continue.
           </p>

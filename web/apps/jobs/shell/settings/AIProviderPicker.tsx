@@ -51,7 +51,7 @@ export function AIProviderPicker({
             onClick={() => onSelect(entry.id)}
             title={saved ? `${entry.label} is ${state}` : entry.description}
             className={cn(
-              'flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-left text-[length:var(--fs-xs)] transition',
+              'flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-start text-[length:var(--fs-xs)] transition',
               current
                 ? 'border-accent bg-[var(--jobs-muted-fill)]'
                 : 'border-edge bg-panel hover:border-edge2',

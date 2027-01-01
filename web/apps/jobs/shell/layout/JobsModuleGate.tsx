@@ -13,9 +13,9 @@ function JobsModuleOff({ flag }: { flag: JobsModuleFlag }) {
     <JobsScrollFrame>
       <div className="grid flex-1 place-items-center p-6">
         <div role="status">
-          <h1 className="sr-only">{name} is switched off</h1>
           <JobsEmptyState
             art="search"
+            headingLevel="h1"
             title={`${name} is switched off for now`}
             hint="This part of Jobs is paused. Search, companies and your tracker work as usual."
             actions={

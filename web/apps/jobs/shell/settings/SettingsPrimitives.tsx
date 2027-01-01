@@ -157,7 +157,7 @@ export function SettingsSectionNav({
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'inline-flex min-h-8 items-center rounded-[var(--radius)] border border-border-control bg-control px-2.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground',
+                'inline-flex min-h-8 max-sm:min-h-11 items-center rounded-[var(--radius)] border border-border-control bg-control px-2.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground',
               )}
             >
               {label}
@@ -260,7 +260,7 @@ export function SettingsSwitchRow({
         onClick={() => onChange(!checked)}
         className={cn(
           focusRing,
-          'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+          'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent transition-colors before:absolute before:-inset-3 before:content-[""] sm:before:hidden disabled:cursor-not-allowed disabled:opacity-50',
           checked ? 'bg-[var(--jh-solid,var(--accent))]' : 'bg-edge',
         )}
       >
@@ -268,7 +268,9 @@ export function SettingsSwitchRow({
           aria-hidden="true"
           className={cn(
             'pointer-events-none block size-4 rounded-full bg-white shadow-sm transition-transform',
-            checked ? 'translate-x-4' : 'translate-x-0.5',
+            checked
+              ? 'translate-x-4 rtl:-translate-x-4'
+              : 'translate-x-0.5 rtl:-translate-x-0.5',
           )}
         />
       </button>
@@ -298,7 +300,7 @@ export function ToolbarSwitch({
         onClick={() => onChange(!checked)}
         className={cn(
           focusRing,
-          'relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+          'relative inline-flex h-5 w-8 shrink-0 cursor-pointer items-center rounded-full transition-colors before:absolute before:-inset-3 before:content-[""] sm:before:hidden',
           checked ? 'bg-[var(--jh-solid,var(--accent))]' : 'bg-edge',
         )}
       >
@@ -306,7 +308,9 @@ export function ToolbarSwitch({
           aria-hidden="true"
           className={cn(
             'pointer-events-none block size-3.5 rounded-full bg-white shadow-sm transition-transform',
-            checked ? 'translate-x-4' : 'translate-x-0.5',
+            checked
+              ? 'translate-x-3.5 rtl:-translate-x-3.5'
+              : 'translate-x-0.5 rtl:-translate-x-0.5',
           )}
         />
       </button>

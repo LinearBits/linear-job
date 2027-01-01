@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIcon,
-  AlertTriangleIcon,
   BotIcon,
   KeyIcon,
   Loader2Icon,
@@ -13,6 +12,7 @@ import {
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   btnCls,
+  ErrorRetry,
   primaryBtnCls,
   useUnsavedChangesWarning,
   useAdminModulePermission,
@@ -30,6 +30,7 @@ export function JobsAiProvidersPanel() {
   // Reading needs config view rights; switching providers needs manage rights.
   const canManage = useAdminModulePermission('config', 'manage');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
   const [data, setData] = useState<AdminAISettingsResponse | null>(null);
 
@@ -41,9 +42,11 @@ export function JobsAiProvidersPanel() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     const res = await fetchAdminAIProviders();
     setLoading(false);
     if (!res.ok) {
+      setLoadError(res.error || 'Failed to load AI provider settings.');
       toast('Failed to load AI provider settings', 'bad');
       return;
     }
@@ -57,13 +60,11 @@ export function JobsAiProvidersPanel() {
   }, [load]);
 
   const toggleProvider = (providerId: string) => {
-    setDisabledProviders((prev) => {
-      const next = prev.includes(providerId)
-        ? prev.filter((id) => id !== providerId)
-        : [...prev, providerId];
-      setIsDirty(true);
-      return next;
-    });
+    const next = disabledProviders.includes(providerId)
+      ? disabledProviders.filter((id) => id !== providerId)
+      : [...disabledProviders, providerId];
+    setDisabledProviders(next);
+    setIsDirty(true);
   };
 
   const handleSave = async () => {
@@ -94,13 +95,11 @@ export function JobsAiProvidersPanel() {
       );
     }
     return (
-      <div className="flex h-64 flex-col items-center justify-center gap-3 text-center text-xs text-ink3">
-        <AlertTriangleIcon className="size-6 text-warn" />
-        <p className="font-medium text-ink">Failed to load AI provider settings</p>
-        <button tabIndex={0} type="button" className={btnCls} onClick={() => void load()}>
-          <RefreshCwIcon className="size-3.5" />
-          Retry
-        </button>
+      <div className="py-6">
+        <ErrorRetry
+          message={loadError || 'Failed to load AI provider settings.'}
+          onRetry={() => void load()}
+        />
       </div>
     );
   }
@@ -113,14 +112,13 @@ export function JobsAiProvidersPanel() {
       {/* Top action header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-4">
         <div>
-          <h1 className="text-base font-semibold text-ink">AI Provider Controls & Adoption</h1>
+          <h2 className="text-base font-semibold text-ink">AI Provider Controls & Adoption</h2>
           <p className="mt-0.5 text-xs text-ink3">
             Manage Bring-Your-Own-AI (BYOK) provider availability and view real-time adoption.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <button
-            tabIndex={loading || saving ? -1 : 0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
@@ -132,7 +130,6 @@ export function JobsAiProvidersPanel() {
           </button>
           {canManage ? (
             <button
-              tabIndex={!isDirty || saving ? -1 : 0}
               type="button"
               className={primaryBtnCls}
               onClick={() => void handleSave()}
@@ -196,7 +193,7 @@ export function JobsAiProvidersPanel() {
         <div className="max-w-2xl">
           <div className="flex items-center gap-2">
             <SparklesIcon className="size-4 text-brand" />
-            <h2 className="text-sm font-semibold text-ink">Platform AI is staff-only</h2>
+            <h3 className="text-sm font-semibold text-ink">Platform AI is staff-only</h3>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink3">
             The platform AI keys (the Railway environment variables) are reserved for the owner and
@@ -210,7 +207,7 @@ export function JobsAiProvidersPanel() {
       {/* Allowed Providers Grid */}
       <div className="rounded-xl border border-edge bg-panel p-5">
         <div className="mb-4">
-          <h2 className="text-sm font-semibold text-ink">Supported AI Providers</h2>
+          <h3 className="text-sm font-semibold text-ink">Supported AI Providers</h3>
           <p className="mt-0.5 text-xs text-ink3">
             Enable or disable specific LLM providers. Disabled providers cannot be connected or used
             by learners.
@@ -247,7 +244,7 @@ export function JobsAiProvidersPanel() {
                         disabled={saving || !canManage}
                         onChange={() => toggleProvider(provider.id)}
                       />
-                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-1 after:absolute after:top-[2px] after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
+                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-1 after:absolute after:top-[2px] after:start-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full"></div>
                     </label>
                   </div>
                 </div>

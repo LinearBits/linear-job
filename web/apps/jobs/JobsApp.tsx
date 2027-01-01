@@ -53,9 +53,9 @@ function JobsNotFound() {
           role="status"
           className="rounded-lg border border-border-default bg-surface-100 px-6 py-4"
         >
-          <h1 className="sr-only">Page not found</h1>
           <JobsEmptyState
             art="search"
+            headingLevel="h1"
             title="This Jobs page doesn’t exist"
             hint={
               <>

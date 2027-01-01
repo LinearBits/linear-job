@@ -47,7 +47,7 @@ function SearchField({
     <label className={cn('relative min-w-0', className)}>
       <span className="sr-only">{label}</span>
       <Icon
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
+        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
         aria-hidden
       />
       <input
@@ -58,7 +58,7 @@ function SearchField({
         value={draft}
         onChange={(event) => change(event.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-edge bg-bg pl-9 pr-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-lg border border-edge bg-bg ps-9 pe-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-search-cancel-button]:hidden"
       />
       {draft ? (
         <button
@@ -66,7 +66,7 @@ function SearchField({
           type="button"
           aria-label={`Clear ${label.toLowerCase()}`}
           onClick={() => change('')}
-          className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink3 hover:text-ink"
+          className="absolute end-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink3 hover:text-ink"
         >
           <XIcon className="size-4" aria-hidden />
         </button>
@@ -168,7 +168,7 @@ export function FindFilters({
             </button>
           ))}
         </ButtonGroup>
-        <div className="ml-auto sm:hidden">
+        <div className="ms-auto sm:hidden">
           <button
             type="button"
             tabIndex={0}
@@ -261,7 +261,7 @@ export function FindFilters({
         {!roles && hasCounts ? (
           <label
             htmlFor={sortId}
-            className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink3 sm:ml-auto"
+            className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink3 sm:ms-auto"
           >
             Sort
             <select

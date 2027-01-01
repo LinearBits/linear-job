@@ -98,7 +98,7 @@ export function PrivateFollowUpRows({
             {canCollapse && (
               <Button
                 size="xs"
-                className="sm:ml-auto"
+                className="sm:ms-auto"
                 aria-expanded={!hidden}
                 onClick={() => setCollapsed(!collapsed)}
               >
@@ -107,7 +107,7 @@ export function PrivateFollowUpRows({
             )}
             {showAll && (
               <select
-                className="max-w-full rounded-md border border-edge bg-panel px-2 py-1 text-ink focus-visible:ring-2 focus-visible:ring-accent/70 sm:ml-auto"
+                className="max-w-full rounded-md border border-edge bg-panel px-2 py-1 text-ink focus-visible:ring-2 focus-visible:ring-accent/70 sm:ms-auto"
                 aria-label="Filter private reminders"
                 value={timingFilter}
                 onChange={(event) => setTimingFilter(event.target.value)}
@@ -337,7 +337,7 @@ function PrivateRow({
             <Button
               size="xs"
               variant="danger"
-              className="sm:ml-auto"
+              className="sm:ms-auto"
               disabled={busy || !!stale}
               onClick={() => {
                 void requestConfirm({

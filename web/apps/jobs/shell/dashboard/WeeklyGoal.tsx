@@ -54,7 +54,7 @@ export function WeeklyGoal({
         </span>
       </span>
       {onChange ? (
-        <div className="-mr-1 flex items-center">
+        <div className="-me-1 flex items-center">
           <button
             tabIndex={0}
             type="button"

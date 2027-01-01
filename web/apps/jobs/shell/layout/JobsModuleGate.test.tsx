@@ -46,7 +46,9 @@ describe('JobsModuleGate', () => {
     flags.off.add('jobs_ai_apply');
     renderGate();
     expect(screen.queryByText('AI Apply page')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'AI Apply is switched off' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'AI Apply is switched off for now' }),
+    ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to Jobs Home' }).getAttribute('href')).toBe(
       '/jobs',
     );
@@ -64,6 +66,8 @@ describe('JobsModuleGate', () => {
     flags.off.add('jobs_ai_apply');
     flags.off.add('jobs_extension');
     renderGate('/jobs/apply/ai?view=setup#extension');
-    expect(screen.getByRole('heading', { name: 'AI Apply is switched off' })).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'AI Apply is switched off for now' }),
+    ).toBeTruthy();
   });
 });

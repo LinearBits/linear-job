@@ -21,7 +21,7 @@
 .match-head .fit-copy strong::after {
   content: '%';
   margin-left: 1px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 .match-copy {
@@ -40,7 +40,7 @@
 }
 .match-copy .fit-source {
   max-width: none;
-  font-size: 11.5px;
+  font-size: 12px;
   text-align: start;
 }
 .match-card[data-state='loading'] .match-head::before {
@@ -76,7 +76,7 @@
   border: 0;
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }

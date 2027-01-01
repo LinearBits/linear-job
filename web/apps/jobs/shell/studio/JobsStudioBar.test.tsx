@@ -88,12 +88,13 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
         .getByRole('link', { name: /Jobs settings/ })
         .getAttribute('href'),
     ).toBe('/jobs/settings');
-    expect(within(menu).getByRole('button', { name: /Jump to a page or action/ })).toBeTruthy();
+    expect(within(menu).queryByRole('button', { name: /Jump to a page or action/ })).toBeNull();
     expect(within(menu).getByRole('group', { name: 'Job Companion & AI Apply' })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: 'Run now' })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: /right dock/ })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: /Density: Compact/ })).toBeTruthy();
-    expect(within(menu).getByRole('button', { name: /Keyboard shortcuts/ })).toBeTruthy();
+    expect(within(menu).queryByRole('button', { name: /Keyboard shortcuts/ })).toBeNull();
+    expect(within(menu).queryByRole('button', { name: /Send feedback/ })).toBeNull();
     expect(within(menu).queryByRole('button', { name: /Pin this page/ })).toBeNull();
   });
 
@@ -152,10 +153,9 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
     expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
   });
 
-  it('opens the shortcuts sheet from the menu, and the quick jump on Option+J', async () => {
+  it('opens the shortcuts sheet via lb:jobs:open-shortcuts, and the quick jump on Option+J', async () => {
     renderBar();
-    const menu = openMenu();
-    fireEvent.click(within(menu).getByRole('button', { name: /Keyboard shortcuts/ }));
+    window.dispatchEvent(new CustomEvent('lb:jobs:open-shortcuts', { cancelable: true }));
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeTruthy();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
     await waitFor(() =>

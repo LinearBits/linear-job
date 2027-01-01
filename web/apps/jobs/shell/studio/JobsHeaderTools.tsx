@@ -1,14 +1,10 @@
 import {
-  CommandIcon,
-  KeyboardIcon,
   LayersIcon,
-  MessageSquareTextIcon,
   PanelRightIcon,
   SettingsIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
 } from 'lucide-react';
-import { openFeedbackDialog } from '@linearbits/shared/feedback/feedbackBus';
 import { cn } from '@/lib/utils/cn';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -24,7 +20,6 @@ import {
   companionNeedsAttention,
   companionStatus,
 } from '@jobs/shell/layout/CompanionHeaderPill';
-import { JOBS_PALETTE_KEY_LABEL } from '@jobs/shell/layout/JobsQuickPalette';
 import { JobsHeaderAlertsPortal, NotificationBell } from '@jobs/shell/pipeline/NotificationBell';
 import { WorkspaceLink } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
 import { useActiveRole } from '@jobs/shell/roles/activeRole';
@@ -45,18 +40,10 @@ export function JobsHeaderTools({
   signedIn: boolean;
   hideBell?: boolean;
 }) {
-  const {
-    prefs,
-    toggleRightOpen,
-    setMobileRightOpen,
-    inspector,
-    requestOpenPalette,
-    requestOpenShortcuts,
-  } = useJobsStudio();
+  const { prefs, toggleRightOpen, setMobileRightOpen, inspector } = useJobsStudio();
   const { prefs: uiPrefs, toggleDensity } = useJobsUiPrefs();
   const bridge = useCompanionBridge();
   const extensionOn = useFeatureFlag('jobs_extension');
-  const feedbackOn = useFeatureFlag('feedback');
   const roomy = useStudioDockInline();
   const phone = useMediaQuery('(max-width: 479px)');
   const activeRole = useActiveRole();
@@ -93,14 +80,6 @@ export function JobsHeaderTools({
             <>
               <MenuLabel>Jobs</MenuLabel>
               {signedIn && phone ? <CreditsMenuItem close={close} /> : null}
-              <MenuItem
-                icon={CommandIcon}
-                label="Jump to a page or action"
-                hint={`Search every Jobs page · ${JOBS_PALETTE_KEY_LABEL}`}
-                close={close}
-                opensDialog
-                onClick={requestOpenPalette}
-              />
               <MenuItem
                 icon={Settings2Icon}
                 label="Jobs settings"
@@ -154,26 +133,6 @@ export function JobsHeaderTools({
                 hint={`Switch to ${uiPrefs.density === 'compact' ? 'comfortable' : 'compact'}`}
                 onClick={toggleDensity}
               />
-
-              <MenuLabel>Help</MenuLabel>
-              <MenuItem
-                icon={KeyboardIcon}
-                label="Keyboard shortcuts"
-                hint="Or press ? anywhere in Jobs"
-                close={close}
-                opensDialog
-                onClick={requestOpenShortcuts}
-              />
-              {feedbackOn ? (
-                <MenuItem
-                  icon={MessageSquareTextIcon}
-                  label="Send feedback"
-                  hint="Report a problem or suggest a change"
-                  close={close}
-                  opensDialog
-                  onClick={() => openFeedbackDialog()}
-                />
-              ) : null}
             </>
           )}
         </MoreMenu>

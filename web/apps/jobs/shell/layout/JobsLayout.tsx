@@ -1,6 +1,6 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
 import { Suspense, useEffect, useMemo } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
   pageTitle,
   TOUR_ANCHORS,
@@ -11,7 +11,11 @@ import {
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
-import { AppHeaderActions, useAppHeaderActionsAvailable } from '@/shell/AppHeaderContext';
+import {
+  AppHeaderActions,
+  AppHeaderContextPortal,
+  useAppHeaderActionsAvailable,
+} from '@/shell/AppHeaderContext';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
@@ -126,18 +130,35 @@ function JobsLayoutContent() {
         className="jobs-app flex min-h-0 flex-1 flex-col bg-studio text-foreground"
       >
         {actionsInHeader ? (
-          <AppHeaderActions>
-            {/* Jobs styles are scoped to .jobs-app; the portal leaves its subtree. */}
-            <div
-              data-density={density}
-              data-jobs-ui-density={prefs.density}
-              data-hue={hue}
-              data-header-icon-action=""
-              className="jobs-app flex min-w-0 items-center gap-1"
-            >
-              <JobsHeaderTools signedIn={signedIn} hideBell />
-            </div>
-          </AppHeaderActions>
+          <>
+            <AppHeaderContextPortal>
+              <nav aria-label="Breadcrumb" className="app-header__crumbs">
+                <Link to="/jobs" className="app-header__crumb">
+                  Linear Jobs
+                </Link>
+                {jobsRoute.workspace?.label ? (
+                  <>
+                    <span className="studio-path-divider" aria-hidden="true" />
+                    <span className="app-header__location" aria-current="page">
+                      {jobsRoute.workspace.label}
+                    </span>
+                  </>
+                ) : null}
+              </nav>
+            </AppHeaderContextPortal>
+            <AppHeaderActions>
+              {/* Jobs styles are scoped to .jobs-app; the portal leaves its subtree. */}
+              <div
+                data-density={density}
+                data-jobs-ui-density={prefs.density}
+                data-hue={hue}
+                data-header-icon-action=""
+                className="jobs-app flex min-w-0 items-center gap-1"
+              >
+                <JobsHeaderTools signedIn={signedIn} hideBell />
+              </div>
+            </AppHeaderActions>
+          </>
         ) : (
           <JobsTopBar placement="page" />
         )}

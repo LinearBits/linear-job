@@ -1,9 +1,11 @@
 import {
   AppHeaderActions,
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
   useAppHeader as useBaseAppHeader,
   useAppHeaderActionsAvailable,
+  useAppHeaderContextMounted,
   useAppHeaderExtraNotificationHost as useBaseExtraNotificationHost,
   useAppHeaderState,
   useHeaderSmallScreen,
@@ -13,9 +15,11 @@ import {
 
 export {
   AppHeaderActions,
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
   useAppHeaderActionsAvailable,
+  useAppHeaderContextMounted,
   useAppHeaderState,
   useHeaderSmallScreen,
   type AppHeaderState,

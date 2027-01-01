@@ -27,6 +27,8 @@ vi.mock('@/platform/session/authContext', () => ({
 }));
 vi.mock('@/shell/AppHeaderContext', () => ({
   AppHeaderActions: ({ children }: { children: ReactNode }) => (header.available ? children : null),
+  AppHeaderContextPortal: ({ children }: { children: ReactNode }) =>
+    header.available ? children : null,
   useAppHeaderActionsAvailable: () => header.available,
 }));
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
@@ -135,7 +137,8 @@ describe('JobsLayout', () => {
     expect(screen.queryByTestId('jobs-topbar')).toBeNull();
     expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
     expect(screen.getByTestId('jobs-header-tools').getAttribute('data-hide-bell')).toBe('true');
-    expect(screen.getByTestId('jobs-header-tools').closest('[data-tour="jobs.nav"]')).toBeTruthy();
+    expect(screen.getByTestId('jobs-area-tabs').closest('[data-tour="jobs.nav"]')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('href')).toBe('/jobs');
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
   });

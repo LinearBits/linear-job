@@ -1,6 +1,11 @@
 import { useCallback, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { RADAR_TYPES, type RadarTypeFilter } from '@jobs/lib/radar/radarIndex';
+import {
+  RADAR_INDUSTRIES,
+  RADAR_TYPES,
+  type RadarIndustry,
+  type RadarTypeFilter,
+} from '@jobs/lib/radar/radarIndex';
 
 export type FindView = 'companies' | 'roles';
 export type CompanySort = 'open' | 'new' | 'name';
@@ -10,6 +15,7 @@ const KEYS = {
   q: 'q',
   place: 'place',
   type: 'type',
+  field: 'field',
   provider: 'provider',
   watching: 'watchlist',
   hiring: 'hiring',
@@ -27,6 +33,7 @@ const FILTERS: readonly FindParam[] = [
   'q',
   'place',
   'type',
+  'field',
   'provider',
   'watching',
   'hiring',
@@ -39,12 +46,17 @@ function parse(params: URLSearchParams) {
   const view = params.get(KEYS.view);
   const sort = params.get(KEYS.sort);
   const watching = params.get(KEYS.watching) === '1';
+  const validFields = new Set<string>(RADAR_INDUSTRIES.map((item) => item.id));
+  const fields = (params.get(KEYS.field) ?? '')
+    .split(',')
+    .filter((id): id is RadarIndustry => validFields.has(id));
   return {
     // Links written before the pages were joined ask for a role with a bare `?q=`.
     view: (view === 'roles' || (!view && q && !watching) ? 'roles' : 'companies') as FindView,
     q,
     place: params.get(KEYS.place) ?? '',
     type: type as RadarTypeFilter | undefined,
+    fields,
     providers: (params.get(KEYS.provider) ?? '').split(',').filter(Boolean),
     watching,
     hiring: params.get(KEYS.hiring) === '1',

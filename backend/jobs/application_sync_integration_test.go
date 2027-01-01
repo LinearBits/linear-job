@@ -86,9 +86,10 @@ func TestApplicationPatchVersionMillisecondsPostgres(t *testing.T) {
 	if code != http.StatusConflict || body["code"] != "conflict" || body["error"] != applicationConflictMessage {
 		t.Fatalf("stale PATCH: %d %v", code, body)
 	}
-	current, _ := body["application"].(map[string]any)
+	fields, _ := body["fields"].(map[string]any)
+	current, _ := fields["application"].(map[string]any)
 	if current["notes"] != "Web edit" || current["id"] != applicationID {
-		t.Fatalf("conflict application = %v", current)
+		t.Fatalf("conflict application = %v (body = %v)", current, body)
 	}
 	stored, _ := repo.GetApplication(ctx, applicationID, profileID)
 	if stored.Notes != "Web edit" {

@@ -4,8 +4,10 @@ import { ButtonGroup, FilterPopover } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import {
   isRadarType,
+  RADAR_INDUSTRIES,
   RADAR_TYPES,
   RADAR_WATCHLIST_LIMIT,
+  radarIndustry,
   radarProviderLabel,
   type RadarDataset,
 } from '@jobs/lib/radar/radarIndex';
@@ -133,6 +135,18 @@ export function FindFilters({
       })),
     [dataset],
   );
+  const fields = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const company of dataset?.companies ?? []) {
+      const id = radarIndustry(company);
+      tally.set(id, (tally.get(id) ?? 0) + 1);
+    }
+    return RADAR_INDUSTRIES.map((item) => ({
+      id: item.id,
+      label: item.label,
+      count: tally.get(item.id) ?? 0,
+    })).filter((item) => item.count > 0);
+  }, [dataset]);
   const platforms = useMemo(
     () =>
       Object.entries(dataset?.providers ?? {})
@@ -146,6 +160,7 @@ export function FindFilters({
     state.watching,
     state.remote,
     !roles && state.hiring,
+    !roles && state.fields.length,
     !roles && state.providers.length,
   ].filter(Boolean).length;
   return (
@@ -241,22 +256,40 @@ export function FindFilters({
           </Toggle>
         ) : null}
         {!roles && dataset ? (
-          <FilterPopover
-            name="Platform"
-            title="Filter by hiring platform"
-            options={platforms}
-            activeOptions={state.providers}
-            valueKey="id"
-            labelKey="label"
-            searchable
-            searchPlaceholder="Search platforms…"
-            renderLabel={(option) => (
-              <>
-                {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
-              </>
-            )}
-            onSaveFilters={(next) => set({ provider: next.join(',') })}
-          />
+          <>
+            <FilterPopover
+              name="Field"
+              title="Filter by business field"
+              options={fields}
+              activeOptions={state.fields}
+              valueKey="id"
+              labelKey="label"
+              searchable
+              searchPlaceholder="Search fields…"
+              renderLabel={(option) => (
+                <>
+                  {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
+                </>
+              )}
+              onSaveFilters={(next) => set({ field: next.join(',') })}
+            />
+            <FilterPopover
+              name="Platform"
+              title="Filter by hiring platform"
+              options={platforms}
+              activeOptions={state.providers}
+              valueKey="id"
+              labelKey="label"
+              searchable
+              searchPlaceholder="Search platforms…"
+              renderLabel={(option) => (
+                <>
+                  {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
+                </>
+              )}
+              onSaveFilters={(next) => set({ provider: next.join(',') })}
+            />
+          </>
         ) : null}
         {!roles && hasCounts ? (
           <label

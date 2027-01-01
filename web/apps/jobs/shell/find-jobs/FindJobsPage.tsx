@@ -89,6 +89,7 @@ function FindJobs() {
     const found = filterRadarCompanies(listed, {
       query,
       type: state.type,
+      industries: state.fields,
       providers: state.providers,
       watchlistOnly: state.watching,
       watchlist: pins,
@@ -99,7 +100,7 @@ function FindJobs() {
     return sortCompanies(found, state.sort, loaded);
   }, [listed, loaded, pins, query, state]);
 
-  const listKey = `${query}|${state.type ?? ''}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
+  const listKey = `${query}|${state.type ?? ''}|${state.fields.join()}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
   const [paging, setPaging] = useState({ key: listKey, size: PAGE_SIZE });
   const size = paging.key === listKey ? paging.size : PAGE_SIZE;
   const shown = useMemo(() => matching.slice(0, size), [matching, size]);
@@ -180,7 +181,9 @@ function FindJobs() {
 
   const filtered = Boolean(
     state.q ||
-    (state.view === 'roles' ? state.place : state.providers.length || state.hiring) ||
+    (state.view === 'roles'
+      ? state.place
+      : state.fields.length || state.providers.length || state.hiring) ||
     state.type ||
     state.watching ||
     state.remote,

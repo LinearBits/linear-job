@@ -22,17 +22,20 @@ import (
 // fakeOpeningsStore records what the openings routes read and write.
 type fakeOpeningsStore struct {
 	extensionCompanionTestStore
-	mu      sync.Mutex
-	fresh   map[string]bool
-	stats   map[string]CompanyOpeningStats
-	shared  map[string][]careersite.Opening
-	failed  []string
-	freed   []string
-	claimed time.Duration
-	query   openingsQuery
-	found   []CompanyOpening
-	prefs   ApplyPreferences
-	prefErr error
+	mu              sync.Mutex
+	fresh           map[string]bool
+	stats           map[string]CompanyOpeningStats
+	statsOnlySaves  []string
+	fullBoardSaves  []string
+	shared          map[string][]careersite.Opening
+	failed          []string
+	freed           []string
+	claimed         time.Duration
+	staleClaimLimit int
+	query           openingsQuery
+	found           []CompanyOpening
+	prefs           ApplyPreferences
+	prefErr         error
 }
 
 func newFakeOpeningsStore() *fakeOpeningsStore {
@@ -65,10 +68,38 @@ func (s *fakeOpeningsStore) ClaimCompanyBoards(_ context.Context, slugs []string
 	return slices.DeleteFunc(slices.Clone(slugs), func(slug string) bool { return s.fresh[slug] }), nil
 }
 
+func (s *fakeOpeningsStore) ClaimStaleCompanyStats(_ context.Context, slugs []string, maxAge time.Duration, limit int) ([]string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.claimed = maxAge
+	s.staleClaimLimit = limit
+	due := slices.DeleteFunc(slices.Clone(slugs), func(slug string) bool { return s.fresh[slug] })
+	if limit > 0 && len(due) > limit {
+		due = due[:limit]
+	}
+	return due, nil
+}
+
 func (s *fakeOpeningsStore) SaveCompanyBoard(_ context.Context, slug string, board careersite.Board) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.fullBoardSaves = append(s.fullBoardSaves, slug)
 	s.stats[slug] = CompanyOpeningStats{Slug: slug, Source: "board", OpenRoles: &board.Total}
+	return nil
+}
+
+func (s *fakeOpeningsStore) SaveCompanyOpeningStatsOnly(_ context.Context, slug string, board careersite.Board) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.statsOnlySaves = append(s.statsOnlySaves, slug)
+	s.stats[slug] = CompanyOpeningStats{
+		Slug:        slug,
+		Source:      "board",
+		OpenRoles:   &board.Total,
+		NewRoles:    board.New,
+		RemoteRoles: board.Remote,
+		RoleMix:     board.Mix,
+	}
 	return nil
 }
 

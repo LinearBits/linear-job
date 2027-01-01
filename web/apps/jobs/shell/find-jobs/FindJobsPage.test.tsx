@@ -51,9 +51,23 @@ const DATASET: RadarDataset = {
   count: 5,
   providers: { greenhouse: 2, ashby: 1, career_jsonld: 1, workday: 1 },
   companies: [
-    { n: 'Acme', s: 'acme', p: 'greenhouse', t: 'acme' },
-    { n: 'Beacon Consulting', s: 'beacon', p: 'greenhouse', t: 'beacon', k: ['consulting'] },
-    { n: 'Civic Partners', s: 'civic', p: 'workday', t: 'civic', k: ['consulting', 'government'] },
+    { n: 'Acme', s: 'acme', p: 'greenhouse', t: 'acme', i: 'medical' },
+    {
+      n: 'Beacon Consulting',
+      s: 'beacon',
+      p: 'greenhouse',
+      t: 'beacon',
+      k: ['consulting'],
+      i: 'business',
+    },
+    {
+      n: 'Civic Partners',
+      s: 'civic',
+      p: 'workday',
+      t: 'civic',
+      k: ['consulting', 'government'],
+      i: 'government',
+    },
     {
       n: 'Delta Advisory',
       s: 'delta',
@@ -61,8 +75,9 @@ const DATASET: RadarDataset = {
       t: '',
       d: 'delta.test',
       k: ['consulting'],
+      i: 'financial',
     },
-    { n: 'Echo Staffing', s: 'echo', p: 'ashby', t: 'echo', k: ['staffing'] },
+    { n: 'Echo Staffing', s: 'echo', p: 'ashby', t: 'echo', k: ['staffing'], i: 'staffing' },
   ],
 } as RadarDataset;
 
@@ -112,7 +127,7 @@ function open(address = '/jobs/search') {
 const params = () =>
   new URL(screen.getByTestId('where').textContent ?? '', 'https://x.test').searchParams;
 const names = () =>
-  within(screen.getByRole('list', { name: 'Companies' }))
+  within(screen.getByRole('table', { name: 'Companies' }))
     .getAllByRole('heading')
     .map((heading) => heading.textContent);
 const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 800)));
@@ -169,8 +184,11 @@ describe('Companies & Jobs: companies', () => {
     const before = names();
     await settle();
     expect(counted()).toEqual([{ companies: ['acme', 'echo'], force: false }]);
-    const list = within(screen.getByRole('list', { name: 'Companies' }));
+    const list = within(screen.getByRole('table', { name: 'Companies' }));
     expect(await list.findAllByText('900')).toHaveLength(2);
+    expect(list.getByRole('columnheader', { name: 'Field' })).toBeTruthy();
+    expect(list.getByText('Medical')).toBeTruthy();
+    expect(list.getByText('Financial')).toBeTruthy();
     expect(names()).toEqual(before);
     fireEvent.click(screen.getByRole('button', { name: /^Staffing 1/ }));
     await settle();

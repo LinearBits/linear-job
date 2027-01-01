@@ -3,6 +3,8 @@ import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { cn } from '@/lib/utils/cn';
 import {
   RADAR_TYPES,
+  radarIndustry,
+  radarIndustryLabel,
   radarProviderLabel,
   radarReadable,
   type RadarCompany,
@@ -95,6 +97,15 @@ function Count({
   );
 }
 
+export function CompanyFieldBadge({ company }: { company: RadarCompany }) {
+  const label = radarIndustryLabel(radarIndustry(company));
+  return (
+    <span className="inline-flex max-w-full items-center truncate rounded-full border border-edge bg-panel2 px-2 py-0.5 text-[12px] font-medium text-ink2">
+      {label}
+    </span>
+  );
+}
+
 export function CompanyList({
   companies,
   selected,
@@ -115,58 +126,83 @@ export function CompanyList({
   onToggleWatch: (company: RadarCompany) => void;
 }) {
   return (
-    <ul aria-label="Companies" className="divide-y divide-edge">
-      {companies.map((company) => {
-        const open = company.s === selected;
-        return (
-          <li
-            key={company.s}
-            className={cn(
-              'relative flex items-center gap-2 px-3 py-2.5 transition-colors',
-              open ? 'bg-accent/10' : 'hover:bg-panel2',
-            )}
-          >
-            <WatchButton
-              company={company}
-              pinned={pins.has(company.s)}
-              busy={pending === company.s}
-              disabled={pinsDisabled}
-              onToggle={() => onToggleWatch(company)}
-              className="relative z-10"
-            />
-            <CompanyAvatar
-              name={company.n}
-              slug={company.s}
-              lookupMissing={false}
-              className="hidden size-9 sm:grid"
-            />
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="min-w-0 text-[14px] font-semibold text-ink">
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    aria-current={open || undefined}
-                    onClick={() => onOpen(company)}
-                    className="wrap-anywhere text-start max-sm:inline-flex max-sm:min-h-11 max-sm:items-center after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-accent"
-                  >
-                    {company.n}
-                  </button>
-                </h3>
-                <CompanyTypeTags company={company} />
-              </div>
-              <p className="mt-0.5 truncate text-[12px] text-ink3">
-                {company.d ?? radarProviderLabel(company.p)}
-              </p>
-            </div>
-            <Count
-              company={company}
-              stats={counts.stats.get(company.s)}
-              counting={counts.counting.has(company.s)}
-            />
-          </li>
-        );
-      })}
-    </ul>
+    <div className="overflow-x-auto">
+      <table aria-label="Companies" className="w-full border-collapse text-start">
+        <thead>
+          <tr className="border-b border-edge bg-panel2/50 text-[12px] font-medium text-ink3">
+            <th scope="col" className="py-2 ps-3 pe-2 text-start font-medium">
+              Company
+            </th>
+            <th scope="col" className="px-2 py-2 text-start font-medium">
+              Field
+            </th>
+            <th scope="col" className="py-2 ps-2 pe-3 text-end font-medium">
+              Open roles
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-edge">
+          {companies.map((company) => {
+            const open = company.s === selected;
+            return (
+              <tr
+                key={company.s}
+                className={cn(
+                  'group transition-colors',
+                  open ? 'bg-accent/10' : 'hover:bg-panel2',
+                )}
+              >
+                <td className="py-2.5 ps-3 pe-2 align-middle">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <WatchButton
+                      company={company}
+                      pinned={pins.has(company.s)}
+                      busy={pending === company.s}
+                      disabled={pinsDisabled}
+                      onToggle={() => onToggleWatch(company)}
+                    />
+                    <CompanyAvatar
+                      name={company.n}
+                      slug={company.s}
+                      lookupMissing={false}
+                      className="hidden size-9 sm:grid"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="min-w-0 text-[14px] font-semibold text-ink">
+                          <button
+                            tabIndex={0}
+                            type="button"
+                            aria-current={open || undefined}
+                            onClick={() => onOpen(company)}
+                            className="wrap-anywhere text-start hover:text-accent hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                          >
+                            {company.n}
+                          </button>
+                        </h3>
+                        <CompanyTypeTags company={company} />
+                      </div>
+                      <p className="mt-0.5 truncate text-[12px] text-ink3">
+                        {company.d ?? radarProviderLabel(company.p)}
+                      </p>
+                    </div>
+                  </div>
+                </td>
+                <td className="whitespace-nowrap px-2 py-2.5 align-middle">
+                  <CompanyFieldBadge company={company} />
+                </td>
+                <td className="whitespace-nowrap py-2.5 ps-2 pe-3 text-end align-middle">
+                  <Count
+                    company={company}
+                    stats={counts.stats.get(company.s)}
+                    counting={counts.counting.has(company.s)}
+                  />
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }

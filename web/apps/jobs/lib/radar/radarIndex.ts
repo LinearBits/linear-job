@@ -13,6 +13,52 @@ export interface RadarCompany {
   d?: string;
   /** What kind of employer; absent when it hires for itself. */
   k?: RadarKind[];
+  /** Business field / industry (medical, financial, staffing, business, technology, ...). */
+  i?: RadarIndustry;
+}
+
+export type RadarIndustry =
+  | 'technology'
+  | 'financial'
+  | 'medical'
+  | 'staffing'
+  | 'business'
+  | 'government'
+  | 'commerce'
+  | 'industrial'
+  | 'media'
+  | 'education'
+  | 'real_estate';
+
+export const RADAR_INDUSTRIES: readonly { id: RadarIndustry; label: string }[] = [
+  { id: 'technology', label: 'Technology' },
+  { id: 'financial', label: 'Financial' },
+  { id: 'medical', label: 'Medical' },
+  { id: 'business', label: 'Business' },
+  { id: 'staffing', label: 'Staffing' },
+  { id: 'government', label: 'Government & Defense' },
+  { id: 'industrial', label: 'Industrial & Energy' },
+  { id: 'commerce', label: 'Retail & Commerce' },
+  { id: 'media', label: 'Media & Gaming' },
+  { id: 'education', label: 'Education' },
+  { id: 'real_estate', label: 'Real Estate' },
+];
+
+const RADAR_INDUSTRY_LABELS: Readonly<Record<string, string>> = Object.fromEntries(
+  RADAR_INDUSTRIES.map((item) => [item.id, item.label]),
+);
+
+export function radarIndustry(company: RadarCompany): RadarIndustry {
+  if (company.i && company.i in RADAR_INDUSTRY_LABELS) return company.i;
+  if (company.k?.includes('staffing')) return 'staffing';
+  if (company.k?.includes('government')) return 'government';
+  if (company.k?.includes('consulting')) return 'business';
+  return 'technology';
+}
+
+export function radarIndustryLabel(industry: string | undefined): string {
+  if (!industry) return 'Technology';
+  return RADAR_INDUSTRY_LABELS[industry.trim().toLowerCase()] ?? 'Technology';
 }
 
 export type RadarKind = 'consulting' | 'government' | 'staffing';
@@ -167,6 +213,8 @@ export function radarBoardUrl(company: RadarCompany): string {
 export interface RadarFilter {
   query?: string;
   type?: RadarTypeFilter | undefined;
+  /** Business field / industry ids; empty means every field. */
+  industries?: readonly string[];
   /** Hiring platform ids; empty means every platform. */
   providers?: readonly string[];
   watchlistOnly?: boolean;
@@ -179,6 +227,9 @@ export function filterRadarCompanies(
   filter: RadarFilter,
 ): RadarCompany[] {
   const q = (filter.query ?? '').trim().toLowerCase();
+  const industries = new Set(
+    filter.industries?.map((id) => id.trim().toLowerCase()).filter(Boolean),
+  );
   const providers = new Set(filter.providers?.map((id) => id.trim().toLowerCase()).filter(Boolean));
   const watchlistOnly = Boolean(filter.watchlistOnly);
   const watchlist = filter.watchlist;
@@ -186,12 +237,16 @@ export function filterRadarCompanies(
   return companies.filter((c) => {
     if (watchlistOnly && (!watchlist || !watchlist.has(c.s))) return false;
     if (filter.type && !isRadarType(c, filter.type)) return false;
+    const field = radarIndustry(c);
+    if (industries.size > 0 && !industries.has(field)) return false;
     if (providers.size > 0 && !providers.has(c.p.toLowerCase())) return false;
     if (!q) return true;
     return (
       c.n.toLowerCase().includes(q) ||
       c.s.toLowerCase().includes(q) ||
       c.p.toLowerCase().includes(q) ||
+      field.includes(q) ||
+      radarIndustryLabel(field).toLowerCase().includes(q) ||
       (c.d ? c.d.toLowerCase().includes(q) : false)
     );
   });

@@ -35,6 +35,7 @@ type Company struct {
 	URL      string   `json:"u"`
 	Domain   string   `json:"d"`
 	Kinds    []string `json:"k"`
+	Industry string   `json:"i,omitempty"`
 }
 
 // Readable reports whether the employer's hiring platform publishes its open
@@ -188,6 +189,36 @@ func SlugsOfKind(kind string) []string {
 	var slugs []string
 	for slug, c := range loadDirectory().bySlug {
 		if slices.Contains(c.Kinds, kind) || (kind == "direct" && len(c.Kinds) == 0) {
+			slugs = append(slugs, slug)
+		}
+	}
+	slices.Sort(slugs)
+	return slugs
+}
+
+// SlugsOfIndustry lists the employers in one business field (for example
+// "medical", "financial", "staffing", "business", "technology").
+func SlugsOfIndustry(industry string) []string {
+	wanted := strings.ToLower(strings.TrimSpace(industry))
+	if wanted == "" {
+		return nil
+	}
+	var slugs []string
+	for slug, c := range loadDirectory().bySlug {
+		if c.Industry == wanted {
+			slugs = append(slugs, slug)
+		}
+	}
+	slices.Sort(slugs)
+	return slugs
+}
+
+// ReadableSlugs returns every directory employer whose public job board the
+// server can read, sorted by slug.
+func ReadableSlugs() []string {
+	var slugs []string
+	for slug, c := range loadDirectory().bySlug {
+		if c.Readable() {
 			slugs = append(slugs, slug)
 		}
 	}

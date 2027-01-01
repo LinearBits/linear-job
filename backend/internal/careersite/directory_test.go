@@ -32,6 +32,28 @@ func TestSlugsOfKind(t *testing.T) {
 	}
 }
 
+func TestSlugsOfIndustryAndReadableSlugs(t *testing.T) {
+	if got := SlugsOfIndustry("financial"); !slices.Contains(got, "stripe") {
+		t.Errorf("financial missing stripe: %v", got)
+	}
+	if got := SlugsOfIndustry("medical"); !slices.Contains(got, "abbott") {
+		t.Errorf("medical missing abbott: %v", got)
+	}
+	if got := SlugsOfIndustry("staffing"); len(got) == 0 {
+		t.Error("expected staffing companies")
+	}
+	if got := SlugsOfIndustry("nonsense"); len(got) != 0 {
+		t.Errorf("unknown industry matched %d companies", len(got))
+	}
+	readable := ReadableSlugs()
+	if len(readable) < 1000 {
+		t.Errorf("expected >1000 readable companies, got %d", len(readable))
+	}
+	if !slices.IsSorted(readable) {
+		t.Error("ReadableSlugs must be sorted")
+	}
+}
+
 func TestMatchNamesTheEmployerBehindALink(t *testing.T) {
 	cases := map[string]string{
 		"https://jobs.ashbyhq.com/1password/4f1c":                        "1password",

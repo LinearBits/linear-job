@@ -29,8 +29,8 @@ export default defineConfig(({ mode }) => {
           start_url: base,
           scope: swScope,
           display: 'standalone',
-          theme_color: '#171717',
-          background_color: '#171717',
+          theme_color: '#131413',
+          background_color: '#131413',
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,

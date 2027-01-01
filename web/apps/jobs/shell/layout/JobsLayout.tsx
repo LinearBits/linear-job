@@ -11,7 +11,9 @@ import {
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
-import { BriefcaseIcon, InboxIcon, KeyboardIcon } from 'lucide-react';
+import { BriefcaseIcon, InboxIcon, KeyboardIcon, LayersIcon } from 'lucide-react';
+import { useActiveRole } from '@jobs/shell/roles/activeRole';
+import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
 import {
   AppHeaderActions,
   AppHeaderContextPortal,
@@ -77,16 +79,29 @@ export function JobsLayout() {
 function JobsRailPulse() {
   const activeApps = useActiveApplicationsCount();
   const unreadInbox = useInboxUnread();
+  const activeRole = useActiveRole();
   const triggerJump = () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g', bubbles: true }));
   };
 
   return (
     <div className="flex flex-col gap-1.5 text-xs">
+      <button
+        type="button"
+        tabIndex={0}
+        onClick={() => openRolesDialog(false)}
+        aria-label={`Active role search: ${activeRole?.name ?? 'Main search'}`}
+        title="Switch role search"
+        className="flex min-h-7 w-full items-center gap-1.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1 text-start font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-200 hover:text-ink pointer-coarse:min-h-11"
+      >
+        <LayersIcon aria-hidden="true" className="size-3 shrink-0 text-accent" />
+        <span className="min-w-0 flex-1 truncate">{activeRole?.name ?? 'Main search'}</span>
+      </button>
       <div className="grid grid-cols-2 gap-1.5">
         <Link
           to="/jobs/pipeline"
-          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200"
+          aria-label={`${activeApps} active ${activeApps === 1 ? 'application' : 'applications'}`}
+          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200 pointer-coarse:min-h-11"
         >
           <span className="flex items-center gap-1 text-ink3">
             <BriefcaseIcon aria-hidden="true" className="size-3 shrink-0" />
@@ -96,7 +111,8 @@ function JobsRailPulse() {
         </Link>
         <Link
           to="/jobs/pipeline?tab=inbox"
-          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200"
+          aria-label={`${unreadInbox} unread inbox ${unreadInbox === 1 ? 'message' : 'messages'}`}
+          className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200 pointer-coarse:min-h-11"
         >
           <span className="flex items-center gap-1 text-ink3">
             <InboxIcon aria-hidden="true" className="size-3 shrink-0" />
@@ -105,7 +121,7 @@ function JobsRailPulse() {
           <span className="text-sm font-semibold tabular-nums text-ink">{unreadInbox}</span>
         </Link>
       </div>
-      <div className="flex items-center justify-between gap-2 text-ink3">
+      <div className="flex items-center justify-between gap-2 text-ink3 pointer-coarse:hidden">
         <span className="truncate">Quick jump</span>
         <button
           type="button"

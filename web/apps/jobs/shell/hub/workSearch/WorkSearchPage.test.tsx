@@ -278,6 +278,7 @@ describe('WorkSearchPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Rust meetup' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Next: Outcome & Notes/ }));
     fireEvent.change(within(dialog).getByLabelText('Result'), {
       target: { value: 'Got a referral' },
     });
@@ -309,6 +310,7 @@ describe('WorkSearchPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Rust meetup' }));
     const dialog = screen.getByRole('dialog', { name: 'Edit activity' });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Next: Outcome & Notes/ }));
     fireEvent.change(within(dialog).getByLabelText('Result'), {
       target: { value: 'Got a referral' },
     });

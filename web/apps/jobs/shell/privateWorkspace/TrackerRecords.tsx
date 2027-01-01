@@ -341,7 +341,7 @@ function Edit({
             nextStepLabel={tabs.nextTabId === 'details' ? 'More Details' : undefined}
             onBack={tabs.goBack}
             onNext={tabs.goNext}
-            onCancel={close}
+            cancel={<SideSheetCancel />}
             leading={warning}
             formId={id}
             submitLabel="Apply changes"

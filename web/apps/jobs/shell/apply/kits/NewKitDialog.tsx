@@ -21,7 +21,7 @@ import {
 } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_INPUT, APPLY_LABEL, APPLY_TEXTAREA, idList } from '../applyUi';
 import { createKit, type NewKitResult } from './kitsApi';
@@ -412,7 +412,7 @@ export function NewKitDialog({
             nextStepLabel={tabs.nextTabId === 'tailoring' ? 'Résumé & Tailoring' : undefined}
             onBack={tabs.goBack}
             onNext={tabs.goNext}
-            onCancel={onClose}
+            cancel={<PipelineDialogCancel />}
             leading={
               <FormProgressPill
                 completed={readySteps}

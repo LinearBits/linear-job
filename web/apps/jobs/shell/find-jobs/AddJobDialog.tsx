@@ -21,7 +21,7 @@ import {
   createManualApplication,
   type TrackedJob,
 } from '@jobs/shell/pipeline/applications/manualApplicationsApi';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
 import {
   createGuestApplicationFromUrl,
   listGuestApplications,
@@ -158,6 +158,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       setLocation('');
       setDescription('');
       setStart({ title: '', url: '', company, location: '' });
+      tabs.setActiveTab('role');
     } catch {
       setError('Couldn’t confirm the save. Check Pipeline before trying again.');
     } finally {
@@ -418,8 +419,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
             nextStepLabel={tabs.nextTabId === 'posting' ? 'Description & Match' : undefined}
             onBack={tabs.goBack}
             onNext={tabs.goNext}
-            onCancel={onClose}
-            cancelLabel={saved ? 'Done' : 'Cancel'}
+            cancel={<PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>}
             leading={<DialogShortcutHint label="to save" />}
             formId={formId}
             submitLabel="Save to Pipeline"

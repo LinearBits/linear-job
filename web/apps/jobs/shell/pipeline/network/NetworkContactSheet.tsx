@@ -19,7 +19,7 @@ import {
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { followUpInstant, localDay } from '../followUpDay';
-import { SideSheet } from '../SideSheet';
+import { SideSheet, SideSheetCancel } from '../SideSheet';
 import {
   FIELD,
   LEAD_STATUS_OPTIONS,
@@ -204,7 +204,7 @@ export function ContactSheet({
           nextStepLabel={tabs.nextTabId === 'followup' ? 'Reach & Follow-up' : undefined}
           onBack={tabs.goBack}
           onNext={tabs.goNext}
-          onCancel={onClose}
+          cancel={<SideSheetCancel />}
           leading={<DialogShortcutHint label="to save" />}
           formId={formId}
           submitLabel="Save contact"

@@ -123,8 +123,7 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
       '/company',
     );
     expect(breadcrumb.getByText('Linear Jobs')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /Ness, Big O City/i })).toBeTruthy();
-    expect(screen.getByText('Ness · Big O City')).toBeTruthy();
+    expect(screen.getByRole('img', { name: /interactive Linear Jobs AI Apply canvas/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Create a free account/i })).toBeTruthy();
 
     // Interactive AI Apply guardrail deck (Preflight -> Needs you -> Proof)

@@ -538,12 +538,12 @@ function JobsAiApplyFlowInner({
       panOnScroll={false}
       panOnDrag={false}
       preventScrolling={false}
-      proOptions={{ hideAttribution: true }}
       className="jobs-flow-canvas"
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} className="jobs-flow-dots" />
       <Panel position="top-left" className="jobs-flow-lanes" aria-hidden="true">
         <span>01 · Preflight</span>
+        <span>02 · Approval Gate</span>
         <span>03 · ATS Receipts</span>
       </Panel>
       <Panel position="bottom-left" className="jobs-flow-hud">

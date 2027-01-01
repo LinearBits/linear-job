@@ -134,7 +134,12 @@ export function CompanyList({
               onToggle={() => onToggleWatch(company)}
               className="relative z-10"
             />
-            <CompanyAvatar name={company.n} slug={company.s} className="hidden size-9 sm:grid" />
+            <CompanyAvatar
+              name={company.n}
+              slug={company.s}
+              lookupMissing={false}
+              className="hidden size-9 sm:grid"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <h3 className="min-w-0 text-[14px] font-semibold text-ink">

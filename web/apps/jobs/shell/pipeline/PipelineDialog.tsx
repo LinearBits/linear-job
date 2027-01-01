@@ -114,7 +114,7 @@ export function PipelineDialog({
             className,
           )}
         >
-          <div ref={contentRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <JobsDialogHeader
               titleId={titleId}
               title={title}
@@ -138,7 +138,9 @@ export function PipelineDialog({
               onClose={close}
             />
             {tabs}
-            {children}
+            <div ref={contentRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+              {children}
+            </div>
           </div>
           {showRail ? (
             <div

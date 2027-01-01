@@ -214,7 +214,12 @@ export function CompanyPanel({
     <div className="flex flex-col gap-4 p-4">
       <header className="grid gap-2">
         <div className="flex items-start gap-2">
-          <CompanyAvatar name={company.n} slug={company.s} className="size-10" />
+          <CompanyAvatar
+            name={company.n}
+            slug={company.s}
+            lookupMissing={false}
+            className="size-10"
+          />
           <div className="min-w-0 flex-1">
             <h2 className="wrap-anywhere text-base font-semibold text-ink max-lg:sr-only">
               {company.n}

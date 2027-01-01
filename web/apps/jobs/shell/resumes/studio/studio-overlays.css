@@ -358,7 +358,7 @@
   height: auto;
   margin-inline: auto;
   border-radius: 2px;
-  background: #fff;
+  background: var(--rs-paper, #fff);
   box-shadow:
     0 1px 3px color-mix(in oklab, var(--text) 14%, transparent),
     0 0 0 1px var(--jobs-hairline);

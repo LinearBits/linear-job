@@ -318,6 +318,8 @@ export function PipelinePagination({
         <label className="flex items-center gap-1.5 text-ink3">
           Rows
           <select
+            id="pipeline-rows-per-page"
+            name="rows-per-page"
             className={FIELD}
             aria-label="Applications per page"
             value={pageSize}

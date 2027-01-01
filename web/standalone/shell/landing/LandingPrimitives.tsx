@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { LandingPillar } from '@linearbits/shell-kit/landing/LandingShell';
 import {
   handleLandingLinkClick,
   landingHref,
@@ -147,12 +148,23 @@ export function LandingLink({
   );
 }
 
+const ACTIVE_PLAN_COPY: Record<LandingPillar, string> = {
+  platform:
+    '— all 7 courses, Medium & Hard problems, Memory Rooms, Animations, Full-Stack Tech Prep, and AI Coach are unlocked.',
+  learn:
+    '— all 7 courses, Medium & Hard problems, Memory Rooms, Animations, Full-Stack Tech Prep, and AI Coach are unlocked.',
+  jobs: '— AI Apply, Résumé Studio, Pipeline, Interview Prep, and Browser Companion access are active.',
+  erp: '— Linear ERP modules, workspace tools, and platform administration access are active.',
+};
+
 export function LandingActivePlanPill({
   isStaff,
+  pillar = 'learn',
   onNavigate,
 }: {
   readonly isStaff: boolean;
-  readonly onNavigate?: LandingNavigate;
+  readonly pillar?: LandingPillar | undefined;
+  readonly onNavigate?: LandingNavigate | undefined;
 }) {
   return (
     <section aria-label="Account plan status" className="lb-band lb-band--tight">
@@ -160,8 +172,15 @@ export function LandingActivePlanPill({
         <div className="lb-plan-pill">
           <p className="text-sm text-foreground">
             <strong className="font-semibold">
-              {isStaff ? 'Full interview studio access active' : 'LinearBits Pro active'}
-            </strong>
+              {isStaff
+                ? pillar === 'jobs'
+                  ? 'Full Linear Jobs access active'
+                  : pillar === 'erp'
+                    ? 'Full Linear ERP access active'
+                    : 'Full interview studio access active'
+                : 'LinearBits Pro active'}
+            </strong>{' '}
+            <span className="text-foreground-light">{ACTIVE_PLAN_COPY[pillar]}</span>
           </p>
           {!isStaff ? (
             <LandingLink

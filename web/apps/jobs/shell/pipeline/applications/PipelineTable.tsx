@@ -276,6 +276,8 @@ export function PipelineTable({
                 <th className="w-9 px-3 py-2">
                   <label className="jobs-row-check">
                     <input
+                      id="pipeline-select-all"
+                      name="select-all-applications"
                       ref={selectAllRef}
                       type="checkbox"
                       checked={allSelected}
@@ -353,6 +355,8 @@ export function PipelineTable({
                     <td className={CELL}>
                       <label className="jobs-row-check">
                         <input
+                          id={`pipeline-select-${app.id}`}
+                          name={`select-application-${app.id}`}
                           type="checkbox"
                           checked={checked}
                           onChange={() => onToggleSelect(app.id)}
@@ -443,6 +447,8 @@ export function PipelineTable({
                             <ChevronDownIcon className="size-3 text-ink3" aria-hidden />
                           )}
                           <select
+                            id={`pipeline-stage-${app.id}`}
+                            name={`stage-${app.id}`}
                             value={app.status}
                             aria-label={`Stage for ${title} at ${company}`}
                             disabled={app.status === 'tentative'}

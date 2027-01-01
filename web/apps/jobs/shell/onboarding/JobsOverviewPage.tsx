@@ -121,10 +121,39 @@ export function JobsOverviewPage() {
   const gate = HERO_GATES.find((item) => item.id === activeGate) ?? HERO_GATES[0]!;
 
   useEffect(() => {
-    const previous = document.title;
-    document.title = 'Linear Jobs — AI Apply & Career OS · LinearBits';
+    const title = 'Linear Jobs — AI Apply & Career OS · LinearBits';
+    const description =
+      'Pick target engineering roles, tailor your résumé cleanly, review every AI-drafted answer before submission, and track follow-ups and interviews in one workspace.';
+    const previousTitle = document.title;
+    document.title = title;
+    const prevMeta = new Map<string, string | null>();
+    const setMeta = (selector: string, attr: string, value: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return;
+      prevMeta.set(selector, el.getAttribute(attr));
+      el.setAttribute(attr, value);
+    };
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', description);
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', description);
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const prevCanonical = canonical?.getAttribute('href') ?? null;
+    if (canonical && typeof window !== 'undefined') {
+      canonical.setAttribute('href', `${window.location.origin}${window.location.pathname}`);
+    }
     return () => {
-      document.title = previous;
+      document.title = previousTitle;
+      for (const [selector, prev] of prevMeta) {
+        const el = document.querySelector(selector);
+        if (!el) continue;
+        if (prev === null) el.removeAttribute('content');
+        else el.setAttribute('content', prev);
+      }
+      if (canonical && prevCanonical !== null) {
+        canonical.setAttribute('href', prevCanonical);
+      }
     };
   }, []);
 
@@ -154,7 +183,7 @@ export function JobsOverviewPage() {
       crumbs={[{ label: 'LinearBits', href: '/company' }, { label: 'Linear Jobs' }]}
       subNav={[
         { label: 'Overview', href: JOBS_PATHS.overview, active: true },
-        { label: 'Find Jobs', href: JOBS_PATHS.search },
+        { label: 'Find Roles', href: JOBS_PATHS.search },
         { label: 'Résumés', href: JOBS_PATHS.resumes },
         { label: 'Pipeline', href: JOBS_PATHS.pipeline },
         ...(extensionOn ? [{ label: 'Chrome Extension', href: '#job-companion' }] : []),
@@ -261,13 +290,9 @@ export function JobsOverviewPage() {
 
               <div className="jobs-hero-stage">
                 <div className="jobs-hero-stage__frame">
-                  <span className="jobs-hero-stage__cast-tag">
-                    <span className="jobs-hero-stage__cast-dot" aria-hidden="true" />
-                    <span>Ness · Big O City</span>
-                  </span>
                   <img
                     src={nessHeroArt}
-                    alt="Ness, Big O City’s digital detective, leaning over the interactive Linear Jobs AI Apply canvas"
+                    alt="Illustrated guide leaning over the interactive Linear Jobs AI Apply canvas"
                     width={370}
                     height={543}
                     fetchPriority="high"
@@ -384,7 +409,7 @@ export function JobsOverviewPage() {
           </section>
 
           {!viewer.loading && viewer.isPaidOrStaff ? (
-            <LandingActivePlanPill isStaff={viewer.isStaff} onNavigate={onNavigate} />
+            <LandingActivePlanPill isStaff={viewer.isStaff} pillar="jobs" onNavigate={onNavigate} />
           ) : !viewer.loading && !viewer.signedIn ? (
             <section
               className="lb-band lb-band--tight lb-band--surface"

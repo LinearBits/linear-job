@@ -538,7 +538,6 @@ function JobsAiApplyFlowInner({
       panOnScroll={false}
       panOnDrag={false}
       preventScrolling={false}
-      proOptions={{ hideAttribution: true }}
       className="jobs-flow-canvas"
     >
       <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} className="jobs-flow-dots" />

@@ -117,8 +117,9 @@ export function JobsPlatformConsole() {
     const tablist = host?.querySelector<HTMLElement>('[role="tablist"]');
     if (!tablist) return;
 
+    let rtl = getComputedStyle(tablist).direction === 'rtl';
+    let rafId = 0;
     const updateEdges = () => {
-      const rtl = getComputedStyle(tablist).direction === 'rtl';
       const maxScroll = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
       if (maxScroll <= 1) {
         setTabEdges((prev) =>
@@ -134,16 +135,28 @@ export function JobsPlatformConsole() {
         prev.start === start && prev.end === end && prev.rtl === rtl ? prev : { start, end, rtl },
       );
     };
+    const scheduleUpdate = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateEdges();
+      });
+    };
+    const onResize = () => {
+      rtl = getComputedStyle(tablist).direction === 'rtl';
+      scheduleUpdate();
+    };
 
     updateEdges();
-    tablist.addEventListener('scroll', updateEdges, { passive: true });
-    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(updateEdges) : null;
+    tablist.addEventListener('scroll', scheduleUpdate, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
     ro?.observe(tablist);
-    window.addEventListener('resize', updateEdges);
+    if (!ro) window.addEventListener('resize', onResize);
     return () => {
-      tablist.removeEventListener('scroll', updateEdges);
+      tablist.removeEventListener('scroll', scheduleUpdate);
       ro?.disconnect();
-      window.removeEventListener('resize', updateEdges);
+      if (!ro) window.removeEventListener('resize', onResize);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
     };
   }, []);
 

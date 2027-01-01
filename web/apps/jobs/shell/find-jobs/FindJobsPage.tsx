@@ -7,6 +7,7 @@ import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
 import { useExcludedCompanies } from '@jobs/hooks/useExcludedCompanies';
 import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
 import {
+  buildRadarSearchHaystacks,
   filterRadarCompanies,
   findRadarCompany,
   RADAR_WATCHLIST_LIMIT,
@@ -84,21 +85,44 @@ function FindJobs() {
     () => companies?.filter((company) => !excluded.has(company.s)),
     [companies, excluded],
   );
+  const searchHaystacks = useMemo(
+    () => (listed ? buildRadarSearchHaystacks(listed) : undefined),
+    [listed],
+  );
+  const fieldsKey = state.fields.join(',');
+  const providersKey = state.providers.join(',');
   const matching = useMemo(() => {
     if (!listed || state.view !== 'companies') return [];
+    const industries = fieldsKey ? fieldsKey.split(',') : [];
+    const providers = providersKey ? providersKey.split(',') : [];
     const found = filterRadarCompanies(listed, {
       query,
       type: state.type,
-      industries: state.fields,
-      providers: state.providers,
+      industries,
+      providers,
       watchlistOnly: state.watching,
       watchlist: pins,
+      searchHaystacks,
     }).filter((company) => {
       const known = loaded.get(company.s);
       return (!state.hiring || known?.newRoles) && (!state.remote || known?.remoteRoles);
     });
     return sortCompanies(found, state.sort, loaded);
-  }, [listed, loaded, pins, query, state]);
+  }, [
+    listed,
+    searchHaystacks,
+    loaded,
+    pins,
+    query,
+    state.view,
+    state.type,
+    fieldsKey,
+    providersKey,
+    state.watching,
+    state.hiring,
+    state.remote,
+    state.sort,
+  ]);
 
   const listKey = `${query}|${state.type ?? ''}|${state.fields.join()}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
   const [paging, setPaging] = useState({ key: listKey, size: PAGE_SIZE });

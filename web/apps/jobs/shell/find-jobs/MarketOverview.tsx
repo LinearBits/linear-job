@@ -19,29 +19,39 @@ export function MarketOverview({
   onPickType: (type: RadarTypeFilter) => void;
   onOpen: (company: RadarCompany) => void;
 }) {
+  const { bySlug, baseTypeCounts } = useMemo(() => {
+    const map = new Map<string, RadarCompany>();
+    const countsByType = RADAR_TYPES.map((type) => ({ ...type, companies: 0 }));
+    for (const company of companies) {
+      map.set(company.s, company);
+      for (const total of countsByType) {
+        if (isRadarType(company, total.id)) total.companies++;
+      }
+    }
+    return { bySlug: map, baseTypeCounts: countsByType };
+  }, [companies]);
+
   const { byType, growing, counted, open } = useMemo(() => {
-    const totals = RADAR_TYPES.map((type) => ({ ...type, companies: 0, open: 0, fresh: 0 }));
+    const totals = baseTypeCounts.map((type) => ({ ...type, open: 0, fresh: 0 }));
     const added: { company: RadarCompany; fresh: number }[] = [];
     let all = 0;
     let boards = 0;
-    for (const company of companies) {
-      const stats = counts.stats.get(company.s);
-      const board = stats?.source === 'board' && stats.checkedAt ? stats : undefined;
-      if (board) {
-        boards++;
-        all += board.openRoles ?? 0;
-        if (board.newRoles) added.push({ company, fresh: board.newRoles });
-      }
+    for (const [slug, stats] of counts.stats) {
+      if (stats.source !== 'board' || !stats.checkedAt) continue;
+      const company = bySlug.get(slug);
+      if (!company) continue;
+      boards++;
+      all += stats.openRoles ?? 0;
+      if (stats.newRoles) added.push({ company, fresh: stats.newRoles });
       for (const total of totals) {
         if (!isRadarType(company, total.id)) continue;
-        total.companies++;
-        total.open += board?.openRoles ?? 0;
-        total.fresh += board?.newRoles ?? 0;
+        total.open += stats.openRoles ?? 0;
+        total.fresh += stats.newRoles ?? 0;
       }
     }
     added.sort((a, b) => b.fresh - a.fresh);
     return { byType: totals, growing: added.slice(0, 6), counted: boards, open: all };
-  }, [companies, counts.stats]);
+  }, [baseTypeCounts, bySlug, counts.stats]);
 
   return (
     <div className="flex flex-col gap-4 p-4">

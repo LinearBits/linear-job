@@ -219,6 +219,16 @@ export interface RadarFilter {
   providers?: readonly string[];
   watchlistOnly?: boolean;
   watchlist?: ReadonlySet<string>;
+  /** Optional precomputed lowercase haystacks aligned by index with `companies`. */
+  searchHaystacks?: readonly string[] | undefined;
+}
+
+/** Precomputes lowercase search haystacks for repeated filtering without per-keystroke allocations. */
+export function buildRadarSearchHaystacks(companies: readonly RadarCompany[]): readonly string[] {
+  return companies.map((c) => {
+    const field = radarIndustry(c);
+    return `${c.n}\0${c.s}\0${c.p}\0${field}\0${radarIndustryLabel(field)}\0${c.d ?? ''}`.toLowerCase();
+  });
 }
 
 /** Pure client-side search and filter over the bundled directory. */
@@ -233,14 +243,19 @@ export function filterRadarCompanies(
   const providers = new Set(filter.providers?.map((id) => id.trim().toLowerCase()).filter(Boolean));
   const watchlistOnly = Boolean(filter.watchlistOnly);
   const watchlist = filter.watchlist;
+  const haystacks =
+    q && filter.searchHaystacks && filter.searchHaystacks.length === companies.length
+      ? filter.searchHaystacks
+      : null;
 
-  return companies.filter((c) => {
+  return companies.filter((c, index) => {
     if (watchlistOnly && (!watchlist || !watchlist.has(c.s))) return false;
     if (filter.type && !isRadarType(c, filter.type)) return false;
     const field = radarIndustry(c);
     if (industries.size > 0 && !industries.has(field)) return false;
     if (providers.size > 0 && !providers.has(c.p.toLowerCase())) return false;
     if (!q) return true;
+    if (haystacks) return haystacks[index]!.includes(q);
     return (
       c.n.toLowerCase().includes(q) ||
       c.s.toLowerCase().includes(q) ||

@@ -55,7 +55,10 @@ type directory struct {
 	byName map[string]string
 	// byHost holds careers hosts and company domains. A host two employers
 	// share maps to "", so a link on it names neither.
-	byHost map[string]string
+	byHost        map[string]string
+	byKind        map[string][]string
+	byIndustry    map[string][]string
+	readableSlugs []string
 }
 
 var loadDirectory = sync.OnceValue(func() directory {
@@ -72,6 +75,8 @@ var loadDirectory = sync.OnceValue(func() directory {
 
 		byNameWord: map[string][]string{},
 		byName:     make(map[string]string, len(file.Companies)),
+		byKind:     map[string][]string{},
+		byIndustry: map[string][]string{},
 	}
 	for _, c := range file.Companies {
 		d.bySlug[c.Slug] = c
@@ -79,6 +84,19 @@ var loadDirectory = sync.OnceValue(func() directory {
 		d.byName[nameKey(c.Name)] = c.Slug
 		if short, _, found := strings.Cut(c.Name, " ("); found {
 			d.byName[nameKey(short)] = c.Slug
+		}
+		if len(c.Kinds) == 0 {
+			d.byKind["direct"] = append(d.byKind["direct"], c.Slug)
+		} else {
+			for _, k := range c.Kinds {
+				d.byKind[k] = append(d.byKind[k], c.Slug)
+			}
+		}
+		if c.Industry != "" {
+			d.byIndustry[c.Industry] = append(d.byIndustry[c.Industry], c.Slug)
+		}
+		if c.Readable() {
+			d.readableSlugs = append(d.readableSlugs, c.Slug)
 		}
 		for _, word := range strings.FieldsFunc(strings.ToLower(c.Name), isNotWord) {
 			if !slices.Contains(d.byNameWord[word], c.Slug) {
@@ -93,6 +111,13 @@ var loadDirectory = sync.OnceValue(func() directory {
 			d.byHost[host] = c.Slug
 		}
 	}
+	for k := range d.byKind {
+		slices.Sort(d.byKind[k])
+	}
+	for ind := range d.byIndustry {
+		slices.Sort(d.byIndustry[ind])
+	}
+	slices.Sort(d.readableSlugs)
 	return d
 })
 
@@ -186,14 +211,7 @@ func Find(slug string) (Company, bool) {
 // SlugsOfKind lists the employers of one kind (consulting, government or
 // staffing); "direct" is every employer that hires for itself.
 func SlugsOfKind(kind string) []string {
-	var slugs []string
-	for slug, c := range loadDirectory().bySlug {
-		if slices.Contains(c.Kinds, kind) || (kind == "direct" && len(c.Kinds) == 0) {
-			slugs = append(slugs, slug)
-		}
-	}
-	slices.Sort(slugs)
-	return slugs
+	return slices.Clone(loadDirectory().byKind[kind])
 }
 
 // SlugsOfIndustry lists the employers in one business field (for example
@@ -203,27 +221,13 @@ func SlugsOfIndustry(industry string) []string {
 	if wanted == "" {
 		return nil
 	}
-	var slugs []string
-	for slug, c := range loadDirectory().bySlug {
-		if c.Industry == wanted {
-			slugs = append(slugs, slug)
-		}
-	}
-	slices.Sort(slugs)
-	return slugs
+	return slices.Clone(loadDirectory().byIndustry[wanted])
 }
 
 // ReadableSlugs returns every directory employer whose public job board the
 // server can read, sorted by slug.
 func ReadableSlugs() []string {
-	var slugs []string
-	for slug, c := range loadDirectory().bySlug {
-		if c.Readable() {
-			slugs = append(slugs, slug)
-		}
-	}
-	slices.Sort(slugs)
-	return slugs
+	return slices.Clone(loadDirectory().readableSlugs)
 }
 
 // SlugsNamed lists the employers with this word in their name. Words under three

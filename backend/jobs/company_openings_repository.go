@@ -21,13 +21,27 @@ const (
 )
 
 func (r *Repository) ListCompanyOpeningStats(ctx context.Context, slugs []string) ([]CompanyOpeningStats, error) {
-	rows, err := r.db.Pool().Query(ctx, `
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if slugs == nil {
+		rows, err = r.db.Pool().Query(ctx, `
 select company_slug, source, open_roles, new_roles_7d, remote_roles,
-       case when $1::text[] is null then '[]'::jsonb else role_mix end,
+       '[]'::jsonb,
        checked_at, failures > 0
   from jobs.company_opening_stats
- where case when $1::text[] is null then checked_at is not null else company_slug = any($1) end
+ where checked_at is not null
+ order by company_slug`)
+	} else {
+		rows, err = r.db.Pool().Query(ctx, `
+select company_slug, source, open_roles, new_roles_7d, remote_roles,
+       role_mix,
+       checked_at, failures > 0
+  from jobs.company_opening_stats
+ where company_slug = any($1)
  order by company_slug`, slugs)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +94,7 @@ with candidates as (
        and (s.attempted_at is null
             or s.attempted_at < now() - make_interval(mins => least(1440, 10 * (1 << least(coalesce(s.failures, 0), 8))))
             or (coalesce(s.failures, 0) = 0 and s.checked_at >= s.attempted_at))
-     order by s.checked_at asc nulls first, u.slug
+     order by coalesce(s.failures, 0) asc, s.checked_at asc nulls first, s.attempted_at asc nulls first, u.slug
      limit $3
 )
 insert into jobs.company_opening_stats as s (company_slug, attempted_at)

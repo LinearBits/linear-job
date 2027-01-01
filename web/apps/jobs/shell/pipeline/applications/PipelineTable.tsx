@@ -77,13 +77,19 @@ function nextTableSort(current: TableSort, key: SortKey): TableSort {
 
 const updatedAt = (app: Application) => Date.parse(app.updatedAt) || 0;
 
+const BASE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
+const EVENT_TIME_FMT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
 /** The table's row order, shared with the detail's previous/next. */
 export function sortApplications(
   applications: readonly Application[],
   { key, dir }: TableSort,
 ): Application[] {
   const sign = dir === 'asc' ? 1 : -1;
-  const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+  const text = (a: string, b: string) => BASE_COLLATOR.compare(a, b);
   return [...applications].sort((a, b) => {
     const tie = () => a.id.localeCompare(b.id);
     if (key === 'title') return sign * text(applicationTitle(a), applicationTitle(b)) || tie();
@@ -113,10 +119,7 @@ export function sortApplications(
 function eventTitle(verb: string, at: string): string | undefined {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return undefined;
-  const when = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const when = EVENT_TIME_FMT.format(date);
   return `${verb.replace(/\s*·$/, '')} ${when}`;
 }
 

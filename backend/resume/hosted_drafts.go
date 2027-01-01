@@ -34,7 +34,7 @@ func (h *Handler) hostedDraftClient(ctx context.Context, p *jobcontract.Profile)
 	if h.hostedDraftGuard == nil || h.hostedDraftGuard.CeilingCents() <= 0 || h.engine == nil || h.ai == nil || !h.ai.Enabled() || p == nil || p.IsAnonymous {
 		return nil
 	}
-	if jobcontract.EffectivePlanIDAt(p.PlanID, p.SubscriptionStatus, p.CurrentPeriodEnd, time.Now()) != "pro" {
+	if !p.HasStaffEntitlements() && jobcontract.EffectivePlanIDAt(p.PlanID, p.SubscriptionStatus, p.CurrentPeriodEnd, time.Now()) != "pro" {
 		return nil
 	}
 	if auth, ok := h.auth.(interface{ IsImpersonating(context.Context) bool }); ok && auth.IsImpersonating(ctx) {
@@ -66,7 +66,13 @@ func (h *Handler) HostedDraftUsage(ctx context.Context, p *jobcontract.Profile) 
 }
 
 func hostedDraftOptions(p *jobcontract.Profile) jobcontract.ResolveOptions {
-	return jobcontract.ResolveOptions{ProfileID: p.ID, PlanID: p.PlanID, SubscriptionStatus: p.SubscriptionStatus, CurrentPeriodEnd: p.CurrentPeriodEnd}
+	return jobcontract.ResolveOptions{
+		ProfileID:          p.ID,
+		PlanID:             p.PlanID,
+		SubscriptionStatus: p.SubscriptionStatus,
+		CurrentPeriodEnd:   p.CurrentPeriodEnd,
+		IsAdmin:            p.HasStaffEntitlements(),
+	}
 }
 
 func (h *Handler) hostedDraftAllowance(ctx context.Context, p *jobcontract.Profile) (*jobcontract.Allowance, error) {
@@ -74,13 +80,25 @@ func (h *Handler) hostedDraftAllowance(ctx context.Context, p *jobcontract.Profi
 	if err != nil {
 		return nil, err
 	}
-	if !known || allowance.Unlimited || allowance.Limit <= 0 {
+	if !known {
+		return nil, errHostedDraftUnavailable
+	}
+	if allowance.Unlimited {
+		if p != nil && p.HasStaffEntitlements() {
+			return &allowance, nil
+		}
+		return nil, errHostedDraftUnavailable
+	}
+	if allowance.Limit <= 0 {
 		return nil, errHostedDraftUnavailable
 	}
 	return &allowance, nil
 }
 
 func (h *Handler) spendHostedDraft(ctx context.Context, p *jobcontract.Profile) (func(), error) {
+	if p != nil && p.HasStaffEntitlements() {
+		return func() {}, nil
+	}
 	id, err := database.NewSessionToken()
 	if err != nil {
 		return nil, err

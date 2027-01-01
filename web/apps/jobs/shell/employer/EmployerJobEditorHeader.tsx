@@ -165,9 +165,18 @@ export function EmployerJobEditorHeader({
           variant={editingLiveRole || !showPublish ? 'primary' : undefined}
           onClick={onSaveNow}
           loading={saveState === 'saving'}
-          title={editor.title.trim() ? undefined : 'Add a job title to save'}
+          title={
+            editingLiveRole && !canPublish
+              ? 'Only owners, admins, and recruiters can edit a published role'
+              : editor.title.trim()
+                ? undefined
+                : 'Add a job title to save'
+          }
           disabled={
-            Boolean(actioning) || conflict || !editor.title.trim() || (editingLiveRole && !dirty)
+            Boolean(actioning) ||
+            conflict ||
+            !editor.title.trim() ||
+            (editingLiveRole && (!dirty || !canPublish))
           }
         >
           {editingLiveRole ? 'Save changes' : 'Save draft'}

@@ -233,7 +233,14 @@ export function EmployerJobEditorView({
         </InlineAlert>
       ) : null}
 
-      <fieldset disabled={Boolean(actioning)} className="contents">
+      {editingLiveRole && !canPublish ? (
+        <InlineAlert tone="warn">
+          Published roles are read-only for hiring managers. Ask an owner, admin, or recruiter to
+          update this listing.
+        </InlineAlert>
+      ) : null}
+
+      <fieldset disabled={Boolean(actioning) || (editingLiveRole && !canPublish)} className="contents">
         <EmployerJobTemplateBar
           editor={editor}
           companyName={organization.name}

@@ -473,26 +473,28 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
                   {state.openFailures} {plural(state.openFailures ?? 0, 'record')} waiting to retry
                   (other records continue syncing normally).
                 </span>
-                <Button
-                  size="xs"
-                  variant="quiet"
-                  loading={busy === 'sync'}
-                  onClick={() => {
-                    setBusy('sync');
-                    setError('');
-                    void retryEmployerErpSyncFailures(organization.id).then((res) => {
-                      setBusy('');
-                      if (!res.ok) {
-                        setError(syncError(res.status, res.error));
-                        return;
-                      }
-                      setReport(res.data);
-                      void load();
-                    });
-                  }}
-                >
-                  Retry failed rows
-                </Button>
+                {canSync ? (
+                  <Button
+                    size="xs"
+                    variant="quiet"
+                    loading={busy === 'sync'}
+                    onClick={() => {
+                      setBusy('sync');
+                      setError('');
+                      void retryEmployerErpSyncFailures(organization.id).then((res) => {
+                        setBusy('');
+                        if (!res.ok) {
+                          setError(syncError(res.status, res.error));
+                          return;
+                        }
+                        setReport(res.data);
+                        void load();
+                      });
+                    }}
+                  >
+                    Retry failed rows
+                  </Button>
+                ) : null}
               </div>
             ) : null}
           </>

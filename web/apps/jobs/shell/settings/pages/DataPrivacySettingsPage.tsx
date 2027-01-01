@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { apiUrl } from '@linearbits/shared/api/request';
+import { hasStaffEntitlements } from '@linearbits/shared/permissions';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
@@ -46,6 +48,11 @@ const RELATED: readonly RelatedSettingsLink[] = [
  */
 export function DataPrivacySettingsPage() {
   const { signedIn, readOnly, flags } = useJobsSettingsEnvironment();
+  const auth = useAuthOptional();
+  const isStaff = Boolean(
+    signedIn && !auth?.impersonating && hasStaffEntitlements(auth?.profile ?? null),
+  );
+  const showBillingPanel = flags.billing && !isStaff;
   const privateWorkspaceAvailable = usePrivateWorkspaceAvailable();
 
   const exportFiles = [
@@ -76,7 +83,7 @@ export function DataPrivacySettingsPage() {
   const sections: SectionJumpLink[] = [
     { id: 'device-data', label: 'This device' },
     { id: 'export', label: 'Exports' },
-    ...(signedIn && flags.billing ? [{ id: 'billing', label: 'Plan & credits' }] : []),
+    ...(signedIn && showBillingPanel ? [{ id: 'billing', label: 'Plan & credits' }] : []),
     ...(signedIn && privateWorkspaceAvailable
       ? [{ id: 'private-workspace', label: 'Private workspace' }]
       : []),
@@ -139,7 +146,7 @@ export function DataPrivacySettingsPage() {
             </ul>
           </SettingsPanel>
 
-          {flags.billing ? (
+          {showBillingPanel ? (
             <SettingsPanel
               id="billing"
               title="Plan and credits"

@@ -73,7 +73,7 @@ func TestJobsFlagOffClosesEveryRouteForEveryone(t *testing.T) {
 	}
 }
 
-func TestAdminPreviewAdmitsOnlyOwnerAndAdmins(t *testing.T) {
+func TestAdminPreviewAdmitsPlatformStaffOnly(t *testing.T) {
 	preview := jobcontract.StaticGate{jobcontract.FlagJobs: true, jobcontract.FlagJobsCustomers: false}
 	cases := []struct {
 		name string
@@ -82,10 +82,10 @@ func TestAdminPreviewAdmitsOnlyOwnerAndAdmins(t *testing.T) {
 	}{
 		{"owner", fakeAuth{p: owner}, handlerReached},
 		{"admin", fakeAuth{p: admin}, handlerReached},
+		{"support role", fakeAuth{p: support}, handlerReached},
 		{"signed out", fakeAuth{}, http.StatusForbidden},
 		{"guest", fakeAuth{p: guest}, http.StatusForbidden},
 		{"paying learner", fakeAuth{p: learner}, http.StatusForbidden},
-		{"support role", fakeAuth{p: support}, http.StatusForbidden},
 		{"admin impersonating", fakeAuth{p: admin, impersonating: true}, http.StatusForbidden},
 	}
 	for _, tc := range cases {

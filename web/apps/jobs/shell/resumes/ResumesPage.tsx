@@ -132,9 +132,7 @@ export function ResumesPage() {
   const canWrite = can('resumes');
   const useLocalResumes = isAnonymous;
   const canCreate = useLocalResumes || canWrite;
-  const sourceLimit = useResumeSourceLimit(
-    !useLocalResumes && profile?.admin_role === 'owner' ? profile.id : null,
-  );
+  const sourceLimit = useResumeSourceLimit(!useLocalResumes && profile?.id ? profile.id : null);
   const limitReachedCopy = sourceLimitReachedCopy(sourceLimit);
   const isViewOnly = !canCreate && !loading;
   const deletedResumes = useDeletedResumes(!loading && !useLocalResumes && canWrite);

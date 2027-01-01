@@ -104,7 +104,7 @@ export function CompanyAvatar({
   name,
   logoUrl,
   slug,
-  lookupMissing = true,
+  lookupMissing = false,
   className,
   initialsClassName,
 }: {
@@ -119,10 +119,10 @@ export function CompanyAvatar({
   initialsClassName?: string | undefined;
 }) {
   const stored = resolveJobLogo(logoUrl, slug);
-  const lookup =
-    lookupMissing && slug
-      ? companyLogoSrc(`/api/jobs/companies/${encodeURIComponent(slug)}/logo`)
-      : undefined;
+  const canLookup = lookupMissing && Boolean(slug) && !slug?.startsWith('ext-');
+  const lookup = canLookup
+    ? companyLogoSrc(`/api/jobs/companies/${encodeURIComponent(slug!)}/logo`)
+    : undefined;
   // A failed direct URL can be stale. Retry through the company lookup once.
   const [failedUrl, setFailedUrl] = useState<string>();
   const src =

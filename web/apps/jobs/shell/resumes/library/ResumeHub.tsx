@@ -307,6 +307,8 @@ export function ResumeHub(props: ResumeHubProps) {
                   <label className="resume-hub__search">
                     <SearchIcon size={15} aria-hidden />
                     <input
+                      id="resume-library-filter"
+                      name="resume-filter"
                       type="search"
                       disabled={uploading}
                       value={query}

@@ -103,6 +103,8 @@ export function PipelineSearchBox({
         aria-hidden
       />
       <input
+        id="pipeline-search-applications"
+        name="pipeline-search"
         ref={inputRef}
         type="search"
         aria-keyshortcuts="/"

@@ -218,11 +218,12 @@ export function JobsPlatformConsole() {
               tabs={tabs}
               value={tab}
               onValueChange={setTab}
-              className={
-                tabFadeMask
-                  ? '[&_[role=tablist]]:[mask-image:var(--jobs-tabs-mask)] [&_[role=tablist]]:[-webkit-mask-image:var(--jobs-tabs-mask)]'
-                  : undefined
-              }
+              {...(tabFadeMask
+                ? {
+                    className:
+                      '[&_[role=tablist]]:[mask-image:var(--jobs-tabs-mask)] [&_[role=tablist]]:[-webkit-mask-image:var(--jobs-tabs-mask)]',
+                  }
+                : {})}
             />
           </div>
         }

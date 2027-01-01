@@ -46,10 +46,14 @@ func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) profileSourceLimit(ctx context.Context, p *jobcontract.Profile) int {
 	limit := sourceLimitForProfile(p)
-	if h.engine == nil || p == nil || p.IsAnonymous || p.ResolvedAdminRole() == jobcontract.RoleOwner {
+	if h.engine == nil || p == nil || p.IsAnonymous || p.HasStaffEntitlements() {
 		return limit
 	}
-	if configured := h.engine.MeterLimit(ctx, access.Options(p), access.MeterResumeSlots); configured > 0 {
+	configured := h.engine.MeterLimit(ctx, access.Options(p), access.MeterResumeSlots)
+	if configured == jobcontract.Unlimited {
+		return OwnerMaxResumesPerOwner
+	}
+	if configured > 0 {
 		return configured
 	}
 	return limit
@@ -59,7 +63,7 @@ func sourceLimitForProfile(p *jobcontract.Profile) int {
 	if p == nil || p.IsAnonymous {
 		return MaxResumesPerOwner
 	}
-	if p.ResolvedAdminRole() == jobcontract.RoleOwner && p.AccountStatus == "active" {
+	if p.HasStaffEntitlements() && !p.IsSuspended() {
 		return OwnerMaxResumesPerOwner
 	}
 	if jobcontract.EffectivePlanIDAt(p.PlanID, p.SubscriptionStatus, p.CurrentPeriodEnd, time.Now()) == "pro" {

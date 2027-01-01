@@ -127,6 +127,7 @@ query reaches a table outside its owner.
 | `jobs-apply-identity`        | Gives members an apply address and username                                                                     | `jobs_ai_apply`   |
 | `jobs-interview-reminders`   | Reminds candidates about upcoming interviews                                                                    | `jobs_interviews` |
 | `jobs-in-progress-reminders` | Reminds candidates about applications left in progress for a day or more, at most three times each              | `jobs`            |
+| `jobs-company-stats-sync`    | Gently refreshes open-role summary stats across readable company boards on a weekly cadence (stats only)        | `jobs`            |
 | `jobs-mail-forward`          | Copies apply mail to the member's account address                                                               | `jobs_inbox`      |
 | `jobs-telegram`              | Sends the daily Telegram summary                                                                                | `jobs_connectors` |
 | `jobs-resume-recovery`       | Recovers interrupted résumé processing every minute and purges expired trash every hour                         | none              |
@@ -1088,17 +1089,22 @@ for another member's capture.
 
 - **The directory** is a static list of employers, bundled with the app as
   `web/apps/jobs/lib/radar/companies-radar.json` and with the server as
-  `backend/internal/careersite/companies.json`. Each employer can be marked as consulting, government
-  services or staffing; one with no mark is a direct employer. Filtering happens in the browser. A
-  member can watch up to 30 employers (`RADAR_WATCHLIST_LIMIT` in
+  `backend/internal/careersite/companies.json`. Each employer carries a business **Field** (`i`:
+  medical, financial, staffing, business, technology, government, industrial, commerce, media,
+  education, or real estate) shown as its own column in the Companies table and filterable in the
+  browser, and can also be marked as consulting, government services or staffing; one with no mark
+  is a direct employer. A member can watch up to 30 employers (`RADAR_WATCHLIST_LIMIT` in
   `web/apps/jobs/lib/radar/radarIndex.ts`). Both files are generated; see
   [scripts](../scripts/README.md#regenerating-the-company-directory).
 - **Open-role counts** come from two places. For an employer whose public job board can be read, the
   server asks that board for its list when a signed-in member looks at the employer, then shares the
-  answer with everyone for 24 hours, or 1 hour when a member asks for a new count. Nothing runs on a
-  schedule. Requests are spaced for each hiring platform, and a platform that answers 429 or 503 is
-  left alone for 5 to 60 minutes. For any other employer, the count is what members came across with
-  Job Companion, and the page labels it as seen.
+  answer with everyone for 24 hours, or 1 hour when a member asks for a new count. In addition, the
+  `jobs-company-stats-sync` background worker gently refreshes stale summary counts
+  (`jobs.company_opening_stats` only, never writing individual rows into `jobs.company_openings`) in
+  tiny sequential batches on a 7-day cadence spread across days so the directory stays fresh without
+  jamming the database or hiring platforms. Requests are spaced for each hiring platform, and a
+  platform that answers 429 or 503 is left alone for 5 to 60 minutes. For any other employer, the
+  count is what members came across with Job Companion, and the page labels it as seen.
 - **What is kept** is each role's title, place, link and posting date, at most 300 for one employer
   (`MaxOpenings` in `backend/internal/careersite/openings.go`). Descriptions are never requested or
   stored. Job Companion reads the posting itself when the member opens it.

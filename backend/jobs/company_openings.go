@@ -86,7 +86,13 @@ type companyOpeningsStore interface {
 	// ClaimCompanyBoards returns the employers whose numbers are older than
 	// maxAge and marks them as being read, so no two requests read one board.
 	ClaimCompanyBoards(ctx context.Context, slugs []string, maxAge time.Duration) ([]string, error)
+	// ClaimStaleCompanyStats claims up to limit oldest/unchecked employers from
+	// slugs whose stats are older than maxAge for the weekly stats sync.
+	ClaimStaleCompanyStats(ctx context.Context, slugs []string, maxAge time.Duration, limit int) ([]string, error)
 	SaveCompanyBoard(ctx context.Context, slug string, board careersite.Board) error
+	// SaveCompanyOpeningStatsOnly stores only the compact count/mix summary in
+	// company_opening_stats without writing individual rows to company_openings.
+	SaveCompanyOpeningStatsOnly(ctx context.Context, slug string, board careersite.Board) error
 	FailCompanyBoard(ctx context.Context, slug string) error
 	// ReleaseCompanyBoard gives back a claim whose read never happened.
 	ReleaseCompanyBoard(ctx context.Context, slug string) error

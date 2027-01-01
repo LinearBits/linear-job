@@ -77,13 +77,19 @@ function nextTableSort(current: TableSort, key: SortKey): TableSort {
 
 const updatedAt = (app: Application) => Date.parse(app.updatedAt) || 0;
 
+const BASE_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' });
+const EVENT_TIME_FMT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+});
+
 /** The table's row order, shared with the detail's previous/next. */
 export function sortApplications(
   applications: readonly Application[],
   { key, dir }: TableSort,
 ): Application[] {
   const sign = dir === 'asc' ? 1 : -1;
-  const text = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
+  const text = (a: string, b: string) => BASE_COLLATOR.compare(a, b);
   return [...applications].sort((a, b) => {
     const tie = () => a.id.localeCompare(b.id);
     if (key === 'title') return sign * text(applicationTitle(a), applicationTitle(b)) || tie();
@@ -113,10 +119,7 @@ export function sortApplications(
 function eventTitle(verb: string, at: string): string | undefined {
   const date = new Date(at);
   if (Number.isNaN(date.getTime())) return undefined;
-  const when = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  }).format(date);
+  const when = EVENT_TIME_FMT.format(date);
   return `${verb.replace(/\s*·$/, '')} ${when}`;
 }
 
@@ -149,7 +152,7 @@ function SortButton({
       type="button"
       onClick={() => onSort(sortKey)}
       className={cn(
-        'group/sort inline-flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+        'group/sort inline-flex min-h-6 items-center gap-1 rounded-sm transition-colors hover:text-ink max-sm:min-h-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
         active && 'text-ink2',
         className,
       )}
@@ -266,7 +269,7 @@ export function PipelineTable({
         aria-label="Scrollable applications table"
       >
         {/* Narrow lists keep role, stage and actions; the role cell carries the company. */}
-        <table className="w-full border-collapse text-left text-[13px] @min-[46rem]/tracker:min-w-[44rem]">
+        <table className="w-full border-collapse text-start text-[13px] @min-[46rem]/tracker:min-w-[44rem]">
           <caption className="sr-only">
             Tracked applications. Open a role for its full record.
           </caption>
@@ -305,16 +308,16 @@ export function PipelineTable({
                 <SortButton label="Applied" sortKey="applied" sort={sort} onSort={toggleSort} />
               </th>
               <th className={cn(HEAD, MEDIUM_UP)}>Signals</th>
-              <th className={cn(HEAD, 'text-right', WIDE_ONLY)} aria-sort={ariaSort('updated')}>
+              <th className={cn(HEAD, 'text-end', WIDE_ONLY)} aria-sort={ariaSort('updated')}>
                 <SortButton
                   label="Updated"
                   sortKey="updated"
                   sort={sort}
                   onSort={toggleSort}
-                  className="ml-auto"
+                  className="ms-auto"
                 />
               </th>
-              <th className="w-10 py-2 pr-2">
+              <th className="w-10 py-2 pe-2">
                 <span className="sr-only">Actions</span>
               </th>
             </tr>
@@ -379,7 +382,7 @@ export function PipelineTable({
                       onClick={() => onOpen(app.id)}
                       onKeyDown={(e) => handleRowKey(app, e)}
                       title={place ? `${title} · ${place}` : title}
-                      className="flex min-h-6 w-full min-w-0 @min-[34rem]/tracker:min-w-[10rem] flex-col items-start justify-center gap-0.5 text-left outline-none focus-visible:underline max-sm:min-h-10"
+                      className="flex min-h-6 w-full min-w-0 @min-[34rem]/tracker:min-w-[10rem] flex-col items-start justify-center gap-0.5 text-start outline-none focus-visible:underline max-sm:min-h-11"
                     >
                       <span className="sr-only">
                         {closed
@@ -392,7 +395,7 @@ export function PipelineTable({
                       >
                         {title}
                         {app.historyReason === 'archived' || app.historyReason === 'old' ? (
-                          <span className="jobs-tag ml-2 align-middle">
+                          <span className="jobs-tag ms-2 align-middle">
                             {app.historyReason === 'archived' ? 'Archived' : 'Inactive · 60+ days'}
                           </span>
                         ) : null}
@@ -441,7 +444,7 @@ export function PipelineTable({
                       {canMove ? (
                         // The native select sits invisibly over its label: phones force
                         // form controls to 16px, which made the stage column the widest.
-                        <span className="relative inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md pl-1 pr-0.5 text-[length:var(--fs-xs)] text-ink2 transition-colors focus-within:ring-2 focus-within:ring-[var(--jh-glow)] hover:bg-[var(--jh-soft-2)] hover:text-ink max-sm:h-10">
+                        <span className="relative inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md ps-1 pe-0.5 text-[length:var(--fs-xs)] text-ink2 transition-colors focus-within:ring-2 focus-within:ring-[var(--jh-glow)] hover:bg-[var(--jh-soft-2)] hover:text-ink max-sm:h-11">
                           <span aria-hidden>{statusLabel(app.status)}</span>
                           {app.status === 'tentative' ? null : (
                             <ChevronDownIcon className="size-3 text-ink3" aria-hidden />
@@ -549,7 +552,7 @@ export function PipelineTable({
                   <td
                     className={cn(
                       CELL,
-                      'whitespace-nowrap text-right tabular-nums text-ink3',
+                      'whitespace-nowrap text-end tabular-nums text-ink3',
                       WIDE_ONLY,
                     )}
                   >
@@ -558,7 +561,7 @@ export function PipelineTable({
                       {relativeTime(event.at)}
                     </time>
                   </td>
-                  <td className="py-1 pr-2 text-right">
+                  <td className="py-1 pe-2 text-end">
                     <ApplicationActionsMenu
                       app={app}
                       onStep={canMove ? stepStage : undefined}

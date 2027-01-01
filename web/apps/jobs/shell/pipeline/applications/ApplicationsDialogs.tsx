@@ -105,7 +105,16 @@ export function ApplicationsDialogs({
   return (
     <>
       {adding ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading dialog…
+            </div>
+          }
+        >
           <QuickAddDialog
             signedIn={signedIn}
             canAIApply={signedIn && canWrite && canAutoApply}
@@ -122,7 +131,16 @@ export function ApplicationsDialogs({
       ) : null}
 
       {buildingKit ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading dialog…
+            </div>
+          }
+        >
           <NewKitDialog onClose={onCloseBuildingKit} onCreated={() => pipeline.reload()} />
         </Suspense>
       ) : null}
@@ -130,7 +148,16 @@ export function ApplicationsDialogs({
       {tabImportDialog}
 
       {importing ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading import…
+            </div>
+          }
+        >
           <CsvImportDialog
             onAddJob={pipeline.addJob}
             onAddUrl={pipeline.addUrl}
@@ -170,13 +197,31 @@ export function ApplicationsDialogs({
       {conflictsDialog}
 
       {exporting ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading export…
+            </div>
+          }
+        >
           <WorkSearchExportDialog signedIn={signedIn} onClose={onCloseExporting} />
         </Suspense>
       ) : null}
 
       {velocityOpen ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading velocity…
+            </div>
+          }
+        >
           <PipelineVelocityDialog open={velocityOpen} onClose={onCloseVelocity} />
         </Suspense>
       ) : null}
@@ -186,7 +231,16 @@ export function ApplicationsDialogs({
       ) : null}
 
       {followUpsOpen && signedIn && !privateHidden ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading follow-ups…
+            </div>
+          }
+        >
           <FollowUpQueueDialog
             open={followUpsOpen}
             onClose={onCloseFollowUps}
@@ -196,7 +250,16 @@ export function ApplicationsDialogs({
       ) : null}
 
       {weeklyReportOpen ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading report…
+            </div>
+          }
+        >
           <WeeklyCareerReportDialog open={weeklyReportOpen} onClose={onCloseWeeklyReport} />
         </Suspense>
       ) : null}

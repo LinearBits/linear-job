@@ -7,6 +7,7 @@ import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
 import { useExcludedCompanies } from '@jobs/hooks/useExcludedCompanies';
 import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
 import {
+  buildRadarSearchHaystacks,
   filterRadarCompanies,
   findRadarCompany,
   RADAR_WATCHLIST_LIMIT,
@@ -84,22 +85,46 @@ function FindJobs() {
     () => companies?.filter((company) => !excluded.has(company.s)),
     [companies, excluded],
   );
+  const searchHaystacks = useMemo(
+    () => (listed ? buildRadarSearchHaystacks(listed) : undefined),
+    [listed],
+  );
+  const fieldsKey = state.fields.join(',');
+  const providersKey = state.providers.join(',');
   const matching = useMemo(() => {
     if (!listed || state.view !== 'companies') return [];
+    const industries = fieldsKey ? fieldsKey.split(',') : [];
+    const providers = providersKey ? providersKey.split(',') : [];
     const found = filterRadarCompanies(listed, {
       query,
       type: state.type,
-      providers: state.providers,
+      industries,
+      providers,
       watchlistOnly: state.watching,
       watchlist: pins,
+      searchHaystacks,
     }).filter((company) => {
       const known = loaded.get(company.s);
       return (!state.hiring || known?.newRoles) && (!state.remote || known?.remoteRoles);
     });
     return sortCompanies(found, state.sort, loaded);
-  }, [listed, loaded, pins, query, state]);
+  }, [
+    listed,
+    searchHaystacks,
+    loaded,
+    pins,
+    query,
+    state.view,
+    state.type,
+    fieldsKey,
+    providersKey,
+    state.watching,
+    state.hiring,
+    state.remote,
+    state.sort,
+  ]);
 
-  const listKey = `${query}|${state.type ?? ''}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
+  const listKey = `${query}|${state.type ?? ''}|${state.fields.join()}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
   const [paging, setPaging] = useState({ key: listKey, size: PAGE_SIZE });
   const size = paging.key === listKey ? paging.size : PAGE_SIZE;
   const shown = useMemo(() => matching.slice(0, size), [matching, size]);
@@ -180,7 +205,9 @@ function FindJobs() {
 
   const filtered = Boolean(
     state.q ||
-    (state.view === 'roles' ? state.place : state.providers.length || state.hiring) ||
+    (state.view === 'roles'
+      ? state.place
+      : state.fields.length || state.providers.length || state.hiring) ||
     state.type ||
     state.watching ||
     state.remote,
@@ -358,7 +385,16 @@ function FindJobs() {
         />
       ) : null}
       {state.job ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading role…
+            </div>
+          }
+        >
           <LinkedJobDrawer jobId={state.job} onClose={() => set({ job: '' })} />
         </Suspense>
       ) : null}

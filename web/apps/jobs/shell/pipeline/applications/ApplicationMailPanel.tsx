@@ -76,7 +76,7 @@ function MailRow({ thread }: { thread: EmailThread }) {
             ) : null}
             <time
               dateTime={thread.lastMessageAt}
-              className="ml-auto shrink-0 pl-1 text-[12px] tabular-nums text-ink3"
+              className="ms-auto shrink-0 ps-1 text-[12px] tabular-nums text-ink3"
             >
               {relativeTime(thread.lastMessageAt)}
             </time>
@@ -167,7 +167,7 @@ export function ApplicationMailPanel({
           <MailIcon aria-hidden />
           Messages
           {unread > 0 ? (
-            <span className="jobs-tag ml-1 tabular-nums">
+            <span className="jobs-tag ms-1 tabular-nums">
               <span aria-hidden className="jobs-dot jobs-dot--accent" />
               {unread} unread
             </span>
@@ -223,7 +223,16 @@ export function ApplicationMailPanel({
       )}
 
       {composing ? (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              className="fixed bottom-4 end-4 z-[var(--z-modal,100)] rounded-full border border-edge bg-panel px-3 py-1.5 text-[12px] text-ink2 shadow-sm"
+            >
+              Loading composer…
+            </div>
+          }
+        >
           <EmailComposeDialog
             isOpen
             onClose={() => setComposing(false)}

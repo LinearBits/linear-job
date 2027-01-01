@@ -49,9 +49,13 @@ their careers boards from two generated copies of one list:
 
 The list has two sources:
 
-- the host's seed file, `../linear-bits/backend/db/seeds/jobtrace_seed.sql`
+- the Jobs seed file, `backend/db/seeds/jobtrace_seed.sql`
 - [`company-kinds.json`](company-kinds.json), which marks employers as `consulting`, `government` or
   `staffing` by slug, and adds employers the seed does not have under `add`
+
+`export-companies-radar.mjs` also assigns each employer its business field (`i`, such as `medical`,
+`financial`, `staffing`, `business`, or `technology`) from explicit overrides, kind tags, and name
+heuristics.
 
 To change an employer's kind or add one, edit `company-kinds.json`. After either source changes, run:
 

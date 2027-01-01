@@ -66,10 +66,10 @@ export function AISavedProviderBanner({
             'Saved key'
           )}
         </span>
-        <span className="ml-1.5 text-ink3">
+        <span className="ms-1.5 text-ink3">
           · Model <code>{selectedSaved.model || selected.defaultModel}</code>
         </span>
-        {verifiedTime ? <span className="ml-1.5 text-good">· Verified {verifiedTime}</span> : null}
+        {verifiedTime ? <span className="ms-1.5 text-good">· Verified {verifiedTime}</span> : null}
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {!selectedSaved.active ? (

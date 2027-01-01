@@ -333,7 +333,7 @@
   padding: 0 0.5rem;
   background: var(--jobs-muted-fill);
   color: var(--text-2);
-  font-size: var(--fs-2xs, 11px);
+  font-size: var(--fs-2xs, 12px);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -696,7 +696,7 @@
   background: var(--surface-200, var(--surface-2));
   color: var(--foreground-lighter, var(--text-3));
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1;
 }

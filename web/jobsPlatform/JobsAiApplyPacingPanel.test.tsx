@@ -132,4 +132,48 @@ describe('JobsAiApplyPacingPanel', () => {
     const serialized = JSON.stringify(savedPayload);
     expect(serialized).not.toContain('null');
   });
+
+  it('disables edits and hides write actions without Site Config manage permission', async () => {
+    vi.spyOn(api, 'fetchAIApplyPacing').mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: {
+        config: config(40),
+        defaults: config(25),
+        cooldowns: [
+          {
+            siteKey: 'greenhouse.io',
+            reason: 'CAPTCHA',
+            strikes: 2,
+            until: '2027-01-02T00:00:00.000Z',
+          },
+        ],
+      },
+    });
+
+    render(
+      <TestJobsAdminHostProvider
+        profile={
+          {
+            id: 'admin-readonly',
+            email: 'viewer@linearbits.com',
+            is_admin: true,
+            admin_role: 'admin',
+            admin_modules: { config: 'view' },
+          } as never
+        }
+      >
+        <JobsAiApplyPacingPanel />
+      </TestJobsAdminHostProvider>,
+    );
+
+    const manualDaily = (await screen.findByLabelText('Manual Per day')) as HTMLInputElement;
+    const siteGap = screen.getByLabelText(/Gap at one employer/) as HTMLInputElement;
+    expect(manualDaily.disabled).toBe(true);
+    expect(siteGap.disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Defaults' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save pacing' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lift rest' })).toBeNull();
+    expect(screen.getByText('greenhouse.io')).toBeTruthy();
+  });
 });

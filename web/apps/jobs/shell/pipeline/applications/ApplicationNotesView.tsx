@@ -82,7 +82,7 @@ export function ApplicationLinkList({ links }: { links: readonly NoteLink[] }) {
                   {readablePath(link.path)}
                 </span>
               </span>
-              <ArrowUpRightIcon className="ml-auto size-3.5 shrink-0 text-ink3" aria-hidden />
+              <ArrowUpRightIcon className="ms-auto size-3.5 shrink-0 text-ink3" aria-hidden />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
             <button

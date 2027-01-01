@@ -143,7 +143,7 @@ export function HomeCustomizePanel({
           return (
             <li
               key={id}
-              className="flex min-h-9 items-center gap-1 rounded-lg pl-2 pr-1 transition hover:bg-panel2"
+              className="flex min-h-9 items-center gap-1 rounded-lg ps-2 pe-1 transition hover:bg-panel2"
             >
               <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 py-1">
                 <input

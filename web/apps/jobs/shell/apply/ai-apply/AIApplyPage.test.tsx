@@ -521,7 +521,7 @@ describe('AIApplyPage', () => {
     expect(await screen.findByRole('heading', { name: 'Current applications' })).toBeTruthy();
     expect(selected(/Apply/)).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'Companies' }));
-    expect(screen.getByRole('heading', { name: 'Companies' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Companies' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All companies' }).getAttribute('href')).toBe(
       '/jobs/search',
     );

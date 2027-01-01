@@ -63,7 +63,7 @@ export function EmployerJobEditorHeader({
   onDuplicate,
 }: EmployerJobEditorHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--jobs-hairline)] bg-bg/95 px-1 pb-2 pt-1 backdrop-blur">
+    <header className="sticky top-0 z-20 -mx-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--jobs-hairline)] bg-bg px-1 pb-2 pt-1">
       <Button
         size="icon"
         variant="quiet"
@@ -165,9 +165,18 @@ export function EmployerJobEditorHeader({
           variant={editingLiveRole || !showPublish ? 'primary' : undefined}
           onClick={onSaveNow}
           loading={saveState === 'saving'}
-          title={editor.title.trim() ? undefined : 'Add a job title to save'}
+          title={
+            editingLiveRole && !canPublish
+              ? 'Only owners, admins, and recruiters can edit a published role'
+              : editor.title.trim()
+                ? undefined
+                : 'Add a job title to save'
+          }
           disabled={
-            Boolean(actioning) || conflict || !editor.title.trim() || (editingLiveRole && !dirty)
+            Boolean(actioning) ||
+            conflict ||
+            !editor.title.trim() ||
+            (editingLiveRole && (!dirty || !canPublish))
           }
         >
           {editingLiveRole ? 'Save changes' : 'Save draft'}

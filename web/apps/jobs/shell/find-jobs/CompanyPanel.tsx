@@ -18,7 +18,7 @@ import {
   applicationTitle,
   trackerCardPath,
 } from '@jobs/shell/pipeline/applications/applicationText';
-import { CompanyTypeTags, WatchButton } from './CompanyList';
+import { CompanyFieldBadge, CompanyTypeTags, WatchButton } from './CompanyList';
 import {
   companyOpenings,
   isCountedToday,
@@ -225,6 +225,7 @@ export function CompanyPanel({
               {company.n}
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink3">
+              <CompanyFieldBadge company={company} />
               <CompanyTypeTags company={company} />
               {company.d ? (
                 <a

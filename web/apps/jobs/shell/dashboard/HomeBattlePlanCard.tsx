@@ -197,7 +197,7 @@ export function HomeBattlePlanCard({
                     </span>
                   </div>
                   <p className="text-ink3">{pb.whyItWorks}</p>
-                  <ul className="grid list-disc gap-0.5 pl-4 text-[length:var(--fs-xs)] text-ink2">
+                  <ul className="grid list-disc gap-0.5 ps-4 text-[length:var(--fs-xs)] text-ink2">
                     {pb.steps.slice(0, 3).map((step) => (
                       <li key={step}>{step}</li>
                     ))}

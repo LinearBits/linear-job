@@ -270,7 +270,7 @@ func (h *Hub) connectorAudience(ctx context.Context, p *jobcontract.Profile) boo
 	if p == nil || p.IsAnonymous || p.IsSuspended() {
 		return false
 	}
-	return jobcontract.FlagEnabled(ctx, h.flags, jobcontract.FlagJobsCustomers) || p.IsAdminTier()
+	return jobcontract.FlagEnabled(ctx, h.flags, jobcontract.FlagJobsCustomers) || p.HasStaffEntitlements()
 }
 
 func (h *Hub) releaseGuard(next http.HandlerFunc) http.HandlerFunc {
@@ -302,11 +302,11 @@ func (h *Hub) previewAudience(r *http.Request) bool {
 			return false
 		}
 		p, err := h.profiles.ProfileByID(ctx, profileID)
-		return err == nil && p != nil && !p.IsAnonymous && !p.IsSuspended() && p.IsAdminTier()
+		return err == nil && p != nil && !p.IsAnonymous && !p.IsSuspended() && p.HasStaffEntitlements()
 	}
 	if h.auth == nil {
 		return false
 	}
 	p, code, _ := h.auth.ProfileFromRequest(ctx, r)
-	return code == 0 && p != nil && !p.IsAnonymous && !h.auth.IsImpersonating(ctx) && p.IsAdminTier()
+	return code == 0 && p != nil && !p.IsAnonymous && !h.auth.IsImpersonating(ctx) && p.HasStaffEntitlements()
 }

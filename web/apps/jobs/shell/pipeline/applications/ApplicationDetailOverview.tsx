@@ -190,7 +190,7 @@ function buildApplicationGlanceItems({
           <Button
             size="xs"
             variant="quiet"
-            className="mt-1 -ml-1.5"
+            className="mt-1 -ms-1.5"
             onClick={onAddToCalendar}
             aria-label={`Add to calendar: ${interview.title}`}
           >
@@ -324,7 +324,7 @@ export function ApplicationDetailOverview({
         </>
       ) : null}
       {app.status === 'applied' && channelText ? <> via {channelText}</> : null}
-      <PostingNoticeTag app={app} className="jobs-tag ml-2 align-middle" hue="amber" />
+      <PostingNoticeTag app={app} className="jobs-tag ms-2 align-middle" hue="amber" />
     </>
   );
 

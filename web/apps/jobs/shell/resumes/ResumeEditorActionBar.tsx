@@ -319,30 +319,32 @@ export function ResumeEditorActionBar({
             <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
-        <label htmlFor={titleId} className="sr-only">
-          Résumé title
-        </label>
-        <input
-          id={titleId}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.nativeEvent.isComposing) return;
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              e.currentTarget.blur();
-            } else if (e.key === 'Escape' && title !== resume.title) {
-              e.preventDefault();
-              e.stopPropagation();
-              setTitle(resume.title);
-            }
-          }}
-          disabled={readOnly}
-          maxLength={200}
-          placeholder="Untitled résumé"
-          className="resume-cmd__title"
-          title={updated ? `${title || 'Untitled résumé'} — updated ${updated}` : undefined}
-        />
+        <h1 className="m-0 flex min-w-0 flex-1 items-center sm:flex-none">
+          <label htmlFor={titleId} className="sr-only">
+            Résumé title
+          </label>
+          <input
+            id={titleId}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                e.currentTarget.blur();
+              } else if (e.key === 'Escape' && title !== resume.title) {
+                e.preventDefault();
+                e.stopPropagation();
+                setTitle(resume.title);
+              }
+            }}
+            disabled={readOnly}
+            maxLength={200}
+            placeholder="Untitled résumé"
+            className="resume-cmd__title"
+            title={updated ? `${title || 'Untitled résumé'} — updated ${updated}` : undefined}
+          />
+        </h1>
         {switcher}
         {/* Why a read-only résumé can't be saved, or that this one is public; the
             save state lives in the status bar. */}

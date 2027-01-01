@@ -148,6 +148,7 @@ vi.mock('./DirectoryPage', () => ({
     }) => void;
   }) => (
     <div data-testid="directory-page">
+      <h1>Public résumés</h1>
       Directory:{query}
       <button
         tabIndex={0}
@@ -961,7 +962,7 @@ describe('ResumesPage', () => {
     renderResumes('/resumes?view=editor&resume=resume-2');
 
     expect(await screen.findByText('Editing Resume 2')).toBeTruthy();
-    expect(screen.getAllByRole('heading', { name: 'Edit résumé' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('heading', { level: 1, name: 'Résumé Studio' })).toBeNull();
   });
 
   it('shows a full-page loader while a deep-linked resume resolves', async () => {

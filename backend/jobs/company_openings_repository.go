@@ -21,13 +21,27 @@ const (
 )
 
 func (r *Repository) ListCompanyOpeningStats(ctx context.Context, slugs []string) ([]CompanyOpeningStats, error) {
-	rows, err := r.db.Pool().Query(ctx, `
+	var (
+		rows pgx.Rows
+		err  error
+	)
+	if slugs == nil {
+		rows, err = r.db.Pool().Query(ctx, `
 select company_slug, source, open_roles, new_roles_7d, remote_roles,
-       case when $1::text[] is null then '[]'::jsonb else role_mix end,
+       '[]'::jsonb,
        checked_at, failures > 0
   from jobs.company_opening_stats
- where case when $1::text[] is null then checked_at is not null else company_slug = any($1) end
+ where checked_at is not null
+ order by company_slug`)
+	} else {
+		rows, err = r.db.Pool().Query(ctx, `
+select company_slug, source, open_roles, new_roles_7d, remote_roles,
+       role_mix,
+       checked_at, failures > 0
+  from jobs.company_opening_stats
+ where company_slug = any($1)
  order by company_slug`, slugs)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -63,6 +77,57 @@ returning company_slug`, slugs, maxAge.Seconds())
 		return nil, err
 	}
 	return collectOpeningRows(rows, pgx.RowTo[string])
+}
+
+// ClaimStaleCompanyStats selects up to limit oldest or unchecked employers from
+// slugs whose stats are older than maxAge, respecting failure backoff.
+func (r *Repository) ClaimStaleCompanyStats(ctx context.Context, slugs []string, maxAge time.Duration, limit int) ([]string, error) {
+	if len(slugs) == 0 || limit <= 0 {
+		return []string{}, nil
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+with candidates as (
+    select u.slug
+      from unnest($1::text[]) as u(slug)
+      left join jobs.company_opening_stats s on s.company_slug = u.slug
+     where (s.checked_at is null or s.checked_at < now() - make_interval(secs => $2))
+       and (s.attempted_at is null
+            or s.attempted_at < now() - make_interval(mins => least(1440, 10 * (1 << least(coalesce(s.failures, 0), 8))))
+            or (coalesce(s.failures, 0) = 0 and s.checked_at >= s.attempted_at))
+     order by coalesce(s.failures, 0) asc, s.checked_at asc nulls first, s.attempted_at asc nulls first, u.slug
+     limit $3
+)
+insert into jobs.company_opening_stats as s (company_slug, attempted_at)
+select slug, now() from candidates
+on conflict (company_slug) do update set attempted_at = now()
+ where (s.checked_at is null or s.checked_at < now() - make_interval(secs => $2))
+   and (s.attempted_at is null
+        or s.attempted_at < now() - make_interval(mins => least(1440, 10 * (1 << least(s.failures, 8))))
+        or (s.failures = 0 and s.checked_at >= s.attempted_at))
+returning company_slug`, slugs, maxAge.Seconds(), limit)
+	if err != nil {
+		return nil, err
+	}
+	return collectOpeningRows(rows, pgx.RowTo[string])
+}
+
+// SaveCompanyOpeningStatsOnly stores only the compact summary row for slug in
+// jobs.company_opening_stats so background stats collection never bloats
+// jobs.company_openings with thousands of full role rows.
+func (r *Repository) SaveCompanyOpeningStatsOnly(ctx context.Context, slug string, board careersite.Board) error {
+	mix, err := json.Marshal(board.Mix)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Pool().Exec(ctx, `
+insert into jobs.company_opening_stats
+  (company_slug, source, open_roles, new_roles_7d, remote_roles, role_mix, checked_at, attempted_at)
+values ($1, 'board', $2, $3, $4, $5::jsonb, now(), now())
+on conflict (company_slug) do update set
+  source = 'board', open_roles = excluded.open_roles, new_roles_7d = excluded.new_roles_7d,
+  remote_roles = excluded.remote_roles, role_mix = excluded.role_mix, checked_at = now(), failures = 0`,
+		slug, board.Total, board.New, board.Remote, mix)
+	return err
 }
 
 func (r *Repository) SaveCompanyBoard(ctx context.Context, slug string, board careersite.Board) error {

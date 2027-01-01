@@ -71,7 +71,7 @@
         padding: 6px 15px;
         font: 550 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
         border-radius: 6px;
-        border: 1px solid light-dark(#d4d4d4, #484848);
+        border: 1px solid color-mix(in srgb, var(--lb-text) 22%, var(--line));
         background: var(--surface);
         color: inherit;
         cursor: pointer;
@@ -82,10 +82,10 @@
         color: var(--lb-accent-contrast);
       }
       button:enabled:hover {
-        background: light-dark(#f3f3f3, #303030);
+        background: var(--lb-surface-2);
       }
       #connect:enabled:hover {
-        background: light-dark(#055f40, #5fe0a6);
+        background: color-mix(in srgb, var(--accent) 88%, var(--lb-text));
       }
       button:enabled:active {
         filter: brightness(0.86);

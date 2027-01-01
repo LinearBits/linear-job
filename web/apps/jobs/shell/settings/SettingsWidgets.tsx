@@ -23,7 +23,7 @@ export function SettingsToolbar({
       role="region"
       aria-label={label}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius)] border border-border-default bg-surface-100/95 px-3 py-2 backdrop-blur-sm',
+        'flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius)] border border-border-default bg-surface-100 px-3 py-2',
         sticky === 'top' && 'sticky top-0 z-10',
         sticky === 'bottom' && 'sticky bottom-2 z-10 shadow-sm',
         className,

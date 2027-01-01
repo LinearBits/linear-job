@@ -4,8 +4,10 @@ import { ButtonGroup, FilterPopover } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import {
   isRadarType,
+  RADAR_INDUSTRIES,
   RADAR_TYPES,
   RADAR_WATCHLIST_LIMIT,
+  radarIndustry,
   radarProviderLabel,
   type RadarDataset,
 } from '@jobs/lib/radar/radarIndex';
@@ -47,7 +49,7 @@ function SearchField({
     <label className={cn('relative min-w-0', className)}>
       <span className="sr-only">{label}</span>
       <Icon
-        className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
+        className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
         aria-hidden
       />
       <input
@@ -58,7 +60,7 @@ function SearchField({
         value={draft}
         onChange={(event) => change(event.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-edge bg-bg pl-9 pr-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-lg border border-edge bg-bg ps-9 pe-9 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] [&::-webkit-search-cancel-button]:hidden"
       />
       {draft ? (
         <button
@@ -66,7 +68,7 @@ function SearchField({
           type="button"
           aria-label={`Clear ${label.toLowerCase()}`}
           onClick={() => change('')}
-          className="absolute right-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink3 hover:text-ink"
+          className="absolute end-1 top-1/2 grid size-8 -translate-y-1/2 place-items-center text-ink3 hover:text-ink"
         >
           <XIcon className="size-4" aria-hidden />
         </button>
@@ -133,6 +135,18 @@ export function FindFilters({
       })),
     [dataset],
   );
+  const fields = useMemo(() => {
+    const tally = new Map<string, number>();
+    for (const company of dataset?.companies ?? []) {
+      const id = radarIndustry(company);
+      tally.set(id, (tally.get(id) ?? 0) + 1);
+    }
+    return RADAR_INDUSTRIES.map((item) => ({
+      id: item.id,
+      label: item.label,
+      count: tally.get(item.id) ?? 0,
+    })).filter((item) => item.count > 0);
+  }, [dataset]);
   const platforms = useMemo(
     () =>
       Object.entries(dataset?.providers ?? {})
@@ -146,6 +160,7 @@ export function FindFilters({
     state.watching,
     state.remote,
     !roles && state.hiring,
+    !roles && state.fields.length,
     !roles && state.providers.length,
   ].filter(Boolean).length;
   return (
@@ -168,7 +183,7 @@ export function FindFilters({
             </button>
           ))}
         </ButtonGroup>
-        <div className="ml-auto sm:hidden">
+        <div className="ms-auto sm:hidden">
           <button
             type="button"
             tabIndex={0}
@@ -241,27 +256,45 @@ export function FindFilters({
           </Toggle>
         ) : null}
         {!roles && dataset ? (
-          <FilterPopover
-            name="Platform"
-            title="Filter by hiring platform"
-            options={platforms}
-            activeOptions={state.providers}
-            valueKey="id"
-            labelKey="label"
-            searchable
-            searchPlaceholder="Search platforms…"
-            renderLabel={(option) => (
-              <>
-                {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
-              </>
-            )}
-            onSaveFilters={(next) => set({ provider: next.join(',') })}
-          />
+          <>
+            <FilterPopover
+              name="Field"
+              title="Filter by business field"
+              options={fields}
+              activeOptions={state.fields}
+              valueKey="id"
+              labelKey="label"
+              searchable
+              searchPlaceholder="Search fields…"
+              renderLabel={(option) => (
+                <>
+                  {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
+                </>
+              )}
+              onSaveFilters={(next) => set({ field: next.join(',') })}
+            />
+            <FilterPopover
+              name="Platform"
+              title="Filter by hiring platform"
+              options={platforms}
+              activeOptions={state.providers}
+              valueKey="id"
+              labelKey="label"
+              searchable
+              searchPlaceholder="Search platforms…"
+              renderLabel={(option) => (
+                <>
+                  {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
+                </>
+              )}
+              onSaveFilters={(next) => set({ provider: next.join(',') })}
+            />
+          </>
         ) : null}
         {!roles && hasCounts ? (
           <label
             htmlFor={sortId}
-            className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink3 sm:ml-auto"
+            className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink3 sm:ms-auto"
           >
             Sort
             <select

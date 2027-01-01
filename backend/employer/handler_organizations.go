@@ -107,7 +107,7 @@ func (h *Handler) handleCreateOrganization(w http.ResponseWriter, r *http.Reques
 		body.Slug = slugWithSuffix("company", randomSlugSuffix())
 	}
 	limit := maxOrganizationsPerAccount
-	if p.CanManageJobSources() {
+	if p.HasStaffEntitlements() || p.CanManageJobSources() {
 		limit = 0
 	}
 	var organization Organization

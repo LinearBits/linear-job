@@ -381,7 +381,7 @@ export function CsvImportDialog({
               />
             ) : null}
             <div className="max-h-72 overflow-auto rounded-lg border border-[var(--jobs-hairline)]">
-              <table className="w-full min-w-[32rem] border-collapse text-left text-[length:var(--fs-xs)]">
+              <table className="w-full min-w-[32rem] border-collapse text-start text-[length:var(--fs-xs)]">
                 <caption className="sr-only">Rows in the file</caption>
                 <thead className="sticky top-0 border-b border-[var(--jobs-hairline)] bg-panel text-ink3">
                   <tr>

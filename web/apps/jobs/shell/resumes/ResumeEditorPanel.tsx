@@ -23,7 +23,14 @@ export function useResumeEditorPreload(opening: boolean): void {
   }, [opening]);
 }
 
-export function ResumeStudioLoader({ label }: { label: string }) {
+export function ResumeStudioLoader({
+  label,
+  headingLevel = 'p',
+}: {
+  label: string;
+  headingLevel?: 'h1' | 'p';
+}) {
+  const Heading = headingLevel;
   return (
     <div
       className="flex flex-1 flex-col items-center justify-center gap-3 text-center"
@@ -32,7 +39,7 @@ export function ResumeStudioLoader({ label }: { label: string }) {
       <div className="resume-loader">
         <Loader2Icon className="h-6 w-6 animate-spin" aria-hidden />
       </div>
-      <p className="text-sm font-medium text-ink2">{label}</p>
+      <Heading className="text-sm font-medium text-ink2">{label}</Heading>
     </div>
   );
 }
@@ -40,7 +47,7 @@ export function ResumeStudioLoader({ label }: { label: string }) {
 /** The résumé studio's editor. Its code loads apart from the library's. */
 export function ResumeEditorPanel(props: ComponentProps<typeof ResumeEditor>) {
   return (
-    <Suspense fallback={<ResumeStudioLoader label="Opening résumé…" />}>
+    <Suspense fallback={<ResumeStudioLoader headingLevel="h1" label="Opening résumé…" />}>
       <LazyEditor {...props} />
     </Suspense>
   );

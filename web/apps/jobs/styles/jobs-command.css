@@ -150,22 +150,28 @@
  * hides more pills or tabs, so a cut-off item reads as "scroll for more".
  */
 .jobs-app [data-scroll-edges] {
+  --jobs-fade-dir: to right;
   --jobs-fade-start: 0px;
   --jobs-fade-end: 0px;
   -webkit-mask-image: linear-gradient(
-    to right,
+    var(--jobs-fade-dir),
     transparent,
     black var(--jobs-fade-start),
     black calc(100% - var(--jobs-fade-end)),
     transparent
   );
   mask-image: linear-gradient(
-    to right,
+    var(--jobs-fade-dir),
     transparent,
     black var(--jobs-fade-start),
     black calc(100% - var(--jobs-fade-end)),
     transparent
   );
+}
+[dir='rtl'] .jobs-app [data-scroll-edges],
+.jobs-app [dir='rtl'] [data-scroll-edges],
+.jobs-app [data-scroll-edges]:dir(rtl) {
+  --jobs-fade-dir: to left;
 }
 .jobs-app [data-scroll-edges~='start'] {
   --jobs-fade-start: 1.5rem;

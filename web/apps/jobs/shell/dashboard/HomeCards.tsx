@@ -214,7 +214,7 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
               <Link className={rowLinkClass} to={companyPath(item.s)}>
                 <RowMark name={item.n} />
                 <span className="truncate">{item.n}</span>
-                <ArrowRightIcon className="ml-auto size-3.5" aria-hidden />
+                <ArrowRightIcon className="ms-auto size-3.5" aria-hidden />
               </Link>
             </li>
           ))}

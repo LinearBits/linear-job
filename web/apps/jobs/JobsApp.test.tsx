@@ -249,7 +249,9 @@ describe('Jobs routes', () => {
     'keeps no alias for the retired address %s',
     async (path) => {
       renderAt(path);
-      expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'This Jobs page doesn’t exist' }),
+      ).toBeTruthy();
     },
   );
 
@@ -262,7 +264,9 @@ describe('Jobs routes', () => {
 
   it('shows a not-found page with the way back for an address with no page', async () => {
     renderAt('/nope/deeper');
-    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'This Jobs page doesn’t exist' }),
+    ).toBeTruthy();
     expect(screen.getByText('/jobs/nope/deeper')).toBeTruthy();
     fireEvent.click(screen.getByRole('link', { name: 'Go to Jobs Home' }));
     expect((await screen.findByTestId('page')).textContent).toBe('home /jobs');

@@ -507,7 +507,7 @@ export function NotificationBell() {
         {count > 0 ? (
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[12px] font-bold leading-4 text-[var(--bad-contrast)] tabular-nums"
+            className="absolute -end-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[12px] font-bold leading-4 text-[var(--bad-contrast)] tabular-nums"
           >
             {count > 99 ? '99+' : count}
           </span>
@@ -519,7 +519,7 @@ export function NotificationBell() {
           id={panelId}
           role="dialog"
           aria-label="Jobs notifications"
-          className="absolute right-0 top-full z-40 mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
+          className="absolute end-0 top-full z-[var(--z-popover,400)] mt-2 flex w-[min(24rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
         >
           <JobsAlertsContent
             alerts={alerts}

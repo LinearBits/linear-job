@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   BadgeCheckIcon,
@@ -102,9 +102,80 @@ export function JobsPlatformConsole() {
   const guardAction = useGuardedAction();
   const tab = parseJobsTab(searchParams.get('tab'));
   const [reload, setReload] = useState(0);
+  const tabsHostRef = useRef<HTMLDivElement>(null);
+  const [tabEdges, setTabEdges] = useState<{ start: boolean; end: boolean; rtl: boolean }>({
+    start: false,
+    end: false,
+    rtl: false,
+  });
   const health = useJobsHealth(reload);
   const refreshHealth = health.refresh;
   const refresh = useCallback(() => setReload((n) => n + 1), []);
+
+  useEffect(() => {
+    const host = tabsHostRef.current;
+    const tablist = host?.querySelector<HTMLElement>('[role="tablist"]');
+    if (!tablist) return;
+
+    let rtl = getComputedStyle(tablist).direction === 'rtl';
+    let rafId = 0;
+    const updateEdges = () => {
+      const maxScroll = Math.max(0, tablist.scrollWidth - tablist.clientWidth);
+      if (maxScroll <= 1) {
+        setTabEdges((prev) =>
+          prev.start || prev.end || prev.rtl !== rtl ? { start: false, end: false, rtl } : prev,
+        );
+        return;
+      }
+      // scrollLeft is negative in some RTL implementations, positive in LTR.
+      const offset = Math.abs(tablist.scrollLeft);
+      const start = offset > 2;
+      const end = offset < maxScroll - 2;
+      setTabEdges((prev) =>
+        prev.start === start && prev.end === end && prev.rtl === rtl ? prev : { start, end, rtl },
+      );
+    };
+    const scheduleUpdate = () => {
+      if (rafId !== 0) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = 0;
+        updateEdges();
+      });
+    };
+    const onResize = () => {
+      rtl = getComputedStyle(tablist).direction === 'rtl';
+      scheduleUpdate();
+    };
+
+    updateEdges();
+    tablist.addEventListener('scroll', scheduleUpdate, { passive: true });
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(onResize) : null;
+    ro?.observe(tablist);
+    if (!ro) window.addEventListener('resize', onResize);
+    return () => {
+      tablist.removeEventListener('scroll', scheduleUpdate);
+      ro?.disconnect();
+      if (!ro) window.removeEventListener('resize', onResize);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  useEffect(() => {
+    const tablist = tabsHostRef.current?.querySelector<HTMLElement>('[role="tablist"]');
+    const active = tablist?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!active || typeof active.scrollIntoView !== 'function') return;
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [tab]);
+
+  const fadeDir = tabEdges.rtl ? 'to left' : 'to right';
+  const tabFadeMask =
+    tabEdges.start && tabEdges.end
+      ? `linear-gradient(${fadeDir}, transparent 0, #000 24px, #000 calc(100% - 28px), transparent 100%)`
+      : tabEdges.end
+        ? `linear-gradient(${fadeDir}, #000 0, #000 calc(100% - 28px), transparent 100%)`
+        : tabEdges.start
+          ? `linear-gradient(${fadeDir}, transparent 0, #000 24px, #000 100%)`
+          : undefined;
 
   const openTab = useCallback(
     (next: JobsTab, extra: Record<string, string> = {}) => {
@@ -141,7 +212,7 @@ export function JobsPlatformConsole() {
 
   return (
     <div
-      className="admin-workbench-shell flex h-full min-h-0 flex-col bg-bg"
+      className="admin-workbench-shell flex h-full min-h-0 flex-col bg-bg [&_button[aria-label^='About']]:max-sm:min-h-11 [&_button[aria-label^='About']]:max-sm:min-w-11"
       data-admin-workbench="jobs"
     >
       <ModuleHeader
@@ -150,13 +221,31 @@ export function JobsPlatformConsole() {
         subtitle="Career OS, AI Apply, mail and employers"
         accent="var(--accent)"
         tabs={
-          <AdminTabs
-            id="jobs-view"
-            label="Jobs views"
-            tabs={tabs}
-            value={tab}
-            onValueChange={setTab}
-          />
+          <div
+            ref={tabsHostRef}
+            className="min-w-0 max-w-full [&_button]:max-sm:min-h-11 [&_button[aria-label^='About']]:max-sm:min-w-11 [&_[role=tablist]]:scroll-px-6"
+            style={
+              tabFadeMask
+                ? ({
+                    ['--jobs-tabs-mask' as string]: tabFadeMask,
+                  } as React.CSSProperties)
+                : undefined
+            }
+          >
+            <AdminTabs
+              id="jobs-view"
+              label="Jobs views"
+              tabs={tabs}
+              value={tab}
+              onValueChange={setTab}
+              {...(tabFadeMask
+                ? {
+                    className:
+                      '[&_[role=tablist]]:[mask-image:var(--jobs-tabs-mask)] [&_[role=tablist]]:[-webkit-mask-image:var(--jobs-tabs-mask)]',
+                  }
+                : {})}
+            />
+          </div>
         }
         actions={
           <div role="group" aria-label="Jobs console actions" className="flex flex-wrap gap-2">
@@ -186,9 +275,11 @@ export function JobsPlatformConsole() {
         ) : tab === 'extension' ? (
           <JobsExtensionPanel reload={reload} onChanged={refreshHealth} />
         ) : tab === 'ai' ? (
-          <div className="space-y-6">
-            <JobsAiProvidersPanel />
-            <JobsAiApplyPacingPanel />
+          <div className="min-h-0 flex-1 overflow-y-auto p-3">
+            <div className="mx-auto max-w-[96rem] space-y-6">
+              <JobsAiProvidersPanel />
+              <JobsAiApplyPacingPanel />
+            </div>
           </div>
         ) : (
           <JobsSettingsPanel health={health} onOpenTab={openTab} />

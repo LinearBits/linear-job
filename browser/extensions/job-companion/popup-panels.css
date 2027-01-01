@@ -143,7 +143,7 @@
   min-height: var(--nav-child-row);
   align-content: center;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -157,7 +157,7 @@
 .eyebrow {
   display: block;
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -171,7 +171,7 @@
 .muted,
 .note {
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .mono-text {
@@ -221,7 +221,7 @@
   border-radius: 6px;
   background: var(--surface-2);
   color: var(--ink-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -278,7 +278,7 @@
   border-radius: var(--r-sm);
   background: var(--surface-2);
   color: var(--ink);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -335,7 +335,7 @@ progress::-webkit-progress-value {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
@@ -377,7 +377,7 @@ progress::-webkit-progress-value {
 
 .stat-trio span {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -415,7 +415,7 @@ progress::-webkit-progress-value {
   padding: 5px 8px;
   border-radius: var(--r-sm);
   background: var(--surface-2);
-  font-size: 11.5px;
+  font-size: 12px;
   min-width: 0;
 }
 
@@ -446,7 +446,7 @@ progress::-webkit-progress-value {
 .list-row .btn {
   height: 24px;
   padding: 0 8px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .stack {
@@ -477,7 +477,7 @@ progress::-webkit-progress-value {
 
 .recent-open > span:not(.lead-badges) {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   overflow-wrap: anywhere;
 }
 
@@ -494,14 +494,14 @@ progress::-webkit-progress-value {
 
 .recent-time {
   color: var(--muted);
-  font-size: 10.5px;
+  font-size: 12px;
 }
 
 .row-select {
   height: 24px;
   width: auto;
   padding: 0 20px 0 7px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   flex-shrink: 0;
 }
@@ -574,7 +574,7 @@ progress::-webkit-progress-value {
 }
 
 .snippet-copy strong {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   font-weight: 700;
 }
@@ -625,7 +625,7 @@ progress::-webkit-progress-value {
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -715,7 +715,7 @@ progress::-webkit-progress-value {
 .week-bar b {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 500;
   text-align: center;
 }
@@ -728,7 +728,7 @@ progress::-webkit-progress-value {
   border-radius: var(--r-md);
   background: var(--surface-2);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.03em;
@@ -765,7 +765,7 @@ progress::-webkit-progress-value {
   padding: 6px 8px;
   border-radius: var(--r-sm);
   background: var(--accent-soft);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .reminder .i {

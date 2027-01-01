@@ -225,7 +225,7 @@ export function FollowUpRow({
           type="button"
           aria-expanded={preview}
           onClick={() => setPreview(!preview)}
-          className="flex w-full min-w-0 items-center gap-2 px-2.5 py-2 text-left text-ink2 hover:text-ink"
+          className="flex w-full min-w-0 items-center gap-2 px-2.5 py-2 text-start text-ink2 hover:text-ink"
         >
           <MailIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className={preview ? 'min-w-0 flex-1 font-medium' : 'flex-1 truncate'}>
@@ -294,7 +294,7 @@ export function FollowUpRow({
             Open role
           </Button>
         ) : null}
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ms-auto flex items-center gap-1">
           <Button size="xs" variant="quiet" disabled={busy} onClick={() => void run('snooze')}>
             <Clock3Icon className="h-3 w-3" aria-hidden />
             Snooze 3d

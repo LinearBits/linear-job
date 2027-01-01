@@ -3,6 +3,8 @@ import {
   filterRadarCompanies,
   loadCompanyRadar,
   radarBoardUrl,
+  radarIndustry,
+  radarIndustryLabel,
   RADAR_WATCHLIST_LIMIT,
   toggleRadarWatchlist,
   type RadarCompany,
@@ -21,6 +23,9 @@ describe('bundled company directory', () => {
     expect(data.companies.length).toBe(2414);
     expect(data.providers.ashby).toBeGreaterThan(500);
     expect(data.providers.greenhouse).toBeGreaterThan(500);
+    expect(data.companies.every((c) => Boolean(c.i))).toBe(true);
+    expect(data.companies.find((c) => c.s === 'stripe')?.i).toBe('financial');
+    expect(data.companies.find((c) => c.s === 'abbott')?.i).toBe('medical');
   });
 
   it('builds direct live ATS URLs across major providers', () => {
@@ -52,22 +57,29 @@ describe('bundled company directory', () => {
     }
   });
 
-  it('filters by text, provider, and watchlist and enforces watchlist cap', () => {
+  it('filters by text, industry, provider, and watchlist and enforces watchlist cap', () => {
     const sample: RadarCompany[] = [
-      { n: 'Anthropic', s: 'anthropic', p: 'greenhouse', t: 'anthropic' },
-      { n: 'Cursor', s: 'cursor', p: 'ashby', t: 'cursor' },
-      { n: 'Airbnb', s: 'airbnb', p: 'greenhouse', t: 'airbnb' },
+      { n: 'Anthropic', s: 'anthropic', p: 'greenhouse', t: 'anthropic', i: 'technology' },
+      { n: 'Stripe', s: 'stripe', p: 'greenhouse', t: 'stripe', i: 'financial' },
+      { n: 'Abbott', s: 'abbott', p: 'workday', t: 'abbott', i: 'medical' },
+      { n: 'Cursor', s: 'cursor', p: 'ashby', t: 'cursor', i: 'technology' },
     ];
     expect(filterRadarCompanies(sample, { query: 'curs' }).map((c) => c.s)).toEqual(['cursor']);
+    expect(filterRadarCompanies(sample, { query: 'medical' }).map((c) => c.s)).toEqual(['abbott']);
+    expect(filterRadarCompanies(sample, { industries: ['financial'] }).map((c) => c.s)).toEqual([
+      'stripe',
+    ]);
+    expect(radarIndustry(sample[1])).toBe('financial');
+    expect(radarIndustryLabel(sample[2].i)).toBe('Medical');
     expect(filterRadarCompanies(sample, { providers: ['greenhouse'] }).map((c) => c.s)).toEqual([
       'anthropic',
-      'airbnb',
+      'stripe',
     ]);
     expect(
-      filterRadarCompanies(sample, { watchlistOnly: true, watchlist: new Set(['airbnb']) }).map(
+      filterRadarCompanies(sample, { watchlistOnly: true, watchlist: new Set(['stripe']) }).map(
         (c) => c.s,
       ),
-    ).toEqual(['airbnb']);
+    ).toEqual(['stripe']);
 
     const full = Array.from({ length: RADAR_WATCHLIST_LIMIT }, (_, i) => `co-${i}`);
     expect(toggleRadarWatchlist(full, 'overflow').capped).toBe(true);

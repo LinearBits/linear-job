@@ -38,12 +38,12 @@
   border-radius: 7px;
   border: 1px solid var(--warn-line, var(--line));
   background: var(--surface);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--ink-2);
 }
 
 .resume-chip-more {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
   padding: 3px 4px;
   align-self: center;
@@ -85,7 +85,7 @@
   color: var(--ink-2);
   border-radius: 999px;
   padding: 3px 8px;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.25;
   cursor: pointer;
   max-width: 100%;
@@ -112,7 +112,7 @@
 
 .apply-resume-hint {
   margin: 0;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--muted);
 }
 
@@ -126,7 +126,7 @@
   border-radius: 8px;
   border: 1px solid var(--accent-line);
   background: var(--accent-soft);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .applied-card strong {
@@ -149,11 +149,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .followup-custom input[type='date'] {
-  font-size: 11px;
+  font-size: 12px;
   padding: 3px 6px;
   width: auto;
   min-width: 126px;

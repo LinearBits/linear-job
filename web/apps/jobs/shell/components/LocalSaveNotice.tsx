@@ -37,7 +37,7 @@ export function LocalSaveNotice({
     <div
       className={
         floating
-          ? `local-save-notice pointer-events-none fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] ${className ?? ''}`
+          ? `local-save-notice pointer-events-none fixed bottom-4 end-4 z-[var(--z-chrome,40)] w-[min(24rem,calc(100vw-2rem))] ${className ?? ''}`
           : `local-save-notice px-4 py-3 sm:px-6 ${className ?? ''}`
       }
     >

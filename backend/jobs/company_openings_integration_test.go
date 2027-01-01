@@ -195,3 +195,56 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 		t.Fatalf("kept %d shared titles", *s.OpenRoles)
 	}
 }
+
+func TestCompanyStatsOnlyIntegration(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	repo := NewRepository(db)
+	slugs := []string{"itest-stats-a", "itest-stats-b", "itest-stats-c"}
+	cleanup := func() {
+		_, _ = db.Pool().Exec(context.Background(), `delete from jobs.company_opening_stats where company_slug = any($1)`, slugs)
+		_, _ = db.Pool().Exec(context.Background(), `delete from jobs.company_openings where company_slug = any($1)`, slugs)
+	}
+	cleanup()
+	t.Cleanup(cleanup)
+
+	claimed, err := repo.ClaimStaleCompanyStats(ctx, slugs, companyStatsWeeklyMaxAge, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(claimed, []string{"itest-stats-a", "itest-stats-b"}) {
+		t.Fatalf("first weekly claim = %v, want [itest-stats-a itest-stats-b]", claimed)
+	}
+
+	board := careersite.Board{
+		Total:  42,
+		New:    new(5),
+		Remote: new(12),
+		Mix:    []careersite.Count{{Label: "Backend", Count: 10}},
+		Openings: []careersite.Opening{
+			{Title: "Staff Engineer", URL: "https://stats.test/1", Location: "Remote", Remote: true},
+		},
+	}
+	if err := repo.SaveCompanyOpeningStatsOnly(ctx, "itest-stats-a", board); err != nil {
+		t.Fatal(err)
+	}
+	// Verify stats saved, and ZERO rows written to jobs.company_openings.
+	stats, err := repo.ListCompanyOpeningStats(ctx, []string{"itest-stats-a"})
+	if err != nil || len(stats) != 1 || stats[0].OpenRoles == nil || *stats[0].OpenRoles != 42 {
+		t.Fatalf("stats = %+v, err = %v", stats, err)
+	}
+	openings, err := repo.ListCompanyOpenings(ctx, "itest-stats-a")
+	if err != nil || len(openings) != 0 {
+		t.Fatalf("SaveCompanyOpeningStatsOnly wrote %d rows to company_openings, want 0", len(openings))
+	}
+
+	// Next claim should pick only the remaining unchecked company ("itest-stats-c").
+	claimed2, err := repo.ClaimStaleCompanyStats(ctx, slugs, companyStatsWeeklyMaxAge, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(claimed2, []string{"itest-stats-c"}) {
+		t.Fatalf("second weekly claim = %v, want [itest-stats-c]", claimed2)
+	}
+}

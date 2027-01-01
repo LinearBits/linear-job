@@ -99,7 +99,7 @@ export function PipelineSearchBox({
   return (
     <label className="relative block min-w-0 max-sm:basis-full sm:w-56">
       <SearchIcon
-        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
+        className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
         aria-hidden
       />
       <input
@@ -116,12 +116,12 @@ export function PipelineSearchBox({
         onBlur={onLeave}
         placeholder="Filter roles, companies…"
         aria-label="Filter applications"
-        className="h-8 w-full rounded-[0.625rem] border border-edge bg-panel pl-8 pr-7 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+        className="h-8 w-full rounded-[0.625rem] border border-edge bg-panel ps-8 pe-7 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
       />
       {text ? null : (
         <kbd
           aria-hidden
-          className="jobs-kbd pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
+          className="jobs-kbd pointer-events-none absolute end-2 top-1/2 -translate-y-1/2"
         >
           /
         </kbd>

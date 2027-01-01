@@ -30,7 +30,7 @@ function Stat({
   return (
     <div
       title={title}
-      className={`relative grid min-w-0 content-start gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel p-2${hasRing ? ' pr-9' : ''}`}
+      className={`relative grid min-w-0 content-start gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel p-2${hasRing ? ' pe-9' : ''}`}
     >
       <dt className="text-[length:var(--fs-xs)] font-medium text-ink3 [overflow-wrap:anywhere]">
         {label}
@@ -39,7 +39,7 @@ function Stat({
         {value}
         {hasRing ? (
           <ProgressRingSvg
-            className="absolute right-2 top-1/2 -translate-y-1/2"
+            className="absolute end-2 top-1/2 -translate-y-1/2"
             value={Math.round(ringPct * 100)}
             size={24}
             strokeWidth={2.4}

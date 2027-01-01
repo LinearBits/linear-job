@@ -1,10 +1,10 @@
-import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
+import { Suspense, lazy, useEffect, useState, type MutableRefObject, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { BookOpenIcon, BookmarkIcon, LayersIcon, SparklesIcon } from 'lucide-react';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
-import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { AIApplyStartLinks } from './AIApplyStartLinks';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -24,28 +24,10 @@ import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
 import { AIApplyQueueRail, type QueueFilter } from './AIApplyQueueRail';
 import { AIApplyReadyCard } from './AIApplyReadyCard';
 import { AIApplyRunInspector } from './AIApplyRunInspector';
-import { HomeDiscover } from '@jobs/shell/dashboard/HomeDiscover';
-import { useHomeDiscover } from '@jobs/shell/dashboard/useHomeDiscover';
 
-function DiscoveryPanel() {
-  const data = useHomeDiscover();
-  return (
-    <div className="grid min-w-0 gap-3">
-      <nav aria-label="Role capture" className="flex flex-wrap gap-2">
-        <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
-          Save a role
-        </Link>
-        <Link
-          to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
-          className="jobs-btn-soft"
-        >
-          Job Companion
-        </Link>
-      </nav>
-      <HomeDiscover data={data} />
-    </div>
-  );
-}
+const DiscoveryPanel = lazy(() =>
+  import('./AIApplyDiscoveryPanel').then((m) => ({ default: m.AIApplyDiscoveryPanel })),
+);
 
 import type { AIApplyColumns } from './useAIApplyColumns';
 import { ACTIVE_PAGE_SIZE, ENGINE_TOGGLE_ID, MAX_VISIBLE_ACTIVE } from './useAIApplyData';
@@ -473,7 +455,9 @@ export function AIApplyApplyTab({
                 aria-label="Find companies"
                 className="min-w-0 p-3 sm:p-4"
               >
-                <DiscoveryPanel />
+                <Suspense fallback={null}>
+                  <DiscoveryPanel />
+                </Suspense>
               </section>
             ) : null}
 

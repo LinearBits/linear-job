@@ -340,7 +340,7 @@ export function ApplicationTimeline({
               return (
                 <li
                   key={entry.key}
-                  className="relative flex gap-3 pb-3 last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:bottom-0 [&:not(:last-child)]:before:left-3 [&:not(:last-child)]:before:top-7 [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-edge"
+                  className="relative flex gap-3 pb-3 last:pb-0 [&:not(:last-child)]:before:absolute [&:not(:last-child)]:before:bottom-0 [&:not(:last-child)]:before:start-3 [&:not(:last-child)]:before:top-7 [&:not(:last-child)]:before:w-px [&:not(:last-child)]:before:bg-edge"
                 >
                   <span
                     className={cn(
@@ -355,7 +355,7 @@ export function ApplicationTimeline({
                   <div className="min-w-0">
                     <p className="text-[length:var(--fs-sm)] font-medium text-ink">
                       {entry.label}
-                      {upcoming ? <span className="jobs-tag ml-2">Upcoming</span> : null}
+                      {upcoming ? <span className="jobs-tag ms-2">Upcoming</span> : null}
                     </p>
                     {entry.detail ? (
                       <p className="whitespace-pre-line break-words text-[length:var(--fs-xs)] text-ink2">

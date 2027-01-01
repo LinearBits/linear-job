@@ -214,7 +214,7 @@ export function ApplicationsToolbarAndBanners({
           ) : null}
           {!empty ? (
             // The reply-rate pill is a nice-to-have; on phones the toolbar keeps one row of filters.
-            <div className="ml-auto flex items-center max-sm:hidden">
+            <div className="ms-auto flex items-center max-sm:hidden">
               <TrackerInsights
                 applications={applications}
                 counts={counts}

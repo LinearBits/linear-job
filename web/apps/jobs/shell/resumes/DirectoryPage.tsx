@@ -254,13 +254,13 @@ export function DirectoryPage({
           <ArrowLeftIcon size={16} aria-hidden />
         </button>
         <div className="resume-directory-discover__copy">
-          <h2 className="resume-directory-discover__title">Public résumés</h2>
+          <h1 className="resume-directory-discover__title">Public résumés</h1>
           {!fetching && !loadError && entries.length > 0 ? (
             <span className="resume-directory-discover__meta">{resultLabel}</span>
           ) : null}
         </div>
         <div className="resume-directory-search__box relative">
-          <SearchIcon className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3" />
+          <SearchIcon className="absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3" />
           <input
             type="search"
             value={inputValue}
@@ -268,7 +268,7 @@ export function DirectoryPage({
             aria-label="Search public résumés"
             placeholder="Search by name, title, or file…"
             className={cn(
-              'w-full rounded-lg border border-edge bg-panel py-1 pl-8 pr-3 text-ink outline-none',
+              'w-full rounded-lg border border-edge bg-panel py-1 ps-8 pe-3 text-ink outline-none',
               'placeholder:text-ink3 focus:border-[color-mix(in_oklab,var(--text)_30%,var(--border))] focus:ring-2 focus:ring-[var(--jh-glow)]',
               chromeText.sm,
             )}

@@ -40,7 +40,7 @@ export function RoleRow({
           className="wrap-anywhere text-[14px] font-medium text-ink hover:text-[var(--accent-text)] hover:underline"
         >
           {role.title}
-          <ExternalLinkIcon className="ml-1 inline size-3 align-baseline text-ink3" aria-hidden />
+          <ExternalLinkIcon className="ms-1 inline size-3 align-baseline text-ink3" aria-hidden />
           <span className="sr-only"> (opens the employer’s site)</span>
         </a>
         <p className="mt-0.5 text-[12px] text-ink3">

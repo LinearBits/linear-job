@@ -71,7 +71,7 @@ export function StrengthRing({
       {showValue ? (
         <span
           className="absolute font-semibold tabular-nums"
-          style={{ fontSize: Math.max(9, Math.round(size * 0.3)) }}
+          style={{ fontSize: Math.max(12, Math.round(size * 0.34)) }}
           aria-hidden
         >
           {Math.round(clamped)}

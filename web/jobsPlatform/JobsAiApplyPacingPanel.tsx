@@ -6,6 +6,7 @@ import {
   ErrorRetry,
   inputCls,
   primaryBtnCls,
+  useAdminModulePermission,
   useUnsavedChangesWarning,
   useGuardedAction,
   useToast,
@@ -99,12 +100,14 @@ function NumberField({
   value,
   max,
   hint,
+  disabled = false,
   onChange,
 }: {
   label: string;
   value: number;
   max: number;
   hint?: string;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   const safeValue = Number.isFinite(value) ? value : 0;
@@ -115,6 +118,7 @@ function NumberField({
         type="number"
         min={0}
         max={max}
+        disabled={disabled}
         className={cn(inputCls, 'tabular-nums')}
         value={safeValue}
         onChange={(e) =>
@@ -133,6 +137,7 @@ function NumberField({
 /** Platform AI Apply pacing: per-mode limits, cross-customer site policy, resting sites. */
 export function JobsAiApplyPacingPanel() {
   const { toast } = useToast();
+  const canManage = useAdminModulePermission('config', 'manage');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -144,7 +149,7 @@ export function JobsAiApplyPacingPanel() {
   // was typed while it was in flight.
   const editsRef = useRef(0);
   const guardAction = useGuardedAction();
-  useUnsavedChangesWarning(dirty);
+  useUnsavedChangesWarning(canManage && dirty);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -244,7 +249,6 @@ export function JobsAiApplyPacingPanel() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            tabIndex={loading ? -1 : 0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
@@ -253,11 +257,11 @@ export function JobsAiApplyPacingPanel() {
             <RefreshCwIcon className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />
             Refresh
           </button>
-          {defaults ? (
+          {canManage && defaults ? (
             <button
-              tabIndex={0}
               type="button"
               className={btnCls}
+              disabled={saving}
               onClick={() => {
                 setDraft(defaults);
                 editsRef.current += 1;
@@ -268,26 +272,27 @@ export function JobsAiApplyPacingPanel() {
               Defaults
             </button>
           ) : null}
-          <button
-            tabIndex={!dirty || saving ? -1 : 0}
-            type="button"
-            className={primaryBtnCls}
-            disabled={!dirty || saving}
-            onClick={() => void save()}
-          >
-            {saving ? (
-              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-            ) : (
-              <SaveIcon className="size-3.5" aria-hidden />
-            )}
-            Save pacing
-          </button>
+          {canManage ? (
+            <button
+              type="button"
+              className={primaryBtnCls}
+              disabled={!dirty || saving}
+              onClick={() => void save()}
+            >
+              {saving ? (
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <SaveIcon className="size-3.5" aria-hidden />
+              )}
+              Save pacing
+            </button>
+          ) : null}
         </div>
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-edge">
         <table className="w-full min-w-[36rem] text-xs">
-          <thead className="bg-panel text-left text-ink3">
+          <thead className="bg-panel text-start text-ink3">
             <tr>
               <th className="px-3 py-2 font-medium">Mode</th>
               {MODE_FIELDS.map((f) => (
@@ -300,7 +305,7 @@ export function JobsAiApplyPacingPanel() {
           <tbody>
             {MODES.map((m) => (
               <tr key={m.id} className="border-t border-edge">
-                <th scope="row" className="px-3 py-2 text-left font-medium text-ink">
+                <th scope="row" className="px-3 py-2 text-start font-medium text-ink">
                   {m.label}
                 </th>
                 {MODE_FIELDS.map((f) => {
@@ -313,6 +318,7 @@ export function JobsAiApplyPacingPanel() {
                         type="number"
                         min={0}
                         max={f.max}
+                        disabled={!canManage || saving}
                         aria-label={`${m.label} ${f.label}`}
                         className={cn(inputCls, 'w-24 tabular-nums')}
                         value={safeVal}
@@ -342,6 +348,7 @@ export function JobsAiApplyPacingPanel() {
             label={f.label}
             hint={f.hint}
             max={f.max}
+            disabled={!canManage || saving}
             value={draft.site[f.key]}
             onChange={(value) => setSite(f.key, value)}
           />
@@ -361,14 +368,16 @@ export function JobsAiApplyPacingPanel() {
                   {c.reason} · {c.strikes} strike{c.strikes === 1 ? '' : 's'} · until{' '}
                   {new Date(c.until).toLocaleString()}
                 </span>
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className={btnCls}
-                  onClick={() => void clear(c.siteKey)}
-                >
-                  Lift rest
-                </button>
+                {canManage ? (
+                  <button
+                    type="button"
+                    className={btnCls}
+                    disabled={saving}
+                    onClick={() => void clear(c.siteKey)}
+                  >
+                    Lift rest
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>

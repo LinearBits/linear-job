@@ -65,7 +65,7 @@ function SignedInViewOnlyNotice({
     <div
       className={
         floating
-          ? 'view-only-banner pointer-events-none fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))]'
+          ? 'view-only-banner pointer-events-none fixed bottom-4 end-4 z-[var(--z-chrome,40)] w-[min(24rem,calc(100vw-2rem))]'
           : 'view-only-banner px-4 py-3 sm:px-6'
       }
     >

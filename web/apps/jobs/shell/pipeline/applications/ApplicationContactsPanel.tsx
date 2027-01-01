@@ -373,7 +373,7 @@ export function ApplicationContactsPanel({
               Add the recruiter, hiring manager, or referral attached to this application.
             </p>
           ) : null}
-          <Button size="xs" className="ml-auto" onClick={openAdd} aria-expanded={showAdd}>
+          <Button size="xs" className="ms-auto" onClick={openAdd} aria-expanded={showAdd}>
             <PlusIcon className="h-3 w-3" aria-hidden />
             Add contact
           </Button>

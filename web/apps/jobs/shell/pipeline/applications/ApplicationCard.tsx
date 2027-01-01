@@ -198,7 +198,7 @@ export const ApplicationCard = memo(function ApplicationCard({
         onClick={() => onOpen(app.id)}
         onKeyDown={onKeyDown}
         aria-describedby={canMove ? MOVE_HINT_ID : undefined}
-        className="jobs-app-card__body flex w-full min-w-0 flex-col gap-1.5 rounded-[inherit] p-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]"
+        className="jobs-app-card__body flex w-full min-w-0 flex-col gap-1.5 rounded-[inherit] p-2.5 text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]"
       >
         <span className="sr-only">
           {closed
@@ -207,7 +207,7 @@ export const ApplicationCard = memo(function ApplicationCard({
         </span>
         <span
           aria-hidden
-          className="jobs-app-card__head flex w-full min-w-0 items-center gap-1.5 pr-6"
+          className="jobs-app-card__head flex w-full min-w-0 items-center gap-1.5 pe-6"
         >
           <CompanyAvatar
             name={company}
@@ -344,7 +344,7 @@ export const ApplicationCard = memo(function ApplicationCard({
             <ApplicationMailBadge
               summary={mail}
               roleLabel={`${title} at ${company}`}
-              className="ml-auto"
+              className="ms-auto"
             />
           ) : null}
         </div>

@@ -1,7 +1,6 @@
 package jobs
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -54,7 +53,7 @@ func (h *Handler) writeApplicationUpdateError(w http.ResponseWriter, r *http.Req
 	case writeDailyJobLimit(w, err):
 		return true
 	case errors.Is(err, errApplicationVersionConflict):
-		h.writeApplicationConflict(w, r.Context(), id, profileID)
+		h.writeApplicationConflict(w, r, id, profileID)
 	case errors.Is(err, errApplicationResumeSelection):
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 	default:
@@ -65,20 +64,21 @@ func (h *Handler) writeApplicationUpdateError(w http.ResponseWriter, r *http.Req
 
 // writeApplicationConflict returns the current row with the 409, so the
 // client can merge without another round trip.
-func (h *Handler) writeApplicationConflict(w http.ResponseWriter, ctx context.Context, id, profileID string) {
+func (h *Handler) writeApplicationConflict(w http.ResponseWriter, r *http.Request, id, profileID string) {
+	ctx := r.Context()
 	current, err := h.repo.GetApplication(ctx, id, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if current == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
 	h.attachApplicationFits(ctx, profileID, []*Application{current})
-	prob := httputil.NewProblem(nil, http.StatusConflict, "conflict", applicationConflictMessage)
+	prob := httputil.NewProblem(r, http.StatusConflict, "conflict", applicationConflictMessage)
 	prob.Fields = map[string]any{"application": current}
-	httputil.WriteProblem(w, nil, prob)
+	httputil.WriteProblem(w, r, prob)
 }
 
 // keptApplicationFields names the fields a capture sent that the server kept

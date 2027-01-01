@@ -182,12 +182,12 @@ func (h *Handler) handleResendInvite(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "This invitation no longer exists.")
 		return
 	case err != nil:
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	member, err := h.repo.GetMember(r.Context(), organizationID, memberID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member, "emailStatus": status})

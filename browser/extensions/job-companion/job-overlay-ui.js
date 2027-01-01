@@ -5,14 +5,14 @@
     :host {
       all: initial;
       color-scheme: light dark;
-      --lj-surface: light-dark(#fff, #1f1f1f);
-      --lj-hover: light-dark(#f3f3f3, #303030);
-      --lj-line: light-dark(#e0e0e0, #414141);
-      --lj-ink: light-dark(#171717, #f2f2f2);
-      --lj-muted: light-dark(#525252, #b4b4b4);
-      --lj-accent: light-dark(#06734d, #3ecf8e);
-      --lj-accent-hover: light-dark(#066746, #61dca5);
-      --lj-accent-ink: light-dark(#fff, #09271a);
+      --lj-surface: light-dark(#ffffff, #181a19);
+      --lj-hover: light-dark(#f3f3f3, #1e201f);
+      --lj-line: light-dark(oklch(0.1 0 0 / 14.6%), oklch(0.95 0.0015 157.5 / 13.5%));
+      --lj-ink: light-dark(#030303, #edefee);
+      --lj-muted: light-dark(#4b4b4b, #bcbdbc);
+      --lj-accent: light-dark(#0e7e4e, #4acd8b);
+      --lj-accent-hover: light-dark(#0a6a41, #61dca5);
+      --lj-accent-ink: light-dark(#ffffff, #0a2417);
       --lj-warning: light-dark(#944006, #f5b84b);
       --lj-control-size: 32px;
       --lj-available: calc(100vw - 32px);
@@ -315,16 +315,16 @@
         padding: 2px 8px;
         border-radius: 999px;
         font: 600 12px/1.3 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-        background: #fcfcfc;
-        color: #171717;
-        border: 1px solid #e6e6e6;
+        background: #fdfdfd;
+        color: #030303;
+        border: 1px solid oklch(0.1 0 0 / 8.1%);
         vertical-align: middle;
       }
       @media (prefers-color-scheme: dark) {
         [data-lj-feed-badge] {
-          background: #1f1f1f;
-          color: #f2f2f2;
-          border-color: #444444;
+          background: #181a19;
+          color: #edefee;
+          border-color: oklch(0.95 0.0015 157.5 / 13.5%);
         }
       }
     `;

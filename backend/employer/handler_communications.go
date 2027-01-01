@@ -35,7 +35,7 @@ func (h *Handler) handleListThreads(w http.ResponseWriter, r *http.Request) {
 		r.Context(), r.PathValue("orgId"), query, unreadOnly, limit, offset,
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, page)
@@ -51,14 +51,14 @@ func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	}
 	messages, err := h.repo.ListMessages(r.Context(), r.PathValue("orgId"), r.PathValue("threadId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	thread, err := h.repo.GetMessageThread(
 		r.Context(), r.PathValue("orgId"), r.PathValue("threadId"),
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -100,7 +100,7 @@ func (h *Handler) handleReply(w http.ResponseWriter, r *http.Request) {
 		body.Body, body.IdempotencyKey,
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	channel := "email"
@@ -138,7 +138,7 @@ func (h *Handler) handleListCandidateMessageThreads(w http.ResponseWriter, r *ht
 	limit, offset := pagination(r)
 	page, err := h.repo.ListCandidateMessageThreads(r.Context(), p.ID, query, limit, offset)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, page)
@@ -156,7 +156,7 @@ func (h *Handler) handleGetCandidateMessageThread(w http.ResponseWriter, r *http
 	}
 	thread, err := h.repo.GetCandidateMessageThread(r.Context(), p.ID, threadID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"thread": thread})
@@ -174,7 +174,7 @@ func (h *Handler) handleReadCandidateMessageThread(w http.ResponseWriter, r *htt
 	}
 	updated, err := h.repo.MarkCandidateMessageThreadRead(r.Context(), p.ID, threadID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"updated": updated})
@@ -215,7 +215,7 @@ func (h *Handler) handleCandidateReply(w http.ResponseWriter, r *http.Request) {
 		r.Context(), p.ID, applicationID, input.Body, input.IdempotencyKey,
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	status := http.StatusCreated
@@ -253,7 +253,7 @@ func (h *Handler) preferences(w http.ResponseWriter, r *http.Request, profileID,
 	if r.Method == http.MethodGet {
 		preferences, err := h.repo.ListPreferences(r.Context(), profileID, organizationID, workspace)
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"preferences": preferences})
@@ -286,7 +286,7 @@ func (h *Handler) preferences(w http.ResponseWriter, r *http.Request, profileID,
 	}
 	preferences, err := h.repo.PutPreferences(r.Context(), profileID, organizationID, workspace, body.Preferences)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	telemetry.Event(
@@ -368,7 +368,7 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		if !a.CanWorkWithApplicants() {
@@ -399,14 +399,14 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 
 	candidatePreferences, err := h.repo.ListPreferences(r.Context(), p.ID, "", "candidate")
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	var employerPreferences []NotificationPreference
 	if organizationID != "" {
 		employerPreferences, err = h.repo.ListPreferences(r.Context(), p.ID, organizationID, "employer")
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 	}
@@ -417,7 +417,7 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 	if cursor.candidateAfter == 0 || (organizationID != "" && cursor.employerAfter == 0) {
 		candidateStart, employerStart, err := h.repo.NotificationReplayStart(r.Context(), p.ID, organizationID)
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		if cursor.candidateAfter == 0 {

@@ -118,10 +118,22 @@ func (r *Repository) ReviewTentativeApplication(ctx context.Context, profileID, 
 	if _, err = tx.Exec(ctx, `insert into jobs.jobtrace_application_events(application_id,profile_id,kind,from_status,to_status,note) values($1::uuid,$2::uuid,'stage_change','tentative',$3,'Forwarded application reviewed and confirmed by owner.')`, id, profileID, status); err != nil {
 		return nil, err
 	}
+	uid, ok := database.ResourceUUID(id)
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	var app *Application
+	if ok {
+		app, err = getApplicationTx(ctx, tx, uid, pid)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err = tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetApplication(ctx, id, profileID)
+	return app, nil
 }
 
 func (r *Repository) ListStaleApplications(ctx context.Context, profileID string) ([]StaleApplicationNudgeDTO, error) {

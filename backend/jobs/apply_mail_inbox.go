@@ -185,7 +185,7 @@ func (h *Handler) handleProvisionApplyInbox(w http.ResponseWriter, r *http.Reque
 	}
 	profile, err := h.ensureApplyInbox(r.Context(), p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "inbox provisioning failed")
+		writeApplyInboxErr(w, r, err, "inbox provisioning failed")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"profile": profile})
@@ -194,12 +194,12 @@ func (h *Handler) handleProvisionApplyInbox(w http.ResponseWriter, r *http.Reque
 // writeApplyInboxErr answers a failed inbox lookup: no apply mail domain is
 // an unavailable dependency (503), as provisioning has always answered; any
 // other failure is a 500 with msg.
-func writeApplyInboxErr(w http.ResponseWriter, err error, msg string) {
+func writeApplyInboxErr(w http.ResponseWriter, r *http.Request, err error, msg string) {
 	if errors.Is(err, errApplyInboxUnavailable) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", err.Error())
 		return
 	}
-	httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, msg)
+	httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, msg)
 }
 
 func (h *Handler) ensureApplyInbox(ctx context.Context, profileID string) (ApplicantProfile, error) {

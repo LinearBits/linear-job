@@ -197,11 +197,12 @@ globalThis.LinearJobPopupTrackNotes = function createPopupTrackNotes(ctx) {
     clearTimeout(pendingNotesSaves.get(key)?.timer);
     elements.notesSavedIndicator.textContent = 'Saving…';
     elements.notesSavedIndicator.className = 'saved-indicator saving';
-    // The key, notes, and tags are read now: by the time the timer fires the
-    // side panel may already show another tab's job.
+    // The key, notes, tags, and account are read now: by the time the timer fires the
+    // side panel may already show another tab's job or a different account.
     const notes = elements.candidateNotes.value.trim();
     const tags = [...getCurrentTags()];
     const applicationId = state.application?.id || '';
+    const accountId = typeof state.settings?.accountId === 'string' ? state.settings.accountId : '';
     const unsent = notesDrafts.get(key)?.edited || [];
     const edited = field ? [...new Set([...unsent, field])] : ['notes', 'tags'];
     const draft = { notes, tags, edited, failed: false };
@@ -215,6 +216,7 @@ globalThis.LinearJobPopupTrackNotes = function createPopupTrackNotes(ctx) {
           ...(edited.includes('notes') ? { notes } : {}),
           ...(edited.includes('tags') ? { tags } : {}),
           applicationId,
+          ...(accountId ? { accountId } : {}),
         });
         outcome = notesSyncOutcome(res);
         if (notesDrafts.get(key) === draft) {
@@ -566,6 +568,7 @@ globalThis.LinearJobPopupTrackNotes = function createPopupTrackNotes(ctx) {
     renderTags,
     queueSaveNotesTags,
     flushPendingNotesSaves,
+    clearNotesDrafts: () => notesDrafts.clear(),
     filterRecentJobs,
     renderRecentJobs,
     loadRecentJobs,

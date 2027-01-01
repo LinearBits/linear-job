@@ -209,7 +209,7 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 	}
 	link, err := h.repo.PutERPLink(r.Context(), access.OrganizationID, chosen.TenantID, chosen.CompanyID, p.ID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	link.TenantName, link.CompanyName = chosen.TenantName, chosen.CompanyName
@@ -235,7 +235,7 @@ func (h *Handler) handleDeleteERPLink(w http.ResponseWriter, r *http.Request) {
 	}
 	removed, err := h.repo.DeleteERPLink(r.Context(), access.OrganizationID, p.ID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"removed": removed})

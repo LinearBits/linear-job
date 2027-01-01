@@ -116,11 +116,14 @@ func (r *Repository) ApproveAndRequeueAIApplyRun(ctx context.Context, profileID,
 	if err != nil || !requeued {
 		return nil, true, err
 	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
+	if err != nil {
+		return nil, false, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, true, err
 	}
-	run, err := r.GetAIApplyRun(ctx, profileID, runID)
-	return run, true, err
+	return run, true, nil
 }
 
 // needsYouRun is one run a needs-you digest names.

@@ -134,7 +134,7 @@ func (h *Handler) handleListScorecards(w http.ResponseWriter, r *http.Request) {
 	}
 	cards, err := h.repo.ListInterviewScorecards(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
@@ -162,7 +162,7 @@ func (h *Handler) handleUpsertScorecard(w http.ResponseWriter, r *http.Request) 
 	}
 	card, err := h.repo.UpsertInterviewScorecard(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"), p.ID, input)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"scorecard": card})
@@ -185,7 +185,7 @@ func (h *Handler) handleDeleteScorecard(w http.ResponseWriter, r *http.Request) 
 		acc.CanAdminister(),
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	if !deleted {

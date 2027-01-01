@@ -134,7 +134,7 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		writeAIRouteErr(w, err)
+		writeAIRouteErr(w, r, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {
@@ -285,7 +285,7 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		writeAIRouteErr(w, err)
+		writeAIRouteErr(w, r, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {
@@ -435,7 +435,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		writeAIRouteErr(w, err)
+		writeAIRouteErr(w, r, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {

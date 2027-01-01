@@ -163,7 +163,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "query failed")
+		writeApplyInboxErr(w, r, err, "query failed")
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
@@ -213,7 +213,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, target.address) {
 		return
 	}
-	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
+	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
 	if !ok {
 		return
 	}

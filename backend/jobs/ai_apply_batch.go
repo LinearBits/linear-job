@@ -113,7 +113,7 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
 			return
 		}
-		if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
+		if !ensureAIApplyEnabledOrErr(w, r, ctx, store, p.ID) {
 			return
 		}
 	}

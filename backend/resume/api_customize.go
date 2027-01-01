@@ -199,7 +199,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			tailored, savings, cached, err := h.tailorResumeWithRAG(ctx, p.ID, resume, aiClient, focus, targetRole, jobDescription, depth, targetLabel, body.Fresh, hosted)
 			if err != nil {
 				if body.Hosted {
-					h.WriteHostedDraftError(w, err)
+					h.WriteHostedDraftError(w, r, err)
 					return
 				}
 				status, msg := resumeopenai.ErrorResponse(err, "ai rewrite failed")

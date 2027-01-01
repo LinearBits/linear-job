@@ -34,6 +34,7 @@ const ACCOUNT_LOCAL_KEYS: readonly string[] = [
 const ACCOUNT_LOCAL_PREFIXES: readonly string[] = [
   'jobs.mail.draft.',
   'linear-pad:jobs:employer-candidate-views:',
+  'linear-pad:jobs:private-tracker-v1:',
   'linear-pad:resume-studio-state:',
 ];
 
@@ -50,6 +51,7 @@ const ACCOUNT_RESUME_RECORD_PREFIXES: readonly string[] = [
 const ACCOUNT_SESSION_KEYS: readonly string[] = ['linear-pad:app-tabs'];
 
 const ACCOUNT_SESSION_PREFIXES: readonly string[] = [
+  'linear-job:notification-cursors:',
   'linear-pad:jobs:employer-job-draft:',
   'linear-pad:jobs:employer-settings-draft:',
   'linear_notes_draft_',
@@ -158,7 +160,9 @@ export function requestAccountCleanup(
     st.keepUnsentSyncWrites = false;
     announceAccountStateCleared();
   }
-  safeLocal.setItem(PENDING_ACCOUNT_CLEANUP_KEY, '1');
+  if (options?.deferred === true) {
+    safeLocal.setItem(PENDING_ACCOUNT_CLEANUP_KEY, '1');
+  }
 }
 
 export function consumePendingAccountCleanup(): boolean {

@@ -49,7 +49,7 @@ func (h *Handler) handleStarMailThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updated, err := store.SetEmailThreadStarred(r.Context(), profileID, threadID, body.Starred == nil || *body.Starred)
-	writeThreadUpdate(w, updated, err)
+	writeThreadUpdate(w, r, updated, err)
 }
 
 // parseSnoozeUntil reads a snooze time: "" wakes the thread (nil); otherwise
@@ -96,7 +96,7 @@ func (h *Handler) handleSnoozeMailThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	updated, err := store.SetEmailThreadSnoozed(r.Context(), profileID, threadID, until)
-	writeThreadUpdate(w, updated, err)
+	writeThreadUpdate(w, r, updated, err)
 }
 
 // handleUnreadMailThread marks the thread's newest inbound message unread.

@@ -6,6 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -53,7 +56,15 @@ func knownPreferenceEvent(workspace, event string) bool {
 	return false
 }
 
-func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, organizationID, workspace string) error {
+type preferenceExecer interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}
+
+type preferenceQuerier interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func ensureDefaultPreferencesExec(ctx context.Context, exec preferenceExecer, profileID, organizationID, workspace string) error {
 	defaults := candidatePreferenceDefaults
 	if workspace == "employer" {
 		defaults = employerPreferenceDefaults
@@ -68,7 +79,7 @@ func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, or
 		cadences[i] = pref.Cadence
 		enableds[i] = pref.Enabled
 	}
-	_, err := r.db.Pool().Exec(ctx, `
+	_, err := exec.Exec(ctx, `
 		insert into jobs.notification_preferences(
 		  profile_id, organization_id, workspace, event, channel, cadence, enabled
 		)
@@ -85,11 +96,12 @@ func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, or
 	return err
 }
 
-func (r *Repository) ListPreferences(ctx context.Context, profileID, organizationID, workspace string) ([]NotificationPreference, error) {
-	if err := r.EnsureDefaultPreferences(ctx, profileID, organizationID, workspace); err != nil {
-		return nil, err
-	}
-	rows, err := r.db.Pool().Query(ctx, `
+func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, organizationID, workspace string) error {
+	return ensureDefaultPreferencesExec(ctx, r.db.Pool(), profileID, organizationID, workspace)
+}
+
+func listPreferencesQuery(ctx context.Context, q preferenceQuerier, profileID, organizationID, workspace string) ([]NotificationPreference, error) {
+	rows, err := q.Query(ctx, `
 		select id::text, profile_id::text, coalesce(organization_id::text, ''),
 		  workspace, event, channel, cadence, enabled, timezone,
 		  case when quiet_hours_start is null then null else to_char(quiet_hours_start, 'HH24:MI') end,
@@ -122,6 +134,13 @@ func (r *Repository) ListPreferences(ctx context.Context, profileID, organizatio
 		out = append(out, pref)
 	}
 	return out, rows.Err()
+}
+
+func (r *Repository) ListPreferences(ctx context.Context, profileID, organizationID, workspace string) ([]NotificationPreference, error) {
+	if err := r.EnsureDefaultPreferences(ctx, profileID, organizationID, workspace); err != nil {
+		return nil, err
+	}
+	return listPreferencesQuery(ctx, r.db.Pool(), profileID, organizationID, workspace)
 }
 
 func (r *Repository) PutPreferences(ctx context.Context, profileID, organizationID, workspace string, preferences []NotificationPreference) ([]NotificationPreference, error) {
@@ -186,10 +205,17 @@ func (r *Repository) PutPreferences(ctx context.Context, profileID, organization
 		events, channels, cadences, enableds, timezones, quietStarts, quietEnds); err != nil {
 		return nil, err
 	}
+	if err := ensureDefaultPreferencesExec(ctx, tx, profileID, organizationID, workspace); err != nil {
+		return nil, err
+	}
+	out, err := listPreferencesQuery(ctx, tx, profileID, organizationID, workspace)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.ListPreferences(ctx, profileID, organizationID, workspace)
+	return out, nil
 }
 
 func stringValue(value *string) string {

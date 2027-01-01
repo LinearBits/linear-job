@@ -145,7 +145,7 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	}
 	vault, err := h.ensureApplyInbox(ctx, p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "apply inbox unavailable")
+		writeApplyInboxErr(w, r, err, "apply inbox unavailable")
 		return
 	}
 	rec, err := credStore.GetAIApplyCredentials(ctx, p.ID)

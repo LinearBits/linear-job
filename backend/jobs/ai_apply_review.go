@@ -248,7 +248,7 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		httputil.WriteProblem(w, r, prob)
 		return
 	}
-	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
+	if !ensureAIApplyEnabledOrErr(w, r, ctx, store, p.ID) {
 		return
 	}
 	merged := mergeApprovedAnswers(run, answers)

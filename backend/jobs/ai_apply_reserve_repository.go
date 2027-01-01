@@ -86,15 +86,19 @@ where application_id=$1 and status in ('queued', 'running', 'needs_user') limit 
 		return AIApplyRun{}, false, err
 	}
 	if existingID != "" {
-		if err := tx.Commit(ctx); err != nil {
+		eid, err := database.ParseUUID(existingID)
+		if err != nil {
 			return AIApplyRun{}, false, err
 		}
-		run, err := r.GetAIApplyRun(ctx, in.ProfileID, existingID)
+		run, err := getAIApplyRunTx(ctx, tx, pid, eid)
 		if err != nil {
 			return AIApplyRun{}, false, err
 		}
 		if run == nil {
 			return AIApplyRun{}, false, fmt.Errorf("existing AI Apply run not found")
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return AIApplyRun{}, false, err
 		}
 		return *run, false, nil
 	}
@@ -138,25 +142,32 @@ values ($1, 0, 'ai_apply_trial', $2)`, pid, id); err != nil {
 			return AIApplyRun{}, false, err
 		}
 	}
-	if err := tx.Commit(ctx); err != nil {
-		return AIApplyRun{}, false, err
-	}
 	if id == "" {
-		existing, err := r.GetOpenAIApplyRunForApplication(ctx, in.ProfileID, in.ApplicationID)
+		existing, err := getOpenAIApplyRunForApplicationTx(ctx, tx, pid, appID)
 		if err != nil {
 			return AIApplyRun{}, false, err
 		}
 		if existing == nil {
 			return AIApplyRun{}, false, fmt.Errorf("conflicting AI Apply run not found")
 		}
+		if err := tx.Commit(ctx); err != nil {
+			return AIApplyRun{}, false, err
+		}
 		return *existing, false, nil
 	}
-	run, err := r.GetAIApplyRun(ctx, in.ProfileID, id)
+	rid, err := database.ParseUUID(id)
+	if err != nil {
+		return AIApplyRun{}, false, err
+	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
 	if err != nil {
 		return AIApplyRun{}, false, err
 	}
 	if run == nil {
 		return AIApplyRun{}, false, fmt.Errorf("reserved AI Apply run not found")
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return AIApplyRun{}, false, err
 	}
 	return *run, true, nil
 }

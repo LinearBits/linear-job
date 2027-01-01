@@ -234,7 +234,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		h.commitAndOK(r.Context(), w, dedupeID, eventType)
+		h.commitAndOK(r.Context(), w, r, dedupeID, eventType)
 		return
 	}
 
@@ -291,7 +291,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 
 	if len(locals) == 0 {
 		slog.WarnContext(r.Context(), "mailinbound: no recipient on configured apply domain", "to", routeAddrs)
-		h.commitAndOK(r.Context(), w, eventID, eventType)
+		h.commitAndOK(r.Context(), w, r, eventID, eventType)
 		return
 	}
 	// Earlier and preferred aliases can name the same candidate. Deliver one
@@ -331,7 +331,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	h.commitAndOK(r.Context(), w, eventID, eventType)
+	h.commitAndOK(r.Context(), w, r, eventID, eventType)
 }
 
 // inboundBodyText is the mail's text part, or its HTML as text. Some senders

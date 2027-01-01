@@ -338,6 +338,7 @@ const {
   loadJobNotesTags,
   queueSaveNotesTags,
   flushPendingNotesSaves,
+  clearNotesDrafts,
   renderRecentJobs,
   loadRecentJobs,
   recordRecentJob,
@@ -485,7 +486,7 @@ Object.assign(controllers, {
   loadCustomRules, loadOutboxDetails, refreshProfile, setEditorOpen,
   showJobTools, renderStage, updateQueue, renderInsights, syncControls, renderPostStrip,
   loadCatalogMatch, loadBestResumeRecommendation,
-  loadJobNotesTags, loadActiveReminder, hideCatalog,
+  loadJobNotesTags, clearNotesDrafts, loadActiveReminder, hideCatalog,
   recordRecentJob, celebrate,
 });
 

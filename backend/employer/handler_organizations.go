@@ -170,7 +170,7 @@ func (h *Handler) handleUpdateOrganization(w http.ResponseWriter, r *http.Reques
 	}
 	updated, err := h.repo.UpdateOrganization(r.Context(), r.PathValue("orgId"), p.ID, patch)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	// The update row has no membership; answer with what GET returns so the
@@ -212,7 +212,7 @@ func (h *Handler) handleCreateClaim(w http.ResponseWriter, r *http.Request) {
 	expiresAt := h.now().UTC().Add(72 * time.Hour)
 	claimID, err := h.repo.CreateClaim(r.Context(), r.PathValue("orgId"), p.ID, domain, hash[:], expiresAt)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"challenge": ClaimChallenge{
@@ -243,7 +243,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	records, err := h.lookupTXT(r.Context(), "_linearbits-verification."+domain)
@@ -259,7 +259,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !errors.Is(err, ErrNotFound) {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 	}
@@ -287,7 +287,7 @@ func (h *Handler) requestManualVerification(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := h.repo.RequestManualVerification(r.Context(), r.PathValue("orgId"), p.ID, domain); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusAccepted, map[string]any{"status": "manual_pending"})
@@ -316,7 +316,7 @@ func (h *Handler) handleApproveManualVerification(w http.ResponseWriter, r *http
 		approved = *body.Approved
 	}
 	if err := h.repo.ApproveManualVerification(r.Context(), r.PathValue("orgId"), p.ID, approved); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	status := "manual_verified"
@@ -333,7 +333,7 @@ func (h *Handler) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	members, err := h.repo.ListMembers(r.Context(), r.PathValue("orgId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	for i := range members {
@@ -374,7 +374,7 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	// The membership is saved either way; the email outcome rides along so the
@@ -463,7 +463,7 @@ func (h *Handler) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	}
 	member, err := h.repo.UpdateMemberRole(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID, body.Role)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member})
@@ -479,7 +479,7 @@ func (h *Handler) handleDeleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.repo.RemoveMember(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

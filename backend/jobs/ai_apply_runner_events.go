@@ -61,7 +61,7 @@ func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	vault, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "apply inbox unavailable")
+		writeApplyInboxErr(w, r, err, "apply inbox unavailable")
 		return
 	}
 	login := vault.ApplyInboxAddress

@@ -47,10 +47,10 @@ func outboundDeliveryEvent(eventType string) (status, defaultReason string) {
 	return "", ""
 }
 
-func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventID, eventType string) {
+func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, r *http.Request, eventID, eventType string) {
 	if _, err := h.recordWebhookEvent(ctx, eventID, eventType); err != nil {
 		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "idempotency_commit", "eventType", eventType)
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "webhook processing failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "webhook processing failed")
 		return
 	}
 	telemetry.Event(

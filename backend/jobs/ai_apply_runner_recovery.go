@@ -107,13 +107,13 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 
 // returnUncheckedRun answers a claim whose pre-apply check could not run: the
 // run goes back in the queue, and fails with reason only once out of attempts.
-func (h *Handler) returnUncheckedRun(ctx context.Context, w http.ResponseWriter, store aiApplyStore, profileID, runnerID string, run *AIApplyRun, reason string, checkErr error) {
+func (h *Handler) returnUncheckedRun(ctx context.Context, w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID, runnerID string, run *AIApplyRun, reason string, checkErr error) {
 	if h.requeueInterruptedRun(ctx, profileID, run, runnerID) == nil {
 		h.closeUnavailableRun(ctx, store, profileID, run, runnerID, aiRunFailed, reason)
 	} else {
 		h.releaseRunStart(ctx, profileID, run)
 	}
-	httputil.LogAndWriteErr(w, checkErr, http.StatusServiceUnavailable, "could not check the next application; try again shortly")
+	httputil.LogAndWriteErrForRequest(w, r, checkErr, http.StatusServiceUnavailable, "could not check the next application; try again shortly")
 }
 
 // claimDuplicateReason re-runs the reapply check when a runner claims a run,

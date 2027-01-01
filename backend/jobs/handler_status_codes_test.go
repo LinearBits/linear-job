@@ -14,12 +14,12 @@ import (
 // 500.
 func TestWriteApplyInboxErrMapsUnavailableTo503(t *testing.T) {
 	rec := httptest.NewRecorder()
-	writeApplyInboxErr(rec, errApplyInboxUnavailable, "query failed")
+	writeApplyInboxErr(rec, httptest.NewRequest(http.MethodGet, "/", nil), errApplyInboxUnavailable, "query failed")
 	if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), errApplyInboxUnavailable.Error()) {
 		t.Fatalf("unavailable inbox = %d %s", rec.Code, rec.Body.String())
 	}
 	rec = httptest.NewRecorder()
-	writeApplyInboxErr(rec, errors.New("connection reset"), "query failed")
+	writeApplyInboxErr(rec, httptest.NewRequest(http.MethodGet, "/", nil), errors.New("connection reset"), "query failed")
 	if rec.Code != http.StatusInternalServerError || !strings.Contains(rec.Body.String(), "query failed") {
 		t.Fatalf("database failure = %d %s", rec.Code, rec.Body.String())
 	}

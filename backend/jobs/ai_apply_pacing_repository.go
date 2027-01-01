@@ -315,11 +315,18 @@ where profile_id = $1 and kind = 'ai_apply' and title = $2
   and job_id is null and application_id is null`, pid, aiApplyQueueHoldTitle); err != nil {
 		return nil, nil, err
 	}
+	chosenID, err := database.ParseUUID(chosen)
+	if err != nil {
+		return nil, nil, err
+	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, chosenID)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, nil, err
 	}
-	run, err := r.GetAIApplyRun(ctx, profileID, chosen)
-	return run, nil, err
+	return run, nil, nil
 }
 
 // siteHold checks the per-employer limits and reserves the site's next start.

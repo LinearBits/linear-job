@@ -81,10 +81,14 @@ where id=$1::uuid and state <> 'needs_review'`, operationID, reason); err != nil
 	if _, err := finishAIApplyRun(ctx, tx, pid, rid, status, reason, "", false, []string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, ""); err != nil {
 		return nil, err
 	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetAIApplyRun(ctx, profileID, runID)
+	return run, nil
 }
 
 // settleEmailAIApplyRunTx closes a deferred AI Apply email run that was left

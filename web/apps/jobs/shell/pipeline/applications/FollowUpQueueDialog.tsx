@@ -5,6 +5,7 @@ import { BellRingIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { FollowUpRow, followUpTarget, itemKey } from './FollowUpRow';
 import {
   actOnFollowUp,
@@ -97,6 +98,17 @@ export function FollowUpQueueDialog({
       prev ? prev.filter((it) => itemKey(it) !== key) : prev,
     );
   };
+  const invalidateFollowUpQueries = (applicationId?: string) => {
+    void runtime.queryClient.invalidateQueries({ queryKey: ['jobs', 'follow-up-queue'] });
+    void runtime.queryClient.invalidateQueries({ queryKey: ['jobs', 'follow-up-history'] });
+    void runtime.queryClient.invalidateQueries({ queryKey: ['jobs', 'applications-page'] });
+    if (applicationId) {
+      void runtime.queryClient.invalidateQueries({
+        queryKey: ['jobs', 'application-posting', applicationId],
+      });
+    }
+    notifyApplicationsChanged(applicationId ? [applicationId] : undefined);
+  };
 
   const recordSentEmail = async (item: FollowUpQueueItem) => {
     const result = await actOnFollowUp({
@@ -110,6 +122,7 @@ export function FollowUpQueueDialog({
       return;
     }
     removeLocally(itemKey(item));
+    invalidateFollowUpQueries(item.applicationId);
     push('Email sent and follow-up recorded.', 'good');
   };
 
@@ -209,7 +222,10 @@ export function FollowUpQueueDialog({
                 <FollowUpRow
                   key={itemKey(item)}
                   item={item}
-                  onRemove={() => removeLocally(itemKey(item))}
+                  onRemove={() => {
+                    removeLocally(itemKey(item));
+                    invalidateFollowUpQueries(item.applicationId);
+                  }}
                   onOpen={
                     onOpenApplication && item.applicationId
                       ? () => {

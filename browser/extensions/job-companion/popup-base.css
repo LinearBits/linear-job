@@ -20,8 +20,8 @@
     color-mix(in oklab, var(--a) 18%, transparent)
   );
   --accent-line: color-mix(in oklab, var(--a) 34%, transparent);
-  --fill: light-dark(#087951, #3ecf8e);
-  --fill-2: light-dark(#097553, #176b4a);
+  --fill: light-dark(#0e7e4e, #006338);
+  --fill-2: light-dark(#0a6a41, #076e43);
   --accent-grad: linear-gradient(
     120deg,
     var(--fill),

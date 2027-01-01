@@ -144,7 +144,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		case errors.Is(err, errFollowUpClosed):
 			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 		case err != nil && target.contact():
-			writeFollowUpContactErr(w, err, "snooze failed")
+			writeFollowUpContactErr(w, r, err, "snooze failed")
 		case err != nil:
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "snooze failed")
 		case app != nil:
@@ -165,11 +165,11 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		case errors.Is(err, errFollowUpTargetMissing):
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 		case err != nil && target.application():
-			writeFollowUpApplicationErr(w, err)
+			writeFollowUpApplicationErr(w, r, err)
 		case err != nil && in.outreach:
-			writeFollowUpContactErr(w, err, "outreach could not be recorded")
+			writeFollowUpContactErr(w, r, err, "outreach could not be recorded")
 		case err != nil:
-			writeFollowUpContactErr(w, err, "update failed")
+			writeFollowUpContactErr(w, r, err, "update failed")
 		default:
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "nextFollowUpAt": in.nextAt})
 		}
@@ -240,7 +240,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	vault, err := h.ensureApplyInbox(ctx, profileID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "apply inbox lookup failed")
+		writeApplyInboxErr(w, r, err, "apply inbox lookup failed")
 		return
 	}
 	if !vault.ApplyInboxEnabled || strings.TrimSpace(vault.ApplyInboxAddress) == "" {
@@ -258,7 +258,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	if h.rejectSuppressedBounceRecipient(w, ctx, profileID, toAddr) {
 		return
 	}
-	mailSlot, ok := h.allowOutboundMail(w, ctx, profileID)
+	mailSlot, ok := h.allowOutboundMail(w, r, ctx, profileID)
 	if !ok {
 		return
 	}
@@ -343,20 +343,20 @@ func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appI
 	return store.FinishApplicationFollowUp(ctx, profileID, appID, nextAt, note, outreach, dueAt)
 }
 
-func writeFollowUpApplicationErr(w http.ResponseWriter, err error) {
+func writeFollowUpApplicationErr(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.Is(err, errFollowUpApplicationMissing) {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 		return
 	}
-	httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not update follow-up")
+	httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not update follow-up")
 }
 
-func writeFollowUpContactErr(w http.ResponseWriter, err error, message string) {
+func writeFollowUpContactErr(w http.ResponseWriter, r *http.Request, err error, message string) {
 	if errors.Is(err, errContactMissing) {
-		httputil.WriteErr(w, http.StatusNotFound, "contact not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "contact not found")
 		return
 	}
-	httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, message)
+	httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, message)
 }
 
 type contactFollowUpWriter interface {

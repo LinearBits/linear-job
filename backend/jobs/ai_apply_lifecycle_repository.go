@@ -245,11 +245,14 @@ where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
   and r.status in ('queued', 'running', 'needs_user') and not `+aiApplyPossibleSubmitSQL, pid, applicationID, rid); err != nil {
 		return nil, false, err
 	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
+	if err != nil {
+		return nil, false, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err
 	}
-	run, err := r.GetAIApplyRun(ctx, profileID, id)
-	return run, claimed, err
+	return run, claimed, nil
 }
 
 // aiApplySentDuringRunTx reports whether the application is still saved or
@@ -433,10 +436,14 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	if err != nil || !requeued {
 		return nil, err
 	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetAIApplyRun(ctx, profileID, id)
+	return run, nil
 }
 
 func (r *Repository) requeueAIApplyRunTx(ctx context.Context, tx pgx.Tx, pid, rid pgtype.UUID, id string, confirmedNotSubmitted bool) (bool, error) {

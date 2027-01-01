@@ -113,10 +113,18 @@ values ($1::uuid, $2, $3, $4, $5, $6, $7)`,
 			return nil, err
 		}
 	}
+	iid, err := database.ParseUUID(id)
+	if err != nil {
+		return nil, err
+	}
+	m, err := getMockInterviewByUUID(ctx, tx, pid, iid)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetMockInterview(ctx, profileID, id)
+	return m, nil
 }
 
 const mockInterviewColumns = `i.id::text, coalesce(i.application_id::text, ''), coalesce(i.job_id::text, ''),
@@ -170,16 +178,13 @@ limit $2`, pid, limit)
 	return out, rows.Err()
 }
 
-func (r *Repository) GetMockInterview(ctx context.Context, profileID, id string) (*MockInterview, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return nil, err
-	}
-	iid, err := database.ParseUUID(id)
-	if err != nil {
-		return nil, err
-	}
-	m, err := scanMockInterview(r.db.Pool().QueryRow(ctx, `
+type mockInterviewQuerier interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}
+
+func getMockInterviewByUUID(ctx context.Context, q mockInterviewQuerier, pid, iid pgtype.UUID) (*MockInterview, error) {
+	m, err := scanMockInterview(q.QueryRow(ctx, `
 select `+mockInterviewColumns+`
 from jobs.jobtrace_mock_interviews i
 where i.profile_id = $1 and i.id = $2`, pid, iid))
@@ -189,7 +194,7 @@ where i.profile_id = $1 and i.id = $2`, pid, iid))
 	if err != nil {
 		return nil, err
 	}
-	rows, err := r.db.Pool().Query(ctx, `
+	rows, err := q.Query(ctx, `
 select position, category, question, rationale, star_guidance, sample_answer, answer, feedback, score, answered_at
 from jobs.jobtrace_mock_interview_turns
 where interview_id = $1
@@ -215,6 +220,18 @@ order by position`, iid)
 		m.Turns = append(m.Turns, t)
 	}
 	return &m, rows.Err()
+}
+
+func (r *Repository) GetMockInterview(ctx context.Context, profileID, id string) (*MockInterview, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	iid, err := database.ParseUUID(id)
+	if err != nil {
+		return nil, err
+	}
+	return getMockInterviewByUUID(ctx, r.db.Pool(), pid, iid)
 }
 
 func (r *Repository) SaveMockInterviewAnswer(ctx context.Context, profileID, id string, position int, answer string, feedback json.RawMessage, score int) (bool, error) {

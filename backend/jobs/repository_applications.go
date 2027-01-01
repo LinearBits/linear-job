@@ -186,6 +186,19 @@ func (r *Repository) ListInterviewLoopApplications(ctx context.Context, profileI
 	return out, nil
 }
 
+func getApplicationTx(ctx context.Context, tx pgx.Tx, uid, pid pgtype.UUID) (*Application, error) {
+	rows, err := tx.Query(ctx, applicationSelectSQL+`
+where a.id = $1 and a.profile_id = $2`, uid, pid)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := scanApplicationRows(rows, 1)
+	if err != nil || len(apps) == 0 {
+		return nil, err
+	}
+	return &apps[0], nil
+}
+
 func (r *Repository) GetApplication(ctx context.Context, id, profileID string) (*Application, error) {
 	uid, ok := database.ResourceUUID(id)
 	if !ok {
@@ -268,9 +281,18 @@ func (r *Repository) createApplication(ctx context.Context, profileID, jobID, st
 				return nil, false, err
 			}
 		}
+		uid, ok := database.ResourceUUID(id)
+		var app *Application
+		if ok {
+			app, err = getApplicationTx(ctx, tx, uid, pid)
+			if err != nil {
+				return nil, false, err
+			}
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return nil, false, err
 		}
+		return app, created, nil
 	}
 	app, err := r.GetApplication(ctx, id, profileID)
 	return app, created, err
@@ -431,14 +453,17 @@ where r.application_id=$1::uuid and r.profile_id=$2::uuid
 				return nil, err
 			}
 		}
+		app, err := getApplicationTx(ctx, tx, uid, pid)
+		if err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return nil, err
 		}
-		app, err := r.GetApplication(ctx, id, profileID)
 		if app != nil {
 			app.previousStatus = current
 		}
-		return app, err
+		return app, nil
 	}
 	if _, err := r.db.Q.UpdateJobtraceApplication(ctx, params); err != nil {
 		if database.IsNoRows(err) {

@@ -409,11 +409,7 @@ export function JobsOverviewPage() {
           </section>
 
           {!viewer.loading && viewer.isPaidOrStaff ? (
-            <LandingActivePlanPill
-              isStaff={viewer.isStaff}
-              pillar="jobs"
-              onNavigate={onNavigate}
-            />
+            <LandingActivePlanPill isStaff={viewer.isStaff} pillar="jobs" onNavigate={onNavigate} />
           ) : !viewer.loading && !viewer.signedIn ? (
             <section
               className="lb-band lb-band--tight lb-band--surface"

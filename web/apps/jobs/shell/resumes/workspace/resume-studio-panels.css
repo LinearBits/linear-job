@@ -508,7 +508,7 @@
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 0.375rem;
-  background: #fff;
+  background: var(--rs-paper, #fff);
   box-shadow: 0 0 0 1px var(--jobs-hairline);
 }
 .jobs-app .resume-card__page {

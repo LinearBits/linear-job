@@ -216,7 +216,7 @@
   left: 1in;
   top: 0.35em;
   bottom: -0.6em;
-  border-left: 1.5px solid color-mix(in oklab, var(--rt-accent) 35%, #ffffff);
+  border-left: 1.5px solid color-mix(in oklab, var(--rt-accent) 35%, var(--rs-paper, #ffffff));
 }
 .resume-template[data-rt-dates='timeline']
   .resume-template__section

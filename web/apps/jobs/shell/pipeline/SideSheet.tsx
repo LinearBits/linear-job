@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Maximize2Icon, Minimize2Icon, XIcon, type LucideIcon } from 'lucide-react';
 import {
   DialogShortcutHint,
@@ -36,6 +36,8 @@ export function SideSheet({
   hue,
   leading,
   actions,
+  tabs,
+  scrollResetKey,
   onClose,
   children,
   footer,
@@ -60,6 +62,10 @@ export function SideSheet({
   hue?: JobsHue;
   leading?: ReactNode;
   actions?: ReactNode;
+  /** Optional flush tab bar rendered sticky directly below the header (e.g. `DialogStepTabs`). */
+  tabs?: ReactNode;
+  /** Changing this value scrolls the sheet body back to the top (e.g. active tab id). */
+  scrollResetKey?: unknown;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
@@ -78,7 +84,13 @@ export function SideSheet({
   onSubmitShortcut?: (() => void) | undefined;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  useEffect(() => {
+    if (scrollResetKey !== undefined && bodyRef.current) {
+      bodyRef.current.scrollTop = 0;
+    }
+  }, [scrollResetKey]);
   const subtitleId = useId();
   const railId = useId();
   const [expanded, setExpanded] = useState(defaultExpanded);
@@ -211,13 +223,19 @@ export function SideSheet({
                 onClose={close}
               />
             )}
-            <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio">
+            {tabs}
+            <div
+              ref={bodyRef}
+              className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio"
+            >
               {children}
             </div>
             {footer ? (
               <footer className="jobs-dialog__foot max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border-default bg-surface-75 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-                {shortcutHint ? (
-                  <div className="me-auto flex min-w-0 items-center gap-2">{shortcutHint}</div>
+                {shortcutHint !== undefined ? (
+                  shortcutHint ? (
+                    <div className="me-auto flex min-w-0 items-center gap-2">{shortcutHint}</div>
+                  ) : null
                 ) : onSubmitShortcut ? (
                   <DialogShortcutHint className="me-auto" />
                 ) : null}

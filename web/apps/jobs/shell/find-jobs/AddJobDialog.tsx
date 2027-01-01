@@ -1,11 +1,16 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2Icon, Link2Icon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import {
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   FormProgressPill,
   QuickFillChips,
   SyntaxClauseChip,
+  useDialogTabs,
+  type DialogStepTabItem,
 } from '@linearbits/design/ui/DialogStudio';
 import { fetchJobUrlPreview } from './urlPreviewApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -16,7 +21,7 @@ import {
   createManualApplication,
   type TrackedJob,
 } from '@jobs/shell/pipeline/applications/manualApplicationsApi';
-import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import {
   createGuestApplicationFromUrl,
   listGuestApplications,
@@ -74,7 +79,10 @@ const DUPLICATE = 'This posting is already in Pipeline. Your saved notes are unc
 /** Saves one posting to the pipeline: a role from the list, or one typed in. */
 export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () => void }) {
   const signedIn = useSignedIn();
+  const formId = useId();
   const urlInputId = useId();
+  const tabIds = useMemo(() => ['role', 'posting'] as const, []);
+  const tabs = useDialogTabs(tabIds);
   /** What the form opened with, or was left with by the last save. */
   const [start, setStart] = useState({
     title: draft.title ?? '',
@@ -106,10 +114,12 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       ...(location.trim() ? { location: location.trim() } : {}),
     };
     if (!input.title || !input.company) {
+      tabs.setActiveTab('role');
       setError('Enter a role title and a company name.');
       return;
     }
     if (input.url && !isWebLink(input.url)) {
+      tabs.setActiveTab('role');
       setError('Use an http or https posting link without sign-in details.');
       return;
     }
@@ -195,6 +205,21 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
     Boolean(description.trim());
 
   const requiredDone = (title.trim() ? 1 : 0) + (company.trim() ? 1 : 0);
+  const roleReady = Boolean(title.trim() && company.trim());
+  const stepTabItems: readonly DialogStepTabItem<'role' | 'posting'>[] = [
+    {
+      id: 'role',
+      label: 'Role & Link',
+      description: error && !roleReady ? 'Required' : roleReady ? company.trim() : 'Required',
+      status: error && !roleReady ? 'error' : roleReady ? 'complete' : 'pending',
+    },
+    {
+      id: 'posting',
+      label: 'Description & Match',
+      description: description.trim() ? `${description.trim().length} chars` : 'Optional',
+      status: description.trim() ? 'complete' : 'optional',
+    },
+  ];
 
   return (
     <PipelineDialog
@@ -213,8 +238,19 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       dirty={edited && !tracked}
       discardBody="This job has not been saved."
       busy={saving}
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={formId}
+          aria-label="Add job sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
     >
       <form
+        id={formId}
         onChange={() => {
           setSaved(null);
           setTracked(null);
@@ -227,112 +263,119 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
         className="contents"
       >
         <fieldset disabled={saving} className="jobs-dialog__body grid min-w-0 gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <FormProgressPill
-              completed={requiredDone}
-              total={2}
-              nextLabel={!title.trim() ? 'Role title' : !company.trim() ? 'Company' : undefined}
-            />
-          </div>
-          <div className="grid gap-1 text-xs font-medium text-ink2">
-            <div className="inline-flex items-center gap-1.5">
-              <label htmlFor={urlInputId}>Job link</label>
-              <SyntaxClauseChip>autofill</SyntaxClauseChip>
+          {tabs.activeTab === 'role' ? (
+            <div className="grid min-w-0 gap-3" {...dialogTabPanelProps(formId, 'role')}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <FormProgressPill
+                  completed={requiredDone}
+                  total={2}
+                  nextLabel={!title.trim() ? 'Role title' : !company.trim() ? 'Company' : undefined}
+                />
+              </div>
+              <div className="grid gap-1 text-xs font-medium text-ink2">
+                <div className="inline-flex items-center gap-1.5">
+                  <label htmlFor={urlInputId}>Job link</label>
+                  <SyntaxClauseChip>autofill</SyntaxClauseChip>
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id={urlInputId}
+                    name="url"
+                    type="url"
+                    value={url}
+                    onChange={(event) => {
+                      setUrl(event.target.value);
+                      setPreviewNote('');
+                      if (!company.trim()) setCompany(companyFromLink(event.target.value));
+                    }}
+                    placeholder="https://jobs.ashbyhq.com/..."
+                    className={`${FIELD} min-w-0 flex-1`}
+                  />
+                  {signedIn ? (
+                    <button
+                      type="button"
+                      tabIndex={fetchingPreview || !url.trim() ? -1 : 0}
+                      disabled={fetchingPreview || !url.trim()}
+                      onClick={() => void loadPreview()}
+                      className="jobs-btn-soft shrink-0"
+                    >
+                      {fetchingPreview ? (
+                        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                      ) : (
+                        <SparklesIcon className="size-3.5" aria-hidden />
+                      )}
+                      {fetchingPreview ? 'Fetching…' : 'Fetch details'}
+                    </button>
+                  ) : null}
+                </div>
+                {previewNote ? (
+                  <span role="status" className="text-xs text-ink2">
+                    {previewNote}
+                  </span>
+                ) : null}
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Labelled label="Role title *">
+                  <input
+                    name="title"
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(event) => setTitle(event.target.value)}
+                    placeholder="e.g. Senior Backend Engineer"
+                    className={FIELD}
+                  />
+                </Labelled>
+                <Labelled label="Company *">
+                  <input
+                    name="company"
+                    type="text"
+                    required
+                    value={company}
+                    onChange={(event) => setCompany(event.target.value)}
+                    placeholder="e.g. Accenture"
+                    className={FIELD}
+                  />
+                </Labelled>
+              </div>
+              <div className="grid gap-1.5">
+                <Labelled label="Location / work mode">
+                  <input
+                    name="location"
+                    type="text"
+                    value={location}
+                    onChange={(event) => setLocation(event.target.value)}
+                    placeholder="Remote (US) or Austin, TX"
+                    className={FIELD}
+                  />
+                </Labelled>
+                <QuickFillChips
+                  label="Quick work modes"
+                  activeValue={location}
+                  onPick={setLocation}
+                  options={[
+                    { label: 'Remote (US)', value: 'Remote (US)' },
+                    { label: 'Remote (Global)', value: 'Remote (Global)' },
+                    { label: 'Hybrid', value: 'Hybrid' },
+                    { label: 'On-site', value: 'On-site' },
+                  ]}
+                />
+              </div>
             </div>
-            <div className="flex gap-2">
-              <input
-                id={urlInputId}
-                name="url"
-                type="url"
-                value={url}
-                onChange={(event) => {
-                  setUrl(event.target.value);
-                  setPreviewNote('');
-                  if (!company.trim()) setCompany(companyFromLink(event.target.value));
-                }}
-                placeholder="https://jobs.ashbyhq.com/..."
-                className={`${FIELD} min-w-0 flex-1`}
-              />
-              {signedIn ? (
-                <button
-                  type="button"
-                  tabIndex={fetchingPreview || !url.trim() ? -1 : 0}
-                  disabled={fetchingPreview || !url.trim()}
-                  onClick={() => void loadPreview()}
-                  className="jobs-btn-soft shrink-0"
-                >
-                  {fetchingPreview ? (
-                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                  ) : (
-                    <SparklesIcon className="size-3.5" aria-hidden />
-                  )}
-                  {fetchingPreview ? 'Fetching…' : 'Fetch details'}
-                </button>
-              ) : null}
+          ) : (
+            <div className="grid min-w-0 gap-3" {...dialogTabPanelProps(formId, 'posting')}>
+              <Labelled label="Job description (scores your match)">
+                <textarea
+                  name="description"
+                  rows={8}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  placeholder="Paste the posting to see matched and missing skills"
+                  className={FIELD}
+                />
+              </Labelled>
             </div>
-            {previewNote ? (
-              <span role="status" className="text-xs text-ink2">
-                {previewNote}
-              </span>
-            ) : null}
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Labelled label="Role title *">
-              <input
-                name="title"
-                type="text"
-                required
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="e.g. Senior Backend Engineer"
-                className={FIELD}
-              />
-            </Labelled>
-            <Labelled label="Company *">
-              <input
-                name="company"
-                type="text"
-                required
-                value={company}
-                onChange={(event) => setCompany(event.target.value)}
-                placeholder="e.g. Accenture"
-                className={FIELD}
-              />
-            </Labelled>
-          </div>
-          <div className="grid gap-1.5">
-            <Labelled label="Location / work mode">
-              <input
-                name="location"
-                type="text"
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-                placeholder="Remote (US) or Austin, TX"
-                className={FIELD}
-              />
-            </Labelled>
-            <QuickFillChips
-              label="Quick work modes"
-              activeValue={location}
-              onPick={setLocation}
-              options={[
-                { label: 'Remote (US)', value: 'Remote (US)' },
-                { label: 'Remote (Global)', value: 'Remote (Global)' },
-                { label: 'Hybrid', value: 'Hybrid' },
-                { label: 'On-site', value: 'On-site' },
-              ]}
-            />
-          </div>
-          <Labelled label="Job description (scores your match)">
-            <textarea
-              name="description"
-              rows={4}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              placeholder="Paste the posting to see matched and missing skills"
-              className={FIELD}
-            />
-          </Labelled>
+          )}
 
           {error ? (
             <p role="alert" className="text-xs text-bad">
@@ -369,11 +412,21 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
           ) : null}
         </fieldset>
         <div className="jobs-dialog__foot">
-          <DialogShortcutHint className="me-auto" label="to save" />
-          <PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>
-          <button tabIndex={0} type="submit" disabled={saving} className="jobs-btn-hue">
-            {saving ? 'Saving…' : 'Save to Pipeline'}
-          </button>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'posting' ? 'Description & Match' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={onClose}
+            cancelLabel={saved ? 'Done' : 'Cancel'}
+            leading={<DialogShortcutHint label="to save" />}
+            formId={formId}
+            submitLabel="Save to Pipeline"
+            submittingLabel="Saving…"
+            submitting={saving}
+            allowEarlySubmit
+          />
         </div>
       </form>
     </PipelineDialog>

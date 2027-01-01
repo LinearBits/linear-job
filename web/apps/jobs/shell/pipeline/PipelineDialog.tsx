@@ -1,4 +1,4 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { DialogTemplateToggle, useDialogSubmitShortcut } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
@@ -19,6 +19,8 @@ export function PipelineDialog({
   description,
   icon,
   headerActions,
+  tabs,
+  scrollResetKey,
   onClose,
   className,
   children,
@@ -37,6 +39,10 @@ export function PipelineDialog({
   description?: ReactNode;
   icon?: LucideIcon;
   headerActions?: ReactNode;
+  /** Optional flush tab bar rendered sticky directly below the header (e.g. `DialogStepTabs`). */
+  tabs?: ReactNode;
+  /** Changing this value scrolls the dialog content back to the top (e.g. active tab id). */
+  scrollResetKey?: unknown;
   onClose: () => void;
   className?: string;
   children: ReactNode;
@@ -51,7 +57,13 @@ export function PipelineDialog({
   onSubmitShortcut?: (() => void) | undefined;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
+  useEffect(() => {
+    if (scrollResetKey !== undefined && contentRef.current) {
+      contentRef.current.scrollTop = 0;
+    }
+  }, [scrollResetKey]);
   const descriptionId = useId();
   const railId = useId();
   const [uncontrolledRailOpen, setUncontrolledRailOpen] = useState(defaultSideRailOpen);
@@ -102,7 +114,7 @@ export function PipelineDialog({
             className,
           )}
         >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          <div ref={contentRef} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
             <JobsDialogHeader
               titleId={titleId}
               title={title}
@@ -125,6 +137,7 @@ export function PipelineDialog({
               }
               onClose={close}
             />
+            {tabs}
             {children}
           </div>
           {showRail ? (

@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useLocation } from 'react-router-dom';
@@ -11,13 +11,17 @@ import {
   SparklesIcon,
 } from 'lucide-react';
 import {
-  DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   FormProgressPill,
   PillChoiceGroup,
+  useDialogTabs,
+  type DialogStepTabItem,
 } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { PipelineDialog, PipelineDialogCancel } from '@jobs/shell/pipeline/PipelineDialog';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_INPUT, APPLY_LABEL, APPLY_TEXTAREA, idList } from '../applyUi';
 import { createKit, type NewKitResult } from './kitsApi';
@@ -108,9 +112,16 @@ export function NewKitDialog({
       ? 'Enter the job link as a web address, like https://jobs.example.com/123.'
       : null;
 
+  const tabIds = useMemo(() => ['posting', 'tailoring'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: Boolean(result) });
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (jobLink === null) setLinkTouched(true);
+    if (jobLink === null) {
+      setLinkTouched(true);
+      tabs.setActiveTab('posting');
+    }
+    if (tooShort) tabs.setActiveTab('posting');
     if (busy || tooShort || !activeResumeId || jobLink === null) return;
     setBusy(true);
     setError(null);
@@ -175,6 +186,35 @@ export function NewKitDialog({
   const linkInvalid = linkTouched && linkError;
   const typed = [posting, jobTitle, company, jobUrl, instructions].some((text) => text.trim());
   const readySteps = (tooShort ? 0 : 1) + (activeResumeId ? 1 : 0);
+  const selectedResume = resumes?.find((r) => r.id === activeResumeId);
+  const stepTabItems: readonly DialogStepTabItem<'posting' | 'tailoring'>[] = [
+    {
+      id: 'posting',
+      label: 'Job Posting',
+      description: linkInvalid
+        ? 'Invalid link'
+        : tooShort
+          ? length > 0
+            ? `${MIN_POSTING - length} chars left`
+            : 'Paste posting'
+          : `${length.toLocaleString()} chars`,
+      status: linkInvalid ? 'error' : !tooShort ? 'complete' : 'pending',
+    },
+    {
+      id: 'tailoring',
+      label: 'Résumé & Tailoring',
+      description: resumesFailed
+        ? 'Load failed'
+        : selectedResume
+          ? selectedResume.title || 'Untitled résumé'
+          : resumes === null
+            ? 'Loading…'
+            : 'Add a résumé',
+      status: resumesFailed ? 'error' : activeResumeId ? 'complete' : 'pending',
+    },
+  ];
+  const canBuild = !tooShort && Boolean(activeResumeId);
+
   return (
     <PipelineDialog
       title="New application kit"
@@ -182,96 +222,113 @@ export function NewKitDialog({
       icon={PackagePlusIcon}
       onClose={onClose}
       onSubmitShortcut={() => {
-        if (!busy && !tooShort && activeResumeId && jobLink !== null) {
+        if (!busy && canBuild && jobLink !== null) {
           void submit({ preventDefault: () => undefined } as FormEvent);
         }
       }}
       dirty={!busy && typed}
       discardBody="What you entered for this kit has not been used yet."
-      className="max-w-4xl"
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={ids}
+          aria-label="Application kit sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
+      className="max-w-3xl"
     >
-      <form className="flex min-h-0 flex-col" onSubmit={(e) => void submit(e)}>
-        <div className="jobs-dialog__body grid gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-1">
-            <label htmlFor={`${ids}-posting`} className={APPLY_LABEL}>
-              Job description
-            </label>
-            <textarea
-              id={`${ids}-posting`}
-              required
-              rows={12}
-              maxLength={MAX_POSTING}
-              className={cn(APPLY_TEXTAREA, 'min-h-48 flex-1 resize-y md:min-h-80')}
-              placeholder="Paste the whole posting: title, company, responsibilities and requirements."
-              value={posting}
-              onChange={(e) => setPosting(e.target.value)}
-              aria-describedby={`${ids}-posting-count`}
-            />
-            <span
-              id={`${ids}-posting-count`}
-              className={cn(
-                'text-[length:var(--fs-2xs)] tabular-nums',
-                tooShort && length > 0 ? 'text-bad' : 'text-ink3',
-              )}
-            >
-              {tooShort
-                ? `${MIN_POSTING - length} more ${MIN_POSTING - length === 1 ? 'character' : 'characters'} to go`
-                : `${length.toLocaleString()} / ${MAX_POSTING.toLocaleString()} characters`}
-            </span>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="grid gap-1">
-                <label htmlFor={`${ids}-title`} className={APPLY_LABEL}>
-                  Job title (optional)
+      <form id={`${ids}-form`} className="flex min-h-0 flex-col" onSubmit={(e) => void submit(e)}>
+        <div className="jobs-dialog__body flex flex-col gap-4">
+          {error ? (
+            <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
+              {error}
+            </p>
+          ) : null}
+          {tabs.activeTab === 'posting' ? (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(ids, 'posting')}>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor={`${ids}-posting`} className={APPLY_LABEL}>
+                  Job description
                 </label>
-                <input
-                  id={`${ids}-title`}
-                  className={APPLY_INPUT}
-                  placeholder="Read from the posting"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
+                <textarea
+                  id={`${ids}-posting`}
+                  required
+                  rows={10}
+                  maxLength={MAX_POSTING}
+                  className={cn(APPLY_TEXTAREA, 'min-h-48 flex-1 resize-y')}
+                  placeholder="Paste the whole posting: title, company, responsibilities and requirements."
+                  value={posting}
+                  onChange={(e) => setPosting(e.target.value)}
+                  aria-describedby={`${ids}-posting-count`}
                 />
+                <span
+                  id={`${ids}-posting-count`}
+                  className={cn(
+                    'text-[length:var(--fs-2xs)] tabular-nums',
+                    tooShort && length > 0 ? 'text-bad' : 'text-ink3',
+                  )}
+                >
+                  {tooShort
+                    ? `${MIN_POSTING - length} more ${MIN_POSTING - length === 1 ? 'character' : 'characters'} to go`
+                    : `${length.toLocaleString()} / ${MAX_POSTING.toLocaleString()} characters`}
+                </span>
               </div>
-              <div className="grid gap-1">
-                <label htmlFor={`${ids}-company`} className={APPLY_LABEL}>
-                  Company (optional)
-                </label>
-                <input
-                  id={`${ids}-company`}
-                  className={APPLY_INPUT}
-                  placeholder="Read from the posting"
-                  value={company}
-                  onChange={(e) => setCompany(e.target.value)}
-                />
-              </div>
-              <div className="grid gap-1 sm:col-span-2">
-                <label htmlFor={`${ids}-url`} className={APPLY_LABEL}>
-                  Job link (optional)
-                </label>
-                <input
-                  id={`${ids}-url`}
-                  type="text"
-                  inputMode="url"
-                  autoComplete="url"
-                  spellCheck={false}
-                  className={APPLY_INPUT}
-                  placeholder="https://"
-                  value={jobUrl}
-                  onChange={(e) => setJobUrl(e.target.value)}
-                  onBlur={() => setLinkTouched(true)}
-                  aria-invalid={linkInvalid ? true : undefined}
-                  aria-describedby={idList(linkInvalid && `${ids}-url-error`)}
-                />
-                {linkInvalid ? (
-                  <span id={`${ids}-url-error`} className="text-[length:var(--fs-2xs)] text-bad">
-                    {linkError}
-                  </span>
-                ) : null}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid gap-1">
+                  <label htmlFor={`${ids}-title`} className={APPLY_LABEL}>
+                    Job title (optional)
+                  </label>
+                  <input
+                    id={`${ids}-title`}
+                    className={APPLY_INPUT}
+                    placeholder="Read from the posting"
+                    value={jobTitle}
+                    onChange={(e) => setJobTitle(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1">
+                  <label htmlFor={`${ids}-company`} className={APPLY_LABEL}>
+                    Company (optional)
+                  </label>
+                  <input
+                    id={`${ids}-company`}
+                    className={APPLY_INPUT}
+                    placeholder="Read from the posting"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                  />
+                </div>
+                <div className="grid gap-1 sm:col-span-2">
+                  <label htmlFor={`${ids}-url`} className={APPLY_LABEL}>
+                    Job link (optional)
+                  </label>
+                  <input
+                    id={`${ids}-url`}
+                    type="text"
+                    inputMode="url"
+                    autoComplete="url"
+                    spellCheck={false}
+                    className={APPLY_INPUT}
+                    placeholder="https://"
+                    value={jobUrl}
+                    onChange={(e) => setJobUrl(e.target.value)}
+                    onBlur={() => setLinkTouched(true)}
+                    aria-invalid={linkInvalid ? true : undefined}
+                    aria-describedby={idList(linkInvalid && `${ids}-url-error`)}
+                  />
+                  {linkInvalid ? (
+                    <span id={`${ids}-url-error`} className="text-[length:var(--fs-2xs)] text-bad">
+                      {linkError}
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </div>
-            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+          ) : (
+            <div className="flex flex-col gap-3" {...dialogTabPanelProps(ids, 'tailoring')}>
               <div className="grid min-w-0 gap-1">
                 <label htmlFor={`${ids}-resume`} className={APPLY_LABEL}>
                   Résumé
@@ -330,54 +387,49 @@ export function NewKitDialog({
                   options={TONES.map((t) => ({ value: t.value, label: t.label }))}
                 />
               </div>
+              <div className="grid gap-1">
+                <label htmlFor={`${ids}-notes`} className={APPLY_LABEL}>
+                  Notes for the writer (optional)
+                </label>
+                <textarea
+                  id={`${ids}-notes`}
+                  rows={3}
+                  maxLength={2000}
+                  className={APPLY_TEXTAREA}
+                  placeholder="What to stress or leave out, e.g. “lead with my payments work”."
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                />
+              </div>
+              <KitOutputs busy={busy} />
             </div>
-            <div className="grid gap-1">
-              <label htmlFor={`${ids}-notes`} className={APPLY_LABEL}>
-                Notes for the writer (optional)
-              </label>
-              <textarea
-                id={`${ids}-notes`}
-                rows={2}
-                maxLength={2000}
-                className={APPLY_TEXTAREA}
-                placeholder="What to stress or leave out, e.g. “lead with my payments work”."
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-              />
-            </div>
-            <KitOutputs busy={busy} />
-            {error ? (
-              <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
-                {error}
-              </p>
-            ) : null}
-          </div>
+          )}
         </div>
         <div className="jobs-dialog__foot">
-          <div className="me-auto flex flex-wrap items-center gap-2.5">
-            <FormProgressPill
-              completed={readySteps}
-              total={2}
-              nextLabel={
-                tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
-              }
-            />
-            <DialogShortcutHint label="to build" />
-          </div>
-          <PipelineDialogCancel />
-          <button
-            tabIndex={busy || tooShort || !activeResumeId ? -1 : 0}
-            type="submit"
-            className="jobs-btn-hue"
-            disabled={busy || tooShort || !activeResumeId}
-          >
-            {busy ? (
-              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-            ) : (
-              <SparklesIcon className="size-3.5" aria-hidden />
-            )}
-            {busy ? 'Building your kit…' : 'Build kit'}
-          </button>
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'tailoring' ? 'Résumé & Tailoring' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={onClose}
+            leading={
+              <FormProgressPill
+                completed={readySteps}
+                total={2}
+                nextLabel={
+                  tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
+                }
+              />
+            }
+            formId={`${ids}-form`}
+            submitLabel="Build kit"
+            submittingLabel="Building your kit…"
+            submitIcon={<SparklesIcon className="size-3.5" aria-hidden />}
+            submitDisabled={!canBuild}
+            submitting={busy}
+            allowEarlySubmit={canBuild}
+          />
         </div>
       </form>
     </PipelineDialog>

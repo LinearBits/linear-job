@@ -1,5 +1,12 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
 import { PencilIcon, PlusIcon, SearchIcon } from 'lucide-react';
+import {
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
+  useDialogTabs,
+  type DialogStepTabItem,
+} from '@linearbits/design/ui/DialogStudio';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { matchText } from './GuidesData';
@@ -278,6 +285,29 @@ function Edit({
     : cols;
   const [dirty, setDirty] = useState(false);
   const [missingName, setMissingName] = useState(false);
+  const useTabs = fields.length >= 6;
+  const splitAt = apps ? Math.min(5, fields.length) : Math.ceil(fields.length / 2);
+  const coreFields = useTabs ? fields.slice(0, splitAt) : fields;
+  const extraFields = useTabs ? fields.slice(splitAt) : [];
+  const tabIds = useMemo(() => ['core', 'details'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: `${sheet.name}:${row ? 'edit' : 'new'}` });
+  const visibleFields = !useTabs ? fields : tabs.activeTab === 'core' ? coreFields : extraFields;
+  const coreFilled = coreFields.filter((c) => Boolean(value(draft, c).trim())).length;
+  const extraFilled = extraFields.filter((c) => Boolean(value(draft, c).trim())).length;
+  const stepTabItems: readonly DialogStepTabItem<'core' | 'details'>[] = [
+    {
+      id: 'core',
+      label: apps ? 'Overview' : 'Core',
+      description: missingName ? '1 error' : `${coreFilled} of ${coreFields.length} filled`,
+      status: missingName ? 'error' : value(draft, 'A').trim() ? 'complete' : 'pending',
+    },
+    {
+      id: 'details',
+      label: 'More Details',
+      description: extraFilled > 0 ? `${extraFilled} of ${extraFields.length} filled` : 'Optional',
+      status: extraFilled > 0 ? 'complete' : 'optional',
+    },
+  ];
   return (
     <SideSheet
       title={(row ? 'Edit ' : 'Add ') + (apps ? 'application' : 'record')}
@@ -289,20 +319,51 @@ function Edit({
       onClose={close}
       dirty={dirty}
       busy={busy}
+      scrollResetKey={useTabs ? tabs.activeTab : undefined}
+      tabs={
+        useTabs ? (
+          <DialogStepTabs
+            idPrefix={id}
+            surface="studio"
+            aria-label="Record sections"
+            items={stepTabItems}
+            value={tabs.activeTab}
+            onChange={tabs.setActiveTab}
+          />
+        ) : undefined
+      }
+      shortcutHint={useTabs ? null : undefined}
       footer={
-        <div className="jt-tools">
-          {warning}
-          <button
-            tabIndex={busy ? -1 : 0}
-            type="submit"
-            form={id}
-            className="jobs-btn-hue"
-            disabled={busy}
-          >
-            {busy ? 'Saving…' : 'Apply changes'}
-          </button>
-          <SideSheetCancel />
-        </div>
+        useTabs ? (
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'details' ? 'More Details' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            onCancel={close}
+            leading={warning}
+            formId={id}
+            submitLabel="Apply changes"
+            submittingLabel="Saving…"
+            submitting={busy}
+            allowEarlySubmit
+          />
+        ) : (
+          <div className="jt-tools">
+            {warning}
+            <button
+              tabIndex={busy ? -1 : 0}
+              type="submit"
+              form={id}
+              className="jobs-btn-hue"
+              disabled={busy}
+            >
+              {busy ? 'Saving…' : 'Apply changes'}
+            </button>
+            <SideSheetCancel />
+          </div>
+        )
       }
     >
       <form
@@ -314,7 +375,11 @@ function Edit({
           if (busy) return;
           if (!value(draft, 'A').trim()) {
             setMissingName(true);
-            e.currentTarget.querySelector<HTMLElement>('textarea, input, select')?.focus();
+            if (useTabs) tabs.setActiveTab('core');
+            const form = e.currentTarget;
+            window.requestAnimationFrame(() =>
+              form.querySelector<HTMLElement>('textarea, input, select')?.focus(),
+            );
             return;
           }
           void save(draft);
@@ -336,71 +401,73 @@ function Edit({
             </ol>
           </details>
         ) : null}
-        {fields.map((c) => {
-          const label = value(sheet.rows[5], c);
-          const cell = draft[c];
-          const options = sheet.choices[c];
-          const set = (text: string) => {
-            if (c === 'A') setMissingName(false);
-            setDirty(true);
-            setDraft({ ...draft, [c]: editedCell(row?.[c], text) });
-          };
-          const props = {
-            value: cell?.text ?? '',
-            required: c === 'A' || (apps && c === 'D'),
-            'aria-label': label,
-            maxLength: 32767,
-          };
-          return (
-            <div className="jt-field" key={c}>
-              <label className="jt-field">
-                {label}
-                {options ? (
-                  <select
-                    value={props.value}
-                    aria-label={label}
-                    required={props.required}
-                    onChange={(e) => set(e.target.value)}
-                  >
-                    <option value="">Choose…</option>
-                    {props.value && !options.includes(props.value) && (
-                      <option>{props.value}</option>
-                    )}
-                    {options.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                ) : sheet.dates.has(c) ? (
-                  <input
-                    type="date"
-                    {...props}
-                    disabled={apps && c === 'E' && value(draft, 'D') === 'Closed'}
-                    onChange={(e) => set(e.target.value)}
-                  />
-                ) : (
-                  <textarea
-                    {...props}
-                    rows={props.value.length > 60 ? 4 : 1}
-                    onChange={(e) => set(e.target.value)}
-                  />
+        <div className="contents" {...(useTabs ? dialogTabPanelProps(id, tabs.activeTab) : {})}>
+          {visibleFields.map((c) => {
+            const label = value(sheet.rows[5], c);
+            const cell = draft[c];
+            const options = sheet.choices[c];
+            const set = (text: string) => {
+              if (c === 'A') setMissingName(false);
+              setDirty(true);
+              setDraft({ ...draft, [c]: editedCell(row?.[c], text) });
+            };
+            const props = {
+              value: cell?.text ?? '',
+              required: c === 'A' || (apps && c === 'D'),
+              'aria-label': label,
+              maxLength: 32767,
+            };
+            return (
+              <div className="jt-field" key={c}>
+                <label className="jt-field">
+                  {label}
+                  {options ? (
+                    <select
+                      value={props.value}
+                      aria-label={label}
+                      required={props.required}
+                      onChange={(e) => set(e.target.value)}
+                    >
+                      <option value="">Choose…</option>
+                      {props.value && !options.includes(props.value) && (
+                        <option>{props.value}</option>
+                      )}
+                      {options.map((option) => (
+                        <option key={option}>{option}</option>
+                      ))}
+                    </select>
+                  ) : sheet.dates.has(c) ? (
+                    <input
+                      type="date"
+                      {...props}
+                      disabled={apps && c === 'E' && value(draft, 'D') === 'Closed'}
+                      onChange={(e) => set(e.target.value)}
+                    />
+                  ) : (
+                    <textarea
+                      {...props}
+                      rows={props.value.length > 60 ? 4 : 1}
+                      onChange={(e) => set(e.target.value)}
+                    />
+                  )}
+                </label>
+                {c === 'A' && missingName && <small role="alert">Enter a value for {label}.</small>}
+                {apps && c === 'E' && (
+                  <small>
+                    {value(draft, 'D') === 'Closed'
+                      ? 'Closed applications have no reminders.'
+                      : history?.at(-1)?.kind === 'done' &&
+                          value(row, 'D') === value(draft, 'D') &&
+                          value(row, 'G') === value(draft, 'G')
+                        ? 'This follow-up is done. Set a date, change the stage or add a new next step to restart reminders.'
+                        : 'Leave blank to schedule the next review automatically.'}
+                  </small>
                 )}
-              </label>
-              {c === 'A' && missingName && <small role="alert">Enter a value for {label}.</small>}
-              {apps && c === 'E' && (
-                <small>
-                  {value(draft, 'D') === 'Closed'
-                    ? 'Closed applications have no reminders.'
-                    : history?.at(-1)?.kind === 'done' &&
-                        value(row, 'D') === value(draft, 'D') &&
-                        value(row, 'G') === value(draft, 'G')
-                      ? 'This follow-up is done. Set a date, change the stage or add a new next step to restart reminders.'
-                      : 'Leave blank to schedule the next review automatically.'}
-                </small>
-              )}
-              {cell?.href && <small>{show(cell)}</small>}
-            </div>
-          );
-        })}
+                {cell?.href && <small>{show(cell)}</small>}
+              </div>
+            );
+          })}
+        </div>
       </form>
     </SideSheet>
   );

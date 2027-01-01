@@ -56,15 +56,19 @@ describe('NewKitDialog', () => {
 
   it('waits for a full posting, then builds the kit and shows its documents', async () => {
     const onCreated = renderDialog();
-    await screen.findByRole('option', { name: 'Main résumé' });
-    const build = screen.getByRole('button', { name: 'Build kit' }) as HTMLButtonElement;
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: 'Too short' } });
-    expect(build.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Next: Résumé & Tailoring/ }));
+    await screen.findByRole('option', { name: 'Main résumé' });
+    expect((screen.getByRole('button', { name: 'Build kit' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: POSTING } });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Résumé & Tailoring/ }));
     fireEvent.change(screen.getByLabelText('Notes for the writer (optional)'), {
       target: { value: 'Lead with payments' },
     });
-    fireEvent.click(build);
+    fireEvent.click(screen.getByRole('button', { name: 'Build kit' }));
     await waitFor(() =>
       expect(api.createKit).toHaveBeenCalledWith({
         resumeId: 'r1',
@@ -89,16 +93,24 @@ describe('NewKitDialog', () => {
       ),
     );
     renderDialog();
-    await screen.findByRole('option', { name: 'Main résumé' });
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: POSTING } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Build kit' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Build kit' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Add them and try again/);
   });
 
   it('adds https:// to a bare job link and refuses one that is not a web address', async () => {
     renderDialog();
-    await screen.findByRole('option', { name: 'Main résumé' });
     fireEvent.change(screen.getByLabelText('Job description'), { target: { value: POSTING } });
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Build kit' }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
     const link = screen.getByLabelText('Job link (optional)');
     fireEvent.change(link, { target: { value: 'not a link' } });
     fireEvent.blur(link);
@@ -120,6 +132,7 @@ describe('NewKitDialog', () => {
       .mockResolvedValueOnce({ ok: false, error: 'offline', status: 0 } as never)
       .mockResolvedValueOnce({ ok: true, data: [{ id: 'r1', title: 'Main résumé' }] } as never);
     renderDialog();
+    fireEvent.click(screen.getByRole('tab', { name: /Résumé & Tailoring/ }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Could not load your résumés/);
     expect(screen.queryByText('Add a résumé first')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));

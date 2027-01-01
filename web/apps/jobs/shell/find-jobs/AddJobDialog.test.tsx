@@ -58,6 +58,7 @@ describe('AddJobDialog', () => {
 
   function openCapture() {
     draw({ company: 'Solaris', title: 'Engineer' });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Description & Match/ }));
     fireEvent.change(screen.getByLabelText(/Job description/i), {
       target: { value: 'Remote with benefits' },
     });
@@ -79,8 +80,9 @@ describe('AddJobDialog', () => {
       expect(screen.getByRole('link', { name: 'Open Pipeline' }).getAttribute('href')).toContain(
         '?app=' + row?.id,
       );
+      fireEvent.click(screen.getByRole('tab', { name: /Role & Link/ }));
       fireEvent.change(screen.getByLabelText(/Role title/i), { target: { value: 'Researcher' } });
-      fireEvent.click(submit);
+      fireEvent.click(screen.getByRole('button', { name: 'Save to Pipeline' }));
       expect(listGuestApplications().length).toBe(2);
       expect(api.createManualApplication).not.toHaveBeenCalled();
     } finally {
@@ -134,10 +136,11 @@ describe('AddJobDialog', () => {
 
   it('rejects non-web links before a write', () => {
     const submit = openCapture();
+    fireEvent.click(screen.getByRole('tab', { name: /Role & Link/ }));
     fireEvent.change(screen.getByLabelText(/Job link/), {
       target: { value: 'ftp://files.example.org/jobs' },
     });
-    fireEvent.click(submit);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Pipeline' }));
     expect(screen.getByRole('alert').textContent).toMatch(/http or https/);
     expect(api.createManualApplication).not.toHaveBeenCalled();
   });

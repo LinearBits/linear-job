@@ -1,3 +1,4 @@
+import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import type { StarterPickerItem } from '../StarterPicker';
 import { coverStarters } from '../starterTemplates';
 import { formatShortDate } from '@jobs/lib/format';
@@ -5,6 +6,28 @@ import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply
 import { formatResumeAiError, isUpgradeError } from '@jobs/shell/resumes/formatResumeAiError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
+
+export type LetterJob = Pick<JobSummary, 'id' | 'title' | 'companyName'> & { manual?: true };
+
+export function trackedLetterJobs(
+  applications: readonly Application[],
+  previous: readonly LetterJob[] = [],
+): LetterJob[] {
+  const jobs = new Map(previous.map((job) => [job.id, job]));
+  for (const app of applications) {
+    if (app.job?.id) {
+      if (!jobs.has(app.job.id)) jobs.set(app.job.id, app.job);
+      continue;
+    }
+    const title = app.jobTitle?.trim();
+    const companyName = app.jobCompany?.trim();
+    if (!app.id || !title || !companyName) continue;
+    // This key selects a draft target only. The API accepts posting IDs, never application IDs.
+    const id = 'application:' + app.id;
+    jobs.set(id, { id, title, companyName, manual: true });
+  }
+  return [...jobs.values()];
+}
 
 export const LETTER_PAGE_SIZE = 12;
 export const JOB_SEARCH_PAGE_SIZE = 100;

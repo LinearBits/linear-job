@@ -134,6 +134,52 @@ describe('CoverLettersPanel', () => {
     expect(jobsApi.listApplicationsStrict).toHaveBeenCalledTimes(2);
   });
 
+  it('saves a manual role without using its application ID as a posting ID', async () => {
+    const application = {
+      id: 'manual-1',
+      job: null,
+      jobTitle: 'QA Engineer',
+      jobCompany: 'Juniper',
+    };
+    jobsApi.listApplicationsStrict.mockResolvedValueOnce({
+      applications: [application, application],
+      total: 2,
+      limit: 100,
+      offset: 0,
+    });
+    render(
+      <MemoryRouter>
+        <CoverLettersPanel resumes={[{ id: 'r1', title: 'Riley' } as ResumeSummary]} jobs={[]} />
+      </MemoryRouter>,
+    );
+    const search = await screen.findByRole('textbox', { name: 'Find tracked job' });
+    fireEvent.change(search, { target: { value: 'Juniper' } });
+    const option = await screen.findByRole<HTMLOptionElement>('option', {
+      name: 'QA Engineer — Juniper',
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Job' }), {
+      target: { value: option.value },
+    });
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText(/AI generation requires a linked job posting/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Generate with AI' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    fireEvent.change(screen.getByRole('textbox', { name: 'Cover letter draft' }), {
+      target: { value: 'My letter' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save cover letter' }));
+    await waitFor(() => expect(api.createCoverLetter).toHaveBeenCalledTimes(1));
+    const [saved] = api.createCoverLetter.mock.calls[0]!;
+    expect(saved).toMatchObject({
+      jobTitle: 'QA Engineer',
+      jobCompany: 'Juniper',
+      title: 'Juniper — QA Engineer',
+    });
+    expect(saved).not.toHaveProperty('jobId');
+  });
+
   it('loads an older tracked job when a search has more than 100 matches', async () => {
     const recentJobs = Array.from({ length: 100 }, (_, index) => ({
       job: { id: `job-${index}`, title: 'Engineer', companyName: `Company ${index}` },

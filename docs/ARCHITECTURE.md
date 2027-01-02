@@ -1028,6 +1028,10 @@ rejection reply promises feedback.
 
 ### The writing library
 
+The cover-letter picker includes tracked postings and roles added by hand. A letter for a
+manual role saves its company and title without a posting ID. The member can use a template
+or write the letter directly. Generating a letter from the picker needs a linked posting.
+
 `/jobs/apply/templates`, Draft a message on an application, the inbox reply box, New message and the
 Reach out dialog share one library (`web/apps/jobs/shell/apply/templates/`): 99 written templates,
 the 32 letters and 214 answers above, and the person's own

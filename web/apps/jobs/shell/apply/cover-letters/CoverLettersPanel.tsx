@@ -9,7 +9,7 @@ import type { HostedDraftAllowance, ResumeSummary } from '@jobs/shell/resumes/da
 import { useResumeAiRoute } from '@jobs/shell/resumes/studio/useStudioServices';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { formatResumeAiError, isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
-import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
+import type { LetterJob } from './coverLetterHelpers';
 import { getCachedCandidateEnrichment } from '@jobs/shell/hub/auto-apply/inferredAnswerStore';
 import {
   createCoverLetter,
@@ -47,7 +47,7 @@ export function CoverLettersPanel({
   onRetrySources,
 }: {
   resumes: ResumeSummary[];
-  jobs: JobSummary[];
+  jobs: LetterJob[];
   /** The résumés or tracked jobs could not be read, so the pickers may be incomplete. */
   sourcesError?: string | null;
   onRetrySources?: () => void;
@@ -73,8 +73,7 @@ export function CoverLettersPanel({
   useEffect(() => {
     if (!resumeId && resumes[0]) setResumeId(resumes[0].id);
   }, [resumeId, resumes]);
-  const [jobId, setJobId] = useState('');
-  const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
+  const [selectedJob, setSelectedJob] = useState<LetterJob | null>(null);
   const [tone, setTone] = useState('professional');
   const [draft, setDraft] = useState('');
   const draftRef = useRef<HTMLTextAreaElement>(null);
@@ -132,7 +131,9 @@ export function CoverLettersPanel({
       ? [selectedJob, ...visibleJobs]
       : visibleJobs;
 
+  const jobId = selectedJob?.id ?? '';
   const pickedJob = jobOptions.find((job) => job.id === jobId);
+  const postingId = pickedJob?.manual ? undefined : pickedJob?.id;
   const myName = useTemplateProfileName();
   const known = useMemo(
     () => ({ role: pickedJob?.title, company: pickedJob?.companyName, myName }),
@@ -177,7 +178,6 @@ export function CoverLettersPanel({
   const handleUseStarter = (id: string) => {
     const starter = coverStarters.find((item) => item.id === id);
     if (!starter) return;
-    const job = jobOptions.find((item) => item.id === jobId);
     const cached = getCachedCandidateEnrichment(auth?.profile?.id, runtime);
     const candidate = cached
       ? {
@@ -188,7 +188,7 @@ export function CoverLettersPanel({
         }
       : undefined;
     replaceDraft(
-      fillCoverStarter(starter, job, candidate),
+      fillCoverStarter(starter, pickedJob, candidate),
       'Draft replaced with a sample letter.',
       starter.tone,
     );
@@ -196,7 +196,8 @@ export function CoverLettersPanel({
   };
 
   const handleGenerate = async (hosted = false) => {
-    if (generatingRef.current || !resumeId || !jobId || (hosted ? !hostedDrafts : aiLocked)) return;
+    if (generatingRef.current || !resumeId || !postingId || (hosted ? !hostedDrafts : aiLocked))
+      return;
     generatingRef.current = true;
     setGenerating(true);
     setError(null);
@@ -204,7 +205,7 @@ export function CoverLettersPanel({
     try {
       const res = await generateCoverLetter({
         resumeId,
-        jobId,
+        jobId: postingId,
         tone,
         ...(hosted ? { hosted: true } : {}),
       });
@@ -295,9 +296,9 @@ export function CoverLettersPanel({
     setError(null);
     const version = formRevision.current;
     try {
-      const job = jobOptions.find((j) => j.id === jobId);
+      const job = pickedJob;
       await createCoverLetter({
-        ...(jobId ? { jobId } : {}),
+        ...(postingId ? { jobId: postingId } : {}),
         ...(job?.title ? { jobTitle: job.title } : {}),
         ...(job?.companyName ? { jobCompany: job.companyName } : {}),
         title:
@@ -317,15 +318,17 @@ export function CoverLettersPanel({
     }
   };
 
-  const generateBlocker: CoverLetterGenerateBlocker = aiLocked
-    ? null
-    : resumes.length === 0
-      ? 'resume'
-      : jobs.length === 0
-        ? 'job'
-        : !resumeId || !jobId
-          ? 'pick'
-          : null;
+  const generateBlocker: CoverLetterGenerateBlocker = pickedJob?.manual
+    ? 'manual'
+    : aiLocked
+      ? null
+      : resumes.length === 0
+        ? 'resume'
+        : jobOptions.length === 0
+          ? 'job'
+          : !resumeId || !jobId
+            ? 'pick'
+            : null;
 
   if (library.loading) return <PanelLoading label="Loading cover letters" />;
 
@@ -356,7 +359,6 @@ export function CoverLettersPanel({
         jobOptions={jobOptions}
         onJobChange={(id) => {
           formRevision.current += 1;
-          setJobId(id);
           setSelectedJob(jobOptions.find((job) => job.id === id) ?? null);
         }}
         jobSearch={jobSearchState.jobSearch}

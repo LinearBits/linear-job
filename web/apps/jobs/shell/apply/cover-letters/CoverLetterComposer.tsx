@@ -21,7 +21,7 @@ import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProv
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { HostedDraftAllowance, ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import type { JobsFeatureState } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
+import type { LetterJob } from './coverLetterHelpers';
 import { ApplyCard } from '../ApplyCard';
 import { StarterPicker } from '../StarterPicker';
 import { TemplateFieldGuide } from '../TemplateFieldGuide';
@@ -55,7 +55,7 @@ import {
   scanCoverLetterCliches,
 } from './coverLetterHelpers';
 
-export type CoverLetterGenerateBlocker = 'resume' | 'job' | 'pick' | null;
+export type CoverLetterGenerateBlocker = 'resume' | 'job' | 'pick' | 'manual' | null;
 
 /** Cover letter authoring card: source pickers, AI generation/refinement, editor, and save actions. */
 export function CoverLetterComposer({
@@ -110,7 +110,7 @@ export function CoverLetterComposer({
   tone: string;
   onToneChange: (tone: string) => void;
   jobId: string;
-  jobOptions: JobSummary[];
+  jobOptions: LetterJob[];
   onJobChange: (id: string) => void;
   jobSearch: string;
   onJobSearchChange: (value: string) => void;
@@ -151,6 +151,7 @@ export function CoverLetterComposer({
   onSave: () => void;
 }) {
   const generateHintId = useId();
+  const cannotGenerate = generating || !resumeId || !jobId || generateBlocker === 'manual';
   const draftWarningId = useId();
   const [showKit, setShowKit] = useState(false);
   const [kitValue, setKitValue] = useState<KitValue>({});
@@ -271,7 +272,9 @@ export function CoverLetterComposer({
             ) : null}
             {generateBlocker ? (
               <p id={generateHintId}>
-                {generateBlocker === 'resume' ? (
+                {generateBlocker === 'manual' ? (
+                  'Write a letter or use a template for this role. AI generation requires a linked job posting.'
+                ) : generateBlocker === 'resume' ? (
                   <>
                     Generate needs a résumé.{' '}
                     <Link
@@ -284,7 +287,7 @@ export function CoverLetterComposer({
                   </>
                 ) : generateBlocker === 'job' ? (
                   <>
-                    Generate writes to a job in your tracker, and you haven’t saved one yet.{' '}
+                    Select a tracked posting to generate a letter.{' '}
                     <Link
                       to={JOBS_PATHS.search}
                       className="font-medium text-accent hover:underline"
@@ -302,10 +305,10 @@ export function CoverLetterComposer({
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             {hostedDrafts ? (
               <button
-                tabIndex={generating || !resumeId || !jobId ? -1 : 0}
+                tabIndex={cannotGenerate ? -1 : 0}
                 type="button"
                 onClick={() => onGenerate(true)}
-                disabled={generating || !resumeId || !jobId}
+                disabled={cannotGenerate}
                 className={APPLY_BTN_SECONDARY}
               >
                 <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
@@ -315,8 +318,8 @@ export function CoverLetterComposer({
             <button
               type="button"
               onClick={() => onGenerate()}
-              disabled={generating || !resumeId || !jobId || aiLocked}
-              tabIndex={generating || !resumeId || !jobId || aiLocked ? -1 : 0}
+              disabled={cannotGenerate || aiLocked}
+              tabIndex={cannotGenerate || aiLocked ? -1 : 0}
               {...(generateBlocker ? { 'aria-describedby': generateHintId } : {})}
               className={cn(APPLY_BTN_SECONDARY, 'relative')}
             >

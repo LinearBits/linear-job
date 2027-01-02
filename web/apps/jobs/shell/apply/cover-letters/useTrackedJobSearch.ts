@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
-import { listApplicationsStrict, type JobSummary } from '@jobs/shell/jobs/data/jobsApi';
-import { JOB_SEARCH_PAGE_SIZE } from './coverLetterHelpers';
+import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
+import { JOB_SEARCH_PAGE_SIZE, trackedLetterJobs, type LetterJob } from './coverLetterHelpers';
 
 interface TrackedJobSearchPage {
-  jobs: JobSummary[];
+  jobs: LetterJob[];
   total: number;
   offset: number;
 }
@@ -49,13 +49,8 @@ export function useTrackedJobSearch(signedIn: boolean) {
           offset: 0,
           search: debouncedSearch,
         });
-        const seen = new Set<string>();
         return {
-          jobs: page.applications.flatMap((app) => {
-            if (!app.job || seen.has(app.job.id)) return [];
-            seen.add(app.job.id);
-            return [app.job];
-          }),
+          jobs: trackedLetterJobs(page.applications),
           total: page.total,
           offset: page.applications.length,
         };
@@ -85,17 +80,8 @@ export function useTrackedJobSearch(signedIn: boolean) {
       });
       if (version !== jobSearchVersion.current) return;
       queryClient.setQueryData<TrackedJobSearchPage>(searchKey, (previous) => {
-        const prevJobs = previous?.jobs ?? [];
-        const seen = new Set(prevJobs.map((job) => job.id));
         return {
-          jobs: [
-            ...prevJobs,
-            ...page.applications.flatMap((app) => {
-              if (!app.job || seen.has(app.job.id)) return [];
-              seen.add(app.job.id);
-              return [app.job];
-            }),
-          ],
+          jobs: trackedLetterJobs(page.applications, previous?.jobs),
           total: page.total,
           offset:
             page.applications.length === 0

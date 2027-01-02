@@ -179,6 +179,56 @@ func TestExtractResumeEnrichmentDerivesStructuredSignals(t *testing.T) {
 	}
 }
 
+type retryEnrichmentStore struct {
+	*enrichmentFakeStore
+	fail bool
+}
+
+func (s *retryEnrichmentStore) ListAnswers(ctx context.Context, profileID string) ([]Answer, error) {
+	if s.fail {
+		return nil, context.DeadlineExceeded
+	}
+	return s.enrichmentFakeStore.ListAnswers(ctx, profileID)
+}
+
+func TestResumeEnrichmentRetriesPartialWrites(t *testing.T) {
+	store := &retryEnrichmentStore{enrichmentFakeStore: &enrichmentFakeStore{}, fail: true}
+	h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
+	id := uuid.NewString()
+	run := func() ResumeEnrichmentResult {
+		t.Helper()
+		opts := ResumeEnrichmentOptions{IncludeAnswers: true, IncludePreferences: true}
+		_, result, err := h.EnrichFromResumeMapping(t.Context(), proProfile().ID, id, sampleEnrichmentMapping, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	if first := run(); first.AnswersCreated != 0 || first.Metadata.MappingHash != "" {
+		t.Fatal("a failed answer read marked the whole résumé complete")
+	}
+	store.fail = false
+	if second := run(); second.AnswersCreated == 0 || second.SkippedDuplicate {
+		t.Fatal("missing answers were not retried")
+	}
+	if !run().SkippedDuplicate {
+		t.Fatal("successful retry did not restore duplicate suppression")
+	}
+}
+
+func TestResumeEnrichmentSkipsSupersededWorkBeforeFirstRead(t *testing.T) {
+	store := &enrichmentFakeStore{}
+	work := resumeEnrichmentWork{
+		h:       newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil),
+		baseCtx: t.Context(), resumeID: uuid.NewString(), mapping: sampleEnrichmentMapping,
+	}
+	slot := &resumeEnrichmentSlot{pending: &resumeEnrichmentWork{}}
+	newResumeEnrichmentRegistry().runOne(proProfile().ID, slot, work)
+	if store.profile != nil || len(store.answers) != 0 {
+		t.Fatal("superseded work populated the profile")
+	}
+}
+
 func TestEnrichFromResumeMappingFillBlankOnlyAndIdempotent(t *testing.T) {
 	store := &enrichmentFakeStore{
 		profile: &ApplicantProfile{

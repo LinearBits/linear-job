@@ -53,10 +53,11 @@ type ApplicationEventBus interface {
 }
 
 type inProcessApplicationEvents struct {
-	mu       sync.Mutex
-	now      func() time.Time
-	profiles map[string]*profileApplicationEvents
-	swept    time.Time
+	mu          sync.Mutex
+	now         func() time.Time
+	profiles    map[string]*profileApplicationEvents
+	swept       time.Time
+	cursorFloor uint64
 }
 
 type profileApplicationEvents struct {
@@ -145,7 +146,7 @@ func (b *inProcessApplicationEvents) Subscribe(profileID string, lastSeq uint64)
 func (b *inProcessApplicationEvents) state(profileID string, now time.Time) *profileApplicationEvents {
 	state, ok := b.profiles[profileID]
 	if !ok {
-		state = &profileApplicationEvents{subs: map[chan ApplicationEvent]struct{}{}}
+		state = &profileApplicationEvents{seq: b.cursorFloor, subs: map[chan ApplicationEvent]struct{}{}}
 		b.profiles[profileID] = state
 	}
 	state.touched = now
@@ -161,6 +162,8 @@ func (b *inProcessApplicationEvents) sweep(now time.Time) {
 	b.swept = now
 	for id, state := range b.profiles {
 		if len(state.subs) == 0 && now.Sub(state.touched) > applicationEventReplayTTL {
+			// Leave a gap so an old cursor cannot collide with a recreated stream.
+			b.cursorFloor = max(b.cursorFloor, state.seq+1)
 			delete(b.profiles, id)
 		}
 	}

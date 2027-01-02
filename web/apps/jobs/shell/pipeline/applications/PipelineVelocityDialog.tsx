@@ -86,7 +86,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 <Clock3Icon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                 Time in stage
               </h3>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5">
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(7.25rem,1fr))] gap-1.5">
                 {report.stageDwell.map((stage) => (
                   <div
                     key={stage.status}
@@ -116,7 +116,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                   <table className="w-full text-start tabular-nums">
                     <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
-                        <th className="py-1 font-medium">Channel</th>
+                        <th className="py-1 text-start font-medium">Channel</th>
                         <th className="py-1 text-end font-medium">Sent</th>
                         <th className="py-1 text-end font-medium">Int %</th>
                         <th className="py-1 text-end font-medium">Offer %</th>
@@ -151,7 +151,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                   <table className="w-full text-start tabular-nums">
                     <thead className="border-b border-edge text-[12px] text-ink3">
                       <tr>
-                        <th className="py-1 font-medium">Score band</th>
+                        <th className="py-1 text-start font-medium">Score band</th>
                         <th className="py-1 text-end font-medium">Sent</th>
                         <th className="py-1 text-end font-medium">Reply %</th>
                         <th className="py-1 text-end font-medium">Int %</th>
@@ -239,7 +239,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                     <table className="w-full text-start tabular-nums">
                       <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
-                          <th className="py-1 font-medium">Type</th>
+                          <th className="py-1 text-start font-medium">Type</th>
                           <th className="py-1 text-end font-medium">Sent</th>
                           <th className="py-1 text-end font-medium">Reply %</th>
                           <th className="py-1 text-end font-medium">Int %</th>
@@ -278,7 +278,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                     <table className="w-full text-start tabular-nums">
                       <thead className="border-b border-edge text-[12px] text-ink3">
                         <tr>
-                          <th className="py-1 font-medium">Source</th>
+                          <th className="py-1 text-start font-medium">Source</th>
                           <th className="py-1 text-end font-medium">Sent</th>
                           <th className="py-1 text-end font-medium">Reply %</th>
                           <th className="py-1 text-end font-medium">Int %</th>

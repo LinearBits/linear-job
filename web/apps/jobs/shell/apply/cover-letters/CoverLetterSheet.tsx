@@ -185,58 +185,60 @@ export function CoverLetterSheet({
           </>
         ) : (
           <>
-            <LetterStats text={openLetter.body} className="me-auto" />
-            <MoreMenu label="More letter actions" iconOnly>
-              {(close) => (
-                <>
-                  <MenuItem
-                    icon={CopyPlusIcon}
-                    label="Duplicate"
-                    hint="Save a copy to start a variant"
-                    disabled={duplicatingAny}
-                    close={close}
-                    onClick={() => onDuplicate(openLetter)}
-                  />
-                  <MenuItem
-                    icon={DownloadIcon}
-                    label="Download .txt"
-                    hint="Plain text for any application form"
-                    close={close}
-                    onClick={() =>
-                      downloadLetterTxt(letterTitle(openLetter), openLetter.body, () =>
-                        toast('Could not download the letter. Try again.', 'bad'),
-                      )
-                    }
-                  />
-                  <MenuItem
-                    icon={Trash2Icon}
-                    label="Delete"
-                    hint="Remove this letter for good"
-                    disabled={deletingAny}
-                    close={close}
-                    onClick={() => onRequestDelete(openLetter.id)}
-                  />
-                </>
-              )}
-            </MoreMenu>
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => onCopy(openLetter.body)}
-              className={APPLY_BTN_SECONDARY}
-            >
-              <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Copy
-            </button>
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => onStartEdit(openLetter)}
-              className={APPLY_BTN_PRIMARY}
-            >
-              <PencilIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Edit
-            </button>
+            <LetterStats text={openLetter.body} className="me-auto min-w-0 truncate" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <MoreMenu label="More letter actions" iconOnly>
+                {(close) => (
+                  <>
+                    <MenuItem
+                      icon={CopyPlusIcon}
+                      label="Duplicate"
+                      hint="Save a copy to start a variant"
+                      disabled={duplicatingAny}
+                      close={close}
+                      onClick={() => onDuplicate(openLetter)}
+                    />
+                    <MenuItem
+                      icon={DownloadIcon}
+                      label="Download .txt"
+                      hint="Plain text for any application form"
+                      close={close}
+                      onClick={() =>
+                        downloadLetterTxt(letterTitle(openLetter), openLetter.body, () =>
+                          toast('Could not download the letter. Try again.', 'bad'),
+                        )
+                      }
+                    />
+                    <MenuItem
+                      icon={Trash2Icon}
+                      label="Delete"
+                      hint="Remove this letter for good"
+                      disabled={deletingAny}
+                      close={close}
+                      onClick={() => onRequestDelete(openLetter.id)}
+                    />
+                  </>
+                )}
+              </MoreMenu>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => onCopy(openLetter.body)}
+                className={APPLY_BTN_SECONDARY}
+              >
+                <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Copy
+              </button>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => onStartEdit(openLetter)}
+                className={APPLY_BTN_PRIMARY}
+              >
+                <PencilIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Edit
+              </button>
+            </div>
           </>
         )
       }

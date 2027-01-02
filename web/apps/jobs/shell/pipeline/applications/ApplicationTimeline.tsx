@@ -287,6 +287,8 @@ export function ApplicationTimeline({
           }}
         >
           <input
+            id={`timeline-update-${app.id}`}
+            name="timelineUpdate"
             type="text"
             value={draft}
             maxLength={2000}

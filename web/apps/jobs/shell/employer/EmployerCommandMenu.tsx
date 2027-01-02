@@ -167,6 +167,8 @@ export function EmployerCommandMenu({
               Employer quick switcher
             </span>
             <input
+              id="employer-command-search"
+              name="employerCommandSearch"
               className="h-9 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink3"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

@@ -254,6 +254,7 @@ export function ContactSheet({
             <label className="grid gap-1">
               <span className="font-medium text-ink2">Full name</span>
               <input
+                name="fullName"
                 required
                 autoFocus
                 value={draft.fullName}
@@ -266,6 +267,7 @@ export function ContactSheet({
               <label className="grid gap-1">
                 <span className="font-medium text-ink2">Company</span>
                 <input
+                  name="companyName"
                   required
                   value={draft.companyName}
                   onChange={(e) => set({ companyName: e.target.value })}
@@ -276,6 +278,7 @@ export function ContactSheet({
               <label className="grid gap-1">
                 <span className="font-medium text-ink2">Title or team</span>
                 <input
+                  name="role"
                   value={draft.role}
                   onChange={(e) => set({ role: e.target.value })}
                   placeholder="Engineering manager"
@@ -286,6 +289,7 @@ export function ContactSheet({
             <label className="grid gap-1">
               <span className="font-medium text-ink2">Relationship</span>
               <select
+                name="relationship"
                 value={draft.relationship}
                 onChange={(e) => set({ relationship: e.target.value as ContactRelationship })}
                 className={FIELD}
@@ -306,6 +310,7 @@ export function ContactSheet({
                   Email <span className="font-normal text-ink3">(optional)</span>
                 </span>
                 <input
+                  name="email"
                   type="email"
                   value={draft.email}
                   onChange={(e) => set({ email: e.target.value })}
@@ -317,6 +322,7 @@ export function ContactSheet({
                   LinkedIn URL <span className="font-normal text-ink3">(optional)</span>
                 </span>
                 <input
+                  name="linkedinUrl"
                   type="url"
                   value={draft.linkedinUrl}
                   onChange={(e) => set({ linkedinUrl: e.target.value })}
@@ -329,6 +335,7 @@ export function ContactSheet({
               <label className="grid gap-1">
                 <span className="font-medium text-ink2">Lead status</span>
                 <select
+                  name="leadStatus"
                   value={draft.leadStatus}
                   onChange={(e) => set({ leadStatus: e.target.value as ContactLeadStatus })}
                   className={FIELD}
@@ -347,6 +354,7 @@ export function ContactSheet({
                 </div>
                 <input
                   id={`${formId}-followup`}
+                  name="nextFollowUpAt"
                   type="date"
                   value={draft.nextFollowUpAt}
                   onChange={(e) => set({ nextFollowUpAt: e.target.value })}
@@ -370,6 +378,7 @@ export function ContactSheet({
                 Tags <span className="font-normal text-ink3">(optional, comma separated)</span>
               </span>
               <input
+                name="tags"
                 value={draft.tags}
                 onChange={(e) => set({ tags: e.target.value })}
                 placeholder="e.g. w2-contract, golang, recruiter"

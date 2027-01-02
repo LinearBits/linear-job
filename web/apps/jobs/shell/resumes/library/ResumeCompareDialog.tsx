@@ -154,6 +154,8 @@ export function ResumeCompareDialog({
       <div className="resume-compare">
         <div className="resume-compare__pickers">
           <select
+            id="resume-compare-first"
+            name="firstResume"
             value={leftId}
             onChange={(event) => {
               if (event.target.value === rightId) setRightId(leftId);
@@ -168,6 +170,8 @@ export function ResumeCompareDialog({
             ))}
           </select>
           <select
+            id="resume-compare-second"
+            name="secondResume"
             value={rightId}
             onChange={(event) => {
               if (event.target.value === leftId) setLeftId(rightId);
@@ -240,9 +244,9 @@ export function ResumeCompareDialog({
                     ] as const
                   ).map(([label, list, tone], index) => (
                     <div key={index} className="resume-panel__section min-w-0">
-                      <h3 className="resume-panel__heading truncate" title={label}>
-                        {label}
-                        <span className="resume-panel__heading-aside">{list.length}</span>
+                      <h3 className="resume-panel__heading min-w-0" title={label}>
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="resume-panel__heading-aside shrink-0">{list.length}</span>
                       </h3>
                       {list.length ? (
                         <div className="resume-chips">

@@ -88,6 +88,7 @@ export function ProfileTextField({
       <Field label={label}>
         <input
           id={bindings.fieldId(field)}
+          name={field}
           className={INPUT_CLASS}
           {...(type ? { type } : {})}
           {...(placeholder ? { placeholder } : {})}
@@ -131,6 +132,7 @@ export function ProfileNumberField({
       <Field label={label}>
         <input
           id={bindings.fieldId(field)}
+          name={field}
           type="number"
           min={0}
           step={step ?? 0.01}

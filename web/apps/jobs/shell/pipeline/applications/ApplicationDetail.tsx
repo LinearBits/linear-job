@@ -395,7 +395,7 @@ export function ApplicationDetail({
       )}
       {signedIn ? (
         <ApplicationLeadMetadataPanel
-          key={app.id}
+          key={`lead:${app.id}`}
           app={app}
           canWrite={canWrite}
           onPatch={async (patch, base) => {
@@ -459,8 +459,6 @@ export function ApplicationDetail({
         onStartEditing={notesState.startEditing}
       />
 
-      {/* Its own key: ApplicationDetailFeatures below is keyed by the bare id, and
-          two siblings sharing a key make React leak a copy on every render. */}
       {signedIn && app.status !== 'tentative' ? (
         <Section
           title="Employer portal"
@@ -517,7 +515,7 @@ export function ApplicationDetail({
       </Section>
 
       <ApplicationDetailFeatures
-        key={app.id}
+        key={`features:${app.id}`}
         applicationId={app.id}
         status={app.status}
         revision={app.updatedAt}

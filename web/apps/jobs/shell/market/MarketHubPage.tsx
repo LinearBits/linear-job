@@ -2,6 +2,8 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BanknoteIcon, CalculatorIcon, KanbanIcon, ScaleIcon, SparklesIcon } from 'lucide-react';
 import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   COMP_LEVEL_LABELS,
@@ -63,6 +65,7 @@ function fmtMoney(amount: number, currency = 'USD'): string {
  * BLS/H-1B official reference bands — zero crawled market snapshots or DB load.
  */
 export function MarketHubPage() {
+  const runtime = useAppRuntime();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -389,7 +392,7 @@ export function MarketHubPage() {
             </label>
           </div>
           <Suspense fallback={<p className="text-xs text-ink3">Loading offer comparison…</p>}>
-            <OfferComparison currency={offersCurrency} bare />
+            <OfferComparison key={jobsAccountScope(runtime)} currency={offersCurrency} bare />
           </Suspense>
         </section>
       ) : (

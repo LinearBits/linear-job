@@ -1,3 +1,4 @@
+import { apiUrl } from '@linearbits/shared/api/request';
 import { platformFetch, platformFetchResult } from '@jobs/platform/api/platformClient';
 import type {
   ApplicationEventItem,
@@ -223,7 +224,7 @@ export function deleteInterviewPrepNote(id: string) {
 export function applicationsExportPath(format: 'csv' | 'json' = 'csv', status = ''): string {
   const sp = new URLSearchParams({ format });
   if (status) sp.set('status', status);
-  return `/api/jobs/applications/export?${sp}`;
+  return apiUrl(`/api/jobs/applications/export?${sp}`);
 }
 
 export async function getAnalyticsFunnel(days = 60): Promise<SearchFunnelAnalytics | null> {

@@ -30,6 +30,7 @@ import {
   useJobsAccessDenialReason,
   type JobsAccessDenialReason,
 } from '@jobs/platform/api/jobsAccessSignal';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { JobsRightRail } from '@jobs/shell/studio/JobsRightRail';
 import { JobsNavDrawer } from '@jobs/shell/studio/JobsNavDrawer';
@@ -114,7 +115,7 @@ export function JobsLayout() {
 }
 
 function JobsRailPulse() {
-  const activeApps = useActiveApplicationsCount();
+  const activeApps = useActiveApplicationsCount() ?? 0;
   const unreadInbox = useInboxUnread();
   const activeRole = useActiveRole();
   const triggerJump = () => {
@@ -147,7 +148,7 @@ function JobsRailPulse() {
           <span className="text-sm font-semibold tabular-nums text-ink">{activeApps}</span>
         </Link>
         <Link
-          to="/jobs/pipeline?tab=inbox"
+          to={JOBS_PATHS.inbox}
           aria-label={`${unreadInbox} unread inbox ${unreadInbox === 1 ? 'message' : 'messages'}`}
           className="flex min-w-0 flex-col gap-0.5 rounded-[var(--radius)] border border-border-muted bg-surface-100 px-2 py-1.5 no-underline transition-colors hover:border-border-control-hover hover:bg-surface-200 pointer-coarse:min-h-11"
         >

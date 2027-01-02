@@ -28,29 +28,38 @@ function openDb(): Promise<IDBDatabase> {
 
 export async function saveGuestResumeFile(resumeId: string, file: File): Promise<void> {
   const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, 'readwrite');
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.put({ resumeId, file } satisfies StoredResumeFile);
-    req.onerror = () => reject(req.error ?? new Error('IndexedDB put failed'));
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-  });
-  db.close();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.put({ resumeId, file } satisfies StoredResumeFile);
+      req.onerror = () => reject(req.error ?? new Error('IndexedDB put failed'));
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+    });
+  } finally {
+    db.close();
+  }
 }
 
 export async function getGuestResumeFile(resumeId: string): Promise<File | null> {
   try {
     const db = await openDb();
-    const record = await new Promise<StoredResumeFile | null>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(resumeId);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB get failed'));
-      req.onsuccess = () => resolve((req.result as StoredResumeFile | undefined) ?? null);
-    });
-    db.close();
-    return record?.file ?? null;
+    try {
+      const record = await new Promise<StoredResumeFile | null>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(resumeId);
+        req.onerror = () => reject(req.error ?? new Error('IndexedDB get failed'));
+        req.onsuccess = () => resolve((req.result as StoredResumeFile | undefined) ?? null);
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+      return record?.file ?? null;
+    } finally {
+      db.close();
+    }
   } catch {
     return null;
   }
@@ -59,16 +68,20 @@ export async function getGuestResumeFile(resumeId: string): Promise<File | null>
 export async function deleteGuestResumeFile(resumeId: string): Promise<boolean> {
   try {
     const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.delete(resumeId);
-      req.onerror = () => reject(req.error ?? new Error('IndexedDB delete failed'));
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
-    });
-    db.close();
-    return true;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.delete(resumeId);
+        req.onerror = () => reject(req.error ?? new Error('IndexedDB delete failed'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+        tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+      });
+      return true;
+    } finally {
+      db.close();
+    }
   } catch {
     return false;
   }

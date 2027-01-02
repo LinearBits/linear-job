@@ -153,7 +153,7 @@ describe('JobsLayout', () => {
       '/jobs/pipeline',
     );
     expect(screen.getByRole('link', { name: '2 unread inbox messages' }).getAttribute('href')).toBe(
-      '/jobs/pipeline?tab=inbox',
+      '/jobs/pipeline/inbox',
     );
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();

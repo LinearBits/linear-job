@@ -40,7 +40,19 @@ const ACTIVE_ROLE_TOKEN = createRuntimeToken<ActiveRoleState>('jobs/active-role'
 
 /** The tab's own role: another tab's switch must not reload a form being edited here. */
 function getState(runtime: AppRuntime = currentAppRuntime()): ActiveRoleState {
-  return runtime.get(ACTIVE_ROLE_TOKEN, () => ({ current: readStored(), listeners: new Set() }));
+  return runtime.get(ACTIVE_ROLE_TOKEN, (rt) => {
+    const state: ActiveRoleState = { current: readStored(), listeners: new Set() };
+    rt.onAccountReset(() => {
+      state.current = null;
+      try {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        // Storage blocked: clear in-memory state only.
+      }
+      for (const listener of [...state.listeners]) listener();
+    });
+    return state;
+  });
 }
 
 export function getActiveRole(): ActiveRole | null {

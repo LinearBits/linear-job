@@ -169,7 +169,7 @@ export function CareerLaunchpadWizard({
         remotePref: workMode,
         ...(minSalary > 0 ? { minSalary, salaryCurrency: 'USD' } : {}),
       });
-      setWeeklyGoal?.(Math.max(1, dailyApplyGoal * 5));
+      setWeeklyGoal?.(Math.min(200, Math.max(1, dailyApplyGoal * 5)));
       setResult({
         titles: saved.titles,
         focus: TRACKS.find((t) => t.id === track)?.label ?? track,
@@ -351,10 +351,10 @@ export function CareerLaunchpadWizard({
             <input
               type="number"
               min={1}
-              max={50}
+              max={40}
               value={dailyApplyGoal}
               onChange={(e) =>
-                setDailyApplyGoal(Math.min(50, Math.max(1, Number(e.target.value) || 1)))
+                setDailyApplyGoal(Math.min(40, Math.max(1, Number(e.target.value) || 1)))
               }
               className={APPLY_INPUT}
             />

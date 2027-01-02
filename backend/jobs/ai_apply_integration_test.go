@@ -1530,6 +1530,25 @@ returning id::text`, companyID).Scan(&job4); err != nil {
 	if _, err := db.Pool().Exec(ctx, `update jobs.jobtrace_ai_apply_runs set lease_expires_at = now() - interval '1 minute' where id = $1::uuid`, run3); err != nil {
 		t.Fatal(err)
 	}
+	for range 2 {
+		code, _, _ := call("POST", "/api/extension/v1/ai-apply/claim", token, map[string]any{"runnerId": "runner-4"})
+		if code != http.StatusNoContent {
+			t.Fatalf("claim after a possible submission = %d", code)
+		}
+	}
+	notes, err = repo.ListNotifications(ctx, profileID, NotificationFilter{Search: "AI Apply needs you:", UpdatesOnly: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	alerts := 0
+	for _, note := range notes.Notifications {
+		if strings.HasPrefix(note.Body, "ai-apply-run:"+run3+"\n") && note.ReadAt == nil {
+			alerts++
+		}
+	}
+	if alerts != 1 {
+		t.Fatalf("expected one unread review alert after repeated claims, got %d", alerts)
+	}
 	if err := repo.ReleaseExpiredAIApplyRuns(ctx, profileID); err != nil {
 		t.Fatal(err)
 	}

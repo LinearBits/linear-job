@@ -247,6 +247,11 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "runnerId required")
 		return
 	}
+	// A runner may claim directly without polling status first.
+	if err := h.releaseExpiredAIApplyRuns(ctx, store, profileID); err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "claim failed")
+		return
+	}
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")

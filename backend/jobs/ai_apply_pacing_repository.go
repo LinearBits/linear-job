@@ -190,8 +190,8 @@ type aiApplyCandidate struct {
 	id, origin, siteKey, provider string
 }
 
-// ClaimPacedAIApplyRun releases expired leases, then leases the oldest queued
-// run that pacing allows to start now. Claims for one candidate are serialized
+// ClaimPacedAIApplyRun leases the oldest eligible queued run after the handler
+// releases expired leases and notifies their owners. Claims for one candidate are serialized
 // so at most maxRunning runs (their unspent credits) are running at once;
 // errAIApplyNoHeadroom when that many already are. With nil pacing it simply
 // takes the oldest queued run. When nothing may start, the returned hold names
@@ -207,9 +207,6 @@ func (r *Repository) ClaimPacedAIApplyRun(ctx context.Context, profileID, runner
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('jobs-ai-apply-claim:' || $1::text, 0))`, pid); err != nil {
-		return nil, nil, err
-	}
-	if _, err := tx.Exec(ctx, releaseExpiredRunsSQL, pid); err != nil {
 		return nil, nil, err
 	}
 	trialOnly := pacing != nil && pacing.TrialOnly

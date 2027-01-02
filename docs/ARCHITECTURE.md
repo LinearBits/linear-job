@@ -1345,6 +1345,10 @@ limits and lift rests under **Admin → Jobs → AI Providers**
 (`GET|PUT /api/jobs/admin/ai-apply/pacing`, `POST …/pacing/clear-cooldown`); the Automation card
 shows today's usage and the personal limit.
 
+**Expired browser leases.** Status checks and direct claims both release expired leases before
+looking for new work. The request or background sweep that moves a run publishes the change
+and alerts the applicant if the run failed or needs review. Later polls leave that alert alone.
+
 **Canceling a run that may have gone out.** A cancel never claims more than is known. A browser run
 that already pressed Submit becomes `needs_user`/`uncertain-submit`. An email run whose delivery is
 waiting to retry stops: the delivery moves to `needs_review` and the run to

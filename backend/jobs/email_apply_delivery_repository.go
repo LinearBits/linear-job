@@ -42,10 +42,10 @@ where o.id=$1::uuid and o.profile_id=$2::uuid and o.application_id=$3::uuid
 		return "", err
 	}
 	if status != "applied" || method != "email" {
-		return "application state changed; automatic email delivery stopped for review", nil
+		return "prepared email stopped for review: application state changed before sending", nil
 	}
 	if !available {
-		return "job posting is no longer available; automatic email delivery stopped for review", nil
+		return "prepared email stopped for review: job posting is no longer available before sending", nil
 	}
 	return "", nil
 }

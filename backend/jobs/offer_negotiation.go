@@ -209,9 +209,24 @@ func (h *Handler) handleNegotiationPlan(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "baseSalary must be between 1 and 10,000,000")
 		return
 	}
+	if body.AnnualBonusPct < 0 || body.AnnualBonusPct > 500 ||
+		body.SignOnBonus < 0 || body.SignOnBonus > 10_000_000 ||
+		body.EquityTotal < 0 || body.EquityTotal > 50_000_000 ||
+		body.EquityVestYears < 0 || body.EquityVestYears > 10 ||
+		body.BenefitsAnnual < 0 || body.BenefitsAnnual > 1_000_000 ||
+		body.PTODays < 0 || body.PTODays > 365 ||
+		body.CompetingOfferAnnual < 0 || body.CompetingOfferAnnual > 50_000_000 ||
+		body.TargetAnnual < 0 || body.TargetAnnual > 50_000_000 {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "compensation fields must be non-negative and within valid limits")
+		return
+	}
 	cur := strings.ToUpper(strings.TrimSpace(body.Currency))
 	if cur == "" {
 		cur = "USD"
+	}
+	if len(cur) > 8 || len(strings.TrimSpace(body.CompanyName)) > 200 || len(strings.TrimSpace(body.RoleTitle)) > 200 {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid currency, companyName, or roleTitle")
+		return
 	}
 	senderName := strings.TrimSpace(p.DisplayName)
 	if prof, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil && prof != nil && strings.TrimSpace(prof.FullName) != "" {

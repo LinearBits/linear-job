@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
@@ -53,6 +54,17 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 	}
 	if missingAny(sent, preferenceExtraKeys) {
 		keepOmittedPreferenceFields(&body, stored, sent)
+	}
+	if _, hasLocations := sent["locations"]; hasLocations {
+		if _, hasLocationPrefs := sent["locationPrefs"]; !hasLocationPrefs {
+			places := make([]LocationPref, 0, len(body.Locations))
+			for _, name := range body.Locations {
+				if trimmed := strings.TrimSpace(name); trimmed != "" {
+					places = append(places, LocationPref{Name: trimmed})
+				}
+			}
+			body.LocationPrefs = places
+		}
 	}
 	// Job-board autopilot is retired: the field is accepted and always stored off.
 	body.AutopilotEnabled = false

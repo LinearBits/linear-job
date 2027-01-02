@@ -143,17 +143,21 @@ func buildFunnelDiagnosticTips(
 		})
 	}
 	if len(report.JobTypeConversion) >= 2 {
-		best := report.JobTypeConversion[0]
-		for _, jt := range report.JobTypeConversion[1:] {
-			if jt.Submitted >= 2 && (jt.ResponseRate > best.ResponseRate || (jt.ResponseRate == best.ResponseRate && jt.InterviewRate > best.InterviewRate)) {
-				best = jt
+		bestIdx := -1
+		for i, jt := range report.JobTypeConversion {
+			if jt.Submitted < 2 {
+				continue
+			}
+			if bestIdx < 0 || jt.ResponseRate > report.JobTypeConversion[bestIdx].ResponseRate || (jt.ResponseRate == report.JobTypeConversion[bestIdx].ResponseRate && jt.InterviewRate > report.JobTypeConversion[bestIdx].InterviewRate) {
+				bestIdx = i
 			}
 		}
-		if best.Submitted >= 2 && best.ResponseRate > 0 {
+		if bestIdx >= 0 && report.JobTypeConversion[bestIdx].ResponseRate > 0 {
+			best := report.JobTypeConversion[bestIdx]
 			tips = append(tips, FunnelDiagnosticTip{
 				ID:          "fastest-job-type",
 				Severity:    "good",
-				Title:       fmt.Sprintf("%s roles are converting best (%.0f%% reply rate)", best.Label, best.ResponseRate*100),
+				Title:       fmt.Sprintf("%s roles are converting best (%.0f%% reply rate)", best.Label, best.ResponseRate),
 				Detail:      fmt.Sprintf("Lean into %s searches while keeping your other tracks running.", strings.ToLower(best.Label)),
 				ActionLabel: "Search " + best.Label,
 				ActionPath:  "/jobs/search?employmentType=" + best.EmploymentType + "&sort=fresh",
@@ -188,11 +192,11 @@ func buildFunnelDiagnosticTips(
 			ActionPath:  "/jobs/pipeline?status=saved",
 		})
 	}
-	if report.SubmittedCount >= 8 && report.OverallReplyRate < 0.12 {
+	if report.SubmittedCount >= 8 && report.OverallReplyRate < 12 {
 		tips = append(tips, FunnelDiagnosticTip{
 			ID:          "boost-reply-rate",
 			Severity:    "warn",
-			Title:       fmt.Sprintf("Reply rate is %.0f%% across %d applications", report.OverallReplyRate*100, report.SubmittedCount),
+			Title:       fmt.Sprintf("Reply rate is %.0f%% across %d applications", report.OverallReplyRate, report.SubmittedCount),
 			Detail:      "Focus on <24h postings, tailor your résumé top-third to missing JD keywords, and follow up directly on P1 roles.",
 			ActionLabel: "Browse <24h Roles",
 			ActionPath:  "/jobs/search?postedWithinDays=1&sort=fresh",

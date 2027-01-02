@@ -176,37 +176,45 @@ select
   c.linkedin_url,
   c.relationship,
   coalesce(c.lead_status, 'new'),
-  coalesce(c.next_follow_up_at, lt.follow_up_at) as due_at,
+  coalesce(c.next_follow_up_at, ltf.follow_up_at) as due_at,
   coalesce(lt.summary, c.notes, ''),
   coalesce(la.id::text, ''),
   coalesce(la.job_title, ''),
   coalesce(la.status, '')
 from jobs.jobtrace_contacts c
 left join lateral (
-  select t.follow_up_at, t.summary, t.application_id
+  select t.summary, t.application_id
   from jobs.jobtrace_contact_touches t
   where t.profile_id = c.profile_id and t.contact_id = c.id
   order by t.occurred_at desc
   limit 1
 ) lt on true
 left join lateral (
-  select ac.contact_id
-  from jobs.jobtrace_application_contacts ac
-  where ac.contact_id = c.id
+  select t.follow_up_at
+  from jobs.jobtrace_contact_touches t
+  where t.profile_id = c.profile_id and t.contact_id = c.id and t.follow_up_at is not null
+  order by t.occurred_at desc
   limit 1
-) ac on true
+) ltf on true
 left join lateral (
   select a.id, a.job_title, a.status
   from jobs.jobtrace_applications a
   where a.profile_id = c.profile_id
     and a.status not in ('rejected', 'withdrawn', 'no_response', 'accepted')
-    and (a.id = lt.application_id or ac.contact_id is not null or (c.company_name <> '' and lower(trim(a.job_company)) = lower(trim(c.company_name))))
-  order by (a.id = lt.application_id) desc, (ac.contact_id is not null) desc, a.updated_at desc
+    and (
+      a.id = lt.application_id
+      or exists (select 1 from jobs.jobtrace_application_contacts ac where ac.contact_id = c.id and ac.application_id = a.id)
+      or (c.company_name <> '' and lower(trim(a.job_company)) = lower(trim(c.company_name)))
+    )
+  order by
+    (a.id = lt.application_id) desc,
+    exists (select 1 from jobs.jobtrace_application_contacts ac where ac.contact_id = c.id and ac.application_id = a.id) desc,
+    a.updated_at desc
   limit 1
 ) la on true
 where c.profile_id = $1
-  and coalesce(c.next_follow_up_at, lt.follow_up_at) is not null
-  and coalesce(c.next_follow_up_at, lt.follow_up_at) > $2
+  and coalesce(c.next_follow_up_at, ltf.follow_up_at) is not null
+  and coalesce(c.next_follow_up_at, ltf.follow_up_at) > $2
 order by due_at asc
 limit $3`, pid, horizon, limit)
 	if err != nil {

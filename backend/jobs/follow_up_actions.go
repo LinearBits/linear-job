@@ -135,6 +135,9 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		if target.application() && body.DueAt != nil && body.DueAt.After(now) {
 			until = body.DueAt.AddDate(0, 0, days)
 		}
+		if maxUntil := now.AddDate(1, 0, 0); until.After(maxUntil) {
+			until = maxUntil
+		}
 		app, err := h.snoozeQueuedFollowUp(ctx, writer, target, until, now)
 		switch {
 		case errors.Is(err, errFollowUpTargetMissing):

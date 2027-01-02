@@ -119,7 +119,7 @@ where id = $1::uuid and profile_id = $2 for update`, event.ApplicationID, pid).S
 		if closed || !event.UpdatedAt.Equal(slot.ExpectedUpdatedAt) {
 			return nil, ErrInterviewChanged
 		}
-		if event.StartsAt != nil && event.StartsAt.Equal(slot.StartsAt) {
+		if event.StartsAt != nil && event.StartsAt.Equal(slot.StartsAt) && event.Timezone == slot.Timezone {
 			return &event, nil
 		}
 	} else if event.Status == status {

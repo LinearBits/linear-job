@@ -355,6 +355,9 @@ func mcpCreateApplicationReminder(ctx context.Context, h *Handler, p *jobcontrac
 	if app == nil {
 		return nil, mcpUserError{"Application not found."}
 	}
+	if terminalApplicationStatus(app.Status) {
+		return nil, mcpUserError{"Closed applications cannot have new reminders."}
+	}
 	note := argString(args, "note")
 	if note == "" {
 		note = "Follow up on application"
@@ -362,11 +365,16 @@ func mcpCreateApplicationReminder(ctx context.Context, h *Handler, p *jobcontrac
 	if utf8.RuneCountInString(note) > 1000 {
 		return nil, mcpUserError{"note too long."}
 	}
-	var duePtr *time.Time
+	now := time.Now().UTC()
+	defaultDue := now.Add(7 * 24 * time.Hour)
+	duePtr := &defaultDue
 	if raw := argString(args, "dueAt"); raw != "" {
 		ts, err := parseMCPTimestamp(raw)
 		if err != nil {
 			return nil, err
+		}
+		if ts.After(now.Add(365 * 24 * time.Hour)) {
+			return nil, mcpUserError{"dueAt must be within 365 days."}
 		}
 		duePtr = ts
 	}

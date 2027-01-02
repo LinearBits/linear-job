@@ -32,6 +32,36 @@ describe('Jobs design tokens', () => {
     expect(danger).toMatch(/color:\s*var\(--bad-contrast\)/);
   });
 
+  it('shares the Jobs header palette across navigation, dialogs and sheets', () => {
+    const studio = read('../shell/studio/studio.css');
+    const dialogs = read('../design/components/jobsDialogs.css');
+    for (const [css, selector] of [
+      [studio, '.jobs-app .jobs-topbar'],
+      [studio, '.jobs-app .jobs-area-tabs'],
+      [dialogs, ".jobs-dialog [data-slot='dialog-header']"],
+      [dialogs, ".jobs-overlay .jobs-sheet [data-slot='dialog-header']"],
+    ] as const) {
+      expect(blocksFor(css, selector).join(''), selector).toContain(
+        'background: var(--jobs-header)',
+      );
+    }
+    expect(design).toMatch(/--jobs-blue:\s*var\(--tint-sky,/);
+    expect(design).toMatch(
+      /\.cb,\s*\[data-theme='mono-gray'\][^{]*\{\s*--jobs-blue:\s*var\(--accent-text\)/,
+    );
+  });
+
+  it('keeps focus and validation distinct on colored fields and selected tabs', () => {
+    const fields = read('./jobs-fields.css');
+    expect(read('../JobsApp.tsx')).toContain("import './styles/jobs-fields.css'");
+    expect(fields).toMatch(/:focus-within\s*\{[^}]*border-color:\s*var\(--ring\)/);
+    expect(fields).toMatch(/:user-invalid\)[^{]*\{\s*border-color:\s*var\(--bad\)/);
+    expect(fields).toMatch(/forced-colors: active[\s\S]*outline: 2px solid Highlight/);
+    expect(blocksFor(command, '.jobs-app .jobs-seg__btn:focus-visible').join('')).toContain(
+      'outline: 2px solid var(--ring)',
+    );
+  });
+
   it('uses stronger metadata text on the selected result tint', () => {
     const search = read('../shell/hub/shared/jobSearch.css');
     expect(search).toMatch(/\.jobs-card--active\s*\{[^}]*--text-3:\s*var\(--text-2\)/);

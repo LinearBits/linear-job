@@ -8,8 +8,8 @@
   .jobs-overlay :is(.jobs-sheet, .jobs-confirm) {
     --jh: var(--accent);
     --jh-2: var(--accent-text);
-    --jh-soft: color-mix(in oklab, var(--jh) 6%, var(--surface-100, var(--surface)));
-    --jh-soft-2: color-mix(in oklab, var(--jh) 12%, var(--surface-100, var(--surface)));
+    --jh-soft: color-mix(in oklab, var(--jh) 9%, var(--surface-100, var(--surface)));
+    --jh-soft-2: var(--jobs-selection);
     --jh-line: color-mix(in oklab, var(--jh) 30%, var(--border-default, var(--border)));
     --jh-ink: color-mix(in oklab, var(--jh) 14%, var(--text));
     --jh-glow: var(--ring);
@@ -19,7 +19,7 @@
     --jobs-muted-fill: var(--surface-75, color-mix(in oklab, var(--surface-2) 70%, var(--surface)));
     --jobs-dialog-pad: var(--jobs-pad, 1rem);
     --jobs-dialog-gap: 0.625rem;
-    --jobs-dialog-tint: color-mix(in oklab, var(--jh-soft) 68%, var(--surface-100, var(--surface)));
+    --jobs-dialog-tint: var(--jh-soft);
   }
 
   .jobs-dialog[data-density='compact'],
@@ -60,7 +60,8 @@
     min-block-size: 3.375rem;
     overflow-wrap: anywhere;
     border-block-start: 2px solid var(--jh);
-    border-block-end: 1px solid var(--jh-line);
+    background: var(--jobs-header);
+    border-block-end: 1px solid var(--jobs-blue-line);
   }
 
   .jobs-dialog [data-slot='dialog-header'] > div:last-child,
@@ -79,7 +80,7 @@
     font-weight: 600;
     letter-spacing: -0.015em;
     line-height: 1.3;
-    color: var(--text);
+    color: var(--jobs-blue-ink);
   }
 
   .jobs-dialog [data-slot='dialog-header'] p,
@@ -116,6 +117,10 @@
     padding-block-end: max(var(--jobs-dialog-gap), env(safe-area-inset-bottom));
   }
 
+  :is(.jobs-dialog, .jobs-sheet) [data-slot='dialog-step-footer'] > :last-child {
+    max-inline-size: 100%;
+  }
+
   /* Flush step tabs tinted with the active Jobs hue. */
   :is(.jobs-dialog, .jobs-sheet) [data-slot='dialog-step-tabs'] > [role='tab'] {
     padding: var(--jobs-dialog-gap) var(--jobs-dialog-pad);
@@ -123,7 +128,7 @@
   }
 
   :is(.jobs-dialog, .jobs-sheet) [data-slot='dialog-step-tabs'] > [aria-selected='true'] {
-    background: var(--jh-soft);
+    background: var(--jobs-selection);
     color: var(--jh-ink);
   }
 

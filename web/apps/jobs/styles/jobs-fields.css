@@ -1,0 +1,53 @@
+@media screen {
+  .jobs-app :is(label, legend):where(.text-ink2, .text-foreground-light, [for]:not([class])),
+  .jobs-app span.text-ink2:has(+ .jobs-seg),
+  .jobs-app label > span:where(.text-ink2, .text-foreground-light):first-child {
+    color: var(--jobs-blue-ink);
+  }
+
+  /* DataInput paints its wrapper. Leave its input and borderless editors transparent. */
+  .jobs-app
+    :is(input, textarea, select).border:where(
+      .bg-bg,
+      .bg-panel,
+      .bg-field,
+      .bg-surface-100,
+      .bg-surface-200
+    ):not(:disabled, [readonly]),
+  .jobs-app
+    [data-slot='data-input']:not(
+      :has(input:is(:disabled, [readonly], [aria-invalid='true'], :user-invalid))
+    ) {
+    background-color: var(--jobs-field);
+    border-color: color-mix(in oklab, var(--jobs-blue) 74%, var(--surface));
+    caret-color: var(--jobs-blue-ink);
+
+    &::placeholder {
+      color: color-mix(in oklab, var(--text-3) 75%, var(--text-2));
+    }
+
+    &:hover {
+      border-color: var(--jobs-blue);
+    }
+
+    &:focus-within {
+      border-color: var(--ring);
+      box-shadow: 0 0 0 1px var(--ring);
+    }
+  }
+
+  .jobs-app :is(input, textarea, select).border:is([aria-invalid='true'], :user-invalid):enabled {
+    border-color: var(--bad);
+
+    &:focus {
+      box-shadow: 0 0 0 1px var(--bad);
+    }
+  }
+}
+
+@media (forced-colors: active) {
+  .jobs-app :is(input, textarea, select):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}

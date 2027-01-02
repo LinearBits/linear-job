@@ -861,9 +861,12 @@ and advertises the `followUpSync`, `fastTrack` and `personClipper` capabilities 
 Jobs inherits Learn's selected palette, including color-blind mode. Use `--accent` with
 `--accent-contrast` on solid actions, `--accent-text` on neutral surfaces, and `--ring` for focus.
 The same convention applies to status colors such as `--bad`, `--bad-contrast`, and `--bad-text`.
-`web/apps/jobs/styles/jobs-design.css` uses one host accent across workspaces. The section and
-portal roots derive quiet fills, lines and ink from `--jh-soft`, `--jh-line` and `--jh-ink`. Keep
-the brand gradient for artwork and AI affordances. Mix colors in `oklab` to avoid hue shifts.
+`web/apps/jobs/styles/jobs-design.css` pairs sky blue navigation, headings and labels with the
+selected theme accent for current tabs, footer actions and selections (green by default).
+Monochrome gray and color-blind modes use the theme's accent ink in place of sky blue.
+`jobs-fields.css` colors the outer control, keeps inner editors transparent and uses the theme's
+focus and error colors. Jobs dialogs and sheets inherit the same palette through their own
+`.jobs-app` roots. Keep the brand gradient for artwork and AI affordances. Mix colors in `oklab`.
 Company initials tiles (`Monogram` in `web/apps/jobs/shell/hub/shared/hubUi.tsx`) take a stable
 green/aqua/sky tint per name. Cards use neutral surfaces and shared hairlines. Primary actions use
 the theme accent and contrast pair. Every `JobsCommandRow`

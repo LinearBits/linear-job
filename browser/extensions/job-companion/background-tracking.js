@@ -92,6 +92,13 @@ export function createTrackingAndAutofill(deps) {
         func: fillFormFromVault,
         args: [{ ...vault, ...extra }],
       });
+    const documentTarget = (documentId) => {
+      if (typeof documentId === 'string' && documentId.startsWith('frame:')) {
+        const frameId = Number(documentId.slice(6));
+        if (Number.isInteger(frameId) && frameId >= 0) return { frameIds: [frameId] };
+      }
+      return { documentIds: [documentId] };
+    };
     let results;
     let skipped = false;
     if (documents) {
@@ -100,7 +107,7 @@ export function createTrackingAndAutofill(deps) {
       const attempts = await Promise.allSettled(
         [...documents].map(async ([documentId, { pageUrl, keys }]) => {
           const [entry] = await inject(
-            { documentIds: [documentId] },
+            documentTarget(documentId),
             {
               expectedPageUrl: pageUrl,
               selectedFieldKeys: keys,
@@ -148,12 +155,15 @@ export function createTrackingAndAutofill(deps) {
     let support = null;
     for (const entry of results) {
       const res = entry?.result;
-      if (!isRecord(res) || !entry.documentId || !res.pageUrl) continue;
+      const docKey =
+        entry?.documentId ||
+        (typeof entry?.frameId === 'number' ? `frame:${entry.frameId}` : '');
+      if (!isRecord(res) || !docKey || !res.pageUrl) continue;
       if (!provider && res.provider) provider = res.provider;
       if (!support && res.support) support = res.support;
       if (!Array.isArray(res.preview)) continue;
       for (const field of res.preview) {
-        preview.push({ ...field, documentId: entry.documentId, pageUrl: res.pageUrl });
+        preview.push({ ...field, documentId: docKey, pageUrl: res.pageUrl });
       }
     }
     return {

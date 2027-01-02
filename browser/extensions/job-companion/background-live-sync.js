@@ -99,7 +99,12 @@ export function createLiveSync(deps) {
       args: [`linear-job-companion:${extensionApi.runtime.id}:replaced`],
     });
     if (probe?.result !== 'none') return false;
-    await extensionApi.scripting.executeScript({ target, files: ['linearbits-bridge.js'] });
+    const manifestScripts = extensionApi.runtime?.getManifest?.()?.content_scripts?.[0]?.js;
+    const bridgeFiles =
+      Array.isArray(manifestScripts) && manifestScripts.length > 0
+        ? manifestScripts
+        : ['linearbits-bridge.js'];
+    await extensionApi.scripting.executeScript({ target, files: bridgeFiles });
     return true;
   }
 

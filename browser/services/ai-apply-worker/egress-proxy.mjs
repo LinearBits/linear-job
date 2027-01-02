@@ -163,14 +163,20 @@ export async function createEgressProxy({
   };
 
   const normalizeHost = (value) => String(value || '').trim().toLowerCase().replace(/\.+$/, '');
-  const devApi = allowLoopback ? URL.parse(apiBase) : null;
-  const devApiHost = devApi ? normalizeHost(devApi.hostname) : '';
-  const devApiPort = devApi ? Number(devApi.port) || (devApi.protocol === 'https:' ? 443 : 80) : 0;
+  const apiUrl = URL.parse(apiBase);
+  const apiHost = apiUrl ? normalizeHost(apiUrl.hostname).replace(/^\[|\]$/g, '') : '';
+  const apiPort = apiUrl ? Number(apiUrl.port) || (apiUrl.protocol === 'https:' ? 443 : 80) : 0;
 
   function isAllowedConnectPort(hostname, port) {
     if (port === 443) return true;
     const host = normalizeHost(hostname).replace(/^\[|\]$/g, '');
-    return Boolean(allowLoopback && devApiHost && host === devApiHost && port === devApiPort);
+    return Boolean(
+      apiUrl &&
+        (apiUrl.protocol === 'https:' || allowLoopback) &&
+        apiHost &&
+        host === apiHost &&
+        port === apiPort,
+    );
   }
 
   function validateRecords(records, allowTargetLoopback) {
@@ -196,16 +202,16 @@ export async function createEgressProxy({
   async function resolvePublicTarget(rawHostname, targetPort) {
     const cleaned = normalizeHost(rawHostname);
     if (!cleaned) return null;
-    const allowTargetLoopback =
-      Boolean(devApi) && cleaned === devApiHost && targetPort === devApiPort;
     const unbracketed =
       cleaned.startsWith('[') && cleaned.endsWith(']') ? cleaned.slice(1, -1) : cleaned;
+    const allowTargetLoopback =
+      Boolean(allowLoopback && apiUrl) && unbracketed === apiHost && targetPort === apiPort;
     const ipVersion = net.isIP(unbracketed);
     if (ipVersion) {
       if (isBlockedIpAddress(unbracketed, { allowLoopback: allowTargetLoopback })) return null;
       return [{ address: unbracketed, family: ipVersion }];
     }
-    if (allowTargetLoopback && LOOPBACK_HOSTS.has(cleaned)) {
+    if (allowTargetLoopback && LOOPBACK_HOSTS.has(unbracketed)) {
       const records = await lookup(unbracketed, { all: true, verbatim: true }).catch(() => []);
       if (Array.isArray(records) && records.length > 0) {
         return validateRecords(records, true);
@@ -264,6 +270,9 @@ export async function createEgressProxy({
         if (settled) return;
         settled = true;
         cleanup();
+        // Keep a fallback error listener until the caller attaches its own so an
+        // immediate RST across await hops never crashes the worker process.
+        socket.on('error', () => {});
         resolveConnect(socket);
       };
       const onError = (err) => fail(err || new Error('Upstream connect failed'));
@@ -387,50 +396,54 @@ export async function createEgressProxy({
   server.on('connect', async (req, clientSocket, head) => {
     trackSocket(clientSocket);
     clientSocket.on('error', () => {});
-    const authority = parseAuthority(req.url);
-    if (!authority) {
-      clientSocket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
-      return;
-    }
-    if (!isAllowedConnectPort(authority.hostname, authority.port)) {
-      clientSocket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-      return;
-    }
-    const resolved = await resolvePublicTarget(authority.hostname, authority.port);
-    if (clientSocket.destroyed || closed) return;
-    if (!resolved) {
-      clientSocket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
-      return;
-    }
-    // Connect directly to validated resolved IP literals sequentially (prevents DNS rebinding TOCTOU).
-    let upstream;
     try {
-      upstream = await connectFirstReachable(resolved, authority.port, {
-        isCancelled: () => clientSocket.destroyed,
-      });
-    } catch {
-      if (!clientSocket.destroyed && !clientSocket.writableEnded) {
-        clientSocket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+      const authority = parseAuthority(req.url);
+      if (!authority) {
+        clientSocket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
+        return;
       }
+      if (!isAllowedConnectPort(authority.hostname, authority.port)) {
+        clientSocket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      const resolved = await resolvePublicTarget(authority.hostname, authority.port);
+      if (clientSocket.destroyed || closed) return;
+      if (!resolved) {
+        clientSocket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+        return;
+      }
+      // Connect directly to validated resolved IP literals sequentially (prevents DNS rebinding TOCTOU).
+      let upstream;
+      try {
+        upstream = await connectFirstReachable(resolved, authority.port, {
+          isCancelled: () => clientSocket.destroyed,
+        });
+      } catch {
+        if (!clientSocket.destroyed && !clientSocket.writableEnded) {
+          clientSocket.end('HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\n\r\n');
+        }
+        if (!clientSocket.destroyed) clientSocket.destroy();
+        return;
+      }
+      if (!upstream || clientSocket.destroyed) {
+        if (upstream && !upstream.destroyed) upstream.destroy();
+        return;
+      }
+      const tearDown = () => {
+        if (!upstream.destroyed) upstream.destroy();
+        if (!clientSocket.destroyed) clientSocket.destroy();
+      };
+      upstream.on('error', tearDown);
+      clientSocket.on('close', tearDown);
+      // The employer's last bytes may still be queued for a slow reader.
+      upstream.on('close', (hadError) => (hadError ? tearDown() : clientSocket.destroySoon()));
+      clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      if (head && head.length) upstream.write(head);
+      upstream.pipe(clientSocket);
+      clientSocket.pipe(upstream);
+    } catch {
       if (!clientSocket.destroyed) clientSocket.destroy();
-      return;
     }
-    if (!upstream || clientSocket.destroyed) {
-      if (upstream && !upstream.destroyed) upstream.destroy();
-      return;
-    }
-    const tearDown = () => {
-      if (!upstream.destroyed) upstream.destroy();
-      if (!clientSocket.destroyed) clientSocket.destroy();
-    };
-    upstream.on('error', tearDown);
-    clientSocket.on('close', tearDown);
-    // The employer's last bytes may still be queued for a slow reader.
-    upstream.on('close', (hadError) => (hadError ? tearDown() : clientSocket.destroySoon()));
-    clientSocket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-    if (head && head.length) upstream.write(head);
-    upstream.pipe(clientSocket);
-    clientSocket.pipe(upstream);
   });
 
   await new Promise((resolveListen, rejectListen) => {

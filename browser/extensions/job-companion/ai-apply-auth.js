@@ -275,6 +275,7 @@ export function createAiApplyAuthSteps({
       // Back on the sign-up form: usually "an account already exists".
       if (state.authSwitch?.signin && !ctx.triedSigninFallback) {
         ctx.triedSigninFallback = true;
+        ctx.usingFallbackPassword = false;
         ctx.accountCreatePending = false;
         await switchAuth(ctx, 'signin');
         return;

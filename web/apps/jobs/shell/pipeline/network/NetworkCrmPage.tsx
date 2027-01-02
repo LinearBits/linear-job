@@ -338,7 +338,25 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
 
       {editing ? (
         <ContactSheet
+          key={editing.id}
           contact={editing}
+          pagination={(() => {
+            if (!contacts || contacts.length < 2) return undefined;
+            const idx = contacts.findIndex((c) => c.id === editing.id);
+            if (idx < 0) return undefined;
+            return {
+              currentIndex: idx,
+              total: contacts.length,
+              onPrev: () => {
+                const prev = contacts[idx - 1];
+                if (prev) setEditing(prev);
+              },
+              onNext: () => {
+                const next = contacts[idx + 1];
+                if (next) setEditing(next);
+              },
+            };
+          })()}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

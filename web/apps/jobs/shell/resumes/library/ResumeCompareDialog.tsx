@@ -1,15 +1,14 @@
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Columns2Icon, Loader2Icon } from 'lucide-react';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { hasImpactMetric } from '@/lib/resume/resumeGrade';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import type { Resume, ResumeSummary } from '../data/resumesApi';
 import { coachResume, formatMonths } from '../coach/resumeCoach';
 import { countResumeContent, estimateResumePages } from '../customize/resumeEditorInsights';
 import { scoreResume } from '../resumeScore';
 import { bulletList } from '../resumeEditorHelpers';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 interface CompareStats {
   strength: number;
@@ -109,7 +108,6 @@ export function ResumeCompareDialog({
   resumes: readonly ResumeSummary[];
   load: (id: string) => Promise<Resume | null>;
 }) {
-  const titleId = useId();
   const [first, setLeftId] = useState(resumes[0]?.id ?? '');
   const [second, setRightId] = useState(resumes[1]?.id ?? '');
   // A refresh can remove a choice while the switcher is open. Keep two distinct documents.
@@ -141,16 +139,19 @@ export function ResumeCompareDialog({
   const loading = left.loading || right.loading;
 
   return (
-    <ResumeDialog open={open} onClose={onClose} labelledBy={titleId} className="max-w-3xl">
+    <JobsDialog
+      open={open}
+      onClose={onClose}
+      size="xlarge"
+      hue="indigo"
+      icon={Columns2Icon}
+      title="Compare résumés"
+      subtitle="Compare strengths, experience and skills."
+      loading={loading}
+      padded={false}
+      className="max-w-3xl"
+    >
       <div className="resume-compare">
-        <JobsDialogHeader
-          titleId={titleId}
-          title="Compare résumés"
-          description="Compare strengths, experience and skills."
-          icon={Columns2Icon}
-          hue="indigo"
-          onClose={onClose}
-        />
         <div className="resume-compare__pickers">
           <select
             value={leftId}
@@ -262,6 +263,6 @@ export function ResumeCompareDialog({
           )}
         </div>
       </div>
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

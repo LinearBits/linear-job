@@ -26,7 +26,6 @@ export function ResumeDeleteDialog({
     <JobsDialog
       open
       size="small"
-      role="alertdialog"
       hue="rose"
       icon={Trash2Icon}
       title="Delete résumé?"

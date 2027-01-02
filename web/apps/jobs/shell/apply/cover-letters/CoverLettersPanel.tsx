@@ -432,6 +432,23 @@ export function CoverLettersPanel({
           duplicatingAny={sheet.duplicatingId !== null}
           actionError={sheet.actionError}
           editTitleRef={sheet.editTitleRef}
+          pagination={(() => {
+            if (library.letters.length < 2) return undefined;
+            const idx = library.letters.findIndex((l) => l.id === sheet.openLetter!.id);
+            if (idx < 0) return undefined;
+            return {
+              currentIndex: idx,
+              total: library.letters.length,
+              onPrev: () => {
+                const prev = library.letters[idx - 1];
+                if (prev) sheet.selectLetter(prev.id);
+              },
+              onNext: () => {
+                const next = library.letters[idx + 1];
+                if (next) sheet.selectLetter(next.id);
+              },
+            };
+          })()}
           onClose={sheet.closeLetter}
           onEditTitleChange={sheet.onEditTitleChange}
           onEditToneChange={sheet.onEditToneChange}

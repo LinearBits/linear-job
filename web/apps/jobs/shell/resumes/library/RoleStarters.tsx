@@ -1,8 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, EyeIcon } from 'lucide-react';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRightIcon, EyeIcon } from 'lucide-react';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { RESUME_TEMPLATES, ResumeTemplate } from '../ResumeTemplate';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { ROLE_BLUEPRINTS, type RoleBlueprint } from './roleBlueprints';
 import { STARTER_ICONS, StarterCover, StarterMark } from './StarterArt';
 import './roleStarters.css';
@@ -124,12 +124,23 @@ export function RolePreview({
   onStart: (role: RoleBlueprint) => void;
   disabled: boolean;
 }) {
-  const titleId = useId();
   const sheet = useRef<HTMLDivElement>(null);
   const role = ROLE_BLUEPRINTS[index]!;
   const count = ROLE_BLUEPRINTS.length;
   const template = RESUME_TEMPLATES.find((t) => t.id === role.mapping.templateId);
   const step = (delta: number) => onChange((index + count + delta) % count);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        onChange((index + count + (event.key === 'ArrowLeft' ? -1 : 1)) % count);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [count, index, onChange]);
 
   useLayoutEffect(() => {
     const container = sheet.current;
@@ -142,71 +153,53 @@ export function RolePreview({
   }, []);
 
   return (
-    <ResumeDialog open onClose={onClose} labelledBy={titleId} className="resume-sample max-w-3xl">
-      <div
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-            event.preventDefault();
-            step(event.key === 'ArrowLeft' ? -1 : 1);
-          }
-        }}
-      >
-        <JobsDialogHeader
-          titleId={titleId}
-          title={<span aria-live="polite">{role.label}</span>}
-          description={template?.label}
-          leading={<StarterMark role={role} className="resume-sample__art" />}
-          onClose={onClose}
-          actions={
-            <>
-              <button
-                tabIndex={0}
-                type="button"
-                className="jobs-btn-soft"
-                data-icon-only
-                aria-label="Previous starter"
-                onClick={() => step(-1)}
-              >
-                <ChevronLeftIcon size={16} aria-hidden />
-              </button>
-              <span className="resume-sample__position">
-                {index + 1} / {count}
-              </span>
-              <button
-                tabIndex={0}
-                type="button"
-                className="jobs-btn-soft"
-                data-icon-only
-                aria-label="Next starter"
-                onClick={() => step(1)}
-              >
-                <ChevronRightIcon size={16} aria-hidden />
-              </button>
-            </>
-          }
+    <JobsDialog
+      open
+      onClose={onClose}
+      size="xlarge"
+      hue="indigo"
+      title={role.label}
+      subtitle={template?.label}
+      leading={<StarterMark role={role} className="resume-sample__art" />}
+      headerActions={
+        <JobsRecordNav
+          currentIndex={index}
+          total={count}
+          wrap
+          onPrev={() => step(-1)}
+          onNext={() => step(1)}
+          label="Starter template pagination"
+          prevLabel="Previous starter"
+          nextLabel="Next starter"
         />
-        <div className="resume-sample__body">
-          <div ref={sheet} className="resume-sample__sheet">
-            <div className="resume-sample__page" key={role.id}>
-              <ResumeTemplate mapping={role.mapping} />
-            </div>
+      }
+      padded={false}
+      scrollResetKey={role.id}
+      className="resume-sample max-w-3xl"
+      shortcutHint={
+        <p className="text-xs text-ink2">
+          Replace the parts in brackets with your own. Export lists any that are left.
+        </p>
+      }
+      footer={
+        <button
+          tabIndex={disabled ? -1 : 0}
+          type="button"
+          className="jobs-btn-hue"
+          disabled={disabled}
+          onClick={() => onStart(role)}
+        >
+          Use starter <ArrowRightIcon size={15} aria-hidden />
+        </button>
+      }
+    >
+      <div className="resume-sample__body">
+        <div ref={sheet} className="resume-sample__sheet">
+          <div className="resume-sample__page" key={role.id}>
+            <ResumeTemplate mapping={role.mapping} />
           </div>
         </div>
-        <div className="jobs-dialog__foot">
-          <p className="me-auto text-xs text-ink2">
-            Replace the parts in brackets with your own. Export lists any that are left.
-          </p>
-          <button
-            tabIndex={disabled ? -1 : 0}
-            type="button"
-            className="jobs-btn-hue"
-            disabled={disabled}
-            onClick={() => onStart(role)}
-          >
-            Use starter <ArrowRightIcon size={15} aria-hidden />
-          </button>
-        </div>
       </div>
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

@@ -1,7 +1,7 @@
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, FileUpIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { showProviderSettings } from '../data/resumeIntakeErrors';
 import { isOpenAIKeyError } from '../formatResumeAiError';
 import { previewResumeFile, type ResumeMapping } from '../data/resumesApi';
@@ -10,7 +10,6 @@ import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { useResumeImportGate } from './ResumeImportGate';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 type MergeSection =
   | 'contact'
@@ -74,7 +73,6 @@ export function ResumeUpdateDialog({
   initialFile?: File | null;
   onApplyMerge: (nextMapping: ResumeMapping, note: string) => void;
 }) {
-  const titleId = useId();
   const access = useResumeImportGate(open);
   const connectAi = useJobsConnectAIOptional();
   const openConnect = useCallback(() => {
@@ -413,23 +411,19 @@ export function ResumeUpdateDialog({
   );
 
   return (
-    <ResumeDialog
+    <JobsDialog
       open={open}
       onClose={onClose}
-      labelledBy={titleId}
+      size="large"
+      hue="indigo"
+      icon={FileUpIcon}
+      title={`Update “${currentTitle}” from a file`}
+      subtitle="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
+      loading={parsing}
+      padded={false}
       className="resume-add-dialog max-w-2xl"
     >
-      <JobsDialogHeader
-        titleId={titleId}
-        title={`Update “${currentTitle}” from a file`}
-        description="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
-        icon={FileUpIcon}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close update dialog"
-      />
-
       {filePicker}
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

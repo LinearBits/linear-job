@@ -255,6 +255,7 @@ function ComposeForm({
     <PipelineDialog
       title="New message"
       hue="amber"
+      loading={healthQuery.isFetching || signatureQuery.isFetching}
       description={
         app
           ? `About ${app.jobTitle || 'a role'}${app.jobCompany ? ` at ${app.jobCompany}` : ''}`

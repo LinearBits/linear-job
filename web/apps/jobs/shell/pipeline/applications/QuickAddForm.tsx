@@ -6,6 +6,7 @@ import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
+import { DialogShortcutHint } from '@linearbits/design/ui/DialogStudio';
 import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import {
   companyFromUrl,
@@ -365,6 +366,7 @@ export function QuickAddDialog({
       hue="amber"
       loading={busy || recommending}
       onClose={onClose}
+      onSubmitShortcut={ready && !busy && !recommending ? () => save() : undefined}
       dirty={typed && !tracked && !added}
       discardBody="This application has not been added."
       busy={busy}
@@ -522,6 +524,7 @@ export function QuickAddDialog({
           </p>
         ) : null}
         <div className="jobs-dialog__foot">
+          <DialogShortcutHint label="to add" className="me-auto hidden sm:inline-flex" />
           <PipelineDialogCancel />
           <Button
             type="submit"

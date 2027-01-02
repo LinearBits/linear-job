@@ -19,6 +19,7 @@ import {
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { followUpInstant, localDay } from '../followUpDay';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
 import { SideSheet, SideSheetCancel } from '../SideSheet';
 import {
   FIELD,
@@ -92,11 +93,20 @@ function changedFields(from: ContactDraft, to: ContactDraft): Parameters<typeof 
 export function ContactSheet({
   contact,
   initialCompany = '',
+  pagination,
   onClose,
   onSaved,
 }: {
   contact?: NetworkContactOverview;
   initialCompany?: string;
+  pagination?:
+    | {
+        readonly currentIndex: number;
+        readonly total: number;
+        readonly onPrev: () => void;
+        readonly onNext: () => void;
+      }
+    | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -183,7 +193,22 @@ export function ContactSheet({
       icon={contact ? PencilIcon : UserPlusIcon}
       hue="amber"
       loading={busy}
+      actions={
+        pagination ? (
+          <JobsRecordNav
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            label="Contact pagination"
+            prevLabel="Previous contact"
+            nextLabel="Next contact"
+            disabled={busy || dirty}
+          />
+        ) : undefined
+      }
       onClose={onClose}
+      onSubmitShortcut={ready && !busy ? () => void save() : undefined}
       dirty={dirty}
       discardBody="This contact has not been saved."
       busy={busy}

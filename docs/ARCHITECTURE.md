@@ -873,7 +873,8 @@ Jobs dialogs and slide-over sheets share one ERP-style standard built on `@linea
 - `web/apps/jobs/design/components/JobsOverlayContext.tsx`: `JobsOverlayProvider` /
   `useJobsOverlayTheme` propagating active workspace hue and UI density across portals.
 - `web/apps/jobs/design/components/JobsRecordNav.tsx`: inline record pagination (`← 2 / 4 →`,
-  `Alt+←` / `Alt+→`) used in `ApplicationDetail` and `CandidateDetailDrawer`.
+  `Alt+←` / `Alt+→`, optional circular `wrap`) used in `ApplicationDetail`, `CandidateDetailDrawer`,
+  `CoverLetterSheet`, `NetworkContactSheet`, and `RoleStarters` (`RolePreview`).
 - `web/apps/jobs/shell/components/JobsDialog.tsx` and `JobsSheet.tsx`: canonical centered dialog
   and right-hand slide-over sheet wrappers (`discardMode: 'inline' | 'confirm'`, `loading` bar,
   `sideRail` template toggle, persisted expand width `lb:jobs-sheet-wide`, `onSubmitShortcut`, and
@@ -883,10 +884,13 @@ Jobs dialogs and slide-over sheets share one ERP-style standard built on `@linea
 Standalone modals and drawers (`LogActivityModal`, `StateComplianceDrawer`,
 `WorkSearchExportDialog`, `JobsShortcutsSheet`, `CandidateDetailDrawer`, `CandidateCompareDialog`,
 `JobPostTemplateDialog`, `ResumeDeleteDialog`, `PlaceholderWarningDialog`, `ResumeAIDiffModal`,
-`ConnectAIProviderDialog`) use the same `JobsDialog`/`JobsSheet` kit. `ResumeWorkspaceUi.tsx`
-inherits `jobsDialogs.css` at `z-[70]`, and the job posting preview
-(`web/apps/jobs/shell/hub/job-search/JobDetailDrawer.tsx`) uses the `2px` sky top accent rule with
-no footer bar: Save/stage, Tailor, a ⋯ menu and Apply ride in its header.
+`ConnectAIProviderDialog`, `ResumeAddDialog`, `ResumeCompareDialog`, `ResumeUpdateDialog`,
+`ResumeExportDialog`, `ResumeSnapshotDiffDialog`, `RolePreview`, and `ParseProposalDialog`) use
+the same `JobsDialog`/`JobsSheet` kit. `ResumeWorkspaceUi.tsx` portals `ResumeDialog` directly to
+`document.body` at `z-[70]` for remaining studio overlays (`ResumeCommandPalette`, source report),
+and the job posting preview (`web/apps/jobs/shell/hub/job-search/JobDetailDrawer.tsx`) uses `z-[70]`
+with a `LoadingLine` and `2px` sky top accent rule with no footer bar: Save/stage, Tailor, a ⋯ menu
+and Apply ride in its header.
 
 There are three kinds of tab. Tabs under a page title are links or change the address, so Back and a
 shared link return to the same view. Tabs inside a panel are a tab list that names its panels. A

@@ -114,6 +114,7 @@ export function OutreachDialog({
       hue="amber"
       loading={busy || polishing}
       onClose={onClose}
+      onSubmitShortcut={summary.trim() && !busy ? () => void submit() : undefined}
       dirty={edited}
       discardBody="This outreach has not been logged."
       busy={busy}

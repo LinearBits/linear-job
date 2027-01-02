@@ -15,8 +15,7 @@ import type { ResumeMapping } from '../data/resumesApi';
 import { ResumeTemplate } from '../ResumeTemplate';
 import { listResumePlaceholders } from '../ai/resumeAiDiff';
 import { dateReport } from '../studio/resumeFixers';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { resumeFileStem } from './resumeMarkdown';
 import { resumePlainText } from './resumePlainText';
 import { ResumeExportMoreFormats } from './ResumeExportMoreFormats';
@@ -77,7 +76,6 @@ export function ResumeExportDialog({
    */
   serverExportBlocked?: string | undefined;
 }) {
-  const titleId = useId();
   const stemId = useId();
   const { push: toast } = useToast();
   const [customStem, setCustomStem] = useState(() => resumeFileStem(title));
@@ -209,22 +207,18 @@ export function ResumeExportDialog({
   };
 
   return (
-    <ResumeDialog
+    <JobsDialog
       open={open}
       onClose={onClose}
-      labelledBy={titleId}
+      size="xlarge"
+      hue="indigo"
+      icon={FileTextIcon}
+      title="Preview and export"
+      subtitle="Check the page, then download it in the format you need."
+      loading={exporting || exportingDocx || storageExporting || savingAndExporting || redactedPdfBusy}
+      padded={false}
       className="rstudio-export-dialog max-w-5xl"
     >
-      <JobsDialogHeader
-        titleId={titleId}
-        title="Preview and export"
-        description="Check the page, then download it in the format you need."
-        icon={FileTextIcon}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close preview and export"
-      />
-
       <div className="jobs-dialog__body rstudio-export-dialog__grid">
         {/* Left: Controls, preflight, formats */}
         <div className="rstudio-export-dialog__controls">
@@ -446,6 +440,6 @@ export function ResumeExportDialog({
           </div>
         </div>
       </div>
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

@@ -175,6 +175,50 @@ export function JobsDialog({
     void panel.close();
   }, [busy, dirty, discardMode, panel]);
 
+  // Reflect `busy` as `aria-busy` on the dialog container and keep focus inside
+  // when all interactive controls become disabled during a pending action.
+  useEffect(() => {
+    if (!open) return;
+    const dialog = contentRef.current?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+    if (!dialog) return;
+    if (busy) {
+      dialog.setAttribute('aria-busy', 'true');
+      if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+      const active = document.activeElement;
+      if (!active || active === document.body || !dialog.contains(active) || (active as HTMLButtonElement).disabled) {
+        dialog.focus({ preventScroll: true });
+      }
+    } else {
+      dialog.removeAttribute('aria-busy');
+    }
+  }, [busy, open]);
+
+  // Support Escape (and busy-state Tab focus lock) events dispatched directly on `window`,
+  // honoring the topmost dialog so stacked dialogs behave in LIFO order.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const dialog = contentRef.current?.closest<HTMLElement>(
+        '[role="dialog"], [role="alertdialog"]',
+      );
+      if (dialog) {
+        const all = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+        if (all[all.length - 1] !== dialog) return;
+      }
+      if (event.key === 'Escape' && closeOnEscape) {
+        event.preventDefault();
+        requestClose();
+      } else if (event.key === 'Tab' && busy && dialog) {
+        event.preventDefault();
+        if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
+        dialog.focus({ preventScroll: true });
+      }
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, [busy, closeOnEscape, open, requestClose]);
+
   const toggleRail = () => {
     const next = !railOpen;
     if (controlledRailOpen === undefined) setUncontrolledRailOpen(next);

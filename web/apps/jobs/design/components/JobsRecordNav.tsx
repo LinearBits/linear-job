@@ -19,6 +19,7 @@ export interface JobsRecordNavProps {
   readonly prevLabel?: string | undefined;
   readonly nextLabel?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly wrap?: boolean | undefined;
   readonly keyboardShortcuts?: boolean | undefined;
   readonly className?: string | undefined;
 }
@@ -37,12 +38,13 @@ export function JobsRecordNav({
   prevLabel = 'Previous record',
   nextLabel = 'Next record',
   disabled = false,
+  wrap = false,
   keyboardShortcuts = true,
   className,
 }: JobsRecordNavProps) {
   const valid = currentIndex >= 0 && total > 1;
-  const hasPrev = valid && currentIndex > 0;
-  const hasNext = valid && currentIndex < total - 1;
+  const hasPrev = valid && (wrap || currentIndex > 0);
+  const hasNext = valid && (wrap || currentIndex < total - 1);
 
   useEffect(() => {
     if (!valid || !keyboardShortcuts || disabled) return undefined;

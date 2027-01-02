@@ -3,6 +3,7 @@ import { ChevronRightIcon, Loader2Icon, XCircleIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { resolveSalary, salaryLabel } from '@jobs/lib/format';
 import { Notice } from '@linearbits/design/components';
+import { LoadingLine } from '@linearbits/sdk/ui';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { formatJobLocation, primaryCountry, jobWorkMode } from '@jobs/shell/jobs/data/jobLocation';
 import {
@@ -363,7 +364,7 @@ export function JobDetailDrawer({
   const notice = actions.notice;
 
   return (
-    <div className="fixed inset-0 z-[var(--z-modal,100)] flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
+    <div className="fixed inset-0 z-[70] flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
       <button
         tabIndex={0}
         type="button"
@@ -381,6 +382,7 @@ export function JobDetailDrawer({
         tabIndex={-1}
         className="jobs-app jobs-dialog jobs-job-dialog relative flex h-[100dvh] w-full max-w-[72rem] flex-col overflow-hidden border-t-2 border-t-[var(--jh)] outline-none max-sm:rounded-none max-sm:border-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:min-h-[24rem]"
       >
+        <LoadingLine loading={loading} label="Loading posting" />
         {loading && !job ? (
           <div role="status" className="flex flex-1 items-center justify-center">
             <Loader2Icon

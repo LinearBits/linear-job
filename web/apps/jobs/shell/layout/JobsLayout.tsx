@@ -1,4 +1,5 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
+import { JobsToolsHost } from '@jobs/shell/tools/jobsToolsStore';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import {
@@ -319,6 +320,7 @@ function JobsLayoutContent() {
         <JobsStudioBar />
         {actionsInHeader ? null : <JobsNavDrawer />}
         <RolesDialogHost />
+        <JobsToolsHost />
         <MailOutboxBar />
       </div>
       </JobsStudioProvider>

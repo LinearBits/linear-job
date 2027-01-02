@@ -8,12 +8,14 @@ import {
   FileTextIcon,
   KeyboardIcon,
   SearchIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { InboxComposeIcon } from '@jobs/design/components/InboxIcons';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import type { MailCounts } from './mailActionsApi';
 import { MailSettingsMenu } from './MailSettingsMenu';
 
@@ -116,6 +118,14 @@ export function InboxCommandToolbar({
                       onClick={onReadAll}
                     />
                   ) : null}
+                  <MenuItem
+                    icon={SparklesIcon}
+                    label="Recruiter SLA insights"
+                    hint="Reply debt, urgent interview/offer threads, and response speed"
+                    close={close}
+                    opensDialog
+                    onClick={() => openJobsTool('inbox-sla')}
+                  />
                   <MenuItem
                     icon={KeyboardIcon}
                     label="Keyboard shortcuts"

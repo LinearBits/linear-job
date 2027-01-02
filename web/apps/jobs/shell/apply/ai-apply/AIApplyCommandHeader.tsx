@@ -8,9 +8,11 @@ import {
   MailIcon,
   PanelRightIcon,
   PlayIcon,
+  RocketIcon,
   SendIcon,
   ShieldCheckIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   BookmarkPlusIcon,
 } from 'lucide-react';
 import {
@@ -23,6 +25,7 @@ import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/Jobs
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { cn } from '@/lib/utils/cn';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
@@ -203,6 +206,30 @@ export function AIApplyCommandHeader({
           <MoreMenu label="AI Apply tools" iconOnly width={288}>
             {(close) => (
               <>
+                <MenuItem
+                  icon={RocketIcon}
+                  label="Smart Apply & Express"
+                  hint="Auto-route channel and submit in one step"
+                  close={close}
+                  opensDialog
+                  onClick={() => openJobsTool('smart-apply')}
+                />
+                <MenuItem
+                  icon={SparklesIcon}
+                  label="Predict screening questions"
+                  hint="Pre-compile ATS questions and spot answer gaps"
+                  close={close}
+                  opensDialog
+                  onClick={() => openJobsTool('question-predictor')}
+                />
+                <MenuItem
+                  icon={ActivityIcon}
+                  label="Optimize queue & 24 ATS adapters"
+                  hint="Rank queued runs by fit, warmth, and ATS health"
+                  close={close}
+                  opensDialog
+                  onClick={() => openJobsTool('queue-optimizer')}
+                />
                 <MenuItem
                   icon={ShieldCheckIcon}
                   label="Pre-flight check"

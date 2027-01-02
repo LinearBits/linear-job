@@ -5,6 +5,7 @@ import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCom
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import {
   COMP_LEVEL_LABELS,
   COMP_REGION_LABELS,
@@ -143,6 +144,15 @@ export function MarketHubPage() {
               if (next && id !== activeId) void navigate(next.to);
             }}
           />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => openJobsTool('offer-modeler')}
+            className="jobs-btn-hue inline-flex items-center gap-1.5 text-[12px]"
+          >
+            <SparklesIcon className="size-3.5" aria-hidden />
+            4-Yr Equity Modeler
+          </button>
           <Link
             to={`${JOBS_PATHS.pipeline}?stage=offer`}
             className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"

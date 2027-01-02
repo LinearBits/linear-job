@@ -21,6 +21,7 @@ import {
 } from '@jobs/design/components/JobsCommandRow';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { JobsScrollFrame, JobsSectionBar } from '@jobs/shell/layout/JobsSectionFrame';
 import { InPipelineLayout } from '@jobs/shell/pipeline/PipelineActions';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -204,6 +205,10 @@ export function WorkSearchPage() {
               ))}
             </select>
           </label>
+          <Button size="sm" variant="quiet" onClick={() => openJobsTool('work-search-audit')}>
+            <ShieldCheckIcon className="size-3.5" aria-hidden />
+            <span className="max-sm:sr-only">Compliance audit</span>
+          </Button>
           <Button size="sm" onClick={() => handleOpenLogModal()} className="text-xs font-semibold">
             <PlusIcon className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">Log activity</span>

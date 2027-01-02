@@ -35,6 +35,7 @@ import {
 import { useCompanionStepMode } from '@jobs/shell/onboarding/companionStepMode';
 import { jobsAccountScope, scopedJobsKey } from '@jobs/store/jobsAccountScope';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeBattlePlanCard } from './HomeBattlePlanCard';
 import { HomeSearchPanel } from './HomeSearchPanel';
@@ -301,6 +302,24 @@ function JobsHomeContent() {
           <h1 className="jobs-home-head__title jobs-editorial-title text-3xl sm:text-4xl">Today</h1>
         </div>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => openJobsTool('smart-apply')}
+            className="jobs-btn-hue"
+          >
+            <RocketIcon className="size-3.5" aria-hidden />
+            Smart Apply
+          </button>
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => openJobsTool('pipeline-health')}
+            className="jobs-btn-soft"
+          >
+            <SparklesIcon className="size-3.5" aria-hidden />
+            Tools
+          </button>
           <SetupChip />
           {actions.length > 0 || dismissedCount > 0 ? (
             <span className="inline-flex shrink-0" {...tourAnchor(TOUR_ANCHORS.jobsNext)}>

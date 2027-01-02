@@ -269,7 +269,7 @@ export function CandidateDetailDrawer({
     <JobsSheet
       open
       size="xl"
-      hue="emerald"
+      hue="orange"
       title={detail?.candidateName ?? 'Application'}
       subtitle={
         detail ? (
@@ -291,6 +291,8 @@ export function CandidateDetailDrawer({
               onPrev={pagination.onPrev}
               onNext={pagination.onNext}
               label="Candidate pagination"
+              prevLabel="Previous candidate"
+              nextLabel="Next candidate"
               disabled={busy === 'note'}
             />
           ) : null}

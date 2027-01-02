@@ -157,7 +157,8 @@ export function EmployerCommandMenu({
         role="dialog"
         aria-modal="true"
         aria-labelledby="employer-command-title"
-        className="jobs-dialog w-full max-w-xl overflow-hidden"
+        data-hue="orange"
+        className="jobs-dialog w-full max-w-xl overflow-hidden border-t-2 border-t-[var(--jh)]"
       >
         <header className="jobs-dialog__head items-center py-2.5">
           <SearchIcon className="size-4 shrink-0 text-ink3" aria-hidden />

@@ -460,6 +460,22 @@ export function EmployerCandidates({
               onMove={data.moveApplicant}
               onAssign={data.assignApplicant}
               onOpenConversation={onOpenConversation}
+              pagination={(() => {
+                const idx = data.visibleApplicants.findIndex((a) => applicantId(a) === detailId);
+                if (idx < 0 || data.visibleApplicants.length < 2) return undefined;
+                return {
+                  currentIndex: idx,
+                  total: data.visibleApplicants.length,
+                  onPrev: () => {
+                    const prev = data.visibleApplicants[idx - 1];
+                    if (prev) setDetailId(applicantId(prev));
+                  },
+                  onNext: () => {
+                    const next = data.visibleApplicants[idx + 1];
+                    if (next) setDetailId(applicantId(next));
+                  },
+                };
+              })()}
             />
           ) : null}
         </>

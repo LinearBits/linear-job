@@ -323,7 +323,10 @@ export function EmployerWorkspace({
 
   if (loading || error || !organizations.length || !organization) {
     return (
-      <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio', className)}>
+      <div
+        data-hue="orange"
+        className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio', className)}
+      >
         <HiringBar />
         <div className="jobs-scroll-frame min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {loading ? (
@@ -396,7 +399,10 @@ export function EmployerWorkspace({
   const role = organization.currentUserRole?.replace('_', ' ') ?? 'Member';
 
   return (
-    <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio text-foreground', className)}>
+    <div
+      data-hue="orange"
+      className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio text-foreground', className)}
+    >
       {/* The company picker moves to its own row by this bar's width, not the window's: a rail and
           the dock can leave the five views too little room. Below lg the row is always on. */}
       <div className="relative z-20 shrink-0 lg:@container/hiring">

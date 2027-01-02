@@ -1,6 +1,8 @@
 import { useId, useMemo, useState, type ReactNode } from 'react';
+import { LayoutTemplateIcon } from 'lucide-react';
 import { Btn } from '@linearbits/design/ui/formControls';
-import { DialogFooter, DialogHeader, SectionedDialog } from '@linearbits/design/ui/SectionedDialog';
+import { DialogFooter } from '@linearbits/design/ui/SectionedDialog';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import {
   TemplateEditorDialog,
   TemplateFields,
@@ -226,7 +228,6 @@ export function JobPostTemplateDialog({
   readonly onFill: (next: EmployerJobInput, template: JobPostTemplate) => void;
   readonly onClose: () => void;
 }) {
-  const titleId = useId();
   const gallery = useTemplateGalleryActions(view);
   const [screen, setScreen] = useState<View>(() => {
     const start = view.templates.find((template) => template.id === startId);
@@ -259,17 +260,21 @@ export function JobPostTemplateDialog({
   }
 
   return (
-    <SectionedDialog open onClose={leave} size="xlarge" labelledBy={titleId}>
-      <DialogHeader
-        id={titleId}
-        title={screen.kind === 'fill' ? screen.template.title : 'Job post templates'}
-        description={
-          screen.kind === 'fill'
-            ? (screen.template.when ?? 'One of your templates')
-            : 'Pick a role to see the whole post before you use it.'
-        }
-        onClose={leave}
-      />
+    <JobsDialog
+      open
+      onClose={leave}
+      size="xlarge"
+      hue="orange"
+      icon={LayoutTemplateIcon}
+      title={screen.kind === 'fill' ? screen.template.title : 'Job post templates'}
+      subtitle={
+        screen.kind === 'fill'
+          ? (screen.template.when ?? 'One of your templates')
+          : 'Pick a role to see the whole post before you use it.'
+      }
+      padded={false}
+      footer={question && screen.kind === 'gallery' ? question : undefined}
+    >
       {screen.kind === 'fill' ? (
         <Fill
           key={screen.template.id}
@@ -287,7 +292,7 @@ export function JobPostTemplateDialog({
           }}
         />
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto">
           <TemplateGallery
             {...gallery}
             categories={JOB_POST_CATEGORIES}
@@ -299,7 +304,6 @@ export function JobPostTemplateDialog({
           />
         </div>
       )}
-      {question && screen.kind === 'gallery' ? <DialogFooter>{question}</DialogFooter> : null}
-    </SectionedDialog>
+    </JobsDialog>
   );
 }

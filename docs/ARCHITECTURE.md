@@ -861,11 +861,32 @@ the theme accent and contrast pair. Every `JobsCommandRow`
 actions, a hairline under it) with no illustration. Empty-state scenes (`JobsIllustration`) are
 small (6.5rem, 4.5rem compact). Status color (good/warn/bad, stage dots, fit) still means status.
 
-Jobs dialogs share one standard: `JobsDialogHeader` (52px: small icon chip, title, one-line context,
-close) over `.jobs-dialog__body` (16px) and `.jobs-dialog__foot` (hairline, actions right, primary
-last), on the neutral `.jobs-dialog-backdrop` scrim (`web/apps/jobs/styles/jobs-design.css`). The
-job dialog (`web/apps/jobs/shell/hub/job-search/JobDetailDrawer.tsx`) has no footer bar: Save/stage,
-Tailor, a ⋯ menu and Apply ride in its header.
+Jobs dialogs and slide-over sheets share one ERP-style standard built on `@linearbits/sdk/ui`'s
+`SectionedDialog`, `DialogHeader`, `DialogFooter`, `DialogDiscardBar`, `DialogShortcutHint`,
+`LoadingLine`, `DialogStepTabs`, `DialogStepFooter`, and `DialogTemplateRail`:
+
+- `web/apps/jobs/design/components/jobsDialogs.css`: portalled overlay styling (`--jh`, `--jh-soft`,
+  `--jh-line`, `--jh-ink`, `2px solid var(--jh)` header top rule, tinted header/footer,
+  container-queried body padding, density scaling, sticky hue-tinted step tabs, `.jobs-kbd`, and
+  `z-index: 70` on `[data-slot='sectioned-dialog-overlay']:has(> .jobs-dialog)` so host confirmation
+  dialogs at `z-[80]` always stack cleanly above Jobs overlays).
+- `web/apps/jobs/design/components/JobsOverlayContext.tsx`: `JobsOverlayProvider` /
+  `useJobsOverlayTheme` propagating active workspace hue and UI density across portals.
+- `web/apps/jobs/design/components/JobsRecordNav.tsx`: inline record pagination (`← 2 / 4 →`,
+  `Alt+←` / `Alt+→`) used in `ApplicationDetail` and `CandidateDetailDrawer`.
+- `web/apps/jobs/shell/components/JobsDialog.tsx` and `JobsSheet.tsx`: canonical centered dialog
+  and right-hand slide-over sheet wrappers (`discardMode: 'inline' | 'confirm'`, `loading` bar,
+  `sideRail` template toggle, persisted expand width `lb:jobs-sheet-wide`, `onSubmitShortcut`, and
+  `scrollResetKey`). `PipelineDialog` and `SideSheet` (`web/apps/jobs/shell/pipeline/`) delegate
+  directly to `JobsDialog` and `JobsSheet` with `padded={false}` and `discardMode="confirm"`.
+
+Standalone modals and drawers (`LogActivityModal`, `StateComplianceDrawer`,
+`WorkSearchExportDialog`, `JobsShortcutsSheet`, `CandidateDetailDrawer`, `CandidateCompareDialog`,
+`JobPostTemplateDialog`, `ResumeDeleteDialog`, `PlaceholderWarningDialog`, `ResumeAIDiffModal`,
+`ConnectAIProviderDialog`) use the same `JobsDialog`/`JobsSheet` kit. `ResumeWorkspaceUi.tsx`
+inherits `jobsDialogs.css` at `z-[70]`, and the job posting preview
+(`web/apps/jobs/shell/hub/job-search/JobDetailDrawer.tsx`) uses the `2px` sky top accent rule with
+no footer bar: Save/stage, Tailor, a ⋯ menu and Apply ride in its header.
 
 There are three kinds of tab. Tabs under a page title are links or change the address, so Back and a
 shared link return to the same view. Tabs inside a panel are a tab list that names its panels. A
@@ -948,11 +969,15 @@ application and in Compare offers are the same account record, so deleting one a
 it goes from both. List reads that can fail (offers, interview loops, the network
 page) say so with Retry instead of showing an empty list.
 
-`SideSheet` and `PipelineDialog` (`web/apps/jobs/shell/pipeline/`) take `dirty`, `discardBody` and
-`busy`, as the shared `Sheet` does. While dirty, Escape, the backdrop, the close button and
+`SideSheet` and `PipelineDialog` (`web/apps/jobs/shell/pipeline/`) wrap `JobsSheet` and `JobsDialog`
+(`web/apps/jobs/shell/components/`) and take `hue`, `loading`, `dirty`, `discardBody` and `busy`,
+as the shared `Sheet` does. While dirty, Escape, the backdrop, the close button and
 `SideSheetCancel` / `PipelineDialogCancel` ask once, and leaving the page is guarded too; while busy
-the panel stays open. A form that keeps its own state inside a panel, or on a page, calls
-`useUnsavedGuard(dirty)` (`web/apps/jobs/hooks/useUnsavedGuard.ts`) and the panel around it asks.
+the panel stays open. New dialogs and sheets may use `JobsDialog` or `JobsSheet` directly with
+`discardMode="inline"` for an ERP-style inline `DialogDiscardBar`, or `discardMode="confirm"` when
+relying on `AppConfirmDialogHost`. A form that keeps its own state inside a panel, or on a page,
+calls `useUnsavedGuard(dirty)` (`web/apps/jobs/hooks/useUnsavedGuard.ts`) and the panel around it
+asks.
 `TextConfirmDialog` (type the words to go on) is only for a large loss that nothing can restore:
 clearing this device's data and resetting the private tracker.
 

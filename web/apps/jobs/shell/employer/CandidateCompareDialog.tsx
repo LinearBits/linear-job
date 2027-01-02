@@ -28,6 +28,7 @@ export function CandidateCompareDialog({
     <JobsDialog
       open
       size="xlarge"
+      hue="orange"
       icon={GitCompareArrowsIcon}
       title={`Compare ${applicants.length} candidates`}
       subtitle="Role, stage, owner, and submission date side by side"

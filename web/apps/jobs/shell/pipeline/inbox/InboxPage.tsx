@@ -28,7 +28,7 @@ function folderFrom(value: string | null): InboxFolderParam {
 export function InboxPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { loading } = useAuth();
+  const { loading, userId, identityEpoch } = useAuth();
   const signedIn = useSignedIn();
   const readInitial = () => {
     const app = searchParams.get('app') ?? '';
@@ -131,7 +131,7 @@ export function InboxPage() {
   }
   return (
     <MailThreadsPanel
-      key={mountKey}
+      key={`${identityEpoch}:${userId ?? 'guest'}:${mountKey}`}
       initialThreadId={searchParams.get('thread')}
       initialFolder={initial.folder}
       initialApplicationId={initial.app}

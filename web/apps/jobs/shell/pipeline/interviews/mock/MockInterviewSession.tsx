@@ -71,17 +71,15 @@ export function MockInterviewSession({ id }: { id: string }) {
 
   const onAnswered = useCallback(
     (next: MockInterview) => {
-      const currentPos =
-        navState?.id === id ? navState.position : interview ? firstOpenPosition(interview) : 1;
       runtime.queryClient.setQueryData(['jobs', 'mock-interview', id], next);
-      setNavState({
+      setNavState((prev) => ({
         id,
-        position: currentPos,
+        position: prev?.id === id ? prev.position : interview ? firstOpenPosition(interview) : 1,
         showSummary:
-          next.status === 'completed' ? true : navState?.id === id ? navState.showSummary : false,
-      });
+          next.status === 'completed' ? true : prev?.id === id ? prev.showSummary : false,
+      }));
     },
-    [id, interview, navState, runtime.queryClient],
+    [id, interview, runtime.queryClient],
   );
 
   if (loadError) {

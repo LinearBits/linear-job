@@ -280,9 +280,12 @@ export function planSpreadsheetImport(
   const effectiveAppliedIdx = appliedIdx !== -1 ? appliedIdx : preparedHeaders.length;
   if (needsAppliedCol) preparedHeaders.push('Applied date');
 
+  const nonBlankDataRows = dataRows.filter((rawRow) =>
+    Array.from({ length: headers.length }, (_, c) => (rawRow[c] ?? '').trim()).some(Boolean),
+  );
   const skippedLines = new Set<number>();
   const followUpLines = new Set<number>();
-  const preparedRows = dataRows.map((rawRow, idx) => {
+  const preparedRows = nonBlankDataRows.map((rawRow, idx) => {
     const row = Array.from({ length: headers.length }, (_, c) => (rawRow[c] ?? '').trim());
     const rawStatus = statusIdx !== -1 ? (row[statusIdx] ?? '') : '';
     const lineNum = idx + 2;
@@ -317,7 +320,7 @@ export function planSpreadsheetImport(
 
   const enhancedRows: EnhancedImportRow[] = basePlan.rows.map((item) => {
     const sourceIdxOffset = item.line - 2;
-    const rawRow = dataRows[sourceIdxOffset] ?? [];
+    const rawRow = nonBlankDataRows[sourceIdxOffset] ?? [];
     if (skippedLines.has(item.line)) {
       const skippedRow: EnhancedImportRow = {
         ok: false,

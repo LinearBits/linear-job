@@ -59,7 +59,10 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   const signedIn = useSignedIn();
   // A connection key is the member's credential (the runner signs in to employer
   // sites with it): an impersonating admin never mints one.
-  const impersonating = Boolean(useAuthOptional()?.impersonating);
+  const auth = useAuthOptional();
+  const userId = auth?.userId ?? null;
+  const impersonating = Boolean(auth?.impersonating);
+  const loadSeqRef = useRef(0);
   const [devices, setDevices] = useState<ExtensionDevice[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -107,6 +110,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     aiApply ? createExtensionDevice(name, { aiApply: true }) : createExtensionDevice(name);
 
   const load = async () => {
+    const seq = ++loadSeqRef.current;
     if (!signedIn) {
       setDevices([]);
       setLoading(false);
@@ -116,12 +120,12 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setLoading(true);
     setError(null);
     try {
-      setDevices(await listExtensionDevices());
-      setLoadFailed(false);
+      const next = await listExtensionDevices();
+      if (seq === loadSeqRef.current) { setDevices(next); setLoadFailed(false); }
     } catch {
-      setLoadFailed(true);
+      if (seq === loadSeqRef.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === loadSeqRef.current) setLoading(false);
     }
   };
 
@@ -137,10 +141,13 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   }, [bridge.state.pairingPending]);
 
   useEffect(() => {
+    setNewToken(null);
+    setNewTokenDeviceId(null);
+    setPairedNotice(null);
+    setError(null);
     void load();
-    // reload when auth flips from guest → signed-in
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn]);
+  }, [signedIn, userId]);
 
   const create = async () => {
     const name = deviceName.trim();

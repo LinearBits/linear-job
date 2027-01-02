@@ -143,6 +143,8 @@ export function ApplicationDetail({
     prevAppIdRef.current = app.id;
     setConfirmRemove(false);
     setScheduling(false);
+    setComposing(false);
+    setAcceptingOffer(false);
   }, [app.id]);
 
   const title = applicationTitle(app);
@@ -172,7 +174,7 @@ export function ApplicationDetail({
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };
-  useApplicationDetailNavigation({ hasNav: Boolean(nav), onStep: step });
+  useApplicationDetailNavigation({ hasNav: Boolean(nav), embedded, onStep: step });
 
   const addToCalendar = () => {
     if (interview && downloadInterviewIcs(interview)) push('Calendar file downloaded.', 'good');
@@ -393,6 +395,7 @@ export function ApplicationDetail({
       )}
       {signedIn ? (
         <ApplicationLeadMetadataPanel
+          key={app.id}
           app={app}
           canWrite={canWrite}
           onPatch={async (patch, base) => {

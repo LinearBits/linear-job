@@ -19,6 +19,7 @@ import { WORK_SEARCH_STATE_LIST, stateSpec, type StateCode } from './stateRegist
 import {
   deriveRow,
   groupByWeek,
+  isCalendarDate,
   isoDateParts,
   partitionEligible,
   snapToWeekEnding,
@@ -199,7 +200,12 @@ export function WorkSearchExportDialog({
     let clamped = false;
     let first: IsoDate;
     let last: IsoDate = lastWeek;
-    if (preset === 'custom' && customFrom && customTo && customFrom <= customTo) {
+    if (
+      preset === 'custom' &&
+      isCalendarDate(customFrom) &&
+      isCalendarDate(customTo) &&
+      customFrom <= customTo
+    ) {
       first = snapToWeekEnding(customFrom, spec.weekEndingDay);
       last = snapToWeekEnding(customTo, spec.weekEndingDay);
     } else if (preset === 'all') {
@@ -490,6 +496,8 @@ export function WorkSearchExportDialog({
                           <span className={labelClass}>From</span>
                           <input
                             type="date"
+                            min="1900-01-01"
+                            max="9999-12-31"
                             value={customFrom}
                             onChange={(e) => setCustomFrom(e.target.value)}
                             className={inputClass}
@@ -499,6 +507,8 @@ export function WorkSearchExportDialog({
                           <span className={labelClass}>To</span>
                           <input
                             type="date"
+                            min="1900-01-01"
+                            max="9999-12-31"
                             value={customTo}
                             onChange={(e) => setCustomTo(e.target.value)}
                             className={inputClass}

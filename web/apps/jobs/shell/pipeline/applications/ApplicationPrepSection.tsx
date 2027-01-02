@@ -108,6 +108,8 @@ function PrepRoundForm({
         event.preventDefault();
         if (!roundName.trim()) return;
         const parsedRating = Number(rating);
+        const parsedDate = scheduledAt ? new Date(scheduledAt) : null;
+        if (parsedDate && Number.isNaN(parsedDate.getTime())) return;
         onSave({
           roundName: roundName.trim(),
           roundType,
@@ -117,7 +119,7 @@ function PrepRoundForm({
           // The API only takes 1-5, so a debrief saved without one keeps none.
           ...(parsedRating > 0 ? { rating: parsedRating } : {}),
           ...(scheduledAt !== initialScheduledAt
-            ? { scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null }
+            ? { scheduledAt: parsedDate ? parsedDate.toISOString() : null }
             : {}),
         });
       }}

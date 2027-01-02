@@ -80,6 +80,17 @@ export function isoDateFields(date: IsoDate): [year: string, month: string, day:
   return [year, month, day];
 }
 
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** True when value is a valid YYYY-MM-DD calendar date in years 1900–9999. */
+export function isCalendarDate(value: string): boolean {
+  if (!ISO_DATE_RE.test(value)) return false;
+  const [y, m, d] = isoDateFields(value).map(Number);
+  if (!y || !m || !d || y < 1900 || y > 9999) return false;
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
 /** Year, month (1-12), and day of an ISO date (`NaN` for a missing part). */
 export function isoDateParts(date: IsoDate): [year: number, month: number, day: number] {
   const [year, month, day] = isoDateFields(date).map(Number);
@@ -88,11 +99,12 @@ export function isoDateParts(date: IsoDate): [year: number, month: number, day: 
 
 /** Every week-ending date from first to last inclusive, ascending. */
 export function enumerateWeekEndings(first: IsoDate, last: IsoDate): IsoDate[] {
+  if (!isCalendarDate(first) || !isCalendarDate(last) || first > last) return [];
   const out: IsoDate[] = [];
   const [y, m, d] = isoDateParts(first);
   for (let i = 0; ; i++) {
     const we = toIsoDate(y, m - 1, d + 7 * i);
-    if (we > last) break;
+    if (!we || we > last) break;
     out.push(we);
     if (out.length > MAX_RANGE_WEEKS) {
       throw new Error(`Work search range exceeds ${MAX_RANGE_WEEKS} weeks`);

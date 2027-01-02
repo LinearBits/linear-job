@@ -287,13 +287,21 @@ function ApplicationsPageContent() {
       setAnnouncement,
     });
 
-  // Accepting an offer can withdraw the other open roles; both detail surfaces offer it.
+  // Accepting an offer withdraws all other open roles (saved, in_progress, applied, interviewing, offer).
+  const openStatuses = new Set(['saved', 'in_progress', 'applied', 'interviewing', 'offer']);
   const otherOpenCount = selected
-    ? pipeline.applications.filter(
-        (a) =>
-          a.id !== selected.id &&
-          (a.status === 'saved' || a.status === 'applied' || a.status === 'interviewing'),
-      ).length
+    ? pipeline.counts
+      ? Math.max(
+          0,
+          (pipeline.counts.saved ?? 0) +
+            (pipeline.counts.in_progress ?? 0) +
+            (pipeline.counts.applied ?? 0) +
+            (pipeline.counts.interviewing ?? 0) +
+            (pipeline.counts.offer ?? 0) -
+            (openStatuses.has(selected.status) ? 1 : 0),
+        )
+      : pipeline.applications.filter((a) => a.id !== selected.id && openStatuses.has(a.status))
+          .length
     : 0;
 
   const detailNav =

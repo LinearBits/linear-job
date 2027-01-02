@@ -180,6 +180,8 @@ export function useInboxActions({
     setActiveNotification(null);
     setActiveThread(null);
     setMessages([]);
+    setActiveFirstPartyThread(null);
+    setFirstPartyMessages([]);
     setLoadingThread(true);
     resetPane();
     try {
@@ -210,6 +212,8 @@ export function useInboxActions({
     setActiveNotification(null);
     setActiveFirstPartyThread(null);
     setFirstPartyMessages([]);
+    setActiveThread(null);
+    setMessages([]);
     setLoadingThread(true);
     resetPane();
     try {

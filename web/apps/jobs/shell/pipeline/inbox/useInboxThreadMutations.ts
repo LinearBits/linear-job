@@ -153,21 +153,25 @@ export function useInboxThreadMutations({
 
   const onStage = async (status: ApplicationStatus) => {
     if (!active?.applicationId) return;
+    const threadId = active.id;
     const id = active.applicationId;
     const before = active.applicationStatus;
     setStageBusy(true);
-    patchMailThread(active.id, { applicationStatus: status });
-    const res = await updateApplication(id, { status });
-    setStageBusy(false);
-    if (!res.ok) {
-      patchMailThread(active.id, before ? { applicationStatus: before } : {});
-      toast('Could not move the role. Try again.', 'bad');
-      return;
+    patchMailThread(threadId, { applicationStatus: status });
+    try {
+      const res = await updateApplication(id, { status });
+      if (!res.ok) {
+        patchMailThread(threadId, { applicationStatus: before });
+        toast('Could not move the role. Try again.', 'bad');
+        return;
+      }
+      setThreads((prev) =>
+        prev.map((t) => (t.applicationId === id ? { ...t, applicationStatus: status } : t)),
+      );
+      toast(`Moved to ${statusLabel(status)}.`, 'good');
+    } finally {
+      setStageBusy(false);
     }
-    setThreads((prev) =>
-      prev.map((t) => (t.applicationId === id ? { ...t, applicationStatus: status } : t)),
-    );
-    toast(`Moved to ${statusLabel(status)}.`, 'good');
   };
 
   const wantsSuggestion =
@@ -197,16 +201,19 @@ export function useInboxThreadMutations({
 
   const linkSuggested = async (app: Application) => {
     if (!active) return;
+    const threadId = active.id;
     setLinkBusy(true);
     try {
-      const next = await linkMailThread(active.id, app.id);
-      setActiveThread({
-        ...next,
-        jobTitle: app.jobTitle,
-        jobCompany: app.jobCompany,
-        applicationStatus: app.status,
-      });
-      patchMailThread(active.id, {
+      const next = await linkMailThread(threadId, app.id);
+      if (openRef.current === threadId && openSourceRef.current === 'mail') {
+        setActiveThread({
+          ...next,
+          jobTitle: app.jobTitle,
+          jobCompany: app.jobCompany,
+          applicationStatus: app.status,
+        });
+      }
+      patchMailThread(threadId, {
         applicationId: app.id,
         jobId: app.jobId,
         jobTitle: app.jobTitle,

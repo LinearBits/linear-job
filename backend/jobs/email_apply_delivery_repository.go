@@ -192,6 +192,20 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 		return EmailApplyPrepareResult{}, err
 	}
 
+	// Same lock order as UpdateApplication and SubmitApplication: the run before
+	// the application, avoiding AB-BA deadlocks with concurrent application edits.
+	if in.RunID != "" {
+		var running bool
+		err := tx.QueryRow(ctx, `select status = 'running' from jobs.jobtrace_ai_apply_runs
+where id=$1::uuid and profile_id=$2 for update`, in.RunID, profileID).Scan(&running)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return EmailApplyPrepareResult{}, err
+		}
+		if !running {
+			return EmailApplyPrepareResult{}, errEmailApplyRunStopped
+		}
+	}
+
 	var status string
 	if err := tx.QueryRow(ctx, `
     select status from jobs.jobtrace_applications
@@ -208,17 +222,6 @@ func (r *Repository) PrepareEmailApply(ctx context.Context, in EmailApplyPrepare
 			return EmailApplyPrepareResult{}, err
 		}
 		return EmailApplyPrepareResult{Disposition: EmailApplyAlreadyApplied, Balance: balance}, nil
-	}
-	if in.RunID != "" {
-		var running bool
-		err := tx.QueryRow(ctx, `select status = 'running' from jobs.jobtrace_ai_apply_runs
-where id=$1::uuid and profile_id=$2 for update`, in.RunID, profileID).Scan(&running)
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return EmailApplyPrepareResult{}, err
-		}
-		if !running {
-			return EmailApplyPrepareResult{}, errEmailApplyRunStopped
-		}
 	}
 	var browserRunOpen bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from jobs.jobtrace_ai_apply_runs

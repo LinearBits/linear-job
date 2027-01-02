@@ -49,7 +49,7 @@ func (r *Repository) SetAIApplyReviewAnswers(ctx context.Context, profileID, run
 update jobs.jobtrace_ai_apply_runs
    set review_answers = $4::jsonb, updated_at = now()
  where profile_id = $1 and id = $2 and status = 'running' and runner_id = $3 and lease_expires_at > now()`,
-		pid, rid, runnerID, payload)
+		pid, rid, clampLen(runnerID, 100), payload)
 	if err != nil {
 		return false, err
 	}
@@ -204,7 +204,7 @@ update jobs.jobtrace_ai_apply_runs
    set proof_screenshots = proof_screenshots || jsonb_build_array($4::jsonb), updated_at = now()
  where profile_id = $1 and id = $2 and runner_id = $3 and status in ('running', 'needs_user', 'submitted')
    and jsonb_array_length(proof_screenshots) < $5`,
-		pid, rid, runnerID, payload, aiApplyMaxScreenshots)
+		pid, rid, clampLen(runnerID, 100), payload, aiApplyMaxScreenshots)
 	if err != nil {
 		return false, err
 	}

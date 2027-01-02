@@ -38,6 +38,9 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	if h.refuseWhileImpersonating(w, r) {
+		return
+	}
 	id := r.PathValue("id")
 	if _, err := database.ParseUUID(id); err != nil {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid application id")

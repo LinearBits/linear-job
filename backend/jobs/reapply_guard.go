@@ -135,7 +135,7 @@ func (history reapplyHistory) match(target reapplyTarget) *ReapplyConflict {
 		if target.ExcludeAppID != "" && strings.EqualFold(prior.ID, target.ExcludeAppID) {
 			continue
 		}
-		if !prior.AppliedAt.After(cutoff) {
+		if prior.Status != aiApplyClaimPriorInProgress && !prior.AppliedAt.After(cutoff) {
 			continue
 		}
 		var keys reapplyPriorKeys
@@ -289,6 +289,9 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	}
 	for _, jobID := range body.JobIDs {
 		target, ok := targets[jobID]
+		if !ok {
+			target, ok = targets[strings.ToLower(strings.TrimSpace(jobID))]
+		}
 		if !ok || !target.VisibleToViewer {
 			continue
 		}
@@ -311,13 +314,16 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	for _, appID := range body.ApplicationIDs {
 		app := apps[appID]
 		if app == nil {
+			app = apps[strings.ToLower(strings.TrimSpace(appID))]
+		}
+		if app == nil {
 			continue
 		}
 		if c := history.match(applicationReapplyTarget(app)); c != nil {
 			conflicts = append(conflicts, *c)
 		}
 	}
-	if strings.TrimSpace(body.Company) != "" || strings.TrimSpace(body.Title) != "" {
+	if strings.TrimSpace(body.Company) != "" || strings.TrimSpace(body.Title) != "" || strings.TrimSpace(body.URL) != "" {
 		if c := history.match(reapplyTarget{
 			TargetID:     "ad-hoc",
 			CanonicalURL: body.URL,

@@ -169,6 +169,7 @@ left join jobs.jobtrace_jobs j on j.id = a.job_id
 left join jobs.jobtrace_companies c on c.id = j.company_id
 where a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response')
   and coalesce(a.applied_at, a.created_at) >= greatest($3::timestamptz, me.created_at)
+order by coalesce(a.applied_at, a.created_at) desc
 limit 500)
 union all
 (select a.id::text, coalesce(a.job_id::text, ''),
@@ -185,6 +186,7 @@ where (r.updated_at >= $3::timestamptz
     and r.status = 'running' and r.lease_expires_at > now()
     and (coalesce(r.started_at, now()), r.id) < (me.started_at, me.id))
   or (`+aiApplyUnsettledSubmitSQL+`)
+order by r.updated_at desc
 limit 500)`, pid, rid, since)
 	if err != nil {
 		return nil, err

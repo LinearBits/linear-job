@@ -22,12 +22,12 @@ import (
 //     ~2,240 readable companies gently across ~5-7 days on a 7-day freshness cycle.
 
 const (
-	companyStatsWeeklyMaxAge  = 7 * 24 * time.Hour
-	companyStatsPollInterval  = 10 * time.Minute
-	companyStatsFirstDelay    = 2 * time.Minute
-	companyStatsBatchSize     = 3
-	companyStatsReadTimeout   = 20 * time.Second
-	companyStatsSaveTimeout   = 5 * time.Second
+	companyStatsWeeklyMaxAge = 7 * 24 * time.Hour
+	companyStatsPollInterval = 10 * time.Minute
+	companyStatsFirstDelay   = 2 * time.Minute
+	companyStatsBatchSize    = 3
+	companyStatsReadTimeout  = 20 * time.Second
+	companyStatsSaveTimeout  = 5 * time.Second
 )
 
 // RunCompanyStatsWorker gently refreshes stale company opening statistics on a
@@ -92,6 +92,11 @@ func (h *Handler) syncWeeklyCompanyStatsBatch(ctx context.Context, limit int) in
 func (h *Handler) readCompanyStatsOnly(ctx context.Context, store companyOpeningsStore, slug string) bool {
 	company, ok := careersite.Find(slug)
 	if !ok || !company.Readable() {
+		releaseCtx, cancelRelease := context.WithTimeout(context.WithoutCancel(ctx), companyStatsSaveTimeout)
+		defer cancelRelease()
+		if relErr := store.ReleaseCompanyBoard(releaseCtx, slug); relErr != nil {
+			slog.ErrorContext(ctx, "release unreadable company stats claim", "company", slug, "error", relErr)
+		}
 		return false
 	}
 	readCtx, cancelRead := context.WithTimeout(ctx, companyStatsReadTimeout)

@@ -46,7 +46,7 @@ set status = case when ` + aiApplyPossibleSubmitSQL + `
     queued_at = case when r.attempts < ` + aiApplyLeaseAttemptsSQL + ` and not ` + aiApplyPossibleSubmitSQL + `
       then now() else r.queued_at end,
     lease_expires_at = null, updated_at = now()
-where r.status = 'running' and r.lease_expires_at < now()`
+where r.status = 'running' and r.channel = 'browser' and r.lease_expires_at < now()`
 
 const releaseExpiredRunsSQL = releaseExpiredRunsUpdateSQL + ` and r.profile_id = $1`
 

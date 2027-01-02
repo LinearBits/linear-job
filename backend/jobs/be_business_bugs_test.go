@@ -81,7 +81,6 @@ func TestAnswersAwaitingReviewSkipsCorrectedAndPrefersCorrectedText(t *testing.T
 type failingRequeueReviewStore struct {
 	*reviewStore
 	requeueErr error
-	atomicUsed bool
 	requeueOut *AIApplyRun
 }
 

@@ -322,7 +322,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
+			h.returnUncheckedRun(ctx, w, r, store, profileID, body.RunnerID, run, "Could not load application. Retry later.", err)
 			return
 		}
 		if app == nil {

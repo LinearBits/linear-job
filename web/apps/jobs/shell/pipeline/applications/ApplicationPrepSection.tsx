@@ -16,6 +16,7 @@ import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { SuggestionChips } from '@jobs/shell/hub/templates/Suggestions';
 import { TextTemplateTools } from '@jobs/shell/hub/templates/TextTemplateTools';
 import { PREP_NOTE_CATEGORIES, PREP_NOTE_TEMPLATES } from '../interviews/interviewNoteTemplates';
+import { localNowValue } from './ApplicationContactHelpers';
 import { DETAIL_LIST, DETAIL_ROW, DETAIL_SECTION } from './applicationDetailParts';
 
 const ROUND_TYPE_LABEL: Record<string, string> = {
@@ -56,14 +57,6 @@ type PrepPatch = Pick<
   'roundName' | 'roundType' | 'outcome' | 'questionsAsked' | 'notes'
 > & { rating?: number; scheduledAt?: string | null };
 
-function toDateTimeLocalInput(iso?: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 function labelOptions(labels: Record<string, string>) {
   return Object.entries(labels).map(([value, label]) => (
     <option key={value} value={value}>
@@ -92,8 +85,10 @@ function PrepRoundForm({
     note?.outcome ?? 'upcoming',
   );
   const [rating, setRating] = useState(note?.rating ? String(note.rating) : '');
-  const initialScheduledAt = toDateTimeLocalInput(note?.scheduledAt);
+  const initialScheduledAt = note?.scheduledAt ? localNowValue(new Date(note.scheduledAt)) : '';
   const [scheduledAt, setScheduledAt] = useState(initialScheduledAt);
+  const parsedDate = scheduledAt ? new Date(scheduledAt) : null;
+  const invalidTime = parsedDate !== null && localNowValue(parsedDate) !== scheduledAt;
   const [questions, setQuestions] = useState(note?.questionsAsked ?? '');
   const [notes, setNotes] = useState(note?.notes ?? '');
   const edited = useEdited(roundName, roundType, outcome, rating, scheduledAt, questions, notes);
@@ -106,10 +101,8 @@ function PrepRoundForm({
       className="grid gap-2 rounded-lg bg-[var(--jobs-muted-fill)] p-2.5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!roundName.trim()) return;
+        if (!roundName.trim() || invalidTime) return;
         const parsedRating = Number(rating);
-        const parsedDate = scheduledAt ? new Date(scheduledAt) : null;
-        if (parsedDate && Number.isNaN(parsedDate.getTime())) return;
         onSave({
           roundName: roundName.trim(),
           roundType,
@@ -190,9 +183,15 @@ function PrepRoundForm({
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
             aria-label={label('Scheduled time')}
+            aria-invalid={invalidTime}
             className={cn(FIELD, 'tabular-nums')}
           />
         </label>
+        {invalidTime && (
+          <span role="alert" className="text-xs text-bad">
+            This time doesn’t exist in your time zone. Choose a different time.
+          </span>
+        )}
         {scheduledAt ? (
           <Button type="button" size="xs" variant="quiet" onClick={() => setScheduledAt('')}>
             Clear date

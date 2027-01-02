@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,11 +13,33 @@ import (
 
 type pipelineFeatureTestStore struct {
 	fakeStore
-	apps  map[string]Application
-	stats []CompanyOpeningStats
+	apps    map[string]Application
+	stats   []CompanyOpeningStats
+	listErr error
+	featurePipelineStore
+	events []ApplicationEventDTO
+}
+
+func (s *pipelineFeatureTestStore) GetApplication(_ context.Context, id, _ string) (*Application, error) {
+	app, ok := s.apps[id]
+	if !ok {
+		return nil, nil
+	}
+	return &app, nil
+}
+
+func (s *pipelineFeatureTestStore) InsertApplicationEvent(
+	_ context.Context, _, _, kind, from, to, note string, _ *time.Time,
+) (ApplicationEventDTO, error) {
+	event := ApplicationEventDTO{Kind: kind, FromStatus: from, ToStatus: to, Note: note}
+	s.events = append(s.events, event)
+	return event, nil
 }
 
 func (s *pipelineFeatureTestStore) ListApplicationsByIDs(_ context.Context, _ string, ids []string) ([]Application, error) {
+	if s.listErr != nil {
+		return nil, s.listErr
+	}
 	out := []Application{}
 	for _, id := range ids {
 		if a, ok := s.apps[id]; ok {
@@ -60,6 +83,56 @@ func (s *pipelineFeatureTestStore) UpdateApplication(_ context.Context, id, _ st
 
 func (s *pipelineFeatureTestStore) GetApplyPreferences(_ context.Context, _ string) (ApplyPreferences, error) {
 	return ApplyPreferences{WeeklyGoal: 12}, nil
+}
+
+func TestBulkStageMoves(t *testing.T) {
+	t.Parallel()
+	const ready = "11111111-1111-1111-1111-111111111111"
+	const pending = "22222222-2222-2222-2222-222222222222"
+	for _, tc := range []struct {
+		name    string
+		listErr error
+		status  int
+	}{
+		{name: "tentative row stays pending", status: http.StatusOK},
+		{name: "read failure stops the batch", listErr: errors.New("read failed"), status: http.StatusInternalServerError},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			store := &pipelineFeatureTestStore{listErr: tc.listErr, apps: map[string]Application{
+				ready:   {ID: ready, Status: "applied"},
+				pending: {ID: pending, Status: "tentative"},
+			}}
+			h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
+			body := bytes.NewBufferString(`{"applicationIds":["` + pending + `","` + ready + `"],"action":"move_status","status":"interviewing"}`)
+			rec := httptest.NewRecorder()
+			h.handleBulkApplications(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/applications/bulk", body))
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, body = %s", rec.Code, rec.Body.String())
+			}
+			if store.apps[pending].Status != "tentative" {
+				t.Fatal("moved a forwarded entry without review")
+			}
+			if tc.listErr != nil {
+				if store.apps[ready].Status != "applied" || len(store.events) != 0 {
+					t.Fatal("wrote a change after the batch read failed")
+				}
+				return
+			}
+			var result BulkApplicationResponse
+			if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.UpdatedCount != 1 || result.SkippedCount != 1 || len(result.Failures) != 1 ||
+				result.Failures[0].ID != pending || store.apps[ready].Status != "interviewing" {
+				t.Fatalf("unexpected partial update: %+v", result)
+			}
+			if len(store.events) != 1 || store.events[0].FromStatus != "applied" ||
+				store.events[0].Note != movedStageNote("interviewing") {
+				t.Fatalf("unexpected stage events: %+v", store.events)
+			}
+		})
+	}
 }
 
 func TestPipelineBulkHealthAndForecast(t *testing.T) {

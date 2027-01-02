@@ -747,6 +747,13 @@ scheduling link; Interviews shows it in-app. Closed applications keep their outc
 
 ### Changing and deleting applications
 
+Bulk changes use the same stage checks, daily allowance, timeline and live notifications as
+single edits. A failed batch read stops all writes. After a successful read, failed items are
+reported individually, including forwarded applications that still need review.
+Accepting an offer can optionally withdraw every other Saved, In progress, Applied, Interviewing
+and Offer role. A late reply leaves a No response role closed until the member reopens it.
+Interview debriefs allow past dates but reject local times skipped by a daylight saving change.
+
 Deleting a tracked application returns a conflict while an AI Apply run is queued, running, or
 waiting for user input, or while email delivery remains unresolved. Stop the run or resolve the
 delivery first; this preserves pending delivery payloads and reconciliation records. The tracker

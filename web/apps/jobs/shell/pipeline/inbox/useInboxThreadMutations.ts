@@ -152,22 +152,23 @@ export function useInboxThreadMutations({
   };
 
   const onStage = async (status: ApplicationStatus) => {
-    if (!active?.applicationId) return;
+    if (!active?.applicationId || stageBusy) return;
     const threadId = active.id;
     const id = active.applicationId;
     const before = active.applicationStatus;
     setStageBusy(true);
-    patchMailThread(threadId, { applicationStatus: status });
+    if (before !== undefined) patchMailThread(threadId, { applicationStatus: status });
     try {
       const res = await updateApplication(id, { status });
       if (!res.ok) {
-        patchMailThread(threadId, { applicationStatus: before });
+        if (before !== undefined) patchMailThread(threadId, { applicationStatus: before });
         toast('Could not move the role. Try again.', 'bad');
         return;
       }
-      setThreads((prev) =>
-        prev.map((t) => (t.applicationId === id ? { ...t, applicationStatus: status } : t)),
-      );
+      const withStage = (thread: EmailThread) =>
+        thread.applicationId === id ? { ...thread, applicationStatus: status } : thread;
+      setThreads((prev) => prev.map(withStage));
+      setActiveThread((prev) => (prev ? withStage(prev) : null));
       toast(`Moved to ${statusLabel(status)}.`, 'good');
     } finally {
       setStageBusy(false);

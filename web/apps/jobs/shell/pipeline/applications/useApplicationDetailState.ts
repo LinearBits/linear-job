@@ -296,6 +296,7 @@ export function useApplicationDetailAIApply({
 
 export function useApplicationDetailNavigation({
   hasNav,
+  embedded = false,
   onStep,
 }: {
   hasNav: boolean;

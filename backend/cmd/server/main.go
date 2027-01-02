@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -114,15 +115,7 @@ func run() error {
 		// OPENAI_BASE_URL via shared/config.LoadOpenAI().
 		deps.AI = llm.NewServerClientWithModel(cfg.OpenAIAPIKey, cfg.OpenAIModel)
 	}
-	if cfg.ResendAPIKey != "" {
-		sender := mail.NewResendSender(cfg.ResendAPIKey, cfg.SMTPFrom)
-		deps.Mail = mail.NewService(sender, mail.Config{
-			From:                cfg.SMTPFrom,
-			ResendWebhookSecret: cfg.ResendWebhookSecret,
-			ApplyMailDomain:     cfg.ApplyMailDomain,
-			CareersMailDomain:   cfg.CareersMailDomain,
-		})
-	}
+	deps.Mail = initStandaloneMail()
 	standaloneRuntime := configureStandaloneDeps(&deps, cfg, client, signer)
 
 	hub := jobhub.New(deps, jobcontract.Config{HostManagedMCP: standaloneRuntime.hostManagedMCP()})
@@ -320,6 +313,10 @@ func impersonationMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+func initStandaloneMail() *mail.Service {
+	return mail.NewFromEnv()
+}
+
 func joinCookieHeader(r *http.Request) string {
 	if r == nil {
 		return ""
@@ -327,12 +324,55 @@ func joinCookieHeader(r *http.Request) string {
 	return strings.TrimSpace(strings.Join(r.Header.Values("Cookie"), "; "))
 }
 
+func isWellFormedHTTPOrigin(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	origins := r.Header.Values("Origin")
+	if len(origins) != 1 {
+		return false
+	}
+	origin := strings.TrimSpace(origins[0])
+	if origin == "" || strings.EqualFold(origin, "null") {
+		return false
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	return (scheme == "https" || scheme == "http") &&
+		u.User == nil && u.Hostname() != "" && !strings.HasSuffix(u.Host, ":") &&
+		strings.EqualFold(origin, scheme+"://"+u.Host)
+}
+
+func isStandaloneMCPOpenCORSPath(path string) bool {
+	switch path {
+	case "/api/mcp",
+		"/api/oauth/token",
+		"/api/oauth/register",
+		"/api/oauth/revoke",
+		"/.well-known/oauth-protected-resource",
+		"/.well-known/oauth-protected-resource/api/mcp",
+		"/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-authorization-server/api/mcp",
+		"/.well-known/openid-configuration",
+		"/.well-known/mcp/server-card.json",
+		"/.well-known/mcp.json",
+		"/.well-known/mcp-registry-auth":
+		return true
+	default:
+		return false
+	}
+}
+
 func isStandaloneOpenCORSRequest(r *http.Request, normalizedOrigin string) bool {
 	path := r.URL.Path
-	if path == "/api/mcp" || strings.HasPrefix(path, "/api/mcp/") ||
-		path == "/api/oauth" || strings.HasPrefix(path, "/api/oauth/") ||
-		strings.HasPrefix(path, "/.well-known/oauth-") {
-		return strings.HasPrefix(normalizedOrigin, "https://") || strings.HasPrefix(normalizedOrigin, "http://")
+	if isStandaloneMCPOpenCORSPath(path) {
+		if !isWellFormedHTTPOrigin(r) {
+			return false
+		}
+		return r.Method == http.MethodOptions || joinCookieHeader(r) == ""
 	}
 	isExtOrigin := strings.HasPrefix(normalizedOrigin, "chrome-extension://") ||
 		strings.HasPrefix(normalizedOrigin, "moz-extension://")

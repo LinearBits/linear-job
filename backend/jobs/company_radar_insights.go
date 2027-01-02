@@ -15,20 +15,20 @@ import (
 // CompanyRadarInsight summarizes hiring surge, remote friendliness, warm
 // network coverage, and prior application history for one employer.
 type CompanyRadarInsight struct {
-	Slug              string     `json:"slug"`
-	CompanyName       string     `json:"companyName"`
-	OpenRoles         int        `json:"openRoles"`
-	NewRoles          int        `json:"newRoles"`
-	RemoteRoles       int        `json:"remoteRoles"`
-	RemoteRatioPct    int        `json:"remoteRatioPct"`
-	SurgeScore        int        `json:"surgeScore"` // 0..100
-	IsHiringSurge     bool       `json:"isHiringSurge"`
-	WarmContactCount  int        `json:"warmContactCount"`
-	TrackedAppCount   int        `json:"trackedAppCount"`
-	ActiveAppCount    int        `json:"activeAppCount"`
-	CooldownWarning   bool       `json:"cooldownWarning"`
-	CheckedAt         *time.Time `json:"checkedAt,omitempty"`
-	Highlights        []string   `json:"highlights"`
+	Slug             string     `json:"slug"`
+	CompanyName      string     `json:"companyName"`
+	OpenRoles        int        `json:"openRoles"`
+	NewRoles         int        `json:"newRoles"`
+	RemoteRoles      int        `json:"remoteRoles"`
+	RemoteRatioPct   int        `json:"remoteRatioPct"`
+	SurgeScore       int        `json:"surgeScore"` // 0..100
+	IsHiringSurge    bool       `json:"isHiringSurge"`
+	WarmContactCount int        `json:"warmContactCount"`
+	TrackedAppCount  int        `json:"trackedAppCount"`
+	ActiveAppCount   int        `json:"activeAppCount"`
+	CooldownWarning  bool       `json:"cooldownWarning"`
+	CheckedAt        *time.Time `json:"checkedAt,omitempty"`
+	Highlights       []string   `json:"highlights"`
 }
 
 // CompanyRadarInsightsResponse is returned by GET /api/jobs/companies/radar-insights.

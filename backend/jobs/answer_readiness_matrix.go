@@ -23,11 +23,11 @@ type ReadinessDomainCheck struct {
 
 // AnswerReadinessMatrix is returned by GET /api/jobs/answers/readiness-matrix.
 type AnswerReadinessMatrix struct {
-	OverallScore  int                    `json:"overallScore"` // 0..100
-	ReadyDomains  int                    `json:"readyDomains"`
-	TotalDomains  int                    `json:"totalDomains"`
-	SavedAnswers  int                    `json:"savedAnswers"`
-	Domains       []ReadinessDomainCheck `json:"domains"`
+	OverallScore int                    `json:"overallScore"` // 0..100
+	ReadyDomains int                    `json:"readyDomains"`
+	TotalDomains int                    `json:"totalDomains"`
+	SavedAnswers int                    `json:"savedAnswers"`
+	Domains      []ReadinessDomainCheck `json:"domains"`
 }
 
 func init() {

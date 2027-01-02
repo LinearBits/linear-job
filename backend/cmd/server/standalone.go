@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/aispend"
@@ -30,12 +31,20 @@ func (w standaloneWiring) hostManagedMCP() bool {
 	return w.managedMCP
 }
 
+func hostedDraftDailyCeilingCents() int64 {
+	if _, ok := os.LookupEnv("ACCOUNT_AI_DAILY_CEILING_CENTS"); !ok &&
+		strings.TrimSpace(os.Getenv("AI_HOSTED_DRAFT_DAILY_CEILING_CENTS")) != "" {
+		return aispend.AccountDailyCeilingFromEnv("AI_HOSTED_DRAFT_DAILY_CEILING_CENTS", 50)
+	}
+	return aispend.AccountDailyCeilingFromEnv("ACCOUNT_AI_DAILY_CEILING_CENTS", 50)
+}
+
 func defaultStandaloneFlags() map[string]bool {
 	return map[string]bool{
 		string(jobcontract.FlagJobs):           true,
 		string(jobcontract.FlagJobsCustomers):  true,
 		string(jobcontract.FlagJobsResumes):    true,
-		string(jobcontract.FlagJobsAiApply):    false,
+		string(jobcontract.FlagJobsAiApply):    true,
 		string(jobcontract.FlagJobsInbox):      true,
 		string(jobcontract.FlagJobsInterviews): true,
 		string(jobcontract.FlagJobsMarket):     true,
@@ -66,7 +75,7 @@ func configureStandaloneDeps(
 				slog.WarnContext(ctx, "jobs standalone: admin audit dispatch failed", "action", action, "error", err)
 			}
 		}
-		ceiling := aispend.AccountDailyCeilingFromEnv("AI_HOSTED_DRAFT_DAILY_CEILING_CENTS", 0)
+		ceiling := hostedDraftDailyCeilingCents()
 		deps.HostedDraftSpendGuard = aispend.NewAccountGuard(aispend.AccountGuardOptions{
 			Ledger:       client,
 			CeilingCents: ceiling,

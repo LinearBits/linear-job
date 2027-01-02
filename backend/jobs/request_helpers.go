@@ -45,17 +45,3 @@ func writeNoStoreJSON(w http.ResponseWriter, status int, payload any) {
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, status, payload)
 }
-
-// requireStoreCap resolves an elastic store capability or answers 503.
-func requireStoreCap[T any](h *Handler, w http.ResponseWriter, r *http.Request, unavailableMsg string) (T, bool) {
-	capStore, ok := storeCapability[T](h)
-	if !ok {
-		if unavailableMsg == "" {
-			unavailableMsg = "feature store is temporarily unavailable"
-		}
-		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "store_unavailable", unavailableMsg)
-		var zero T
-		return zero, false
-	}
-	return capStore, true
-}

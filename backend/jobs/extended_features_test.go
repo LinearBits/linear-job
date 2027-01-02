@@ -12,13 +12,13 @@ import (
 
 type extendedFeaturesTestStore struct {
 	fakeStore
-	profile    *ApplicantProfile
-	answers    []Answer
-	apps       map[string]Application
-	threads    []EmailThread
-	contacts   []Contact
-	mocks      []MockInterview
-	workLogs   []WorkSearchActivity
+	profile  *ApplicantProfile
+	answers  []Answer
+	apps     map[string]Application
+	threads  []EmailThread
+	contacts []Contact
+	mocks    []MockInterview
+	workLogs []WorkSearchActivity
 }
 
 func (s *extendedFeaturesTestStore) GetApplicantProfile(_ context.Context, _ string) (*ApplicantProfile, error) {

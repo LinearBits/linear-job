@@ -12,13 +12,11 @@ import (
 
 type smartApplyTestStore struct {
 	fakeStore
-	profile        *ApplicantProfile
-	answers        []Answer
-	apps           map[string]*Application
-	submittedID    string
-	createdManual  *Application
-	prioritizedIDs []string
-	activeRuns     []AIApplyRun
+	profile       *ApplicantProfile
+	answers       []Answer
+	apps          map[string]*Application
+	submittedID   string
+	createdManual *Application
 }
 
 func (s *smartApplyTestStore) GetApplicantProfile(_ context.Context, _ string) (*ApplicantProfile, error) {

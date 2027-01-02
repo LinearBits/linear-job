@@ -16,6 +16,9 @@ func TestMemberOnlyRefusal_CoversPrivateResumesApplyERPLinkAndNotes(t *testing.T
 		"POST /api/jobs/employer/{orgId}/erp-link/sync",
 		"GET /api/employer/organizations/{orgId}/applicants/{submissionId}/notes",
 		"POST /api/employer/organizations/{orgId}/applicants/{submissionId}/notes",
+		"GET /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards",
+		"PUT /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards",
+		"DELETE /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards/{scorecardId}",
 	}
 	for _, pattern := range blocked {
 		if got := memberOnlyRefusal(pattern); got == "" {

@@ -29,10 +29,10 @@ type OptimizedQueueItem struct {
 
 // OptimizeQueueResponse is returned by POST /api/jobs/ai-apply/optimize-queue.
 type OptimizeQueueResponse struct {
-	Applied       bool                 `json:"applied"`
-	Reordered     int                  `json:"reordered"`
-	TotalQueued   int                  `json:"totalQueued"`
-	RankedRuns    []OptimizedQueueItem `json:"rankedRuns"`
+	Applied     bool                 `json:"applied"`
+	Reordered   int                  `json:"reordered"`
+	TotalQueued int                  `json:"totalQueued"`
+	RankedRuns  []OptimizedQueueItem `json:"rankedRuns"`
 }
 
 func init() {

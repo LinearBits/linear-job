@@ -31,14 +31,14 @@ type MailSLAAlert struct {
 
 // MailInboxInsights is returned by GET /api/jobs/mail/insights.
 type MailInboxInsights struct {
-	GeneratedAt         time.Time      `json:"generatedAt"`
-	TotalThreads        int            `json:"totalThreads"`
-	UnreadThreads       int            `json:"unreadThreads"`
-	WaitingOnCandidate  int            `json:"waitingOnCandidate"`
-	WaitingOnRecruiter  int            `json:"waitingOnRecruiter"`
-	UrgentActionCount   int            `json:"urgentActionCount"`
-	LabelBreakdown      map[string]int `json:"labelBreakdown"`
-	ActionQueue         []MailSLAAlert `json:"actionQueue"`
+	GeneratedAt        time.Time      `json:"generatedAt"`
+	TotalThreads       int            `json:"totalThreads"`
+	UnreadThreads      int            `json:"unreadThreads"`
+	WaitingOnCandidate int            `json:"waitingOnCandidate"`
+	WaitingOnRecruiter int            `json:"waitingOnRecruiter"`
+	UrgentActionCount  int            `json:"urgentActionCount"`
+	LabelBreakdown     map[string]int `json:"labelBreakdown"`
+	ActionQueue        []MailSLAAlert `json:"actionQueue"`
 }
 
 func init() {

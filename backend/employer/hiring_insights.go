@@ -22,14 +22,14 @@ type HiringStageBottleneck struct {
 // ScorecardCalibrationItem compares panel scores across candidates to surface
 // strong-hire consensus or high-variance split decisions.
 type ScorecardCalibrationItem struct {
-	SubmissionID     string  `json:"submissionId"`
-	CandidateName    string  `json:"candidateName"`
-	JobTitle         string  `json:"jobTitle"`
-	ScorecardCount   int     `json:"scorecardCount"`
-	AverageScore     float64 `json:"averageScore"`
-	ScoreSpread      int     `json:"scoreSpread"`
-	Consensus        string  `json:"consensus"` // "strong_hire" | "aligned" | "split_decision" | "pass"
-	Recommendation   string  `json:"recommendation"`
+	SubmissionID   string  `json:"submissionId"`
+	CandidateName  string  `json:"candidateName"`
+	JobTitle       string  `json:"jobTitle"`
+	ScorecardCount int     `json:"scorecardCount"`
+	AverageScore   float64 `json:"averageScore"`
+	ScoreSpread    int     `json:"scoreSpread"`
+	Consensus      string  `json:"consensus"` // "strong_hire" | "aligned" | "split_decision" | "pass"
+	Recommendation string  `json:"recommendation"`
 }
 
 // HiringInsightsReport is returned by GET /api/employer/organizations/{orgId}/hiring-insights.

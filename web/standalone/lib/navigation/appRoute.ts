@@ -200,6 +200,52 @@ function isLocalJobsUrl(target: string): boolean {
   return pathOnly === '/jobs' || pathOnly.startsWith('/jobs/');
 }
 
+const JOBS_PUBLIC_SUBPATHS = [
+  '/legal/browser-extension-privacy',
+  '/support/browser-extension',
+] as const;
+
+// Match Core's shared-resume slugs plus short demo slugs used in tests.
+const JOBS_SHARED_RESUME = /^\/r\/[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/i;
+
+/** The public Jobs sub-path `pathname` names (trailing slash ignored), if any. */
+export function jobsPublicSubpath(pathname: string): string | null {
+  const cleanPath = pathname.split(/[?#]/, 1)[0] || '';
+  const base = pagePath('jobs');
+  if (!cleanPath.startsWith(`${base}/`)) return null;
+  const rest = cleanPath.slice(base.length).replace(/\/+$/, '');
+  if (JOBS_SHARED_RESUME.test(rest)) return rest;
+  return (JOBS_PUBLIC_SUBPATHS as readonly string[]).includes(rest) ? rest : null;
+}
+
+export type SafeNavigationTarget =
+  | { kind: 'jobs'; path: string }
+  | { kind: 'external'; url: string };
+
+/**
+ * Validates navigation targets so standalone bridges reject unsafe schemes
+ * (`javascript:`, `data:`) and protocol-relative (`//evil.example`) URLs.
+ */
+export function sanitizeNavigationTarget(
+  rawUrl: string,
+  coreBase = publicAppUrl().replace(/\/+$/, ''),
+): SafeNavigationTarget | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed || trimmed.startsWith('//')) return null;
+  if (trimmed.startsWith('/')) {
+    if (isLocalJobsUrl(trimmed)) return { kind: 'jobs', path: trimmed };
+    return { kind: 'external', url: coreBase ? `${coreBase}${trimmed}` : trimmed };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+  return { kind: 'external', url: parsed.toString() };
+}
+
 type RouterNavigateFn = (url: string, opts?: { replace?: boolean }) => void;
 
 const ROUTER_NAVIGATE_TOKEN = createRuntimeToken<Set<RouterNavigateFn>>(
@@ -220,20 +266,23 @@ export function registerRouterNavigate(fn: RouterNavigateFn): () => void {
 
 function writeHistory(target: string, replace: boolean, state?: unknown): void {
   if (typeof location === 'undefined' || typeof history === 'undefined') return;
-  if (!isLocalJobsUrl(target) && typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
-    const dest = target.startsWith('/') ? `${publicAppUrl().replace(/\/+$/, '')}${target}` : target;
-    if (replace) window.location.replace(dest);
-    else window.location.assign(dest);
+  const safeTarget = sanitizeNavigationTarget(target);
+  if (!safeTarget) return;
+  if (safeTarget.kind === 'external') {
+    if (typeof window !== 'undefined' && import.meta.env.MODE !== 'test') {
+      if (replace) window.location.replace(safeTarget.url);
+      else window.location.assign(safeTarget.url);
+    }
     return;
   }
   const navs = routerNavigators();
-  if (navs.size > 0 && isLocalJobsUrl(target)) {
-    for (const fn of [...navs]) fn(target, { replace });
+  if (navs.size > 0) {
+    for (const fn of [...navs]) fn(safeTarget.path, { replace });
     emitUrlChange();
     return;
   }
-  if (replace) history.replaceState(state ?? history.state, '', target);
-  else history.pushState(state ?? null, '', target);
+  if (replace) history.replaceState(state ?? history.state, '', safeTarget.path);
+  else history.pushState(state ?? null, '', safeTarget.path);
   emitUrlChange();
   window.dispatchEvent(new PopStateEvent('popstate'));
 }

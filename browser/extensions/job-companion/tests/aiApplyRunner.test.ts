@@ -31,7 +31,7 @@ const FAST = {
   navigationChangeMs: 20,
   verificationPollMs: 1,
   verificationTimeoutMs: 400,
-  progressWaitMs: 60,
+  progressWaitMs: 400,
   progressPollMs: 5,
   progressEarlyMs: 5,
   unknownRetryMs: 1,

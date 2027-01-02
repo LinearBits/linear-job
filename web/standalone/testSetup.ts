@@ -1,9 +1,13 @@
 import { configure } from '@testing-library/dom';
 import { cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 import { createAppRuntime, registerQueryRuntime } from './lib/runtime/createAppRuntime';
 import { installAppRuntime } from './lib/runtime/currentAppRuntime';
+
+vi.mock(import('./platform/api/contentApi'), () => ({
+  pullTechSkills: async () => ({ ok: false as const, status: 503, error: 'Catalog offline' }),
+}));
 
 registerQueryRuntime({
   createClient: () =>

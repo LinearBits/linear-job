@@ -1,6 +1,6 @@
 # Attribution & third-party notices
 
-LinearBits Browser Extensions (`linear-browser-extension`) is created and maintained by **LinearBits**.
+LinearBits Browser Extensions (consolidated into `linear-job/browser/`, historically `linear-browser-extension`) is created and maintained by **LinearBits**.
 
 ## License and required attribution
 
@@ -30,17 +30,17 @@ Third-party libraries retain their own license terms and notices. Key dependenci
 
 | Library | License | Used by |
 | --- | --- | --- |
-| [React](https://react.dev/), React DOM and Scheduler | MIT | `extensions/creators` |
-| [Vite](https://vitejs.dev/), [Rolldown](https://rolldown.rs/) & `@vitejs/plugin-react` | MIT | `extensions/creators` |
-| [Tailwind CSS](https://tailwindcss.com/) & PostCSS / Autoprefixer | MIT | `extensions/creators` |
-| [Lucide](https://lucide.dev/) | ISC, with original Feather attribution | `extensions/creators` |
-| [adm-zip](https://github.com/cthackers/adm-zip) | MIT | `extensions/creators` |
-| [sharp](https://sharp.pixelplumbing.com/) | Apache-2.0 | `extensions/creators` (icon rendering) |
-| [Playwright](https://playwright.dev/) | Apache-2.0 | `services/ai-apply-worker` |
-| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | `extensions/creators`, `extensions/leetcode` |
-| [Vitest](https://vitest.dev/) & [happy-dom](https://github.com/capricorn86/happy-dom) | MIT | Test suites |
+| [React](https://react.dev/), React DOM and Scheduler | MIT | Historical `extensions/creators` (pre-consolidation) |
+| [Vite](https://vitejs.dev/), [Rolldown](https://rolldown.rs/) & `@vitejs/plugin-react` | MIT | Historical `extensions/creators` (pre-consolidation) |
+| [Tailwind CSS](https://tailwindcss.com/) & PostCSS / Autoprefixer | MIT | Historical `extensions/creators` (pre-consolidation) |
+| [Lucide](https://lucide.dev/) | ISC, with original Feather attribution | Historical `extensions/creators` (pre-consolidation) |
+| [adm-zip](https://github.com/cthackers/adm-zip) | MIT | `browser/extensions/job-companion` / historical `extensions/creators` |
+| [sharp](https://sharp.pixelplumbing.com/) | Apache-2.0 | Historical `extensions/creators` (icon rendering) |
+| [Playwright](https://playwright.dev/) | Apache-2.0 | `browser/services/ai-apply-worker` |
+| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | `browser/extensions/job-companion`, historical `extensions/creators` / `extensions/leetcode` |
+| [Vitest](https://vitest.dev/) & [happy-dom](https://github.com/capricorn86/happy-dom) | MIT | `browser/` test suites |
 
-See the root and extension manifests and the root `package-lock.json` for extension dependencies. The self-hosted worker uses `services/ai-apply-worker/package.json` and its own lockfile.
+See the root and extension manifests and lockfiles for browser dependencies. The self-hosted worker uses `browser/services/ai-apply-worker/package.json` and its own lockfile.
 
 ## Library notices for Creators
 
@@ -176,4 +176,4 @@ The licenses of externally maintained libraries from which parts of the Software
 
 ## Contact
 
-For questions about attribution, licensing, or commercial permissions, open an issue in `https://github.com/LinearBits/linear-browser-extension` or contact **Ahmed Abdelmaaboud**.
+For questions about attribution, licensing, or commercial permissions, open an issue in `https://github.com/LinearBits/linear-job` (or historical `https://github.com/LinearBits/linear-browser-extension`) or contact **Ahmed Abdelmaaboud**.

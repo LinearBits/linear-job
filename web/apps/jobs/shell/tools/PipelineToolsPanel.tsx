@@ -38,12 +38,26 @@ export function PipelineHealthPanel() {
   return (
     <div className="grid gap-3.5">
       <div>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <ActivityIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <ActivityIcon className="size-3.5" />
+          )}
           Scan Application Momentum &amp; Ghost Risk
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {data ? (
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -57,7 +71,10 @@ export function PipelineHealthPanel() {
           ) : (
             <ul className="grid gap-2">
               {data.items.map((item) => (
-                <li key={item.applicationId} className="rounded-md border border-edge bg-panel p-3 text-[12px]">
+                <li
+                  key={item.applicationId}
+                  className="rounded-md border border-edge bg-panel p-3 text-[12px]"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <strong className="text-ink">
                       {item.jobTitle} · {item.jobCompany}
@@ -83,7 +100,13 @@ export function PipelineHealthPanel() {
 export function PipelineBulkPanel({ context }: { readonly context?: JobsToolContext | undefined }) {
   const [idsText, setIdsText] = useState(context?.applicationId ?? '');
   const [action, setAction] = useState<
-    'move_status' | 'add_tag' | 'remove_tag' | 'set_priority' | 'snooze' | 'schedule_follow_up' | 'archive'
+    | 'move_status'
+    | 'add_tag'
+    | 'remove_tag'
+    | 'set_priority'
+    | 'snooze'
+    | 'schedule_follow_up'
+    | 'archive'
   >('add_tag');
   const [status, setStatus] = useState('applied');
   const [tag, setTag] = useState('high-fit');
@@ -201,14 +224,31 @@ export function PipelineBulkPanel({ context }: { readonly context?: JobsToolCont
             />
           </label>
         ) : null}
-        <button tabIndex={0} type="button" onClick={() => void run()} disabled={busy} className="jobs-btn-hue h-9">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <CheckSquareIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="jobs-btn-hue h-9"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <CheckSquareIcon className="size-3.5" />
+          )}
           Run Bulk Triage
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {result ? (
-        <p role="status" className="rounded-md border border-good/40 bg-good/10 px-3 py-2 text-[12px] text-ink">
+        <p
+          role="status"
+          className="rounded-md border border-good/40 bg-good/10 px-3 py-2 text-[12px] text-ink"
+        >
           Updated {result.updatedCount} application(s), skipped {result.skippedCount}.
         </p>
       ) : null}
@@ -249,16 +289,33 @@ export function PipelineForecastPanel() {
             <option value={90}>90 days</option>
           </select>
         </label>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy} className="jobs-btn-hue h-9">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <TrendingUpIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="jobs-btn-hue h-9"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <TrendingUpIcon className="size-3.5" />
+          )}
           Compute Offer Forecast
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {data ? (
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <MetricBox label="Est. weeks to offer" value={data.estimatedWeeksToOffer ? `~${data.estimatedWeeksToOffer}w` : '—'} />
+            <MetricBox
+              label="Est. weeks to offer"
+              value={data.estimatedWeeksToOffer ? `~${data.estimatedWeeksToOffer}w` : '—'}
+            />
             <MetricBox label="30d interviews" value={String(data.expectedInterviews30d)} />
             <MetricBox label="Weekly pace" value={`${data.weeklyPace}/wk`} />
             <MetricBox label="Target pace" value={`${data.recommendedWeeklyPace}/wk`} />
@@ -276,7 +333,11 @@ export function PipelineForecastPanel() {
   );
 }
 
-export function FollowUpSequencePanel({ context }: { readonly context?: JobsToolContext | undefined }) {
+export function FollowUpSequencePanel({
+  context,
+}: {
+  readonly context?: JobsToolContext | undefined;
+}) {
   const [appId, setAppId] = useState(context?.applicationId ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -307,19 +368,36 @@ export function FollowUpSequencePanel({ context }: { readonly context?: JobsTool
             className="h-9 rounded-md border border-edge bg-panel px-2.5 text-sm text-ink"
           />
         </label>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy || !appId.trim()} className="jobs-btn-hue h-9">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <CalendarClockIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy || !appId.trim()}
+          className="jobs-btn-hue h-9"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <CalendarClockIcon className="size-3.5" />
+          )}
           Generate 3-Touch Sequence
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {plan ? (
         <div className="grid gap-2">
           <p className="text-[12px] font-semibold text-ink">
             {plan.jobTitle} at {plan.jobCompany} · Cadence: {plan.cadenceKind}
           </p>
           {plan.steps.map((s) => (
-            <article key={s.stepNumber} className="grid gap-1 rounded-md border border-edge bg-panel p-3 text-[12px]">
+            <article
+              key={s.stepNumber}
+              className="grid gap-1 rounded-md border border-edge bg-panel p-3 text-[12px]"
+            >
               <div className="flex items-center justify-between gap-2">
                 <strong className="text-ink">{s.label}</strong>
                 <span className="text-ink2">

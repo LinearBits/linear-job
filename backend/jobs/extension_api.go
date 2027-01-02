@@ -34,11 +34,11 @@ type extensionDataStore interface {
 	UpsertExtensionCapture(ctx context.Context, profileID string, input ExtensionCaptureInput) (ExtensionCaptureRecord, bool, error)
 }
 
-func (h *Handler) extensionStore(w http.ResponseWriter) (extensionDataStore, bool) {
+func (h *Handler) extensionStore(w http.ResponseWriter, r *http.Request) (extensionDataStore, bool) {
 	store := h.storesView().extensionDataStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "extension service unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "extension service unavailable")
 		return nil, false
 	}
 	return store, true
@@ -117,7 +117,7 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 	if !ok {
 		return
 	}
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}
@@ -201,7 +201,7 @@ func (h *Handler) handleUpsertApplicationByURL(w http.ResponseWriter, r *http.Re
 
 func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request, writer applicationWriter) {
 	profileID := writer.ProfileID
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}

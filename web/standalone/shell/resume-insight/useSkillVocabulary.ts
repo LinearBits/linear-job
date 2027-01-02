@@ -1,6 +1,14 @@
 import { useEffect } from 'react';
-import { getLiveTechSkills, setLiveTechSkills, useLiveTechSkills } from '../../content/techSkillsLive';
-import type { TechSkillDef, TechSkillKind, TechSkillRelationKind } from '../../content/techSkills.data';
+import {
+  getLiveTechSkills,
+  setLiveTechSkills,
+  useLiveTechSkills,
+} from '../../content/techSkillsLive';
+import type {
+  TechSkillDef,
+  TechSkillKind,
+  TechSkillRelationKind,
+} from '../../content/techSkills.data';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { ApiTechSkillCatalog } from '@/platform/api/contentApi';
 import { techSkillsQuery } from '@/platform/api/queries/techSkillsQueries';

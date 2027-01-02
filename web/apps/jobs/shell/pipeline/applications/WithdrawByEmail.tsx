@@ -146,48 +146,47 @@ export function WithdrawByEmailDialog({
       }
     >
       <form id={formId} onSubmit={(event) => void submit(event)} className="grid gap-2.5">
-          {loading ? (
-            <p className="flex items-center gap-2 text-xs text-ink3" role="status">
-              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              Preparing the email…
+        {loading ? (
+          <p className="flex items-center gap-2 text-xs text-ink3" role="status">
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            Preparing the email…
+          </p>
+        ) : preview ? (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
+              <dt className="text-ink3">To</dt>
+              <dd className="min-w-0 truncate font-medium text-ink">{preview.to}</dd>
+              <dt className="text-ink3">From</dt>
+              <dd className="min-w-0 truncate text-ink2">{preview.from}</dd>
+              <dt className="text-ink3">Subject</dt>
+              <dd className="min-w-0 truncate text-ink2">{preview.subject}</dd>
+            </dl>
+            <label className="grid gap-1 text-xs font-medium text-ink2">
+              Message
+              <textarea
+                rows={8}
+                value={body}
+                disabled={busy}
+                maxLength={WITHDRAWAL_MESSAGE_MAX + 200}
+                onChange={(event) => {
+                  setEditedBody(event.target.value);
+                  if (submitError) setSubmitError(null);
+                }}
+                className={FIELD}
+              />
+            </label>
+            <p className="text-xs text-ink3">
+              This application moves to Withdrawn and any AI Apply run still open for it is
+              canceled. You can undo for a few seconds after you send; after that the email is gone.
             </p>
-          ) : preview ? (
-            <>
-              <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
-                <dt className="text-ink3">To</dt>
-                <dd className="min-w-0 truncate font-medium text-ink">{preview.to}</dd>
-                <dt className="text-ink3">From</dt>
-                <dd className="min-w-0 truncate text-ink2">{preview.from}</dd>
-                <dt className="text-ink3">Subject</dt>
-                <dd className="min-w-0 truncate text-ink2">{preview.subject}</dd>
-              </dl>
-              <label className="grid gap-1 text-xs font-medium text-ink2">
-                Message
-                <textarea
-                  rows={8}
-                  value={body}
-                  disabled={busy}
-                  maxLength={WITHDRAWAL_MESSAGE_MAX + 200}
-                  onChange={(event) => {
-                    setEditedBody(event.target.value);
-                    if (submitError) setSubmitError(null);
-                  }}
-                  className={FIELD}
-                />
-              </label>
-              <p className="text-xs text-ink3">
-                This application moves to Withdrawn and any AI Apply run still open for it is
-                canceled. You can undo for a few seconds after you send; after that the email is
-                gone.
-              </p>
-            </>
-          ) : null}
-          {tooLong ? (
-            <p className="text-xs text-bad" role="alert">
-              Keep the message under {WITHDRAWAL_MESSAGE_MAX.toLocaleString()} characters.
-            </p>
-          ) : null}
-          {error ? <Notice compact badge="Not sent" badgeTone="warning" title={error} /> : null}
+          </>
+        ) : null}
+        {tooLong ? (
+          <p className="text-xs text-bad" role="alert">
+            Keep the message under {WITHDRAWAL_MESSAGE_MAX.toLocaleString()} characters.
+          </p>
+        ) : null}
+        {error ? <Notice compact badge="Not sent" badgeTone="warning" title={error} /> : null}
       </form>
     </PipelineDialog>
   );

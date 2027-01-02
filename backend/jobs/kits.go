@@ -72,11 +72,11 @@ type kitStore interface {
 	LatestApplicationMail(ctx context.Context, profileID, applicationID string) (subject, preview, direction string, at time.Time, found bool, err error)
 }
 
-func (h *Handler) kitStore(w http.ResponseWriter) (kitStore, bool) {
+func (h *Handler) kitStore(w http.ResponseWriter, r *http.Request) (kitStore, bool) {
 	store := h.storesView().kitStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "kits are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "kits are not available")
 	}
 	return store, ok
 }
@@ -275,7 +275,7 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.kitStore(w)
+	store, ok := h.kitStore(w, r)
 	if !ok {
 		return
 	}
@@ -463,7 +463,7 @@ func (h *Handler) handleListKits(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.kitStore(w)
+	store, ok := h.kitStore(w, r)
 	if !ok {
 		return
 	}
@@ -480,7 +480,7 @@ func (h *Handler) handleGetKit(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.kitStore(w)
+	store, ok := h.kitStore(w, r)
 	if !ok {
 		return
 	}
@@ -510,7 +510,7 @@ func (h *Handler) handleDraftFollowUp(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.kitStore(w)
+	store, ok := h.kitStore(w, r)
 	if !ok {
 		return
 	}

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook as rtlRenderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
@@ -290,5 +290,52 @@ describe('useJobsUiPrefs', () => {
       window.dispatchEvent(new StorageEvent('storage', { key: 'linearbits:jobs:ui-prefs:v1' }));
     });
     expect(result.current.prefs).not.toBe(before);
+  });
+
+  it('keeps sibling hooks in sync during QuotaExceededError, isolates accounts, and recovers when storage clears', () => {
+    settledAs('user-a');
+    const hook1 = renderHook(() => useJobsUiPrefs());
+    const hook2 = renderHook(() => useJobsUiPrefs());
+    const spy = vi.spyOn(window.localStorage, 'setItem');
+    const origSetItem = spy.getMockImplementation();
+    let shouldFail = true;
+    spy.mockImplementation((key, val) => {
+      if (shouldFail) throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      if (origSetItem) return origSetItem.call(window.localStorage, key, val);
+    });
+    try {
+      act(() => hook1.result.current.hideJob('job-quota-1'));
+      expect(hook1.result.current.prefs.hiddenJobIds).toEqual(['job-quota-1']);
+      expect(hook2.result.current.prefs.hiddenJobIds).toEqual(['job-quota-1']);
+      expect(hook1.result.current.persistenceWarning).toMatch(/browser storage/i);
+
+      act(() => hook1.result.current.toggleDensity());
+      expect(hook1.result.current.prefs.density).toBe('comfortable');
+      expect(hook1.result.current.prefs.hiddenJobIds).toEqual(['job-quota-1']);
+      expect(hook2.result.current.prefs.density).toBe('comfortable');
+      expect(hook2.result.current.prefs.hiddenJobIds).toEqual(['job-quota-1']);
+
+      // Switching accounts must not leak user-a's in-memory fallback.
+      settledAs('user-b');
+      hook1.rerender();
+      expect(hook1.result.current.prefs.hiddenJobIds).toEqual([]);
+      expect(hook1.result.current.prefs.density).toBe('compact');
+
+      settledAs('user-a');
+      hook1.rerender();
+      hook2.rerender();
+      expect(hook1.result.current.prefs.hiddenJobIds).toEqual(['job-quota-1']);
+
+      shouldFail = false;
+      spy.mockRestore();
+      act(() => hook1.result.current.hideJob('job-quota-2'));
+      expect(hook1.result.current.persistenceWarning).toBeNull();
+      expect(stored(`${PREFS_KEY}:account:user-a`).hiddenJobIds).toEqual([
+        'job-quota-1',
+        'job-quota-2',
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

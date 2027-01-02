@@ -88,7 +88,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

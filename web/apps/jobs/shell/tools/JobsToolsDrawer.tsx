@@ -7,11 +7,7 @@ import {
   type JobsFeatureSpec,
 } from '@jobs/lib/featureRegistry';
 import type { JobsToolContext } from './jobsToolTypes';
-import {
-  QuestionPredictorPanel,
-  QueueAndATSPanel,
-  SmartApplyPanel,
-} from './SmartApplyToolPanel';
+import { QuestionPredictorPanel, QueueAndATSPanel, SmartApplyPanel } from './SmartApplyToolPanel';
 import {
   FollowUpSequencePanel,
   PipelineBulkPanel,
@@ -34,10 +30,7 @@ import {
   OfferModelerPanel,
   WorkSearchCompliancePanel,
 } from './CareerOffersToolsPanel';
-import {
-  CapabilitiesInspectorPanel,
-  EmployerInsightsPanel,
-} from './EmployerCapabilitiesPanel';
+import { CapabilitiesInspectorPanel, EmployerInsightsPanel } from './EmployerCapabilitiesPanel';
 
 export function JobsToolsDrawer({
   toolId,
@@ -56,8 +49,7 @@ export function JobsToolsDrawer({
     () => (filter.trim() ? jobsFeatureRegistry.search(filter) : allTools),
     [allTools, filter],
   );
-  const active: JobsFeatureSpec =
-    jobsFeatureRegistry.get(toolId) ?? allTools[0]!;
+  const active: JobsFeatureSpec = jobsFeatureRegistry.get(toolId) ?? allTools[0]!;
 
   return (
     <JobsSheet
@@ -83,9 +75,7 @@ export function JobsToolsDrawer({
               aria-label="Filter Career OS tools"
               className="h-8 min-w-48 flex-1 rounded-md border border-edge bg-panel px-2.5 text-[12px] text-ink"
             />
-            <span className="text-[12px] text-ink3">
-              {filteredTools.length} tools available
-            </span>
+            <span className="text-[12px] text-ink3">{filteredTools.length} tools available</span>
           </div>
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Career OS tools">
             {filteredTools.map((tool) => {

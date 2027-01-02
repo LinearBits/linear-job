@@ -1600,6 +1600,89 @@ test('Disconnect and erase local data states what will be lost and erases only o
   assert.match(runtime.nodes.get('status').textContent, /erased local Linear Jobs data/);
 });
 
+test('Settings shows older legacy:unidentified archive preview with two-click restore and discard (R12b)', async () => {
+  const source = await readFile(popupScriptUrl, 'utf8');
+  const sent = [];
+  let legacyPresent = true;
+  const runtime = popupRuntime(source);
+  runtime.context.Blob = globalThis.Blob;
+  runtime.context.setTimeout = globalThis.setTimeout;
+  const createdUrls = [];
+  runtime.context.URL = {
+    createObjectURL: () => {
+      createdUrls.push('blob:legacy');
+      return 'blob:legacy';
+    },
+    revokeObjectURL: () => {},
+  };
+  const original = runtime.chrome.runtime.sendMessage;
+  runtime.chrome.runtime.sendMessage = async (message) => {
+    sent.push(message.action);
+    if (message.action === 'getSettings') {
+      return {
+        ok: true,
+        settings: { apiBase: 'https://linearbits.com', appBase: 'https://linearbits.com/jobs', connected: true },
+      };
+    }
+    if (message.action === 'localDataSummary') {
+      return {
+        ok: true,
+        queued: 0,
+        archivedAccounts: 1,
+        aiApplyBusy: false,
+        legacyArchive: legacyPresent
+          ? { present: true, totalItems: 3, notesCount: 2, historyCount: 1, laterCount: 0, snapshotsCount: 0, recentJobsCount: 0, queuedCount: 0 }
+          : { present: false, totalItems: 0 },
+      };
+    }
+    if (message.action === 'restoreLegacyArchive') {
+      legacyPresent = false;
+      return { ok: true, restored: { totalItems: 3 }, legacyArchive: { present: false, totalItems: 0 } };
+    }
+    if (message.action === 'discardLegacyArchive') {
+      legacyPresent = false;
+      return { ok: true, discarded: true, legacyArchive: { present: false, totalItems: 0 } };
+    }
+    if (message.action === 'exportLegacyArchive') {
+      return { ok: true, filename: 'job-companion-legacy-archive-2027-01-02.json', text: '{"version":1}' };
+    }
+    return original(message);
+  };
+  await new Promise((resolve) => setImmediate(resolve));
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+  await settle();
+
+  const box = runtime.nodes.get('legacyArchiveBox');
+  const restoreBtn = runtime.nodes.get('restoreLegacyArchiveBtn');
+  const exportBtn = runtime.nodes.get('exportLegacyArchiveBtn');
+  const discardBtn = runtime.nodes.get('discardLegacyArchiveBtn');
+  assert.equal(box.hidden, false);
+  assert.match(runtime.nodes.get('legacyArchiveText').textContent, /2 notes, 1 history/);
+
+  exportBtn.click();
+  await settle();
+  assert.equal(sent.includes('exportLegacyArchive'), true);
+  assert.match(runtime.nodes.get('status').textContent, /Downloaded older browser data/);
+
+  restoreBtn.click();
+  await settle();
+  assert.equal(restoreBtn.textContent, 'Click again to restore');
+  assert.equal(sent.includes('restoreLegacyArchive'), false);
+
+  restoreBtn.click();
+  await settle();
+  assert.equal(sent.filter((action) => action === 'restoreLegacyArchive').length, 1);
+  assert.equal(box.hidden, true);
+
+  discardBtn.click();
+  await settle();
+  assert.equal(discardBtn.textContent, 'Click again to discard');
+  assert.equal(sent.includes('discardLegacyArchive'), false);
+  discardBtn.click();
+  await settle();
+  assert.equal(sent.filter((action) => action === 'discardLegacyArchive').length, 1);
+});
+
 test('Today uses the server daily plan counts when Linear Jobs answers (R13)', async () => {
   const source = await readFile(popupScriptUrl, 'utf8');
   const runtime = popupRuntime(source);

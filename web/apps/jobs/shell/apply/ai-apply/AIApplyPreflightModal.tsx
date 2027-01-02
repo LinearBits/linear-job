@@ -267,193 +267,187 @@ export function AIApplyPreflightModal({
         </>
       }
     >
-        {loading ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+      {loading ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+        >
+          <Loader2Icon className="size-4 animate-spin text-ink3" aria-hidden />
+          Checking your profile, résumé and saved answers…
+        </div>
+      ) : error ? (
+        <ApplyErrorNotice
+          title="Pre-flight check failed"
+          description={error}
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
+      ) : data && summary ? (
+        <>
+          <section
+            aria-label="Readiness"
+            className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"
           >
-            <Loader2Icon className="size-4 animate-spin text-ink3" aria-hidden />
-            Checking your profile, résumé and saved answers…
-          </div>
-        ) : error ? (
-          <ApplyErrorNotice
-            title="Pre-flight check failed"
-            description={error}
-            onRetry={() => setAttempt((n) => n + 1)}
-          />
-        ) : data && summary ? (
-          <>
-            <section
-              aria-label="Readiness"
-              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"
-            >
-              {/* The verdict and the real check count; no made-up readiness percentage or time. */}
-              <div className="flex min-w-0 items-center gap-2">
-                <summary.icon className={cn('size-4 shrink-0', summary.tone)} aria-hidden />
-                <p className="min-w-0 text-[length:var(--fs-xs)] font-semibold text-ink">
-                  {summary.text}
-                  <span className="ml-1.5 font-normal tabular-nums text-ink3">
-                    {passing.length} of {data.checks.length} checks passed
+            {/* The verdict and the real check count; no made-up readiness percentage or time. */}
+            <div className="flex min-w-0 items-center gap-2">
+              <summary.icon className={cn('size-4 shrink-0', summary.tone)} aria-hidden />
+              <p className="min-w-0 text-[length:var(--fs-xs)] font-semibold text-ink">
+                {summary.text}
+                <span className="ml-1.5 font-normal tabular-nums text-ink3">
+                  {passing.length} of {data.checks.length} checks passed
+                </span>
+              </p>
+            </div>
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-ink3">
+              {data.targetJobs > 0 ? (
+                <div className="flex gap-1">
+                  <dt>Queued jobs</dt>
+                  <dd className="font-medium text-ink">{data.targetJobs}</dd>
+                </div>
+              ) : null}
+              {data.creditsBalance !== undefined ? (
+                <div className="flex gap-1">
+                  <dt>Credits</dt>
+                  <dd className="font-medium text-ink">{data.creditsBalance}</dd>
+                </div>
+              ) : null}
+            </dl>
+            <p className="w-full text-[12px] text-ink3">
+              Employer forms may still ask for documents, answers or your review.
+            </p>
+          </section>
+          {data.targetSummary && (data.targetSummary.inspected ?? data.targetSummary.total) > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className={cn(APPLY_EYEBROW, 'mr-0.5')}>Sends through</span>
+              {data.targetSummary.browserCount > 0 ? (
+                <span className={APPLY_CHIP}>Browser · {data.targetSummary.browserCount}</span>
+              ) : null}
+              {data.targetSummary.emailCount > 0 ? (
+                <span className={APPLY_CHIP}>Email · {data.targetSummary.emailCount}</span>
+              ) : null}
+              {data.targetSummary.providers
+                .map(atsProviderLabel)
+                .filter(Boolean)
+                .map((label) => (
+                  <span key={label} className={APPLY_CHIP}>
+                    {label}
                   </span>
-                </p>
-              </div>
-              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-ink3">
-                {data.targetJobs > 0 ? (
-                  <div className="flex gap-1">
-                    <dt>Queued jobs</dt>
-                    <dd className="font-medium text-ink">{data.targetJobs}</dd>
-                  </div>
-                ) : null}
-                {data.creditsBalance !== undefined ? (
-                  <div className="flex gap-1">
-                    <dt>Credits</dt>
-                    <dd className="font-medium text-ink">{data.creditsBalance}</dd>
-                  </div>
-                ) : null}
-              </dl>
-              <p className="w-full text-[12px] text-ink3">
-                Employer forms may still ask for documents, answers or your review.
-              </p>
-            </section>
-            {data.targetSummary &&
-            (data.targetSummary.inspected ?? data.targetSummary.total) > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className={cn(APPLY_EYEBROW, 'mr-0.5')}>Sends through</span>
-                {data.targetSummary.browserCount > 0 ? (
-                  <span className={APPLY_CHIP}>Browser · {data.targetSummary.browserCount}</span>
-                ) : null}
-                {data.targetSummary.emailCount > 0 ? (
-                  <span className={APPLY_CHIP}>Email · {data.targetSummary.emailCount}</span>
-                ) : null}
-                {data.targetSummary.providers
-                  .map(atsProviderLabel)
-                  .filter(Boolean)
-                  .map((label) => (
-                    <span key={label} className={APPLY_CHIP}>
-                      {label}
-                    </span>
-                  ))}
-                {(data.targetSummary.inspected ?? data.targetSummary.total) <
-                data.targetSummary.total ? (
-                  <span className="text-[12px] tabular-nums text-ink3">
-                    From the first {data.targetSummary.inspected} of {data.targetSummary.total}
-                  </span>
-                ) : null}
-              </div>
-            ) : null}
+                ))}
+              {(data.targetSummary.inspected ?? data.targetSummary.total) <
+              data.targetSummary.total ? (
+                <span className="text-[12px] tabular-nums text-ink3">
+                  From the first {data.targetSummary.inspected} of {data.targetSummary.total}
+                </span>
+              ) : null}
+            </div>
+          ) : null}
 
-            {data.blockers.length > 0 ? (
-              <section aria-label="Blockers" className="px-0.5">
-                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-bad">
-                  <ShieldAlertIcon className="size-3.5" aria-hidden />
-                  Fix first · {data.blockers.length}
-                </h3>
-                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
-                  {data.blockers.map((blocker) => (
-                    <li key={blocker} className="flex gap-1.5">
-                      <XCircleIcon className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
-                      {blocker}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {data.warnings.length > 0 ? (
-              <section aria-label="Warnings" className="px-0.5">
-                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
-                  <AlertTriangleIcon className="size-3.5" aria-hidden />
-                  May pause an application · {data.warnings.length}
-                </h3>
-                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
-                  {data.warnings.map((warning) => (
-                    <li key={warning} className="flex gap-1.5">
-                      <AlertTriangleIcon className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
-                      {warning}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {conflicts.length > 0 ? (
-              <section aria-label="Re-apply cooldown warnings" className="px-0.5">
-                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
-                  <AlertTriangleIcon className="size-3.5" aria-hidden />
-                  Re-apply cooldown detected · {conflicts.length}
-                </h3>
-                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
-                  {conflicts.map((conflict) => (
-                    <li key={`${conflict.targetId}:${conflict.priorApplicationId}`}>
-                      <span className="font-medium text-ink">
-                        {conflict.title || conflict.company}
-                      </span>
-                      {' · '}
-                      Applied earlier ({conflict.priorStatus}) · {conflict.daysRemaining}d remaining
-                      in cooldown
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {isOpen && hasTargets && conflictsQuery.isError && !conflictsQuery.isFetching ? (
-              <p role="status" className="text-[12px] text-warn">
-                Could not check whether you applied to these employers recently. AI Apply still
-                checks before it sends.
-              </p>
-            ) : null}
-
-            {autofixMessage ? (
-              <p role="status" className="text-[12px] text-ink2">
-                {autofixMessage}
-              </p>
-            ) : null}
-
-            <details
-              aria-label="Checks"
-              className="group grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-2.5"
-            >
-              <summary
-                className={cn(
-                  APPLY_EYEBROW,
-                  'cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden',
-                )}
-              >
-                All {countLabel(data.checks.length, 'check')}
-              </summary>
-              <ul className="mt-1.5 grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                {[...failing, ...passing].map((check) => (
-                  <li key={check.id} className="flex items-start gap-2">
-                    {check.passed ? (
-                      <CheckCircle2Icon
-                        className="mt-0.5 size-3.5 shrink-0 text-good"
-                        aria-hidden
-                      />
-                    ) : (
-                      <AlertTriangleIcon
-                        className={cn(
-                          'mt-0.5 size-3.5 shrink-0',
-                          check.severity === 'blocker' ? 'text-bad' : 'text-warn',
-                        )}
-                        aria-hidden
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <p className="text-[length:var(--fs-xs)] font-medium text-ink">
-                        {check.label}
-                        <span className="sr-only">
-                          {check.passed ? ' (passed)' : ' (not ready)'}
-                        </span>
-                      </p>
-                      <p className="break-words text-[12px] leading-4 text-ink3">{check.detail}</p>
-                    </div>
+          {data.blockers.length > 0 ? (
+            <section aria-label="Blockers" className="px-0.5">
+              <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-bad">
+                <ShieldAlertIcon className="size-3.5" aria-hidden />
+                Fix first · {data.blockers.length}
+              </h3>
+              <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                {data.blockers.map((blocker) => (
+                  <li key={blocker} className="flex gap-1.5">
+                    <XCircleIcon className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
+                    {blocker}
                   </li>
                 ))}
               </ul>
-            </details>
-          </>
-        ) : null}
+            </section>
+          ) : null}
+
+          {data.warnings.length > 0 ? (
+            <section aria-label="Warnings" className="px-0.5">
+              <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
+                <AlertTriangleIcon className="size-3.5" aria-hidden />
+                May pause an application · {data.warnings.length}
+              </h3>
+              <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                {data.warnings.map((warning) => (
+                  <li key={warning} className="flex gap-1.5">
+                    <AlertTriangleIcon className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
+                    {warning}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {conflicts.length > 0 ? (
+            <section aria-label="Re-apply cooldown warnings" className="px-0.5">
+              <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
+                <AlertTriangleIcon className="size-3.5" aria-hidden />
+                Re-apply cooldown detected · {conflicts.length}
+              </h3>
+              <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                {conflicts.map((conflict) => (
+                  <li key={`${conflict.targetId}:${conflict.priorApplicationId}`}>
+                    <span className="font-medium text-ink">
+                      {conflict.title || conflict.company}
+                    </span>
+                    {' · '}
+                    Applied earlier ({conflict.priorStatus}) · {conflict.daysRemaining}d remaining
+                    in cooldown
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          {isOpen && hasTargets && conflictsQuery.isError && !conflictsQuery.isFetching ? (
+            <p role="status" className="text-[12px] text-warn">
+              Could not check whether you applied to these employers recently. AI Apply still checks
+              before it sends.
+            </p>
+          ) : null}
+
+          {autofixMessage ? (
+            <p role="status" className="text-[12px] text-ink2">
+              {autofixMessage}
+            </p>
+          ) : null}
+
+          <details
+            aria-label="Checks"
+            className="group grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-2.5"
+          >
+            <summary
+              className={cn(
+                APPLY_EYEBROW,
+                'cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden',
+              )}
+            >
+              All {countLabel(data.checks.length, 'check')}
+            </summary>
+            <ul className="mt-1.5 grid gap-x-4 gap-y-2 sm:grid-cols-2">
+              {[...failing, ...passing].map((check) => (
+                <li key={check.id} className="flex items-start gap-2">
+                  {check.passed ? (
+                    <CheckCircle2Icon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                  ) : (
+                    <AlertTriangleIcon
+                      className={cn(
+                        'mt-0.5 size-3.5 shrink-0',
+                        check.severity === 'blocker' ? 'text-bad' : 'text-warn',
+                      )}
+                      aria-hidden
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-[length:var(--fs-xs)] font-medium text-ink">
+                      {check.label}
+                      <span className="sr-only">{check.passed ? ' (passed)' : ' (not ready)'}</span>
+                    </p>
+                    <p className="break-words text-[12px] leading-4 text-ink3">{check.detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>
+      ) : null}
     </PipelineDialog>
   );
 }

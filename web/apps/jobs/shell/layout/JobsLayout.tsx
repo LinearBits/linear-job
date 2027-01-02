@@ -246,83 +246,83 @@ function JobsLayoutContent() {
   return (
     <JobsOverlayProvider hue={hue} density={density} uiDensity={prefs.density}>
       <JobsStudioProvider>
-      <div
-        key={`${identityEpoch}:${userId ?? 'guest'}:${accountScope}`}
-        data-density={density}
-        data-jobs-ui-density={prefs.density}
-        data-hue={hue}
-        className="jobs-app flex min-h-0 flex-1 flex-col bg-studio text-foreground"
-      >
-        {actionsInHeader ? (
-          <>
-            <AppHeaderContextPortal>
-              <nav aria-label="Breadcrumb" className="app-header__crumbs">
-                <Link to="/jobs" className="app-header__crumb">
-                  Linear Jobs
-                </Link>
-                {jobsRoute.workspace?.label || jobsRoute.page?.label ? (
-                  <>
-                    <span className="studio-path-divider" aria-hidden="true" />
-                    <span className="app-header__location" aria-current="page">
-                      {jobsRoute.workspace?.label ?? jobsRoute.page?.label}
-                    </span>
-                  </>
-                ) : null}
-              </nav>
-            </AppHeaderContextPortal>
-            <AppHeaderActions>
-              {/* Jobs styles are scoped to .jobs-app; the portal leaves its subtree. */}
-              <div
-                data-density={density}
-                data-jobs-ui-density={prefs.density}
-                data-hue={hue}
-                data-header-icon-action=""
-                className="jobs-app flex min-w-0 items-center gap-1"
-              >
-                <JobsHeaderTools signedIn={signedIn} hideBell />
-              </div>
-            </AppHeaderActions>
-            {signedIn ? (
-              <SidebarPulsePortal>
-                <JobsRailPulse />
-              </SidebarPulsePortal>
-            ) : null}
-          </>
-        ) : (
-          <JobsTopBar placement="page" />
-        )}
-        {actionsInHeader && !accessDenied ? (
-          <div {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}>
-            <JobsAreaTabs />
+        <div
+          key={`${identityEpoch}:${userId ?? 'guest'}:${accountScope}`}
+          data-density={density}
+          data-jobs-ui-density={prefs.density}
+          data-hue={hue}
+          className="jobs-app flex min-h-0 flex-1 flex-col bg-studio text-foreground"
+        >
+          {actionsInHeader ? (
+            <>
+              <AppHeaderContextPortal>
+                <nav aria-label="Breadcrumb" className="app-header__crumbs">
+                  <Link to="/jobs" className="app-header__crumb">
+                    Linear Jobs
+                  </Link>
+                  {jobsRoute.workspace?.label || jobsRoute.page?.label ? (
+                    <>
+                      <span className="studio-path-divider" aria-hidden="true" />
+                      <span className="app-header__location" aria-current="page">
+                        {jobsRoute.workspace?.label ?? jobsRoute.page?.label}
+                      </span>
+                    </>
+                  ) : null}
+                </nav>
+              </AppHeaderContextPortal>
+              <AppHeaderActions>
+                {/* Jobs styles are scoped to .jobs-app; the portal leaves its subtree. */}
+                <div
+                  data-density={density}
+                  data-jobs-ui-density={prefs.density}
+                  data-hue={hue}
+                  data-header-icon-action=""
+                  className="jobs-app flex min-w-0 items-center gap-1"
+                >
+                  <JobsHeaderTools signedIn={signedIn} hideBell />
+                </div>
+              </AppHeaderActions>
+              {signedIn ? (
+                <SidebarPulsePortal>
+                  <JobsRailPulse />
+                </SidebarPulsePortal>
+              ) : null}
+            </>
+          ) : (
+            <JobsTopBar placement="page" />
+          )}
+          {actionsInHeader && !accessDenied ? (
+            <div {...(tourable ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}>
+              <JobsAreaTabs />
+            </div>
+          ) : null}
+          <GuestSaveFailureNotice />
+          <DailyJobLimitNotice />
+          <div className="jobs-studio-shell">
+            <div className="jobs-studio-canvas">
+              {denialReason !== 'none' ? (
+                <JobsAccessDenied
+                  reason={denialReason}
+                  onRecheckVerification={
+                    denialReason === 'unverified' ? recheckVerification : undefined
+                  }
+                />
+              ) : (
+                <ErrorBoundary label="jobs" resetKey={pathname}>
+                  <Suspense fallback={<JobsPageFallback />}>
+                    <Outlet />
+                  </Suspense>
+                </ErrorBoundary>
+              )}
+            </div>
+            <JobsRightRail />
           </div>
-        ) : null}
-        <GuestSaveFailureNotice />
-        <DailyJobLimitNotice />
-        <div className="jobs-studio-shell">
-          <div className="jobs-studio-canvas">
-            {denialReason !== 'none' ? (
-              <JobsAccessDenied
-                reason={denialReason}
-                onRecheckVerification={
-                  denialReason === 'unverified' ? recheckVerification : undefined
-                }
-              />
-            ) : (
-              <ErrorBoundary label="jobs" resetKey={pathname}>
-                <Suspense fallback={<JobsPageFallback />}>
-                  <Outlet />
-                </Suspense>
-              </ErrorBoundary>
-            )}
-          </div>
-          <JobsRightRail />
+          <JobsStudioBar />
+          {actionsInHeader ? null : <JobsNavDrawer />}
+          <RolesDialogHost />
+          <JobsToolsHost />
+          <MailOutboxBar />
         </div>
-        <JobsStudioBar />
-        {actionsInHeader ? null : <JobsNavDrawer />}
-        <RolesDialogHost />
-        <JobsToolsHost />
-        <MailOutboxBar />
-      </div>
       </JobsStudioProvider>
     </JobsOverlayProvider>
   );

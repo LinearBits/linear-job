@@ -207,327 +207,324 @@ export function RolesDialog({
         )
       }
     >
-        {roles === null && !error ? (
-          <p role="status" className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
-            <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
-            Loading your roles…
-          </p>
-        ) : null}
-        {roles ? (
-          <ul
-            ref={listRef}
-            aria-label="Your role searches"
-            className="divide-y divide-border-muted rounded-lg border border-border-default bg-surface-100"
-          >
-            {roles.map((role) => (
-              <li key={role.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
-                <span className="min-w-0 flex-1">
-                  <input
-                    aria-label={`Name of ${role.name}`}
-                    defaultValue={role.name}
-                    maxLength={60}
-                    className="w-full min-w-0 bg-transparent text-[length:var(--fs-sm)] font-semibold text-ink outline-none focus:underline"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        e.currentTarget.blur();
-                      } else if (e.key === 'Escape' && e.currentTarget.value !== role.name) {
-                        // Undo the edit without closing the dialog.
-                        e.preventDefault();
-                        e.stopPropagation();
-                        e.currentTarget.value = role.name;
-                      }
-                    }}
-                    onBlur={(e) => {
-                      const input = e.currentTarget;
-                      const next = input.value.trim();
-                      // A cleared name is not a rename: put the saved one back.
-                      if (!next) input.value = role.name;
-                      if (next && next !== role.name)
-                        void run(`rename-${role.id}`, async () => {
-                          const saved = await updateRole(role.id, { name: next });
-                          if (getActiveRole()?.id === role.id)
-                            setActiveRole({ id: saved.id, name: saved.name });
-                        }).then((ok) => {
-                          // A rejected rename (taken, too long) shows the name that stands.
-                          if (!ok) input.value = role.name;
-                        });
-                    }}
-                  />
-                  <span className="block text-[length:var(--fs-2xs)] text-ink3">
-                    {role.isDefault && role.name.trim().toLowerCase() !== 'main search'
-                      ? 'Main search · '
-                      : ''}
-                    {role.targeting.titles.length
-                      ? role.targeting.titles.join(', ')
-                      : 'No titles yet'}{' '}
-                    · {role.applicationCount} tracked{role.paused ? ' · Paused' : ''}
-                  </span>
+      {roles === null && !error ? (
+        <p role="status" className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
+          <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          Loading your roles…
+        </p>
+      ) : null}
+      {roles ? (
+        <ul
+          ref={listRef}
+          aria-label="Your role searches"
+          className="divide-y divide-border-muted rounded-lg border border-border-default bg-surface-100"
+        >
+          {roles.map((role) => (
+            <li key={role.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="min-w-0 flex-1">
+                <input
+                  aria-label={`Name of ${role.name}`}
+                  defaultValue={role.name}
+                  maxLength={60}
+                  className="w-full min-w-0 bg-transparent text-[length:var(--fs-sm)] font-semibold text-ink outline-none focus:underline"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      e.currentTarget.blur();
+                    } else if (e.key === 'Escape' && e.currentTarget.value !== role.name) {
+                      // Undo the edit without closing the dialog.
+                      e.preventDefault();
+                      e.stopPropagation();
+                      e.currentTarget.value = role.name;
+                    }
+                  }}
+                  onBlur={(e) => {
+                    const input = e.currentTarget;
+                    const next = input.value.trim();
+                    // A cleared name is not a rename: put the saved one back.
+                    if (!next) input.value = role.name;
+                    if (next && next !== role.name)
+                      void run(`rename-${role.id}`, async () => {
+                        const saved = await updateRole(role.id, { name: next });
+                        if (getActiveRole()?.id === role.id)
+                          setActiveRole({ id: saved.id, name: saved.name });
+                      }).then((ok) => {
+                        // A rejected rename (taken, too long) shows the name that stands.
+                        if (!ok) input.value = role.name;
+                      });
+                  }}
+                />
+                <span className="block text-[length:var(--fs-2xs)] text-ink3">
+                  {role.isDefault && role.name.trim().toLowerCase() !== 'main search'
+                    ? 'Main search · '
+                    : ''}
+                  {role.targeting.titles.length
+                    ? role.targeting.titles.join(', ')
+                    : 'No titles yet'}{' '}
+                  · {role.applicationCount} tracked{role.paused ? ' · Paused' : ''}
                 </span>
-                <select
-                  aria-label={`Résumé for ${role.name}`}
-                  title="Résumé this role applies with"
-                  className="h-8 max-w-40 rounded-lg border border-edge bg-panel px-2 text-[length:var(--fs-2xs)] text-ink"
-                  value={role.resumeId ?? ''}
-                  onChange={(e) =>
-                    void run(`resume-${role.id}`, () =>
-                      updateRole(role.id, { resumeId: e.target.value }),
-                    )
-                  }
-                >
-                  <option value="">Newest résumé</option>
-                  {resumes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.title || 'Untitled résumé'}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="jobs-btn-soft"
-                  aria-label={role.paused ? `Resume ${role.name}` : `Pause ${role.name}`}
-                  aria-pressed={role.paused}
-                  data-icon-only=""
-                  title={role.paused ? 'Paused: click to resume' : 'Pause this role search'}
-                  disabled={busy !== null}
-                  onClick={() =>
-                    void run(`pause-${role.id}`, () =>
-                      updateRole(role.id, { paused: !role.paused }),
-                    )
-                  }
-                >
-                  {role.paused ? (
-                    <PlayIcon className="size-3.5" aria-hidden />
-                  ) : (
-                    <PauseIcon className="size-3.5" aria-hidden />
-                  )}
-                </button>
-                {role.isDefault ? null : confirmingRemove === role.id ? (
-                  <span
-                    className="flex items-center gap-1"
-                    role="group"
-                    aria-label={`Remove ${role.name}?`}
-                  >
-                    <button
-                      tabIndex={0}
-                      type="button"
-                      className="jobs-btn-soft text-bad"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        void run(`delete-${role.id}`, async () => {
-                          await deleteRole(role.id);
-                          setConfirmingRemove(null);
-                          if (getActiveRole()?.id === role.id) setActiveRole(null);
-                        })
-                      }
-                    >
-                      Remove
-                    </button>
-                    <button
-                      tabIndex={0}
-                      ref={keepRef}
-                      type="button"
-                      className="jobs-btn-soft"
-                      onClick={() => setConfirmingRemove(null)}
-                    >
-                      Keep
-                    </button>
-                  </span>
+              </span>
+              <select
+                aria-label={`Résumé for ${role.name}`}
+                title="Résumé this role applies with"
+                className="h-8 max-w-40 rounded-lg border border-edge bg-panel px-2 text-[length:var(--fs-2xs)] text-ink"
+                value={role.resumeId ?? ''}
+                onChange={(e) =>
+                  void run(`resume-${role.id}`, () =>
+                    updateRole(role.id, { resumeId: e.target.value }),
+                  )
+                }
+              >
+                <option value="">Newest résumé</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title || 'Untitled résumé'}
+                  </option>
+                ))}
+              </select>
+              <button
+                tabIndex={0}
+                type="button"
+                className="jobs-btn-soft"
+                aria-label={role.paused ? `Resume ${role.name}` : `Pause ${role.name}`}
+                aria-pressed={role.paused}
+                data-icon-only=""
+                title={role.paused ? 'Paused: click to resume' : 'Pause this role search'}
+                disabled={busy !== null}
+                onClick={() =>
+                  void run(`pause-${role.id}`, () => updateRole(role.id, { paused: !role.paused }))
+                }
+              >
+                {role.paused ? (
+                  <PlayIcon className="size-3.5" aria-hidden />
                 ) : (
+                  <PauseIcon className="size-3.5" aria-hidden />
+                )}
+              </button>
+              {role.isDefault ? null : confirmingRemove === role.id ? (
+                <span
+                  className="flex items-center gap-1"
+                  role="group"
+                  aria-label={`Remove ${role.name}?`}
+                >
                   <button
                     tabIndex={0}
                     type="button"
                     className="jobs-btn-soft text-bad"
-                    data-icon-only=""
-                    aria-label={`Remove ${role.name}`}
-                    data-remove-role={role.id}
-                    title="Remove this role search"
                     disabled={busy !== null}
-                    onClick={() => setConfirmingRemove(role.id)}
+                    onClick={() =>
+                      void run(`delete-${role.id}`, async () => {
+                        await deleteRole(role.id);
+                        setConfirmingRemove(null);
+                        if (getActiveRole()?.id === role.id) setActiveRole(null);
+                      })
+                    }
                   >
-                    <Trash2Icon className="size-3.5" aria-hidden />
+                    Remove
                   </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : null}
+                  <button
+                    tabIndex={0}
+                    ref={keepRef}
+                    type="button"
+                    className="jobs-btn-soft"
+                    onClick={() => setConfirmingRemove(null)}
+                  >
+                    Keep
+                  </button>
+                </span>
+              ) : (
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className="jobs-btn-soft text-bad"
+                  data-icon-only=""
+                  aria-label={`Remove ${role.name}`}
+                  data-remove-role={role.id}
+                  title="Remove this role search"
+                  disabled={busy !== null}
+                  onClick={() => setConfirmingRemove(role.id)}
+                >
+                  <Trash2Icon className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-        {adding ? (
-          <form
-            onSubmit={add}
-            aria-label="New role search"
-            className="grid gap-2.5 rounded-lg border border-[var(--jobs-hairline)] p-3"
-          >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className={LABEL}>Quick presets:</span>
-              {ROLE_TRACK_PRESETS.map((preset) => (
-                <button
-                  tabIndex={0}
-                  key={preset.id}
-                  type="button"
-                  title={preset.hint}
-                  className="jobs-btn-soft !h-7 !px-2 text-[length:var(--fs-2xs)]"
-                  onClick={() => {
-                    setName(preset.name);
-                    setJobTypes([...preset.jobTypes]);
-                    setContractTypes([...preset.contractTypes]);
-                    setMinHourlyRate(
-                      preset.minHourlyRate != null ? String(preset.minHourlyRate) : '',
-                    );
-                    setCopy((prev) => prev.filter((p) => p !== 'types'));
-                  }}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-            {jobTypes.length + contractTypes.length > 0 ? (
-              <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
-                <span className={LABEL}>Job types:</span>
-                {[
-                  ...jobTypes.map(employmentTypeLabel),
-                  ...contractTypes.map(contractTypeLabel),
-                ].join(' · ')}
-                <button
-                  tabIndex={0}
-                  type="button"
-                  className="font-medium text-accent hover:underline"
-                  onClick={() => {
-                    setJobTypes([]);
-                    setContractTypes([]);
-                    setMinHourlyRate('');
-                    setCopy((prev) => (prev.includes('types') ? prev : [...prev, 'types']));
-                  }}
-                >
-                  Clear
-                </button>
-              </p>
-            ) : null}
-            <div className="grid gap-2.5 sm:grid-cols-2">
-              <label className="grid gap-1">
-                <span className={LABEL}>Role name</span>
-                <input
-                  className={INPUT}
-                  required
-                  maxLength={60}
-                  placeholder="e.g. Data engineer"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className={LABEL}>Target titles (comma separated)</span>
-                <input
-                  className={INPUT}
-                  placeholder="e.g. Data Engineer, Analytics Engineer"
-                  value={titles}
-                  onChange={(e) => setTitles(e.target.value)}
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className={LABEL}>Résumé</span>
-                <select
-                  className={INPUT}
-                  value={resumeId}
-                  onChange={(e) => setResumeId(e.target.value)}
-                >
-                  <option value="">Newest résumé</option>
-                  {resumes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.title || 'Untitled résumé'}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="grid gap-1">
-                <span className={LABEL}>Copy from</span>
-                <select
-                  className={INPUT}
-                  value={copyFrom}
-                  onChange={(e) => setCopyFrom(e.target.value)}
-                >
-                  <option value="">Start empty</option>
-                  {(roles ?? []).map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="grid gap-1 sm:col-span-2">
-                <div className="flex items-center gap-1.5">
-                  <label htmlFor="roles-min-hourly" className={LABEL}>
-                    Minimum hourly rate (optional, $/hr)
-                  </label>
-                  <SyntaxClauseChip>$/hr</SyntaxClauseChip>
-                </div>
-                <input
-                  id="roles-min-hourly"
-                  type="number"
-                  min={0}
-                  step="any"
-                  className={INPUT}
-                  placeholder="e.g. 75 (leave blank for salaried-only roles)"
-                  value={minHourlyRate}
-                  onChange={(e) => setMinHourlyRate(e.target.value)}
-                />
-                <QuickFillChips
-                  label="Hourly rate presets"
-                  activeValue={minHourlyRate}
-                  onPick={setMinHourlyRate}
-                  options={[
-                    { label: '$65', value: '65' },
-                    { label: '$75', value: '75' },
-                    { label: '$95', value: '95' },
-                    { label: '$120', value: '120' },
-                    { label: 'Any', value: '' },
-                  ]}
-                />
-              </div>
-            </div>
-            {copyFrom ? (
-              <div className="grid gap-1.5">
-                <span className={LABEL}>What to copy</span>
-                <MultiPillChoiceGroup
-                  aria-label="What to copy"
-                  values={copy}
-                  onChange={setCopy}
-                  options={ROLE_COPY_PARTS.map((part) => ({
-                    value: part.id,
-                    label: part.label,
-                  }))}
-                />
-              </div>
-            ) : null}
-            <p className="text-[length:var(--fs-2xs)] text-ink3">
-              Set the rest under AI Apply › Settings once this role is picked.
-            </p>
-            <div className="flex justify-end gap-2">
-              <PipelineDialogCancel onCancel={closeForm} />
+      {adding ? (
+        <form
+          onSubmit={add}
+          aria-label="New role search"
+          className="grid gap-2.5 rounded-lg border border-[var(--jobs-hairline)] p-3"
+        >
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={LABEL}>Quick presets:</span>
+            {ROLE_TRACK_PRESETS.map((preset) => (
               <button
                 tabIndex={0}
-                type="submit"
-                className="jobs-btn-hue"
-                disabled={busy !== null || !name.trim()}
+                key={preset.id}
+                type="button"
+                title={preset.hint}
+                className="jobs-btn-soft !h-7 !px-2 text-[length:var(--fs-2xs)]"
+                onClick={() => {
+                  setName(preset.name);
+                  setJobTypes([...preset.jobTypes]);
+                  setContractTypes([...preset.contractTypes]);
+                  setMinHourlyRate(
+                    preset.minHourlyRate != null ? String(preset.minHourlyRate) : '',
+                  );
+                  setCopy((prev) => prev.filter((p) => p !== 'types'));
+                }}
               >
-                {busy === 'add' ? (
-                  <Loader2Icon
-                    className="size-3.5 animate-spin motion-reduce:animate-none"
-                    aria-hidden
-                  />
-                ) : null}
-                Add role
+                {preset.label}
               </button>
+            ))}
+          </div>
+          {jobTypes.length + contractTypes.length > 0 ? (
+            <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
+              <span className={LABEL}>Job types:</span>
+              {[...jobTypes.map(employmentTypeLabel), ...contractTypes.map(contractTypeLabel)].join(
+                ' · ',
+              )}
+              <button
+                tabIndex={0}
+                type="button"
+                className="font-medium text-accent hover:underline"
+                onClick={() => {
+                  setJobTypes([]);
+                  setContractTypes([]);
+                  setMinHourlyRate('');
+                  setCopy((prev) => (prev.includes('types') ? prev : [...prev, 'types']));
+                }}
+              >
+                Clear
+              </button>
+            </p>
+          ) : null}
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <label className="grid gap-1">
+              <span className={LABEL}>Role name</span>
+              <input
+                className={INPUT}
+                required
+                maxLength={60}
+                placeholder="e.g. Data engineer"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className={LABEL}>Target titles (comma separated)</span>
+              <input
+                className={INPUT}
+                placeholder="e.g. Data Engineer, Analytics Engineer"
+                value={titles}
+                onChange={(e) => setTitles(e.target.value)}
+              />
+            </label>
+            <label className="grid gap-1">
+              <span className={LABEL}>Résumé</span>
+              <select
+                className={INPUT}
+                value={resumeId}
+                onChange={(e) => setResumeId(e.target.value)}
+              >
+                <option value="">Newest résumé</option>
+                {resumes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.title || 'Untitled résumé'}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="grid gap-1">
+              <span className={LABEL}>Copy from</span>
+              <select
+                className={INPUT}
+                value={copyFrom}
+                onChange={(e) => setCopyFrom(e.target.value)}
+              >
+                <option value="">Start empty</option>
+                {(roles ?? []).map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="grid gap-1 sm:col-span-2">
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="roles-min-hourly" className={LABEL}>
+                  Minimum hourly rate (optional, $/hr)
+                </label>
+                <SyntaxClauseChip>$/hr</SyntaxClauseChip>
+              </div>
+              <input
+                id="roles-min-hourly"
+                type="number"
+                min={0}
+                step="any"
+                className={INPUT}
+                placeholder="e.g. 75 (leave blank for salaried-only roles)"
+                value={minHourlyRate}
+                onChange={(e) => setMinHourlyRate(e.target.value)}
+              />
+              <QuickFillChips
+                label="Hourly rate presets"
+                activeValue={minHourlyRate}
+                onPick={setMinHourlyRate}
+                options={[
+                  { label: '$65', value: '65' },
+                  { label: '$75', value: '75' },
+                  { label: '$95', value: '95' },
+                  { label: '$120', value: '120' },
+                  { label: 'Any', value: '' },
+                ]}
+              />
             </div>
-          </form>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
-            {error}
+          </div>
+          {copyFrom ? (
+            <div className="grid gap-1.5">
+              <span className={LABEL}>What to copy</span>
+              <MultiPillChoiceGroup
+                aria-label="What to copy"
+                values={copy}
+                onChange={setCopy}
+                options={ROLE_COPY_PARTS.map((part) => ({
+                  value: part.id,
+                  label: part.label,
+                }))}
+              />
+            </div>
+          ) : null}
+          <p className="text-[length:var(--fs-2xs)] text-ink3">
+            Set the rest under AI Apply › Settings once this role is picked.
           </p>
-        ) : null}
+          <div className="flex justify-end gap-2">
+            <PipelineDialogCancel onCancel={closeForm} />
+            <button
+              tabIndex={0}
+              type="submit"
+              className="jobs-btn-hue"
+              disabled={busy !== null || !name.trim()}
+            >
+              {busy === 'add' ? (
+                <Loader2Icon
+                  className="size-3.5 animate-spin motion-reduce:animate-none"
+                  aria-hidden
+                />
+              ) : null}
+              Add role
+            </button>
+          </div>
+        </form>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
+          {error}
+        </p>
+      ) : null}
     </PipelineDialog>
   );
 }

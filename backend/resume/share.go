@@ -139,10 +139,10 @@ func (h *Handler) impersonating(r *http.Request) bool {
 	return ok && state.IsImpersonating(r.Context())
 }
 
-func (h *Handler) shareStore(w http.ResponseWriter) (shareStore, bool) {
+func (h *Handler) shareStore(w http.ResponseWriter, r *http.Request) (shareStore, bool) {
 	store, ok := h.repo.(shareStore)
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "résumé links are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "résumé links are not available")
 	}
 	return store, ok
 }
@@ -157,7 +157,7 @@ func (h *Handler) handleGetResumeShare(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
-	store, ok := h.shareStore(w)
+	store, ok := h.shareStore(w, r)
 	if !ok {
 		return
 	}
@@ -188,7 +188,7 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, code, "", msg)
 		return
 	}
-	store, ok := h.shareStore(w)
+	store, ok := h.shareStore(w, r)
 	if !ok {
 		return
 	}
@@ -322,7 +322,7 @@ func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	store, ok := h.shareStore(w)
+	store, ok := h.shareStore(w, r)
 	if !ok {
 		return
 	}
@@ -528,7 +528,7 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 		variant, err = h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, language+" translation", "", "", "ai", translated, VariantJob{})
 	}
 	if errors.Is(err, ErrVariantLimit) {
-		writeVariantLimit(w)
+		writeVariantLimit(w, r)
 		return
 	}
 	if err != nil {

@@ -600,9 +600,9 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-:where(.jobs-app :is(.jobs-btn, .jobs-btn-soft, .jobs-btn-hue, .jobs-btn-danger, .jobs-cmd__btn)):not(
-    :disabled
-  ):active {
+:where(
+    .jobs-app :is(.jobs-btn, .jobs-btn-soft, .jobs-btn-hue, .jobs-btn-danger, .jobs-cmd__btn)
+  ):not(:disabled):active {
   transform: scale(0.97);
 }
 
@@ -646,9 +646,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.jobs-app.jobs-dialog:not([data-instant='true']), .jobs-app .jobs-dialog:not([data-instant='true'])):not(
-      .jobs-dialog .jobs-dialog
-    ) {
+  :where(
+    .jobs-app.jobs-dialog:not([data-instant='true']),
+    .jobs-app .jobs-dialog:not([data-instant='true'])
+  ):not(.jobs-dialog .jobs-dialog) {
     animation: jobs-dialog-in 190ms var(--jobs-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   }
 }

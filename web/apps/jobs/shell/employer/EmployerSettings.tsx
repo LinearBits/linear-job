@@ -321,7 +321,11 @@ export function EmployerSettings({
 
   async function verifyDomain() {
     const claimedDomain = organization.domain?.trim().toLowerCase() ?? '';
-    if (!claimedDomain || organizationBusy || ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) {
+    if (
+      !claimedDomain ||
+      organizationBusy ||
+      ORGANIZATION_SAVING_KEYS.includes(savingRef.current)
+    ) {
       return;
     }
     savingRef.current = 'verify';

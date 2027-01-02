@@ -79,11 +79,11 @@ func (h *Handler) registerWorkSearchRoutes(mux access.Router) {
 	mux.HandleFunc("POST /api/jobs/work-search/activities/import", h.handleImportWorkSearchActivities)
 }
 
-func (h *Handler) workSearchStore(w http.ResponseWriter) (workSearchStore, bool) {
+func (h *Handler) workSearchStore(w http.ResponseWriter, r *http.Request) (workSearchStore, bool) {
 	store := h.storesView().workSearchStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 	}
 	return store, ok
 }
@@ -206,7 +206,7 @@ func (h *Handler) handleListWorkSearchActivities(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-	store, ok := h.workSearchStore(w)
+	store, ok := h.workSearchStore(w, r)
 	if !ok {
 		return
 	}
@@ -231,7 +231,7 @@ func (h *Handler) handlePutWorkSearchActivity(w http.ResponseWriter, r *http.Req
 	if h.refuseWorkSearchWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.workSearchStore(w)
+	store, ok := h.workSearchStore(w, r)
 	if !ok {
 		return
 	}
@@ -271,7 +271,7 @@ func (h *Handler) handleDeleteWorkSearchActivity(w http.ResponseWriter, r *http.
 	if h.refuseWorkSearchWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.workSearchStore(w)
+	store, ok := h.workSearchStore(w, r)
 	if !ok {
 		return
 	}
@@ -304,7 +304,7 @@ func (h *Handler) handleImportWorkSearchActivities(w http.ResponseWriter, r *htt
 	if h.refuseWorkSearchWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.workSearchStore(w)
+	store, ok := h.workSearchStore(w, r)
 	if !ok {
 		return
 	}

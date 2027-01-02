@@ -444,6 +444,102 @@ export async function runReliabilityAccountTests(harness, { operation, clone }) 
   harness.setStorageSetHook(null);
   harness.setBootstrapProfiles({});
 
+  // Legacy pre-pairing archive recovery: never auto-attributed on pair,
+  // previews counts without leaking named archives, rolls back on quota failure,
+  // deduplicates without overwriting current notes, and supports export/discard.
+  harness.setBootstrapProfiles({
+    'token-a': {
+      profileSummary: { id: 'profile-a', fullName: 'Person A', accountEmail: 'a@example.com' },
+      scopes: ['applications:read', 'applications:write'],
+      answers: [],
+    },
+  });
+  await send({ action: 'setSettings', settings: { connectionToken: 'token-a' } });
+  storage.linearJobNotesTags = {
+    'job-keep': { notes: 'Newer account note', tags: ['priority'] },
+  };
+  storage.linearJobRecentJobsV1 = [{ id: 'job-keep', url: 'https://jobs.example.com/keep', title: 'Keep' }];
+  storage.linearJobScratchV1 = 'Current scratch';
+  storage.linearJobAccountDataV1 = {
+    'https://api.example.com|profile-other': {
+      linearJobNotesTags: { 'job-secret': { notes: 'Other user note', tags: ['private'] } },
+    },
+    'legacy:unidentified': {
+      linearJobBootstrapCache: { answers: [{ question: 'Secret', answer: 'Should never export' }] },
+      linearJobAiApply: { enabled: true },
+      linearJobNotesTags: {
+        'job-keep': { notes: 'Old overwritten note', tags: ['legacy-tag'] },
+        'job-old': { notes: 'Pre-pairing note', tags: ['referral'] },
+      },
+      linearJobRecentJobsV1: [
+        { id: 'job-keep', url: 'https://jobs.example.com/keep', title: 'Duplicate' },
+        { id: 'job-old', url: 'https://jobs.example.com/old', title: 'Older Role' },
+      ],
+      linearJobHistoryV1: [{ url: 'https://jobs.example.com/old', title: 'Older Role' }],
+      linearJobScratchV1: 'Older scratch should not clobber',
+    },
+  };
+
+  const legacySummary = await send({ action: 'localDataSummary' });
+  assert.equal(legacySummary.legacyArchive.present, true);
+  assert.equal(legacySummary.legacyArchive.notesCount, 2);
+  assert.equal(legacySummary.legacyArchive.historyCount, 1);
+  assert.equal(legacySummary.legacyArchive.hasScratch, true);
+
+  const exportedLegacy = await send({ action: 'exportLegacyArchive' });
+  assert.equal(exportedLegacy.ok, true);
+  assert.match(exportedLegacy.filename, /^job-companion-legacy-archive-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.equal(exportedLegacy.text.includes('Other user note'), false);
+  assert.equal(exportedLegacy.text.includes('Should never export'), false);
+  assert.equal(exportedLegacy.text.includes('Pre-pairing note'), true);
+
+  // Storage failure must roll back cleanly, keeping legacy:unidentified intact.
+  harness.setStorageSetHook(() => {
+    throw new Error('QuotaExceededError: disk full during restore');
+  });
+  const failedRestore = await send({ action: 'restoreLegacyArchive' });
+  assert.equal(failedRestore.ok, false);
+  assert.match(failedRestore.error, /storage is full|quota/i);
+  assert.ok(storage.linearJobAccountDataV1['legacy:unidentified'], 'legacy archive survives quota error');
+  assert.equal(storage.linearJobNotesTags['job-old'], undefined);
+  harness.setStorageSetHook(null);
+
+  const restored = await send({ action: 'restoreLegacyArchive' });
+  assert.equal(restored.ok, true);
+  assert.equal(restored.legacyArchive.present, false);
+  assert.equal(storage.linearJobAccountDataV1['legacy:unidentified'], undefined);
+  assert.ok(storage.linearJobAccountDataV1['https://api.example.com|profile-other']);
+  assert.equal(storage.linearJobNotesTags['job-keep'].notes, 'Newer account note');
+  assert.deepEqual(storage.linearJobNotesTags['job-keep'].tags, ['priority', 'legacy-tag']);
+  assert.equal(storage.linearJobNotesTags['job-old'].notes, 'Pre-pairing note');
+  assert.deepEqual(
+    storage.linearJobRecentJobsV1.map((item) => item.url),
+    ['https://jobs.example.com/keep', 'https://jobs.example.com/old'],
+  );
+  assert.equal(storage.linearJobScratchV1, 'Current scratch');
+  assert.equal(storage.linearJobAiApply.enabled, false, 'legacy archive never enables AI Apply');
+
+  const repeatRestore = await send({ action: 'restoreLegacyArchive' });
+  assert.equal(repeatRestore.ok, false);
+  assert.match(repeatRestore.error, /No older browser data/);
+
+  // Disconnected account cannot restore legacy archive directly; discard cleans only legacy key.
+  storage.linearJobAccountDataV1['legacy:unidentified'] = {
+    linearJobNotesTags: { 'job-discard': { notes: 'Discardable note', tags: [] } },
+  };
+  await send({ action: 'setSettings', settings: { clearToken: true } });
+  const disconnectedRestore = await send({ action: 'restoreLegacyArchive' });
+  assert.equal(disconnectedRestore.ok, false);
+  assert.match(disconnectedRestore.error, /Connect your Linear Jobs account/);
+
+  const discarded = await send({ action: 'discardLegacyArchive' });
+  assert.equal(discarded.ok, true);
+  assert.equal(discarded.discarded, true);
+  assert.equal(storage.linearJobAccountDataV1['legacy:unidentified'], undefined);
+  assert.ok(storage.linearJobAccountDataV1['https://api.example.com|profile-other']);
+
+  harness.setBootstrapProfiles({});
+
   assert.equal(typeof listeners.installed, 'function');
   assert.equal(typeof listeners.startup, 'function');
 }

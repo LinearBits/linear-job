@@ -144,12 +144,7 @@ export function ResumeAIDiffModal({
           <Btn variant="quiet" size="sm" onClick={onClose}>
             Cancel
           </Btn>
-          <Btn
-            variant="primary"
-            size="sm"
-            onClick={handleApply}
-            disabled={totalAccepted === 0}
-          >
+          <Btn variant="primary" size="sm" onClick={handleApply} disabled={totalAccepted === 0}>
             <CheckIcon className="size-3.5" aria-hidden />
             Apply {totalAccepted} {totalAccepted === 1 ? 'change' : 'changes'}
           </Btn>
@@ -209,143 +204,142 @@ export function ResumeAIDiffModal({
 
       {/* Diff list */}
       <div className="space-y-4">
-          {design && (
-            <div
-              className={cn(
-                'rounded-xl border p-4 transition-colors',
-                acceptDesign
-                  ? 'border-[color-mix(in_oklab,var(--text)_35%,var(--border))] bg-panel'
-                  : 'border-edge bg-panel opacity-75',
-              )}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={acceptDesign}
-                    onChange={() => setAcceptDesign((prev) => !prev)}
-                    className="size-4 rounded border-edge accent-[var(--accent)]"
-                  />
-                  <PaletteIcon className="size-4 text-ink3" />
-                  <span className="text-xs font-semibold text-ink">
-                    Visual & Layout Redesign Recommendation
-                  </span>
-                </label>
-                <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2">
-                  Design Upgrade
+        {design && (
+          <div
+            className={cn(
+              'rounded-xl border p-4 transition-colors',
+              acceptDesign
+                ? 'border-[color-mix(in_oklab,var(--text)_35%,var(--border))] bg-panel'
+                : 'border-edge bg-panel opacity-75',
+            )}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={acceptDesign}
+                  onChange={() => setAcceptDesign((prev) => !prev)}
+                  className="size-4 rounded border-edge accent-[var(--accent)]"
+                />
+                <PaletteIcon className="size-4 text-ink3" />
+                <span className="text-xs font-semibold text-ink">
+                  Visual & Layout Redesign Recommendation
                 </span>
-              </div>
-              {design.rationale && (
-                <p className="mt-1.5 text-[12px] text-ink2 ps-6">{design.rationale}</p>
+              </label>
+              <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2">
+                Design Upgrade
+              </span>
+            </div>
+            {design.rationale && (
+              <p className="mt-1.5 text-[12px] text-ink2 ps-6">{design.rationale}</p>
+            )}
+            <div className="mt-3 ps-6 flex flex-wrap gap-2 text-[12px]">
+              {design.templateId && (
+                <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
+                  Template: <strong className="capitalize">{design.templateId}</strong>
+                </span>
               )}
-              <div className="mt-3 ps-6 flex flex-wrap gap-2 text-[12px]">
-                {design.templateId && (
-                  <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
-                    Template: <strong className="capitalize">{design.templateId}</strong>
-                  </span>
+              {design.fontFamily && (
+                <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
+                  Font: <strong className="capitalize">{design.fontFamily}</strong>
+                </span>
+              )}
+              {design.skillLayout && (
+                <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
+                  Skills: <strong className="capitalize">{design.skillLayout}</strong>
+                </span>
+              )}
+              {design.accentColor && (
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-panel px-2 py-1 text-ink">
+                  Accent:
+                  <span
+                    className="inline-block size-3 rounded-full border border-black/10"
+                    style={{ backgroundColor: design.accentColor }}
+                  />
+                  <code>{design.accentColor}</code>
+                </span>
+              )}
+              {design.sectionOrder && design.sectionOrder.length > 0 && (
+                <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
+                  Order: <strong>{design.sectionOrder.slice(0, 4).join(' → ')}</strong>
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {changes.length === 0 && !design ? (
+          <div className="py-12 text-center text-xs text-ink3">
+            No differences found. Your résumé already looks polished!
+          </div>
+        ) : (
+          changes.map((change) => {
+            const checked = acceptedIds.has(change.id);
+            return (
+              <div
+                key={change.id}
+                className={cn(
+                  'rounded-xl border p-4 transition-colors',
+                  checked
+                    ? 'border-[color-mix(in_oklab,var(--text)_35%,var(--border))] bg-panel'
+                    : 'border-edge bg-panel opacity-75',
                 )}
-                {design.fontFamily && (
-                  <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
-                    Font: <strong className="capitalize">{design.fontFamily}</strong>
-                  </span>
-                )}
-                {design.skillLayout && (
-                  <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
-                    Skills: <strong className="capitalize">{design.skillLayout}</strong>
-                  </span>
-                )}
-                {design.accentColor && (
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-panel px-2 py-1 text-ink">
-                    Accent:
-                    <span
-                      className="inline-block size-3 rounded-full border border-black/10"
-                      style={{ backgroundColor: design.accentColor }}
+              >
+                {/* Top row */}
+                <div className="flex items-start justify-between gap-3">
+                  <label className="flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleChange(change.id)}
+                      className="size-4 rounded border-edge accent-[var(--accent)]"
                     />
-                    <code>{design.accentColor}</code>
-                  </span>
-                )}
-                {design.sectionOrder && design.sectionOrder.length > 0 && (
-                  <span className="rounded-md border border-edge bg-panel px-2 py-1 text-ink">
-                    Order: <strong>{design.sectionOrder.slice(0, 4).join(' → ')}</strong>
-                  </span>
-                )}
-              </div>
-            </div>
-          )}
-
-          {changes.length === 0 && !design ? (
-            <div className="py-12 text-center text-xs text-ink3">
-              No differences found. Your résumé already looks polished!
-            </div>
-          ) : (
-            changes.map((change) => {
-              const checked = acceptedIds.has(change.id);
-              return (
-                <div
-                  key={change.id}
-                  className={cn(
-                    'rounded-xl border p-4 transition-colors',
-                    checked
-                      ? 'border-[color-mix(in_oklab,var(--text)_35%,var(--border))] bg-panel'
-                      : 'border-edge bg-panel opacity-75',
-                  )}
-                >
-                  {/* Top row */}
-                  <div className="flex items-start justify-between gap-3">
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleChange(change.id)}
-                        className="size-4 rounded border-edge accent-[var(--accent)]"
-                      />
-                      <span className="text-xs font-semibold text-ink">{change.title}</span>
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      {change.placeholder && (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2 before:size-1.5 before:rounded-full before:bg-warn before:content-['']">
-                          Placeholder
-                        </span>
-                      )}
-                      <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2 capitalize">
-                        {change.section}
+                    <span className="text-xs font-semibold text-ink">{change.title}</span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    {change.placeholder && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] font-medium text-ink2 before:size-1.5 before:rounded-full before:bg-warn before:content-['']">
+                        Placeholder
                       </span>
-                    </div>
+                    )}
+                    <span className="rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[12px] text-ink2 capitalize">
+                      {change.section}
+                    </span>
                   </div>
+                </div>
 
-                  {/* Rationale */}
-                  {change.reason && (
-                    <p className="mt-1 text-[12px] text-ink3 italic ps-6">Why: {change.reason}</p>
+                {/* Rationale */}
+                {change.reason && (
+                  <p className="mt-1 text-[12px] text-ink3 italic ps-6">Why: {change.reason}</p>
+                )}
+
+                {/* Before / After comparison */}
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
+                  {change.before ? (
+                    <div className="rounded-lg border border-bad/20 bg-bad/5 p-2.5">
+                      <div className="mb-1 text-[12px] font-medium text-bad">Original</div>
+                      <div className="text-ink line-through text-ink3 break-words whitespace-pre-wrap">
+                        {change.before}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-edge p-2.5 text-ink3 italic">
+                      No previous content (New addition)
+                    </div>
                   )}
 
-                  {/* Before / After comparison */}
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2 text-xs">
-                    {change.before ? (
-                      <div className="rounded-lg border border-bad/20 bg-bad/5 p-2.5">
-                        <div className="mb-1 text-[12px] font-medium text-bad">Original</div>
-                        <div className="text-ink line-through text-ink3 break-words whitespace-pre-wrap">
-                          {change.before}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="rounded-lg border border-dashed border-edge p-2.5 text-ink3 italic">
-                        No previous content (New addition)
-                      </div>
-                    )}
-
-                    <div className="rounded-lg border border-good/20 bg-good/5 p-2.5">
-                      <div className="mb-1 text-[12px] font-medium text-good">Proposed Edit</div>
-                      <div className="text-ink font-medium break-words whitespace-pre-wrap">
-                        {change.after}
-                      </div>
+                  <div className="rounded-lg border border-good/20 bg-good/5 p-2.5">
+                    <div className="mb-1 text-[12px] font-medium text-good">Proposed Edit</div>
+                    <div className="text-ink font-medium break-words whitespace-pre-wrap">
+                      {change.after}
                     </div>
                   </div>
                 </div>
-              );
-            })
-          )}
-        </div>
-
+              </div>
+            );
+          })
+        )}
+      </div>
     </JobsDialog>
   );
 }

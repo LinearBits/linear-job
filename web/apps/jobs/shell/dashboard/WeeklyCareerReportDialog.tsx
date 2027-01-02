@@ -96,88 +96,85 @@ export function WeeklyCareerReportDialog({
         ) : undefined
       }
     >
-        <div>
-          <JobsSegmented
-            label="Report period"
-            value={String(days)}
-            options={['7', '14', '30'].map((id) => ({ id, label: `Last ${id} days` }))}
-            onChange={(id) => setDays(Number(id))}
-          />
+      <div>
+        <JobsSegmented
+          label="Report period"
+          value={String(days)}
+          options={['7', '14', '30'].map((id) => ({ id, label: `Last ${id} days` }))}
+          onChange={(id) => setDays(Number(id))}
+        />
+      </div>
+
+      {!signedIn ? (
+        <p className="text-ink3">Sign in to see your weekly report.</p>
+      ) : loading ? (
+        <div className="grid gap-2" role="status" aria-label="Loading weekly report">
+          <Skeleton className="h-16 w-full" />
+          <Skeleton className="h-24 w-full" />
         </div>
+      ) : !report ? (
+        <JobsInlineError
+          message="Could not load the weekly report."
+          onRetry={() => {
+            void reportQuery.refetch();
+          }}
+        />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-y-3 rounded-lg border border-[var(--jobs-hairline)] py-3 sm:grid-cols-4 sm:divide-x sm:divide-[color:var(--jobs-hairline)]">
+            {stats.map((stat) => (
+              <div key={stat.label} className="min-w-0 px-3">
+                <dt className="text-ink3">{stat.label}</dt>
+                <dd className="mt-0.5 text-lg font-semibold tabular-nums leading-6 text-ink">
+                  {stat.value}
+                </dd>
+                <dd className="truncate text-[12px] text-ink3">{stat.note}</dd>
+              </div>
+            ))}
+          </dl>
 
-        {!signedIn ? (
-          <p className="text-ink3">Sign in to see your weekly report.</p>
-        ) : loading ? (
-          <div className="grid gap-2" role="status" aria-label="Loading weekly report">
-            <Skeleton className="h-16 w-full" />
-            <Skeleton className="h-24 w-full" />
-          </div>
-        ) : !report ? (
-          <JobsInlineError
-            message="Could not load the weekly report."
-            onRetry={() => {
-              void reportQuery.refetch();
-            }}
-          />
-        ) : (
-          <>
-            <dl className="grid grid-cols-2 gap-y-3 rounded-lg border border-[var(--jobs-hairline)] py-3 sm:grid-cols-4 sm:divide-x sm:divide-[color:var(--jobs-hairline)]">
-              {stats.map((stat) => (
-                <div key={stat.label} className="min-w-0 px-3">
-                  <dt className="text-ink3">{stat.label}</dt>
-                  <dd className="mt-0.5 text-lg font-semibold tabular-nums leading-6 text-ink">
-                    {stat.value}
-                  </dd>
-                  <dd className="truncate text-[12px] text-ink3">{stat.note}</dd>
-                </div>
-              ))}
-            </dl>
+          <div className="grid gap-4 md:grid-cols-2">
+            <section>
+              <h3 className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">Pipeline</h3>
+              <ul className="grid gap-1 text-ink2">
+                <li>
+                  <strong className="text-ink">{report.pipeline.saved}</strong> saved, not yet
+                  applied
+                </li>
+                <li>
+                  <strong className="text-ink">{report.aiApply.submitted}</strong> sent by AI Apply
+                  {report.aiApply.needsUser > 0 ? ` · ${report.aiApply.needsUser} need you` : ''}
+                </li>
+                <li>
+                  <strong className="text-ink">{report.interviews.resumesCount}</strong>{' '}
+                  {report.interviews.resumesCount === 1 ? 'résumé' : 'résumés'}
+                </li>
+                <li>
+                  <strong className="text-ink">{report.learning.openMistakes}</strong> open
+                  mistake-journal {report.learning.openMistakes === 1 ? 'item' : 'items'}
+                </li>
+              </ul>
+            </section>
 
-            <div className="grid gap-4 md:grid-cols-2">
+            {report.actionItems.length > 0 ? (
               <section>
-                <h3 className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                  Pipeline
-                </h3>
-                <ul className="grid gap-1 text-ink2">
-                  <li>
-                    <strong className="text-ink">{report.pipeline.saved}</strong> saved, not yet
-                    applied
-                  </li>
-                  <li>
-                    <strong className="text-ink">{report.aiApply.submitted}</strong> sent by AI
-                    Apply
-                    {report.aiApply.needsUser > 0 ? ` · ${report.aiApply.needsUser} need you` : ''}
-                  </li>
-                  <li>
-                    <strong className="text-ink">{report.interviews.resumesCount}</strong>{' '}
-                    {report.interviews.resumesCount === 1 ? 'résumé' : 'résumés'}
-                  </li>
-                  <li>
-                    <strong className="text-ink">{report.learning.openMistakes}</strong> open
-                    mistake-journal {report.learning.openMistakes === 1 ? 'item' : 'items'}
-                  </li>
+                <h3 className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">Next</h3>
+                <ul className="grid gap-1.5 text-ink2">
+                  {report.actionItems.map((item) => (
+                    <li key={item} className="flex items-start gap-1.5">
+                      <CheckCircle2Icon
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good"
+                        aria-hidden
+                      />
+                      <span>{item}</span>
+                    </li>
+                  ))}
                 </ul>
               </section>
-
-              {report.actionItems.length > 0 ? (
-                <section>
-                  <h3 className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">Next</h3>
-                  <ul className="grid gap-1.5 text-ink2">
-                    {report.actionItems.map((item) => (
-                      <li key={item} className="flex items-start gap-1.5">
-                        <CheckCircle2Icon
-                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good"
-                          aria-hidden
-                        />
-                        <span>{item}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-            </div>
-          </>
-        )}
+            ) : null}
+          </div>
+        </>
+      )}
     </PipelineDialog>
   );
 }

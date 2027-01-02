@@ -322,269 +322,263 @@ export function CandidateDetailDrawer({
       onClose={onClose}
       bodyClassName="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_24rem] @3xl:items-start @3xl:gap-5"
     >
-            {loading ? (
-              <div className="xl:col-span-2">
-                <LoadingState label="Loading application" rows={4} />
-              </div>
-            ) : null}
-            {!loading && error ? (
-              <div className="xl:col-span-2">
-                <ErrorState message={error} onRetry={() => void load(false)} />
-              </div>
-            ) : null}
-            {!loading && detail ? (
-              <>
-                <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4">
-                  <div className="order-1 min-w-0 xl:order-none">
-                    <dl
-                      aria-label="Contact"
-                      className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[length:var(--fs-xs)] text-ink2"
-                    >
-                      {detail.candidateEmail ? (
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <dt className="sr-only">Email</dt>
-                          <MailIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                          <dd className="truncate">
-                            <a className="hover:underline" href={`mailto:${detail.candidateEmail}`}>
-                              {detail.candidateEmail}
-                            </a>
-                          </dd>
-                        </div>
-                      ) : null}
-                      {detail.candidatePhone ? (
-                        <div className="flex items-center gap-1.5">
-                          <dt className="sr-only">Phone</dt>
-                          <PhoneIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                          <dd>
-                            <a
-                              className="hover:underline"
-                              href={`tel:${detail.candidatePhone.replace(/[^\d+]/g, '')}`}
-                            >
-                              {detail.candidatePhone}
-                            </a>
-                          </dd>
-                        </div>
-                      ) : null}
-                      <div
-                        className="flex items-center gap-1.5 text-ink3"
-                        title="Only what the candidate chose to send is shown. Their private pipeline and mailbox are never visible to employers."
+      {loading ? (
+        <div className="xl:col-span-2">
+          <LoadingState label="Loading application" rows={4} />
+        </div>
+      ) : null}
+      {!loading && error ? (
+        <div className="xl:col-span-2">
+          <ErrorState message={error} onRetry={() => void load(false)} />
+        </div>
+      ) : null}
+      {!loading && detail ? (
+        <>
+          <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4">
+            <div className="order-1 min-w-0 xl:order-none">
+              <dl
+                aria-label="Contact"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[length:var(--fs-xs)] text-ink2"
+              >
+                {detail.candidateEmail ? (
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <dt className="sr-only">Email</dt>
+                    <MailIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                    <dd className="truncate">
+                      <a className="hover:underline" href={`mailto:${detail.candidateEmail}`}>
+                        {detail.candidateEmail}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                {detail.candidatePhone ? (
+                  <div className="flex items-center gap-1.5">
+                    <dt className="sr-only">Phone</dt>
+                    <PhoneIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                    <dd>
+                      <a
+                        className="hover:underline"
+                        href={`tel:${detail.candidatePhone.replace(/[^\d+]/g, '')}`}
                       >
-                        <dt className="sr-only">Consent</dt>
-                        <ShieldCheckIcon className="size-3.5 shrink-0 text-good" aria-hidden />
-                        <dd>
-                          Shared with consent
-                          {formatEmployerDate(detail.consentedAt) !== '—'
-                            ? ` · ${formatEmployerDate(detail.consentedAt)}`
-                            : ''}
+                        {detail.candidatePhone}
+                      </a>
+                    </dd>
+                  </div>
+                ) : null}
+                <div
+                  className="flex items-center gap-1.5 text-ink3"
+                  title="Only what the candidate chose to send is shown. Their private pipeline and mailbox are never visible to employers."
+                >
+                  <dt className="sr-only">Consent</dt>
+                  <ShieldCheckIcon className="size-3.5 shrink-0 text-good" aria-hidden />
+                  <dd>
+                    Shared with consent
+                    {formatEmployerDate(detail.consentedAt) !== '—'
+                      ? ` · ${formatEmployerDate(detail.consentedAt)}`
+                      : ''}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="order-6 grid min-w-0 gap-4 xl:order-none">
+              {detail.submittedResume ? (
+                <SheetSection title="Submitted résumé">
+                  <SubmittedResume
+                    organizationId={organization.id}
+                    submissionId={applicantKey}
+                    file={detail.submittedResume}
+                    onAddQuestion={addQuestionToNote}
+                    isAdded={(question) => noteBody.includes(question)}
+                  />
+                </SheetSection>
+              ) : null}
+
+              {detail.coverLetter ? (
+                <SheetSection title="Cover letter">
+                  <p className="whitespace-pre-wrap text-sm leading-6 text-ink2">
+                    {detail.coverLetter}
+                  </p>
+                </SheetSection>
+              ) : null}
+
+              {detail.answers.length ? (
+                <SheetSection
+                  title="Screening answers"
+                  {...(detail.answersQuestionsChanged
+                    ? {
+                        description:
+                          'Worded as when they applied. This role’s questions have changed since.',
+                      }
+                    : {})}
+                >
+                  <dl className="divide-y divide-[var(--jobs-hairline)] rounded-theme border border-[var(--jobs-hairline)]">
+                    {detail.answers.map((answer, index) => (
+                      <div key={`${answer.question}-${index}`} className="px-3 py-2">
+                        <dt className="text-[12px] font-medium text-ink3">{answer.question}</dt>
+                        <dd className="mt-1 whitespace-pre-wrap text-sm text-ink2">
+                          {answer.answer}
                         </dd>
                       </div>
-                    </dl>
-                  </div>
-                  <div className="order-6 grid min-w-0 gap-4 xl:order-none">
-                    {detail.submittedResume ? (
-                      <SheetSection title="Submitted résumé">
-                        <SubmittedResume
-                          organizationId={organization.id}
-                          submissionId={applicantKey}
-                          file={detail.submittedResume}
-                          onAddQuestion={addQuestionToNote}
-                          isAdded={(question) => noteBody.includes(question)}
-                        />
-                      </SheetSection>
-                    ) : null}
+                    ))}
+                  </dl>
+                </SheetSection>
+              ) : null}
+            </div>
+          </div>
+          <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4 xl:border-s xl:border-[var(--jobs-hairline)] xl:ps-5">
+            <div className="order-2 grid min-w-0 gap-2.5 xl:order-none">
+              <div className="grid gap-2.5 rounded-theme bg-[var(--jobs-muted-fill)] p-2.5 sm:grid-cols-2">
+                <EmployerField
+                  label="Stage"
+                  hint={
+                    terminal ? 'A final stage; this application cannot be reopened.' : undefined
+                  }
+                >
+                  <select
+                    className={inputClass}
+                    value={detail.stage}
+                    disabled={busy === 'stage' || terminal}
+                    onChange={(event) => void move(event.target.value as ApplicantStage)}
+                  >
+                    {APPLICANT_STAGES.map((stage) => (
+                      <option key={stage} value={stage}>
+                        {STAGE_LABELS[stage]}
+                      </option>
+                    ))}
+                  </select>
+                </EmployerField>
+                <EmployerField label="Owner">
+                  <select
+                    className={inputClass}
+                    value={detail.assigneeProfileId ?? ''}
+                    disabled={busy === 'assign'}
+                    onChange={(event) => void assign(event.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {assignable.map((member) => (
+                      <option key={member.id} value={member.profileId ?? ''}>
+                        {member.displayName || member.email || 'Team member'}
+                      </option>
+                    ))}
+                  </select>
+                </EmployerField>
+                {detail.stageHistory?.length ? (
+                  <ol
+                    aria-label="Stage history"
+                    className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--fs-xs)] text-ink3 sm:col-span-2"
+                  >
+                    {[...detail.stageHistory]
+                      .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+                      .map((event, index) => (
+                        <li
+                          key={event.id ?? `${event.toStage}-${event.createdAt}`}
+                          className="flex items-center gap-1.5"
+                        >
+                          {index > 0 ? <ChevronRightIcon className="size-3" aria-hidden /> : null}
+                          <span className="font-medium text-ink2">
+                            {STAGE_LABELS[event.toStage] ?? event.toStage}
+                          </span>
+                          <time dateTime={event.createdAt}>
+                            {formatEmployerDate(event.createdAt)}
+                          </time>
+                        </li>
+                      ))}
+                  </ol>
+                ) : null}
+              </div>
 
-                    {detail.coverLetter ? (
-                      <SheetSection title="Cover letter">
-                        <p className="whitespace-pre-wrap text-sm leading-6 text-ink2">
-                          {detail.coverLetter}
-                        </p>
-                      </SheetSection>
-                    ) : null}
-
-                    {detail.answers.length ? (
-                      <SheetSection
-                        title="Screening answers"
-                        {...(detail.answersQuestionsChanged
-                          ? {
-                              description:
-                                'Worded as when they applied. This role’s questions have changed since.',
-                            }
-                          : {})}
-                      >
-                        <dl className="divide-y divide-[var(--jobs-hairline)] rounded-theme border border-[var(--jobs-hairline)]">
-                          {detail.answers.map((answer, index) => (
-                            <div key={`${answer.question}-${index}`} className="px-3 py-2">
-                              <dt className="text-[12px] font-medium text-ink3">
-                                {answer.question}
-                              </dt>
-                              <dd className="mt-1 whitespace-pre-wrap text-sm text-ink2">
-                                {answer.answer}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </SheetSection>
-                    ) : null}
-                  </div>
-                </div>
-                <div className="contents xl:grid xl:min-w-0 xl:content-start xl:gap-4 xl:border-s xl:border-[var(--jobs-hairline)] xl:ps-5">
-                  <div className="order-2 grid min-w-0 gap-2.5 xl:order-none">
-                    <div className="grid gap-2.5 rounded-theme bg-[var(--jobs-muted-fill)] p-2.5 sm:grid-cols-2">
-                      <EmployerField
-                        label="Stage"
-                        hint={
-                          terminal
-                            ? 'A final stage; this application cannot be reopened.'
-                            : undefined
-                        }
-                      >
-                        <select
-                          className={inputClass}
-                          value={detail.stage}
-                          disabled={busy === 'stage' || terminal}
-                          onChange={(event) => void move(event.target.value as ApplicantStage)}
-                        >
-                          {APPLICANT_STAGES.map((stage) => (
-                            <option key={stage} value={stage}>
-                              {STAGE_LABELS[stage]}
-                            </option>
-                          ))}
-                        </select>
-                      </EmployerField>
-                      <EmployerField label="Owner">
-                        <select
-                          className={inputClass}
-                          value={detail.assigneeProfileId ?? ''}
-                          disabled={busy === 'assign'}
-                          onChange={(event) => void assign(event.target.value)}
-                        >
-                          <option value="">Unassigned</option>
-                          {assignable.map((member) => (
-                            <option key={member.id} value={member.profileId ?? ''}>
-                              {member.displayName || member.email || 'Team member'}
-                            </option>
-                          ))}
-                        </select>
-                      </EmployerField>
-                      {detail.stageHistory?.length ? (
-                        <ol
-                          aria-label="Stage history"
-                          className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[length:var(--fs-xs)] text-ink3 sm:col-span-2"
-                        >
-                          {[...detail.stageHistory]
-                            .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
-                            .map((event, index) => (
-                              <li
-                                key={event.id ?? `${event.toStage}-${event.createdAt}`}
-                                className="flex items-center gap-1.5"
-                              >
-                                {index > 0 ? (
-                                  <ChevronRightIcon className="size-3" aria-hidden />
-                                ) : null}
-                                <span className="font-medium text-ink2">
-                                  {STAGE_LABELS[event.toStage] ?? event.toStage}
-                                </span>
-                                <time dateTime={event.createdAt}>
-                                  {formatEmployerDate(event.createdAt)}
-                                </time>
-                              </li>
-                            ))}
-                        </ol>
-                      ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {onOpenConversation ? (
-                        <Button
-                          variant="primary"
-                          loading={busy === 'message'}
-                          onClick={() => void openConversation()}
-                        >
-                          {busy === 'message' ? null : (
-                            <MessageSquareIcon className="size-4" aria-hidden />
-                          )}
-                          Message
-                        </Button>
-                      ) : null}
-                      {detail.candidateEmail ? (
-                        <Button variant={onOpenConversation ? 'ghost' : 'primary'} asChild>
-                          <a
-                            href={`mailto:${detail.candidateEmail}`}
-                            onClick={() => track('jobs_candidate_message')}
-                          >
-                            <MailIcon className="size-4" aria-hidden />
-                            Email
-                          </a>
-                        </Button>
-                      ) : null}
-                      {!terminal ? (
-                        <Button onClick={() => setScheduling(true)} disabled={scheduling}>
-                          <CalendarPlusIcon className="size-4" aria-hidden />
-                          Schedule interview
-                        </Button>
-                      ) : null}
-                    </div>
-                    {summaryError ? <InlineAlert>{summaryError}</InlineAlert> : null}
-                    {messageError ? <InlineAlert>{messageError}</InlineAlert> : null}
-                  </div>
-                  <div className="order-5 min-w-0 xl:order-none">
-                    <CandidateInterviewsSection
-                      organization={organization}
-                      detail={detail}
-                      applicantKey={applicantKey}
-                      interviews={interviews}
-                      interviewError={interviewError}
-                      scheduling={scheduling}
-                      rooms={rooms}
-                      busy={busy}
-                      copied={copied}
-                      onCancelScheduling={() => setScheduling(false)}
-                      onScheduled={(created, roomSessionId) => {
-                        setInterviews((current) => [created, ...current]);
-                        if (roomSessionId) {
-                          setRooms((current) => ({ ...current, [created.id]: roomSessionId }));
-                        }
-                        setScheduling(false);
-                        track('jobs_interview_book', { signed_in: 'yes' });
-                        // Scheduling advances an early-stage candidate; it never
-                        // reopens a final stage or moves an offer back.
-                        setDetail((curr) =>
-                          curr && shouldAdvanceToInterview(curr.stage)
-                            ? { ...curr, stage: 'interview' as const }
-                            : curr,
-                        );
-                        const current = detailRef.current;
-                        if (current && shouldAdvanceToInterview(current.stage)) {
-                          onApplicantChange({ ...current, stage: 'interview' as const });
-                        }
-                      }}
-                      onChangeStatus={(interview, status) =>
-                        void changeInterviewStatus(interview, status)
-                      }
-                      onCopyLink={(interview) => void copyLink(interview)}
-                    />
-                  </div>
-                  <div className="order-6 min-w-0 xl:order-none">
-                    <EmployerScorecardPanel
-                      organizationId={organization.id}
-                      submissionId={applicantKey}
-                    />
-                  </div>
-                  <div className="order-7 min-w-0 xl:order-none">
-                    <CandidateNotesSection
-                      notes={notes}
-                      notesError={notesError}
-                      noteBody={noteBody}
-                      templateContext={{ candidate: detail.candidateName, role: detail.jobTitle }}
-                      busy={busy}
-                      onRetryNotes={() => void load(true)}
-                      onNoteBodyChange={setNoteBody}
-                      onAddNote={() => void addNote()}
-                    />
-                  </div>
-                </div>
-              </>
-            ) : null}
+              <div className="flex flex-wrap gap-2">
+                {onOpenConversation ? (
+                  <Button
+                    variant="primary"
+                    loading={busy === 'message'}
+                    onClick={() => void openConversation()}
+                  >
+                    {busy === 'message' ? null : (
+                      <MessageSquareIcon className="size-4" aria-hidden />
+                    )}
+                    Message
+                  </Button>
+                ) : null}
+                {detail.candidateEmail ? (
+                  <Button variant={onOpenConversation ? 'ghost' : 'primary'} asChild>
+                    <a
+                      href={`mailto:${detail.candidateEmail}`}
+                      onClick={() => track('jobs_candidate_message')}
+                    >
+                      <MailIcon className="size-4" aria-hidden />
+                      Email
+                    </a>
+                  </Button>
+                ) : null}
+                {!terminal ? (
+                  <Button onClick={() => setScheduling(true)} disabled={scheduling}>
+                    <CalendarPlusIcon className="size-4" aria-hidden />
+                    Schedule interview
+                  </Button>
+                ) : null}
+              </div>
+              {summaryError ? <InlineAlert>{summaryError}</InlineAlert> : null}
+              {messageError ? <InlineAlert>{messageError}</InlineAlert> : null}
+            </div>
+            <div className="order-5 min-w-0 xl:order-none">
+              <CandidateInterviewsSection
+                organization={organization}
+                detail={detail}
+                applicantKey={applicantKey}
+                interviews={interviews}
+                interviewError={interviewError}
+                scheduling={scheduling}
+                rooms={rooms}
+                busy={busy}
+                copied={copied}
+                onCancelScheduling={() => setScheduling(false)}
+                onScheduled={(created, roomSessionId) => {
+                  setInterviews((current) => [created, ...current]);
+                  if (roomSessionId) {
+                    setRooms((current) => ({ ...current, [created.id]: roomSessionId }));
+                  }
+                  setScheduling(false);
+                  track('jobs_interview_book', { signed_in: 'yes' });
+                  // Scheduling advances an early-stage candidate; it never
+                  // reopens a final stage or moves an offer back.
+                  setDetail((curr) =>
+                    curr && shouldAdvanceToInterview(curr.stage)
+                      ? { ...curr, stage: 'interview' as const }
+                      : curr,
+                  );
+                  const current = detailRef.current;
+                  if (current && shouldAdvanceToInterview(current.stage)) {
+                    onApplicantChange({ ...current, stage: 'interview' as const });
+                  }
+                }}
+                onChangeStatus={(interview, status) =>
+                  void changeInterviewStatus(interview, status)
+                }
+                onCopyLink={(interview) => void copyLink(interview)}
+              />
+            </div>
+            <div className="order-6 min-w-0 xl:order-none">
+              <EmployerScorecardPanel
+                organizationId={organization.id}
+                submissionId={applicantKey}
+              />
+            </div>
+            <div className="order-7 min-w-0 xl:order-none">
+              <CandidateNotesSection
+                notes={notes}
+                notesError={notesError}
+                noteBody={noteBody}
+                templateContext={{ candidate: detail.candidateName, role: detail.jobTitle }}
+                busy={busy}
+                onRetryNotes={() => void load(true)}
+                onNoteBodyChange={setNoteBody}
+                onAddNote={() => void addNote()}
+              />
+            </div>
+          </div>
+        </>
+      ) : null}
     </JobsSheet>
   );
 }

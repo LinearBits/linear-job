@@ -136,11 +136,11 @@ type telegramDue struct {
 	ChatID    int64
 }
 
-func (h *Handler) telegramParts(w http.ResponseWriter) (*telegramBot, telegramStore, bool) {
+func (h *Handler) telegramParts(w http.ResponseWriter, r *http.Request) (*telegramBot, telegramStore, bool) {
 	store := h.storesView().telegramStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "Telegram is not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Telegram is not available")
 		return nil, nil, false
 	}
 	return telegramFromEnv(), store, true
@@ -151,7 +151,7 @@ func (h *Handler) handleGetTelegram(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	bot, store, ok := h.telegramParts(w)
+	bot, store, ok := h.telegramParts(w, r)
 	if !ok {
 		return
 	}
@@ -191,7 +191,7 @@ func (h *Handler) handleTelegramLinkCode(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "link Telegram from your own account, not while impersonating")
 		return
 	}
-	bot, store, ok := h.telegramParts(w)
+	bot, store, ok := h.telegramParts(w, r)
 	if !ok {
 		return
 	}
@@ -221,7 +221,7 @@ func (h *Handler) handlePatchTelegram(w http.ResponseWriter, r *http.Request) {
 	if !ok || h.refuseConnectionChangeWhileImpersonating(w, r) {
 		return
 	}
-	_, store, ok := h.telegramParts(w)
+	_, store, ok := h.telegramParts(w, r)
 	if !ok {
 		return
 	}
@@ -253,7 +253,7 @@ func (h *Handler) handleDeleteTelegram(w http.ResponseWriter, r *http.Request) {
 	if !ok || h.refuseConnectionChangeWhileImpersonating(w, r) {
 		return
 	}
-	_, store, ok := h.telegramParts(w)
+	_, store, ok := h.telegramParts(w, r)
 	if !ok {
 		return
 	}

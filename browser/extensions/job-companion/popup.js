@@ -414,6 +414,7 @@ const {
 const {
   refreshProfile,
   refreshConnection,
+  refreshLegacyArchive,
   followStageChange,
   applyPendingHandoff,
   showInspectionFailure,
@@ -555,6 +556,7 @@ async function initialize() {
     elements.appBase.value = state.settings.appBase;
     updateConnectionIndicator();
     refreshPendingPairing().catch(() => {});
+    refreshLegacyArchive?.().catch(() => {});
     controllers.loadHome?.().catch(() => {});
     await loadRecentJobs().catch(() => renderRecentJobs());
     maybeShowWhatsNew().catch(() => {});

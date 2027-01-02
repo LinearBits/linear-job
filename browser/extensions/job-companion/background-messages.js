@@ -26,6 +26,9 @@ export function createMessageRouter(deps) {
     handleWatcher,
     getSettings,
     localDataSummary,
+    exportLegacyArchive,
+    restoreLegacyArchive,
+    discardLegacyArchive,
     eraseLocalData,
     pairing,
     connectionLifecycle,
@@ -226,6 +229,12 @@ export function createMessageRouter(deps) {
         );
       case 'localDataSummary':
         return { ok: true, ...(await localDataSummary()) };
+      case 'exportLegacyArchive':
+        return { ok: true, ...(await exportLegacyArchive()) };
+      case 'restoreLegacyArchive':
+        return { ok: true, ...(await restoreLegacyArchive()) };
+      case 'discardLegacyArchive':
+        return { ok: true, ...(await discardLegacyArchive()) };
       case 'eraseLocalData':
         return { ok: true, ...(await eraseLocalData()) };
       case 'aiApply:getState':

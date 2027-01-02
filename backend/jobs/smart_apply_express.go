@@ -118,7 +118,7 @@ func (h *Handler) handleExpressApply(w http.ResponseWriter, r *http.Request) {
 		resp.Status = "saved"
 		resp.NextStep = "Saved to your pipeline with the best matching résumé attached."
 	case "ai_apply":
-		store, ok := h.aiApplyStore(w)
+		store, ok := h.aiApplyStore(w, r)
 		if !ok {
 			return
 		}

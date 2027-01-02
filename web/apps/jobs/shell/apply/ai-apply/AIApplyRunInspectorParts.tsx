@@ -1,3 +1,4 @@
+import { apiUrl } from '@linearbits/shared/api/request';
 import { CheckIcon, ClockIcon, KeyRoundIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -475,5 +476,29 @@ export function AIApplyRunFooterActions({
         </div>
       ) : null}
     </>
+  );
+}
+
+export function AIApplyRunSubmittedResume({ run }: { run: AIApplyRun }) {
+  if (run.channel !== 'browser' || !run.resumeSnapshot) return null;
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {run.status === 'submitted' && run.resumeSnapshot.uploadedAt ? (
+        <a
+          className="font-medium underline underline-offset-2"
+          href={apiUrl(`/api/jobs/ai-apply/runs/${encodeURIComponent(run.id)}/submitted-resume`)}
+          download={run.resumeSnapshot.filename}
+        >
+          Download submitted résumé · {run.resumeSnapshot.filename}
+        </a>
+      ) : (
+        <span>Selected résumé · {run.resumeSnapshot.filename}</span>
+      )}
+      {run.reason === 'resume_changed' ? (
+        <p role="alert">
+          The résumé changed after queueing. Cancel this run and queue the updated version.
+        </p>
+      ) : null}
+    </div>
   );
 }

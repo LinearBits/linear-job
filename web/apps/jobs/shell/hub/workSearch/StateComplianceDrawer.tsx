@@ -73,7 +73,12 @@ export function StateComplianceDrawer({
             </span>
           )}
           <JobsSheetCancel>Close</JobsSheetCancel>
-          <Button size="sm" variant="primary" className="text-xs" onClick={() => onOpenExport(spec.code)}>
+          <Button
+            size="sm"
+            variant="primary"
+            className="text-xs"
+            onClick={() => onOpenExport(spec.code)}
+          >
             <FileDownIcon className="size-3.5" aria-hidden />
             Export {spec.name} record
           </Button>

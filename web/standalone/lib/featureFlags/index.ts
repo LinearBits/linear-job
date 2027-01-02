@@ -1,12 +1,6 @@
 import type { SiteConfig } from '@linearbits/shared/api/usersApi';
 
-export type FeatureFlagGroup =
-  | 'core'
-  | 'interviews'
-  | 'jobs'
-  | 'learning'
-  | 'erp'
-  | 'platform';
+export type FeatureFlagGroup = 'core' | 'interviews' | 'jobs' | 'learning' | 'erp' | 'platform';
 
 export const FEATURE_FLAG_GROUP_LABELS: Readonly<Record<FeatureFlagGroup, string>> = {
   core: 'Core',
@@ -26,7 +20,12 @@ interface FlagDef {
   readonly enforcement: 'client' | 'client_server';
 }
 
-function ga<const G extends FeatureFlagGroup, const D extends readonly string[], const F extends 'open' | 'closed', const O extends boolean = true>(
+function ga<
+  const G extends FeatureFlagGroup,
+  const D extends readonly string[],
+  const F extends 'open' | 'closed',
+  const O extends boolean = true,
+>(
   group: G,
   dependencies: D,
   failureMode: F,

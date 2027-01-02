@@ -79,9 +79,9 @@ func (h *Handler) ERPSync() *ERPSync {
 
 const errERPUnavailable = "erp_unavailable"
 
-func writeERPUnavailable(w http.ResponseWriter) {
+func writeERPUnavailable(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Retry-After", "60")
-	httputil.WriteErr(w, http.StatusServiceUnavailable, errERPUnavailable)
+	httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", errERPUnavailable)
 }
 
 func verifiedEmail(p *profile.Profile) string {
@@ -180,7 +180,7 @@ func (h *Handler) handlePutERPLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.erpSync.enabled(r.Context()) {
-		writeERPUnavailable(w)
+		writeERPUnavailable(w, r)
 		return
 	}
 	if verifiedEmail(p) == "" {
@@ -249,7 +249,7 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.erpSync.enabled(r.Context()) {
-		writeERPUnavailable(w)
+		writeERPUnavailable(w, r)
 		return
 	}
 	link, err := h.repo.GetERPLink(r.Context(), access.OrganizationID)
@@ -274,7 +274,7 @@ func (h *Handler) handleSyncERPLink(w http.ResponseWriter, r *http.Request) {
 
 	report, err := h.erpSync.SyncOrganization(r.Context(), *link, true)
 	if errors.Is(err, ErrERPUnavailable) {
-		writeERPUnavailable(w)
+		writeERPUnavailable(w, r)
 		return
 	}
 	if err != nil {
@@ -305,7 +305,7 @@ func (h *Handler) handleRetryERPSyncFailures(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !h.erpSync.enabled(r.Context()) {
-		writeERPUnavailable(w)
+		writeERPUnavailable(w, r)
 		return
 	}
 	link, err := h.repo.GetERPLink(r.Context(), access.OrganizationID)
@@ -334,7 +334,7 @@ func (h *Handler) handleRetryERPSyncFailures(w http.ResponseWriter, r *http.Requ
 	}
 	report, err := h.erpSync.SyncOrganization(r.Context(), *link, false)
 	if errors.Is(err, ErrERPUnavailable) {
-		writeERPUnavailable(w)
+		writeERPUnavailable(w, r)
 		return
 	}
 	if err != nil {

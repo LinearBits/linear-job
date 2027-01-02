@@ -511,7 +511,11 @@ export function EmployerDashboard({
         title="Hiring overview"
         action={
           <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="quiet" onClick={() => openJobsTool('employer-insights', { orgId: organization.id })}>
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={() => openJobsTool('employer-insights', { orgId: organization.id })}
+            >
               <SparklesIcon className="size-3.5" aria-hidden />
               Hiring insights
             </Button>

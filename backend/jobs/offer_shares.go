@@ -5,12 +5,16 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 )
 
 const (
@@ -19,6 +23,10 @@ const (
 	defaultOfferShareDays = 30
 	maxOfferShareDays     = 90
 	maxOfferShareList     = 50
+	maxActiveOfferShares  = 25
+	maxOfferShareItems    = 10
+	offerShareViewWindow  = 30 * time.Minute
+	maxOfferShareViewKeys = 10000
 )
 
 // IsPublicRoute reports whether pattern is served unauthenticated by the jobs package.
@@ -40,6 +48,7 @@ type OfferShare struct {
 
 // PublicOfferShare is the anonymous read-only view of an active offer comparison link.
 type PublicOfferShare struct {
+	OwnerID   string          `json:"-"`
 	Title     string          `json:"title"`
 	Snapshot  json.RawMessage `json:"snapshot"`
 	ExpiresAt time.Time       `json:"expiresAt"`
@@ -48,9 +57,84 @@ type PublicOfferShare struct {
 
 type offerShareStore interface {
 	CreateOfferShare(ctx context.Context, ownerID, slug, title string, snapshot json.RawMessage, expiresAt time.Time) (OfferShare, error)
+	CountActiveOfferShares(ctx context.Context, ownerID string) (int, error)
 	ListOfferShares(ctx context.Context, ownerID string, limit int) ([]OfferShare, error)
 	RevokeOfferShare(ctx context.Context, ownerID, id string) (bool, error)
 	GetPublicOfferShare(ctx context.Context, slug string) (*PublicOfferShare, error)
+	CountOfferShareView(ctx context.Context, slug string) error
+}
+
+type offerShareOwnerLoader interface {
+	ProfileByID(ctx context.Context, id string) (*jobcontract.Profile, error)
+}
+
+func (h *Handler) offerShareViewCache() *ttlcache.TTLCache[string, struct{}] {
+	if h == nil {
+		return ttlcache.New[string, struct{}](maxOfferShareViewKeys)
+	}
+	h.offerShareViewsMu.Lock()
+	defer h.offerShareViewsMu.Unlock()
+	if h.offerShareViews == nil {
+		h.offerShareViews = ttlcache.New[string, struct{}](maxOfferShareViewKeys)
+	}
+	return h.offerShareViews
+}
+
+func firstOfferShareView(cache *ttlcache.TTLCache[string, struct{}], slug, addr string, now time.Time) bool {
+	if cache == nil {
+		return true
+	}
+	key := slug + "|" + addr
+	if _, ok := cache.GetAt(now, key); ok {
+		return false
+	}
+	cache.SetAt(now, key, struct{}{}, offerShareViewWindow)
+	return true
+}
+
+func (h *Handler) offerShareOwnerActive(ctx context.Context, ownerID string) (bool, error) {
+	loader, ok := h.profiles.(offerShareOwnerLoader)
+	if !ok || strings.TrimSpace(ownerID) == "" {
+		return false, nil
+	}
+	owner, err := loader.ProfileByID(ctx, ownerID)
+	if err != nil {
+		return false, err
+	}
+	if owner == nil || owner.IsAnonymous || owner.IsSuspended() {
+		return false, nil
+	}
+	return true, nil
+}
+
+func validOfferShareSnapshot(raw json.RawMessage) bool {
+	var snap struct {
+		Currency string            `json:"currency"`
+		Offers   []json.RawMessage `json:"offers"`
+	}
+	if err := json.Unmarshal(raw, &snap); err != nil {
+		return false
+	}
+	if len(snap.Offers) == 0 || len(snap.Offers) > maxOfferShareItems {
+		return false
+	}
+	if cur := strings.TrimSpace(snap.Currency); cur != "" {
+		if len(cur) < 3 || len(cur) > 8 {
+			return false
+		}
+		for _, ch := range cur {
+			if !((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z')) {
+				return false
+			}
+		}
+	}
+	for _, item := range snap.Offers {
+		var row map[string]any
+		if err := json.Unmarshal(item, &row); err != nil || row == nil {
+			return false
+		}
+	}
+	return true
 }
 
 func (h *Handler) offerShares() (offerShareStore, bool) {
@@ -103,9 +187,17 @@ func (h *Handler) handleCreateOfferShare(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Offer snapshot is empty or too large.")
 		return
 	}
-	var obj map[string]any
-	if err := json.Unmarshal(body.Snapshot, &obj); err != nil || obj == nil {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Offer snapshot must be a JSON object.")
+	if !validOfferShareSnapshot(body.Snapshot) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Offer snapshot must include between 1 and 10 offers.")
+		return
+	}
+	active, err := store.CountActiveOfferShares(r.Context(), p.ID)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not verify active links")
+		return
+	}
+	if active >= maxActiveOfferShares {
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "You can keep up to 25 active offer comparison links; revoke one first.")
 		return
 	}
 	days := body.ExpiresInDays
@@ -190,6 +282,20 @@ func (h *Handler) handleGetPublicOfferShare(w http.ResponseWriter, r *http.Reque
 	if share == nil {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "this offer snapshot has expired or been revoked")
 		return
+	}
+	active, err := h.offerShareOwnerActive(r.Context(), share.OwnerID)
+	if err != nil {
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	if !active {
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "this offer snapshot has expired or been revoked")
+		return
+	}
+	if r.URL.Query().Get("preview") != "1" && firstOfferShareView(h.offerShareViewCache(), slug, clientip.LimitKey(r), time.Now()) {
+		if err := store.CountOfferShareView(r.Context(), slug); err != nil {
+			slog.WarnContext(r.Context(), "jobs: offer share view count failed", "error", err)
+		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, share)
 }

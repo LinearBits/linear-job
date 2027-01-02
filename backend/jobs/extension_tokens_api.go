@@ -59,11 +59,11 @@ func extensionDeviceName(raw string) string {
 	return firstNonBlank(clampLen(strings.TrimSpace(raw), 80), defaultExtensionDeviceName)
 }
 
-func (h *Handler) connectionStore(w http.ResponseWriter) (extensionConnectionStore, bool) {
+func (h *Handler) connectionStore(w http.ResponseWriter, r *http.Request) (extensionConnectionStore, bool) {
 	store := h.storesView().extensionConnectionStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "extension connections are unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "extension connections are unavailable")
 	}
 	return store, ok
 }
@@ -79,7 +79,7 @@ func (h *Handler) handleRevokeCurrentExtensionToken(w http.ResponseWriter, r *ht
 	if !ok {
 		return
 	}
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}
@@ -98,7 +98,7 @@ func (h *Handler) handleRotateExtensionToken(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	store, ok := h.connectionStore(w)
+	store, ok := h.connectionStore(w, r)
 	if !ok {
 		return
 	}
@@ -138,7 +138,7 @@ func (h *Handler) handleRevokeOtherExtensionTokens(w http.ResponseWriter, r *htt
 	if h.refuseConnectionChangeWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.connectionStore(w)
+	store, ok := h.connectionStore(w, r)
 	if !ok {
 		return
 	}
@@ -175,7 +175,7 @@ func (h *Handler) handleCreateExtensionPairingCode(w http.ResponseWriter, r *htt
 	if h.refuseCredentialWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.connectionStore(w)
+	store, ok := h.connectionStore(w, r)
 	if !ok {
 		return
 	}
@@ -219,7 +219,7 @@ func (h *Handler) handleRedeemExtensionPairingCode(w http.ResponseWriter, r *htt
 		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "too many pairing attempts; try again in a minute")
 		return
 	}
-	store, ok := h.connectionStore(w)
+	store, ok := h.connectionStore(w, r)
 	if !ok {
 		return
 	}

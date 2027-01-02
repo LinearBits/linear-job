@@ -43,7 +43,7 @@ func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+	if !runnerHoldsActiveLease(w, r, run, body.RunnerID) {
 		return
 	}
 	if len(body.PasswordRef) > aiApplyMaxPasswordRef {
@@ -138,7 +138,7 @@ func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
+	if !runnerHoldsActiveLease(w, r, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
 		return
 	}
 	now := time.Now()
@@ -254,7 +254,7 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+	if !runnerHoldsActiveLease(w, r, run, body.RunnerID) {
 		return
 	}
 	if !aiApplyStepNames[body.Step] {
@@ -331,7 +331,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	late := body.Outcome == aiRunSubmitted && lateRunnerSubmit(store, run, body.RunnerID, time.Now())
-	if !late && !runnerMayFinish(w, run, body.RunnerID) {
+	if !late && !runnerMayFinish(w, r, run, body.RunnerID) {
 		return
 	}
 	reason := clampLen(strings.TrimSpace(body.Reason), 300)

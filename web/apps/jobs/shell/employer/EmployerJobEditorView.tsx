@@ -251,7 +251,10 @@ export function EmployerJobEditorView({
         </InlineAlert>
       ) : null}
 
-      <fieldset disabled={Boolean(actioning) || (editingLiveRole && !canPublish)} className="contents">
+      <fieldset
+        disabled={Boolean(actioning) || (editingLiveRole && !canPublish)}
+        className="contents"
+      >
         <EmployerJobTemplateBar
           editor={editor}
           companyName={organization.name}

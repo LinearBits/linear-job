@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
@@ -84,6 +84,24 @@ const lastStrings = (value: unknown, limit: number): string[] =>
     ? [...new Set(value.filter((item): item is string => typeof item === 'string'))].slice(-limit)
     : [];
 
+interface PrefsFallbackState {
+  byKey: Map<string, JobsUiPrefsState>;
+  failedKeys: Set<string>;
+}
+
+const PREFS_FALLBACK_TOKEN = createRuntimeToken<PrefsFallbackState>('jobs/ui-prefs-fallback');
+
+function fallbackState(runtime: AppRuntime): PrefsFallbackState {
+  return runtime.get(PREFS_FALLBACK_TOKEN, (rt) => {
+    const state: PrefsFallbackState = { byKey: new Map(), failedKeys: new Set() };
+    rt.onAccountReset(() => {
+      state.byKey.clear();
+      state.failedKeys.clear();
+    });
+    return state;
+  });
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
@@ -129,8 +147,13 @@ const DEFAULT_PREFS: JobsUiPrefsState = {
 
 function readPrefs(runtime: AppRuntime = currentAppRuntime()): JobsUiPrefsState {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
+  const key = storageKey(runtime);
+  const pending = jobsAccountScopeWritable(runtime)
+    ? fallbackState(runtime).byKey.get(key)
+    : undefined;
+  if (pending) return pending;
   try {
-    const raw = window.localStorage.getItem(storageKey(runtime));
+    const raw = window.localStorage.getItem(key);
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<JobsUiPrefsState>;
     return {
@@ -192,15 +215,23 @@ function readPrefs(runtime: AppRuntime = currentAppRuntime()): JobsUiPrefsState 
   }
 }
 
-function writePrefs(next: JobsUiPrefsState, runtime: AppRuntime = currentAppRuntime()): void {
+function writePrefs(next: JobsUiPrefsState, runtime: AppRuntime = currentAppRuntime()): boolean {
   // Auth has not said whose these are yet: the change shows, but is not filed
   // under the signed-out visitor's key.
-  if (typeof window === 'undefined' || !jobsAccountScopeWritable(runtime)) return;
+  if (typeof window === 'undefined' || !jobsAccountScopeWritable(runtime)) return false;
+  const key = storageKey(runtime);
+  const fb = fallbackState(runtime);
   try {
-    window.localStorage.setItem(storageKey(runtime), JSON.stringify(next));
+    window.localStorage.setItem(key, JSON.stringify(next));
+    fb.byKey.delete(key);
+    fb.failedKeys.delete(key);
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    return true;
   } catch {
-    // Ignore storage quota or private browsing errors.
+    fb.byKey.set(key, next);
+    fb.failedKeys.add(key);
+    window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
+    return false;
   }
 }
 
@@ -414,6 +445,11 @@ export function useJobsUiPrefs() {
 
   return {
     prefs,
+    persistenceWarning:
+      jobsAccountScopeWritable(runtime) &&
+      fallbackState(runtime).failedKeys.has(storageKey(runtime))
+        ? 'Could not save preferences to browser storage; changes apply for this session only.'
+        : null,
     update,
     toggleDensity,
     toggleHiddenJob,

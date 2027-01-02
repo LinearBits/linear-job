@@ -183,241 +183,239 @@ export function AIApplySimulatorModal({
         </button>
       }
     >
-        {hasTarget ? (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {mergedCandidates.length > 1 ? (
-              <select
-                aria-label="Role to preview"
-                value={selectedKey || `${target.jobId}:${target.applicationId || ''}`}
-                onChange={(e) => setSelectedKey(e.target.value)}
-                className={cn(APPLY_INPUT, 'h-8 min-w-0 flex-1 basis-56 px-2')}
-              >
-                {mergedCandidates.map((c) => {
-                  const key = `${c.jobId || ''}:${c.applicationId || ''}`;
-                  return (
-                    <option key={key} value={key}>
-                      {c.title} · {c.company}
-                    </option>
-                  );
-                })}
-              </select>
-            ) : null}
-            <label
-              className={cn(
-                'ms-auto inline-flex min-h-8 select-none items-center gap-2 text-[12px] font-medium',
-                aiAvailable ? 'cursor-pointer text-ink2' : 'cursor-not-allowed text-ink3',
-              )}
+      {hasTarget ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {mergedCandidates.length > 1 ? (
+            <select
+              aria-label="Role to preview"
+              value={selectedKey || `${target.jobId}:${target.applicationId || ''}`}
+              onChange={(e) => setSelectedKey(e.target.value)}
+              className={cn(APPLY_INPUT, 'h-8 min-w-0 flex-1 basis-56 px-2')}
             >
-              <input
-                type="checkbox"
-                checked={useAi}
-                disabled={!aiAvailable}
-                onChange={(e) => setUseAi(e.target.checked)}
-                className="size-3.5 accent-[var(--accent)]"
-              />
-              Draft missing answers with AI
-            </label>
-          </div>
-        ) : null}
-        {(!aiAvailable || aiMissing) && hasTarget ? (
-          <p role="status" className="text-[12px] leading-4 text-ink3">
-            AI isn&apos;t available right now, so this preview uses your saved answers, profile and
-            templates. Questions they don&apos;t cover pause for you.
-          </p>
-        ) : null}
-
-        {!hasTarget && !fetchingCandidates && candidatesQuery.isError ? (
-          <ApplyErrorNotice
-            title="Could not load your saved jobs"
-            description={errorText(candidatesQuery.error, 'Try again.')}
-            onRetry={() => void candidatesQuery.refetch()}
-          />
-        ) : !hasTarget && !loading && !fetchingCandidates ? (
-          <p className="py-8 text-center text-[length:var(--fs-xs)] text-ink3">
-            Save or queue a job first to preview how AI Apply would fill its form.
-          </p>
-        ) : loading || (!hasTarget && fetchingCandidates) ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+              {mergedCandidates.map((c) => {
+                const key = `${c.jobId || ''}:${c.applicationId || ''}`;
+                return (
+                  <option key={key} value={key}>
+                    {c.title} · {c.company}
+                  </option>
+                );
+              })}
+            </select>
+          ) : null}
+          <label
+            className={cn(
+              'ms-auto inline-flex min-h-8 select-none items-center gap-2 text-[12px] font-medium',
+              aiAvailable ? 'cursor-pointer text-ink2' : 'cursor-not-allowed text-ink3',
+            )}
           >
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
-            Preparing preview…
-          </div>
-        ) : error ? (
-          <ApplyErrorNotice
-            title="Preview unavailable"
-            description={error}
-            onRetry={() => setAttempt((value) => value + 1)}
-          />
-        ) : data ? (
-          <>
-            <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-              <div className="min-w-0">
-                <p className="truncate text-[length:var(--fs-sm)] font-semibold tracking-[-0.01em] text-ink">
-                  {data.roleTitle}
-                </p>
-                <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-ink3">
-                  <span>{data.company}</span>
-                  {provider ? (
-                    <>
-                      <span aria-hidden>·</span>
-                      <span>{provider}</span>
-                    </>
-                  ) : null}
-                </p>
-              </div>
-              {answers.length > 0 ? (
-                <span
-                  className={cn(
-                    APPLY_CHIP,
-                    'shrink-0',
-                    readyCount === answers.length ? 'bg-goodbg text-good' : 'bg-warnbg text-warn',
-                  )}
-                >
-                  {readinessLabel(readyCount, answers.length)}
-                </span>
-              ) : null}
-            </div>
-
-            <JobsSegmented
-              label="Preview sections"
-              fill
-              value={activeTab}
-              options={tabs.map((tab) => ({ id: tab.key, label: tab.label, badge: tab.count }))}
-              onChange={setActiveTab}
+            <input
+              type="checkbox"
+              checked={useAi}
+              disabled={!aiAvailable}
+              onChange={(e) => setUseAi(e.target.checked)}
+              className="size-3.5 accent-[var(--accent)]"
             />
+            Draft missing answers with AI
+          </label>
+        </div>
+      ) : null}
+      {(!aiAvailable || aiMissing) && hasTarget ? (
+        <p role="status" className="text-[12px] leading-4 text-ink3">
+          AI isn&apos;t available right now, so this preview uses your saved answers, profile and
+          templates. Questions they don&apos;t cover pause for you.
+        </p>
+      ) : null}
 
-            {activeTab === 'stages' && (
-              <ol aria-label="What AI Apply will do, in order" className="grid gap-px">
-                {data.predictedStages.map((st, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start gap-2.5 py-1 text-[length:var(--fs-xs)] text-ink"
-                  >
-                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--jobs-muted-fill)] text-[12px] font-semibold tabular-nums text-ink2">
-                      {i + 1}
-                    </span>
-                    <span className="min-w-0 pt-px">{st}</span>
+      {!hasTarget && !fetchingCandidates && candidatesQuery.isError ? (
+        <ApplyErrorNotice
+          title="Could not load your saved jobs"
+          description={errorText(candidatesQuery.error, 'Try again.')}
+          onRetry={() => void candidatesQuery.refetch()}
+        />
+      ) : !hasTarget && !loading && !fetchingCandidates ? (
+        <p className="py-8 text-center text-[length:var(--fs-xs)] text-ink3">
+          Save or queue a job first to preview how AI Apply would fill its form.
+        </p>
+      ) : loading || (!hasTarget && fetchingCandidates) ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+        >
+          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          Preparing preview…
+        </div>
+      ) : error ? (
+        <ApplyErrorNotice
+          title="Preview unavailable"
+          description={error}
+          onRetry={() => setAttempt((value) => value + 1)}
+        />
+      ) : data ? (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0">
+              <p className="truncate text-[length:var(--fs-sm)] font-semibold tracking-[-0.01em] text-ink">
+                {data.roleTitle}
+              </p>
+              <p className="flex flex-wrap items-center gap-x-1.5 text-[12px] text-ink3">
+                <span>{data.company}</span>
+                {provider ? (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span>{provider}</span>
+                  </>
+                ) : null}
+              </p>
+            </div>
+            {answers.length > 0 ? (
+              <span
+                className={cn(
+                  APPLY_CHIP,
+                  'shrink-0',
+                  readyCount === answers.length ? 'bg-goodbg text-good' : 'bg-warnbg text-warn',
+                )}
+              >
+                {readinessLabel(readyCount, answers.length)}
+              </span>
+            ) : null}
+          </div>
+
+          <JobsSegmented
+            label="Preview sections"
+            fill
+            value={activeTab}
+            options={tabs.map((tab) => ({ id: tab.key, label: tab.label, badge: tab.count }))}
+            onChange={setActiveTab}
+          />
+
+          {activeTab === 'stages' && (
+            <ol aria-label="What AI Apply will do, in order" className="grid gap-px">
+              {data.predictedStages.map((st, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-2.5 py-1 text-[length:var(--fs-xs)] text-ink"
+                >
+                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--jobs-muted-fill)] text-[12px] font-semibold tabular-nums text-ink2">
+                    {i + 1}
+                  </span>
+                  <span className="min-w-0 pt-px">{st}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+
+          {activeTab === 'answers' &&
+            (answers.length === 0 ? (
+              <p className="py-6 text-center text-[length:var(--fs-xs)] text-ink3">
+                No screening questions expected on this form.
+              </p>
+            ) : (
+              <ul className="grid divide-y divide-[var(--jobs-hairline)]">
+                {answers.map((ans, i) => (
+                  <li key={i} className="grid gap-1 py-2.5 first:pt-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="min-w-0 text-[length:var(--fs-xs)] font-medium text-ink">
+                        {ans.question}
+                      </span>
+                      <span
+                        className={cn(
+                          'inline-flex shrink-0 items-center gap-1 text-[12px] font-medium',
+                          ans.autoFill ? 'text-good' : 'text-warn',
+                        )}
+                        title={ans.autoFill ? 'Fills automatically' : 'Pauses for you to answer'}
+                      >
+                        {ans.autoFill ? (
+                          <CheckIcon className="size-3" aria-hidden />
+                        ) : (
+                          <CirclePauseIcon className="size-3" aria-hidden />
+                        )}
+                        {ANSWER_SOURCE_LABELS[ans.source] ?? ans.source}
+                        <span className="sr-only">
+                          {ans.autoFill ? ' · fills automatically' : ' · pauses for you to answer'}
+                        </span>
+                      </span>
+                    </div>
+                    <p
+                      className={cn(
+                        'whitespace-pre-wrap text-[length:var(--fs-xs)]',
+                        ans.source === 'none' ? 'text-ink3' : 'text-ink2',
+                      )}
+                    >
+                      {ans.source === 'none' ? 'No answer yet' : ans.answer}
+                    </p>
                   </li>
                 ))}
-              </ol>
-            )}
+              </ul>
+            ))}
 
-            {activeTab === 'answers' &&
-              (answers.length === 0 ? (
-                <p className="py-6 text-center text-[length:var(--fs-xs)] text-ink3">
-                  No screening questions expected on this form.
-                </p>
-              ) : (
-                <ul className="grid divide-y divide-[var(--jobs-hairline)]">
-                  {answers.map((ans, i) => (
-                    <li key={i} className="grid gap-1 py-2.5 first:pt-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="min-w-0 text-[length:var(--fs-xs)] font-medium text-ink">
-                          {ans.question}
-                        </span>
-                        <span
-                          className={cn(
-                            'inline-flex shrink-0 items-center gap-1 text-[12px] font-medium',
-                            ans.autoFill ? 'text-good' : 'text-warn',
-                          )}
-                          title={ans.autoFill ? 'Fills automatically' : 'Pauses for you to answer'}
-                        >
-                          {ans.autoFill ? (
-                            <CheckIcon className="size-3" aria-hidden />
-                          ) : (
-                            <CirclePauseIcon className="size-3" aria-hidden />
-                          )}
-                          {ANSWER_SOURCE_LABELS[ans.source] ?? ans.source}
-                          <span className="sr-only">
-                            {ans.autoFill
-                              ? ' · fills automatically'
-                              : ' · pauses for you to answer'}
-                          </span>
-                        </span>
-                      </div>
-                      <p
-                        className={cn(
-                          'whitespace-pre-wrap text-[length:var(--fs-xs)]',
-                          ans.source === 'none' ? 'text-ink3' : 'text-ink2',
-                        )}
-                      >
-                        {ans.source === 'none' ? 'No answer yet' : ans.answer}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ))}
-
-            {activeTab === 'contact' && (
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-                {Object.entries(data.contactMapping).map(([k, v]) => {
-                  const value = contactValue(v);
-                  return (
-                    <div key={k} className="min-w-0">
-                      <dt className="text-[12px] font-medium text-ink3">{k}</dt>
-                      <dd
-                        title={value.text}
-                        className={cn(
-                          'truncate text-[length:var(--fs-xs)] font-medium',
-                          value.tone === 'warn'
-                            ? 'text-warn'
-                            : value.tone === 'muted'
-                              ? 'text-ink3'
-                              : 'text-ink',
-                        )}
-                      >
-                        {value.text}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            )}
-
-            {activeTab === 'documents' && (
-              <div className="grid gap-3">
-                <section className="grid gap-1.5">
-                  <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                    <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
-                    Résumé match
-                  </h3>
-                  <p className="text-[length:var(--fs-xs)] text-ink2">{data.tailoredResume}</p>
-                  {data.matchedSkills?.length || data.missingSkills?.length ? (
-                    <div className="flex flex-wrap items-center gap-1">
-                      {(data.matchedSkills ?? []).slice(0, 8).map((s) => (
-                        <span key={`m-${s}`} className={cn(APPLY_CHIP, 'bg-goodbg text-good')}>
-                          <CheckIcon className="size-3" aria-hidden />
-                          {s}
-                        </span>
-                      ))}
-                      {(data.missingSkills ?? []).slice(0, 4).map((s) => (
-                        <span
-                          key={`g-${s}`}
-                          className={cn(APPLY_CHIP, 'bg-warnbg text-warn')}
-                          title="Gap"
-                        >
-                          {s}
-                          <span className="sr-only"> (gap)</span>
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </section>
-                <section className="grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
-                  <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                    <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
-                    Cover letter
-                  </h3>
-                  <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-[length:var(--fs-xs)] leading-relaxed text-ink2">
-                    {data.coverLetterDraft}
+          {activeTab === 'contact' && (
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+              {Object.entries(data.contactMapping).map(([k, v]) => {
+                const value = contactValue(v);
+                return (
+                  <div key={k} className="min-w-0">
+                    <dt className="text-[12px] font-medium text-ink3">{k}</dt>
+                    <dd
+                      title={value.text}
+                      className={cn(
+                        'truncate text-[length:var(--fs-xs)] font-medium',
+                        value.tone === 'warn'
+                          ? 'text-warn'
+                          : value.tone === 'muted'
+                            ? 'text-ink3'
+                            : 'text-ink',
+                      )}
+                    >
+                      {value.text}
+                    </dd>
                   </div>
-                </section>
-              </div>
-            )}
-          </>
-        ) : null}
+                );
+              })}
+            </dl>
+          )}
+
+          {activeTab === 'documents' && (
+            <div className="grid gap-3">
+              <section className="grid gap-1.5">
+                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
+                  <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
+                  Résumé match
+                </h3>
+                <p className="text-[length:var(--fs-xs)] text-ink2">{data.tailoredResume}</p>
+                {data.matchedSkills?.length || data.missingSkills?.length ? (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(data.matchedSkills ?? []).slice(0, 8).map((s) => (
+                      <span key={`m-${s}`} className={cn(APPLY_CHIP, 'bg-goodbg text-good')}>
+                        <CheckIcon className="size-3" aria-hidden />
+                        {s}
+                      </span>
+                    ))}
+                    {(data.missingSkills ?? []).slice(0, 4).map((s) => (
+                      <span
+                        key={`g-${s}`}
+                        className={cn(APPLY_CHIP, 'bg-warnbg text-warn')}
+                        title="Gap"
+                      >
+                        {s}
+                        <span className="sr-only"> (gap)</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+              </section>
+              <section className="grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
+                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
+                  <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
+                  Cover letter
+                </h3>
+                <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-[length:var(--fs-xs)] leading-relaxed text-ink2">
+                  {data.coverLetterDraft}
+                </div>
+              </section>
+            </div>
+          )}
+        </>
+      ) : null}
     </PipelineDialog>
   );
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-bits/shared/ttlcache"
 
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/careersite"
@@ -157,17 +158,19 @@ type Handler struct {
 	hostManagedMCP      bool
 	boards              companyBoardReader
 
-	bgMu             sync.Mutex
-	bg               *handlerBackgroundTasks
-	ext              extensionRuntime
-	shareGate        openingShareGate
-	enrichment       *resumeEnrichmentRegistry
-	autoTailor       *autoTailorGate
-	pacing           *aiApplyPacingCache
-	passwordReveals  *passwordRevealLimiter
-	companyLogos     urlPreviewLimiter
-	urlPreviews      *urlPreviewLimiter
-	urlPreviewClient *http.Client
+	bgMu              sync.Mutex
+	bg                *handlerBackgroundTasks
+	ext               extensionRuntime
+	shareGate         openingShareGate
+	enrichment        *resumeEnrichmentRegistry
+	autoTailor        *autoTailorGate
+	pacing            *aiApplyPacingCache
+	passwordReveals   *passwordRevealLimiter
+	companyLogos      urlPreviewLimiter
+	urlPreviews       *urlPreviewLimiter
+	urlPreviewClient  *http.Client
+	offerShareViewsMu sync.Mutex
+	offerShareViews   *ttlcache.TTLCache[string, struct{}]
 }
 
 func (h *Handler) setRepo(repo Store) {

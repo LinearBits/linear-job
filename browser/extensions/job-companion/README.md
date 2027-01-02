@@ -40,7 +40,7 @@ Longer work, such as managing the pipeline, contacts, interviews, cover letters 
 
 **Chrome Web Store.** Install [Linear Job Companion](https://chromewebstore.google.com/detail/linear-job-companion/lcjpmhejmdalhfmnomhkiaknlhdahfig). Chrome updates it for you.
 
-**From a release.** Download `linear-job-chrome-v<version>.zip` from the [latest release](https://github.com/LinearBits/linear-browser-extension/releases/latest) and extract it. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder that contains `manifest.json`.
+**From a release.** Download `linear-job-chrome-v<version>.zip` from the [latest release](https://github.com/LinearBits/linear-job/releases/latest) (or build locally with `npm --prefix browser run package`) and extract it. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder that contains `manifest.json`.
 
 **From source.** The source is version `0.11.1`. Build it as described in [Local development](#local-development), then load `dist/chrome/` the same way.
 
@@ -320,7 +320,7 @@ works in embedded frames and shadow DOM, and its toast offers **Undo** until you
 
 ### AI Apply runner (opt-in)
 
-The same runner can execute on one self-hosted Chromium worker (`services/ai-apply-worker/` in
+The same runner can execute on one self-hosted Chromium worker (`browser/services/ai-apply-worker/` in
 this repository); see
 [worker operation](../../services/ai-apply-worker/README.md).
 Successful answers are reused in memory only within the current run when the page URL,
@@ -478,4 +478,4 @@ The package has no runtime dependencies. Source modules sit in this directory an
 | `… carry outdated copies of their inlined modules.` | An inlined source changed | Run `npm run build:job-companion` at the repository root |
 | `Unreviewed Linear Jobs input …` | The sibling `linear-job` rules differ from the reviewed ones | Use the matching `linear-job` revision, or point `LINEAR_JOB_ROOT` at one |
 
-See [API.md](API.md) for the server contract, [BRIDGE.md](BRIDGE.md) for the web app contract, [Architecture](../../docs/ARCHITECTURE.md) for how the packages fit together and [store/privacy-policy.md](store/privacy-policy.md) for the user-facing policy.
+See [API.md](API.md) for the server contract, [BRIDGE.md](BRIDGE.md) for the web app contract, [Architecture](../../../docs/ARCHITECTURE.md) for how the packages fit together and [store/privacy-policy.md](store/privacy-policy.md) for the user-facing policy.

@@ -2,11 +2,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { CalendarIcon, CopyIcon, ExternalLinkIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
-import {
-  createEventType,
-  deleteEventType,
-  listEventTypes,
-} from '@/platform/api/calendlyApi';
+import { createEventType, deleteEventType, listEventTypes } from '@/platform/api/calendlyApi';
 import { publicBookingUrl, durationLabel } from './calendlyUi';
 import { useKeyedCopyFeedback } from '../../../hooks/useCopyFeedback';
 
@@ -63,7 +59,8 @@ export function CalendlyPage({ embedded = false }: { embedded?: boolean }) {
         <p className="text-xs text-foreground-light">Loading booking links…</p>
       ) : items.length === 0 ? (
         <p className="rounded-lg border border-border-default bg-surface-100 p-4 text-xs text-foreground-light">
-          No scheduling links yet. Create one above to share availability with candidates or recruiters.
+          No scheduling links yet. Create one above to share availability with candidates or
+          recruiters.
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

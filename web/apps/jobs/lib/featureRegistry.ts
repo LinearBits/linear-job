@@ -17,13 +17,7 @@ export type JobsFeatureSlot =
   | 'employer'
   | 'settings';
 
-export type JobsToolGroup =
-  | 'apply'
-  | 'pipeline'
-  | 'discover'
-  | 'writing'
-  | 'career'
-  | 'platform';
+export type JobsToolGroup = 'apply' | 'pipeline' | 'discover' | 'writing' | 'career' | 'platform';
 
 export interface JobsFeatureSpec {
   readonly id: string;
@@ -69,13 +63,11 @@ export class JobsFeatureRegistry {
   }
 
   search(query: string): JobsFeatureSpec[] {
-    const words = query
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (words.length === 0) return this.listAll();
     return this.listAll().filter((entry) => {
-      const hay = `${entry.label} ${entry.shortLabel} ${entry.summary} ${entry.keywords} ${entry.group}`.toLowerCase();
+      const hay =
+        `${entry.label} ${entry.shortLabel} ${entry.summary} ${entry.keywords} ${entry.group}`.toLowerCase();
       return words.every((w) => hay.includes(w));
     });
   }

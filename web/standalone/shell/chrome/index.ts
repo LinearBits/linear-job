@@ -1,8 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import {
-  isSidebarBehavior,
-  type SidebarBehavior,
-} from '@linearbits/design/ui/SidebarControl';
+import { isSidebarBehavior, type SidebarBehavior } from '@linearbits/design/ui/SidebarControl';
 import { safeLocalStorage } from '../../lib/persistence/safeStorage';
 import { createRuntimeToken, type AppRuntime } from '../../lib/runtime/appRuntimeTypes';
 import { currentAppRuntime } from '../../lib/runtime/currentAppRuntime';
@@ -73,7 +70,10 @@ export function resetAppSidebarPrefsForTests(): void {
   for (const listener of [...state.listeners]) listener();
 }
 
-export function useAppSidebarBehavior(): readonly [SidebarBehavior, (behavior: SidebarBehavior) => void] {
+export function useAppSidebarBehavior(): readonly [
+  SidebarBehavior,
+  (behavior: SidebarBehavior) => void,
+] {
   const subscribe = useCallback((listener: () => void) => {
     const state = sidebarState();
     state.listeners.add(listener);

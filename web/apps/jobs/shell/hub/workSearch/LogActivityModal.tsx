@@ -276,220 +276,220 @@ export function LogActivityModal({
         ) : null}
 
         {tabs.activeTab === 'activity' ? (
-              <div className="space-y-4" {...dialogTabPanelProps(baseId, 'activity')}>
-                <fieldset>
-                  <legend className={labelClass}>Type of activity</legend>
-                  <div
-                    role="radiogroup"
-                    aria-label="Type of activity"
-                    className="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
-                    onKeyDown={onCategoryKey}
+          <div className="space-y-4" {...dialogTabPanelProps(baseId, 'activity')}>
+            <fieldset>
+              <legend className={labelClass}>Type of activity</legend>
+              <div
+                role="radiogroup"
+                aria-label="Type of activity"
+                className="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
+                onKeyDown={onCategoryKey}
+              >
+                {CATEGORY_LIST.map(({ id, label, icon: Icon }) => {
+                  const selected = category === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      data-category={id}
+                      {...(selected ? { 'data-autofocus': true } : {})}
+                      onClick={() => pickCategory(id)}
+                      className={cn(
+                        'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))]',
+                        selected
+                          ? 'border-[var(--jh-line,var(--border))] bg-[var(--jh-soft,var(--panel-2))] font-semibold text-[var(--jh-ink,var(--text))]'
+                          : 'border-edge bg-panel text-ink2 hover:border-edge2',
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden />
+                      <span className="w-full truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="flex flex-col gap-3">
+              <div>
+                <label htmlFor={fieldId('date')} className={labelClass}>
+                  Date{' '}
+                  <span aria-hidden className="text-bad">
+                    *
+                  </span>
+                </label>
+                <input
+                  id={fieldId('date')}
+                  type="date"
+                  required
+                  max={today}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className={inputClass}
+                  {...errorProps('date')}
+                />
+                <QuickFillChips
+                  label="Quick dates"
+                  className="mt-1.5"
+                  activeValue={date}
+                  onPick={(val) => setDate(val as IsoDate)}
+                  options={[
+                    { label: 'Today', value: today },
+                    {
+                      label: 'Yesterday',
+                      value: (() => {
+                        const y = new Date();
+                        y.setDate(y.getDate() - 1);
+                        return todayIso(y);
+                      })(),
+                    },
+                  ]}
+                />
+                {errors.date ? (
+                  <p
+                    id={fieldId('date-error')}
+                    className="mt-1 text-[length:var(--fs-xs)] text-bad"
                   >
-                    {CATEGORY_LIST.map(({ id, label, icon: Icon }) => {
-                      const selected = category === id;
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          role="radio"
-                          aria-checked={selected}
-                          tabIndex={selected ? 0 : -1}
-                          data-category={id}
-                          {...(selected ? { 'data-autofocus': true } : {})}
-                          onClick={() => pickCategory(id)}
-                          className={cn(
-                            'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))]',
-                            selected
-                              ? 'border-[var(--jh-line,var(--border))] bg-[var(--jh-soft,var(--panel-2))] font-semibold text-[var(--jh-ink,var(--text))]'
-                              : 'border-edge bg-panel text-ink2 hover:border-edge2',
-                          )}
-                        >
-                          <Icon className="size-4 shrink-0" aria-hidden />
-                          <span className="w-full truncate">{label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
-
-                <div className="flex flex-col gap-3">
-                  <div>
-                    <label htmlFor={fieldId('date')} className={labelClass}>
-                      Date{' '}
-                      <span aria-hidden className="text-bad">
-                        *
-                      </span>
-                    </label>
-                    <input
-                      id={fieldId('date')}
-                      type="date"
-                      required
-                      max={today}
-                      value={date}
-                      onChange={(e) => setDate(e.target.value)}
-                      className={inputClass}
-                      {...errorProps('date')}
-                    />
-                    <QuickFillChips
-                      label="Quick dates"
-                      className="mt-1.5"
-                      activeValue={date}
-                      onPick={(val) => setDate(val as IsoDate)}
-                      options={[
-                        { label: 'Today', value: today },
-                        {
-                          label: 'Yesterday',
-                          value: (() => {
-                            const y = new Date();
-                            y.setDate(y.getDate() - 1);
-                            return todayIso(y);
-                          })(),
-                        },
-                      ]}
-                    />
-                    {errors.date ? (
-                      <p
-                        id={fieldId('date-error')}
-                        className="mt-1 text-[length:var(--fs-xs)] text-bad"
-                      >
-                        {errors.date}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div>
-                    <span className={labelClass}>How you made contact</span>
-                    <PillChoiceGroup
-                      aria-label="How you made contact"
-                      value={method}
-                      onChange={(val) => setMethod(val as ManualActivityMethod)}
-                      options={METHOD_OPTIONS.map((option) => ({
-                        value: option.value,
-                        label: option.label,
-                      }))}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor={fieldId('organization')} className={labelClass}>
-                    Employer or organization{' '}
-                    <span aria-hidden className="text-bad">
-                      *
-                    </span>
-                  </label>
-                  <input
-                    id={fieldId('organization')}
-                    type="text"
-                    required
-                    maxLength={MAX_TEXT}
-                    autoComplete="organization"
-                    placeholder={suggested.organization}
-                    value={organization}
-                    onChange={(e) => setOrganization(e.target.value)}
-                    className={inputClass}
-                    {...errorProps('organization')}
-                  />
-                  {errors.organization ? (
-                    <p
-                      id={fieldId('organization-error')}
-                      className="mt-1 text-[length:var(--fs-xs)] text-bad"
-                    >
-                      {errors.organization}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div>
-                  <label htmlFor={fieldId('roleOrTopic')} className={labelClass}>
-                    Job title or event{' '}
-                    <span aria-hidden className="text-bad">
-                      *
-                    </span>
-                  </label>
-                  <input
-                    id={fieldId('roleOrTopic')}
-                    type="text"
-                    required
-                    maxLength={MAX_TEXT}
-                    placeholder={suggested.roleOrTopic}
-                    value={roleOrTopic}
-                    onChange={(e) => setRoleOrTopic(e.target.value)}
-                    className={inputClass}
-                    {...errorProps('roleOrTopic')}
-                  />
-                  {errors.roleOrTopic ? (
-                    <p
-                      id={fieldId('roleOrTopic-error')}
-                      className="mt-1 text-[length:var(--fs-xs)] text-bad"
-                    >
-                      {errors.roleOrTopic}
-                    </p>
-                  ) : null}
-                </div>
+                    {errors.date}
+                  </p>
+                ) : null}
               </div>
-            ) : (
-              <div className="space-y-4" {...dialogTabPanelProps(baseId, 'outcome')}>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor={fieldId('contact')} className={labelClass}>
-                      Person you contacted <span className="font-normal text-ink3">(optional)</span>
-                    </label>
-                    <input
-                      id={fieldId('contact')}
-                      type="text"
-                      maxLength={MAX_TEXT}
-                      placeholder={suggested.contact}
-                      value={contactPerson}
-                      onChange={(e) => setContactPerson(e.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor={fieldId('result')} className={labelClass}>
-                      Result
-                    </label>
-                    <input
-                      id={fieldId('result')}
-                      type="text"
-                      maxLength={MAX_TEXT}
-                      placeholder={suggested.results[1]}
-                      value={result}
-                      onChange={(e) => {
-                        setResult(e.target.value);
-                        setResultEdited(true);
-                      }}
-                      className={inputClass}
-                    />
-                  </div>
-                  <SuggestionChips
-                    label="Common results"
-                    className="sm:col-span-2"
-                    options={suggested.results}
-                    value={result}
-                    onPick={(picked) => {
-                      setResult(picked);
-                      setResultEdited(picked !== ACTIVITY_CATEGORIES[category].defaultResult);
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor={fieldId('notes')} className={labelClass}>
-                    Notes or confirmation number{' '}
-                    <span className="font-normal text-ink3">(optional)</span>
-                  </label>
-                  <textarea
-                    id={fieldId('notes')}
-                    rows={3}
-                    maxLength={MAX_NOTES}
-                    placeholder={suggested.notes}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className={cn(inputClass, 'h-auto min-h-20 resize-y py-2')}
-                  />
-                </div>
+              <div>
+                <span className={labelClass}>How you made contact</span>
+                <PillChoiceGroup
+                  aria-label="How you made contact"
+                  value={method}
+                  onChange={(val) => setMethod(val as ManualActivityMethod)}
+                  options={METHOD_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                  }))}
+                />
               </div>
-            )}
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('organization')} className={labelClass}>
+                Employer or organization{' '}
+                <span aria-hidden className="text-bad">
+                  *
+                </span>
+              </label>
+              <input
+                id={fieldId('organization')}
+                type="text"
+                required
+                maxLength={MAX_TEXT}
+                autoComplete="organization"
+                placeholder={suggested.organization}
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                className={inputClass}
+                {...errorProps('organization')}
+              />
+              {errors.organization ? (
+                <p
+                  id={fieldId('organization-error')}
+                  className="mt-1 text-[length:var(--fs-xs)] text-bad"
+                >
+                  {errors.organization}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('roleOrTopic')} className={labelClass}>
+                Job title or event{' '}
+                <span aria-hidden className="text-bad">
+                  *
+                </span>
+              </label>
+              <input
+                id={fieldId('roleOrTopic')}
+                type="text"
+                required
+                maxLength={MAX_TEXT}
+                placeholder={suggested.roleOrTopic}
+                value={roleOrTopic}
+                onChange={(e) => setRoleOrTopic(e.target.value)}
+                className={inputClass}
+                {...errorProps('roleOrTopic')}
+              />
+              {errors.roleOrTopic ? (
+                <p
+                  id={fieldId('roleOrTopic-error')}
+                  className="mt-1 text-[length:var(--fs-xs)] text-bad"
+                >
+                  {errors.roleOrTopic}
+                </p>
+              ) : null}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4" {...dialogTabPanelProps(baseId, 'outcome')}>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={fieldId('contact')} className={labelClass}>
+                  Person you contacted <span className="font-normal text-ink3">(optional)</span>
+                </label>
+                <input
+                  id={fieldId('contact')}
+                  type="text"
+                  maxLength={MAX_TEXT}
+                  placeholder={suggested.contact}
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={fieldId('result')} className={labelClass}>
+                  Result
+                </label>
+                <input
+                  id={fieldId('result')}
+                  type="text"
+                  maxLength={MAX_TEXT}
+                  placeholder={suggested.results[1]}
+                  value={result}
+                  onChange={(e) => {
+                    setResult(e.target.value);
+                    setResultEdited(true);
+                  }}
+                  className={inputClass}
+                />
+              </div>
+              <SuggestionChips
+                label="Common results"
+                className="sm:col-span-2"
+                options={suggested.results}
+                value={result}
+                onPick={(picked) => {
+                  setResult(picked);
+                  setResultEdited(picked !== ACTIVITY_CATEGORIES[category].defaultResult);
+                }}
+              />
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('notes')} className={labelClass}>
+                Notes or confirmation number{' '}
+                <span className="font-normal text-ink3">(optional)</span>
+              </label>
+              <textarea
+                id={fieldId('notes')}
+                rows={3}
+                maxLength={MAX_NOTES}
+                placeholder={suggested.notes}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={cn(inputClass, 'h-auto min-h-20 resize-y py-2')}
+              />
+            </div>
+          </div>
+        )}
       </form>
     </JobsDialog>
   );

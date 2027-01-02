@@ -115,11 +115,11 @@ func (h *Handler) registerCompanyOpeningRoutes(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/openings", h.handleSearchCompanyOpenings)
 }
 
-func (h *Handler) companyOpeningsStore(w http.ResponseWriter) (companyOpeningsStore, bool) {
+func (h *Handler) companyOpeningsStore(w http.ResponseWriter, r *http.Request) (companyOpeningsStore, bool) {
 	store := h.storesView().companyOpeningsStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 	}
 	return store, ok
 }
@@ -128,7 +128,7 @@ func (h *Handler) handleListCompanyOpeningStats(w http.ResponseWriter, r *http.R
 	if _, ok := h.requireSession(w, r); !ok {
 		return
 	}
-	store, ok := h.companyOpeningsStore(w)
+	store, ok := h.companyOpeningsStore(w, r)
 	if !ok {
 		return
 	}
@@ -172,7 +172,7 @@ func (h *Handler) handleRefreshCompanyOpenings(w http.ResponseWriter, r *http.Re
 	if _, ok := h.requireSignedIn(w, r); !ok {
 		return
 	}
-	store, ok := h.companyOpeningsStore(w)
+	store, ok := h.companyOpeningsStore(w, r)
 	if !ok {
 		return
 	}
@@ -255,7 +255,7 @@ func (h *Handler) handleListCompanyOpenings(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "company not found")
 		return
 	}
-	store, ok := h.companyOpeningsStore(w)
+	store, ok := h.companyOpeningsStore(w, r)
 	if !ok {
 		return
 	}
@@ -283,7 +283,7 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 	if !ok {
 		return
 	}
-	store, ok := h.companyOpeningsStore(w)
+	store, ok := h.companyOpeningsStore(w, r)
 	if !ok {
 		return
 	}

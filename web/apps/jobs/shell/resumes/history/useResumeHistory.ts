@@ -292,9 +292,7 @@ export function useResumeHistory({
         );
         const twins = localTwinIds(resumeId, targetCloud);
         const twinOriginals =
-          twins.length > 0
-            ? listSnapshots(resumeId).filter((s) => twins.includes(s.id))
-            : [];
+          twins.length > 0 ? listSnapshots(resumeId).filter((s) => twins.includes(s.id)) : [];
         if (twins.length > 0) {
           let next: ResumeSnapshot[] = [];
           for (const twin of twins) next = renameSnapshot(resumeId, twin, label, note, kind);

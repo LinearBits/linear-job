@@ -69,11 +69,11 @@ func (h *Handler) registerDeviceNoteRoutes(mux access.Router) {
 	mux.HandleFunc("PUT /api/jobs/interview-pad", h.handlePutInterviewPad)
 }
 
-func (h *Handler) deviceNotesStore(w http.ResponseWriter) (deviceNotesStore, bool) {
+func (h *Handler) deviceNotesStore(w http.ResponseWriter, r *http.Request) (deviceNotesStore, bool) {
 	store := h.storesView().deviceNotesStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 	}
 	return store, ok
 }
@@ -120,7 +120,7 @@ func (h *Handler) handleGetRoleNote(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid job id")
 		return
 	}
-	store, ok := h.deviceNotesStore(w)
+	store, ok := h.deviceNotesStore(w, r)
 	if !ok {
 		return
 	}
@@ -144,7 +144,7 @@ func (h *Handler) handlePutRoleNote(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid job id")
 		return
 	}
-	store, ok := h.deviceNotesStore(w)
+	store, ok := h.deviceNotesStore(w, r)
 	if !ok {
 		return
 	}
@@ -184,7 +184,7 @@ func (h *Handler) handleGetInterviewPad(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.deviceNotesStore(w)
+	store, ok := h.deviceNotesStore(w, r)
 	if !ok {
 		return
 	}
@@ -201,7 +201,7 @@ func (h *Handler) handlePutInterviewPad(w http.ResponseWriter, r *http.Request) 
 	if !ok || h.refuseNoteWriteWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.deviceNotesStore(w)
+	store, ok := h.deviceNotesStore(w, r)
 	if !ok {
 		return
 	}

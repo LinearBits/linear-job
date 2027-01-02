@@ -231,7 +231,7 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !validContactFields(w, body.CompanyID, body.Notes) {
+	if !validContactFields(w, r, body.CompanyID, body.Notes) {
 		return
 	}
 
@@ -274,15 +274,15 @@ func (h *Handler) handleCreateContact(w http.ResponseWriter, r *http.Request) {
 
 // validContactFields refuses a company id that is not one, and notes too long
 // to keep whole.
-func validContactFields(w http.ResponseWriter, companyID, notes string) bool {
+func validContactFields(w http.ResponseWriter, r *http.Request, companyID, notes string) bool {
 	if companyID = strings.TrimSpace(companyID); companyID != "" {
 		if _, err := database.ParseUUID(companyID); err != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid companyId")
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid companyId")
 			return false
 		}
 	}
 	if tooLong(strings.TrimSpace(notes), maxCoverLetterLen) {
-		httputil.WriteErr(w, http.StatusBadRequest, "Keep the notes to 20,000 characters or fewer.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the notes to 20,000 characters or fewer.")
 		return false
 	}
 	return true
@@ -377,7 +377,7 @@ func (h *Handler) handleUpdateContact(w http.ResponseWriter, r *http.Request) {
 		in.SetTags = true
 		in.Tags = normalizeLeadTags(*body.Tags)
 	}
-	if !validContactFields(w, in.CompanyID, in.Notes) {
+	if !validContactFields(w, r, in.CompanyID, in.Notes) {
 		return
 	}
 	updated, err := store.UpdateContact(r.Context(), in)

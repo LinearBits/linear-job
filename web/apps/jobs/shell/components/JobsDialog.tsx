@@ -181,13 +181,20 @@ export function JobsDialog({
   // when all interactive controls become disabled during a pending action.
   useEffect(() => {
     if (!open) return;
-    const dialog = contentRef.current?.closest<HTMLElement>('[role="dialog"], [role="alertdialog"]');
+    const dialog = contentRef.current?.closest<HTMLElement>(
+      '[role="dialog"], [role="alertdialog"]',
+    );
     if (!dialog) return;
     if (busy) {
       dialog.setAttribute('aria-busy', 'true');
       if (!dialog.hasAttribute('tabindex')) dialog.setAttribute('tabindex', '-1');
       const active = document.activeElement;
-      if (!active || active === document.body || !dialog.contains(active) || (active as HTMLButtonElement).disabled) {
+      if (
+        !active ||
+        active === document.body ||
+        !dialog.contains(active) ||
+        (active as HTMLButtonElement).disabled
+      ) {
         dialog.focus({ preventScroll: true });
       }
     } else {

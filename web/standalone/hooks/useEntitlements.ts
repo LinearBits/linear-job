@@ -35,7 +35,9 @@ export function useEntitlements(): EntitlementsApi {
   const auth = useAuthOptional();
   const profile = auth?.profile;
   return useMemo(() => {
-    const sharedCompat = shared as (typeof shared & { planId?: unknown; effectivePlanId?: unknown }) | null;
+    const sharedCompat = shared as
+      | (typeof shared & { planId?: unknown; effectivePlanId?: unknown })
+      | null;
     const planId = normalizePlanId(sharedCompat?.planId ?? shared?.me?.plan_id ?? profile?.plan_id);
     const subStatus = shared?.me?.subscription_status ?? profile?.subscription_status ?? 'inactive';
     const eff = normalizePlanId(
@@ -58,7 +60,15 @@ export function useEntitlements(): EntitlementsApi {
       can: (feature: FeatureKey) =>
         shared && typeof shared.can === 'function'
           ? shared.can(feature)
-          : hasFeature(planId, subStatus, feature, isAdmin, catalog, null, profile?.current_period_end),
+          : hasFeature(
+              planId,
+              subStatus,
+              feature,
+              isAdmin,
+              catalog,
+              null,
+              profile?.current_period_end,
+            ),
       minPlan: (feature: FeatureKey) => minPlanForFeature(feature, catalog),
       ensureCatalog: () => {
         shared?.ensureCatalog?.();

@@ -74,15 +74,29 @@ where id = $1 and owner_profile_id = $2 and revoked_at is null`, sid, pid)
 	return tag.RowsAffected() > 0, nil
 }
 
-// GetPublicOfferShare resolves an active, unexpired share link and increments its view count.
+// CountActiveOfferShares returns how many unrevoked, unexpired share links ownerID holds.
+func (r *Repository) CountActiveOfferShares(ctx context.Context, ownerID string) (int, error) {
+	pid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return 0, err
+	}
+	var count int
+	err = r.db.Pool().QueryRow(ctx, `
+select count(*)::int
+from jobs.offer_share_links
+where owner_profile_id = $1 and revoked_at is null and expires_at > now()`, pid).
+		Scan(&count)
+	return count, err
+}
+
+// GetPublicOfferShare resolves an active, unexpired share link without mutating its view count.
 func (r *Repository) GetPublicOfferShare(ctx context.Context, slug string) (*PublicOfferShare, error) {
 	var out PublicOfferShare
 	err := r.db.Pool().QueryRow(ctx, `
-update jobs.offer_share_links
-set view_count = view_count + 1, updated_at = now()
-where slug = $1 and revoked_at is null and expires_at > now()
-returning title, snapshot, expires_at, created_at`, slug).
-		Scan(&out.Title, &out.Snapshot, &out.ExpiresAt, &out.CreatedAt)
+select owner_profile_id::text, title, snapshot, expires_at, created_at
+from jobs.offer_share_links
+where slug = $1 and revoked_at is null and expires_at > now()`, slug).
+		Scan(&out.OwnerID, &out.Title, &out.Snapshot, &out.ExpiresAt, &out.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -90,4 +104,13 @@ returning title, snapshot, expires_at, created_at`, slug).
 		return nil, err
 	}
 	return &out, nil
+}
+
+// CountOfferShareView increments view_count for an active, unexpired offer share link.
+func (r *Repository) CountOfferShareView(ctx context.Context, slug string) error {
+	_, err := r.db.Pool().Exec(ctx, `
+update jobs.offer_share_links
+set view_count = view_count + 1, updated_at = now()
+where slug = $1 and revoked_at is null and expires_at > now()`, slug)
+	return err
 }

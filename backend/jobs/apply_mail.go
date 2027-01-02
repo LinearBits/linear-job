@@ -169,7 +169,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
-		writeMailNotConfigured(w)
+		writeMailNotConfigured(w, r)
 		return
 	}
 	thread, err := h.repo.GetEmailThread(ctx, id, p.ID)
@@ -208,7 +208,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
-	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, replyTo) {
+	if h.rejectSuppressedBounceRecipient(w, r, ctx, p.ID, replyTo) {
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
@@ -260,8 +260,8 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 // with no mail provider. It is 501, the API's "feature is off here" status:
 // nothing failed, and a 503 set off the client's backend-outage notice ("we're
 // already working on it") for what is only a missing provider key.
-func writeMailNotConfigured(w http.ResponseWriter) {
-	httputil.WriteErr(w, http.StatusNotImplemented, "mail not configured")
+func writeMailNotConfigured(w http.ResponseWriter, r *http.Request) {
+	httputil.WriteErrForRequest(w, r, http.StatusNotImplemented, "", "mail not configured")
 }
 
 // mailReplyTargetStore is optional so handler fakes need not implement it.
@@ -371,7 +371,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
-		writeMailNotConfigured(w)
+		writeMailNotConfigured(w, r)
 		return
 	}
 
@@ -423,7 +423,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
-	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, toClean) {
+	if h.rejectSuppressedBounceRecipient(w, r, ctx, p.ID, toClean) {
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
@@ -550,7 +550,7 @@ type bounceSuppressionStore interface {
 	IsSuppressedBounceRecipient(ctx context.Context, profileID, addr string) (bool, error)
 }
 
-func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, ctx context.Context, profileID, addr string) bool {
+func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, r *http.Request, ctx context.Context, profileID, addr string) bool {
 	store := h.storesView().bounceSuppressionStore
 	ok := store != nil
 	if !ok {
@@ -562,7 +562,7 @@ func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, ctx con
 		return false
 	}
 	if suppressed {
-		httputil.WriteErr(w, http.StatusConflict, "recipient previously bounced or marked spam")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "recipient previously bounced or marked spam")
 		return true
 	}
 	return false

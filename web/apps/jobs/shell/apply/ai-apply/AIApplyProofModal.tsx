@@ -172,113 +172,113 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
         </>
       }
     >
-        {loading ? (
-          <div
-            role="status"
-            className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
-          >
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
-            Loading receipt…
-          </div>
-        ) : error ? (
-          <ApplyErrorNotice
-            title="Receipt unavailable"
-            description={error}
-            onRetry={() => setAttempt((value) => value + 1)}
-          />
-        ) : data && badge ? (
-          <>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink3">
-              <span className={cn(APPLY_CHIP, 'shrink-0', badge.className)}>
-                <badge.icon className="size-3" aria-hidden />
-                {badge.label}
-              </span>
-              <span>{channelLabel(data)}</span>
-            </p>
+      {loading ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+        >
+          <Loader2Icon className="size-4 animate-spin" aria-hidden />
+          Loading receipt…
+        </div>
+      ) : error ? (
+        <ApplyErrorNotice
+          title="Receipt unavailable"
+          description={error}
+          onRetry={() => setAttempt((value) => value + 1)}
+        />
+      ) : data && badge ? (
+        <>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink3">
+            <span className={cn(APPLY_CHIP, 'shrink-0', badge.className)}>
+              <badge.icon className="size-3" aria-hidden />
+              {badge.label}
+            </span>
+            <span>{channelLabel(data)}</span>
+          </p>
 
-            <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-              <Field label="Confirmation">
-                {data.confirmationCode ? (
-                  <span className="font-semibold">{data.confirmationCode}</span>
-                ) : (
-                  <span className="text-ink3">None captured</span>
-                )}
+          <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+            <Field label="Confirmation">
+              {data.confirmationCode ? (
+                <span className="font-semibold">{data.confirmationCode}</span>
+              ) : (
+                <span className="text-ink3">None captured</span>
+              )}
+            </Field>
+            <Field label="Submitted">
+              {data.submittedAt && Number.isFinite(Date.parse(data.submittedAt))
+                ? new Date(data.submittedAt).toLocaleString([], {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })
+                : 'Recorded'}
+            </Field>
+            {(data.stepCount !== undefined || data.answeredCount !== undefined) && (
+              <Field label="Steps and answers">
+                {countLabel(data.stepCount ?? 0, 'step')} ·{' '}
+                {countLabel(data.answeredCount ?? 0, 'answer')}
               </Field>
-              <Field label="Submitted">
-                {data.submittedAt && Number.isFinite(Date.parse(data.submittedAt))
-                  ? new Date(data.submittedAt).toLocaleString([], {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })
-                  : 'Recorded'}
+            )}
+            {data.confirmationUrl && (
+              <Field label="Confirmation page" wide>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span title={data.confirmationUrl} className="truncate text-ink2">
+                    {data.confirmationUrl}
+                  </span>
+                  {data.confirmationUrl.startsWith('https://') && (
+                    <a
+                      href={data.confirmationUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 rounded-sm text-accent hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+                      aria-label="Open confirmation page"
+                    >
+                      <ExternalLinkIcon className="size-3.5" aria-hidden />
+                    </a>
+                  )}
+                </span>
               </Field>
-              {(data.stepCount !== undefined || data.answeredCount !== undefined) && (
-                <Field label="Steps and answers">
-                  {countLabel(data.stepCount ?? 0, 'step')} ·{' '}
-                  {countLabel(data.answeredCount ?? 0, 'answer')}
+            )}
+            {/* The runner often saves the same sentence as both; show it once. */}
+            {data.confirmationSnippet &&
+              data.confirmationSnippet.trim() !== (data.confirmationCode ?? '').trim() && (
+                <Field label="What the employer showed" wide>
+                  <p className="rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-ink2">
+                    {data.confirmationSnippet}
+                  </p>
                 </Field>
               )}
-              {data.confirmationUrl && (
-                <Field label="Confirmation page" wide>
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <span title={data.confirmationUrl} className="truncate text-ink2">
-                      {data.confirmationUrl}
-                    </span>
-                    {data.confirmationUrl.startsWith('https://') && (
-                      <a
-                        href={data.confirmationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0 rounded-sm text-accent hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                        aria-label="Open confirmation page"
-                      >
-                        <ExternalLinkIcon className="size-3.5" aria-hidden />
-                      </a>
-                    )}
-                  </span>
-                </Field>
-              )}
-              {/* The runner often saves the same sentence as both; show it once. */}
-              {data.confirmationSnippet &&
-                data.confirmationSnippet.trim() !== (data.confirmationCode ?? '').trim() && (
-                  <Field label="What the employer showed" wide>
-                    <p className="rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-ink2">
-                      {data.confirmationSnippet}
-                    </p>
-                  </Field>
-                )}
-            </dl>
+          </dl>
 
-            {/* The tamper-evidence fields matter only when someone checks the receipt. */}
-            <details className="group border-t border-[var(--jobs-hairline)] pt-2.5">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-medium text-ink3 hover:text-ink [&::-webkit-details-marker]:hidden">
-                <ChevronRightIcon
-                  className="size-3.5 transition-transform group-open:rotate-90"
-                  aria-hidden
-                />
-                Receipt ID and fingerprint
-              </summary>
-              <dl className="mt-2 grid gap-3">
-                <Field label="Receipt ID">
-                  <span
-                    title={data.verificationToken}
-                    className="block truncate font-mono text-[12px] text-ink2"
-                  >
-                    {data.verificationToken}
-                  </span>
-                </Field>
-                <Field
-                  label="Receipt fingerprint"
-                  hint="Changes if any detail of this receipt is edited."
+          {/* The tamper-evidence fields matter only when someone checks the receipt. */}
+          <details className="group border-t border-[var(--jobs-hairline)] pt-2.5">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-medium text-ink3 hover:text-ink [&::-webkit-details-marker]:hidden">
+              <ChevronRightIcon
+                className="size-3.5 transition-transform group-open:rotate-90"
+                aria-hidden
+              />
+              Receipt ID and fingerprint
+            </summary>
+            <dl className="mt-2 grid gap-3">
+              <Field label="Receipt ID">
+                <span
+                  title={data.verificationToken}
+                  className="block truncate font-mono text-[12px] text-ink2"
                 >
-                  <span className="block break-all rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 font-mono text-[12px] text-ink2">
-                    {data.proofHash}
-                  </span>
-                </Field>
-              </dl>
-            </details>
-          </>
-        ) : null}
+                  {data.verificationToken}
+                </span>
+              </Field>
+              <Field
+                label="Receipt fingerprint"
+                hint="Changes if any detail of this receipt is edited."
+              >
+                <span className="block break-all rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 font-mono text-[12px] text-ink2">
+                  {data.proofHash}
+                </span>
+              </Field>
+            </dl>
+          </details>
+        </>
+      ) : null}
     </PipelineDialog>
   );
 }

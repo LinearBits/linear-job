@@ -16,7 +16,11 @@ import {
 } from '@jobs/shell/jobs/data/elasticFeaturesApi';
 import type { JobsToolContext } from './jobsToolTypes';
 
-export function CoverLetterVariantsPanel({ context }: { readonly context?: JobsToolContext | undefined }) {
+export function CoverLetterVariantsPanel({
+  context,
+}: {
+  readonly context?: JobsToolContext | undefined;
+}) {
   const [title, setTitle] = useState(context?.title ?? '');
   const [company, setCompany] = useState(context?.company ?? '');
   const [highlight, setHighlight] = useState('');
@@ -82,16 +86,33 @@ export function CoverLetterVariantsPanel({ context }: { readonly context?: JobsT
         />
       </label>
       <div>
-        <button tabIndex={0} type="button" onClick={() => void generate()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <PenToolIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void generate()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <PenToolIcon className="size-3.5" />
+          )}
           Generate 3 Cover Letter Angles
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {data ? (
         <div className="grid gap-2.5">
           {data.variants.map((v) => (
-            <article key={v.id} className="grid gap-1.5 rounded-md border border-edge bg-panel p-3 text-[12px]">
+            <article
+              key={v.id}
+              className="grid gap-1.5 rounded-md border border-edge bg-panel p-3 text-[12px]"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm text-ink">{v.label}</strong>
                 <span className="text-ink2">
@@ -128,17 +149,31 @@ export function AnswerReadinessPanel() {
   return (
     <div className="grid gap-3">
       <div>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <ClipboardCheckIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <ClipboardCheckIcon className="size-3.5" />
+          )}
           Audit 8 ATS Screening Domains
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {matrix ? (
         <div className="grid gap-2.5 text-[12px]">
           <div className="rounded-lg border border-edge bg-surface-100 px-3 py-2 font-semibold text-ink">
-            Vault Readiness: {matrix.overallScore}% ({matrix.readyDomains}/{matrix.totalDomains} domains complete ·{' '}
-            {matrix.savedAnswers} saved answers)
+            Vault Readiness: {matrix.overallScore}% ({matrix.readyDomains}/{matrix.totalDomains}{' '}
+            domains complete · {matrix.savedAnswers} saved answers)
           </div>
           <div className="grid gap-1.5 sm:grid-cols-2">
             {matrix.domains.map((d) => (
@@ -186,12 +221,26 @@ export function InboxSLAPanel() {
   return (
     <div className="grid gap-3">
       <div>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <InboxIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <InboxIcon className="size-3.5" />
+          )}
           Analyze Recruiter Reply SLAs
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {data ? (
         <div className="grid gap-2.5 text-[12px]">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

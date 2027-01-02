@@ -46,7 +46,7 @@ func (h *Handler) runnerStatusContext(w http.ResponseWriter, r *http.Request) (s
 	if !ok {
 		return "", nil, false
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return "", nil, false
 	}
@@ -106,24 +106,24 @@ func (h *Handler) runnerRun(w http.ResponseWriter, r *http.Request, store aiAppl
 
 // runnerHolds checks the calling runner holds the run's lease. A runner whose
 // lease lapsed and was claimed elsewhere gets 409 and stops.
-func runnerHolds(w http.ResponseWriter, run *AIApplyRun, runnerID string) bool {
+func runnerHolds(w http.ResponseWriter, r *http.Request, run *AIApplyRun, runnerID string) bool {
 	if strings.TrimSpace(runnerID) == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "runnerId required")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "runnerId required")
 		return false
 	}
 	if run.runnerID != clampLen(runnerID, 100) {
-		httputil.WriteErr(w, http.StatusConflict, "another AI Apply runner took over this run")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "another AI Apply runner took over this run")
 		return false
 	}
 	return true
 }
 
-func runnerHoldsActiveLease(w http.ResponseWriter, run *AIApplyRun, runnerID string) bool {
-	if !runnerHolds(w, run, runnerID) {
+func runnerHoldsActiveLease(w http.ResponseWriter, r *http.Request, run *AIApplyRun, runnerID string) bool {
+	if !runnerHolds(w, r, run, runnerID) {
 		return false
 	}
 	if run.Status != aiRunRunning || run.LeaseExpiresAt == nil || !run.LeaseExpiresAt.After(time.Now()) {
-		httputil.WriteErr(w, http.StatusConflict, "this run is no longer leased")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is no longer leased")
 		return false
 	}
 	return true
@@ -533,7 +533,7 @@ func (h *Handler) handleRunnerResume(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
+	if !runnerHoldsActiveLease(w, r, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
 		return
 	}
 	attachment, err := h.runnerResumeAttachment(r.Context(), profileID, run)

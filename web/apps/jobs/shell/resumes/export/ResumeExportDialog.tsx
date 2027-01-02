@@ -215,7 +215,9 @@ export function ResumeExportDialog({
       icon={FileTextIcon}
       title="Preview and export"
       subtitle="Check the page, then download it in the format you need."
-      loading={exporting || exportingDocx || storageExporting || savingAndExporting || redactedPdfBusy}
+      loading={
+        exporting || exportingDocx || storageExporting || savingAndExporting || redactedPdfBusy
+      }
       padded={false}
       className="rstudio-export-dialog max-w-5xl"
     >

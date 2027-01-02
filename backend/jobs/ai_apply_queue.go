@@ -51,7 +51,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

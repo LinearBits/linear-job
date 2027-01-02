@@ -16,9 +16,7 @@ export function useJobSearchPrefsSync(): void {
     if (!userId) return;
     void getUserSettings().then((res) => {
       if (!res.ok || !res.data?.jobs || typeof res.data.jobs !== 'object') return;
-      const discovery = (res.data.jobs as Record<string, unknown>)[
-        JOB_SEARCH_PREFS_SETTINGS_FIELD
-      ];
+      const discovery = (res.data.jobs as Record<string, unknown>)[JOB_SEARCH_PREFS_SETTINGS_FIELD];
       if (discovery) adoptJobSearchPrefs(discovery);
     });
   }, [userId]);

@@ -179,7 +179,7 @@ func writeConnectionError(w http.ResponseWriter, code, message string) {
 // checking route scopes. A 401 names why: connection_required,
 // connection_expired or connection_revoked.
 func (h *Handler) authenticateExtensionConnection(w http.ResponseWriter, r *http.Request) (extensionConnection, bool) {
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return extensionConnection{}, false
 	}

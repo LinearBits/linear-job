@@ -147,10 +147,7 @@ export function CompanyList({
             return (
               <tr
                 key={company.s}
-                className={cn(
-                  'group transition-colors',
-                  open ? 'bg-accent/10' : 'hover:bg-panel2',
-                )}
+                className={cn('group transition-colors', open ? 'bg-accent/10' : 'hover:bg-panel2')}
               >
                 <td className="py-2.5 ps-3 pe-2 align-middle">
                   <div className="flex min-w-0 items-center gap-2">

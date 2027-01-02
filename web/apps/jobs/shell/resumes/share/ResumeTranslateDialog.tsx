@@ -131,53 +131,52 @@ export function ResumeTranslateDialog({
         )
       }
     >
-        {done ? (
-          <p className="text-[length:var(--fs-sm)] text-ink">
-            Saved as a tailored copy named “{done.language} translation”. Read it through before
-            sending: names and dates keep their spelling, but job titles may need a local
-            equivalent.
-          </p>
-        ) : (
-          <>
-            <label htmlFor={selectId} className="text-[length:var(--fs-2xs)] font-medium text-ink2">
-              Language
-            </label>
-            <select
-              id={selectId}
-              name="translateLanguage"
-              disabled={busy}
-              className="h-9 rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-xs)] text-ink"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value)}
+      {done ? (
+        <p className="text-[length:var(--fs-sm)] text-ink">
+          Saved as a tailored copy named “{done.language} translation”. Read it through before
+          sending: names and dates keep their spelling, but job titles may need a local equivalent.
+        </p>
+      ) : (
+        <>
+          <label htmlFor={selectId} className="text-[length:var(--fs-2xs)] font-medium text-ink2">
+            Language
+          </label>
+          <select
+            id={selectId}
+            name="translateLanguage"
+            disabled={busy}
+            className="h-9 rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-xs)] text-ink"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            {TRANSLATE_LANGUAGES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      {error ? (
+        <div role="alert" className="space-y-1">
+          <p className="text-[length:var(--fs-xs)] text-bad">{error}</p>
+          {connectAi && isOpenAIKeyError(error) ? (
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() =>
+                connectAi.openConnectAi({
+                  reason: 'Connect your LLM provider to translate this résumé.',
+                  onConnected: () => void run(),
+                })
+              }
             >
-              {TRANSLATE_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        {error ? (
-          <div role="alert" className="space-y-1">
-            <p className="text-[length:var(--fs-xs)] text-bad">{error}</p>
-            {connectAi && isOpenAIKeyError(error) ? (
-              <button
-                tabIndex={0}
-                type="button"
-                className="jobs-btn-soft"
-                onClick={() =>
-                  connectAi.openConnectAi({
-                    reason: 'Connect your LLM provider to translate this résumé.',
-                    onConnected: () => void run(),
-                  })
-                }
-              >
-                Connect LLM provider
-              </button>
-            ) : null}
-          </div>
-        ) : null}
+              Connect LLM provider
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </PipelineDialog>
   );
 }

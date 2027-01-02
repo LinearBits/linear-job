@@ -409,119 +409,119 @@ export function QuickAddDialog({
         }
         className="grid gap-3"
       >
-          {signedIn ? (
-            <JobsSegmented
-              label="How to add application"
-              fill
-              value={entryMode}
-              options={[
-                { id: 'link', label: 'From job link' },
-                { id: 'manual', label: 'Manual / recruiter lead' },
-              ]}
-              onChange={(next) => {
-                if (next === 'manual' && mode === 'ai_apply') setMode('saved');
-                setEntryMode(next);
-                setError(null);
-              }}
-            />
-          ) : null}
+        {signedIn ? (
+          <JobsSegmented
+            label="How to add application"
+            fill
+            value={entryMode}
+            options={[
+              { id: 'link', label: 'From job link' },
+              { id: 'manual', label: 'Manual / recruiter lead' },
+            ]}
+            onChange={(next) => {
+              if (next === 'manual' && mode === 'ai_apply') setMode('saved');
+              setEntryMode(next);
+              setError(null);
+            }}
+          />
+        ) : null}
 
-          {entryMode === 'manual' ? (
-            <>
-              <ManualLeadFields
+        {entryMode === 'manual' ? (
+          <>
+            <ManualLeadFields
+              title={title}
+              company={company}
+              location={location}
+              link={link}
+              onTitle={setTitle}
+              onCompany={setCompany}
+              onLocation={setLocation}
+              onLink={setLink}
+              draft={lead}
+              onDraft={setLead}
+            />
+            {stagePicker}
+          </>
+        ) : (
+          <>
+            <div className="grid gap-1.5">
+              <label htmlFor={`${id}-link`} className={LABEL}>
+                Job link
+              </label>
+              <div className="relative">
+                <Link2Icon
+                  className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
+                  aria-hidden
+                />
+                <input
+                  ref={linkRef}
+                  id={`${id}-link`}
+                  value={link}
+                  onChange={(event) => onLinkChange(event.target.value)}
+                  inputMode="url"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="https://careers.example.com/jobs/123"
+                  className={`${FIELD} ps-8`}
+                />
+              </div>
+              {link.trim() && !jobId && !external ? (
+                <p className="text-[length:var(--fs-xs)] text-ink3">
+                  Paste a full link, like https://…
+                </p>
+              ) : null}
+              {jobId ? (
+                <p className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-good">
+                  <BadgeCheckIcon className="h-3.5 w-3.5" aria-hidden />A LinearBits posting — it is
+                  added with its full details.
+                </p>
+              ) : null}
+            </div>
+            {jobId ? (
+              <>
+                {resumePicker}
+                {stagePicker}
+              </>
+            ) : null}
+            {external ? (
+              <ExternalLinkFields
+                id={id}
                 title={title}
                 company={company}
                 location={location}
-                link={link}
-                onTitle={setTitle}
-                onCompany={setCompany}
+                description={description}
+                onTitle={(value) => {
+                  cancelMatch();
+                  setTitle(value);
+                }}
+                onCompany={(value) => {
+                  cancelMatch();
+                  setCompany(value);
+                }}
                 onLocation={setLocation}
-                onLink={setLink}
-                draft={lead}
-                onDraft={setLead}
+                onDescription={(value) => {
+                  cancelMatch();
+                  setDescription(value);
+                }}
+                resumePicker={resumePicker}
+                stagePicker={stagePicker}
               />
-              {stagePicker}
-            </>
-          ) : (
-            <>
-              <div className="grid gap-1.5">
-                <label htmlFor={`${id}-link`} className={LABEL}>
-                  Job link
-                </label>
-                <div className="relative">
-                  <Link2Icon
-                    className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
-                    aria-hidden
-                  />
-                  <input
-                    ref={linkRef}
-                    id={`${id}-link`}
-                    value={link}
-                    onChange={(event) => onLinkChange(event.target.value)}
-                    inputMode="url"
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    autoCorrect="off"
-                    spellCheck={false}
-                    placeholder="https://careers.example.com/jobs/123"
-                    className={`${FIELD} ps-8`}
-                  />
-                </div>
-                {link.trim() && !jobId && !external ? (
-                  <p className="text-[length:var(--fs-xs)] text-ink3">
-                    Paste a full link, like https://…
-                  </p>
-                ) : null}
-                {jobId ? (
-                  <p className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-good">
-                    <BadgeCheckIcon className="h-3.5 w-3.5" aria-hidden />A LinearBits posting — it
-                    is added with its full details.
-                  </p>
-                ) : null}
-              </div>
-              {jobId ? (
-                <>
-                  {resumePicker}
-                  {stagePicker}
-                </>
-              ) : null}
-              {external ? (
-                <ExternalLinkFields
-                  id={id}
-                  title={title}
-                  company={company}
-                  location={location}
-                  description={description}
-                  onTitle={(value) => {
-                    cancelMatch();
-                    setTitle(value);
-                  }}
-                  onCompany={(value) => {
-                    cancelMatch();
-                    setCompany(value);
-                  }}
-                  onLocation={setLocation}
-                  onDescription={(value) => {
-                    cancelMatch();
-                    setDescription(value);
-                  }}
-                  resumePicker={resumePicker}
-                  stagePicker={stagePicker}
-                />
-              ) : null}
-            </>
-          )}
-          {tracked ? (
-            <AlreadyTracked
-              tracked={tracked}
-              busy={busy}
-              onOpen={onClose}
-              onAddSeparately={() => save(true)}
-            />
-          ) : null}
-          {error ? (
-            <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
-          ) : null}
+            ) : null}
+          </>
+        )}
+        {tracked ? (
+          <AlreadyTracked
+            tracked={tracked}
+            busy={busy}
+            onOpen={onClose}
+            onAddSeparately={() => save(true)}
+          />
+        ) : null}
+        {error ? (
+          <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
+        ) : null}
         {jobsLeft ? (
           <p className="text-end text-[length:var(--fs-xs)] text-ink3">
             {jobsLeft.left} of {jobsLeft.limit} jobs left today.

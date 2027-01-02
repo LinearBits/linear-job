@@ -108,7 +108,7 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 	}
 
 	appIDs := uniqueAIApplyIDs(body.ApplicationIDs)
-	if tooManyReapplyIDs(w, appIDs) {
+	if tooManyReapplyIDs(w, r, appIDs) {
 		return
 	}
 	assigned := []autofixAssignment{}

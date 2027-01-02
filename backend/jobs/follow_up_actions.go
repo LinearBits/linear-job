@@ -192,7 +192,7 @@ const maxFollowUpEmailLen = 6000
 func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, profileID, source string, body followUpActionBody, appID, contactID string, touchApp, touchContact bool, now time.Time) {
 	ctx := r.Context()
 	if h.mail == nil || !h.mail.Available() {
-		writeMailNotConfigured(w)
+		writeMailNotConfigured(w, r)
 		return
 	}
 	parsedTo, perr := netmail.ParseAddress(strings.TrimSpace(body.RecipientEmail))
@@ -266,7 +266,7 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
-	if h.rejectSuppressedBounceRecipient(w, ctx, profileID, toAddr) {
+	if h.rejectSuppressedBounceRecipient(w, r, ctx, profileID, toAddr) {
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, r, ctx, profileID)

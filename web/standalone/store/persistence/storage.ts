@@ -53,11 +53,7 @@ export function writeStorageJson(key: StorageKey, value: unknown): boolean {
   } catch (err) {
     const name = err instanceof Error ? err.name : '';
     const reason: StorageWriteFailure['reason'] =
-      name === 'QuotaExceededError'
-        ? 'quota'
-        : name === 'SecurityError'
-          ? 'security'
-          : 'unknown';
+      name === 'QuotaExceededError' ? 'quota' : name === 'SecurityError' ? 'security' : 'unknown';
     monitorState().lastFailure = { key, reason };
     return false;
   }

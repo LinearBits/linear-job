@@ -19,11 +19,11 @@ type aiApplyPacingAdminStore interface {
 	ClearAIApplySiteCooldown(ctx context.Context, siteKey string) (bool, error)
 }
 
-func (h *Handler) pacingRepo(w http.ResponseWriter) (aiApplyPacingAdminStore, bool) {
+func (h *Handler) pacingRepo(w http.ResponseWriter, r *http.Request) (aiApplyPacingAdminStore, bool) {
 	store := h.storesView().aiApplyPacingAdminStore
 	ok := store != nil
 	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 		return nil, false
 	}
 	return store, true
@@ -33,7 +33,7 @@ func (h *Handler) handleAdminGetAIApplyPacing(w http.ResponseWriter, r *http.Req
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
-	repo, ok := h.pacingRepo(w)
+	repo, ok := h.pacingRepo(w, r)
 	if !ok {
 		return
 	}
@@ -100,7 +100,7 @@ func (h *Handler) handleAdminPutAIApplyPacing(w http.ResponseWriter, r *http.Req
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
-	repo, ok := h.pacingRepo(w)
+	repo, ok := h.pacingRepo(w, r)
 	if !ok {
 		return
 	}
@@ -128,7 +128,7 @@ func (h *Handler) handleAdminClearAIApplyCooldown(w http.ResponseWriter, r *http
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
-	repo, ok := h.pacingRepo(w)
+	repo, ok := h.pacingRepo(w, r)
 	if !ok {
 		return
 	}

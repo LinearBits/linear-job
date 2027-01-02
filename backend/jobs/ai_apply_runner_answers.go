@@ -37,7 +37,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+	if !runnerHoldsActiveLease(w, r, run, body.RunnerID) {
 		return
 	}
 	if len(body.Questions) > aiApplyMaxQuestions {

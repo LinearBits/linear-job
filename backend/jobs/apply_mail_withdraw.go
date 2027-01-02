@@ -158,7 +158,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		}
 	}
 	if h.mail == nil || !h.mail.Available() {
-		writeMailNotConfigured(w)
+		writeMailNotConfigured(w, r)
 		return
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
@@ -210,7 +210,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
-	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, target.address) {
+	if h.rejectSuppressedBounceRecipient(w, r, ctx, p.ID, target.address) {
 		return
 	}
 	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)

@@ -303,7 +303,7 @@ func (h *Handler) handleApproveManualVerification(w http.ResponseWriter, r *http
 		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "platform admin required")
 		return
 	}
-	if !requireUUID(w, r.PathValue("orgId"), "organization not found") {
+	if !requireUUID(w, r, r.PathValue("orgId"), "organization not found") {
 		return
 	}
 	var body struct {

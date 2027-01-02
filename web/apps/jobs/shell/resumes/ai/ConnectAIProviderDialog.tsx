@@ -1,4 +1,4 @@
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
 import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
@@ -12,7 +12,6 @@ import {
   type AIProviderId,
   type CustomEndpointPreset,
 } from '@/platform/api/profileIntegrationsApi';
-import { listFocusables } from '@linearbits/shared/ui/focusable';
 import {
   detectProviderFromKey,
   normalizePastedApiKey,
@@ -20,7 +19,6 @@ import {
   validateKeyFormatHint,
   ProviderKeyHandoffSteps,
 } from '@/shell/jobsAiKeyProvidersSeam';
-import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import { preferredAIProvider, useAIProviderStatus } from '@jobs/shell/settings/useAIProviderStatus';
 import {
   ConnectAIProviderFooter,
@@ -78,7 +76,6 @@ function ConnectDialogBody({
   reason?: string | undefined;
 }) {
   const ids = useId().replace(/:/g, '');
-  const dialogRef = useRef<HTMLDivElement>(null);
   const keyRef = useRef<HTMLInputElement>(null);
   const urlRef = useRef<HTMLInputElement>(null);
   const doneRef = useRef<HTMLButtonElement>(null);
@@ -135,12 +132,7 @@ function ConnectDialogBody({
     (modelEdited.current && model !== startModel) ||
     (urlEdited.current && baseUrl !== startUrl) ||
     (labelEdited.current && label !== (saved?.label || ''));
-  const panel = useGuardedClose(onClose, {
-    dirty: phase === 'form' && edited,
-    discardBody: 'What you entered has not been saved.',
-    busy: phase === 'saving',
-  });
-  const close = useCallback(() => void panel.close(), [panel]);
+  const dirty = phase === 'form' && edited;
 
   useEffect(() => {
     if (!modelEdited.current) {
@@ -166,43 +158,6 @@ function ConnectDialogBody({
     // Intentionally exclude baseUrl so typing into the URL input never steals focus.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCustomOrLocal, loading, phase, provider.id]);
-
-  useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    return () => {
-      if (previous?.isConnected) previous.focus();
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusable = listFocusables(dialog);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-        dialog.focus();
-        return;
-      }
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [close]);
 
   const handoff = useProviderKeyHandoff((key, fallback) => {
     if (phase !== 'form') return;
@@ -396,36 +351,27 @@ function ConnectDialogBody({
   );
 
   return (
-    <div
-      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center bg-ink/40 p-3 backdrop-blur-sm sm:p-4"
-      onClick={close}
-      role="presentation"
+    <JobsDialog
+      open
+      size="large"
+      hue="indigo"
+      icon={KeyRoundIcon}
+      title={phase === 'done' ? `${connectedLabel} is connected` : 'Connect your LLM'}
+      subtitle={
+        phase === 'done'
+          ? 'Linear Jobs now uses your own tokens for résumé parsing and tailoring.'
+          : reason ||
+            'Pick Claude, ChatGPT, Gemini, DeepSeek, Ollama, or any OpenAI-compatible endpoint. Every call uses your own tokens.'
+      }
+      loading={busy || loading}
+      dirty={dirty}
+      discardBody="Your pasted key or provider edits have not been saved."
+      discardMode="confirm"
+      busy={busy}
+      padded={false}
+      className="rconnect"
+      onClose={onClose}
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="jobs-dialog rconnect"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${ids}-title`}
-        aria-describedby={`${ids}-lede`}
-        aria-busy={busy || undefined}
-      >
-        <JobsDialogHeader
-          titleId={`${ids}-title`}
-          descriptionId={`${ids}-lede`}
-          icon={KeyRoundIcon}
-          hue="indigo"
-          title={phase === 'done' ? `${connectedLabel} is connected` : 'Connect your LLM'}
-          description={
-            phase === 'done'
-              ? 'Linear Jobs now uses your own tokens for résumé parsing and tailoring.'
-              : reason ||
-                'Pick Claude, ChatGPT, Gemini, DeepSeek, Ollama, or any OpenAI-compatible endpoint. Every call uses your own tokens.'
-          }
-          {...(busy ? {} : { onClose: close })}
-        />
 
         {phase === 'done' ? (
           <div className="rconnect__done" role="status">
@@ -586,11 +532,10 @@ function ConnectDialogBody({
           providerDisabled={providerDisabled}
           keyOptional={keyOptional}
           hasApiKey={Boolean(apiKey.trim())}
-          onClose={close}
+          onClose={onClose}
           onOpenSettings={onOpenSettings}
           onConnect={() => void connect()}
         />
-      </div>
-    </div>
+    </JobsDialog>
   );
 }

@@ -16,15 +16,11 @@ import {
   dialogTabPanelProps,
   PillChoiceGroup,
   QuickFillChips,
-  useDialogSubmitShortcut,
   useDialogTabs,
   type DialogStepTabItem,
 } from '@linearbits/design/ui/DialogStudio';
-import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { cn } from '@/lib/utils/cn';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { SuggestionChips } from '../templates/Suggestions';
 import { ACTIVITY_SUGGESTIONS } from './activitySuggestions';
 import {
@@ -100,10 +96,6 @@ export function LogActivityModal({
 }: LogActivityModalProps) {
   const runtime = useAppRuntime();
   const baseId = useId();
-  const titleId = `${baseId}-title`;
-  const modalRef = useRef<HTMLDivElement>(null);
-  useBodyScrollLock(true);
-
   const today = todayIso();
   const editing = Boolean(initialActivity);
   const [category, setCategory] = useState<ManualActivityCategory>(
@@ -137,13 +129,8 @@ export function LogActivityModal({
     notes,
   ]);
   const [initialFields] = useState(fields);
-  const panel = useGuardedClose(onClose, {
-    dirty: fields !== initialFields,
-    discardBody: 'This activity has not been saved.',
-  });
-  const close = () => void panel.close();
+  const dirty = fields !== initialFields;
   const suggested = ACTIVITY_SUGGESTIONS[category];
-  useFocusTrap(true, modalRef, { onEscape: close, initialFocusSelector: '[data-autofocus]' });
 
   const fieldId = (field: string) => `${baseId}-${field}`;
   const errorProps = (field: Field) =>
@@ -163,7 +150,7 @@ export function LogActivityModal({
     const index = CATEGORY_LIST.findIndex((c) => c.id === category);
     const next = CATEGORY_LIST[(index + step + CATEGORY_LIST.length) % CATEGORY_LIST.length]!;
     pickCategory(next.id);
-    modalRef.current?.querySelector<HTMLButtonElement>(`[data-category="${next.id}"]`)?.focus();
+    formRef.current?.querySelector<HTMLButtonElement>(`[data-category="${next.id}"]`)?.focus();
   };
 
   const handleSubmit = (event: FormEvent) => {
@@ -201,11 +188,7 @@ export function LogActivityModal({
     onClose();
   };
 
-  const handleSubmitShortcut = useDialogSubmitShortcut(() => {
-    formRef.current?.requestSubmit();
-  });
   const formRef = useRef<HTMLFormElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const tabIds = useMemo(() => ['activity', 'outcome'] as const, []);
   const tabs = useDialogTabs(tabIds, { resetKey: initialActivity?.id ?? 'new' });
   const activityErrCount = (['date', 'organization', 'roleOrTopic'] as const).filter(
@@ -234,34 +217,22 @@ export function LogActivityModal({
   ];
   const selectTab = (next: 'activity' | 'outcome') => {
     tabs.setActiveTab(next);
-    if (bodyRef.current) bodyRef.current.scrollTop = 0;
   };
 
   return (
-    <div className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-end justify-center motion-safe:animate-fade-in sm:items-center sm:p-4">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden
-        onClick={close}
-        className="absolute inset-0 cursor-default"
-      />
-      <div
-        ref={modalRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onKeyDown={handleSubmitShortcut}
-        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-b-none motion-safe:animate-dialog-in sm:rounded-b-[calc(var(--radius)+0.5rem)]"
-      >
-        <JobsDialogHeader
-          titleId={titleId}
-          title={editing ? 'Edit activity' : 'Log a work-search activity'}
-          description="Counts toward your weekly requirement and goes into your exported record."
-          icon={ClipboardListIcon}
-          onClose={close}
-        />
-
+    <JobsDialog
+      open
+      size="medium"
+      title={editing ? 'Edit activity' : 'Log a work-search activity'}
+      subtitle="Counts toward your weekly requirement and goes into your exported record."
+      icon={ClipboardListIcon}
+      dirty={dirty}
+      discardBody="Discard this activity?"
+      onClose={onClose}
+      scrollResetKey={tabs.activeTab}
+      onSubmitShortcut={() => formRef.current?.requestSubmit()}
+      shortcutHint={null}
+      tabs={
         <DialogStepTabs
           idPrefix={baseId}
           aria-label="Activity sections"
@@ -269,27 +240,41 @@ export function LogActivityModal({
           value={tabs.activeTab}
           onChange={selectTab}
         />
+      }
+      footer={
+        <DialogStepFooter
+          stepIndex={tabs.stepIndex}
+          stepCount={tabs.stepCount}
+          nextStepLabel={tabs.nextTabId === 'outcome' ? 'Outcome & Notes' : undefined}
+          onBack={() => selectTab('activity')}
+          onNext={() => selectTab('outcome')}
+          onCancel={onClose}
+          leading={<DialogShortcutHint label="to save" />}
+          formId={`${baseId}-form`}
+          submitLabel={editing ? 'Save changes' : 'Save activity'}
+          allowEarlySubmit
+        />
+      }
+    >
+      <form
+        ref={formRef}
+        id={`${baseId}-form`}
+        noValidate
+        onSubmit={handleSubmit}
+        className="space-y-4"
+        aria-describedby={saveError ? fieldId('save-error') : undefined}
+      >
+        {saveError ? (
+          <p
+            id={fieldId('save-error')}
+            role="alert"
+            className="rounded-lg border border-edge border-s-2 border-s-bad bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
+          >
+            {saveError}
+          </p>
+        ) : null}
 
-        <form
-          ref={formRef}
-          id={`${baseId}-form`}
-          noValidate
-          onSubmit={handleSubmit}
-          className="flex min-h-0 flex-1 flex-col"
-          aria-describedby={saveError ? fieldId('save-error') : undefined}
-        >
-          <div ref={bodyRef} className="jobs-dialog__body min-h-0 flex-1 space-y-4 overflow-y-auto">
-            {saveError ? (
-              <p
-                id={fieldId('save-error')}
-                role="alert"
-                className="rounded-lg border border-edge border-s-2 border-s-bad bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
-              >
-                {saveError}
-              </p>
-            ) : null}
-
-            {tabs.activeTab === 'activity' ? (
+        {tabs.activeTab === 'activity' ? (
               <div className="space-y-4" {...dialogTabPanelProps(baseId, 'activity')}>
                 <fieldset>
                   <legend className={labelClass}>Type of activity</legend>
@@ -504,24 +489,7 @@ export function LogActivityModal({
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="jobs-dialog__foot">
-            <DialogStepFooter
-              stepIndex={tabs.stepIndex}
-              stepCount={tabs.stepCount}
-              nextStepLabel={tabs.nextTabId === 'outcome' ? 'Outcome & Notes' : undefined}
-              onBack={() => selectTab('activity')}
-              onNext={() => selectTab('outcome')}
-              onCancel={close}
-              leading={<DialogShortcutHint label="to save" />}
-              formId={`${baseId}-form`}
-              submitLabel={editing ? 'Save changes' : 'Save activity'}
-              allowEarlySubmit
-            />
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </JobsDialog>
   );
 }

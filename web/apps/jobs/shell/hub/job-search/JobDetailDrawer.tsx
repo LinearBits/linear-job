@@ -377,8 +377,9 @@ export function JobDetailDrawer({
         aria-modal="true"
         aria-label={job ? undefined : 'Job details'}
         aria-labelledby={job ? headingId : undefined}
+        data-hue="sky"
         tabIndex={-1}
-        className="jobs-dialog jobs-job-dialog relative flex h-[100dvh] w-full max-w-[72rem] flex-col overflow-hidden outline-none max-sm:rounded-none max-sm:border-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:min-h-[24rem]"
+        className="jobs-app jobs-dialog jobs-job-dialog relative flex h-[100dvh] w-full max-w-[72rem] flex-col overflow-hidden border-t-2 border-t-[var(--jh)] outline-none max-sm:rounded-none max-sm:border-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:min-h-[24rem]"
       >
         {loading && !job ? (
           <div role="status" className="flex flex-1 items-center justify-center">

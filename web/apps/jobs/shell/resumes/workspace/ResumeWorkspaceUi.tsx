@@ -1,6 +1,7 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import { cn } from '@/lib/utils/cn';
+import '@jobs/design/components/jobsDialogs.css';
 import './resume-workspace.css';
 import './resume-studio.css';
 
@@ -106,7 +107,8 @@ export function ResumeDialog({
   if (!open) return null;
   return (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-4 pt-[min(12vh,6rem)]"
+      data-hue="indigo"
+      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[min(10vh,5rem)]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -120,7 +122,7 @@ export function ResumeDialog({
         tabIndex={-1}
         data-hue="indigo"
         className={cn(
-          'jobs-dialog max-h-[calc(100dvh-min(12vh,6rem)-1rem)] w-full overflow-y-auto overscroll-contain outline-none',
+          'jobs-app jobs-dialog max-h-[calc(100dvh-min(10vh,5rem)-1.5rem)] w-full overflow-y-auto overscroll-contain outline-none',
           className,
         )}
       >

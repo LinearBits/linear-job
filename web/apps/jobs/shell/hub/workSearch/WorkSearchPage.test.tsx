@@ -235,7 +235,7 @@ describe('WorkSearchPage', () => {
     expect(await screen.findByRole('dialog', { name: /Texas/ })).toBeTruthy();
     expect(screen.getAllByText('Texas Workforce Commission (TWC)').length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' })[0]!);
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { name: /Texas/ })).toBeNull();
     });

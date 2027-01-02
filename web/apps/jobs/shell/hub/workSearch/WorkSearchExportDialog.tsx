@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
@@ -12,9 +12,7 @@ import {
 import { Button } from '@linearbits/shared/ui/formControls';
 import { PillChoiceGroup } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { copiesNeeded, splitClaimantName } from './formAdapter';
 import { FORM_CAPACITY } from './forms';
 import { WORK_SEARCH_STATE_LIST, stateSpec, type StateCode } from './stateRegistry';
@@ -86,13 +84,6 @@ export function WorkSearchExportDialog({
   onStateChange?: (code: StateCode) => void;
   onClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(true, dialogRef, {
-    onEscape: onClose,
-    initialFocusSelector: 'button[aria-label="Close"]',
-  });
-  useBodyScrollLock(true);
-
   const { queryClient } = useAppRuntime();
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
 
@@ -304,31 +295,82 @@ export function WorkSearchExportDialog({
     'flex cursor-pointer items-start gap-2.5 rounded-xl border border-edge bg-panel p-2.5 text-[length:var(--fs-xs)] text-ink transition hover:border-edge2 has-[:checked]:border-edge2 has-[:checked]:bg-panel2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-edge2';
 
   return (
-    <div className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-end justify-center motion-safe:animate-fade-in sm:items-center sm:p-4">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden
-        onClick={onClose}
-        className="absolute inset-0 cursor-default"
-      />
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="work-search-export-title"
-        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-b-none motion-safe:animate-dialog-in sm:rounded-b-[calc(var(--radius)+0.5rem)]"
-      >
-        <JobsDialogHeader
-          titleId="work-search-export-title"
-          title="Export work search record"
-          description="The applications you tracked, grouped into your state’s benefit weeks, as a PDF."
-          icon={FileDownIcon}
-          onClose={onClose}
-        />
-
-        <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto">
-          {loadError || manualError ? (
+    <JobsDialog
+      open
+      size="xlarge"
+      icon={FileDownIcon}
+      title="Export work search record"
+      subtitle="The applications you tracked, grouped into your state’s benefit weeks, as a PDF."
+      loading={apps === null || manualActivities === null || building}
+      onClose={onClose}
+      className="max-w-3xl"
+      shortcutHint={
+        <p role="status" className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
+          {downloadedAs === exportKey ? (
+            <>
+              <CheckIcon className="size-3.5 text-good" aria-hidden />
+              {effectiveFormat === 'official'
+                ? 'Downloaded. Add your claimant ID before you submit.'
+                : 'Downloaded.'}
+            </>
+          ) : (
+            'Check the preview, then download.'
+          )}
+        </p>
+      }
+      footer={
+        <>
+          <Button
+            variant="quiet"
+            size="sm"
+            type="button"
+            onClick={() => {
+              printWorkSearchRecord({
+                spec,
+                format: effectiveFormat,
+                claimant: {
+                  firstName: firstName.trim(),
+                  middleInitial: middleInitial.trim().slice(0, 1),
+                  lastName: lastName.trim(),
+                },
+                weeks: grouped.weeks,
+                keepFillable: false,
+                today: todayIso(),
+              });
+            }}
+            disabled={
+              apps === null ||
+              manualActivities === null ||
+              Boolean(loadError || manualError) ||
+              Boolean(customRangeError)
+            }
+          >
+            <PrinterIcon className="size-4" aria-hidden />
+            Print
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => void handleDownload()}
+            loading={building}
+            disabled={
+              apps === null ||
+              manualActivities === null ||
+              Boolean(loadError || manualError) ||
+              Boolean(customRangeError)
+            }
+          >
+            {building ? null : <FileDownIcon className="size-4" aria-hidden />}
+            {building
+              ? 'Generating…'
+              : effectiveFormat === 'csv'
+                ? 'Download CSV'
+                : 'Download PDF'}
+          </Button>
+        </>
+      }
+    >
+      {loadError || manualError ? (
             <div className="flex flex-col gap-3 rounded-xl border border-edge border-s-2 border-s-bad bg-panel2 p-4">
               <p className="flex items-start gap-2 text-[length:var(--fs-xs)] font-semibold text-bad">
                 <AlertTriangleIcon className="mt-px size-4 shrink-0" aria-hidden />
@@ -511,75 +553,6 @@ export function WorkSearchExportDialog({
               )}
             </div>
           )}
-        </div>
-
-        <div className="jobs-dialog__foot shrink-0 !justify-between">
-          <p
-            role="status"
-            className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3"
-          >
-            {downloadedAs === exportKey ? (
-              <>
-                <CheckIcon className="size-3.5 text-good" aria-hidden />
-                {effectiveFormat === 'official'
-                  ? 'Downloaded. Add your claimant ID before you submit.'
-                  : 'Downloaded.'}
-              </>
-            ) : (
-              'Check the preview, then download.'
-            )}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="quiet"
-              size="sm"
-              type="button"
-              onClick={() => {
-                printWorkSearchRecord({
-                  spec,
-                  format: effectiveFormat,
-                  claimant: {
-                    firstName: firstName.trim(),
-                    middleInitial: middleInitial.trim().slice(0, 1),
-                    lastName: lastName.trim(),
-                  },
-                  weeks: grouped.weeks,
-                  keepFillable: false,
-                  today: todayIso(),
-                });
-              }}
-              disabled={
-                apps === null ||
-                manualActivities === null ||
-                Boolean(loadError || manualError) ||
-                Boolean(customRangeError)
-              }
-            >
-              <PrinterIcon className="size-4" aria-hidden />
-              Print
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => void handleDownload()}
-              loading={building}
-              disabled={
-                apps === null ||
-                manualActivities === null ||
-                Boolean(loadError || manualError) ||
-                Boolean(customRangeError)
-              }
-            >
-              {building ? null : <FileDownIcon className="size-4" aria-hidden />}
-              {building
-                ? 'Generating…'
-                : effectiveFormat === 'csv'
-                  ? 'Download CSV'
-                  : 'Download PDF'}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </JobsDialog>
   );
 }

@@ -1,5 +1,5 @@
 import { JobsDialog } from '@jobs/shell/components/JobsDialog';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
 import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';

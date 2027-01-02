@@ -26,6 +26,33 @@ type ApplicationCounts struct {
 	History       map[string]int `json:"history,omitempty"`
 }
 
+func (c ApplicationCounts) forStatus(status string) int {
+	switch status {
+	case "tentative":
+		return c.Tentative
+	case "no_response":
+		return c.NoResponse
+	case "saved":
+		return c.Saved
+	case "in_progress":
+		return c.InProgress
+	case "applied":
+		return c.Applied
+	case "interviewing":
+		return c.Interviewing
+	case "offer":
+		return c.Offer
+	case "accepted":
+		return c.Accepted
+	case "rejected":
+		return c.Rejected
+	case "withdrawn":
+		return c.Withdrawn
+	default:
+		return c.Total
+	}
+}
+
 func (r *Repository) ApplicationStats(ctx context.Context, profileID string) (ApplicationCounts, error) {
 	uid, err := database.ParseUUID(profileID)
 	if err != nil {

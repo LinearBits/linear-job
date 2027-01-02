@@ -33,6 +33,7 @@ type handlerStores struct {
 	applicationFollowUpWriter      applicationFollowUpWriter
 	applicationForJobReader        applicationForJobReader
 	applicationLeadDefaultsStore   applicationLeadDefaultsStore
+	applicationPageReader          applicationPageReader
 	applyIdentityStore             applyIdentityStore
 	atsTelemetryStore              atsTelemetryStore
 	autoApplyAdminStatsStore       autoApplyAdminStatsStore
@@ -209,6 +210,9 @@ func newHandlerStores(repo Store) *handlerStores {
 	}
 	if v, ok := repo.(applicationLeadDefaultsStore); ok {
 		s.applicationLeadDefaultsStore = v
+	}
+	if v, ok := repo.(applicationPageReader); ok {
+		s.applicationPageReader = v
 	}
 	if v, ok := repo.(applyIdentityStore); ok {
 		s.applyIdentityStore = v
@@ -506,6 +510,7 @@ var (
 	_ applicationFollowUpWriter      = (*Repository)(nil)
 	_ applicationForJobReader        = (*Repository)(nil)
 	_ applicationLeadDefaultsStore   = (*Repository)(nil)
+	_ applicationPageReader          = (*Repository)(nil)
 	_ applyIdentityStore             = (*Repository)(nil)
 	_ atsTelemetryStore              = (*Repository)(nil)
 	_ autoApplyAdminStatsStore       = (*Repository)(nil)

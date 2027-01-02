@@ -4,12 +4,69 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
 )
 
 type selectedFitResumeSource struct {
 	*fakeExtensionResumeLookup
+	baseReads    int
 	variantReads int
+}
+
+func (s *selectedFitResumeSource) ResumeMappingForOwner(ctx context.Context, id, owner string) (json.RawMessage, bool, error) {
+	s.baseReads++
+	return s.fakeExtensionResumeLookup.ResumeMappingForOwner(ctx, id, owner)
+}
+
+func TestApplicationFitsReuseActiveMapping(t *testing.T) {
+	const id = "11111111-1111-1111-1111-111111111111"
+	source := &selectedFitResumeSource{fakeExtensionResumeLookup: &fakeExtensionResumeLookup{
+		resumeID: id, mapping: matcherTestMapping,
+	}}
+	store := &extensionTestStore{applicantProfile: ApplicantProfile{
+		Extra: json.RawMessage(`{"activeResumeId":"` + id + `"}`),
+	}}
+	h := &Handler{repo: store, resumes: source}
+	apps := []Application{{CapturedDescription: "Go engineer"}, {jobDescription: "PostgreSQL"}}
+	h.attachApplicationFits(t.Context(), proProfile().ID, appPointers(apps))
+	if source.baseReads != 1 || apps[0].Fit == nil || apps[1].Fit == nil {
+		t.Fatalf("expected one read for two scores, got %d reads and %+v", source.baseReads, apps)
+	}
+}
+
+func TestApplicationFitMatchesFullEvaluation(t *testing.T) {
+	matcher := newResumeMatcher(matcherTestMapping)
+	for _, job := range matcherTestJobs {
+		t.Run(job.ID, func(t *testing.T) {
+			job.Department = ""
+			for _, text := range []string{job.Description, strings.Repeat(job.Description+" ", 26)} {
+				job.Description = strings.TrimSpace(text)
+				app := Application{JobTitle: job.Title, CapturedDescription: job.Description}
+				scoreApplications(matcher, []*Application{&app})
+				want := scoreFit(matcher, job, 0).Result()
+				got := app.Fit
+				if got == nil || got.Score != want.Score || got.Verdict != want.Verdict ||
+					!slices.Equal(got.MatchedSkills, cappedSkills(want.MatchedSkills)) ||
+					!slices.Equal(got.MissingSkills, cappedSkills(want.MissingSkills)) {
+					t.Fatalf("pipeline fit %+v, full match %+v", got, want)
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkApplicationFitPage(b *testing.B) {
+	matcher := newResumeMatcher(matcherTestMapping)
+	apps := make([]Application, 100)
+	for i := range apps {
+		job := matcherTestJobs[i%len(matcherTestJobs)]
+		apps[i] = Application{JobTitle: job.Title, CapturedDescription: job.Description}
+	}
+	page := appPointers(apps)
+	for b.Loop() {
+		scoreApplications(matcher, page)
+	}
 }
 
 func (s *selectedFitResumeSource) ResumeVariantMappingForOwner(context.Context, string, string) (json.RawMessage, bool, error) {

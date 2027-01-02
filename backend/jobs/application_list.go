@@ -75,18 +75,8 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 		})
 		return
 	}
-	// The rows, and what sits beside them, do not read each other.
-	var (
-		page              ApplicationsPage
-		counts            ApplicationCounts
-		pageErr, countErr error
-	)
-	inParallel(func() {
-		page, pageErr = h.repo.ListApplications(ctx, p.ID, limit, offset, status, search)
-	}, func() {
-		counts, countErr = h.repo.ApplicationStats(ctx, p.ID)
-	})
-	if err := errors.Join(pageErr, countErr); err != nil {
+	page, counts, err := h.applicationPageWithCounts(ctx, p.ID, limit, offset, status, search)
+	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
@@ -95,6 +85,35 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 		summarizeApplications(page.Applications)
 	}
 	httputil.WriteJSON(w, http.StatusOK, applicationsResponse{ApplicationsPage: page, Counts: counts})
+}
+
+type applicationPageReader interface {
+	listApplicationPage(
+		ctx context.Context, profileID string, limit, offset int, status, search string, needTotal bool,
+	) (ApplicationsPage, error)
+}
+
+func (h *Handler) applicationPageWithCounts(
+	ctx context.Context, profileID string, limit, offset int, status, search string,
+) (ApplicationsPage, ApplicationCounts, error) {
+	var page ApplicationsPage
+	var counts ApplicationCounts
+	var pageErr, countErr error
+	rows := h.storesView().applicationPageReader
+	reuseCounts := rows != nil && search == ""
+	inParallel(func() {
+		if reuseCounts {
+			page, pageErr = rows.listApplicationPage(ctx, profileID, limit, offset, status, search, false)
+			return
+		}
+		page, pageErr = h.repo.ListApplications(ctx, profileID, limit, offset, status, search)
+	}, func() {
+		counts, countErr = h.repo.ApplicationStats(ctx, profileID)
+	})
+	if reuseCounts {
+		page.Total = counts.forStatus(status)
+	}
+	return page, counts, errors.Join(pageErr, countErr)
 }
 
 // Views of the application list, chosen by `?view=`. Without one every row is

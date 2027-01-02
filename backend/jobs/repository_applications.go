@@ -13,6 +13,12 @@ import (
 )
 
 func (r *Repository) ListApplications(ctx context.Context, profileID string, limit, offset int, status, search string) (ApplicationsPage, error) {
+	return r.listApplicationPage(ctx, profileID, limit, offset, status, search, true)
+}
+
+func (r *Repository) listApplicationPage(
+	ctx context.Context, profileID string, limit, offset int, status, search string, needTotal bool,
+) (ApplicationsPage, error) {
 	uid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ApplicationsPage{}, err
@@ -34,24 +40,22 @@ func (r *Repository) ListApplications(ctx context.Context, profileID string, lim
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	total, err := r.countApplications(ctx, uid, status, search, offset, len(out), limit)
+	page := ApplicationsPage{Applications: out, Limit: limit, Offset: offset}
+	if !needTotal {
+		return page, nil
+	}
+	if len(out) < limit && (len(out) > 0 || offset == 0) {
+		page.Total = offset + len(out)
+		return page, nil
+	}
+	page.Total, err = r.countApplications(ctx, uid, status, search)
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	return ApplicationsPage{
-		Applications: out,
-		Total:        total,
-		Limit:        limit,
-		Offset:       offset,
-	}, nil
+	return page, nil
 }
 
-// countApplications is the size of the whole filtered list. The last page
-// already says it: only a full page, or an empty one past the start, asks.
-func (r *Repository) countApplications(ctx context.Context, profileID pgtype.UUID, status, search string, offset, got, limit int) (int, error) {
-	if got < limit && (got > 0 || offset == 0) {
-		return offset + got, nil
-	}
+func (r *Repository) countApplications(ctx context.Context, profileID pgtype.UUID, status, search string) (int, error) {
 	statusParam := pgtype.Text{String: status, Valid: status != ""}
 	if search == "" {
 		total, err := r.db.Q.CountJobtraceApplications(ctx, postgres.CountJobtraceApplicationsParams{

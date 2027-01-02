@@ -23,24 +23,59 @@ order by updated_at desc`, organizationID, submissionID)
 	defer rows.Close()
 	out := []InterviewScorecard{}
 	for rows.Next() {
-		var c InterviewScorecard
-		var rubricRaw []byte
-		if err := rows.Scan(
-			&c.ID, &c.OrganizationID, &c.PostingID, &c.SubmissionID,
-			&c.InterviewerProfileID, &c.Stage, &c.OverallScore, &c.Recommendation,
-			&rubricRaw, &c.Summary, &c.SubmittedAt, &c.UpdatedAt,
-		); err != nil {
+		c, err := scanInterviewScorecard(rows)
+		if err != nil {
 			return nil, err
-		}
-		c.Rubric = []ScorecardCriterion{}
-		if len(rubricRaw) > 0 {
-			if err := json.Unmarshal(rubricRaw, &c.Rubric); err != nil {
-				return nil, err
-			}
 		}
 		out = append(out, c)
 	}
 	return out, rows.Err()
+}
+
+// ListInterviewScorecardsBySubmissions batch-loads scorecards for a slice of submission IDs in one query.
+func (r *Repository) ListInterviewScorecardsBySubmissions(ctx context.Context, organizationID string, submissionIDs []string) (map[string][]InterviewScorecard, error) {
+	out := map[string][]InterviewScorecard{}
+	if len(submissionIDs) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+select id::text, organization_id::text, posting_id::text, submission_id::text,
+       interviewer_profile_id::text, stage, overall_score, recommendation, rubric,
+       summary, submitted_at, updated_at
+from jobs.employer_interview_scorecards
+where organization_id = $1::uuid and submission_id = ANY($2::uuid[])
+order by submission_id, updated_at desc`, organizationID, submissionIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		c, err := scanInterviewScorecard(rows)
+		if err != nil {
+			return nil, err
+		}
+		out[c.SubmissionID] = append(out[c.SubmissionID], c)
+	}
+	return out, rows.Err()
+}
+
+func scanInterviewScorecard(rows pgx.Rows) (InterviewScorecard, error) {
+	var c InterviewScorecard
+	var rubricRaw []byte
+	if err := rows.Scan(
+		&c.ID, &c.OrganizationID, &c.PostingID, &c.SubmissionID,
+		&c.InterviewerProfileID, &c.Stage, &c.OverallScore, &c.Recommendation,
+		&rubricRaw, &c.Summary, &c.SubmittedAt, &c.UpdatedAt,
+	); err != nil {
+		return InterviewScorecard{}, err
+	}
+	c.Rubric = []ScorecardCriterion{}
+	if len(rubricRaw) > 0 {
+		if err := json.Unmarshal(rubricRaw, &c.Rubric); err != nil {
+			return InterviewScorecard{}, err
+		}
+	}
+	return c, nil
 }
 
 // UpsertInterviewScorecard creates or updates one reviewer's scorecard for an applicant stage.

@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 )
 
 const resumeTypstTimeout = 15 * time.Second
@@ -39,8 +40,15 @@ func isKnownASCIIFoldRune(r rune) bool {
 	}
 }
 
+type typstSkillLine struct {
+	Category string `json:"category"`
+	Names    string `json:"names"`
+}
+
 type typstResumePayload struct {
 	Mapping        Mapping           `json:"mapping"`
+	SkillLines     []typstSkillLine  `json:"skillLines"`
+	RTL            bool              `json:"rtl"`
 	AccentColor    string            `json:"accentColor"`
 	TextColor      string            `json:"textColor"`
 	MetaColor      string            `json:"metaColor"`
@@ -54,6 +62,69 @@ type typstResumePayload struct {
 	HiddenSections map[string]bool   `json:"hiddenSections"`
 	SectionTitles  map[string]string `json:"sectionTitles"`
 	PageNumbers    bool              `json:"pageNumbers"`
+}
+
+func mappingContainsRTL(m Mapping) bool {
+	hasRTL := func(s string) bool {
+		return strings.ContainsFunc(s, func(r rune) bool {
+			return unicode.In(r, unicode.Arabic, unicode.Hebrew)
+		})
+	}
+	if hasRTL(m.Contact.Name) || hasRTL(m.Contact.Headline) || hasRTL(m.Contact.Tagline) ||
+		hasRTL(m.Contact.Location) || hasRTL(m.Summary) {
+		return true
+	}
+	for _, s := range m.Skills {
+		if hasRTL(s.Name) || hasRTL(s.Category) {
+			return true
+		}
+	}
+	for _, e := range m.Experience {
+		if hasRTL(e.Role) || hasRTL(e.Company) || hasRTL(e.Location) {
+			return true
+		}
+		for _, b := range e.Bullets {
+			if hasRTL(b.Text) {
+				return true
+			}
+		}
+	}
+	for _, p := range m.Projects {
+		if hasRTL(p.Name) || hasRTL(p.Role) {
+			return true
+		}
+		for _, b := range p.Bullets {
+			if hasRTL(b.Text) {
+				return true
+			}
+		}
+	}
+	for _, ed := range m.Education {
+		if hasRTL(ed.Degree) || hasRTL(ed.School) || hasRTL(ed.Location) || hasRTL(ed.Details) {
+			return true
+		}
+	}
+	for _, c := range m.Certifications {
+		if hasRTL(c.Name) || hasRTL(c.Issuer) {
+			return true
+		}
+	}
+	for _, s := range m.Awards {
+		if hasRTL(s) {
+			return true
+		}
+	}
+	for _, s := range m.Publications {
+		if hasRTL(s) {
+			return true
+		}
+	}
+	for _, s := range m.Languages {
+		if hasRTL(s) {
+			return true
+		}
+	}
+	return false
 }
 
 func buildTypstResumePayload(m Mapping) typstResumePayload {
@@ -71,8 +142,18 @@ func buildTypstResumePayload(m Mapping) typstResumePayload {
 		"publications":   "Publications",
 		"languages":      "Languages",
 	}
+	rtl := mappingContainsRTL(m)
 	headerAlign := "left"
+	if rtl {
+		headerAlign = "right"
+	}
 	fontClass := fontFamilyClass(layout.style.fontName, false, false)
+	if m.Presentation != nil && strings.TrimSpace(m.Presentation.FontFamily) != "" {
+		explicit := fontFamilyClass(m.Presentation.FontFamily, false, false)
+		if explicit != "sans" || strings.Contains(strings.ToLower(m.Presentation.FontFamily), "sans") {
+			fontClass = explicit
+		}
+	}
 	if m.Presentation != nil {
 		for _, id := range m.Presentation.HiddenSections {
 			hidden[id] = true
@@ -82,7 +163,7 @@ func buildTypstResumePayload(m Mapping) typstResumePayload {
 				titles[k] = v
 			}
 		}
-		if m.Presentation.HeaderAlignment == "center" || m.Presentation.HeaderAlignment == "right" {
+		if m.Presentation.HeaderAlignment == "center" || m.Presentation.HeaderAlignment == "right" || m.Presentation.HeaderAlignment == "left" {
 			headerAlign = m.Presentation.HeaderAlignment
 		}
 	}
@@ -98,8 +179,16 @@ func buildTypstResumePayload(m Mapping) typstResumePayload {
 	textClr := "#" + strings.TrimPrefix(firstNonEmpty(layout.textColor, "111111"), "#")
 	metaClr := "#" + strings.TrimPrefix(firstNonEmpty(layout.spec.metaColor, "555555"), "#")
 
+	grouped := skillLines(m.Skills)
+	typstSkills := make([]typstSkillLine, 0, len(grouped))
+	for _, g := range grouped {
+		typstSkills = append(typstSkills, typstSkillLine{Category: g.category, Names: g.names})
+	}
+
 	return typstResumePayload{
 		Mapping:        m,
+		SkillLines:     typstSkills,
+		RTL:            rtl,
 		AccentColor:    accent,
 		TextColor:      textClr,
 		MetaColor:      metaClr,
@@ -154,19 +243,29 @@ func TypstSource(mapping json.RawMessage) (string, error) {
 #let muted = rgb(txt(cfg, "metaColor"))
 #let hidden = dict(cfg, "hiddenSections")
 #let titles = dict(cfg, "sectionTitles")
+#let is-rtl = nn(cfg.at("rtl", default: false), false)
+#let body-dir = if is-rtl { rtl } else { ltr }
+#let font-class = txt(cfg, "bodyFontClass")
+#let body-fonts = if font-class == "mono" {
+  ("DejaVu Sans Mono", "Liberation Mono", "Menlo", "Courier New", "New Computer Modern Mono")
+} else if font-class == "serif" {
+  ("Liberation Serif", "DejaVu Serif", "Noto Serif", "Amiri", "Times New Roman", "Libertinus Serif")
+} else {
+  ("Liberation Sans", "DejaVu Sans", "Noto Sans", "Noto Sans Arabic", "Arial", "Libertinus Serif")
+}
 
 #set page(
   paper: "us-letter",
   margin: (x: cfg.marginPt * 1pt, y: cfg.marginPt * 1pt),
   footer: context {
     if nn(cfg.at("pageNumbers", default: false), false) [
-      #set text(size: 8pt, fill: muted)
+      #set text(size: 8pt, fill: muted, font: body-fonts, dir: body-dir)
       #h(1fr)
       #counter(page).display("1 / 1", both: true)
     ]
   },
 )
-#set text(size: cfg.fontSizePt * 1pt, fill: ink)
+#set text(size: cfg.fontSizePt * 1pt, fill: ink, font: body-fonts, dir: body-dir)
 
 #let sec-heading(title) = [
   #v(8pt)
@@ -205,17 +304,34 @@ func TypstSource(mapping json.RawMessage) (string, error) {
       text[#summary]
     }
   } else if key == "skills" {
-    let skills = arr(m, "skills")
-    if skills.len() > 0 {
+    let lines = arr(cfg, "skillLines")
+    if lines.len() > 0 {
       sec-heading(heading)
-      let names = skills.map(s => txt(s, "name")).filter(s => s != "")
-      if names.len() > 0 { text[#names.join("  •  ")] }
+      for line in lines [
+        #let cat = txt(line, "category")
+        #let names = txt(line, "names")
+        #if names != "" [
+          #if cat != "" [#text(weight: "bold")[#cat: ]]
+          #names \
+        ]
+      ]
+    } else {
+      let skills = arr(m, "skills")
+      if skills.len() > 0 {
+        sec-heading(heading)
+        let names = skills.map(s => txt(s, "name")).filter(s => s != "")
+        if names.len() > 0 { text[#names.join("  •  ")] }
+      }
     }
   } else if key == "experience" {
     let items = arr(m, "experience")
     if items.len() > 0 {
       sec-heading(heading)
       for job in items [
+        #let start = txt(job, "start")
+        #let end = txt(job, "end")
+        #let is-current = nn(job.at("current", default: false), false)
+        #let end-display = if end != "" { end } else if start != "" or is-current { "Present" } else { "" }
         #grid(
           columns: (1fr, auto),
           [
@@ -224,7 +340,7 @@ func TypstSource(mapping json.RawMessage) (string, error) {
             #if txt(job, "location") != "" [ · #text(fill: muted)[#txt(job, "location")] ]
           ],
           align(right, text(size: 8.5pt, fill: muted)[
-            #let dates = (txt(job, "start"), txt(job, "end")).filter(d => d != "")
+            #let dates = (start, end-display).filter(d => d != "")
             #dates.join(" – ")
           ])
         )
@@ -242,6 +358,9 @@ func TypstSource(mapping json.RawMessage) (string, error) {
       for p in items [
         #text(weight: "bold")[#txt(p, "name")]
         #if txt(p, "role") != "" [ · #text(fill: muted)[#txt(p, "role")] ]
+        #let tag-str = arr(p, "tags").map(x => str(nn(x, ""))).filter(t => t != "").join(", ")
+        #let proj-meta = (txt(p, "link"), tag-str).filter(x => x != "")
+        #if proj-meta.len() > 0 [ \ #text(size: 8.5pt, fill: muted)[#proj-meta.join(" · ")] ]
         #for b in arr(p, "bullets") [
           #let bt = txt(b, "text")
           #if bt != "" [ - #bt ]
@@ -254,13 +373,15 @@ func TypstSource(mapping json.RawMessage) (string, error) {
     if items.len() > 0 {
       sec-heading(heading)
       for ed in items [
+        #let ed-dates = (txt(ed, "start"), txt(ed, "end")).filter(d => d != "")
         #grid(
           columns: (1fr, auto),
           [
             #text(weight: "bold")[#txt(ed, "degree")]
             #if txt(ed, "school") != "" [ — #text[#txt(ed, "school")] ]
+            #if txt(ed, "location") != "" [ · #text(fill: muted)[#txt(ed, "location")] ]
           ],
-          align(right, text(size: 8.5pt, fill: muted)[#txt(ed, "end")])
+          align(right, text(size: 8.5pt, fill: muted)[#ed-dates.join(" – ")])
         )
         #if txt(ed, "details") != "" [ \ #text(size: 9pt)[#txt(ed, "details")] ]
         #v(2pt)
@@ -271,7 +392,7 @@ func TypstSource(mapping json.RawMessage) (string, error) {
     if items.len() > 0 {
       sec-heading(heading)
       for cert in items [
-        #let parts = (txt(cert, "name"), txt(cert, "issuer"), txt(cert, "date")).filter(x => x != "")
+        #let parts = (txt(cert, "name"), txt(cert, "issuer"), txt(cert, "date"), txt(cert, "url")).filter(x => x != "")
         #if parts.len() > 0 [ - #parts.join(" · ") ]
       ]
     }

@@ -79,7 +79,7 @@ var exportQueries = []jobcontract.ExportQuery{
 		// The image itself is not inlined, as with résumé files; it stays
 		// viewable and replaceable on the applicant profile.
 		Key: "applicant_photo", Table: "jobs.jobtrace_applicant_photos", Optional: true,
-		SQL: `select content_type, octet_length(bytes) as size_bytes, updated_at
+		SQL: `select content_type, coalesce(byte_size, octet_length(bytes)) as size_bytes, updated_at
                 from jobs.jobtrace_applicant_photos where profile_id = $1`,
 	},
 	{

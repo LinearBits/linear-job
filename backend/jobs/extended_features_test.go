@@ -186,3 +186,27 @@ func TestExtendedFeaturesSuite(t *testing.T) {
 		t.Fatalf("unexpected compliance audit: %+v", comp)
 	}
 }
+
+func TestSummarizeMailInsightsCanonicalLabelsAndActiveThreadCount(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	threads := []EmailThread{
+		{ID: "t-assess", Subject: "Take-home challenge", Label: "assessment_invite", UnreadCount: 0, LastDirection: "inbound", LastMessageAt: now.Add(-2 * time.Hour)},
+		{ID: "t-incomplete", Subject: "Finish application", Label: "incomplete_application", UnreadCount: 0, LastDirection: "inbound", LastMessageAt: now.Add(-1 * time.Hour)},
+		{ID: "t-legacy-assess", Subject: "Coding test", Label: "assessment", UnreadCount: 0, LastDirection: "inbound", LastMessageAt: now.Add(-3 * time.Hour)},
+		{ID: "t-archived", Subject: "Archived", Label: "offer", Archived: true, UnreadCount: 1, LastDirection: "inbound", LastMessageAt: now.Add(-4 * time.Hour)},
+		{ID: "t-deleted", Subject: "Deleted", Label: "interview", Deleted: true, UnreadCount: 1, LastDirection: "inbound", LastMessageAt: now.Add(-5 * time.Hour)},
+	}
+	insights := summarizeMailInsights(threads, now)
+	if insights.TotalThreads != 3 {
+		t.Fatalf("TotalThreads = %d, want 3 active threads (archived/deleted excluded)", insights.TotalThreads)
+	}
+	if insights.WaitingOnCandidate != 3 || insights.UrgentActionCount != 3 || len(insights.ActionQueue) != 3 {
+		t.Fatalf("unexpected SLA alert counts for read assessment/incomplete threads: %+v", insights)
+	}
+	for _, alert := range insights.ActionQueue {
+		if alert.Urgency != "urgent" {
+			t.Fatalf("expected urgent alert for %q, got %+v", alert.Label, alert)
+		}
+	}
+}

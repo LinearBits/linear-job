@@ -456,8 +456,8 @@ func handleInternalWebhook(hub *jobhub.Hub, pool *pgxpool.Pool) http.HandlerFunc
 			return err
 		}
 	}
-	ops.eraseProfile = func(ctx context.Context, profileID string) error {
-		return eraseProfileData(ctx, hub, pool, profileID)
+	ops.eraseProfile = func(ctx context.Context, profileID string, verifiedEmail string) error {
+		return eraseProfileData(ctx, hub, pool, profileID, verifiedEmail)
 	}
 	return handleInternalWebhookWithOps(ops)
 }
@@ -465,17 +465,41 @@ func handleInternalWebhook(hub *jobhub.Hub, pool *pgxpool.Pool) http.HandlerFunc
 type internalWebhookOps struct {
 	recordDelivery func(ctx context.Context, eventID, topic string) (bool, error)
 	deleteDelivery func(ctx context.Context, eventID, topic string) error
-	eraseProfile   func(ctx context.Context, profileID string) error
+	eraseProfile   func(ctx context.Context, profileID string, verifiedEmail string) error
+}
+
+func webhookEraseEmail(topLevelVerifiedEmail, topLevelEmail string, payload json.RawMessage) string {
+	for _, v := range []string{topLevelVerifiedEmail, topLevelEmail} {
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			return trimmed
+		}
+	}
+	if len(payload) == 0 {
+		return ""
+	}
+	var p struct {
+		VerifiedEmail string `json:"verified_email"`
+		Email         string `json:"email"`
+	}
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return ""
+	}
+	if trimmed := strings.TrimSpace(p.VerifiedEmail); trimmed != "" {
+		return trimmed
+	}
+	return strings.TrimSpace(p.Email)
 }
 
 func handleInternalWebhookWithOps(ops internalWebhookOps) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			ID         int64           `json:"id"`
-			Topic      string          `json:"topic"`
-			ProfileID  string          `json:"profile_id"`
-			Payload    json.RawMessage `json:"payload"`
-			OccurredAt time.Time       `json:"occurred_at"`
+			ID            int64           `json:"id"`
+			Topic         string          `json:"topic"`
+			ProfileID     string          `json:"profile_id"`
+			VerifiedEmail string          `json:"verified_email"`
+			Email         string          `json:"email"`
+			Payload       json.RawMessage `json:"payload"`
+			OccurredAt    time.Time       `json:"occurred_at"`
 		}
 		if !decodeInternalJSONBody(w, r, 256<<10, &body) {
 			return
@@ -506,7 +530,8 @@ func handleInternalWebhookWithOps(ops internalWebhookOps) http.HandlerFunc {
 			recorded = true
 		}
 		if topic == "account.erased" && strings.TrimSpace(body.ProfileID) != "" && ops.eraseProfile != nil {
-			if err := ops.eraseProfile(r.Context(), strings.TrimSpace(body.ProfileID)); err != nil {
+			verifiedEmail := webhookEraseEmail(body.VerifiedEmail, body.Email, body.Payload)
+			if err := ops.eraseProfile(r.Context(), strings.TrimSpace(body.ProfileID), verifiedEmail); err != nil {
 				if recorded && ops.deleteDelivery != nil {
 					cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 5*time.Second)
 					if delErr := ops.deleteDelivery(cleanupCtx, eventID, topic); delErr != nil {

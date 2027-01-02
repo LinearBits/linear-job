@@ -42,7 +42,9 @@ func handleInternalPrivacyExport(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handl
 func handleInternalPrivacyErase(hub *jobhub.Hub, pool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			ProfileID string `json:"profile_id"`
+			ProfileID     string `json:"profile_id"`
+			VerifiedEmail string `json:"verified_email"`
+			Email         string `json:"email"`
 		}
 		if !decodeInternalJSONBody(w, r, 16<<10, &req) {
 			return
@@ -52,7 +54,11 @@ func handleInternalPrivacyErase(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handle
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_profile", "profile_id is required")
 			return
 		}
-		if err := eraseProfileData(r.Context(), hub, pool, profileID); err != nil {
+		email := strings.TrimSpace(req.VerifiedEmail)
+		if email == "" {
+			email = strings.TrimSpace(req.Email)
+		}
+		if err := eraseProfileData(r.Context(), hub, pool, profileID, email); err != nil {
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "privacy erase failed")
 			return
 		}
@@ -102,7 +108,7 @@ func exportProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool,
 	return out, nil
 }
 
-func eraseProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool, profileID string) error {
+func eraseProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool, profileID string, verifiedEmails ...string) error {
 	plan, ok := jobcontract.RegisteredPrivacyPlan()
 	if !ok || pool == nil {
 		return errors.New("jobs privacy erase unavailable")
@@ -151,6 +157,16 @@ func eraseProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool, 
 		}
 		if _, err := tx.Exec(ctx, stmt, profileID); err != nil {
 			return fmt.Errorf("erase %s.%s: %w", r.Table, r.Column, err)
+		}
+	}
+	if plan.EraseUnclaimedInvitationsByEmail != nil {
+		for _, candidate := range verifiedEmails {
+			if strings.TrimSpace(candidate) == "" {
+				continue
+			}
+			if err := plan.EraseUnclaimedInvitationsByEmail(ctx, tx, candidate); err != nil {
+				return fmt.Errorf("erase unclaimed employer invitations: %w", err)
+			}
 		}
 	}
 	return tx.Commit(ctx)

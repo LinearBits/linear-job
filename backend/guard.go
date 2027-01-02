@@ -213,6 +213,7 @@ var (
 		"/api/employer/organizations/{orgId}/applicants/{submissionId}/notes":                    privateMailRefusal,
 		"/api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards":               privateMailRefusal,
 		"/api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards/{scorecardId}": privateMailRefusal,
+		"/api/employer/organizations/{orgId}/hiring-insights":                                    privateMailRefusal,
 		"/api/resumes/{id}/source":                                                               privateMailRefusal,
 		"/api/resumes/{id}/export":                                                               privateMailRefusal,
 		"/api/resumes/{id}/export-to-storage":                                                    privateMailRefusal,

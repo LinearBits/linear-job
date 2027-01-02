@@ -306,7 +306,6 @@
   --vscode-hl-entry: #0e639c;
 
   --grid-blocked-bg: #c8c3b8;
-  --grid-blocked-image: url('/assets/grid-rock-light.svg');
 
   /* Assemble puzzle blocks — role palette (opaque faces, readable on white). */
   --blk-def-stroke: oklch(0.52 0.14 255);
@@ -533,7 +532,6 @@
   --vscode-hl-entry: #4fc1ff;
 
   --grid-blocked-bg: #141c17;
-  --grid-blocked-image: url('/assets/grid-rock-dark.svg');
 
   /* Assemble puzzle blocks — muted editor palette (no neon flood). */
   --blk-def-stroke: oklch(0.72 0.11 250);

@@ -18,29 +18,40 @@ var (
 	plainBoardTokenRe   = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
 	dottedBoardTokenRe  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_-]|\.[A-Za-z0-9_-]){0,127}$`)
 	workdayBoardTokenRe = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{0,62})\.(wd\d{1,3})/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$`)
+	twoPartBoardTokenRe = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,126})/[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,126})$`)
 
-	greenhouseBoardRe = regexp.MustCompile(`(?i)(?:(?:job-)?boards(?:-api)?(?:\.eu)?\.greenhouse\.io)/(?:v1/boards/)?(?:embed/)?([a-zA-Z0-9_-]+)`)
-	leverBoardRe      = regexp.MustCompile(`(?i)jobs\.lever\.co/([a-zA-Z0-9._-]+)`)
-	ashbyBoardRe      = regexp.MustCompile(`(?i)(?:jobs\.ashbyhq\.com|api\.ashbyhq\.com/posting-api/job-board)/([a-zA-Z0-9._-]+)`)
-	workableBoardRe   = regexp.MustCompile(`(?i)(?:apply\.workable\.com|([a-zA-Z0-9-]+)\.workable\.com)`)
-	recruiteeBoardRe  = regexp.MustCompile(`(?i)([a-zA-Z0-9-]+)\.recruitee\.com`)
-	smartRecruitersRe = regexp.MustCompile(`(?i)(?:jobs|careers)\.smartrecruiters\.com/([a-zA-Z0-9_-]+)`)
-	ripplingBoardRe   = regexp.MustCompile(`(?i)ats\.rippling\.com/([a-zA-Z0-9_-]+)`)
-	gemBoardRe        = regexp.MustCompile(`(?i)jobs\.gem\.com/([a-zA-Z0-9_-]+)`)
-	breezyBoardRe     = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.breezy\.hr$`)
-	personioBoardRe   = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.jobs\.personio\.(?:de|com)$`)
-	bambooBoardRe     = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.bamboohr\.com$`)
-	workdayHostRe     = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.(wd\d{1,3})\.myworkdayjobs\.com$`)
-	workdayLocaleRe   = regexp.MustCompile(`^[a-z]{2}-[A-Z]{2}$`)
-	pinpointBoardRe   = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.pinpointhq\.com$`)
-	teamtailorBoardRe = regexp.MustCompile(`(?i)^(?:(?:careers|jobs)\.)?([a-z0-9-]+)\.teamtailor\.com$`)
-	doverBoardRe      = regexp.MustCompile(`(?i)app\.dover\.(?:com|io)/(?:apply|jobs)/([a-zA-Z0-9._-]+)`)
-	jazzhrBoardRe     = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.applytojob\.com$`)
-	jobviteBoardRe    = regexp.MustCompile(`(?i)jobs\.jobvite\.com/([a-zA-Z0-9_-]+)`)
-	comeetBoardRe     = regexp.MustCompile(`(?i)(?:www\.)?comeet\.com/jobs/([a-zA-Z0-9._-]+)/([a-zA-Z0-9._-]+)`)
-	icimsHostRe       = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.icims\.com$`)
-	taleoHostRe       = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.taleo\.net$`)
-	taleoSectionRe    = regexp.MustCompile(`(?i)/careersection/([a-z0-9_-]+)`)
+	greenhouseHostRe      = regexp.MustCompile(`(?i)^(?:job-)?boards(?:-api)?(?:\.eu)?\.greenhouse\.io$`)
+	greenhousePathRe      = regexp.MustCompile(`(?i)^/(?:v1/boards/)?(?:embed/)?([a-zA-Z0-9_-]+)`)
+	leverHostRe           = regexp.MustCompile(`(?i)^jobs\.lever\.co$`)
+	leverPathRe           = regexp.MustCompile(`(?i)^/([a-zA-Z0-9._-]+)`)
+	ashbyJobsHostRe       = regexp.MustCompile(`(?i)^jobs\.ashbyhq\.com$`)
+	ashbyAPIHostRe        = regexp.MustCompile(`(?i)^api\.ashbyhq\.com$`)
+	ashbyAPIPathRe        = regexp.MustCompile(`(?i)^/posting-api/job-board/([a-zA-Z0-9._-]+)`)
+	workableSubHostRe     = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.workable\.com$`)
+	recruiteeHostRe       = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.recruitee\.com$`)
+	smartRecruitersHostRe = regexp.MustCompile(`(?i)^(?:jobs|careers)\.smartrecruiters\.com$`)
+	smartRecruitersPathRe = regexp.MustCompile(`(?i)^/([a-zA-Z0-9_-]+)`)
+	ripplingHostRe        = regexp.MustCompile(`(?i)^ats\.rippling\.com$`)
+	ripplingPathRe        = regexp.MustCompile(`(?i)^/([a-zA-Z0-9_-]+)`)
+	gemHostRe             = regexp.MustCompile(`(?i)^jobs\.gem\.com$`)
+	gemPathRe             = regexp.MustCompile(`(?i)^/([a-zA-Z0-9_-]+)`)
+	breezyBoardRe         = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.breezy\.hr$`)
+	personioBoardRe       = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.jobs\.personio\.(?:de|com)$`)
+	bambooBoardRe         = regexp.MustCompile(`(?i)^([a-zA-Z0-9-]+)\.bamboohr\.com$`)
+	workdayHostRe         = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.(wd\d{1,3})\.myworkdayjobs\.com$`)
+	workdayLocaleRe       = regexp.MustCompile(`^[a-z]{2}-[A-Z]{2}$`)
+	pinpointBoardRe       = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.pinpointhq\.com$`)
+	teamtailorBoardRe     = regexp.MustCompile(`(?i)^(?:(?:careers|jobs)\.)?([a-z0-9-]+)\.teamtailor\.com$`)
+	doverHostRe           = regexp.MustCompile(`(?i)^app\.dover\.(?:com|io)$`)
+	doverPathRe           = regexp.MustCompile(`(?i)^/(?:apply|jobs)/([a-zA-Z0-9._-]+)`)
+	jazzhrBoardRe         = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.applytojob\.com$`)
+	jobviteHostRe         = regexp.MustCompile(`(?i)^jobs\.jobvite\.com$`)
+	jobvitePathRe         = regexp.MustCompile(`(?i)^/([a-zA-Z0-9_-]+)`)
+	comeetHostRe          = regexp.MustCompile(`(?i)^(?:www\.)?comeet\.com$`)
+	comeetPathRe          = regexp.MustCompile(`(?i)^/jobs/([a-zA-Z0-9._-]+)/([a-zA-Z0-9._-]+)`)
+	icimsHostRe           = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.icims\.com$`)
+	taleoHostRe           = regexp.MustCompile(`(?i)^([a-z0-9-]+)\.taleo\.net$`)
+	taleoSectionRe        = regexp.MustCompile(`(?i)/careersection/([a-z0-9_-]+)`)
 
 	workableReserved   = map[string]bool{"www": true, "jobs": true, "apply": true, "j": true, "api": true, "careers": true, "view": true}
 	reservedSubdomains = map[string]bool{"www": true, "app": true, "api": true, "jobs": true, "careers": true}
@@ -65,6 +76,8 @@ func ValidBoardToken(provider, token string) bool {
 	switch strings.ToLower(strings.TrimSpace(provider)) {
 	case "workday":
 		return workdayBoardTokenRe.MatchString(token)
+	case "comeet", "taleo", "oraclehcm":
+		return twoPartBoardTokenRe.MatchString(token)
 	case "career_jsonld":
 		u, err := url.Parse(strings.TrimSpace(token))
 		return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
@@ -99,29 +112,50 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 	if err != nil || u.Host == "" {
 		return ATSBoardRef{}, false
 	}
-	full := u.String()
 	host := strings.ToLower(u.Hostname())
+	path := u.Path
 
-	if m := greenhouseBoardRe.FindStringSubmatch(full); len(m) == 2 {
-		tok := m[1]
-		if strings.Contains(strings.ToLower(u.Path), "/embed/") {
+	if greenhouseHostRe.MatchString(host) {
+		tok := ""
+		if strings.Contains(strings.ToLower(path), "/embed/") {
 			tok = strings.TrimSpace(u.Query().Get("for"))
+		} else if m := greenhousePathRe.FindStringSubmatch(path); len(m) == 2 {
+			tok = m[1]
 		}
 		if tok != "" && !strings.EqualFold(tok, "embed") && plainBoardTokenRe.MatchString(tok) {
 			return ATSBoardRef{Provider: "greenhouse", Token: tok, NameHint: humanizeToken(tok)}, true
 		}
 		return ATSBoardRef{}, false
 	}
-	if m := leverBoardRe.FindStringSubmatch(full); len(m) == 2 {
-		tok := strings.Trim(m[1], ".")
-		return ATSBoardRef{Provider: "lever", Token: tok, NameHint: humanizeToken(tok)}, true
+	if leverHostRe.MatchString(host) {
+		if m := leverPathRe.FindStringSubmatch(path); len(m) == 2 {
+			tok := strings.Trim(m[1], ".")
+			if tok != "" && !reservedSubdomains[strings.ToLower(tok)] && dottedBoardTokenRe.MatchString(tok) {
+				return ATSBoardRef{Provider: "lever", Token: tok, NameHint: humanizeToken(tok)}, true
+			}
+		}
+		return ATSBoardRef{}, false
 	}
-	if m := ashbyBoardRe.FindStringSubmatch(full); len(m) == 2 {
-		tok := strings.Trim(m[1], ".")
-		return ATSBoardRef{Provider: "ashby", Token: tok, NameHint: humanizeToken(tok)}, true
+	if ashbyJobsHostRe.MatchString(host) {
+		if m := leverPathRe.FindStringSubmatch(path); len(m) == 2 {
+			tok := strings.Trim(m[1], ".")
+			if tok != "" && !reservedSubdomains[strings.ToLower(tok)] && dottedBoardTokenRe.MatchString(tok) {
+				return ATSBoardRef{Provider: "ashby", Token: tok, NameHint: humanizeToken(tok)}, true
+			}
+		}
+		return ATSBoardRef{}, false
+	}
+	if ashbyAPIHostRe.MatchString(host) {
+		if m := ashbyAPIPathRe.FindStringSubmatch(path); len(m) == 2 {
+			tok := strings.Trim(m[1], ".")
+			if tok != "" && !reservedSubdomains[strings.ToLower(tok)] && dottedBoardTokenRe.MatchString(tok) {
+				return ATSBoardRef{Provider: "ashby", Token: tok, NameHint: humanizeToken(tok)}, true
+			}
+		}
+		return ATSBoardRef{}, false
 	}
 	if m := workdayHostRe.FindStringSubmatch(host); len(m) == 3 {
-		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
+		parts := strings.Split(strings.Trim(path, "/"), "/")
 		if len(parts) > 0 && workdayLocaleRe.MatchString(parts[0]) {
 			parts = parts[1:]
 		}
@@ -133,30 +167,42 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 		}
 		return ATSBoardRef{}, false
 	}
-	if m := workableBoardRe.FindStringSubmatch(full); len(m) >= 1 {
-		tok := ""
-		if len(m) >= 2 && m[1] != "" {
-			tok = m[1]
-		} else if parts := strings.Split(strings.Trim(u.Path, "/"), "/"); len(parts) > 0 {
-			tok = parts[0]
+	if host == "apply.workable.com" {
+		if parts := strings.Split(strings.Trim(path, "/"), "/"); len(parts) > 0 {
+			tok := strings.TrimSpace(parts[0])
+			if tok != "" && !workableReserved[strings.ToLower(tok)] && dottedBoardTokenRe.MatchString(tok) {
+				return ATSBoardRef{Provider: "workable", Token: tok, NameHint: humanizeToken(tok)}, true
+			}
 		}
-		tok = strings.TrimSpace(tok)
+		return ATSBoardRef{}, false
+	}
+	if m := workableSubHostRe.FindStringSubmatch(host); len(m) == 2 {
+		tok := strings.TrimSpace(m[1])
 		if tok != "" && !workableReserved[strings.ToLower(tok)] {
 			return ATSBoardRef{Provider: "workable", Token: tok, NameHint: humanizeToken(tok)}, true
 		}
 		return ATSBoardRef{}, false
 	}
-	if m := recruiteeBoardRe.FindStringSubmatch(u.Host); len(m) == 2 && !strings.EqualFold(m[1], "www") {
+	if m := recruiteeHostRe.FindStringSubmatch(host); len(m) == 2 && !strings.EqualFold(m[1], "www") {
 		return ATSBoardRef{Provider: "recruitee", Token: m[1], NameHint: humanizeToken(m[1])}, true
 	}
-	if m := smartRecruitersRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "smartrecruiters", Token: m[1], NameHint: humanizeToken(m[1])}, true
+	if smartRecruitersHostRe.MatchString(host) {
+		if m := smartRecruitersPathRe.FindStringSubmatch(path); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Provider: "smartrecruiters", Token: m[1], NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
 	}
-	if m := ripplingBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "rippling", Token: m[1], NameHint: humanizeToken(m[1])}, true
+	if ripplingHostRe.MatchString(host) {
+		if m := ripplingPathRe.FindStringSubmatch(path); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Provider: "rippling", Token: m[1], NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
 	}
-	if m := gemBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "gem", Token: m[1], NameHint: humanizeToken(m[1])}, true
+	if gemHostRe.MatchString(host) {
+		if m := gemPathRe.FindStringSubmatch(path); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Provider: "gem", Token: m[1], NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
 	}
 	for _, hSpec := range []struct {
 		name string
@@ -173,14 +219,23 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 			return ATSBoardRef{Provider: hSpec.name, Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
 		}
 	}
-	if m := doverBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "dover", Token: m[1], NameHint: humanizeToken(m[1])}, true
+	if doverHostRe.MatchString(host) {
+		if m := doverPathRe.FindStringSubmatch(path); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Provider: "dover", Token: m[1], NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
 	}
-	if m := jobviteBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "jobvite", Token: m[1], NameHint: humanizeToken(m[1])}, true
+	if jobviteHostRe.MatchString(host) {
+		if m := jobvitePathRe.FindStringSubmatch(path); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Provider: "jobvite", Token: m[1], NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
 	}
-	if m := comeetBoardRe.FindStringSubmatch(full); len(m) == 3 {
-		return ATSBoardRef{Provider: "comeet", Token: m[1] + "/" + m[2], NameHint: humanizeToken(m[2])}, true
+	if comeetHostRe.MatchString(host) {
+		if m := comeetPathRe.FindStringSubmatch(path); len(m) == 3 {
+			return ATSBoardRef{Provider: "comeet", Token: m[1] + "/" + m[2], NameHint: humanizeToken(m[2])}, true
+		}
+		return ATSBoardRef{}, false
 	}
 	if m := icimsHostRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
 		slug := strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(m[1]), "careers-"), "jobs-")

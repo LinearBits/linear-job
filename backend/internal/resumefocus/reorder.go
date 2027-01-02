@@ -4,6 +4,7 @@
 package resumefocus
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -284,7 +285,7 @@ func mergeMissingJSONFields(source, output map[string]json.RawMessage) bool {
 	changed := false
 	for key, sourceValue := range source {
 		outputValue, exists := output[key]
-		if !exists {
+		if !exists || bytes.Equal(bytes.TrimSpace(outputValue), []byte("null")) {
 			output[key] = sourceValue
 			changed = true
 			continue

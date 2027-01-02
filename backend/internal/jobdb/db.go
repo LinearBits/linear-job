@@ -127,7 +127,7 @@ func Uint64LimitCheck(size uint64, limit int64) bool {
 // RuneFromUint64 converts code to a valid Unicode scalar value, returning false
 // when out of range.
 func RuneFromUint64(code uint64) (rune, bool) {
-	if code > utf8.MaxRune {
+	if code > utf8.MaxRune || !utf8.ValidRune(rune(code)) {
 		return 0, false
 	}
 	return rune(code), true

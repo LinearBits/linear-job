@@ -44,6 +44,9 @@ select revision, ciphertext from jobs.private_follow_ups where profile_id = $1::
 // Compare and swap in SQL even though the caller authenticated the previous
 // ciphertext: neither a concurrent edit nor deletion may be overwritten.
 func (repo FollowUpRepository) Replace(ctx context.Context, profile string, previous int64, sealed []byte) (bool, error) {
+	if repo.db == nil {
+		return false, errors.New("private tracker unavailable")
+	}
 	if previous == 0 {
 		tag, err := repo.db.Exec(ctx, `
 insert into jobs.private_follow_ups (profile_id, revision, ciphertext)

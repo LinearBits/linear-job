@@ -69,9 +69,9 @@ func CanonicalizeExtensionURL(raw string) (string, error) {
 		parsed.Host = hostname
 	}
 	query := parsed.Query()
-	for key := range query {
+	for key, vals := range query {
 		lower := strings.ToLower(key)
-		publicJobToken := extensionPublicJobToken(parsed, lower)
+		publicJobToken := extensionPublicJobToken(parsed, lower, vals)
 		if !publicJobToken && (strings.HasPrefix(lower, "utm_") || strings.Contains(lower, "token") || extensionTrackingParam(lower) || extensionSensitiveParam(lower)) {
 			query.Del(key)
 		}
@@ -85,8 +85,8 @@ func CanonicalizeExtensionURL(raw string) (string, error) {
 	return parsed.String(), nil
 }
 
-func extensionPublicJobToken(parsed *url.URL, key string) bool {
-	if parsed == nil || key != "token" {
+func extensionPublicJobToken(parsed *url.URL, key string, vals []string) bool {
+	if parsed == nil || key != "token" || len(vals) != 1 {
 		return false
 	}
 	host := strings.ToLower(parsed.Hostname())
@@ -97,7 +97,7 @@ func extensionPublicJobToken(parsed *url.URL, key string) bool {
 	if strings.TrimSuffix(strings.ToLower(parsed.EscapedPath()), "/") != "/embed/job_app" || strings.TrimSpace(parsed.Query().Get("for")) == "" {
 		return false
 	}
-	token := parsed.Query().Get("token")
+	token := vals[0]
 	if token == "" {
 		return false
 	}

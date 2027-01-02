@@ -474,15 +474,14 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	} else {
 		classification = h.classify(ctx, profile.ProfileID, subject, fromAddr, bodyText)
 	}
-	if !flood && !isForward && trustedThread && classification.Confidence >= 55 {
-		if activityErr := h.repo.RecordRecruiterActivity(ctx, profile.ProfileID, thread.ApplicationID, classification.Label, msg.ReceivedAt); activityErr != nil {
-			slog.WarnContext(ctx, "mailinbound: application activity failed", "message", msg.ID, "error", activityErr)
-		}
-	}
 	label := classification.Label
 	// Only a reply quoting mail the candidate sent moves a stage. Failed stage
 	// writes stay unlabeled and return 500 so retries preserve the transition.
-	if !isForward && trustedThread && classification.Confidence >= 60 {
+	if !flood && !isForward && trustedThread && classification.Confidence >= 60 {
+		if activityErr := h.repo.RecordRecruiterActivity(ctx, profile.ProfileID, thread.ApplicationID, label, msg.ReceivedAt); activityErr != nil {
+			slog.WarnContext(ctx, "mailinbound: application activity failed", "message", msg.ID, "error", activityErr)
+		}
+		notifiedChange := false
 		if status := applicationStatusForMailLabel(label); status != "" && thread.ApplicationID != "" {
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status, msg.ReceivedAt); err != nil {
 				telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "application_transition", "eventType", eventType)
@@ -491,7 +490,11 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			if h.onApplicationChange != nil {
 				// Let the interview record land before clients read the new stage and calendar.
 				defer h.onApplicationChange(ctx, profile.ProfileID, thread.ApplicationID)
+				notifiedChange = true
 			}
+		}
+		if !notifiedChange && label == "assessment_invite" && thread.ApplicationID != "" && h.onApplicationChange != nil {
+			defer h.onApplicationChange(ctx, profile.ProfileID, thread.ApplicationID)
 		}
 	}
 	if label != "" {

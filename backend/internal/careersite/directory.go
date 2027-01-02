@@ -236,7 +236,7 @@ func SlugsNamed(word string) []string {
 	if len(word) < 3 {
 		return nil
 	}
-	return loadDirectory().byNameWord[strings.ToLower(word)]
+	return slices.Clone(loadDirectory().byNameWord[strings.ToLower(word)])
 }
 
 // Match names the employer whose careers site a link is on: its board on a

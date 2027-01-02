@@ -208,6 +208,10 @@ func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 		}
 		conflict := func() { httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "private tracker changed") }
 		ctx := r.Context()
+		if ws.followUps == nil || ws.tracker == nil {
+			unavailable()
+			return
+		}
 		file, ok := ws.currentTracker(ctx)
 		if !ok {
 			unavailable()

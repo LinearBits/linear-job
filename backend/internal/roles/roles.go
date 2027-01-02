@@ -57,10 +57,10 @@ var (
 	architect = regexp.MustCompile(`\barchitect(?:ure|s)?\b`)
 	// techArchitect is the qualifier that makes an architect title a technology
 	// one: a bare "Architect" or a "Landscape Architect" designs buildings.
-	techArchitect = regexp.MustCompile(`\b(?:software|solutions?|cloud|enterprise|data|security|systems?|technical|technolog\w*|` +
+	techArchitect = regexp.MustCompile(`(?:\b(?:software|solutions?|cloud|enterprise|data|security|systems?|technical|technolog\w*|` +
 		`application|applications|platform|network|infrastructure|integrations?|salesforce|aws|azure|gcp|it|devops|ml|ai|` +
-		`frontend|front[- ]end|backend|back[- ]end|java|\.net|api|database|mobile|web|digital|microservices|kubernetes|` +
-		`identity|servicenow|sap|erp|crm|machine learning|big data|analytics|iot|blockchain|storage)\b`)
+		`frontend|front[- ]end|backend|back[- ]end|java|api|database|mobile|web|digital|microservices|kubernetes|` +
+		`identity|servicenow|sap|erp|crm|machine learning|big data|analytics|iot|blockchain|storage)\b|(?:^|[\s/,(-])\.net\b)`)
 	// techDepartment lets the department vouch for an otherwise unqualified
 	// architect title ("Sr Architect" in Engineering).
 	techDepartment = regexp.MustCompile(`\b(?:engineering|software|technology|it|information technology|data|security|` +

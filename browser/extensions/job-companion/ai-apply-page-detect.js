@@ -49,7 +49,7 @@ export function registerAiApplyPageDetect() {
       /privacy|data protection|personal (data|information)|gdpr|rgpd|dsgvo|lgpd|\bavg\b|ccpa|cpra|consent to (the )?(processing|use)|privacidad|datos personales|proteccion de datos|politique de confidentialite|protection des donnees|donnees personnelles|datenschutz|personenbezogene daten|privacidade|protecao de dados|dados pessoais|informativa sulla privacy|riservatezza|protezione dei dati|dati personali|privacyverklaring|gegevensbescherming|persoonsgegevens/;
     // Consents that mention privacy but ask for something else.
     const OTHER_ACT_RE =
-      /\bcredit\b|consumer report|investigat|\breferences?\b|contact.{0,40}(employer|supervisor|manager)|\bsms\b|\btexts\b|\btext messag|whatsapp|phone calls?|marketing|newsletter|promotion|receiv(e|ing).{0,40}(e ?mails?|communications?|updates|offers|alerts)|\brecording|be(ing)? recorded|record (the|my|your|this)|automated|artificial intelligence|\b(?:using|by|via|with|for) ai\b|\bai (?:review|screen|tool|system|model|scoring|interview|assessment|processing|decision)|biometric|facial|fingerprint|medical|\bhealth\b|genetic|photograph|likeness|assessment|credito|crediticio|boletin|llamadas|grabacion|inteligencia artificial|biometr|medico|salud|sante|enregistrement|intelligence artificielle|biometriq|werbung|anrufe|aufzeichnung|kunstliche intelligenz|gesundheit|marketingzwecke|publicidade|ligacoes|gravacao|inteligencia artificial|saude|pubblicita|telefonate|registrazione|intelligenza artificiale|salute|nieuwsbrief|telefoongesprek|opname|kunstmatige intelligentie|gezondheid|krediet/;
+      /\bcredit\b|consumer report|investigat|\breferences?\b|contact.{0,40}(employer|supervisor|manager)|\bsms\b|\btexts\b|\btext messag|whatsapp|phone calls?|marketing|newsletter|promotion|receiv(e|ing).{0,40}(e ?mails?|communications?|updates|offers|alerts)|\brecording|be(ing)? recorded|record (the|my|your|this)|automated|artificial intelligence|\b(?:using|by|via|with|for) ai\b|\bai (?:review|screen|tool|system|model|scoring|interview|assessment|processing|decision)|biometric|facial|fingerprint|medical|\bhealth\b|genetic|photograph|likeness|assessment|credito|crediticio|boletin|boletines?|llamadas|grabacion|inteligencia artificial|biometr|medico|salud|anuncios?|personalizad|promocion|comunicacion|ofertas|novedades|recib(ir|iendo).{0,40}(correos?|mensajes?|avisos?|alertas?|anuncios?|ofertas?|novedades?|actualizaciones?)|sante|enregistrement|intelligence artificielle|biometriq|publicite|offres|actualites|werbung|werbe|angebote|mitteilungen|anrufe|aufzeichnung|kunstliche intelligenz|gesundheit|marketingzwecke|publicidade|promocoes|novidades|ligacoes|gravacao|inteligencia artificial|saude|pubblicita|aggiornamenti|offerte|telefonate|registrazione|intelligenza artificiale|salute|nieuwsbrief|promoties|aanbiedingen|reclame|telefoongesprek|opname|kunstmatige intelligentie|gezondheid|krediet/;
     const CITES_PRIVACY_RE =
       /\b(as (described|set out|outlined|stated|explained|detailed|specified|provided)|in accordance|in line|according|consistent|subject|pursuant|under|per|segun|de acuerdo con|conforme|conformement|selon|gemass|laut|entsprechend|de acordo|segundo|ai sensi|secondo|conform|overeenkomstig|volgens)\b.{0,70}(privacy|data protection|gdpr|rgpd|dsgvo|lgpd|\bavg\b|ccpa|cpra|privacidad|confidentialite|datenschutz|privacidade|riservatezza|privacyverklaring|gegevensbescherming)/;
     const DATA_USE_RE =
@@ -61,6 +61,11 @@ export function registerAiApplyPageDetect() {
       (!CITES_PRIVACY_RE.test(signature) || DATA_USE_RE.test(signature));
     const CONTRACT_TERMS_RE =
       /\bterms\b|\bconditions\b|\bagreement\b|\bcontract\b|\bterminos\b|\bcondiciones\b|\bacuerdo\b|\bcontrato\b|\bconditions generales\b|\bcontrat\b|\bagb\b|\bnutzungsbedingungen\b|\bvertrag\b|\btermos\b|\bcondicoes\b|\btermini\b|\bcondizioni\b|\bcontratto\b|\bvoorwaarden\b|\bovereenkomst\b/;
+    const isAutoAllowedPrivacyConsent = (visibleStatement) =>
+      Boolean(visibleStatement) &&
+      privacyOnly(visibleStatement) &&
+      !CONTRACT_TERMS_RE.test(visibleStatement) &&
+      !DECLARATION_RE.test(visibleStatement);
     const SIGNATURE_RE =
       /signature|sign your (full )?name|type your (full |legal )?name|i hereby|i certify|i attest|i acknowledge|digital sign|e sign|firma|firmar|assinatura|assinar|unterschrift|unterschreiben|handtekening|ondertekenen/;
     // A native "I am human" control is a CAPTCHA too: report it, never answer it.
@@ -551,9 +556,10 @@ export function registerAiApplyPageDetect() {
         out.push({
           el,
           label: cleanLabel(label) || 'Terms and conditions',
+          visibleText,
           required,
           attestation,
-          autoAllowed: privacyOnly(signature) && !CONTRACT_TERMS_RE.test(visibleText),
+          autoAllowed: isAutoAllowedPrivacyConsent(visibleText),
         });
       }
       return out;
@@ -564,7 +570,9 @@ export function registerAiApplyPageDetect() {
       NOT_CONSENT,
       LEGAL_ATTEST_RE,
       DECLARATION_RE,
+      PRIVACY_CONSENT_RE,
       privacyOnly,
+      isAutoAllowedPrivacyConsent,
       CONTRACT_TERMS_RE,
       SIGNATURE_RE,
       CAPTCHA_FIELD,

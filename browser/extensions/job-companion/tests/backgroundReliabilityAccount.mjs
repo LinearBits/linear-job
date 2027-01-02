@@ -314,6 +314,136 @@ export async function runReliabilityAccountTests(harness, { operation, clone }) 
   assert.equal(storage.linearJobSettings.apiBase, 'https://api.example.com');
   assert.equal(JSON.stringify(storage).includes('notes'), false);
 
+  // Protected archives survive MAX_ARCHIVED_ACCOUNTS eviction, and a storage quota failure
+  // aborts the switch without dropping other accounts' queues, dead letters, or notes.
+  harness.setFetchMode('success');
+  harness.setBootstrapProfiles({
+    'token-1': { profileId: 'profile-1', fullName: 'Person 1' },
+    'token-2': { profileId: 'profile-2', fullName: 'Person 2' },
+    'token-3': { profileId: 'profile-3', fullName: 'Person 3' },
+    'token-4': { profileId: 'profile-4', fullName: 'Person 4' },
+    'token-5': { profileId: 'profile-5', fullName: 'Person 5' },
+  });
+  const makeQueueItem = (id) => ({
+    ...clone(dueOperation),
+    id,
+    payload: {
+      ...clone(dueOperation.payload),
+      clientEventId: id,
+      url: `https://jobs.example.com/job/${id}`,
+      canonicalUrl: `https://jobs.example.com/job/${id}`,
+      detection: { ...clone(dueOperation.payload.detection), fingerprint: `fp-${id}` },
+    },
+  });
+  const reconnectA = await send({
+    action: 'setSettings',
+    settings: { apiBase: 'https://api.example.com', connectionToken: 'replacement-token' },
+  });
+  assert.equal(reconnectA.ok, true);
+  assert.equal(storage.linearJobAccountIdV1, 'https://api.example.com|profile-a');
+
+  storage.linearJobOutbox = [makeQueueItem('outbox-a')];
+  storage.linearJobDeadLetters = [makeQueueItem('dead-a')];
+  storage.linearJobNotesTags = { 'job-a': { notes: 'Active A note' } };
+  storage.linearJobAccountDataV1 = {
+    'https://api.example.com|empty-cache-1': { linearJobOutbox: [], linearJobDeadLetters: [], linearJobNotesTags: {} },
+    'https://api.example.com|profile-1': {
+      linearJobOutbox: [makeQueueItem('outbox-1')],
+      linearJobDeadLetters: [makeQueueItem('dead-1')],
+      linearJobNotesTags: { 'job-1': { notes: 'Note 1' } },
+    },
+    'https://api.example.com|profile-2': {
+      linearJobOutbox: [makeQueueItem('outbox-2')],
+      linearJobDeadLetters: [],
+      linearJobNotesTags: { 'job-2': { notes: 'Note 2' } },
+    },
+    'https://api.example.com|profile-3': {
+      linearJobOutbox: [makeQueueItem('outbox-3')],
+      linearJobDeadLetters: [makeQueueItem('dead-3')],
+      linearJobNotesTags: {},
+    },
+    'https://api.example.com|profile-4': {
+      linearJobOutbox: [makeQueueItem('outbox-4')],
+      linearJobDeadLetters: [],
+      linearJobNotesTags: { 'job-4': { notes: 'Note 4' } },
+    },
+    'https://api.example.com|profile-5': {
+      linearJobOutbox: [makeQueueItem('outbox-5')],
+      linearJobDeadLetters: [],
+      linearJobNotesTags: { 'job-5': { notes: 'Note 5' } },
+    },
+  };
+
+  const capSafeSwitch = await send({
+    action: 'setSettings',
+    settings: { connectionToken: 'other-account-token' },
+  });
+  assert.equal(capSafeSwitch.ok, true);
+  assert.equal(storage.linearJobAccountIdV1, 'https://api.example.com|profile-b');
+  assert.equal(
+    'https://api.example.com|empty-cache-1' in storage.linearJobAccountDataV1,
+    false,
+    'disposable cache-only archive may still be evicted by cap',
+  );
+  for (const id of ['profile-1', 'profile-2', 'profile-3', 'profile-4', 'profile-5', 'profile-a']) {
+    const key = `https://api.example.com|${id}`;
+    assert.ok(key in storage.linearJobAccountDataV1, `${key} preserved past archive cap`);
+  }
+
+  for (const [token, profileId, outboxId, deadId, noteKey] of [
+    ['token-1', 'profile-1', 'outbox-1', 'dead-1', 'job-1'],
+    ['token-2', 'profile-2', 'outbox-2', null, 'job-2'],
+    ['token-3', 'profile-3', 'outbox-3', 'dead-3', null],
+    ['token-4', 'profile-4', 'outbox-4', null, 'job-4'],
+    ['token-5', 'profile-5', 'outbox-5', null, 'job-5'],
+    ['replacement-token', 'profile-a', 'outbox-a', 'dead-a', 'job-a'],
+  ]) {
+    const paired = await send({ action: 'setSettings', settings: { connectionToken: token } });
+    assert.equal(paired.ok, true);
+    assert.equal(storage.linearJobAccountIdV1, `https://api.example.com|${profileId}`);
+    assert.deepEqual(
+      storage.linearJobOutbox.map((item) => item.id),
+      [outboxId],
+    );
+    assert.deepEqual(
+      storage.linearJobDeadLetters.map((item) => item.id),
+      deadId ? [deadId] : [],
+    );
+    assert.deepEqual(
+      Object.keys(storage.linearJobNotesTags || {}),
+      noteKey ? [noteKey] : [],
+    );
+  }
+
+  const snapshotBeforeQuota = {
+    accountId: storage.linearJobAccountIdV1,
+    outbox: clone(storage.linearJobOutbox),
+    deadLetters: clone(storage.linearJobDeadLetters),
+    notes: clone(storage.linearJobNotesTags),
+    archives: clone(storage.linearJobAccountDataV1),
+  };
+  harness.setStorageSetHook((values) => {
+    if (
+      values.linearJobAccountDataV1 &&
+      Object.keys(values.linearJobAccountDataV1).length > 3
+    ) {
+      throw new Error('QuotaExceededError: quota exceeded while writing archives');
+    }
+  });
+  const quotaFailed = await send({
+    action: 'setSettings',
+    settings: { connectionToken: 'other-account-token' },
+  });
+  assert.equal(quotaFailed.ok, false);
+  assert.match(quotaFailed.error, /storage is full|quota/i);
+  assert.equal(storage.linearJobAccountIdV1, snapshotBeforeQuota.accountId);
+  assert.deepEqual(storage.linearJobOutbox, snapshotBeforeQuota.outbox);
+  assert.deepEqual(storage.linearJobDeadLetters, snapshotBeforeQuota.deadLetters);
+  assert.deepEqual(storage.linearJobNotesTags, snapshotBeforeQuota.notes);
+  assert.deepEqual(storage.linearJobAccountDataV1, snapshotBeforeQuota.archives);
+  harness.setStorageSetHook(null);
+  harness.setBootstrapProfiles({});
+
   assert.equal(typeof listeners.installed, 'function');
   assert.equal(typeof listeners.startup, 'function');
 }

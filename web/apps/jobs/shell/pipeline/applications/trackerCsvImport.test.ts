@@ -166,4 +166,53 @@ describe('planCsvImport', () => {
     expect(parseImportStatus('Offer accepted')).toBe('accepted');
     expect(parseImportStatus('Tentative · Review')).toBe('tentative');
   });
+
+  it('rejects impossible calendar dates while keeping valid leap and written dates', () => {
+    expect(parseImportDate('2026-02-31')).toBeNull();
+    expect(parseImportDate('Feb 30, 2026')).toBeNull();
+    expect(parseImportDate('2025-02-29')).toBeNull();
+    expect(parseImportDate('2026-04-31')).toBeNull();
+    expect(parseImportDate('2024-02-29')).toBe('2024-02-29');
+    expect(parseImportDate('Feb 29, 2024')).toBe('2024-02-29');
+    expect(parseImportDate('Nov 2, 2026')).toBe('2026-11-02');
+    expect(parseImportDate('2 November 2026')).toBe('2026-11-02');
+  });
+
+  it('only reserves duplicate URLs for eligible valid rows', () => {
+    const invalidThenValid = planCsvImport(
+      [
+        'URL,Title,Status',
+        'https://jobs.example.com/item,,Saved',
+        'https://jobs.example.com/item,Engineer,Applied',
+      ].join('\n'),
+    );
+    expect(invalidThenValid.rows).toEqual([
+      expect.objectContaining({ ok: false, line: 2, reason: 'No role title' }),
+      expect.objectContaining({ ok: true, line: 3, stage: 'applied', title: 'Engineer' }),
+    ]);
+
+    const twoValid = planCsvImport(
+      [
+        'URL,Title,Status',
+        'https://jobs.example.com/item,Engineer,Saved',
+        'https://jobs.example.com/item,Senior Engineer,Applied',
+      ].join('\n'),
+    );
+    expect(twoValid.rows).toEqual([
+      expect.objectContaining({ ok: true, line: 2, stage: 'saved' }),
+      expect.objectContaining({ ok: false, line: 3, reason: 'Same link as row 2' }),
+    ]);
+
+    const allInvalid = planCsvImport(
+      [
+        'URL,Title,Status',
+        'https://jobs.example.com/item,,Saved',
+        'https://jobs.example.com/item,,Applied',
+      ].join('\n'),
+    );
+    expect(allInvalid.rows.map((r) => (r.ok ? r.stage : r.reason))).toEqual([
+      'No role title',
+      'No role title',
+    ]);
+  });
 });

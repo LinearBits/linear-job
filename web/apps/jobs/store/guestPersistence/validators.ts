@@ -148,7 +148,20 @@ export function isValidApplication(value: unknown): value is LocalApplication {
     isStringOrNull(value.appliedAt) &&
     isString(value.createdAt) &&
     isString(value.updatedAt) &&
-    isOptionalOwner(value.ownerProfileId)
+    isOptionalOwner(value.ownerProfileId) &&
+    (value.priority === undefined || isString(value.priority)) &&
+    (value.leadSource === undefined || isString(value.leadSource)) &&
+    (value.employmentType === undefined || isString(value.employmentType)) &&
+    (value.contractType === undefined || isString(value.contractType)) &&
+    (value.workMode === undefined || isString(value.workMode)) &&
+    (value.compMin === undefined || value.compMin === null || isFiniteNumber(value.compMin)) &&
+    (value.compMax === undefined || value.compMax === null || isFiniteNumber(value.compMax)) &&
+    (value.compCurrency === undefined || isString(value.compCurrency)) &&
+    (value.compUnit === undefined || isString(value.compUnit)) &&
+    (value.nextFollowUpAt === undefined ||
+      value.nextFollowUpAt === null ||
+      isString(value.nextFollowUpAt)) &&
+    (value.nextAction === undefined || isString(value.nextAction))
   );
 }
 

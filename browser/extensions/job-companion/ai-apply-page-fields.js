@@ -53,7 +53,8 @@ export function registerAiApplyPageFields() {
       NOT_CONSENT,
       LEGAL_ATTEST_RE,
       DECLARATION_RE,
-      privacyOnly,
+      PRIVACY_CONSENT_RE,
+      isAutoAllowedPrivacyConsent,
       CONTRACT_TERMS_RE,
       SIGNATURE_RE,
       CAPTCHA_FIELD,
@@ -95,6 +96,7 @@ export function registerAiApplyPageFields() {
           kind: type,
           key,
           label: cleanLabel(question) || cleanLabel(name),
+          visibleLabel: cleanLabel(question),
           type,
           options: multiple ? group.map(optionLabel) : ['Yes', 'No'],
           required,
@@ -115,6 +117,7 @@ export function registerAiApplyPageFields() {
         kind,
         key: keyFor(el, kind),
         label: cleanLabel(label) || cleanLabel(el.name),
+        visibleLabel: cleanLabel(label),
         required,
       };
       if (kind === 'select') {
@@ -401,6 +404,9 @@ export function registerAiApplyPageFields() {
           continue;
         }
         const consentItem = field.kind === 'checkbox' ? consentByElement.get(field.els[0]) : null;
+        const visibleStatement = consentItem
+          ? norm(consentItem.visibleText || field.visibleLabel || '')
+          : norm(field.visibleLabel || '');
         const consent =
           field.kind === 'checkbox'
             ? !field.multiple && Boolean(consentItem)
@@ -409,16 +415,18 @@ export function registerAiApplyPageFields() {
               : CONSENT_RE.test(signature) &&
                 !NOT_CONSENT.test(signature) &&
                 !LEGAL_ATTEST_RE.test(signature) &&
-                /\bagree\b|consent|acknowledg|\bcertify|terms|privacy|policy|accept/.test(
-                  signature,
-                );
+                (PRIVACY_CONSENT_RE.test(visibleStatement) ||
+                  CONTRACT_TERMS_RE.test(visibleStatement) ||
+                  /\bagree\b|consent|acknowledg|\bcertify|terms|privacy|policy|accept|acept[oa]|accepter|zustimmen|einverstanden|einwillig|aceito|concordo|accetto|akkoord|toestemm|privacidad|confidentialite|datenschutz|privacidade|riservatezza|privacyverklaring/.test(
+                    signature,
+                  ));
         if (consent) {
           if (!field.required) continue;
           if (
             !accept ||
             (consentItem
               ? !consentItem.autoAllowed
-              : !privacyOnly(signature) || CONTRACT_TERMS_RE.test(norm(field.label)))
+              : !isAutoAllowedPrivacyConsent(visibleStatement))
           ) {
             consentBlocked.push(field.label);
             continue;

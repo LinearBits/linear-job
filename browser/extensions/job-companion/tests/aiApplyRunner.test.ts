@@ -2967,6 +2967,128 @@ describe('AI Apply page routine', () => {
     }
   });
 
+  it('never uses machine field names to auto-accept ambiguous or marketing consents and supports translated selects', async () => {
+    for (const acceptConsents of [false, true]) {
+      for (const name of ['privacy', 'choice']) {
+        const ambiguousHtml = `<form aria-label="Job application">
+          <input type="email" required value="ada@example.com">
+          <label for="c">I agree</label>
+          <input id="c" name="${name}" type="checkbox" required>
+          <button type="submit">Submit application</button>
+        </form>`;
+        const win = newWindow('https://fixture.invalid/apply');
+        win.document.body.innerHTML = ambiguousHtml;
+        const injected = injectPageAction(win);
+        const timing = pageTiming(win);
+        await injected('scope', timing);
+        const completion = await injected('complete', { ...timing, profile: {}, acceptConsents });
+        expect(win.document.getElementById('c').checked).toBe(false);
+        expect(completion.consented).toBe(0);
+        expect(completion.consentBlocked).toContain('I agree');
+      }
+
+      for (const name of ['privacy', 'choice']) {
+        const marketingHtml = `<form aria-label="Job application">
+          <input type="email" required value="ada@example.com">
+          <label for="m">Quiero recibir anuncios personalizados</label>
+          <input id="m" name="${name}" type="checkbox" required>
+          <button type="submit">Submit application</button>
+        </form>`;
+        const win = newWindow('https://fixture.invalid/apply');
+        win.document.body.innerHTML = marketingHtml;
+        const injected = injectPageAction(win);
+        const timing = pageTiming(win);
+        await injected('scope', timing);
+        const completion = await injected('complete', { ...timing, profile: {}, acceptConsents });
+        expect(win.document.getElementById('m').checked).toBe(false);
+        expect(completion.consented).toBe(0);
+        expect(completion.consentBlocked.length + completion.questions.length).toBeGreaterThan(0);
+      }
+
+      const unlabeledSelectHtml = `<form aria-label="Job application">
+        <input type="email" required value="ada@example.com">
+        <select id="u" name="privacy" required>
+          <option value="">Select</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+        <button type="submit">Submit application</button>
+      </form>`;
+      {
+        const win = newWindow('https://fixture.invalid/apply');
+        win.document.body.innerHTML = unlabeledSelectHtml;
+        const injected = injectPageAction(win);
+        const timing = pageTiming(win);
+        await injected('scope', timing);
+        const completion = await injected('complete', { ...timing, profile: {}, acceptConsents });
+        expect(win.document.getElementById('u').value).toBe('');
+        expect(completion.consented).toBe(0);
+        expect(completion.consentBlocked.length).toBe(1);
+      }
+
+      for (const [label, optYes, optNo, name] of [
+        [
+          'I consent to the processing of my personal data according to the privacy policy.',
+          'Yes',
+          'No',
+          'choice',
+        ],
+        [
+          'Doy mi consentimiento para el tratamiento de mis datos personales según la política de privacidad.',
+          'Sí',
+          'No',
+          'choice',
+        ],
+      ] as const) {
+        const boxHtml = `<form aria-label="Job application">
+          <input type="email" required value="ada@example.com">
+          <label for="ok-box">${label}</label>
+          <input id="ok-box" name="${name}" type="checkbox" required>
+          <button type="submit">Submit application</button>
+        </form>`;
+        const boxWin = newWindow('https://fixture.invalid/apply');
+        boxWin.document.body.innerHTML = boxHtml;
+        const boxInjected = injectPageAction(boxWin);
+        const boxTiming = pageTiming(boxWin);
+        await boxInjected('scope', boxTiming);
+        const boxCompletion = await boxInjected('complete', {
+          ...boxTiming,
+          profile: {},
+          acceptConsents,
+        });
+        expect(boxWin.document.getElementById('ok-box').checked).toBe(acceptConsents);
+        expect(boxCompletion.consented).toBe(acceptConsents ? 1 : 0);
+        expect(boxCompletion.consentBlocked).toHaveLength(acceptConsents ? 0 : 1);
+
+        const selectHtml = `<form aria-label="Job application">
+          <input type="email" required value="ada@example.com">
+          <label for="ok-select">${label}</label>
+          <select id="ok-select" name="${name}" required>
+            <option value=""></option>
+            <option value="yes">${optYes}</option>
+            <option value="no">${optNo}</option>
+          </select>
+          <button type="submit">Submit application</button>
+        </form>`;
+        const selectWin = newWindow('https://fixture.invalid/apply');
+        selectWin.document.body.innerHTML = selectHtml;
+        const selectInjected = injectPageAction(selectWin);
+        const selectTiming = pageTiming(selectWin);
+        await selectInjected('scope', selectTiming);
+        const selectCompletion = await selectInjected('complete', {
+          ...selectTiming,
+          profile: {},
+          acceptConsents,
+        });
+        expect(selectWin.document.getElementById('ok-select').value).toBe(
+          acceptConsents ? 'yes' : '',
+        );
+        expect(selectCompletion.consented).toBe(acceptConsents ? 1 : 0);
+        expect(selectCompletion.consentBlocked).toHaveLength(acceptConsents ? 0 : 1);
+      }
+    }
+  });
+
   it('says when an employer page has no form because the job is closed', async () => {
     const closed = [
       '<h1>This job is no longer available</h1><p>Search our open roles.</p>',

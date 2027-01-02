@@ -6,6 +6,18 @@ import { ADOPTED_KEYS, DEVICE_SITE_KEYS } from './background-constants.js';
 import { SITES_ALARM } from './background-sites.js';
 import { NUDGES_KEY, NUDGE_ALARM, SPRINT_ALARM, SPRINT_KEY } from './background-toolkit.js';
 
+const PROTECTED_ARCHIVE_KEY_FALLBACKS = [
+  'linearJobNotesTags',
+  'linearJobCustomRules',
+  'linearJobSnippetsV1',
+];
+
+function hasNonEmptyWorkValue(value) {
+  if (Array.isArray(value)) return value.length > 0;
+  if (isRecord(value)) return Object.keys(value).length > 0;
+  return value != null && value !== '';
+}
+
 function captureModeOf(value) {
   return value === 'automatic' || value === 'ask' ? value : 'manual';
 }
@@ -47,6 +59,36 @@ export function createSettingsManager(deps) {
     resumeAuthenticationOperations,
     flushOutbox,
   } = deps;
+
+  const PROTECTED_ARCHIVE_KEYS = new Set(
+    [
+      OUTBOX_KEY,
+      DEAD_LETTER_KEY,
+      PENDING_KEY,
+      REMINDERS_KEY,
+      WEEKLY_GOAL_KEY,
+      ...PROTECTED_ARCHIVE_KEY_FALLBACKS,
+    ].filter(Boolean),
+  );
+
+  const archiveHasProtectedWork = (archive) =>
+    isRecord(archive) &&
+    Array.from(PROTECTED_ARCHIVE_KEYS).some((key) => hasNonEmptyWorkValue(archive[key]));
+
+  const selectBoundedArchives = (archives, maxArchives) => {
+    const entries = Object.entries(archives);
+    const protectedKeys = new Set(
+      entries.filter(([, archive]) => archiveHasProtectedWork(archive)).map(([key]) => key),
+    );
+    const disposableCap = Math.max(0, maxArchives - protectedKeys.size);
+    const disposableEntries = entries.filter(([key]) => !protectedKeys.has(key));
+    const disposableKeys = new Set(
+      (disposableCap > 0 ? disposableEntries.slice(-disposableCap) : []).map(([key]) => key),
+    );
+    return Object.fromEntries(
+      entries.filter(([key]) => protectedKeys.has(key) || disposableKeys.has(key)),
+    );
+  };
 
   let cachedAppBase = DEFAULT_SETTINGS.appBase;
   let cachedAppBaseLoaded = false;
@@ -447,8 +489,7 @@ export function createSettingsManager(deps) {
         );
         const restored = isRecord(archives[accountId]) ? archives[accountId] : {};
         delete archives[accountId];
-        const trimmedEntries = Object.entries(archives).slice(-MAX_ARCHIVED_ACCOUNTS);
-        const boundedArchives = Object.fromEntries(trimmedEntries);
+        const boundedArchives = selectBoundedArchives(archives, MAX_ARCHIVED_ACCOUNTS);
         const defaults = {
           [OUTBOX_KEY]: [],
           [DEAD_LETTER_KEY]: [],
@@ -472,7 +513,6 @@ export function createSettingsManager(deps) {
           ]),
         );
         scoped[AI_APPLY_STATE_KEY] = { ...scoped[AI_APPLY_STATE_KEY], enabled: false };
-        await telemetry.clear();
         try {
           await extensionApi.storage.local.set({
             ...scoped,
@@ -481,17 +521,14 @@ export function createSettingsManager(deps) {
             [SETTINGS_KEY]: nextRecord,
           });
         } catch (storageError) {
-          if (!/quota/i.test(String(storageError?.message || storageError))) throw storageError;
-          await extensionApi.storage.local.set({
-            ...scoped,
-            [ACCOUNT_DATA_KEY]:
-              prevArchiveKey in boundedArchives
-                ? { [prevArchiveKey]: boundedArchives[prevArchiveKey] }
-                : {},
-            [ACCOUNT_ID_KEY]: accountId,
-            [SETTINGS_KEY]: nextRecord,
-          });
+          if (/quota/i.test(String(storageError?.message || storageError))) {
+            throw new Error(
+              'Extension storage is full, so switching accounts could not archive offline queues or saved notes. Keep your current account connected to retry or clear local data first.',
+            );
+          }
+          throw storageError;
         }
+        await telemetry.clear();
         const previousReminders = stored.linearJobReminders || {};
         for (const key of Object.keys(previousReminders)) {
           await extensionApi.alarms?.clear?.(`${REMINDER_ALARM_PREFIX}${key}`);

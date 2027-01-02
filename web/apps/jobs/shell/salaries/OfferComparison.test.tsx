@@ -69,6 +69,11 @@ describe('OfferComparison', () => {
     expect(parseAmount('')).toBe(0);
     expect(parseAmount('abc')).toBe(0);
     expect(parseAmount('120-150k')).toBe(120_000);
+    expect(parseAmount('120,000-150k')).toBe(120_000);
+    expect(parseAmount('$120 – $150k')).toBe(120_000);
+    expect(parseAmount('-120000')).toBe(0);
+    expect(parseAmount('120abc')).toBe(0);
+    expect(parseAmount('1.2.3')).toBe(0);
     expect(parseAmount('€85.000')).toBe(85_000);
     expect(parseAmount('85 000 €')).toBe(85_000);
     expect(parseAmount('1.2M')).toBe(1_200_000);
@@ -380,29 +385,89 @@ describe('OfferComparison', () => {
         }),
       );
 
+      // Re-clicking Sync without edits does not re-submit clean offers; editing only Globex updates only srv-new.
       fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
-      await waitFor(() => expect(features.updateJobOffer).toHaveBeenCalledTimes(3));
+      expect(await screen.findByText('All saved offers are already up to date.')).toBeTruthy();
+      expect(features.updateJobOffer).toHaveBeenCalledTimes(1);
+
+      type('Globex base salary', '165000');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      await waitFor(() => expect(features.updateJobOffer).toHaveBeenCalledTimes(2));
+      expect(features.updateJobOffer).toHaveBeenLastCalledWith(
+        'srv-new',
+        expect.objectContaining({ baseSalary: 165_000 }),
+      );
       expect(features.createJobOffer).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps a saved offer in its own currency; an edited or new one takes the page’s', async () => {
+    it('keeps each offer in its own currency across unrelated edits unless changed explicitly and avoids false cross-currency winners', async () => {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify([
-          { id: 'a', serverId: 'srv-1', currency: 'USD', name: 'Acme', base: '150000' },
-          { id: 'b', serverId: 'srv-2', currency: 'USD', name: 'Globex', base: '140000' },
+          { id: 'a', serverId: 'srv-1', currency: 'USD', name: 'Acme', base: '100000' },
+          { id: 'b', serverId: 'srv-2', currency: 'EUR', name: 'Globex', base: '135000' },
         ]),
       );
-      features.updateJobOffer.mockImplementation(async (id: string) => ({
-        ok: true,
-        data: { offer: record({ id }) },
-      }));
+      features.listJobOffers.mockResolvedValue([
+        record({
+          id: 'srv-1',
+          companyName: 'Acme',
+          currency: 'USD',
+          baseSalary: 100_000,
+          annualBonusPct: 0,
+          signOnBonus: 0,
+          equityTotal: 0,
+          annualEquity: 0,
+        }),
+        record({
+          id: 'srv-2',
+          companyName: 'Globex',
+          currency: 'EUR',
+          baseSalary: 135_000,
+          annualBonusPct: 0,
+          signOnBonus: 0,
+          equityTotal: 0,
+          annualEquity: 0,
+        }),
+      ]);
+      features.updateJobOffer.mockImplementation(
+        async (id: string, body: Record<string, unknown>) => ({
+          ok: true,
+          data: { offer: record({ id, ...body, annualEquity: 0 }) },
+        }),
+      );
       features.createJobOffer.mockResolvedValue({
         ok: true,
-        data: { offer: record({ id: 'srv-3', currency: 'EUR' }) },
+        data: {
+          offer: record({
+            id: 'srv-3',
+            companyName: 'Initech',
+            currency: 'EUR',
+            baseSalary: 0,
+            annualBonusPct: 0,
+            signOnBonus: 0,
+            annualEquity: 0,
+            equityTotal: 0,
+          }),
+        },
       });
+
       render(<OfferComparison currency="EUR" />);
-      type('Globex base salary', '145000');
+      await waitFor(() => expect(features.listJobOffers).toHaveBeenCalled());
+      await screen.findByDisplayValue('Acme');
+
+      // Mixed currencies format each column with its own unit and suppress false cross-currency ranking/Highest badge.
+      const annualRow = screen.getByRole('rowheader', { name: /Annualized total/ });
+      expect(within(annualRow).getByText(/mixed currencies/i)).toBeTruthy();
+      expect(screen.queryByText('Highest')).toBeNull();
+      expect(totalCells(/Annualized total/)[0]!.textContent).toContain('$');
+      expect(totalCells(/Annualized total/)[1]!.textContent).toContain('€');
+
+      // Editing only Acme's name keeps its USD unit; explicitly changing Globex's currency or editing preserves original USD for Acme.
+      type('Offer 1 name', 'Acme Renamed');
+      fireEvent.change(screen.getByRole('combobox', { name: 'Globex currency' }), {
+        target: { value: 'GBP' },
+      });
       fireEvent.click(screen.getByRole('button', { name: 'Add offer' }));
       type('Offer 3 name', 'Initech');
       fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
@@ -410,14 +475,109 @@ describe('OfferComparison', () => {
       expect(await screen.findByText('Saved 3 offers to your account.')).toBeTruthy();
       expect(features.updateJobOffer).toHaveBeenCalledWith(
         'srv-1',
-        expect.objectContaining({ currency: 'USD' }),
+        expect.objectContaining({ companyName: 'Acme Renamed', currency: 'USD' }),
       );
       expect(features.updateJobOffer).toHaveBeenCalledWith(
         'srv-2',
-        expect.objectContaining({ currency: 'EUR', baseSalary: 145_000 }),
+        expect.objectContaining({ currency: 'GBP' }),
       );
       expect(features.createJobOffer).toHaveBeenCalledWith(
         expect.objectContaining({ companyName: 'Initech', currency: 'EUR' }),
+      );
+    });
+
+    it('refreshes untouched linked drafts from server, skips clean columns on save, and surfaces conflicts on concurrent edits', async () => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { id: 'a', serverId: 'srv-1', currency: 'USD', name: 'Acme', base: '100000' },
+          { id: 'b', name: '', base: '' },
+        ]),
+      );
+      features.listJobOffers.mockResolvedValue([
+        record({
+          id: 'srv-1',
+          companyName: 'Acme',
+          baseSalary: 180_000,
+          annualBonusPct: 0,
+          signOnBonus: 0,
+          annualEquity: 0,
+          equityTotal: 0,
+        }),
+      ]);
+      features.createJobOffer.mockResolvedValue({
+        ok: true,
+        data: { offer: record({ id: 'srv-2', companyName: 'Globex', baseSalary: 150_000 }) },
+      });
+      features.updateJobOffer.mockResolvedValue({
+        ok: true,
+        data: { offer: record({ id: 'srv-1', companyName: 'Acme', baseSalary: 195_000 }) },
+      });
+
+      const first = render(<OfferComparison currency="USD" />);
+      await waitFor(() =>
+        expect(screen.getByRole('textbox', { name: 'Acme base salary' })).toHaveProperty(
+          'value',
+          '180000',
+        ),
+      );
+      // Saving an unrelated second column must not re-submit srv-1.
+      type('Offer 2 name', 'Globex');
+      type('Globex base salary', '150000');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      expect(await screen.findByText('Saved 1 offer to your account.')).toBeTruthy();
+      expect(features.updateJobOffer).not.toHaveBeenCalled();
+      first.unmount();
+
+      // Simulate user editing Acme locally while server copy changed from 180k to 210k.
+      cleanup();
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          {
+            id: 'a',
+            serverId: 'srv-1',
+            currency: 'USD',
+            name: 'Acme',
+            base: '195000',
+            dirty: true,
+            serverSnapshot: {
+              name: 'Acme',
+              base: '180000',
+              bonusPct: '',
+              equity: '',
+              signOn: '',
+              benefits: '',
+              currency: 'USD',
+            },
+          },
+          { id: 'b', name: '', base: '' },
+        ]),
+      );
+      features.listJobOffers.mockResolvedValue([
+        record({
+          id: 'srv-1',
+          companyName: 'Acme',
+          baseSalary: 210_000,
+          annualBonusPct: 0,
+          signOnBonus: 0,
+          annualEquity: 0,
+          equityTotal: 0,
+        }),
+      ]);
+      render(<OfferComparison currency="USD" />);
+      expect(await screen.findByText(/Acme changed on your account/i)).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: 'Acme base salary' })).toHaveProperty(
+        'value',
+        '195000',
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Keep my edits (Acme)' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      await waitFor(() =>
+        expect(features.updateJobOffer).toHaveBeenCalledWith(
+          'srv-1',
+          expect.objectContaining({ baseSalary: 195_000 }),
+        ),
       );
     });
 
@@ -430,6 +590,7 @@ describe('OfferComparison', () => {
       });
       render(<OfferComparison currency="USD" />);
       await screen.findByDisplayValue('Acme');
+      type('Acme base salary', '155000');
       fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
       expect(await screen.findByText('Saved 1 offer to your account.')).toBeTruthy();
       expect(features.createJobOffer).toHaveBeenCalledTimes(1);

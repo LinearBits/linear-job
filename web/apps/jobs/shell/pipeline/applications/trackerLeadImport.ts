@@ -1,6 +1,17 @@
 import { followUpInstant } from '../followUpDay';
-import { parseCsv, planCsvImport, type ImportPlan, type ImportRow } from './trackerCsvImport';
-import type { ParsedXlsxWorkbook } from './trackerXlsx';
+import { parseImportCompensation } from './trackerCompensation';
+import {
+  CSV_IMPORT_LIMIT,
+  importLinkKey,
+  parseCsv,
+  parseImportDate,
+  planCsvImport,
+  type ImportPlan,
+  type ImportRow,
+} from './trackerCsvImport';
+import type { ParsedXlsxSheet, ParsedXlsxWorkbook } from './trackerXlsx';
+
+export { parseImportCompensation };
 
 /**
  * Parses spreadsheet lead, compensation, contract type, and follow-up columns
@@ -33,13 +44,19 @@ export interface ParsedSpreadsheetLeadFields {
 }
 
 export type EnhancedImportRow = ImportRow & {
+  sheetName?: string;
   leadFields?: ParsedSpreadsheetLeadFields;
+  warnings?: string[];
 };
 
 export interface EnhancedImportPlan {
   rows: EnhancedImportRow[];
   overflow: number;
   problem: string | null;
+}
+
+export function importRowKey(row: Pick<EnhancedImportRow, 'sheetName' | 'line'>): string {
+  return row.sheetName ? `${row.sheetName}:${row.line}` : String(row.line);
 }
 
 export function parseImportPriority(raw: string): 'high' | 'medium' | 'low' | undefined {
@@ -138,50 +155,6 @@ export function parseImportWorkMode(
   return undefined;
 }
 
-export function parseImportCompensation(raw: string): {
-  compMin?: number;
-  compMax?: number;
-  compCurrency?: string;
-  compUnit?: ParsedSpreadsheetLeadFields['compUnit'];
-} {
-  const text = raw.trim();
-  if (!text) return {};
-  // A "401k match" is a benefit, not the top of the range.
-  const primary = text.replace(/\b401\s*(?:\(\s*k\s*\)|k\b)/gi, '').split('(')[0] ?? text;
-  const amounts = [...primary.matchAll(/\$?\s*([\d,]+(?:\.\d+)?)\s*(k)?/gi)];
-  // "$180-200k" writes the k once for both ends.
-  const sharedK = !amounts[0]?.[2] && Boolean(amounts[1]?.[2]);
-  const nums = amounts
-    .map((m, index) => {
-      const base = Number((m[1] ?? '').replace(/,/g, ''));
-      if (!Number.isFinite(base) || base <= 0) return null;
-      const thousands = m[2] || (index === 0 && sharedK && base < 1000);
-      return thousands ? Math.round(base * 1000) : Math.round(base);
-    })
-    .filter((n): n is number => n !== null);
-  if (nums.length === 0) return {};
-
-  const min = nums[0]!;
-  const max = nums[1] && nums[1] >= min ? nums[1] : undefined;
-  const lower = primary.toLowerCase();
-  let unit: ParsedSpreadsheetLeadFields['compUnit'];
-  if (/\/\s*hr|\/\s*hour|\bhourly\b|\bper\s+hour\b/.test(lower)) unit = 'hour';
-  else if (/\/\s*day|\bdaily\b|\bper\s+day\b/.test(lower)) unit = 'day';
-  else if (/\/\s*wk|\/\s*week|\bweekly\b/.test(lower)) unit = 'week';
-  else if (/\/\s*mo|\/\s*month|\bmonthly\b/.test(lower)) unit = 'month';
-  else if (/\/\s*yr|\/\s*year|\bannual|\bsalary\b/.test(lower)) unit = 'year';
-  else if (min >= 1000) unit = 'year';
-  else if (min >= 200) unit = 'day';
-  else unit = 'hour';
-
-  return {
-    compMin: min,
-    ...(max ? { compMax: max } : {}),
-    compCurrency: /€/.test(primary) ? 'EUR' : /£/.test(primary) ? 'GBP' : 'USD',
-    compUnit: unit,
-  };
-}
-
 function normHeader(h: string): string {
   return h
     .trim()
@@ -199,13 +172,19 @@ function findColumn(headers: readonly string[], aliases: readonly string[]): num
   return -1;
 }
 
-function parseFollowUpIso(raw: string): string | undefined {
+function parseFollowUpIso(raw: string): { value?: string; error?: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return undefined;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return followUpInstant(trimmed) ?? undefined;
-  const d = new Date(trimmed);
-  if (Number.isNaN(d.getTime())) return undefined;
-  return d.toISOString();
+  if (!trimmed) return {};
+  const validDay = parseImportDate(trimmed);
+  if (!validDay) {
+    return { error: `Invalid follow-up date “${trimmed}”` };
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(trimmed)) {
+    const d = new Date(trimmed);
+    if (!Number.isNaN(d.getTime())) return { value: d.toISOString() };
+  }
+  const iso = followUpInstant(validDay);
+  return iso ? { value: iso } : { error: `Invalid follow-up date “${trimmed}”` };
 }
 
 function csvEscape(cell: string): string {
@@ -285,6 +264,8 @@ export function planSpreadsheetImport(
   );
   const skippedLines = new Set<number>();
   const followUpLines = new Set<number>();
+  const followUpValues = new Map<number, string>();
+  const followUpErrors = new Map<number, string>();
   const preparedRows = nonBlankDataRows.map((rawRow, idx) => {
     const row = Array.from({ length: headers.length }, (_, c) => (rawRow[c] ?? '').trim());
     const rawStatus = statusIdx !== -1 ? (row[statusIdx] ?? '') : '';
@@ -295,6 +276,12 @@ export function planSpreadsheetImport(
     } else if (isFollowUpQueueStage(rawStatus)) {
       followUpLines.add(lineNum);
       if (statusIdx !== -1) row[statusIdx] = 'saved';
+    }
+
+    if (followUpIdx !== -1 && !skippedLines.has(lineNum)) {
+      const followUp = parseFollowUpIso(row[followUpIdx] ?? '');
+      if (followUp.error) followUpErrors.set(lineNum, followUp.error);
+      else if (followUp.value) followUpValues.set(lineNum, followUp.value);
     }
 
     if (needsAppliedCol) {
@@ -313,7 +300,12 @@ export function planSpreadsheetImport(
     return row;
   });
 
-  const basePlan: ImportPlan = planCsvImport(serializeCsvGrid(preparedHeaders, preparedRows));
+  const basePlan: ImportPlan = planCsvImport(serializeCsvGrid(preparedHeaders, preparedRows), {
+    excludeLine: (line) => {
+      if (skippedLines.has(line)) return 'Marked Skipped in sheet';
+      return followUpErrors.get(line) ?? null;
+    },
+  });
   if (basePlan.problem && basePlan.rows.length === 0) {
     return basePlan;
   }
@@ -335,6 +327,7 @@ export function planSpreadsheetImport(
     if (!item.ok) return item;
 
     const leadFields: ParsedSpreadsheetLeadFields = {};
+    const warnings: string[] = [];
     if (priorityIdx !== -1) {
       const p = parseImportPriority(rawRow[priorityIdx] ?? '');
       if (p) leadFields.priority = p;
@@ -358,25 +351,35 @@ export function planSpreadsheetImport(
     );
     if (workMode) leadFields.workMode = workMode;
 
-    if (compIdx !== -1) {
-      const comp = parseImportCompensation(rawRow[compIdx] ?? '');
+    const rawComp = compIdx !== -1 ? (rawRow[compIdx] ?? '').trim() : '';
+    if (rawComp) {
+      const comp = parseImportCompensation(rawComp);
+      if (comp.warning) warnings.push(comp.warning);
       if (comp.compMin !== undefined) leadFields.compMin = comp.compMin;
       if (comp.compMax !== undefined) leadFields.compMax = comp.compMax;
       if (comp.compCurrency) leadFields.compCurrency = comp.compCurrency;
       if (comp.compUnit) leadFields.compUnit = comp.compUnit;
     }
-    if (followUpIdx !== -1) {
-      const nextFollowUpAt = parseFollowUpIso(rawRow[followUpIdx] ?? '');
-      if (nextFollowUpAt) leadFields.nextFollowUpAt = nextFollowUpAt;
-    }
+    const nextFollowUpAt = followUpValues.get(item.line);
+    if (nextFollowUpAt) leadFields.nextFollowUpAt = nextFollowUpAt;
     if (nextActionIdx !== -1) {
       const action = (rawRow[nextActionIdx] ?? '').trim().slice(0, 200);
       if (action) leadFields.nextAction = action;
     }
+    const noteParts: string[] = [];
     if (notesIdx !== -1) {
-      const notes = (rawRow[notesIdx] ?? '').trim().slice(0, 10000);
-      if (notes) leadFields.notes = notes;
+      const rawNotes = (rawRow[notesIdx] ?? '').trim();
+      if (rawNotes) noteParts.push(rawNotes);
     }
+    if (
+      rawComp &&
+      warnings.length > 0 &&
+      !noteParts.some((part) => part.toLowerCase().includes(rawComp.toLowerCase()))
+    ) {
+      noteParts.push(`Compensation: ${rawComp}`);
+    }
+    const combinedNotes = noteParts.join('\n').trim().slice(0, 10000);
+    if (combinedNotes) leadFields.notes = combinedNotes;
 
     const hasLead = Object.keys(leadFields).length > 0;
     const note =
@@ -385,6 +388,7 @@ export function planSpreadsheetImport(
       ...item,
       ...(note ? { note } : {}),
       ...(hasLead ? { leadFields } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   });
 
@@ -392,6 +396,64 @@ export function planSpreadsheetImport(
     rows: enhancedRows,
     overflow: basePlan.overflow,
     problem: basePlan.problem,
+  };
+}
+
+/**
+ * Plans all workbook sheets independently so each sheet keeps its own headers and aliases,
+ * then resolves cross-sheet duplicate links only among eligible rows.
+ */
+export function planAllSheetsImport(sheets: readonly ParsedXlsxSheet[]): EnhancedImportPlan {
+  const usable = sheets.filter((s) => s.headers.length > 0);
+  if (usable.length === 0) {
+    return { rows: [], overflow: 0, problem: 'The file has no rows.' };
+  }
+  const seen = new Map<string, { sheetName: string; line: number }>();
+  const combined: EnhancedImportRow[] = [];
+  let overflow = 0;
+  let firstProblem: string | null = null;
+  let hadAnyValidOrSkippedRows = false;
+
+  for (const sheet of usable) {
+    const subPlan = planSpreadsheetImport(sheet.headers, sheet.rows);
+    overflow += subPlan.overflow;
+    if (subPlan.rows.length > 0) hadAnyValidOrSkippedRows = true;
+    else if (subPlan.problem && !firstProblem) firstProblem = `${sheet.name}: ${subPlan.problem}`;
+    for (const row of subPlan.rows) {
+      if (combined.length >= CSV_IMPORT_LIMIT) {
+        overflow += 1;
+        continue;
+      }
+      if (!row.ok) {
+        combined.push({ ...row, sheetName: sheet.name });
+        continue;
+      }
+      const key = importLinkKey(row.url);
+      if (key) {
+        const earlier = seen.get(key);
+        if (earlier) {
+          combined.push({
+            ok: false,
+            line: row.line,
+            sheetName: sheet.name,
+            url: row.url,
+            title: row.title,
+            company: row.company,
+            reason: `Same link as ${earlier.sheetName} row ${earlier.line}`,
+          });
+          continue;
+        }
+        seen.set(key, { sheetName: sheet.name, line: row.line });
+      }
+      combined.push({ ...row, sheetName: sheet.name });
+    }
+  }
+  return {
+    rows: combined,
+    overflow,
+    problem: hadAnyValidOrSkippedRows
+      ? null
+      : (firstProblem ?? 'The workbook has no applications.'),
   };
 }
 

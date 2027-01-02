@@ -45,6 +45,7 @@ import {
   linesFor,
 } from './selectableResumePdfCanvas';
 import { drawSections } from './selectableResumePdfSections';
+import { buildBidiVisualRuns } from './selectableResumePdfBidi';
 
 export {
   createSelectableResumeContent,
@@ -287,10 +288,13 @@ function drawResumeText(page: PDFPage, command: TextCommand, font: PDFFont, arab
     return;
   }
 
-  // Shape each Arabic run separately. Keep it within the width reserved during line wrapping.
-  const runs = text.split(ARABIC_RUN).map((part, index) => {
-    const face = index % 2 ? arabic : font;
-    return { text: part, font: face, width: part ? face.widthOfTextAtSize(part, size) : 0 };
+  const runs = buildBidiVisualRuns(text).map((part) => {
+    const face = part.useArabicFont ? arabic : font;
+    return {
+      text: part.text,
+      font: face,
+      width: part.text ? face.widthOfTextAtSize(part.text, size) : 0,
+    };
   });
   const width = runs.reduce((sum, run) => sum + run.width, 0);
   const available = font.widthOfTextAtSize(text, size);

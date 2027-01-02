@@ -2,29 +2,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics/track';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import {
-  createApplication,
-  deleteApplicationResult,
-  fetchJob,
-  type Application,
-  type ApplicationCounts,
-  type ApplicationPatch,
-  type ApplicationStatus,
-} from '@jobs/shell/jobs/data/jobsApi';
-import {
-  createGuestApplicationByJobId,
   createGuestApplicationFromUrl,
   deleteGuestApplication,
   guestApplicationToApi,
   listGuestApplicationsAsApi,
   updateGuestApplication,
 } from '@jobs/store/guestPersistence';
-import {
-  activeApplicationCount,
-  isStagePromotion,
-} from '@jobs/shell/hub/applications/pipelineMeta';
+import { activeApplicationCount } from '@jobs/shell/hub/applications/pipelineMeta';
 import { publishActiveApplications } from '../pipelineBadges';
 import { upsertApplicationByUrl, type ApplicationUrlInput } from './applicationsByUrlApi';
 import { saveApplicationPatch, type ConflictResolver } from './applicationConflict';
+import { executeCatalogAddJob } from './catalogAddJob';
 import { fetchApplicationCounts } from '@jobs/shell/jobs/data/applicationReads';
 import { readBoard, readPage, readTrackedStatuses, shiftCounts } from './pipelinePage';
 import {
@@ -34,6 +22,13 @@ import {
   usePipelineLiveSync,
 } from './usePipelineLiveSync';
 
+import {
+  deleteApplicationResult,
+  type Application,
+  type ApplicationCounts,
+  type ApplicationPatch,
+  type ApplicationStatus,
+} from '@jobs/shell/jobs/data/jobsApi';
 import type { AddJobOptions, PipelineApplications, PipelineMutationResult } from './pipelineTypes';
 
 export type { AddJobOptions, PipelineApplications, PipelineMutationResult } from './pipelineTypes';
@@ -476,74 +471,15 @@ export function usePipelineApplications(
   );
 
   const addJob = useCallback(
-    async (jobId: string, options: AddJobOptions = {}): Promise<PipelineMutationResult> => {
-      // A stage only ever moves a tracked job forward: re-adding (an import, say)
-      // must not take an Offer back to Applied or reopen a closed role. Saved is
-      // what a new row starts as, so sending it could only move a row back. The
-      // server enforces the same rule; this keeps the request honest.
-      let status = options.status === 'saved' ? undefined : options.status;
-      const current =
-        options.tracked !== undefined
-          ? options.tracked
-          : rowsRef.current.find((row) => row.jobId === jobId)?.status;
-      if (status && current && !isStagePromotion(current, status)) status = undefined;
-      const appliedAt = status === 'applied' ? options.appliedAt : undefined;
-      if (signedIn) {
-        const result = await createApplication(jobId, status, appliedAt);
-        if (!result.ok) {
-          return {
-            ok: false,
-            error: result.status === 404 ? 'That posting is no longer listed.' : result.error,
-          };
-        }
-        const previous =
-          rowsRef.current.find((row) => row.id === result.data.id)?.status ?? current ?? undefined;
-        added(result.data, result.created);
-        if (options.resumeId && result.data.resumeId !== options.resumeId) {
-          const saved = await patch(
-            result.data.id,
-            {
-              resumeId: options.resumeId,
-              ...(result.data.resumeVariantId ? { resumeVariantId: null } : {}),
-            },
-            result.data,
-          );
-          if (!saved.ok || saved.application?.resumeId !== options.resumeId) {
-            return {
-              ok: false,
-              error:
-                'The job is on your tracker, but the selected résumé was not attached.' +
-                (saved.ok ? '' : ' ' + saved.error),
-            };
-          }
-        }
-        return {
-          ok: true,
-          ...(result.created === undefined ? {} : { created: result.created }),
-          status: result.data.status,
-          ...(previous ? { previous } : {}),
-        };
-      }
-      const known = rowsRef.current.find((row) => row.jobId === jobId)?.status;
-      const job = await fetchJob(jobId);
-      if (!job.ok) return { ok: false, error: 'That posting is no longer listed.' };
-      const row = guestApplicationToApi(
-        createGuestApplicationByJobId(
-          jobId,
-          job.job.title,
-          job.job.companyName,
-          status ?? 'saved',
-          appliedAt,
-        ),
-      );
-      added(row);
-      return {
-        ok: true,
-        created: !known,
-        status: row.status,
-        ...(known ? { previous: known } : {}),
-      };
-    },
+    (jobId: string, options: AddJobOptions = {}): Promise<PipelineMutationResult> =>
+      executeCatalogAddJob({
+        signedIn,
+        jobId,
+        options,
+        rows: rowsRef.current,
+        added,
+        patch,
+      }),
     [added, patch, signedIn],
   );
 

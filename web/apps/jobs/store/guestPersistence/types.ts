@@ -1,4 +1,8 @@
-import type { ApplicationStatus, AnswerCategory } from '@jobs/lib/types/jobTypes';
+import type {
+  ApplicationLeadFields,
+  ApplicationStatus,
+  AnswerCategory,
+} from '@jobs/lib/types/jobTypes';
 
 interface GuestResumeContact {
   name: string;
@@ -159,7 +163,7 @@ export interface GuestResumeSummary {
   updatedAt: string;
 }
 
-export interface LocalApplication {
+export interface LocalApplication extends ApplicationLeadFields {
   archived?: boolean;
   historyReviewedAt?: string;
   pipelineActivityAt?: string;

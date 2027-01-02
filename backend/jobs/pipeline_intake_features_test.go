@@ -14,7 +14,6 @@ import (
 type pipelineFeatureTestStore struct {
 	fakeStore
 	apps    map[string]Application
-	stats   []CompanyOpeningStats
 	listErr error
 	featurePipelineStore
 	events []ApplicationEventDTO

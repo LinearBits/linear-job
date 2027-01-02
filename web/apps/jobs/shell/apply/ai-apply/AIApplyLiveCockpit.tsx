@@ -248,6 +248,8 @@ export function AIApplyLiveCockpit({
       } else if (typeof runAiApplyNow === 'function') {
         await runAiApplyNow();
       }
+    } catch {
+      // Extension bridge errors surface through bridge status; avoid unhandled rejections.
     } finally {
       setRunningNow(false);
     }

@@ -167,20 +167,21 @@ export function KitsPage() {
   const detailQuery = useQuery(
     {
       queryKey: ['jobs', 'apply', 'kit', openId],
-      enabled: Boolean(openId),
+      enabled: signedIn && Boolean(openId),
       staleTime: 0,
       queryFn: ({ signal }) => getKit(openId!, signal),
     },
     queryClient,
   );
-  const detail = openId ? (detailQuery.data ?? null) : null;
-  const detailError = !openId
-    ? null
-    : detailQuery.error
-      ? detailQuery.error instanceof Error
-        ? detailQuery.error.message
-        : 'Could not open the kit'
-      : null;
+  const detail = signedIn && openId ? (detailQuery.data ?? null) : null;
+  const detailError =
+    !signedIn || !openId
+      ? null
+      : detailQuery.error
+        ? detailQuery.error instanceof Error
+          ? detailQuery.error.message
+          : 'Could not open the kit'
+        : null;
 
   /** On a phone the kit opens below the list: bring it into view. */
   const openKit = (id: string) => {

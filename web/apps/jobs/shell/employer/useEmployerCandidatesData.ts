@@ -397,6 +397,8 @@ export function useEmployerCandidatesData({
     }
     setMutating('bulk');
     setActionError('');
+    writeVersionRef.current += 1;
+    void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
     const before = new Map(
       selectedApplicants.map((applicant) => [applicantId(applicant), applicant.stage]),
     );
@@ -405,6 +407,7 @@ export function useEmployerCandidatesData({
     const results = await Promise.allSettled(
       ids.map((id) => updateEmployerApplicantStage(organization.id, id, stage)),
     );
+    writeVersionRef.current += 1;
     for (const result of results) {
       if (result.status !== 'fulfilled') continue;
       replaceApplicant(result.value);
@@ -413,6 +416,7 @@ export function useEmployerCandidatesData({
     }
     const failed = results.filter((result) => result.status === 'rejected').length;
     setMutating((value) => (value === 'bulk' ? '' : value));
+    void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
     if (failed > 0) {
       setActionError(
         `${failed} of ${ids.length} couldn’t be moved (some may be in a final stage). The list was refreshed.`,
@@ -431,18 +435,23 @@ export function useEmployerCandidatesData({
     if (!ids.length) return;
     setMutating('bulk-assign');
     setActionError('');
+    writeVersionRef.current += 1;
+    void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
     try {
       const updated = await Promise.all(
         ids.map((id) => assignEmployerApplicant(organization.id, id, profileId || null)),
       );
+      writeVersionRef.current += 1;
       updated.forEach(replaceApplicant);
       setSelected(new Map());
     } catch (nextError) {
+      writeVersionRef.current += 1;
       setActionError(
         `${compactError(nextError)} Some owners may have changed; the list was refreshed.`,
       );
       await loadApplicants();
     } finally {
+      void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
       setMutating((value) => (value === 'bulk-assign' ? '' : value));
     }
   }

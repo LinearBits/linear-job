@@ -478,7 +478,9 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
                     size="xs"
                     variant="quiet"
                     loading={busy === 'sync'}
+                    disabled={busy !== '' && busy !== 'sync'}
                     onClick={() => {
+                      if (busy) return;
                       setBusy('sync');
                       setError('');
                       void retryEmployerErpSyncFailures(organization.id).then((res) => {

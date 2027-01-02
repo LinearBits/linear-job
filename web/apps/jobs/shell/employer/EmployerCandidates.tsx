@@ -112,13 +112,14 @@ export function EmployerCandidates({
 
   const hasFilters = Boolean(query || jobId || stageFilter || assigneeId);
 
-  const deepLinkedApplicantRef = useRef(initialApplicantId?.trim() ?? '');
+  const handledApplicantRef = useRef('');
   useEffect(() => {
-    const id = deepLinkedApplicantRef.current;
-    if (!id) return;
-    deepLinkedApplicantRef.current = '';
+    const id = initialApplicantId?.trim() ?? '';
+    if (!id || handledApplicantRef.current === id) return;
+    handledApplicantRef.current = id;
+    setDetailId(id);
     onApplicantOpened?.(id);
-  }, [onApplicantOpened]);
+  }, [initialApplicantId, onApplicantOpened]);
 
   // j/k walk the cards in the order they read: column by column on the board.
   const keyboardOrder = useMemo(

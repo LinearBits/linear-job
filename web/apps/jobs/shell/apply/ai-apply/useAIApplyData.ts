@@ -63,7 +63,6 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [historyExhausted, setHistoryExhausted] = useState(false);
-  const [historyRestart, setHistoryRestart] = useState(false);
   const [activeLimit, setActiveLimit] = useState(100);
   const [expandedActive, setExpandedActive] = useState<AIApplyRun[]>([]);
   const [activeBusy, setActiveBusy] = useState(false);
@@ -329,7 +328,6 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     historyVersion.current += 1;
     setOlderRuns([]);
     setHistoryExhausted(false);
-    setHistoryRestart(true);
     setHistoryError('');
   }, [completedTotal, overview]);
 
@@ -356,7 +354,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
           Date.parse(a.finishedAt || a.queuedAt) - Date.parse(b.finishedAt || b.queuedAt);
         return timeDifference || a.id.localeCompare(b.id);
       });
-    const oldest = historyRestart ? undefined : completed[0];
+    const oldest = completed[0];
     try {
       const page = await getAIApplyHistory(
         oldest ? { at: oldest.finishedAt || oldest.queuedAt, id: oldest.id } : undefined,
@@ -364,7 +362,6 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       if (version !== historyVersion.current) return;
       setOlderRuns((previous) => [...previous, ...page.runs]);
       setHistoryExhausted(!page.hasMore);
-      setHistoryRestart(false);
     } catch {
       if (version === historyVersion.current) {
         setHistoryError('Older activity could not be loaded. Try again.');
@@ -373,7 +370,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       historyPending.current = false;
       setHistoryBusy(false);
     }
-  }, [historyRestart, listedRuns]);
+  }, [listedRuns]);
 
   useEffect(() => {
     if (!hasOverview || tab === 'setup') return;

@@ -109,14 +109,15 @@ export function AIApplyQueueRail({
     () => filtered.filter((r) => checkedIds.has(r.id)),
     [filtered, checkedIds],
   );
-  const canBatchPrioritize = selectedRuns.some(canPrioritizeRun);
-  const canBatchRetry = selectedRuns.some(
-    (r) =>
-      r.channel === 'browser' &&
-      canRetryRun(r) &&
-      !needsReviewBeforeRetry(r) &&
-      !awaitingAnswerApproval(r),
-  );
+  const isBatchRetryable = (r: AIApplyRun) =>
+    r.channel === 'browser' &&
+    canRetryRun(r) &&
+    !needsReviewBeforeRetry(r) &&
+    !awaitingAnswerApproval(r);
+  const prioritizableIds = selectedRuns.filter(canPrioritizeRun).map((r) => r.id);
+  const retryableIds = selectedRuns.filter(isBatchRetryable).map((r) => r.id);
+  const canBatchPrioritize = prioritizableIds.length > 0;
+  const canBatchRetry = retryableIds.length > 0;
   const allVisibleChecked =
     visibleRunIds.length > 0 && selectedArray.length === visibleRunIds.length;
 
@@ -202,7 +203,7 @@ export function AIApplyQueueRail({
                 tabIndex={pending ? -1 : 0}
                 type="button"
                 disabled={pending}
-                onClick={() => onBatchAction('prioritize', selectedArray)}
+                onClick={() => onBatchAction('prioritize', prioritizableIds)}
                 className="rounded px-1.5 py-0.5 font-medium text-ink hover:bg-panel disabled:opacity-50"
                 title="Move selected queued runs to the top"
               >
@@ -214,7 +215,7 @@ export function AIApplyQueueRail({
                 tabIndex={pending ? -1 : 0}
                 type="button"
                 disabled={pending}
-                onClick={() => onBatchAction('retry', selectedArray)}
+                onClick={() => onBatchAction('retry', retryableIds)}
                 className="rounded px-1.5 py-0.5 font-medium text-ink hover:bg-panel disabled:opacity-50"
               >
                 Retry

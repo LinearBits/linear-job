@@ -313,6 +313,33 @@ describe('OfferComparison', () => {
       expect(mergeServerOffers(merged, [record()] as never, 'USD')).toEqual(merged);
     });
 
+    it('preserves the original grant after a reload and uses its term for annual edits', async () => {
+      const grant = { equityTotal: 100_001, equityVestYears: 3 };
+      const saved = record({ ...grant, annualEquity: 33_334 });
+      features.listJobOffers.mockResolvedValueOnce([saved]);
+      features.updateJobOffer.mockResolvedValue({ ok: true, data: { offer: saved } });
+      const first = render(<OfferComparison currency="USD" />);
+      await screen.findByLabelText('Acme base salary');
+      first.unmount();
+      features.listJobOffers.mockResolvedValue(null);
+      render(<OfferComparison currency="USD" />);
+      type('Acme base salary', '155000');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      await screen.findByText('Saved 1 offer to your account.');
+      expect(features.updateJobOffer).toHaveBeenCalledWith(
+        'srv-1',
+        expect.objectContaining({ ...grant, baseSalary: 155_000 }),
+      );
+      type('Acme equity per year', '35000');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      await waitFor(() =>
+        expect(features.updateJobOffer).toHaveBeenLastCalledWith(
+          'srv-1',
+          expect.objectContaining({ equityTotal: 105_000, equityVestYears: 3 }),
+        ),
+      );
+    });
+
     it('loads saved offers, updates them on save and creates only new ones', async () => {
       features.listJobOffers.mockResolvedValue([record()]);
       features.updateJobOffer.mockResolvedValue({ ok: true, data: { offer: record() } });

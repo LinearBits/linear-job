@@ -703,6 +703,8 @@ member’s applications and an explicit null for each missing or inaccessible ID
 omitted key leaves the displayed record intact. If a tab is waiting for a stream slot, another
 tab's live event signals it to read fresh data from its own authenticated API. Only the signal
 crosses tabs. Interview changes refresh the tracker, requests, calendar and interview-stage list.
+When an event overlaps a local save on the same application, the tracker reads the row again
+after the save settles so a later edit from another tab wins.
 
 ### Pipeline lifecycle rules
 
@@ -1166,6 +1168,8 @@ and `jobs.company_opening_stats`.
 **Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
 offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`.
+The comparison preserves the exact equity grant and vesting term when the displayed annual
+amount is unchanged. Editing annual equity uses the saved term, or four years for a new offer.
 `PATCH /api/jobs/offers/{id}` clears `expiresAt`, and `PATCH /api/jobs/prep/{id}` clears
 `scheduledAt`, when it is null or `""`; leaving the field out keeps the date. The pay bands
 it shows beside an offer are fixed reference figures in
@@ -1726,6 +1730,10 @@ browser's speech recognition (gated by the `microphone` permissions policy). A p
 sessions a day. Roles in the interview stage link straight to a session for that application.
 
 ### Apply inbox
+
+Permanent deletion confirms only the selected conversations. Changing the selection cancels
+confirmation. Undo restores only the conversations a bulk action changed. If a mailbox shrinks
+past the current page, the list returns to its last available page.
 
 **Sender verification.** The webhook records a verified inbound sender when the provider reports
 DMARC pass. Inbox search and the open thread use the same stored `sender_verified` value.

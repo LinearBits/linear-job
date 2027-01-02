@@ -30,7 +30,7 @@ import {
   isMailNotification,
   mailFolderParam,
   mergeFreshFirstPage,
-  type InboxListItem,
+  buildInboxItems,
   type InboxSource,
 } from './mailThreadsHelpers';
 import { MAIL_SIGNATURE_QUERY_KEY } from './mailSignature';
@@ -266,6 +266,10 @@ export function useInboxFeeds({
     if (!mailLoadedRef.current && mailQuery.isFetching) setLoading(true);
     if (mailQuery.isSuccess) {
       const res = mailQuery.data;
+      if (offset > 0 && offset >= res.total) {
+        setOffset(Math.floor(Math.max(0, res.total - 1) / PAGE_SIZE) * PAGE_SIZE);
+        return;
+      }
       setThreads(res.threads);
       setTotal(res.total);
       setUnread(res.unread);
@@ -294,6 +298,7 @@ export function useInboxFeeds({
     mailQuery.isFetching,
     mailQuery.isPending,
     mailQuery.isSuccess,
+    offset,
     effectiveFolder,
     openRef,
     openSourceRef,
@@ -376,7 +381,11 @@ export function useInboxFeeds({
   ]);
 
   const loadMoreFirstParty = async () => {
-    if (firstPartyLoadingMoreRef.current || firstPartyLoadingMore || firstPartyNextOffset >= firstPartyTotal) {
+    if (
+      firstPartyLoadingMoreRef.current ||
+      firstPartyLoadingMore ||
+      firstPartyNextOffset >= firstPartyTotal
+    ) {
       return;
     }
     const version = firstPartyListVersionRef.current;
@@ -400,7 +409,10 @@ export function useInboxFeeds({
       );
     } catch (err) {
       if (version === firstPartyListVersionRef.current) {
-        reportFeed('actions', err instanceof Error ? err.message : 'Could not load older conversations');
+        reportFeed(
+          'actions',
+          err instanceof Error ? err.message : 'Could not load older conversations',
+        );
       }
     } finally {
       if (version === firstPartyListVersionRef.current) {
@@ -436,37 +448,15 @@ export function useInboxFeeds({
     });
   }, [parsed.text, updates]);
 
-  const inboxItems = useMemo<InboxListItem[]>(() => {
-    const items: InboxListItem[] = threads.map((thread) => ({
-      key: `mail:${thread.id}`,
-      source: 'mail',
-      at: thread.lastMessageAt,
-      thread,
-    }));
-    if (offset === 0 && mixedSources) {
-      items.push(
-        ...firstPartyThreads.map((thread): InboxListItem => ({
-          key: `first-party:${thread.id}`,
-          source: 'first-party',
-          at: thread.lastMessageAt,
-          thread,
-        })),
-        ...visibleUpdates.map((notification): InboxListItem => ({
-          key: `update:${notification.id}`,
-          source: 'update',
-          at: notification.createdAt,
-          notification,
-        })),
-      );
-    }
-    const sorted = items.sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
-    if (!unreadOnly) return sorted;
-    return sorted.filter((item) =>
-      item.source === 'update'
-        ? !item.notification.readAt || `update:${item.notification.id}` === activeId
-        : item.thread.unreadCount > 0 || item.thread.id === activeId,
-    );
-  }, [activeId, firstPartyThreads, mixedSources, offset, threads, unreadOnly, visibleUpdates]);
+  const inboxItems = useMemo(
+    () =>
+      buildInboxItems(threads, firstPartyThreads, visibleUpdates, {
+        includeOtherSources: offset === 0 && mixedSources,
+        unreadOnly,
+        activeId,
+      }),
+    [activeId, firstPartyThreads, mixedSources, offset, threads, unreadOnly, visibleUpdates],
+  );
 
   const totalUnread = unread + firstPartyUnread + updatesUnread;
 

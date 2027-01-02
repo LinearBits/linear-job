@@ -30,6 +30,7 @@ export type OfferDraft = {
   serverId?: string;
   /** The currency it was saved in; unset (new, or edited since) follows the page's. */
   currency?: string;
+  grant?: Pick<JobOfferRecord, 'equityTotal' | 'equityVestYears'>;
 } & Record<FieldKey, string>;
 
 export interface OfferTotals {
@@ -54,6 +55,29 @@ export function blankOffer(): OfferDraft {
 
 export function blankOffers(): OfferDraft[] {
   return Array.from({ length: MIN_OFFERS }, blankOffer);
+}
+
+export function sampleOffers(): OfferDraft[] {
+  return [
+    {
+      id: randomId(),
+      name: 'Offer A',
+      base: '175k',
+      bonusPct: '15',
+      equity: '40k',
+      signOn: '20k',
+      benefits: '12k',
+    },
+    {
+      id: randomId(),
+      name: 'Offer B',
+      base: '190k',
+      bonusPct: '10',
+      equity: '25k',
+      signOn: '10k',
+      benefits: '10k',
+    },
+  ];
 }
 
 /** The offers with enough blank columns after them for a comparison. */
@@ -83,6 +107,18 @@ export function readOffers(runtime: AppRuntime = currentAppRuntime()): OfferDraf
       }
       if (typeof raw?.serverId === 'string' && raw.serverId) offer.serverId = raw.serverId;
       if (typeof raw?.currency === 'string' && raw.currency) offer.currency = raw.currency;
+      if (raw?.grant) {
+        const { equityTotal, equityVestYears } = raw.grant;
+        if (
+          Number.isSafeInteger(equityTotal) &&
+          equityTotal >= 0 &&
+          Number.isInteger(equityVestYears) &&
+          equityVestYears >= 1 &&
+          equityVestYears <= 10
+        ) {
+          offer.grant = { equityTotal, equityVestYears };
+        }
+      }
       return offer;
     });
     while (offers.length < MIN_OFFERS) offers.push(blankOffer());
@@ -111,19 +147,37 @@ export function writeOffers(offers: OfferDraft[], runtime: AppRuntime = currentA
   }
 }
 
-export const EQUITY_VEST_YEARS = 4;
+const EQUITY_VEST_YEARS = 4;
+
+function savedGrant(record: JobOfferRecord) {
+  return {
+    equityTotal: record.equityTotal,
+    equityVestYears: record.equityVestYears > 0 ? record.equityVestYears : EQUITY_VEST_YEARS,
+  };
+}
+
+export function offerGrant({ grant, equity }: OfferDraft) {
+  const annual = parseAmount(equity);
+  const years = grant?.equityVestYears ?? EQUITY_VEST_YEARS;
+  // Annual equity is rounded for display. It cannot reconstruct the original grant.
+  if (grant && annual === Math.round(grant.equityTotal / years)) return grant;
+  return { equityTotal: Math.round(annual * years), equityVestYears: years };
+}
 
 function amountText(value: number | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? String(value) : '';
 }
 
 function draftFromRecord(record: JobOfferRecord): OfferDraft {
-  const vestYears = record.equityVestYears > 0 ? record.equityVestYears : EQUITY_VEST_YEARS;
+  const grant = savedGrant(record);
   const yearlyEquity =
-    record.annualEquity > 0 ? record.annualEquity : (record.equityTotal ?? 0) / vestYears;
+    record.annualEquity > 0
+      ? record.annualEquity
+      : (record.equityTotal ?? 0) / grant.equityVestYears;
   return {
     id: randomId(),
     serverId: record.id,
+    grant,
     ...(record.currency ? { currency: record.currency } : {}),
     name: (record.companyName ?? '').trim().slice(0, 60),
     base: amountText(record.baseSalary),
@@ -157,14 +211,18 @@ export function mergeServerOffers(
       !local.some((offer) => offer.serverId === record.id),
   );
   const merged = local.map((offer) => {
-    if (offer.serverId || !offer.name.trim()) return offer;
+    if (offer.serverId) {
+      const saved = records.find((record) => record.id === offer.serverId);
+      return saved ? { ...offer, grant: savedGrant(saved) } : offer;
+    }
+    if (!offer.name.trim()) return offer;
     const key = offer.name.trim().toLowerCase();
     const index = pending.findIndex(
       (record) => (record.companyName ?? '').trim().toLowerCase() === key,
     );
     if (index < 0) return offer;
     const [match] = pending.splice(index, 1);
-    return { ...offer, serverId: match!.id };
+    return { ...offer, serverId: match!.id, grant: savedGrant(match!) };
   });
   for (const record of pending) {
     const slot = merged.findIndex(isBlankOffer);
@@ -181,8 +239,7 @@ export function offerPayload(offer: OfferDraft, index: number, currency: string)
     currency: offer.currency || currency,
     baseSalary: Math.round(parseAmount(offer.base)),
     annualBonusPct: Math.min(parseAmount(offer.bonusPct), MAX_BONUS_PCT),
-    equityTotal: Math.round(parseAmount(offer.equity) * EQUITY_VEST_YEARS),
-    equityVestYears: EQUITY_VEST_YEARS,
+    ...offerGrant(offer),
     signOnBonus: Math.round(parseAmount(offer.signOn)),
     benefitsAnnual: Math.round(parseAmount(offer.benefits)),
   };

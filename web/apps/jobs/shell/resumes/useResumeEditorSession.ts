@@ -6,6 +6,7 @@ import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
 import type { Resume, ResumeMapping } from './data/resumesApi';
 import { estimateResumePages } from './customize/resumeEditorInsights';
+import { normalizeResumeMapping } from './resumeEditorHelpers';
 import { draftExportFor } from './export/draftExport';
 import { resumePlainText } from './export/resumePlainText';
 import { useResumeHistory } from './history/useResumeHistory';
@@ -160,7 +161,7 @@ export function useResumeEditorSession({
   );
   const pages = measuredPages ?? estimatedPages;
   const { pageTarget, setPageTarget, spellcheck, setSpellcheck, explain, setExplain } =
-    useStudioPreferences(resume.id, (resume.mapping.experience ?? []).length > 3 ? 2 : 1);
+    useStudioPreferences(resume.id, (mapping.experience ?? []).length > 3 ? 2 : 1);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const showConnectAi = useCallback(() => setConnectAiOpen(true), []);
   void showMatches;
@@ -169,7 +170,7 @@ export function useResumeEditorSession({
   const applyVersion = useCallback(
     (next: { title: string; mapping: ResumeMapping; isPublic?: boolean | undefined }) => {
       setTitle(next.title);
-      setMapping(next.mapping);
+      setMapping(normalizeResumeMapping(next.mapping));
       if (typeof next.isPublic === 'boolean') setIsPublic(next.isPublic);
     },
     [setIsPublic, setMapping, setTitle],
@@ -217,7 +218,10 @@ export function useResumeEditorSession({
   // While a tailored draft or variant is on the page, every tool edits that
   // draft: writing the hidden base résumé would vanish on Apply.
   const draftOpen = tailor.draft !== null;
-  const shownMapping = tailor.draft?.mapping ?? mapping;
+  const shownMapping = useMemo(
+    () => (tailor.draft ? normalizeResumeMapping(tailor.draft.mapping) : mapping),
+    [tailor.draft, mapping],
+  );
   // History restore and file updates replace the résumé, not the draft: off
   // while a draft is on the page, or Apply would silently throw them away.
   const baseEditBlocked = draftOpen ? DRAFT_BLOCKS_BASE_EDIT : undefined;

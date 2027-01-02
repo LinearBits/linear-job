@@ -7,6 +7,7 @@ import {
   PlusIcon,
   SearchIcon,
   SendIcon,
+  SparklesIcon,
   UserPlusIcon,
   UsersIcon,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import {
 } from '@jobs/design/components/JobsCommandRow';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import type {
   NetworkContactOverview,
   NetworkFilter,
@@ -225,10 +227,16 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
         subtitle="Contacts at the companies you are applying to"
         stats={<JobsStatPills label="Filter contacts" items={stats} />}
         actions={
-          <Button size="sm" variant="primary" onClick={() => setAdding('')}>
-            <PlusIcon className="h-3.5 w-3.5" aria-hidden />
-            Add contact
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="quiet" onClick={() => openJobsTool('network-warm-paths')}>
+              <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
+              Warm paths
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => setAdding('')}>
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
+              Add contact
+            </Button>
+          </div>
         }
       />
 
@@ -338,7 +346,25 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
 
       {editing ? (
         <ContactSheet
+          key={editing.id}
           contact={editing}
+          pagination={(() => {
+            if (!contacts || contacts.length < 2) return undefined;
+            const idx = contacts.findIndex((c) => c.id === editing.id);
+            if (idx < 0) return undefined;
+            return {
+              currentIndex: idx,
+              total: contacts.length,
+              onPrev: () => {
+                const prev = contacts[idx - 1];
+                if (prev) setEditing(prev);
+              },
+              onNext: () => {
+                const next = contacts[idx + 1];
+                if (next) setEditing(next);
+              },
+            };
+          })()}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);

@@ -128,7 +128,11 @@ const erpSyncSubmissionColumns = `
 func erpSyncWindow(table, alias string, since *time.Time) (string, bool) {
 	if since == nil {
 		return ` where ` + alias + `.organization_id=$1::uuid
-		order by ` + alias + `.updated_at asc, ` + alias + `.id asc limit $2`, false
+		  and ` + alias + `.updated_at <= (select max(page.updated_at) from (
+		    select b.updated_at from ` + table + ` b
+		    where b.organization_id=$1::uuid
+		    order by b.updated_at asc, b.id asc limit $2) page)
+		order by ` + alias + `.updated_at asc, ` + alias + `.id asc`, false
 	}
 	return ` where ` + alias + `.organization_id=$1::uuid and ` + alias + `.updated_at >= $2
 		  and ` + alias + `.updated_at <= (select max(page.updated_at) from (

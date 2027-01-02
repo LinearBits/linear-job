@@ -77,7 +77,7 @@ export function StateSummaryCard({ spec, onInspectRules, rail = false }: StateSu
             >
               {spec.name} work search record
             </h3>
-            <p className="relative truncate text-[length:var(--fs-xs)] text-ink3">
+            <p className="relative break-words text-[length:var(--fs-xs)] text-ink3">
               {research.agencyName} ·{' '}
               <a
                 href={research.portalUrl}

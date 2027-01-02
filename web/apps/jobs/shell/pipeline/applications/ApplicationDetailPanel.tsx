@@ -36,11 +36,14 @@ export function ApplicationDetailPanel(props: DetailProps) {
             {loading}
           </p>
         ) : (
-          <div className="fixed inset-0 z-[70] flex justify-end sm:p-2">
+          <div
+            data-hue="amber"
+            className="jobs-overlay jobs-app fixed inset-0 z-[70] flex items-end justify-end sm:items-stretch sm:p-2"
+          >
             <div className="jobs-dialog-backdrop absolute inset-0" aria-hidden />
             <p
               role="status"
-              className="jobs-dialog relative h-full w-full max-w-xl bg-surface-100 p-4 text-[length:var(--fs-xs)] text-ink3 max-sm:rounded-none max-sm:border-0 lg:max-w-2xl xl:max-w-3xl"
+              className="jobs-sheet relative h-full w-full max-w-[min(52rem,100vw)] rounded-[calc(var(--radius)+0.375rem)] border-t-2 border-t-[var(--jh)] bg-surface-100 p-4 text-[length:var(--fs-xs)] text-ink3 max-sm:mt-auto max-sm:h-[75dvh] max-sm:max-h-[92dvh] max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0"
             >
               {loading}
             </p>

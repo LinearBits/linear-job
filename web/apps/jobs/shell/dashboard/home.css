@@ -79,20 +79,8 @@
   align-items: center;
   gap: 0.375rem;
 }
-.jobs-app .jobs-home-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  height: 2rem;
-  padding-inline: 0.75rem;
-  border-radius: var(--radius);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: max(12px, var(--fs-sm));
-  font-weight: 600;
-}
 @media (pointer: coarse), (max-width: 639px) {
-  .jobs-app .jobs-home-add,
+  .jobs-app .jobs-home-head .jobs-btn-hue,
   .jobs-app .jobs-home-head .jobs-btn-soft,
   .jobs-app .jobs-setup-chip,
   .jobs-app .jobs-follow-up__actions > button,
@@ -116,13 +104,6 @@
     flex: 1;
     justify-content: center;
   }
-}
-.jobs-app .jobs-home-add:hover {
-  background: color-mix(in oklab, var(--accent) 88%, var(--text));
-}
-.jobs-app .jobs-home-add:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
 }
 
 .jobs-app .jobs-home-lead {

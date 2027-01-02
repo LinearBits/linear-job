@@ -55,7 +55,8 @@ func (h *Handler) handleInterviewEventAction(w http.ResponseWriter, r *http.Requ
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Choose a future interview time using the latest invitation.")
 			return
 		}
-		if _, err := time.LoadLocation(slot.Timezone); err != nil || slot.Timezone == "" || slot.Timezone == "Local" || len(slot.Timezone) > 100 {
+		slot.Timezone = strings.TrimSpace(slot.Timezone)
+		if _, err := time.LoadLocation(slot.Timezone); err != nil || slot.Timezone == "" || strings.EqualFold(slot.Timezone, "local") || len(slot.Timezone) > 100 {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Invalid interview time zone.")
 			return
 		}

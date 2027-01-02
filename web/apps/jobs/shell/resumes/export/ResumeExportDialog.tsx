@@ -15,8 +15,7 @@ import type { ResumeMapping } from '../data/resumesApi';
 import { ResumeTemplate } from '../ResumeTemplate';
 import { listResumePlaceholders } from '../ai/resumeAiDiff';
 import { dateReport } from '../studio/resumeFixers';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { resumeFileStem } from './resumeMarkdown';
 import { resumePlainText } from './resumePlainText';
 import { ResumeExportMoreFormats } from './ResumeExportMoreFormats';
@@ -77,7 +76,6 @@ export function ResumeExportDialog({
    */
   serverExportBlocked?: string | undefined;
 }) {
-  const titleId = useId();
   const stemId = useId();
   const { push: toast } = useToast();
   const [customStem, setCustomStem] = useState(() => resumeFileStem(title));
@@ -209,57 +207,20 @@ export function ResumeExportDialog({
   };
 
   return (
-    <ResumeDialog
+    <JobsDialog
       open={open}
       onClose={onClose}
-      labelledBy={titleId}
+      size="xlarge"
+      hue="indigo"
+      icon={FileTextIcon}
+      title="Preview and export"
+      subtitle="Check the page, then download it in the format you need."
+      loading={exporting || exportingDocx || storageExporting || savingAndExporting || redactedPdfBusy}
+      padded={false}
       className="rstudio-export-dialog max-w-5xl"
     >
-      <JobsDialogHeader
-        titleId={titleId}
-        title="Preview and export"
-        description="Check the page, then download it in the format you need."
-        icon={FileTextIcon}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close preview and export"
-      />
-
       <div className="jobs-dialog__body rstudio-export-dialog__grid">
-        {/* Left: Live paper preview */}
-        <div className="rstudio-export-dialog__preview-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-2">
-            <span
-              className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] font-medium text-ink2"
-              title={checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label}: ${c.detail}`).join('\n')}
-            >
-              {passedCount === checks.length ? (
-                <ShieldCheckIcon className="h-3.5 w-3.5 text-good" aria-hidden />
-              ) : (
-                <AlertTriangleIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
-              )}
-              ATS check: {passedCount}/{countLabel(checks.length, 'check')} passed
-            </span>
-            <button
-              tabIndex={0}
-              type="button"
-              aria-pressed={redactContact}
-              onClick={() => setRedactContact((v) => !v)}
-              className="resume-focus-chip inline-flex items-center gap-1"
-              title="Preview or export with email, phone, location, and links hidden"
-            >
-              <EyeOffIcon className="h-3 w-3" aria-hidden />
-              {redactContact ? 'Contact details hidden' : 'Hide contact details'}
-            </button>
-          </div>
-          <div className="rstudio-export-dialog__paper-wrap">
-            <div className="rstudio-export-dialog__paper-scale">
-              <ResumeTemplate mapping={mapping} redactContact={redactContact} />
-            </div>
-          </div>
-        </div>
-
-        {/* Right: Controls, preflight, formats */}
+        {/* Left: Controls, preflight, formats */}
         <div className="rstudio-export-dialog__controls">
           <div>
             <label
@@ -445,7 +406,40 @@ export function ResumeExportDialog({
             </div>
           ) : null}
         </div>
+
+        {/* Right: Live paper preview */}
+        <div className="rstudio-export-dialog__preview-col">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-2">
+            <span
+              className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] font-medium text-ink2"
+              title={checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label}: ${c.detail}`).join('\n')}
+            >
+              {passedCount === checks.length ? (
+                <ShieldCheckIcon className="h-3.5 w-3.5 text-good" aria-hidden />
+              ) : (
+                <AlertTriangleIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
+              )}
+              ATS check: {passedCount}/{countLabel(checks.length, 'check')} passed
+            </span>
+            <button
+              tabIndex={0}
+              type="button"
+              aria-pressed={redactContact}
+              onClick={() => setRedactContact((v) => !v)}
+              className="resume-focus-chip inline-flex items-center gap-1"
+              title="Preview or export with email, phone, location, and links hidden"
+            >
+              <EyeOffIcon className="h-3 w-3" aria-hidden />
+              {redactContact ? 'Contact details hidden' : 'Hide contact details'}
+            </button>
+          </div>
+          <div className="rstudio-export-dialog__paper-wrap">
+            <div className="rstudio-export-dialog__paper-scale">
+              <ResumeTemplate mapping={mapping} redactContact={redactContact} />
+            </div>
+          </div>
+        </div>
       </div>
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

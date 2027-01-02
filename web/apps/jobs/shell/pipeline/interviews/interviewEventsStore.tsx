@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useInterviewChanges } from '../applications/useTrackerInterviews';
 import {
@@ -39,6 +40,8 @@ export interface InterviewEventsApi {
 const InterviewEventsContext = createContext<InterviewEventsApi | null>(null);
 
 function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
+  const auth = useAuthOptional();
+  const accountKey = `${auth?.identityEpoch ?? 0}:${auth?.userId ?? 'guest'}`;
   const signedIn = useSignedIn();
   const [events, setEvents] = useState<InterviewEvent[] | null>(null);
   const [loading, setLoading] = useState(enabled);
@@ -83,6 +86,7 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
 
   useEffect(() => {
     if (!enabled) return;
+    mutations.current.clear();
     if (!signedIn) {
       generation.current += 1;
       setEvents([]);
@@ -90,8 +94,9 @@ function useInterviewEventsSource(enabled: boolean): InterviewEventsApi {
       setError(null);
       return;
     }
+    setEvents(null);
     void reload();
-  }, [enabled, signedIn, reload]);
+  }, [enabled, signedIn, accountKey, reload]);
   useInterviewChanges(enabled && signedIn, reload);
 
   const apply = useCallback((event: InterviewEvent, updated: InterviewEvent) => {

@@ -1,6 +1,6 @@
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { BracesIcon, CopyIcon, FileCode2Icon, HistoryIcon, RotateCcwIcon } from 'lucide-react';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
   downloadTextFile,
@@ -9,7 +9,6 @@ import {
   resumeMarkdown,
 } from '../export/resumeMarkdown';
 import { scoreResume } from '../resumeScore';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { diffResumes, type ResumeSnapshot } from './resumeHistory';
 
 /**
@@ -41,8 +40,6 @@ export function ResumeSnapshotDiffDialog({
   onRestore: (snapshot: ResumeSnapshot) => void;
   onBranchToSlot?: ((snapshot: ResumeSnapshot) => void) | undefined;
 }) {
-  const titleId = useId();
-
   const changes = useMemo(() => {
     if (!snapshot) return [];
     return diffResumes(snapshot, { title: currentTitle, mapping: currentMapping });
@@ -60,69 +57,20 @@ export function ResumeSnapshotDiffDialog({
   const scoreDelta = currentScore - snapScore;
 
   return (
-    <ResumeDialog
+    <JobsDialog
       open={open}
       onClose={onClose}
-      labelledBy={titleId}
+      size="xlarge"
+      hue="indigo"
+      icon={HistoryIcon}
+      title={`Compare snapshot: “${snapshot.label}”`}
+      subtitle={`Saved ${new Date(snapshot.createdAt).toLocaleString()} · strength ${snapScore} vs ${currentScore} now (${scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta})`}
+      padded
+      bodyClassName="grid gap-3"
       className="rstudio-diff-dialog max-w-4xl"
-    >
-      <JobsDialogHeader
-        titleId={titleId}
-        title={`Compare snapshot: “${snapshot.label}”`}
-        description={`Saved ${new Date(snapshot.createdAt).toLocaleString()} · strength ${snapScore} vs ${currentScore} now (${scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta})`}
-        icon={HistoryIcon}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close diff dialog"
-      />
-
-      <div className="jobs-dialog__body grid gap-3">
-        {snapshot.note ? (
-          <p className="rounded-lg border border-edge bg-surface px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
-            Note: {snapshot.note}
-          </p>
-        ) : null}
-
-        <div className="rounded-xl border border-edge bg-surface p-3">
-          <p className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-            Section changes ({changes.length})
-          </p>
-          {changes.length === 0 ? (
-            <p className="text-[length:var(--fs-xs)] text-ink3">
-              Snapshot matches the current editor state.
-            </p>
-          ) : (
-            <ul className="grid gap-1 text-[length:var(--fs-xs)] text-ink2">
-              {changes.map((c) => (
-                <li key={c.section}>
-                  <strong>{c.label}:</strong> {c.detail}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-edge bg-panel p-3">
-            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
-              Snapshot ({snapshot.label})
-            </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink2">
-              {resumeMarkdown(snapshot.mapping)}
-            </pre>
-          </div>
-          <div className="rounded-xl border border-edge bg-panel p-3">
-            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
-              Current editor ({currentTitle})
-            </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink">
-              {resumeMarkdown(currentMapping)}
-            </pre>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+      footer={
+        <>
+          <div className="me-auto flex flex-wrap items-center gap-1.5">
             <button
               tabIndex={0}
               type="button"
@@ -181,8 +129,52 @@ export function ResumeSnapshotDiffDialog({
               Restore this version
             </button>
           ) : null}
+        </>
+      }
+    >
+        {snapshot.note ? (
+          <p className="rounded-lg border border-edge bg-surface px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
+            Note: {snapshot.note}
+          </p>
+        ) : null}
+
+        <div className="rounded-xl border border-edge bg-surface p-3">
+          <p className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
+            Section changes ({changes.length})
+          </p>
+          {changes.length === 0 ? (
+            <p className="text-[length:var(--fs-xs)] text-ink3">
+              Snapshot matches the current editor state.
+            </p>
+          ) : (
+            <ul className="grid gap-1 text-[length:var(--fs-xs)] text-ink2">
+              {changes.map((c) => (
+                <li key={c.section}>
+                  <strong>{c.label}:</strong> {c.detail}
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      </div>
-    </ResumeDialog>
+
+        <div className="grid gap-3 md:grid-cols-2">
+          <div className="rounded-xl border border-edge bg-panel p-3">
+            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
+              Snapshot ({snapshot.label})
+            </p>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink2">
+              {resumeMarkdown(snapshot.mapping)}
+            </pre>
+          </div>
+          <div className="rounded-xl border border-edge bg-panel p-3">
+            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
+              Current editor ({currentTitle})
+            </p>
+            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink">
+              {resumeMarkdown(currentMapping)}
+            </pre>
+          </div>
+        </div>
+    </JobsDialog>
   );
 }

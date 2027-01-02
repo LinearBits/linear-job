@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -116,26 +117,23 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 		slog.ErrorContext(ctx, "jobs: interview reminder delivery ledger unavailable")
 		return
 	}
-	upcoming, err := h.repo.ListUpcomingInterviewEvents(ctx, now.Add(time.Duration(maxLead)*time.Minute))
-	if err != nil {
-		slog.WarnContext(ctx, "jobs: interview reminder query failed", "error", err)
-	} else {
-		for _, event := range upcoming {
-			for _, lead := range leads {
-				if !interviewReminderDue(now, event, lead) {
-					continue
-				}
-				key := fmt.Sprintf("scheduled_%d", lead)
-				leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, key)
-				if err != nil {
-					slog.WarnContext(ctx, "jobs: interview reminder claim failed", "event", event.ID, "error", err)
-					continue
-				}
-				if claimed {
-					h.finishInterviewReminder(ctx, deliveryStore, event, key, leaseToken, false)
-				}
+	horizon := now.Add(time.Duration(maxLead) * time.Minute)
+	visit := func(event InterviewEvent, held []string) {
+		for _, lead := range leads {
+			if !interviewReminderDue(now, event, lead) {
+				continue
+			}
+			key := fmt.Sprintf("scheduled_%d", lead)
+			if !slices.Contains(held, key) {
+				h.claimInterviewReminder(ctx, deliveryStore, event, key, false)
 			}
 		}
+	}
+	if err := h.visitInterviewReminders(ctx, deliveryStore, horizon, visit); err != nil {
+		slog.WarnContext(ctx, "jobs: interview reminder query failed", "error", err)
+	}
+	if ctx.Err() != nil {
+		return
 	}
 
 	actions, err := h.repo.ListStaleInterviewActions(ctx, now.Add(-interviewActionFollowupAge))
@@ -144,14 +142,41 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 		return
 	}
 	for _, event := range actions {
-		leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, interviewActionReminderKey)
-		if err != nil {
-			slog.WarnContext(ctx, "jobs: interview action reminder claim failed", "event", event.ID, "error", err)
-			continue
-		}
-		if claimed {
-			h.finishInterviewReminder(ctx, deliveryStore, event, interviewActionReminderKey, leaseToken, true)
-		}
+		h.claimInterviewReminder(ctx, deliveryStore, event, interviewActionReminderKey, true)
+	}
+}
+
+func (h *Handler) visitInterviewReminders(
+	ctx context.Context, store interviewReminderDeliveryStore, horizon time.Time, visit func(InterviewEvent, []string),
+) error {
+	if pages, ok := store.(interface {
+		visitUpcomingInterviews(context.Context, time.Time, func(InterviewEvent, []string)) error
+	}); ok {
+		return pages.visitUpcomingInterviews(ctx, horizon, visit)
+	}
+	upcoming, err := h.repo.ListUpcomingInterviewEvents(ctx, horizon)
+	if err != nil {
+		return err
+	}
+	for _, event := range upcoming {
+		visit(event, nil)
+	}
+	return nil
+}
+
+func (h *Handler) claimInterviewReminder(
+	ctx context.Context, store interviewReminderDeliveryStore, event InterviewEvent, key string, needsAction bool,
+) {
+	if ctx.Err() != nil {
+		return
+	}
+	token, claimed, err := store.AcquireInterviewReminder(ctx, event.ID, key)
+	if err != nil {
+		slog.WarnContext(ctx, "jobs: interview reminder claim failed", "event", event.ID, "error", err)
+		return
+	}
+	if claimed {
+		h.finishInterviewReminder(ctx, store, event, key, token, needsAction)
 	}
 }
 
@@ -168,6 +193,8 @@ func interviewReminderDue(now time.Time, event InterviewEvent, lead int) bool {
 
 func (h *Handler) finishInterviewReminder(ctx context.Context, store interviewReminderDeliveryStore, event InterviewEvent, reminderKey, leaseToken string, needsAction bool) {
 	result := h.deliverInterviewReminder(ctx, event, reminderKey, needsAction)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	if result.delivered() {
 		var cerr error
 		if queuedStore, ok := store.(interface {

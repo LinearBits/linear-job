@@ -186,6 +186,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Priority</span>
             <select
+              name="priority"
               disabled={!canWrite}
               value={priority}
               onChange={(e) => setPriority(e.target.value as ApplicationPriority)}
@@ -201,6 +202,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Job type</span>
             <select
+              name="employmentType"
               disabled={!canWrite}
               value={employmentType}
               onChange={(e) => setEmploymentType(e.target.value)}
@@ -216,6 +218,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Contract subtype</span>
             <select
+              name="contractType"
               disabled={!canWrite}
               value={contractType}
               onChange={(e) => setContractType(e.target.value)}
@@ -231,6 +234,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Work mode</span>
             <select
+              name="workMode"
               disabled={!canWrite}
               value={workMode}
               onChange={(e) => setWorkMode(e.target.value)}
@@ -249,6 +253,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Rate / Comp min</span>
             <input
+              name="compMin"
               type="number"
               min={0}
               disabled={!canWrite}
@@ -261,6 +266,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Rate / Comp max</span>
             <input
+              name="compMax"
               type="number"
               min={0}
               disabled={!canWrite}
@@ -273,6 +279,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Unit</span>
             <select
+              name="compUnit"
               disabled={!canWrite}
               value={compUnit}
               onChange={(e) => setCompUnit(e.target.value)}
@@ -288,6 +295,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Lead source</span>
             <select
+              name="leadSource"
               disabled={!canWrite}
               value={leadSource}
               onChange={(e) => setLeadSource(e.target.value)}
@@ -346,6 +354,7 @@ export function ApplicationLeadMetadataPanel({
             </label>
             <input
               id={`lead-fu-${app.id}`}
+              name="nextFollowUp"
               type="date"
               disabled={!canWrite}
               value={nextFollowUp}
@@ -356,6 +365,7 @@ export function ApplicationLeadMetadataPanel({
           <label className="grid gap-1">
             <span className="font-medium text-ink2">Next action</span>
             <input
+              name="nextAction"
               type="text"
               disabled={!canWrite}
               value={nextAction}
@@ -369,6 +379,7 @@ export function ApplicationLeadMetadataPanel({
         <label className="grid gap-1">
           <span className="font-medium text-ink2">Tags (comma separated)</span>
           <input
+            name="tags"
             type="text"
             disabled={!canWrite}
             value={tagsText}

@@ -1,23 +1,31 @@
 import {
   AppHeaderActions,
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
+  SidebarPulsePortal,
   useAppHeader as useBaseAppHeader,
   useAppHeaderActionsAvailable,
+  useAppHeaderContextMounted,
   useAppHeaderExtraNotificationHost as useBaseExtraNotificationHost,
   useAppHeaderState,
   useHeaderSmallScreen,
+  useSidebarPulseHostSetter,
   type AppHeaderState,
   type AppHeaderVariant,
 } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 
 export {
   AppHeaderActions,
+  AppHeaderContextPortal,
   AppHeaderProvider,
   COMPACT_HEADER_PRIMARY_IDS,
+  SidebarPulsePortal,
   useAppHeaderActionsAvailable,
+  useAppHeaderContextMounted,
   useAppHeaderState,
   useHeaderSmallScreen,
+  useSidebarPulseHostSetter,
   type AppHeaderState,
   type AppHeaderVariant,
 };

@@ -23,7 +23,10 @@ export function insertTextAtCursor(text) {
   };
   const field = active(document);
   if (!field) return false;
-  if (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) {
+  const isTextInput =
+    field instanceof HTMLTextAreaElement ||
+    (field instanceof HTMLInputElement && /^(?:text|search|url|email|tel|)$/.test(field.type));
+  if (isTextInput) {
     if (field.readOnly || field.disabled) return false;
     const proto =
       field instanceof HTMLTextAreaElement

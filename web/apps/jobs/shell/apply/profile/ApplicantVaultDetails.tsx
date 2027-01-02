@@ -75,6 +75,7 @@ export function ApplicantVaultDetails({
     <Field label={label}>
       <input
         id={idFor(key)}
+        name={key}
         list={suggestions ? `${idFor(key)}-options` : undefined}
         className={INPUT_CLASS}
         value={profile[key] ?? ''}
@@ -106,6 +107,7 @@ export function ApplicantVaultDetails({
         {languages.map((item, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
             <input
+              name={`language-${index}`}
               aria-label={`Language ${index + 1}`}
               className={cn(INPUT_CLASS, 'min-w-0 flex-1')}
               value={item.language}
@@ -114,6 +116,7 @@ export function ApplicantVaultDetails({
               onChange={(e) => setLanguage(index, { language: e.target.value })}
             />
             <select
+              name={`language-proficiency-${index}`}
               aria-label={`Proficiency for language ${index + 1}`}
               className={cn(INPUT_CLASS, 'w-40')}
               value={item.proficiency}
@@ -169,6 +172,7 @@ export function ApplicantVaultDetails({
             <div key={index} className="flex flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
                 <input
+                  name={`certification-name-${index}`}
                   aria-label={`Certification ${index + 1}`}
                   className={cn(INPUT_CLASS, 'min-w-0 flex-1')}
                   value={item.name}
@@ -177,6 +181,7 @@ export function ApplicantVaultDetails({
                   onChange={(e) => setCertification(index, { name: e.target.value })}
                 />
                 <input
+                  name={`certification-issuer-${index}`}
                   aria-label={`Issuer for certification ${index + 1}`}
                   className={cn(INPUT_CLASS, 'min-w-0 flex-1')}
                   value={item.issuer}
@@ -185,6 +190,7 @@ export function ApplicantVaultDetails({
                   onChange={(e) => setCertification(index, { issuer: e.target.value })}
                 />
                 <input
+                  name={`certification-year-${index}`}
                   aria-label={`Year for certification ${index + 1}`}
                   className={cn(INPUT_CLASS, 'w-24')}
                   inputMode="numeric"

@@ -159,7 +159,11 @@ export function useEmailApply(ctx: EmailApplyContext) {
         const item = outboxSnapshot(runtime).find((entry) => entry.id === id);
         if (item?.status === 'pending') return;
         stop();
-        if (item?.status === 'sending' && !ctx.leftRole(forJob)) {
+        if (!item) {
+          release();
+          return;
+        }
+        if (item.status === 'sending' && !ctx.leftRole(forJob)) {
           ctx.setNotice({ kind: 'ok', text: sending });
         }
       }, runtime);

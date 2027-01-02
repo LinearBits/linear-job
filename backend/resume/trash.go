@@ -148,9 +148,10 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 		return
 	}
-	res, err := store.RestoreResume(WithSourceLimit(ctx, h.profileSourceLimit(r.Context(), p)), r.PathValue("id"), p.ID, restorableAfter(time.Now()))
+	limitCtx := WithSourceLimit(ctx, h.profileSourceLimit(r.Context(), p))
+	res, err := store.RestoreResume(limitCtx, r.PathValue("id"), p.ID, restorableAfter(time.Now()))
 	if errors.Is(err, ErrResumeLimitReached) {
-		limit, limitErr := h.sourceLimit(ctx, p.ID)
+		limit, limitErr := h.sourceLimit(limitCtx, p.ID)
 		if limitErr != nil {
 			httputil.LogAndWriteErrForRequest(w, r, limitErr, http.StatusInternalServerError, "query failed")
 			return

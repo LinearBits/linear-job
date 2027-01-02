@@ -189,11 +189,6 @@ func (h *Handler) takeDailyApplyWithUndo(ctx context.Context, p *jobcontract.Pro
 	return h.takeDailyJob(ctx, p, applicationJobRef(app.ID))
 }
 
-func (h *Handler) takeDailyApplyFor(ctx context.Context, profileID string, app *Application) error {
-	_, err := h.takeDailyApplyForWithUndo(ctx, profileID, app)
-	return err
-}
-
 func (h *Handler) takeDailyApplyForWithUndo(ctx context.Context, profileID string, app *Application) (func(), error) {
 	noop := func() {}
 	if h.engine == nil {

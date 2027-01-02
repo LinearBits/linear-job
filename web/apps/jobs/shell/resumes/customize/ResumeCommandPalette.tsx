@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CommandIcon } from 'lucide-react';
+import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import type { ResumeCanvasCommand } from './canvasCommandHelpers';
 
 interface ResumeCommandPaletteProps {
@@ -11,6 +12,7 @@ export function ResumeCommandPalette({ commands, onClose }: ResumeCommandPalette
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  useBodyScrollLock(true);
 
   useEffect(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -36,6 +38,7 @@ export function ResumeCommandPalette({ commands, onClose }: ResumeCommandPalette
         role="dialog"
         aria-modal="true"
         aria-label="Résumé editor commands"
+        data-instant="true"
         onKeyDown={(event) => {
           if (event.key === 'Escape') {
             event.preventDefault();

@@ -173,20 +173,29 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 				httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "application tracking unavailable")
 				return
 			}
-			if startsApplying(app.Status, status) && writeDailyJobLimit(w, h.takeDailyApply(ctx, p, app)) {
-				return
+			undoDaily := func() {}
+			if startsApplying(app.Status, status) {
+				var derr error
+				undoDaily, derr = h.takeDailyApplyWithUndo(ctx, p, app)
+				if writeDailyJobLimit(w, derr) {
+					return
+				}
 			}
 			var prevStatus string
 			app, prevStatus, err = advancer.AdvanceTrackedApplication(ctx, app.ID, p.ID, status)
 			if err != nil {
+				undoDaily()
 				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 				return
 			}
 			if app == nil {
+				undoDaily()
 				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "application not found")
 				return
 			}
-			if prevStatus != "" {
+			if prevStatus == "" {
+				undoDaily()
+			} else {
 				h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 				h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", prevStatus, status, movedStageNote(status))
 			}

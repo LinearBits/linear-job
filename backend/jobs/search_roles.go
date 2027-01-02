@@ -402,6 +402,11 @@ func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "That role search is gone. Reopen the list to see your current ones.")
 		return
 	}
+	if role.IsDefault {
+		if shared, prefErr := h.repo.GetApplyPreferences(ctx, p.ID); prefErr == nil {
+			role.Targeting = targetingOf(shared)
+		}
+	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"role": role})
 }
 

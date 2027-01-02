@@ -119,8 +119,8 @@ func TestApplicationListCost(t *testing.T) {
 	if page := decodeApplications(t, rec); len(page.Applications) != 100 || page.Total != seededApplications || page.Counts.Total != seededApplications {
 		t.Fatalf("page: %d rows, total %d, counts %+v", len(page.Applications), page.Total, page.Counts)
 	}
-	if queries > 4 {
-		t.Errorf("a full page took %d queries, want the rows, their number, the counts and the résumé in use", queries)
+	if queries > 3 {
+		t.Errorf("a full page took %d queries, want the rows, the counts and the résumé in use", queries)
 	}
 	rec, queries = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=100&offset=200")
 	if page := decodeApplications(t, rec); len(page.Applications) != 30 || page.Total != seededApplications {
@@ -129,13 +129,23 @@ func TestApplicationListCost(t *testing.T) {
 	if queries > 3 {
 		t.Errorf("the last page took %d queries, want the rows, the counts and the résumé in use", queries)
 	}
-	rec, _ = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=100&offset=300")
+	rec, queries = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=100&offset=300")
+	if queries > 2 {
+		t.Errorf("past the end took %d queries, want only rows and counts", queries)
+	}
 	if page := decodeApplications(t, rec); len(page.Applications) != 0 || page.Total != seededApplications {
 		t.Fatalf("past the end: %d rows, total %d", len(page.Applications), page.Total)
 	}
-	rec, _ = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=20&status=saved")
+	rec, queries = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=20&status=saved")
+	if queries > 3 {
+		t.Errorf("filtered page took %d queries, want rows, counts and résumé", queries)
+	}
 	if page := decodeApplications(t, rec); len(page.Applications) != 20 || page.Total != seededApplications/5 {
 		t.Fatalf("saved: %d rows, total %d", len(page.Applications), page.Total)
+	}
+	rec, _ = readCost(t, counter, h.handleListApplications, "/api/jobs/applications?limit=2&status=saved&q=Engineer%201")
+	if page := decodeApplications(t, rec); page.Total != 22 || page.Counts.Total != seededApplications {
+		t.Fatalf("search: total %d, counts %+v", page.Total, page.Counts)
 	}
 }
 

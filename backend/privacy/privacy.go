@@ -66,7 +66,7 @@ var retention = []jobcontract.RetentionRule{
 	{Name: "jobs_notification_email_outbox", Table: "jobs.notification_email_outbox",
 		Where: "coalesce(delivered_at, dead_lettered_at, suppressed_at) < $1", Window: 90 * 24 * time.Hour},
 	{Name: "email_forward_outbox", Table: "jobs.jobtrace_email_forward_outbox",
-		Where: "delivered_at < $1", Window: 90 * 24 * time.Hour},
+		Where: "delivered_at < $1 or (delivered_at is null and attempts >= 12 and updated_at < $1)", Window: 90 * 24 * time.Hour},
 	{Name: "resend_webhook_events", Table: "jobs.resend_webhook_events",
 		Where: "processed_at < $1", Window: 30 * 24 * time.Hour},
 	{Name: "extension_tokens", Table: "jobs.jobtrace_extension_tokens",

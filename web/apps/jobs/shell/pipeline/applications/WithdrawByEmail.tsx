@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
@@ -69,6 +69,7 @@ export function WithdrawByEmailDialog({
   /** The candidate confirmed: send `message` ('' = the standard letter) to `to`. */
   onQueued: (to: string, message: string) => void;
 }) {
+  const formId = useId();
   const runtime = useAppRuntime();
   const [editedBody, setEditedBody] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -124,9 +125,27 @@ export function WithdrawByEmailDialog({
       dirty={edited}
       discardBody="Your changes to this email have not been sent."
       busy={busy}
+      footer={
+        <>
+          <PipelineDialogCancel />
+          <Button
+            type="submit"
+            form={formId}
+            variant="danger"
+            size="sm"
+            disabled={!preview || busy || tooLong || !body.trim()}
+          >
+            {busy ? (
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <MailXIcon className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Send withdrawal
+          </Button>
+        </>
+      }
     >
-      <form onSubmit={(event) => void submit(event)} className="grid">
-        <div className="jobs-dialog__body grid gap-2.5">
+      <form id={formId} onSubmit={(event) => void submit(event)} className="grid gap-2.5">
           {loading ? (
             <p className="flex items-center gap-2 text-xs text-ink3" role="status">
               <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
@@ -169,23 +188,6 @@ export function WithdrawByEmailDialog({
             </p>
           ) : null}
           {error ? <Notice compact badge="Not sent" badgeTone="warning" title={error} /> : null}
-        </div>
-        <div className="jobs-dialog__foot">
-          <PipelineDialogCancel />
-          <Button
-            type="submit"
-            variant="danger"
-            size="sm"
-            disabled={!preview || busy || tooLong || !body.trim()}
-          >
-            {busy ? (
-              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <MailXIcon className="h-3.5 w-3.5" aria-hidden />
-            )}
-            Send withdrawal
-          </Button>
-        </div>
       </form>
     </PipelineDialog>
   );

@@ -96,6 +96,7 @@ export function ApplicationDetailNotesSection({
           <textarea
             ref={notesRef}
             id={notesId}
+            name="notes"
             value={notes}
             onChange={(event) => onNotesChange(event.target.value)}
             onKeyDown={(event) => {

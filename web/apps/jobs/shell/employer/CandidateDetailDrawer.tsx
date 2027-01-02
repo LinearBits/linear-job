@@ -8,16 +8,14 @@ import {
   MessageSquareIcon,
   PhoneIcon,
   ShieldCheckIcon,
-  XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useKeyedCopyFeedback } from '@/shell/jobsHostSeam';
 import { track } from '@/lib/analytics/track';
-import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
-import { PanelContext } from '@jobs/hooks/panelContext';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
+import { JobsSheet } from '@jobs/shell/components/JobsSheet';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
 import { EmployerScorecardPanel } from './EmployerScorecardPanel';
-import { useGuardedClose } from '@jobs/hooks/useGuardedClose';
 import {
   APPLICANT_STAGES,
   addEmployerApplicantNote,
@@ -74,6 +72,7 @@ export function CandidateDetailDrawer({
   onMove,
   onAssign,
   onOpenConversation,
+  pagination,
 }: {
   organization: EmployerOrganization;
   applicantKey: string;
@@ -85,10 +84,16 @@ export function CandidateDetailDrawer({
   onAssign: (current: ApplicantSummary, profileId: string) => Promise<ApplicantSummary | null>;
   /** Opens this application's conversation in the Hiring inbox. */
   onOpenConversation?: ((threadId: string) => void) | undefined;
+  /** Optional prev/next pagination across the filtered candidate list. */
+  pagination?:
+    | {
+        readonly currentIndex: number;
+        readonly total: number;
+        readonly onPrev: () => void;
+        readonly onNext: () => void;
+      }
+    | undefined;
 }) {
-  const panelRef = useRef<HTMLElement>(null);
-  useBodyScrollLock(true);
-
   const [detail, setDetail] = useState<ApplicantDetail | null>(null);
   const detailRef = useRef<ApplicantDetail | null>(null);
   detailRef.current = detail;
@@ -103,13 +108,6 @@ export function CandidateDetailDrawer({
   const [messageError, setMessageError] = useState('');
   const [noteBody, setNoteBody] = useState('');
   const [busy, setBusy] = useState('');
-  const panel = useGuardedClose(onClose, {
-    dirty: Boolean(noteBody.trim()),
-    discardBody: 'What you wrote about this candidate has not been saved.',
-    busy: busy === 'note',
-  });
-  const close = () => void panel.close();
-  useFocusTrap(true, panelRef, { onEscape: close, initialFocusSelector: '[data-drawer-close]' });
   const [scheduling, setScheduling] = useState(false);
   const [rooms, setRooms] = useState<Record<string, string>>({});
   const { copiedKey: copied, copy } = useKeyedCopyFeedback<string>();
@@ -206,8 +204,14 @@ export function CandidateDetailDrawer({
         offset += page.items.length;
       }
       if (thread) {
+        if (noteBody.trim()) {
+          const leave = await confirmDiscard(
+            'What you wrote about this candidate has not been saved.',
+          );
+          if (!leave) return;
+        }
         track('jobs_candidate_message');
-        await panel.close(() => onOpenConversation(thread.id));
+        onOpenConversation(thread.id);
       } else {
         setMessageError('This application has no conversation yet. Email the candidate instead.');
       }
@@ -262,72 +266,62 @@ export function CandidateDetailDrawer({
   };
 
   return (
-    <PanelContext.Provider value={panel}>
-      <div
-        className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex justify-end"
-        role="presentation"
-      >
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          className="absolute inset-0 cursor-default"
-          onClick={close}
-        />
-        <aside
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="candidate-detail-title"
-          className="jobs-dialog relative z-10 h-full w-full max-w-xl overflow-y-auto overscroll-contain rounded-none border-y-0 border-e-0 bg-bg sm:rounded-s-[calc(var(--radius)+0.5rem)] xl:max-w-[62rem]"
-        >
-          <header className="jobs-dialog__head sticky top-0 z-10 bg-panel">
-            <Monogram name={detail?.candidateName ?? 'Application'} size="md" />
-            <div className="min-w-0 flex-1">
-              <h2
-                id="candidate-detail-title"
-                className="truncate text-sm font-semibold leading-5 text-ink"
-              >
-                {detail?.candidateName ?? 'Application'}
-              </h2>
-              {detail ? (
-                <p className="flex min-w-0 items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
-                  <StatusPill status={detail.stage} />
-                  <span className="truncate">
-                    {detail.jobTitle} · applied {formatEmployerDate(detail.submittedAt)}
-                  </span>
-                </p>
-              ) : null}
-            </div>
-            {detail ? (
-              <Button
-                size="icon"
-                variant="quiet"
-                aria-label={copied === summaryKey ? 'Summary copied' : 'Copy summary'}
-                title="Copy a plain-text summary for your team"
-                onClick={() => void copySummary()}
-              >
-                {copied === summaryKey ? (
-                  <CheckIcon className="size-4 text-good" aria-hidden />
-                ) : (
-                  <ClipboardListIcon className="size-4" aria-hidden />
-                )}
-              </Button>
-            ) : null}
+    <JobsSheet
+      open
+      size="xl"
+      hue="orange"
+      title={detail?.candidateName ?? 'Application'}
+      subtitle={
+        detail ? (
+          <span className="flex min-w-0 items-center gap-2">
+            <StatusPill status={detail.stage} />
+            <span className="truncate">
+              {detail.jobTitle} · applied {formatEmployerDate(detail.submittedAt)}
+            </span>
+          </span>
+        ) : undefined
+      }
+      leading={<Monogram name={detail?.candidateName ?? 'Application'} size="md" />}
+      headerActions={
+        <>
+          {pagination ? (
+            <JobsRecordNav
+              currentIndex={pagination.currentIndex}
+              total={pagination.total}
+              onPrev={pagination.onPrev}
+              onNext={pagination.onNext}
+              label="Candidate pagination"
+              prevLabel="Previous candidate"
+              nextLabel="Next candidate"
+              disabled={busy === 'note'}
+            />
+          ) : null}
+          {detail ? (
             <Button
-              data-drawer-close
               size="icon"
               variant="quiet"
-              aria-label="Close candidate"
-              onClick={close}
+              aria-label={copied === summaryKey ? 'Summary copied' : 'Copy summary'}
+              title="Copy a plain-text summary for your team"
+              onClick={() => void copySummary()}
             >
-              <XIcon className="size-4" aria-hidden />
+              {copied === summaryKey ? (
+                <CheckIcon className="size-4 text-good" aria-hidden />
+              ) : (
+                <ClipboardListIcon className="size-4" aria-hidden />
+              )}
             </Button>
-          </header>
-
-          {/* xl: the application on the left, everything you do with it on the right.
-            Narrower: one column, in the order a reviewer works through it. */}
-          <div className="jobs-dialog__body grid gap-4 xl:grid-cols-[minmax(0,1fr)_24rem] xl:items-start xl:gap-5">
+          ) : null}
+        </>
+      }
+      loading={loading || Boolean(busy)}
+      dirty={Boolean(noteBody.trim())}
+      discardBody="What you wrote about this candidate has not been saved."
+      discardMode="confirm"
+      busy={busy === 'note'}
+      scrollResetKey={applicantKey}
+      onClose={onClose}
+      bodyClassName="grid gap-4 @3xl:grid-cols-[minmax(0,1fr)_24rem] @3xl:items-start @3xl:gap-5"
+    >
             {loading ? (
               <div className="xl:col-span-2">
                 <LoadingState label="Loading application" rows={4} />
@@ -591,9 +585,6 @@ export function CandidateDetailDrawer({
                 </div>
               </>
             ) : null}
-          </div>
-        </aside>
-      </div>
-    </PanelContext.Provider>
+    </JobsSheet>
   );
 }

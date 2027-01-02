@@ -163,6 +163,13 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 	if got := search(openingsQuery{Companies: []string{board}}); got != nil {
 		t.Fatalf("two-week-old titles still found: %v", got)
 	}
+	exec(`update jobs.company_openings set last_seen_at=now()-interval '15 days' where company_slug=$1`, board)
+	if err := repo.SaveCompanyOpeningStatsOnly(ctx, board, first); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(openingsQuery{Companies: []string{board}}); got != nil {
+		t.Fatalf("a summary refresh revived stale titles: %v", got)
+	}
 
 	// Members' pages add up, keep a known place, and fade after a month.
 	share := func(openings ...careersite.Opening) CompanyOpeningStats {
@@ -193,6 +200,15 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 	}
 	if s := share(many...); *s.OpenRoles != careersite.MaxOpenings {
 		t.Fatalf("kept %d shared titles", *s.OpenRoles)
+	}
+	partial.Openings = many[:careersite.MaxOpenings]
+	if err := repo.SaveCompanyBoard(ctx, board, partial); err != nil {
+		t.Fatal(err)
+	}
+	var kept int
+	err = db.Pool().QueryRow(ctx, `select count(*) from jobs.company_openings where company_slug=$1`, board).Scan(&kept)
+	if err != nil || kept != careersite.MaxOpenings {
+		t.Fatalf("partial boards retained %d titles, error %v", kept, err)
 	}
 }
 
@@ -246,5 +262,13 @@ func TestCompanyStatsOnlyIntegration(t *testing.T) {
 	}
 	if !reflect.DeepEqual(claimed2, []string{"itest-stats-c"}) {
 		t.Fatalf("second weekly claim = %v, want [itest-stats-c]", claimed2)
+	}
+	claimed, err = repo.ClaimCompanyBoards(ctx, slugs[:1], openingsMaxAge)
+	if err != nil || !slices.Equal(claimed, slugs[:1]) {
+		t.Fatalf("fresh counts without titles blocked a detail read: %v, %v", claimed, err)
+	}
+	claimed, err = repo.ClaimCompanyBoards(ctx, slugs[:1], openingsMaxAge)
+	if err != nil || len(claimed) != 0 {
+		t.Fatalf("concurrent detail read claimed twice: %v, %v", claimed, err)
 	}
 }

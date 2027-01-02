@@ -291,7 +291,7 @@ export async function queueAIApply(input: {
     body: [
       ...targets.map((target) => `${target.title} · ${target.company} · ${target.destination}`),
       ...details,
-      `${preview.creditsBalance} credits available · ${preview.creditsReserved} held`,
+      `${preview.creditsBalance ?? 0} credits available · ${preview.creditsReserved ?? 0} held`,
       'AI Apply may submit these applications using your selected résumé and saved answers. It pauses for new answers, signatures and declarations.',
     ].join('\n\n'),
     confirmLabel: 'Approve and queue',

@@ -24,7 +24,11 @@ func resumeIntegrationPool(t *testing.T) (context.Context, *pgxpool.Pool) {
 		t.Skip("TEST_DATABASE_URL not set")
 	}
 	ctx := context.Background()
-	pool, err := pgxpool.New(ctx, url)
+	cfg, err := database.TestPoolConfig(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +149,14 @@ func TestResumeAICacheRoundTripOwnershipAndExpiry(t *testing.T) {
 // rewrites resume_chunks in its own transaction with local embeddings.
 func TestUpdateResumeReindexesChunksForEveryMappingSave(t *testing.T) {
 	ctx, pool := resumeIntegrationPool(t)
-	cleanup := func() { _, _ = pool.Exec(ctx, `delete from identity.users where id = $1`, aiCacheOwnerID) }
+	cleanup := func() {
+		if err := database.CleanProfileJobsData(ctx, pool, aiCacheOwnerID); err != nil {
+			t.Error(err)
+		}
+		if _, err := pool.Exec(ctx, `delete from identity.users where id = $1`, aiCacheOwnerID); err != nil {
+			t.Error(err)
+		}
+	}
 	cleanup()
 	t.Cleanup(cleanup)
 	if _, err := pool.Exec(ctx, `
@@ -173,4 +184,23 @@ func TestUpdateResumeReindexesChunksForEveryMappingSave(t *testing.T) {
 	if count != len(want) || local != count || summary != "Second summary." {
 		t.Fatalf("chunks after save: count=%d local=%d summary=%q, want %d local chunks with the new summary", count, local, summary, len(want))
 	}
+	checkSummary := func(expected int, ready bool) {
+		t.Helper()
+		items, err := repo.ListResumes(ctx, aiCacheOwnerID)
+		if err != nil || len(items) != 1 || items[0].ID != res.ID ||
+			items[0].ChunkCount != expected || items[0].SemanticReady != ready {
+			t.Fatalf("summary = %+v, error %v, want %d chunks, ready=%t", items, err, expected, ready)
+		}
+	}
+	checkSummary(count, true)
+	if _, err := pool.Exec(ctx, `update jobs.resume_chunks
+		set embedding = '{}', embedding_dimensions = 0, embedding_model = ''
+		where resume_id = $1 and ordinal = (select min(ordinal) from jobs.resume_chunks where resume_id = $1)`, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkSummary(count, false)
+	if _, err := pool.Exec(ctx, `delete from jobs.resume_chunks where resume_id = $1`, res.ID); err != nil {
+		t.Fatal(err)
+	}
+	checkSummary(0, false)
 }

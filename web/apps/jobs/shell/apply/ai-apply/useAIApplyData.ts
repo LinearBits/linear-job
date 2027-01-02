@@ -63,7 +63,6 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
   const [historyBusy, setHistoryBusy] = useState(false);
   const [historyError, setHistoryError] = useState('');
   const [historyExhausted, setHistoryExhausted] = useState(false);
-  const [historyRestart, setHistoryRestart] = useState(false);
   const [activeLimit, setActiveLimit] = useState(100);
   const [expandedActive, setExpandedActive] = useState<AIApplyRun[]>([]);
   const [activeBusy, setActiveBusy] = useState(false);
@@ -77,6 +76,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
   const queuedActiveRefreshLimit = useRef(0);
   const lastExpandedSyncAt = useRef(0);
   const historyVersion = useRef(0);
+  const historyCursor = useRef<{ at: string; id: string } | null | undefined>(undefined);
   const previousCompletedTotal = useRef<number | null>(null);
   const requestVersion = useRef(0);
   const overviewReadAt = useRef(0);
@@ -327,21 +327,26 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     previousCompletedTotal.current = completedTotal;
     if (previous === null || previous === completedTotal) return;
     historyVersion.current += 1;
+    // A completion outside the live window may precede every visible run.
+    historyCursor.current = null;
     setOlderRuns([]);
     setHistoryExhausted(false);
-    setHistoryRestart(true);
     setHistoryError('');
   }, [completedTotal, overview]);
 
   // A run opened by link or from a search can be far older than the loaded list,
   // so it is neither counted as loaded history nor used as its cursor.
-  const listedRuns = useMemo(() => {
-    const listed = new Set([...olderRuns, ...(overview?.runs ?? [])].map((run) => run.id));
-    return activityRuns.filter((run) => listed.has(run.id));
-  }, [activityRuns, olderRuns, overview?.runs]);
-  const completedLoaded = listedRuns.filter((run) =>
-    ['submitted', 'failed', 'canceled'].includes(run.status),
-  ).length;
+  const { completedLoaded, oldestLive } = useMemo(() => {
+    const completed = new Set<string>();
+    let oldestLive: AIApplyRun | undefined;
+    for (const run of overview?.runs ?? []) {
+      if (!['submitted', 'failed', 'canceled'].includes(run.status)) continue;
+      completed.add(run.id);
+      oldestLive = run;
+    }
+    for (const run of olderRuns) completed.add(run.id);
+    return { completedLoaded: completed.size, oldestLive };
+  }, [olderRuns, overview?.runs]);
 
   const loadHistory = useCallback(async () => {
     if (historyPending.current) return;
@@ -349,22 +354,18 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
     const version = historyVersion.current;
     setHistoryBusy(true);
     setHistoryError('');
-    const completed = listedRuns
-      .filter((run) => ['submitted', 'failed', 'canceled'].includes(run.status))
-      .sort((a, b) => {
-        const timeDifference =
-          Date.parse(a.finishedAt || a.queuedAt) - Date.parse(b.finishedAt || b.queuedAt);
-        return timeDifference || a.id.localeCompare(b.id);
-      });
-    const oldest = historyRestart ? undefined : completed[0];
+    const cursor = historyCursor.current;
     try {
-      const page = await getAIApplyHistory(
-        oldest ? { at: oldest.finishedAt || oldest.queuedAt, id: oldest.id } : undefined,
-      );
+      const before =
+        cursor === undefined && oldestLive
+          ? { at: oldestLive.finishedAt || oldestLive.queuedAt, id: oldestLive.id }
+          : (cursor ?? undefined);
+      const page = await getAIApplyHistory(before);
       if (version !== historyVersion.current) return;
+      const last = page.runs.at(-1);
+      if (last) historyCursor.current = { at: last.finishedAt || last.queuedAt, id: last.id };
       setOlderRuns((previous) => [...previous, ...page.runs]);
-      setHistoryExhausted(!page.hasMore);
-      setHistoryRestart(false);
+      setHistoryExhausted(!page.hasMore || !last);
     } catch {
       if (version === historyVersion.current) {
         setHistoryError('Older activity could not be loaded. Try again.');
@@ -373,7 +374,7 @@ export function useAIApplyData(tab: AIApplyTab, linkedRunId?: string | null) {
       historyPending.current = false;
       setHistoryBusy(false);
     }
-  }, [historyRestart, listedRuns]);
+  }, [oldestLive]);
 
   useEffect(() => {
     if (!hasOverview || tab === 'setup') return;

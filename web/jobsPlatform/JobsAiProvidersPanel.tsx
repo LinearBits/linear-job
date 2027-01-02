@@ -119,6 +119,7 @@ export function JobsAiProvidersPanel() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            tabIndex={0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
@@ -130,6 +131,7 @@ export function JobsAiProvidersPanel() {
           </button>
           {canManage ? (
             <button
+              tabIndex={0}
               type="button"
               className={primaryBtnCls}
               onClick={() => void handleSave()}
@@ -244,7 +246,7 @@ export function JobsAiProvidersPanel() {
                         disabled={saving || !canManage}
                         onChange={() => toggleProvider(provider.id)}
                       />
-                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-1 after:absolute after:top-[2px] after:start-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full"></div>
+                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-1 after:absolute after:top-[2px] after:start-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-transform after:duration-150 after:ease-out after:content-[''] motion-reduce:after:transition-none peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full"></div>
                     </label>
                   </div>
                 </div>

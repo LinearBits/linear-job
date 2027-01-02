@@ -22,11 +22,12 @@
     #${BAR_ID} {
       all: initial; position: fixed; z-index: 2147483000; left: 16px; bottom: 16px;
       display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 12px; border-radius: 999px;
-      background: #1c1c1c; color: #f4f4f4; font: 500 12px/1.4 system-ui, sans-serif;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+      background: #181a19; color: #edefee; font: 500 12px/1.4 system-ui, sans-serif;
+      border: 1px solid oklch(0.95 0.0015 157.5 / 13.5%);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.32);
     }
     #${BAR_ID} button {
-      all: initial; padding: 4px 10px; border-radius: 999px; background: #3ecf8e; color: #0b2a1c;
+      all: initial; padding: 4px 10px; border-radius: 999px; background: #006338; color: #edefee;
       font: 600 12px/1.4 system-ui, sans-serif; cursor: pointer;
     }
     #${BAR_ID} button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

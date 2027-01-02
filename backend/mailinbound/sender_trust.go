@@ -29,15 +29,22 @@ func containsLink(text string) bool {
 // fromCandidate reports whether from is the candidate's own account or vault
 // email: only their forwards become applications. An apply-domain address
 // never is, since aliases are handed to employers.
+func normalizeMailDomain(d string) string {
+	d = strings.ToLower(strings.TrimSpace(d))
+	d = strings.TrimPrefix(d, "@")
+	return strings.TrimSuffix(d, ".")
+}
+
 func (h *Handler) fromCandidate(ctx context.Context, profileID, from string) bool {
 	from = strings.ToLower(strings.TrimSpace(from))
 	at := strings.LastIndex(from, "@")
 	if at <= 0 {
 		return false
 	}
+	fromDomain := normalizeMailDomain(from[at+1:])
 	if h.mail != nil {
 		for _, domain := range h.mail.InboundMailDomains() {
-			if strings.EqualFold(from[at+1:], strings.TrimSpace(domain)) {
+			if norm := normalizeMailDomain(domain); norm != "" && fromDomain == norm {
 				return false
 			}
 		}

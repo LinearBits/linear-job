@@ -322,7 +322,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
 		if err != nil {
-			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "application query failed")
+			h.returnUncheckedRun(ctx, w, r, store, profileID, body.RunnerID, run, "Could not load application. Retry later.", err)
 			return
 		}
 		if app == nil {
@@ -342,7 +342,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		reason, availabilityErr := h.applicationEligibilityReason(ctx, app.JobID, profileID)
 		if availabilityErr != nil {
-			h.returnUncheckedRun(ctx, w, store, profileID, body.RunnerID, run, "Could not verify job availability. Retry later.", availabilityErr)
+			h.returnUncheckedRun(ctx, w, r, store, profileID, body.RunnerID, run, "Could not verify job availability. Retry later.", availabilityErr)
 			return
 		}
 		if reason != "" {
@@ -351,7 +351,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 		}
 		if reason, err := h.claimDuplicateReason(ctx, profileID, settings.ReapplyCooldownDays, run, app); reason != "" {
 			if err != nil {
-				h.returnUncheckedRun(ctx, w, store, profileID, body.RunnerID, run, reason, err)
+				h.returnUncheckedRun(ctx, w, r, store, profileID, body.RunnerID, run, reason, err)
 				return
 			}
 			h.closeUnavailableRun(ctx, store, profileID, run, body.RunnerID, aiRunCanceled, reason)

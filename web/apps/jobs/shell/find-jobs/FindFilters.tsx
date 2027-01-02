@@ -2,8 +2,8 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MapPinIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { ButtonGroup, FilterPopover } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
+import { useExcludedCompanies } from '@jobs/hooks/useExcludedCompanies';
 import {
-  isRadarType,
   RADAR_INDUSTRIES,
   RADAR_TYPES,
   RADAR_WATCHLIST_LIMIT,
@@ -127,33 +127,34 @@ export function FindFilters({
   const filtersId = useId();
   const [showFilters, setShowFilters] = useState(false);
   const roles = state.view === 'roles';
-  const types = useMemo(
-    () =>
-      RADAR_TYPES.map((type) => ({
-        ...type,
-        count: dataset?.companies.filter((company) => isRadarType(company, type.id)).length,
-      })),
-    [dataset],
-  );
-  const fields = useMemo(() => {
-    const tally = new Map<string, number>();
+  const excluded = useExcludedCompanies();
+  const { types, fields, platforms } = useMemo(() => {
+    const kinds = new Map<string, number>();
+    const industries = new Map<string, number>();
+    const providers = new Map<string, number>();
     for (const company of dataset?.companies ?? []) {
+      if (excluded.has(company.s)) continue;
+      for (const kind of company.k?.length ? company.k : ['direct']) {
+        kinds.set(kind, (kinds.get(kind) ?? 0) + 1);
+      }
       const id = radarIndustry(company);
-      tally.set(id, (tally.get(id) ?? 0) + 1);
+      industries.set(id, (industries.get(id) ?? 0) + 1);
+      providers.set(company.p, (providers.get(company.p) ?? 0) + 1);
     }
-    return RADAR_INDUSTRIES.map((item) => ({
-      id: item.id,
-      label: item.label,
-      count: tally.get(item.id) ?? 0,
-    })).filter((item) => item.count > 0);
-  }, [dataset]);
-  const platforms = useMemo(
-    () =>
-      Object.entries(dataset?.providers ?? {})
+    return {
+      types: RADAR_TYPES.map((type) => ({
+        ...type,
+        count: dataset ? (kinds.get(type.id) ?? 0) : undefined,
+      })),
+      fields: RADAR_INDUSTRIES.map((item) => ({
+        ...item,
+        count: industries.get(item.id) ?? 0,
+      })).filter((item) => item.count > 0),
+      platforms: [...providers]
         .map(([id, count]) => ({ id, label: radarProviderLabel(id), count }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-    [dataset],
-  );
+    };
+  }, [dataset, excluded]);
   const flag = (on: boolean) => (on ? '1' : '');
   const filterCount = [
     state.type,

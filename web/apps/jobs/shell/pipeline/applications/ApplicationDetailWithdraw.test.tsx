@@ -148,7 +148,20 @@ describe('ApplicationDetail › Withdraw by email', () => {
 describe('ApplicationDetail › posting state', () => {
   afterEach(() => cleanup());
 
-  it('labels a role whose posting its source can no longer confirm', () => {
+  it('keeps the signed-in detail panels distinct when opening the menu', async () => {
+    const errors = vi.spyOn(console, 'error');
+    try {
+      renderDetail('applied');
+      await openMore();
+      await screen.findByRole('button', { name: /Copy application link/ });
+      const collisions = errors.mock.calls.filter(([message]) => String(message).includes('same key'));
+      expect(collisions).toHaveLength(0);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it('labels a role whose posting its source can no longer confirm', async () => {
     render(
       <RuntimeProvider runtime={runtime}>
         <MemoryRouter>
@@ -172,7 +185,7 @@ describe('ApplicationDetail › posting state', () => {
         </MemoryRouter>
       </RuntimeProvider>,
     );
-    const tag = screen.getByText('Unverified posting');
+    const tag = await screen.findByText('Unverified posting');
     expect(tag.getAttribute('title')).toMatch(/can’t be applied to/);
     expect(screen.queryByText('Posting closed')).toBeNull();
   });

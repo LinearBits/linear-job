@@ -90,6 +90,55 @@ export function bulletList<T>(raw: T[] | null | undefined): T[] {
 }
 
 /**
+ * Ensures a stored or partially-parsed mapping satisfies the editor's top-level
+ * shape (`contact`, `summary`, and section arrays) so missing/null JSONB keys
+ * never throw during mount or editing. Returns complete mappings unchanged.
+ */
+export function normalizeResumeMapping(
+  raw: Partial<ResumeMapping> | null | undefined,
+): ResumeMapping {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const rawContact =
+    source.contact && typeof source.contact === 'object' ? source.contact : undefined;
+  const hasCompleteContact =
+    rawContact !== undefined &&
+    typeof rawContact.name === 'string' &&
+    typeof rawContact.email === 'string' &&
+    typeof rawContact.phone === 'string' &&
+    typeof rawContact.location === 'string' &&
+    Array.isArray(rawContact.links);
+  if (
+    raw &&
+    hasCompleteContact &&
+    typeof source.summary === 'string' &&
+    Array.isArray(source.skills) &&
+    Array.isArray(source.experience) &&
+    Array.isArray(source.projects) &&
+    Array.isArray(source.education) &&
+    Array.isArray(source.certifications)
+  ) {
+    return raw as ResumeMapping;
+  }
+  return {
+    ...source,
+    contact: {
+      ...(rawContact ?? {}),
+      name: typeof rawContact?.name === 'string' ? rawContact.name : '',
+      email: typeof rawContact?.email === 'string' ? rawContact.email : '',
+      phone: typeof rawContact?.phone === 'string' ? rawContact.phone : '',
+      location: typeof rawContact?.location === 'string' ? rawContact.location : '',
+      links: Array.isArray(rawContact?.links) ? rawContact.links : [],
+    },
+    summary: typeof source.summary === 'string' ? source.summary : '',
+    skills: Array.isArray(source.skills) ? source.skills : [],
+    experience: Array.isArray(source.experience) ? source.experience : [],
+    projects: Array.isArray(source.projects) ? source.projects : [],
+    education: Array.isArray(source.education) ? source.education : [],
+    certifications: Array.isArray(source.certifications) ? source.certifications : [],
+  };
+}
+
+/**
  * Returns true when only `templateId` or `presentation` changed relative to
  * `prevJson`, so the editor can call the 0-token presentation PATCH endpoint
  * instead of PUTting the entire résumé mapping.

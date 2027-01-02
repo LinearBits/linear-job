@@ -1,6 +1,16 @@
+import type { MouseEvent } from 'react';
 import { AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react';
+import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { interviewQuestionPath } from '@/lib/navigation/interviewQuestionRoute';
 import type { TechSkillDef } from '@jobs/shell/jobs/data/skillSpans';
+
+function openLearnRoute(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  navigateToAppUrl(href);
+}
 
 export function TechSkillSignalsPanel({
   signals,
@@ -89,12 +99,19 @@ export function TechSkillInterviewPanel({
                 <div className="font-semibold text-ink text-[12px]">{q.question}</div>
                 {skillId && (
                   <div className="flex gap-3 py-1 text-xs font-medium text-accent">
-                    <a className="hover:underline" href={interviewQuestionPath(skillId, q.id)}>
+                    <a
+                      className="hover:underline"
+                      href={interviewQuestionPath(skillId, q.id)}
+                      onClick={(e) => openLearnRoute(e, interviewQuestionPath(skillId, q.id))}
+                    >
                       Practice
                     </a>
                     <a
                       className="hover:underline"
                       href={interviewQuestionPath(skillId, q.id) + '&interviewer=1'}
+                      onClick={(e) =>
+                        openLearnRoute(e, interviewQuestionPath(skillId, q.id) + '&interviewer=1')
+                      }
                     >
                       Interviewer
                     </a>

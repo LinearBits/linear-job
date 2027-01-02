@@ -314,15 +314,13 @@ export function TabImportDialog({
       title="Import from an open tab"
       description="Save jobs listed in another Chrome tab through Job Companion. Postings already in the LinearBits catalog are linked to it."
       icon={PanelTopIcon}
+      hue="amber"
+      loading={busy !== null}
       onClose={busy === 'import' ? () => undefined : finish}
       className="max-w-2xl"
-    >
-      <div className="jobs-dialog__body grid gap-3">
-        {body}
-        {error ? <Notice compact badge="Not done" badgeTone="warning" title={error} /> : null}
-      </div>
-      <div className="jobs-dialog__foot">
-        {result ? (
+      bodyClassName="grid gap-3"
+      footer={
+        result ? (
           <Button variant="primary" size="sm" onClick={finish}>
             Done
           </Button>
@@ -350,8 +348,11 @@ export function TabImportDialog({
           <Button variant="quiet" size="sm" onClick={onClose}>
             Cancel
           </Button>
-        )}
-      </div>
+        )
+      }
+    >
+      {body}
+      {error ? <Notice compact badge="Not done" badgeTone="warning" title={error} /> : null}
     </PipelineDialog>
   );
 }

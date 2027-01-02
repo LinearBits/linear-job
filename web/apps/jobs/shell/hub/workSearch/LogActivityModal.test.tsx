@@ -41,7 +41,6 @@ describe('LogActivityModal', () => {
     const fairType = screen.getByRole('radio', { name: /Job fair/ });
     fireEvent.click(fairType);
     expect(fairType.getAttribute('aria-checked')).toBe('true');
-    expect((screen.getByLabelText('Result') as HTMLInputElement).value).toBe('Attended');
 
     fireEvent.change(screen.getByLabelText(/Employer or organization/), {
       target: { value: 'Tech Career Fair Chicago' },
@@ -49,6 +48,8 @@ describe('LogActivityModal', () => {
     fireEvent.change(screen.getByLabelText(/Job title or event/), {
       target: { value: 'Software Engineering Expo' },
     });
+    fireEvent.click(screen.getByRole('button', { name: /Next: Outcome & Notes/ }));
+    expect((screen.getByLabelText('Result') as HTMLInputElement).value).toBe('Attended');
     fireEvent.change(screen.getByLabelText(/Person you contacted/), {
       target: { value: 'Alex Recruiter' },
     });
@@ -102,6 +103,7 @@ describe('LogActivityModal', () => {
     })!;
     render(<LogActivityModal owner={OWNER} initialActivity={saved} onClose={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: 'Edit activity' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Next: Outcome & Notes/ }));
     fireEvent.change(screen.getByLabelText('Result'), { target: { value: 'Got a referral' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
     const stored = readManualActivities(OWNER);

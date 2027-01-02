@@ -167,6 +167,9 @@ export function PdfPages({
   const runtime = useAppRuntime();
   const columnRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(initialPage ?? 1);
+  useEffect(() => {
+    if (initialPage !== undefined) setPage(initialPage);
+  }, [initialPage]);
   const width = useColumnWidth(columnRef);
   const viewerId = useId();
   const docIdRef = useRef(0);

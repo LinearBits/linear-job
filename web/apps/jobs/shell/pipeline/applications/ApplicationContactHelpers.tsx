@@ -25,6 +25,7 @@ function fmtFollowUp(iso: string): string {
 
 /** Now as a `datetime-local` value, the earliest a new follow-up may be set for. */
 export function localNowValue(now = new Date()): string {
+  if (Number.isNaN(now.getTime())) return '';
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
   return local.toISOString().slice(0, 16);
 }

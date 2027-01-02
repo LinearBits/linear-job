@@ -1,6 +1,10 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
+import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
+import { useJobsOverlayTheme } from '@jobs/design/components/JobsOverlayContext';
 import { cn } from '@/lib/utils/cn';
+import '@jobs/design/components/jobsDialogs.css';
 import './resume-workspace.css';
 import './resume-studio.css';
 
@@ -41,6 +45,7 @@ export function ResumeDialog({
   open,
   onClose,
   labelledBy,
+  instant = false,
   className,
   initialFocusRef,
   children,
@@ -48,6 +53,7 @@ export function ResumeDialog({
   open: boolean;
   onClose: () => void;
   labelledBy: string;
+  instant?: boolean;
   className?: string;
   initialFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -55,6 +61,8 @@ export function ResumeDialog({
   const dialogRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const overlayTheme = useJobsOverlayTheme();
+  useBodyScrollLock(open);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -104,9 +112,17 @@ export function ResumeDialog({
   }, [initialFocusRef, open]);
 
   if (!open) return null;
-  return (
+  const content = (
     <div
-      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-4 pt-[min(12vh,6rem)]"
+      data-hue="indigo"
+      data-density={overlayTheme.density}
+      data-jobs-ui-density={overlayTheme.uiDensity}
+      className={cn(
+        'jobs-app jobs-dialog-backdrop fixed inset-0 z-[70] flex justify-center',
+        instant
+          ? 'items-start p-4 pt-[min(10vh,5rem)]'
+          : 'items-end p-0 sm:items-start sm:p-4 sm:pt-[min(10vh,5rem)]',
+      )}
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -119,8 +135,14 @@ export function ResumeDialog({
         aria-labelledby={labelledBy}
         tabIndex={-1}
         data-hue="indigo"
+        data-density={overlayTheme.density}
+        data-jobs-ui-density={overlayTheme.uiDensity}
+        data-instant={instant ? 'true' : undefined}
         className={cn(
-          'jobs-dialog max-h-[calc(100dvh-min(12vh,6rem)-1rem)] w-full overflow-y-auto overscroll-contain outline-none',
+          'jobs-app jobs-dialog w-full overflow-y-auto overscroll-contain outline-none',
+          instant
+            ? 'max-h-[calc(100dvh-min(10vh,5rem)-1.5rem)]'
+            : 'max-h-[92dvh] max-sm:mt-auto max-sm:rounded-b-none max-sm:rounded-t-2xl sm:max-h-[calc(100dvh-min(10vh,5rem)-1.5rem)]',
           className,
         )}
       >
@@ -128,6 +150,7 @@ export function ResumeDialog({
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? content : createPortal(content, document.body);
 }
 
 function quoteAttr(value: string): string {

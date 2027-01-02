@@ -254,6 +254,8 @@ function ComposeForm({
   return (
     <PipelineDialog
       title="New message"
+      hue="amber"
+      loading={healthQuery.isFetching || signatureQuery.isFetching}
       description={
         app
           ? `About ${app.jobTitle || 'a role'}${app.jobCompany ? ` at ${app.jobCompany}` : ''}`
@@ -263,7 +265,44 @@ function ComposeForm({
       onClose={onClose}
       dirty={dirty}
       discardBody="This message has not been sent."
+      padded
+      bodyClassName="!p-0 flex flex-col"
       className="max-w-2xl"
+      shortcutHint={
+        <TemplateInserter
+          request={templateRequest}
+          onRequest={setTemplateRequest}
+          channel="email"
+          stage={app?.status}
+          known={known}
+          contextLabel={app ? 'From this application' : 'From this message'}
+          withSubject
+          current={() => ({ subject, body: leaveOutSignature(body, loadedSignature) })}
+          onInsert={insertTemplate}
+        />
+      }
+      footer={
+        <div className="flex items-center gap-2">
+          <span className="hidden items-center gap-1 text-[12px] text-ink3 sm:inline-flex">
+            <kbd className="jobs-kbd">{MOD_KEY_LABEL}</kbd>
+            <kbd className="jobs-kbd">↵</kbd>
+          </span>
+          <PipelineDialogCancel />
+          <button
+            tabIndex={sendingOff ? -1 : 0}
+            type="submit"
+            form={`${ids}-form`}
+            onClick={(event) => {
+              if (event.detail > 1) event.preventDefault();
+            }}
+            className={cn('jobs-btn-hue', sendingOff && 'opacity-50')}
+            disabled={sendingOff}
+          >
+            <InboxDirectIcon className="h-3.5 w-3.5" />
+            <span>Send message</span>
+          </button>
+        </div>
+      }
     >
       <div className="flex items-center justify-between gap-3 border-y border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-1.5 text-[12px] text-ink2">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -287,6 +326,7 @@ function ComposeForm({
         </p>
       ) : null}
       <form
+        id={`${ids}-form`}
         onSubmit={handleSend}
         onKeyDown={(event) => {
           // Enter held down in a field would send again before the warning is read.
@@ -295,7 +335,7 @@ function ComposeForm({
           }
         }}
         noValidate
-        className="flex min-h-0 flex-col"
+        className="flex min-h-0 flex-1 flex-col"
       >
         {error ? (
           <p
@@ -312,6 +352,7 @@ function ComposeForm({
           <input
             ref={toRef}
             id={`${ids}-to`}
+            name="to"
             type="email"
             value={to}
             onChange={(e) => setTo(e.target.value)}
@@ -328,6 +369,7 @@ function ComposeForm({
           <input
             ref={subjectRef}
             id={`${ids}-subject`}
+            name="subject"
             type="text"
             value={subject}
             onChange={(e) => {
@@ -348,6 +390,7 @@ function ComposeForm({
           </label>
           <select
             id={`${ids}-role`}
+            name="applicationId"
             value={applicationId}
             onChange={(e) => setApplicationId(e.target.value)}
             disabled={apps === null}
@@ -371,6 +414,7 @@ function ComposeForm({
         <textarea
           ref={bodyRef}
           id={`${ids}-body`}
+          name="body"
           value={body}
           onChange={(e) => {
             touchedBody.current = true;
@@ -391,45 +435,13 @@ function ComposeForm({
         {placeholders.length > 0 ? (
           <p
             role={placeholderSendArmed ? 'alert' : undefined}
-            className="px-4 pb-1 text-[12px] text-warn"
+            className="px-4 pb-2 text-[12px] text-warn"
           >
             {placeholderSendArmed
               ? `Still has ${placeholders.join(', ')}. Send again to send it as is.`
               : `Fill in ${placeholders.join(', ')} before sending.`}
           </p>
         ) : null}
-        <div className="jobs-dialog__foot !justify-between">
-          <TemplateInserter
-            request={templateRequest}
-            onRequest={setTemplateRequest}
-            channel="email"
-            stage={app?.status}
-            known={known}
-            contextLabel={app ? 'From this application' : 'From this message'}
-            withSubject
-            current={() => ({ subject, body: leaveOutSignature(body, loadedSignature) })}
-            onInsert={insertTemplate}
-          />
-          <div className="flex items-center gap-2">
-            <span className="hidden items-center gap-1 text-[12px] text-ink3 sm:inline-flex">
-              <span className="mx-kbd">{MOD_KEY_LABEL}</span>
-              <span className="mx-kbd">↵</span>
-            </span>
-            <PipelineDialogCancel />
-            <button
-              tabIndex={sendingOff ? -1 : 0}
-              type="submit"
-              onClick={(event) => {
-                if (event.detail > 1) event.preventDefault();
-              }}
-              className={cn('jobs-btn-hue', sendingOff && 'opacity-50')}
-              disabled={sendingOff}
-            >
-              <InboxDirectIcon className="h-3.5 w-3.5" />
-              <span>Send message</span>
-            </button>
-          </div>
-        </div>
       </form>
     </PipelineDialog>
   );

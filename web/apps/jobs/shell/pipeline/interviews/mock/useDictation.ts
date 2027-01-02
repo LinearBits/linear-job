@@ -79,8 +79,8 @@ export function useDictation(onText: (text: string) => void): {
       let pending = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i];
-        if (!result) continue;
-        const text = result[0].transcript;
+        const text = result?.[0]?.transcript;
+        if (!text) continue;
         if (result.isFinal) onTextRef.current(text.trim());
         else pending += text;
       }
@@ -104,7 +104,22 @@ export function useDictation(onText: (text: string) => void): {
     }
   }, []);
 
-  useEffect(() => () => recRef.current?.stop(), []);
+  useEffect(
+    () => () => {
+      const rec = recRef.current;
+      if (!rec) return;
+      rec.onresult = null;
+      rec.onerror = null;
+      rec.onend = null;
+      recRef.current = null;
+      try {
+        rec.stop();
+      } catch {
+        // Already stopped.
+      }
+    },
+    [],
+  );
 
   return { supported, listening, interim, error, start, stop };
 }

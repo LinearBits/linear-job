@@ -300,4 +300,14 @@ describe('resume editor insights', () => {
     expect(estimateResumePages(mapping).estimatedPageCount).toBeGreaterThanOrEqual(1);
     expect(countResumeContent(mapping).bulletCount).toBe(0);
   });
+
+  it('tolerates sparse mappings missing contact and section arrays', () => {
+    const sparse = {} as ResumeMapping;
+
+    expect(() => analyzeResume(sparse)).not.toThrow();
+    expect(estimateResumePages(sparse).estimatedPageCount).toBe(1);
+    expect(listResumeTextFields(sparse).length).toBeGreaterThan(0);
+    expect(countResumeContent(sparse).wordCount).toBe(0);
+    expect(findResumeMatches(sparse, 'ada')).toEqual([]);
+  });
 });

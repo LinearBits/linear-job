@@ -431,15 +431,10 @@ describe('Jobs navigation', () => {
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
   });
 
-  it('opens the quick switcher from the ⚙ menu and navigates across workspaces', async () => {
+  it('opens the quick switcher via Option+J and navigates across workspaces', async () => {
     renderAt('/');
     await screen.findByTestId('page');
-    fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'Workspace menu' })).getByRole('button', {
-        name: /Jump to a page or action/,
-      }),
-    );
+    fireEvent.keyDown(window, { key: 'j', altKey: true });
     const dialog = await screen.findByRole('dialog', { name: /quick switcher/i });
     fireEvent.change(within(dialog).getByLabelText('Jump to a page or action'), {
       target: { value: 'Work search' },

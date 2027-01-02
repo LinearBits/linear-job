@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
@@ -15,6 +16,14 @@ var careerSearchLikeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_
 // companyMatchSQL is written on lower(name) and lower(domain), the expressions
 // that hold trigram indexes.
 const companyMatchSQL = `(lower(c.name) LIKE lower(q.pat) ESCAPE '\' OR lower(c.domain) LIKE lower(q.pat) ESCAPE '\')`
+
+// The combined trigram index narrows candidates. Keep the per-field check so
+// a phrase spanning the title/company boundary cannot match.
+const applicationMatchSQL = `(
+  (lower(coalesce(a.job_title, '') || ' ' || coalesce(a.job_company, '')) LIKE lower(q.pat) ESCAPE '\'
+    AND (a.job_title ILIKE q.pat ESCAPE '\' OR a.job_company ILIKE q.pat ESCAPE '\'))
+  OR a.notes ILIKE q.pat ESCAPE '\'
+)`
 
 // NOT MATERIALIZED lets the planner see the searched text itself.
 const careerSearchSQL = `
@@ -47,11 +56,7 @@ hits AS (
          )::float8
     FROM jobs.jobtrace_applications a, q
    WHERE a.profile_id = $1
-     AND (
-       a.job_title ILIKE q.pat ESCAPE '\'
-       OR a.job_company ILIKE q.pat ESCAPE '\'
-       OR a.notes ILIKE q.pat ESCAPE '\'
-     )
+     AND ` + applicationMatchSQL + `
 
   UNION ALL
 
@@ -91,11 +96,13 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 		return []CareerSearchHit{}, nil //nolint:nilerr // malformed UUID returns empty search results
 	}
 	q := strings.TrimSpace(query)
-	if len(q) < 2 {
+	if utf8.RuneCountInString(q) < 2 {
 		return []CareerSearchHit{}, nil
 	}
-	if limit <= 0 || limit > 25 {
+	if limit <= 0 {
 		limit = 12
+	} else if limit > 25 {
+		limit = 25
 	}
 	pat := "%" + careerSearchLikeEscaper.Replace(q) + "%"
 	return queryCareerSearchEntities(ctx, h.db, uid, q, pat, limit)

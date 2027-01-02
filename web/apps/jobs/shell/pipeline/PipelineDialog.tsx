@@ -1,34 +1,45 @@
-import { useCallback, useId, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
-import { DialogTemplateToggle, useDialogSubmitShortcut } from '@linearbits/design/ui/DialogStudio';
 import { cn } from '@/lib/utils/cn';
-import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { PanelContext } from '@jobs/hooks/panelContext';
-import { useGuardedClose, type GuardedCloseProps } from '@jobs/hooks/useGuardedClose';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
+import type { JobsHue } from '@jobs/design/jobsHue';
+import type { GuardedCloseProps } from '@jobs/hooks/useGuardedClose';
 
 export { PanelCancel as PipelineDialogCancel } from './PanelCancel';
 
 /**
- * A centred Jobs dialog: hued head, then the caller's body and footer. `dirty`,
- * `discardBody` and `busy` guard its closing the way they do on `SideSheet`.
+ * Centered Jobs dialog backed by the unified ERP-style `JobsDialog` shell
+ * (`SectionedDialog` + portal hue/density propagation + 2px top accent rule +
+ * `LoadingLine` + sticky `DialogStepTabs` + collapsible `DialogTemplateRail`).
+ * Keeps `padded={false}` and `discardMode="confirm"` so existing callers that
+ * render `.jobs-dialog__body`/`.jobs-dialog__foot` and rely on `AppConfirmDialogHost`
+ * upgrade seamlessly.
  */
 export function PipelineDialog({
   title,
   description,
   icon,
+  hue,
   headerActions,
+  tabs,
+  footer,
+  shortcutHint,
+  size,
+  role,
+  padded,
+  bodyClassName,
+  scrollResetKey,
   onClose,
   className,
   children,
   sideRail,
-  sideRailOpen: controlledRailOpen,
+  sideRailOpen,
   defaultSideRailOpen = false,
   onSideRailOpenChange,
   sideRailToggleLabel = 'Templates',
   sideRailCount,
   onSubmitShortcut,
+  loading = false,
   dirty,
   discardBody,
   busy = false,
@@ -36,108 +47,60 @@ export function PipelineDialog({
   title: string;
   description?: ReactNode;
   icon?: LucideIcon;
+  hue?: JobsHue;
   headerActions?: ReactNode;
+  tabs?: ReactNode;
+  footer?: ReactNode;
+  shortcutHint?: ReactNode;
+  size?: 'small' | 'medium' | 'large' | 'xlarge';
+  role?: 'dialog' | 'alertdialog';
+  padded?: boolean;
+  bodyClassName?: string;
+  scrollResetKey?: unknown;
   onClose: () => void;
   className?: string;
   children: ReactNode;
-  /** Optional collapsible side-by-side rail (e.g. searchable `DialogTemplateRail`). */
   sideRail?: ReactNode;
   sideRailOpen?: boolean;
   defaultSideRailOpen?: boolean;
   onSideRailOpenChange?: (open: boolean) => void;
   sideRailToggleLabel?: string;
   sideRailCount?: number;
-  /** Triggered by `⌘/Ctrl+Enter` or `⌘/Ctrl+S` (IME-safe). */
   onSubmitShortcut?: (() => void) | undefined;
+  loading?: boolean;
 }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
-  const descriptionId = useId();
-  const railId = useId();
-  const [uncontrolledRailOpen, setUncontrolledRailOpen] = useState(defaultSideRailOpen);
-  const railOpen = controlledRailOpen ?? uncontrolledRailOpen;
-  const showRail = Boolean(sideRail) && railOpen;
-  const panel = useGuardedClose(onClose, { dirty, discardBody, busy });
-  const close = () => void panel.close();
-  const autoSubmit = useCallback(() => {
-    if (onSubmitShortcut) {
-      onSubmitShortcut();
-      return;
-    }
-    const forms = panelRef.current?.querySelectorAll<HTMLFormElement>('form');
-    if (forms?.length === 1) forms[0]!.requestSubmit();
-  }, [onSubmitShortcut]);
-  const handleSubmitKey = useDialogSubmitShortcut(autoSubmit, {
-    allowSaveChord: Boolean(onSubmitShortcut),
-    disabled: busy,
-  });
-  const toggleRail = () => {
-    const next = !railOpen;
-    if (controlledRailOpen === undefined) setUncontrolledRailOpen(next);
-    onSideRailOpenChange?.(next);
-  };
-  useFocusTrap(true, panelRef, { onEscape: close });
-  useBodyScrollLock(true);
-
   return (
-    <PanelContext.Provider value={panel}>
-      <div className="fixed inset-0 z-[70] grid place-items-center overflow-y-auto p-3 sm:p-6">
-        <button
-          type="button"
-          aria-label="Close"
-          tabIndex={-1}
-          onClick={close}
-          className="jobs-dialog-backdrop fixed inset-0 cursor-default motion-safe:animate-fade-in"
-        />
-        <div
-          ref={panelRef}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={description ? descriptionId : undefined}
-          onKeyDown={handleSubmitKey}
-          className={cn(
-            'jobs-dialog relative flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden overscroll-contain motion-safe:animate-dialog-in md:flex-row',
-            showRail ? 'max-w-[66rem]' : 'max-w-lg',
-            className,
-          )}
-        >
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-            <JobsDialogHeader
-              titleId={titleId}
-              title={title}
-              description={description}
-              descriptionId={descriptionId}
-              {...(icon ? { icon } : {})}
-              actions={
-                <>
-                  {headerActions}
-                  {sideRail ? (
-                    <DialogTemplateToggle
-                      open={railOpen}
-                      onToggle={toggleRail}
-                      label={sideRailToggleLabel}
-                      controlsId={railId}
-                      count={sideRailCount}
-                    />
-                  ) : null}
-                </>
-              }
-              onClose={close}
-            />
-            {children}
-          </div>
-          {showRail ? (
-            <div
-              id={railId}
-              data-slot="jobs-dialog-rail"
-              className="flex min-h-0 max-h-[38dvh] w-full shrink-0 flex-col border-t border-border-default md:max-h-none md:w-[20rem] md:border-s md:border-t-0"
-            >
-              {sideRail}
-            </div>
-          ) : null}
-        </div>
-      </div>
-    </PanelContext.Provider>
+    <JobsDialog
+      open
+      onClose={onClose}
+      title={title}
+      subtitle={description}
+      icon={icon}
+      hue={hue}
+      headerActions={headerActions}
+      tabs={tabs}
+      scrollResetKey={scrollResetKey}
+      sideRail={sideRail}
+      sideRailOpen={sideRailOpen}
+      defaultSideRailOpen={defaultSideRailOpen}
+      onSideRailOpenChange={onSideRailOpenChange}
+      sideRailToggleLabel={sideRailToggleLabel}
+      sideRailCount={sideRailCount}
+      onSubmitShortcut={onSubmitShortcut}
+      loading={loading}
+      dirty={dirty}
+      discardBody={discardBody}
+      discardMode="confirm"
+      busy={busy}
+      footer={footer}
+      shortcutHint={shortcutHint}
+      size={size}
+      role={role}
+      padded={padded ?? footer !== undefined}
+      bodyClassName={bodyClassName}
+      className={cn(className)}
+    >
+      {children}
+    </JobsDialog>
   );
 }

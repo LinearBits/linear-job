@@ -486,6 +486,17 @@ order by p.updated_at %s, p.id %s`,
 	return scanAIApplyRuns(rows)
 }
 
+func getAIApplyRunTx(ctx context.Context, tx pgx.Tx, pid, rid pgtype.UUID) (*AIApplyRun, error) {
+	run, err := scanAIApplyRun(tx.QueryRow(ctx, selectRunByID, pid, rid))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &run, nil
+}
+
 func (r *Repository) GetAIApplyRun(ctx context.Context, profileID, id string) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -505,6 +516,22 @@ func (r *Repository) GetAIApplyRun(ctx context.Context, profileID, id string) (*
 	return &run, nil
 }
 
+const selectOpenRunByApplication = `select ` + aiApplyRunColumns + `
+from jobs.jobtrace_ai_apply_runs r
+left join jobs.jobtrace_applications a on a.id = r.application_id
+where r.profile_id = $1 and r.application_id = $2 and r.status in ('queued', 'running', 'needs_user')`
+
+func getOpenAIApplyRunForApplicationTx(ctx context.Context, tx pgx.Tx, pid, appID pgtype.UUID) (*AIApplyRun, error) {
+	run, err := scanAIApplyRun(tx.QueryRow(ctx, selectOpenRunByApplication, pid, appID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &run, nil
+}
+
 func (r *Repository) GetOpenAIApplyRunForApplication(ctx context.Context, profileID, applicationID string) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -514,10 +541,7 @@ func (r *Repository) GetOpenAIApplyRunForApplication(ctx context.Context, profil
 	if err != nil {
 		return nil, err
 	}
-	run, err := scanAIApplyRun(r.db.Pool().QueryRow(ctx, `select `+aiApplyRunColumns+`
-from jobs.jobtrace_ai_apply_runs r
-left join jobs.jobtrace_applications a on a.id = r.application_id
-where r.profile_id = $1 and r.application_id = $2 and r.status in ('queued', 'running', 'needs_user')`, pid, appID))
+	run, err := scanAIApplyRun(r.db.Pool().QueryRow(ctx, selectOpenRunByApplication, pid, appID))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}

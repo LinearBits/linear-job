@@ -19,21 +19,20 @@ export function PipelineRulesDialog({ onClose }: { onClose: () => void }) {
       title="Pipeline rules"
       description="What the tracker does on its own with applications that go quiet."
       icon={Settings2Icon}
+      padded
       onClose={onClose}
       className="max-w-md"
       dirty={dirty}
     >
-      <div className="jobs-dialog__body">
-        <Suspense
-          fallback={
-            <p role="status" className="text-xs text-ink3">
-              Loading pipeline rules…
-            </p>
-          }
-        >
-          <PipelineLifecycleForm onDirtyChange={setDirty} />
-        </Suspense>
-      </div>
+      <Suspense
+        fallback={
+          <p role="status" className="text-xs text-ink3">
+            Loading pipeline rules…
+          </p>
+        }
+      >
+        <PipelineLifecycleForm onDirtyChange={setDirty} />
+      </Suspense>
     </PipelineDialog>
   );
 }

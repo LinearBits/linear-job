@@ -43,12 +43,19 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 	variantID = strings.TrimSpace(variantID)
 	resumeID = strings.TrimSpace(resumeID)
 	if resumeID == "" && variantID == "" {
-		prefResume, prefVariant, found, err := h.preferredExtensionResumeSelection(ctx, profileID)
-		if err != nil || !found {
+		pref, err := h.preferredResume(ctx, profileID)
+		if err != nil || pref.resumeID == "" {
 			return "", nil, false, err
 		}
-		resumeID = prefResume
-		variantID = prefVariant
+		resumeID = pref.resumeID
+		if pref.variantID != "" {
+			if cat, ok := h.resumes.(extensionResumeCatalogSource); ok {
+				return variantMapping(ctx, cat, profileID, resumeID, pref.variantID)
+			}
+		}
+		if pref.baseMapping != nil {
+			return resumeID, pref.baseMapping, true, nil
+		}
 	}
 	if variantID != "" {
 		if _, err := database.ParseUUID(variantID); err != nil {
@@ -67,11 +74,7 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 			}
 		}
 		if cat, ok := h.resumes.(extensionResumeCatalogSource); ok {
-			mapping, found, err := cat.ResumeVariantMappingForOwner(ctx, variantID, profileID)
-			if err != nil || !found {
-				return "", nil, found, err
-			}
-			return resumeID, mapping, true, nil
+			return variantMapping(ctx, cat, profileID, resumeID, variantID)
 		}
 	}
 	if resumeID == "" {
@@ -85,6 +88,16 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 	}
 	mapping, found, err := h.resumes.ResumeMappingForOwner(ctx, resumeID, profileID)
 	return resumeID, mapping, found, err
+}
+
+func variantMapping(
+	ctx context.Context, cat extensionResumeCatalogSource, profileID, resumeID, variantID string,
+) (string, json.RawMessage, bool, error) {
+	mapping, found, err := cat.ResumeVariantMappingForOwner(ctx, variantID, profileID)
+	if err != nil || !found {
+		return "", nil, found, err
+	}
+	return resumeID, mapping, true, nil
 }
 
 // handleExtensionListApplications returns the signed-in token's recent pipeline
@@ -110,12 +123,7 @@ func (h *Handler) handleExtensionListApplications(w http.ResponseWriter, r *http
 		return
 	}
 	searchQuery := strings.ToLower(clampLen(strings.TrimSpace(query.Get("q")), maxDirectoryQueryLen))
-	page, err := h.repo.ListApplications(r.Context(), profileID, limit, 0, statusFilter, searchQuery)
-	if err != nil {
-		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	counts, err := h.repo.ApplicationStats(r.Context(), profileID)
+	page, counts, err := h.applicationPageWithCounts(r.Context(), profileID, limit, 0, statusFilter, searchQuery)
 	if err != nil {
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return

@@ -2,7 +2,6 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { onOpenFeedback } from '@linearbits/shared/feedback/feedbackBus';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
@@ -276,19 +275,12 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     ).toBe('/jobs/settings');
   });
 
-  it('opens the feedback form from the ⚙ menu, and only while feedback is on', async () => {
-    const opened = vi.fn();
-    const stop = onOpenFeedback(opened);
+  it('omits feedback and shortcuts from the streamlined ⚙ menu', () => {
     const { unmount } = renderBar('/jobs/apply/ai');
     fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
-    fireEvent.click(screen.getByRole('button', { name: /^Send feedback/ }));
-    await waitFor(() => expect(opened).toHaveBeenCalledTimes(1));
-    unmount();
-    env.off.add('feedback');
-    renderBar('/jobs/apply/ai');
-    fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
     expect(screen.queryByRole('button', { name: /^Send feedback/ })).toBeNull();
-    stop();
+    expect(screen.queryByRole('button', { name: /Keyboard shortcuts/ })).toBeNull();
+    unmount();
   });
 
   it('shuts a drawer left open once the rail appears', () => {

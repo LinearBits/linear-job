@@ -79,15 +79,18 @@ export function createFillReports(deps) {
     let busiest = -1;
     for (const entry of Array.isArray(results) ? results : []) {
       const res = entry?.result;
-      if (!isRecord(res) || !entry.documentId || typeof res.pageUrl !== 'string') continue;
+      const docKey =
+        entry?.documentId ||
+        (typeof entry?.frameId === 'number' ? `frame:${entry.frameId}` : '');
+      if (!isRecord(res) || !docKey || typeof res.pageUrl !== 'string') continue;
       report.provider ||= res.provider || null;
-      replaceDocument(report, entry.documentId, res.pageUrl, res.remaining, entry.frameId);
+      replaceDocument(report, docKey, res.pageUrl, res.remaining, entry.frameId);
       const weight =
         (Array.isArray(res.preview) ? res.preview.length : 0) +
         (Array.isArray(res.remaining) ? res.remaining.length : 0);
       if (weight > busiest) {
         busiest = weight;
-        report.activeDocumentId = entry.documentId;
+        report.activeDocumentId = docKey;
       }
     }
     report.updatedAt = Date.now();
@@ -224,8 +227,12 @@ export function createFillReports(deps) {
     if (!report || report.tabUrl !== tab.url) throw new Error(PAGE_CHANGED);
     if (op === 'suggest') return { suggestions: await suggestionsFor(report, message) };
     const run = async (doc, command) => {
+      const frameTarget =
+        typeof doc.documentId === 'string' && doc.documentId.startsWith('frame:')
+          ? { frameIds: [Number(doc.documentId.slice(6)) || 0] }
+          : { documentIds: [doc.documentId] };
       const [entry] = await executeScriptWithDeps(extensionApi.scripting, {
-        target: { tabId: tab.id, documentIds: [doc.documentId] },
+        target: { tabId: tab.id, ...frameTarget },
         func: fillFormFromVault,
         args: [{ ...command, expectedPageUrl: doc.pageUrl }],
       });

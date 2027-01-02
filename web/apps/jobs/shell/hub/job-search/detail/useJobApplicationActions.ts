@@ -177,10 +177,14 @@ export function useJobApplicationActions({
   }, [activeResumeId, job]);
 
   const handleSave = async () => {
+    const forJob = jobId;
     setSaving(true);
-    const err = await onSave(jobId);
-    setSaving(false);
-    setNotice(err ? { kind: 'err', text: err } : null);
+    try {
+      const err = await onSave(forJob);
+      if (!leftRole(forJob)) setNotice(err ? { kind: 'err', text: err } : null);
+    } finally {
+      if (!leftRole(forJob)) setSaving(false);
+    }
   };
 
   const handleMove = async (status: ApplicationStatus) => {
@@ -207,49 +211,54 @@ export function useJobApplicationActions({
 
   const handleTailor = async () => {
     if (!job || !activeResumeId || tailoring) return;
+    const forJob = jobId;
     setTailoring(true);
     setNotice(null);
     const focus = [job.title, job.department].filter(Boolean).join(' ').toLowerCase();
-    const res = await customizeResume(activeResumeId, {
-      focus: focus || job.title.toLowerCase(),
-      targetRole: job.title,
-      mode: 'rules',
-      save: true,
-      label: `${job.companyName} — ${job.title}`,
-      jobId: job.id,
-      jobTitle: job.title,
-      jobCompany: job.companyName,
-    });
-    const linked =
-      res.ok && application && res.result.variant
-        ? await onLinkVariant(application.id, res.result.variant.id)
-        : null;
-    setTailoring(false);
-    if (!res.ok) {
-      setNotice({ kind: 'err', text: res.error });
-      return;
-    }
-    if (linked) {
-      setNotice({ kind: 'err', text: linked });
-      return;
-    }
-    seedTargetJobInStudio();
-    setNotice({
-      kind: 'ok',
-      text:
-        application && res.result.variant
-          ? `Tailored variant linked to your ${job.companyName} application`
-          : `Tailored variant saved for ${job.companyName}`,
-      ...(activeResumeId
-        ? {
-            actionButtonLabel: 'Open in Tailor Studio',
+    try {
+      const res = await customizeResume(activeResumeId, {
+        focus: focus || job.title.toLowerCase(),
+        targetRole: job.title,
+        mode: 'rules',
+        save: true,
+        label: `${job.companyName} — ${job.title}`,
+        jobId: job.id,
+        jobTitle: job.title,
+        jobCompany: job.companyName,
+      });
+      const linked =
+        res.ok && application && res.result.variant
+          ? await onLinkVariant(application.id, res.result.variant.id)
+          : null;
+      if (leftRole(forJob)) return;
+      if (!res.ok) {
+        setNotice({ kind: 'err', text: res.error });
+        return;
+      }
+      if (linked) {
+        setNotice({ kind: 'err', text: linked });
+        return;
+      }
+      seedTargetJobInStudio();
+      setNotice({
+        kind: 'ok',
+        text:
+          application && res.result.variant
+            ? `Tailored variant linked to your ${job.companyName} application`
+            : `Tailored variant saved for ${job.companyName}`,
+        ...(activeResumeId
+          ? {
+              actionButtonLabel: 'Open in Tailor Studio',
             onAction: () => {
               seedTargetJobInStudio();
               void close(onOpenResumes);
             },
           }
         : {}),
-    });
+      });
+    } finally {
+      if (!leftRole(forJob)) setTailoring(false);
+    }
   };
 
   const leftRole = (forJob: string) => jobIdRef.current !== forJob;

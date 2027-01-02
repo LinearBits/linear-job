@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   AlertTriangleIcon,
@@ -9,11 +9,10 @@ import {
   PaletteIcon,
   SparklesIcon,
   SquareIcon,
-  XIcon,
 } from 'lucide-react';
+import { Btn } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
-import { chromeText } from '@/shell/chromeUi';
-import { listFocusables } from '@linearbits/shared/ui/focusable';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import type {
   ResumeDesignRecommendation,
   ResumeDiffChange,
@@ -52,8 +51,6 @@ export function ResumeAIDiffModal({
   onClose: () => void;
   onApply: (merged: ResumeMapping, acceptedCount: number) => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const [acceptedIds, setAcceptedIds] = useState<Set<string>>(
     () => new Set(changes.map((c) => c.id)),
   );
@@ -66,48 +63,6 @@ export function ResumeAIDiffModal({
   useEffect(() => {
     setAcceptDesign(Boolean(design));
   }, [design]);
-
-  useEffect(() => {
-    if (!open) return;
-    const prev = document.activeElement as HTMLElement | null;
-    cancelBtnRef.current?.focus();
-    return () => {
-      if (prev?.isConnected) prev.focus();
-    };
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-        return;
-      }
-      if (e.key !== 'Tab') return;
-
-      const dialog = dialogRef.current;
-      if (!dialog) return;
-      const focusable = listFocusables(dialog);
-      if (focusable.length === 0) {
-        e.preventDefault();
-        dialog.focus();
-        return;
-      }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -170,103 +125,90 @@ export function ResumeAIDiffModal({
   };
 
   return (
-    <div
-      className="jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-center justify-center p-3 sm:p-4 bg-ink/40 backdrop-blur-sm"
-      onClick={onClose}
-      role="presentation"
+    <JobsDialog
+      open
+      size="xlarge"
+      icon={SparklesIcon}
+      hue="indigo"
+      title={title}
+      subtitle="Review proposed changes below. Check the edits you wish to accept into your résumé draft."
+      onClose={onClose}
+      shortcutHint={
+        <span className="text-[length:var(--fs-xs)] text-ink3">
+          {changes.length} {changes.length === 1 ? 'change' : 'changes'} proposed ·{' '}
+          <strong className="font-semibold text-ink">{totalAccepted} accepted</strong>
+        </span>
+      }
+      footer={
+        <>
+          <Btn variant="quiet" size="sm" onClick={onClose}>
+            Cancel
+          </Btn>
+          <Btn
+            variant="primary"
+            size="sm"
+            onClick={handleApply}
+            disabled={totalAccepted === 0}
+          >
+            <CheckIcon className="size-3.5" aria-hidden />
+            Apply {totalAccepted} {totalAccepted === 1 ? 'change' : 'changes'}
+          </Btn>
+        </>
+      }
     >
-      <div
-        ref={dialogRef}
-        tabIndex={-1}
-        className="jobs-dialog relative flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-edge bg-panel shadow-2xl outline-none"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="ai-diff-title"
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-edge px-5 py-4">
-          <div className="flex items-start gap-2.5">
-            <SparklesIcon className="size-4 shrink-0 text-ink3" aria-hidden />
-            <div>
-              <h3 id="ai-diff-title" className="text-sm font-semibold tracking-[-0.01em] text-ink">
-                {title}
-              </h3>
-              <p className={cn('text-ink3', chromeText.xs)}>
-                Review proposed changes below. Check the edits you wish to accept into your résumé
-                draft.
-              </p>
-              {(tokenSavings || provider) && (
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
-                  {tokenSavings && tokenSavings.savedPercent > 0 && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
-                      <DatabaseIcon className="size-3 text-good" />
-                      Saved {tokenSavings.savedPercent}% tokens ({tokenSavings.savedTokens} tokens ·{' '}
-                      {tokenSavings.selectedChunks}/{tokenSavings.totalChunks} vector chunks)
-                    </span>
-                  )}
-                  {provider && (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
-                      <CpuIcon className="size-3 text-ink3" />
-                      {provider}
-                      {model ? ` · ${model}` : ''}
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1 text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-            aria-label="Close dialog"
-          >
-            <XIcon className="size-4" />
-          </button>
+      {(tokenSavings || provider) && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px]">
+          {tokenSavings && tokenSavings.savedPercent > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
+              <DatabaseIcon className="size-3 text-good" aria-hidden />
+              Saved {tokenSavings.savedPercent}% tokens ({tokenSavings.savedTokens} tokens ·{' '}
+              {tokenSavings.selectedChunks}/{tokenSavings.totalChunks} vector chunks)
+            </span>
+          )}
+          {provider && (
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
+              <CpuIcon className="size-3 text-ink3" aria-hidden />
+              {provider}
+              {model ? ` · ${model}` : ''}
+            </span>
+          )}
         </div>
+      )}
 
-        {/* Warning if placeholders exist */}
-        {hasPlaceholders && (
-          <div className="mx-5 mt-4 flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/10 p-3 text-xs text-warn">
-            <AlertTriangleIcon className="size-4 shrink-0 mt-0.5" aria-hidden />
-            <div>
-              <strong className="font-semibold">Bracketed placeholders detected</strong>
-              <p className="mt-0.5 leading-snug">
-                The AI suggested metric placeholders (e.g. <code>[cut X% latency]</code>). When
-                accepted, be sure to update brackets with your real accomplishments.
-              </p>
-            </div>
+      {hasPlaceholders && (
+        <div className="mb-3 flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/10 p-3 text-xs text-warn">
+          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <div>
+            <strong className="font-semibold">Bracketed placeholders detected</strong>
+            <p className="mt-0.5 leading-snug">
+              The AI suggested metric placeholders (e.g. <code>[cut X% latency]</code>). When
+              accepted, be sure to update brackets with your real accomplishments.
+            </p>
           </div>
-        )}
-
-        {/* Controls bar */}
-        <div className="flex items-center justify-between border-b border-edge px-5 py-2.5 text-xs text-ink3">
-          <span>
-            {changes.length} {changes.length === 1 ? 'change' : 'changes'} proposed ·{' '}
-            <strong className="text-ink font-semibold">{totalAccepted} accepted</strong>
-          </span>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={toggleAll}
-            className="flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
-          >
-            {allAccepted ? (
-              <>
-                <SquareIcon className="size-3.5" /> Deselect all
-              </>
-            ) : (
-              <>
-                <CheckSquareIcon className="size-3.5" /> Select all
-              </>
-            )}
-          </button>
         </div>
+      )}
 
-        {/* Diff list */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      <div className="mb-3 flex items-center justify-end border-b border-edge pb-2 text-xs text-ink3">
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={toggleAll}
+          className="flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
+        >
+          {allAccepted ? (
+            <>
+              <SquareIcon className="size-3.5" /> Deselect all
+            </>
+          ) : (
+            <>
+              <CheckSquareIcon className="size-3.5" /> Select all
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Diff list */}
+      <div className="space-y-4">
           {design && (
             <div
               className={cn(
@@ -404,29 +346,6 @@ export function ResumeAIDiffModal({
           )}
         </div>
 
-        {/* Footer actions */}
-        <div className="jobs-dialog__foot justify-between">
-          <button
-            tabIndex={0}
-            ref={cancelBtnRef}
-            type="button"
-            onClick={onClose}
-            className="h-8 rounded-lg border border-edge bg-panel px-3.5 text-xs font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-          >
-            Cancel
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={handleApply}
-            disabled={totalAccepted === 0}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-[var(--accent-contrast)] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50"
-          >
-            <CheckIcon className="size-3.5" />
-            Apply {totalAccepted} {totalAccepted === 1 ? 'change' : 'changes'}
-          </button>
-        </div>
-      </div>
-    </div>
+    </JobsDialog>
   );
 }

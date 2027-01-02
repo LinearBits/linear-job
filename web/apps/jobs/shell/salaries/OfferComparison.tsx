@@ -222,18 +222,18 @@ export function OfferComparison({
       }
     }
     if (topAnnual > 0) {
-      const band = listStaticCompBands('us_tier1').find(
+      const benchRegion =
+        currency === 'EUR' ? 'europe' : currency === 'CAD' ? 'canada' : 'us_tier1';
+      const band = listStaticCompBands(benchRegion).find(
         (row) => row.role === 'backend' && row.level === 'senior' && row.currency === currency,
       );
       setBench(
         band
-          ? {
-              offeredPercentile: estimateBandPercentile(topAnnual, band),
-              p50: band.p50,
-              currency: band.currency,
-            }
+          ? { offeredPercentile: estimateBandPercentile(topAnnual, band), p50: band.p50, currency: band.currency }
           : null,
       );
+    } else {
+      setBench(null);
     }
     if (!signedIn) {
       setSyncMsg('Sign in to save offers to your account. They stay on this device for now.');
@@ -260,20 +260,25 @@ export function OfferComparison({
       if (!confirmed) return;
     }
     const index = offers.findIndex((item) => item.id === offer.id);
+    let addedBlankId: string | null = null;
     setOffers((current) => {
       const next = current.filter((item) => item.id !== offer.id);
-      return next.length < MIN_OFFERS ? [...next, blankOffer()] : next;
+      if (next.length >= MIN_OFFERS) return next;
+      const blank = blankOffer();
+      addedBlankId = blank.id;
+      return [...next, blank];
     });
     if (!signedIn || !offer.serverId) return;
     void deleteSaved(offer.serverId).catch(() => {
-      setOffers((current) =>
-        current.length >= MAX_OFFERS
-          ? current
-          : [...current.slice(0, index), offer, ...current.slice(index)],
-      );
-      setSyncMsg(
-        `Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`,
-      );
+      setOffers((current) => {
+        const cleaned = addedBlankId
+          ? current.filter((item) => item.id !== addedBlankId || item.name.trim() || parseAmount(item.base) > 0)
+          : current;
+        if (cleaned.length >= MAX_OFFERS) return cleaned;
+        const pos = Math.min(Math.max(index, 0), cleaned.length);
+        return [...cleaned.slice(0, pos), offer, ...cleaned.slice(pos)];
+      });
+      setSyncMsg(`Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`);
     });
   };
   const edit = (id: string, key: keyof OfferDraft, value: string) => {
@@ -541,7 +546,7 @@ export function OfferComparison({
         offers={offers.map((offer, idx) => ({
           name: offer.name,
           base: parseAmount(offer.base),
-          bonus: parseAmount(offer.base) * (parseAmount(offer.bonusPct) / 100),
+          bonus: totals[idx]?.bonus ?? 0,
           equityYearly: parseAmount(offer.equity),
           signOn: parseAmount(offer.signOn),
           benefits: parseAmount(offer.benefits),

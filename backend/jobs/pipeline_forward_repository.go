@@ -25,7 +25,7 @@ func (r *Repository) ImportForwardedApplication(ctx context.Context, profileID, 
 		return "", err
 	}
 	if id == "" && candidate.URL != "" {
-		err = tx.QueryRow(ctx, `select id::text from jobs.jobtrace_applications where profile_id=$1::uuid and (canonical_url=$2 or source_url=$2 or canonical_url=$3) order by created_at limit 1`, profileID, candidate.URL, canonicalURL).Scan(&id)
+		err = tx.QueryRow(ctx, `select id::text from jobs.jobtrace_applications where profile_id=$1::uuid and (canonical_url=$2 or source_url=$2 or ($3 <> '' and canonical_url=$3)) order by created_at limit 1`, profileID, candidate.URL, canonicalURL).Scan(&id)
 		if err != nil && !database.IsNoRows(err) {
 			return "", err
 		}
@@ -35,7 +35,7 @@ func (r *Repository) ImportForwardedApplication(ctx context.Context, profileID, 
 		title, company, location, description := candidate.Title, candidate.Company, "", ""
 		if candidate.URL != "" {
 			var matchedID, matchedTitle, matchedCompany string
-			err = tx.QueryRow(ctx, `select j.id::text,j.title,c.name,j.location,j.description from jobs.jobtrace_jobs j join jobs.jobtrace_companies c on c.id=j.company_id where not j.hidden and (j.owner_profile_id is null or j.owner_profile_id=$1::uuid) and (j.canonical_apply_url=$3 or j.apply_url=$2 or j.id=nullif($4,'')::uuid) order by (j.status='active') desc,j.last_seen_at desc limit 1`, profileID, candidate.URL, canonicalURL, catalogID).Scan(&matchedID, &matchedTitle, &matchedCompany, &location, &description)
+			err = tx.QueryRow(ctx, `select j.id::text,j.title,c.name,j.location,j.description from jobs.jobtrace_jobs j join jobs.jobtrace_companies c on c.id=j.company_id where not j.hidden and (j.owner_profile_id is null or j.owner_profile_id=$1::uuid) and (($3 <> '' and j.canonical_apply_url=$3) or j.apply_url=$2 or j.id=nullif($4,'')::uuid) order by (j.status='active') desc,j.last_seen_at desc limit 1`, profileID, candidate.URL, canonicalURL, catalogID).Scan(&matchedID, &matchedTitle, &matchedCompany, &location, &description)
 			if err != nil && !database.IsNoRows(err) {
 				return "", err
 			}
@@ -54,7 +54,7 @@ func (r *Repository) ImportForwardedApplication(ctx context.Context, profileID, 
 		if id == "" {
 			payload, _ := json.Marshal(map[string]any{"source": "forwarded_email", "forwardedEmail": map[string]any{"sender": candidate.Sender, "subject": candidate.Subject, "date": candidate.Date, "messageId": sourceMessageID}, "location": location, "description": description, "forwardedMessageId": sourceMessageID, "originalSender": candidate.Sender, "originalSubject": candidate.Subject, "originalDate": candidate.Date})
 			notes := "Tentative — forwarded recruiter email; review details and confirm the actual application date.\nOriginal sender: " + candidate.Sender + "\nOriginal subject: " + candidate.Subject + "\nOriginal date: " + candidate.Date
-			err = tx.QueryRow(ctx, `insert into jobs.jobtrace_applications(profile_id,job_id,status,job_title,job_company,source_url,canonical_url,capture_payload,notes,apply_method) values($1::uuid,$2::uuid,'tentative',$3,$4,$5,$5,$6,$7,'manual') returning id::text`, profileID, jobID, title, company, candidate.URL, payload, notes).Scan(&id)
+			err = tx.QueryRow(ctx, `insert into jobs.jobtrace_applications(profile_id,job_id,status,job_title,job_company,source_url,canonical_url,capture_payload,notes,apply_method) values($1::uuid,$2::uuid,'tentative',$3,$4,$5,$6,$7,$8,'manual') returning id::text`, profileID, jobID, title, company, candidate.URL, canonicalURL, payload, notes).Scan(&id)
 			if err != nil {
 				return "", err
 			}

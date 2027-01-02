@@ -221,21 +221,27 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if writeDailyJobLimit(w, h.takeDailyApply(ctx, p, app)) {
+	undoDaily, derr := h.takeDailyApplyWithUndo(ctx, p, app)
+	if writeDailyJobLimit(w, derr) {
 		return
 	}
 	// Only the caller who wins the status change sends an inbox notification.
 	claimed, err := h.repo.SubmitApplication(ctx, id, p.ID, "assisted")
 	if err != nil {
+		undoDaily()
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "submit failed")
 		return
 	}
 	app, err = h.repo.GetApplication(ctx, id, p.ID)
 	if err != nil || app == nil {
+		if !claimed {
+			undoDaily()
+		}
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if !claimed {
+		undoDaily()
 		h.writeAssistedSubmitResult(ctx, w, p, app)
 		return
 	}

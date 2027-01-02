@@ -34,6 +34,15 @@ export function JobsStudioBar() {
     if (shortcutsOpenRequested > 0) openShortcuts();
   }, [shortcutsOpenRequested, openShortcuts]);
 
+  useEffect(() => {
+    const onRequest = (event: Event) => {
+      event.preventDefault();
+      openShortcuts();
+    };
+    window.addEventListener('lb:jobs:open-shortcuts', onRequest);
+    return () => window.removeEventListener('lb:jobs:open-shortcuts', onRequest);
+  }, [openShortcuts]);
+
   return (
     <>
       <JobsQuickPalette

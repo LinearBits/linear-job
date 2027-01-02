@@ -12,15 +12,17 @@ select
   -- Only the scalar, never the whole blob: a list of 200 résumés must not carry
   -- 200 copies of the full diagnostics document.
   coalesce((r.parse_diagnostics #>> '{diagnostics,confidence}')::float8, 0)::float8 as parse_confidence,
-  (select count(*)::int from jobs.resume_chunks c where c.resume_id = r.id) as chunk_count,
-  exists (
-    select 1 from jobs.resume_chunks c
-    where c.resume_id = r.id
-    having bool_and(c.embedding_dimensions > 0 and c.embedding_model <> '')
-  ) as semantic_ready,
+  chunks.chunk_count,
+  chunks.semantic_ready,
   (r.parse_proposal is not null)::boolean as has_parse_proposal,
   r.updated_at
 from jobs.resumes r
+cross join lateral (
+  select count(*)::int as chunk_count,
+         coalesce(bool_and(c.embedding_dimensions > 0 and c.embedding_model <> ''), false)::boolean as semantic_ready
+  from jobs.resume_chunks c
+  where c.resume_id = r.id
+) chunks
 where r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
   and r.deleted_at is null
 order by r.created_at desc

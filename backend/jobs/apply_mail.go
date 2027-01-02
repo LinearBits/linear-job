@@ -197,7 +197,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "query failed")
+		writeApplyInboxErr(w, r, err, "query failed")
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
@@ -211,7 +211,7 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, replyTo) {
 		return
 	}
-	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
+	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
 	if !ok {
 		return
 	}
@@ -410,7 +410,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 
 	vault, err := h.ensureApplyInbox(ctx, p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "failed to configure apply inbox")
+		writeApplyInboxErr(w, r, err, "failed to configure apply inbox")
 		return
 	}
 	if !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
@@ -426,7 +426,7 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, toClean) {
 		return
 	}
-	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
+	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
 	if !ok {
 		return
 	}
@@ -525,9 +525,9 @@ var usageOutboundMail = usageLimit{"outbound_mail", outboundMailDailyCap, "email
 
 // allowOutboundMail takes one send from today's cap, or writes 429. A request
 // that then fails to send gives it back with releaseOutboundMail.
-func (h *Handler) allowOutboundMail(w http.ResponseWriter, ctx context.Context, profileID string) (usageSlot, bool) {
+func (h *Handler) allowOutboundMail(w http.ResponseWriter, r *http.Request, ctx context.Context, profileID string) (usageSlot, bool) {
 	if h.storesView().usageStore != nil {
-		return h.takeUsageOr(w, ctx, profileID, usageOutboundMail, "daily email limit reached; try again tomorrow")
+		return h.takeUsageOr(w, r, ctx, profileID, usageOutboundMail, "daily email limit reached; try again tomorrow")
 	}
 	counter := h.storesView().outboundMailCounter
 	ok := counter != nil
@@ -536,11 +536,11 @@ func (h *Handler) allowOutboundMail(w http.ResponseWriter, ctx context.Context, 
 	}
 	n, err := counter.CountOutboundMailSince(ctx, profileID, time.Now().Add(-24*time.Hour))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return usageSlot{}, false
 	}
 	if n >= outboundMailDailyCap {
-		httputil.WriteErr(w, http.StatusTooManyRequests, "daily email limit reached; try again tomorrow")
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", "daily email limit reached; try again tomorrow")
 		return usageSlot{}, false
 	}
 	return usageSlot{}, true

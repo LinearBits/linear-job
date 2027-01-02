@@ -111,10 +111,18 @@ export function fillPortalCredentials(payload = {}) {
   }
 
   const allInputs = Array.from(document.querySelectorAll('input')).filter(isVisible);
-  const passwordInputs = allInputs.filter((el) => {
-    if (String(el.type || '').toLowerCase() !== 'password') return false;
+  const allPasswordInputs = allInputs.filter(
+    (el) => String(el.type || '').toLowerCase() === 'password',
+  );
+  const hasNewPassword = allPasswordInputs.some((el) => {
+    const ac = String(el.autocomplete || '').toLowerCase();
+    return ac.includes('new-password') || /\bnew[- ]?password\b/.test(descriptor(el));
+  });
+  const passwordInputs = allPasswordInputs.filter((el) => {
     const desc = descriptor(el);
-    return !/\b(current[- ]?password|old[- ]?password|otp|passcode|pin|verification)\b/.test(desc);
+    if (/\b(old[- ]?password|otp|passcode|pin|verification)\b/.test(desc)) return false;
+    if (hasNewPassword && /\bcurrent[- ]?password\b/.test(desc)) return false;
+    return true;
   });
 
   const emptyPasswords = passwordInputs.filter((el) => !el.value);

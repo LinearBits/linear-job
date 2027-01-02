@@ -114,7 +114,7 @@ func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookupPor
 
 	if params.DigestKey != "" && preference.Cadence != "immediate" {
 		digestKey := params.DigestKey + ":" + scheduledFor.UTC().Format(time.RFC3339)
-		if len(digestKey) <= 240 {
+		if utf8.RuneCountInString(digestKey) <= 240 {
 			ok, err := insertOutbox(ctx, db, params, toAddress, preference.Cadence, scheduledFor, digestKey, true)
 			if err != nil || ok {
 				return ok, err
@@ -248,6 +248,7 @@ func normalizeParams(params Params) (Params, error) {
 	params.Event = strings.ToLower(strings.TrimSpace(params.Event))
 	params.DedupeKey = strings.TrimSpace(params.DedupeKey)
 	params.Subject = strings.TrimSpace(params.Subject)
+	params.DigestSubject = strings.TrimSpace(params.DigestSubject)
 	if params.ProfileID == "" {
 		return params, fmt.Errorf("profile id is required")
 	}
@@ -272,6 +273,10 @@ func normalizeParams(params Params) (Params, error) {
 	if params.Subject == "" || utf8.RuneCountInString(params.Subject) > 240 ||
 		strings.ContainsAny(params.Subject, "\r\n") {
 		return params, fmt.Errorf("subject must be a single line of 1 to 240 characters")
+	}
+	if params.DigestSubject != "" && (utf8.RuneCountInString(params.DigestSubject) > 240 ||
+		strings.ContainsAny(params.DigestSubject, "\r\n")) {
+		return params, fmt.Errorf("digest subject must be a single line of at most 240 characters")
 	}
 	if strings.TrimSpace(params.Body) == "" || utf8.RuneCountInString(params.Body) > 100_000 {
 		return params, fmt.Errorf("body must contain 1 to 100000 characters")

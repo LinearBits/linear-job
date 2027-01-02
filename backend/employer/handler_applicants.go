@@ -1,6 +1,7 @@
 package employer
 
 import (
+	"context"
 	"encoding/json"
 	"mime"
 	"net/http"
@@ -33,7 +34,7 @@ func (h *Handler) handleListApplicants(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := h.repo.ListApplicants(r.Context(), r.PathValue("orgId"), filter)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, page)
@@ -49,8 +50,11 @@ func (h *Handler) handleGetApplicant(w http.ResponseWriter, r *http.Request) {
 	}
 	applicant, err := h.repo.GetApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
+	}
+	if imp, ok := h.auth.(interface{ IsImpersonating(context.Context) bool }); ok && imp.IsImpersonating(r.Context()) {
+		applicant.Notes = nil
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"applicant": applicant})
 }
@@ -77,7 +81,7 @@ func (h *Handler) handleApplicantStage(w http.ResponseWriter, r *http.Request) {
 		r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"), p.ID, body.Stage,
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	h.erpSync.submissionChanged(applicant.ID)
@@ -109,13 +113,16 @@ func (h *Handler) handleApplicantAssignment(w http.ResponseWriter, r *http.Reque
 	if err := h.repo.SetApplicantAssignment(
 		r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"), p.ID, assigneeID,
 	); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	applicant, err := h.repo.GetApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
+	}
+	if imp, ok := h.auth.(interface{ IsImpersonating(context.Context) bool }); ok && imp.IsImpersonating(r.Context()) {
+		applicant.Notes = nil
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"applicant": applicant})
 }
@@ -142,12 +149,12 @@ func (h *Handler) handleInterviews(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodGet {
 		if err := h.repo.RequireApplicant(r.Context(), organizationID, submissionID); err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		interviews, err := h.repo.ListInterviews(r.Context(), organizationID, submissionID)
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"interviews": interviews})
@@ -175,7 +182,7 @@ func (h *Handler) handleInterviews(w http.ResponseWriter, r *http.Request) {
 	}
 	created, err := h.repo.CreateInterview(r.Context(), organizationID, submissionID, p.ID, interview)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	h.erpSync.submissionChanged(submissionID)
@@ -202,7 +209,7 @@ func (h *Handler) handleUpdateInterview(w http.ResponseWriter, r *http.Request) 
 		r.Context(), organizationID, submissionID, interviewID, p.ID, body, h.now(),
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"interview": updated})
@@ -353,12 +360,12 @@ func (h *Handler) handleListApplicantNotes(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if err := h.repo.RequireApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId")); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	notes, err := h.repo.ListApplicantNotes(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"notes": notes})
@@ -387,7 +394,7 @@ func (h *Handler) handleAddApplicantNote(w http.ResponseWriter, r *http.Request)
 		r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"), p.ID, body.Body,
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"note": note})
@@ -407,7 +414,7 @@ func (h *Handler) handleApplicantResume(w http.ResponseWriter, r *http.Request) 
 	if r.URL.Query().Get("view") == "sections" {
 		sections, err := h.repo.ApplicantResumeSections(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"mapping": sections})
@@ -417,7 +424,7 @@ func (h *Handler) handleApplicantResume(w http.ResponseWriter, r *http.Request) 
 		r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"),
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	mediaType := ""
@@ -448,7 +455,7 @@ func (h *Handler) handleAnalytics(w http.ResponseWriter, r *http.Request) {
 	}
 	analytics, err := h.repo.Analytics(r.Context(), r.PathValue("orgId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"analytics": analytics})
@@ -502,7 +509,7 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 	}
 	target, err := h.repo.GetApplyTarget(r.Context(), jobID)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	if target.Status != "published" || !isVerifiedStatus(target.VerificationStatus) {
@@ -520,10 +527,24 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteProblem(w, r, p)
 		return
 	}
-	if h.applyLimit != nil {
+	undoLimit := func() {}
+	if h.applyLimitWithUndo != nil {
+		refusal, undo, err := h.applyLimitWithUndo(r.Context(), p, jobID)
+		if err != nil {
+			writeRepositoryError(w, r, err)
+			return
+		}
+		if refusal != nil {
+			httputil.WriteJSON(w, http.StatusPaymentRequired, refusal)
+			return
+		}
+		if undo != nil {
+			undoLimit = undo
+		}
+	} else if h.applyLimit != nil {
 		refusal, err := h.applyLimit(r.Context(), p, jobID)
 		if err != nil {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 		if refusal != nil {
@@ -533,13 +554,17 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 	}
 	result, err := h.repo.CreateSubmission(r.Context(), p.ID, target, input)
 	if err != nil {
+		undoLimit()
 		telemetry.Failure(
 			r.Context(), "application.first_party.submit", err,
 			"catalogJobId", jobID,
 			"profileId", p.ID,
 		)
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
+	}
+	if !result.Created {
+		undoLimit()
 	}
 	status := http.StatusCreated
 	if !result.Created {

@@ -27,7 +27,18 @@ vi.mock('@/platform/session/authContext', () => ({
 }));
 vi.mock('@/shell/AppHeaderContext', () => ({
   AppHeaderActions: ({ children }: { children: ReactNode }) => (header.available ? children : null),
+  AppHeaderContextPortal: ({ children }: { children: ReactNode }) =>
+    header.available ? children : null,
+  SidebarPulsePortal: ({ children }: { children: ReactNode }) =>
+    header.available ? children : null,
   useAppHeaderActionsAvailable: () => header.available,
+}));
+vi.mock('@jobs/shell/pipeline', () => ({
+  useActiveApplicationsCount: () => 4,
+  useInboxUnread: () => 2,
+}));
+vi.mock('@jobs/shell/roles/activeRole', () => ({
+  useActiveRole: () => ({ id: 'role-1', name: 'Staff Engineer' }),
 }));
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/utils/useMediaQuery')>()),
@@ -135,7 +146,15 @@ describe('JobsLayout', () => {
     expect(screen.queryByTestId('jobs-topbar')).toBeNull();
     expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
     expect(screen.getByTestId('jobs-header-tools').getAttribute('data-hide-bell')).toBe('true');
-    expect(screen.getByTestId('jobs-header-tools').closest('[data-tour="jobs.nav"]')).toBeTruthy();
+    expect(screen.getByTestId('jobs-area-tabs').closest('[data-tour="jobs.nav"]')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Linear Jobs' }).getAttribute('href')).toBe('/jobs');
+    expect(screen.getByRole('button', { name: 'Active role search: Staff Engineer' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: '4 active applications' }).getAttribute('href')).toBe(
+      '/jobs/pipeline',
+    );
+    expect(screen.getByRole('link', { name: '2 unread inbox messages' }).getAttribute('href')).toBe(
+      '/jobs/pipeline/inbox',
+    );
     expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
   });

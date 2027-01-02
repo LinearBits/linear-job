@@ -304,7 +304,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		app = refreshed
 	}
 
-	if !ensureAIApplyEnabledOrErr(w, ctx, aiStore, p.ID) {
+	if !ensureAIApplyEnabledOrErr(w, r, ctx, aiStore, p.ID) {
 		return
 	}
 	_ = h.releaseExpiredAIApplyRuns(ctx, aiStore, p.ID)

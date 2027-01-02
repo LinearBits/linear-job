@@ -121,14 +121,15 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 	if err := lockOrganizationTx(ctx, tx, organizationID); err != nil {
 		return Membership{}, err
 	}
-	if role == RoleOwner {
-		actorRole, err := activeMemberRoleTx(ctx, tx, organizationID, actorID)
-		if err != nil {
-			return Membership{}, err
-		}
-		if !canAssignMembershipRole(actorRole, role) {
-			return Membership{}, ErrInsufficientRole
-		}
+	actorRole, err := activeMemberRoleTx(ctx, tx, organizationID, actorID)
+	if err != nil {
+		return Membership{}, err
+	}
+	if actorRole != RoleOwner && actorRole != RoleAdmin {
+		return Membership{}, ErrInsufficientRole
+	}
+	if role == RoleOwner && !canAssignMembershipRole(actorRole, role) {
+		return Membership{}, ErrInsufficientRole
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	if r.profileLookup == nil {
@@ -172,7 +173,7 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 		    (nullif($2, '') is not null and profile_id=nullif($2, '')::uuid)
 		    or (nullif($3, '') is not null and lower(invite_email)=lower($3))
 		  )
-		order by (status='active') desc, updated_at desc, id
+		order by (status='active') desc, (nullif($2, '') is not null and profile_id=nullif($2, '')::uuid) desc, updated_at desc, id
 		limit 1`,
 		organizationID, profileID, email,
 	).Scan(&existingID, &existingStatus, &existingRole)
@@ -300,6 +301,9 @@ func (r *Repository) UpdateMemberRole(ctx context.Context, organizationID, membe
 	if err != nil {
 		return Membership{}, err
 	}
+	if actorRole != RoleOwner && actorRole != RoleAdmin {
+		return Membership{}, ErrInsufficientRole
+	}
 	if ownerRoleMutationRequiresOwner(oldRole, role) && actorRole != RoleOwner {
 		return Membership{}, ErrInsufficientRole
 	}
@@ -360,6 +364,9 @@ func (r *Repository) RemoveMember(ctx context.Context, organizationID, memberID,
 	actorRole, err := activeMemberRoleTx(ctx, tx, organizationID, actorID)
 	if err != nil {
 		return err
+	}
+	if actorRole != RoleOwner && actorRole != RoleAdmin {
+		return ErrInsufficientRole
 	}
 	if role == RoleOwner && actorRole != RoleOwner {
 		return ErrInsufficientRole

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { Loader2Icon, SendIcon, SparklesIcon } from 'lucide-react';
 import {
   DialogShortcutHint,
@@ -32,6 +32,7 @@ export function OutreachDialog({
   onLogged: () => void;
 }) {
   const { push } = useToast();
+  const formId = useId();
   const [channel, setChannel] = useState<'linkedin' | 'email' | 'call'>(
     contact.email ? 'email' : 'linkedin',
   );
@@ -111,19 +112,49 @@ export function OutreachDialog({
       title={`Reach out to ${contact.fullName}`}
       description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
       icon={SendIcon}
+      hue="amber"
+      loading={busy || polishing}
       onClose={onClose}
+      onSubmitShortcut={summary.trim() && !busy ? () => void submit() : undefined}
       dirty={edited}
       discardBody="This outreach has not been logged."
       busy={busy}
+      shortcutHint={
+        <TemplateInserter
+          request={templateRequest}
+          onRequest={setTemplateRequest}
+          channel="outreach"
+          known={known}
+          contextLabel="From this contact"
+          current={() => ({ subject: '', body: summary })}
+          onInsert={insertTemplate}
+        />
+      }
+      footer={
+        <>
+          <DialogShortcutHint label="to log" className="hidden md:inline-flex" />
+          <PipelineDialogCancel />
+          <Button
+            type="submit"
+            form={formId}
+            size="sm"
+            variant="primary"
+            loading={busy}
+            disabled={!summary.trim()}
+          >
+            Log outreach
+          </Button>
+        </>
+      }
     >
       <form
-        className="grid text-[length:var(--fs-xs)]"
+        id={formId}
+        className="grid gap-2.5 text-[length:var(--fs-xs)]"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <div className="jobs-dialog__body grid gap-2.5">
           <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_10rem]">
             <div className="grid gap-1">
               <span id="outreach-channel-label" className="font-medium text-ink2">
@@ -219,31 +250,6 @@ export function OutreachDialog({
               </p>
             ) : null}
           </div>
-        </div>
-        <div className="jobs-dialog__foot">
-          <div className="me-auto">
-            <TemplateInserter
-              request={templateRequest}
-              onRequest={setTemplateRequest}
-              channel="outreach"
-              known={known}
-              contextLabel="From this contact"
-              current={() => ({ subject: '', body: summary })}
-              onInsert={insertTemplate}
-            />
-          </div>
-          <DialogShortcutHint label="to log" className="hidden md:inline-flex" />
-          <PipelineDialogCancel />
-          <Button
-            type="submit"
-            size="sm"
-            variant="primary"
-            loading={busy}
-            disabled={!summary.trim()}
-          >
-            Log outreach
-          </Button>
-        </div>
       </form>
     </PipelineDialog>
   );

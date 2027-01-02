@@ -5,6 +5,7 @@ import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { PanelLoading } from '../PanelLoading';
 import {
+  AlertTriangleIcon,
   BriefcaseIcon,
   CheckIcon,
   CrosshairIcon,
@@ -12,6 +13,7 @@ import {
   MapPinIcon,
   SaveIcon,
 } from 'lucide-react';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { cn } from '@/lib/utils/cn';
 import {
   getApplyPreferences,
@@ -287,51 +289,56 @@ export function ApplyPreferencesPanel({
         </p>
       ) : null}
       {pendingRole ? (
-        <div
+        <JobsDialog
+          open
           role="alertdialog"
-          aria-labelledby={pendingTitleId}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') void resolvePendingRole('cancel');
-          }}
-          className="flex flex-wrap items-center gap-2 rounded-lg border border-warn/40 bg-panel px-3 py-2"
+          size="small"
+          hue="indigo"
+          icon={AlertTriangleIcon}
+          title={`Save your changes to ${currentRoleName} before switching to ${nextRoleName}?`}
+          onClose={() => void resolvePendingRole('cancel')}
+          busy={saving}
+          footer={
+            <>
+              <button
+                tabIndex={saving ? -1 : 0}
+                type="button"
+                className={cn(APPLY_BTN_SECONDARY, 'max-sm:h-10')}
+                disabled={saving}
+                onClick={() => void resolvePendingRole('cancel')}
+              >
+                Cancel
+              </button>
+              <button
+                tabIndex={saving ? -1 : 0}
+                type="button"
+                className={cn(APPLY_BTN_SECONDARY, 'hover:text-bad max-sm:h-10')}
+                disabled={saving}
+                onClick={() => void resolvePendingRole('discard')}
+              >
+                Discard and switch
+              </button>
+              <button
+                tabIndex={0}
+                ref={pendingPromptRef}
+                autoFocus
+                type="button"
+                className={cn(APPLY_BTN_PRIMARY, 'max-sm:h-10')}
+                disabled={saving || Boolean(loadError)}
+                onClick={() => void resolvePendingRole('save')}
+              >
+                {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
+                Save and switch
+              </button>
+            </>
+          }
         >
-          <p
-            id={pendingTitleId}
-            className="min-w-0 flex-1 basis-56 text-[length:var(--fs-xs)] text-ink2"
-          >
-            Save your changes to <span className="font-semibold text-ink">{currentRoleName}</span>{' '}
-            before switching to <span className="font-semibold text-ink">{nextRoleName}</span>?
+          <p id={pendingTitleId} className="text-[length:var(--fs-xs)] leading-relaxed text-ink2">
+            Switching loads the saved settings for{' '}
+            <span className="font-semibold text-ink">{nextRoleName}</span>, so your edits on{' '}
+            <span className="font-semibold text-ink">{currentRoleName}</span> would be replaced.
           </p>
-          <button
-            tabIndex={0}
-            ref={pendingPromptRef}
-            type="button"
-            className={cn(APPLY_BTN_PRIMARY, 'max-sm:h-10')}
-            disabled={saving || Boolean(loadError)}
-            onClick={() => void resolvePendingRole('save')}
-          >
-            {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
-            Save and switch
-          </button>
-          <button
-            tabIndex={saving ? -1 : 0}
-            type="button"
-            className={cn(APPLY_BTN_SECONDARY, 'hover:text-bad max-sm:h-10')}
-            disabled={saving}
-            onClick={() => void resolvePendingRole('discard')}
-          >
-            Discard and switch
-          </button>
-          <button
-            tabIndex={saving ? -1 : 0}
-            type="button"
-            className={cn(APPLY_BTN_SECONDARY, 'max-sm:h-10')}
-            disabled={saving}
-            onClick={() => void resolvePendingRole('cancel')}
-          >
-            Cancel
-          </button>
-        </div>
+        </JobsDialog>
       ) : null}
       {loadError && (
         <ApplyErrorNotice

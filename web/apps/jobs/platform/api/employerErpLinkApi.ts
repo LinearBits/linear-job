@@ -163,6 +163,22 @@ export async function listEmployerErpSyncFailures(
   };
 }
 
+function parseSyncReport(raw: unknown): ErpSyncReport {
+  const report = record(record(raw)?.['report']);
+  const skippedClosedHires = count(report?.['skippedClosedHires']);
+  const lastErrorSummary = text(report?.['lastErrorSummary']);
+  const morePending = report?.['morePending'] === true;
+  return {
+    postings: count(report?.['postings']),
+    applications: count(report?.['applications']),
+    hired: count(report?.['hired']),
+    failed: count(report?.['failed']),
+    ...(skippedClosedHires > 0 ? { skippedClosedHires } : {}),
+    ...(lastErrorSummary ? { lastErrorSummary } : {}),
+    ...(morePending ? { morePending: true } : {}),
+  };
+}
+
 export async function retryEmployerErpSyncFailures(
   organizationId: string,
 ): Promise<ApiResult<ErpSyncReport>> {
@@ -170,16 +186,7 @@ export async function retryEmployerErpSyncFailures(
     method: 'POST',
   });
   if (!res.ok) return res;
-  const report = record(record(res.data)?.['report']);
-  return {
-    ok: true,
-    data: {
-      postings: count(report?.['postings']),
-      applications: count(report?.['applications']),
-      hired: count(report?.['hired']),
-      failed: count(report?.['failed']),
-    },
-  };
+  return { ok: true, data: parseSyncReport(res.data) };
 }
 
 export async function syncEmployerErpLink(
@@ -187,20 +194,5 @@ export async function syncEmployerErpLink(
 ): Promise<ApiResult<ErpSyncReport>> {
   const res = await apiRequest<unknown>(linkPath(organizationId, '/sync'), { method: 'POST' });
   if (!res.ok) return res;
-  const report = record(record(res.data)?.['report']);
-  const skippedClosedHires = count(report?.['skippedClosedHires']);
-  const lastErrorSummary = text(report?.['lastErrorSummary']);
-  const morePending = report?.['morePending'] === true;
-  return {
-    ok: true,
-    data: {
-      postings: count(report?.['postings']),
-      applications: count(report?.['applications']),
-      hired: count(report?.['hired']),
-      failed: count(report?.['failed']),
-      ...(skippedClosedHires > 0 ? { skippedClosedHires } : {}),
-      ...(lastErrorSummary ? { lastErrorSummary } : {}),
-      ...(morePending ? { morePending: true } : {}),
-    },
-  };
+  return { ok: true, data: parseSyncReport(res.data) };
 }

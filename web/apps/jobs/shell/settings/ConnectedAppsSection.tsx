@@ -75,6 +75,13 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
           disabled={readOnly}
           onClick={() => {
             const win = window.open(assistant.url, `linearbits_mcp_${assistant.id}`);
+            if (win) {
+              try {
+                win.opener = null;
+              } catch {
+                // Ignore if restricted by browser.
+              }
+            }
             setBlockedAssistant(win ? null : assistant);
             try {
               win?.focus();

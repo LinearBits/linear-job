@@ -65,9 +65,10 @@ func scoreApplications(matcher *resumeMatcher, apps []*Application) {
 		if posting == "" {
 			continue
 		}
-		match := scoreFit(matcher, JobMatchData{
+		job := JobMatchData{
 			ID: app.ID, Title: app.JobTitle, CompanyName: app.JobCompany, Description: posting,
-		}, 0).Result()
+		}
+		match := excerptAdjusted(matcher.score(job), posting)
 		app.Fit = &ApplicationFit{
 			Score:         match.Score,
 			Verdict:       match.Verdict,

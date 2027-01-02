@@ -6,8 +6,11 @@ import { aiApplyPageAction } from './ai-apply-page.js';
 import { fillFormFromVault } from './fill.js';
 import {
   AiApplyStop,
+  aiApplyIsJobBoardHost,
   aiApplyIsRecord,
+  aiApplyIsRecognizedAtsHost,
   aiApplySafeMessage,
+  aiApplySameRegistrableDomain,
 } from './ai-apply-helpers.js';
 
 export function createAiApplyPageDriver({
@@ -169,6 +172,16 @@ export function createAiApplyPageDriver({
         if (aiApplyIsRecord(result)) {
           if (command === 'inspect') {
             const inspected = checkedHttpsUrl(result.pageHref, ctx);
+            if (inspected && !ctx.allowedOrigins.has(inspected.origin)) {
+              const allowedRedirect =
+                !aiApplyIsJobBoardHost(inspected.hostname) &&
+                (aiApplySameRegistrableDomain(inspected.hostname, ctx.allowedOrigins) ||
+                  (!ctx.inApplication && aiApplyIsRecognizedAtsHost(inspected.hostname)));
+              if (allowedRedirect) {
+                ctx.allowedOrigins.add(inspected.origin);
+                if (aiApplyIsRecognizedAtsHost(inspected.hostname)) ctx.inApplication = true;
+              }
+            }
             if (!inspected || !ctx.allowedOrigins.has(inspected.origin)) {
               await handOff(
                 ctx,

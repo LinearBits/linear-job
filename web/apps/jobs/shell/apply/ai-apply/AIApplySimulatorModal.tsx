@@ -172,10 +172,17 @@ export function AIApplySimulatorModal({
       title="Preview this application"
       description="How AI Apply would fill this form. Nothing is submitted."
       icon={SparklesIcon}
+      hue="indigo"
+      loading={loading || fetchingCandidates}
       onClose={onClose}
       className="max-w-2xl"
+      bodyClassName="grid content-start gap-3"
+      footer={
+        <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
+          Done
+        </button>
+      }
     >
-      <div className="jobs-dialog__body grid max-h-[min(70dvh,40rem)] content-start gap-3 overflow-y-auto">
         {hasTarget ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {mergedCandidates.length > 1 ? (
@@ -411,13 +418,6 @@ export function AIApplySimulatorModal({
             )}
           </>
         ) : null}
-      </div>
-
-      <div className="jobs-dialog__foot">
-        <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
-          Done
-        </button>
-      </div>
     </PipelineDialog>
   );
 }

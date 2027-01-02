@@ -262,6 +262,7 @@ describe('NetworkCrmPage', () => {
     fireEvent.change(within(sheet).getByLabelText('Title or team'), {
       target: { value: 'Director' },
     });
+    fireEvent.click(within(sheet).getByRole('button', { name: /Next: Reach & Follow-up/ }));
     fireEvent.change(within(sheet).getByLabelText(/^Next follow-up/), { target: { value: '' } });
     fireEvent.change(within(sheet).getByLabelText(/^Tags/), { target: { value: 'go, sre' } });
     fireEvent.click(within(sheet).getByRole('button', { name: 'Save contact' }));

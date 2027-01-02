@@ -78,40 +78,65 @@ export function ResumeTranslateDialog({
       title="Translate résumé"
       description="Makes a translated copy with AI. Your résumé stays as it is."
       icon={LanguagesIcon}
+      hue="indigo"
+      loading={busy || downloading !== null}
       onClose={onClose}
       onSubmitShortcut={!done && !busy ? () => void run() : undefined}
-    >
-      <div className="jobs-dialog__body grid gap-3">
-        {done ? (
+      bodyClassName="grid gap-3"
+      shortcutHint={done ? null : <DialogShortcutHint label="to translate" />}
+      footer={
+        done ? (
           <>
-            <p className="text-[length:var(--fs-sm)] text-ink">
-              Saved as a tailored copy named “{done.language} translation”. Read it through before
-              sending: names and dates keep their spelling, but job titles may need a local
-              equivalent.
-            </p>
-            <div className="flex flex-wrap justify-end gap-2">
-              {(['pdf', 'docx'] as const).map((format) => (
-                <button
-                  tabIndex={0}
-                  key={format}
-                  type="button"
-                  className="jobs-btn-soft"
-                  disabled={downloading !== null}
-                  onClick={() => void download(format)}
-                >
-                  {downloading === format ? (
-                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                  ) : (
-                    <DownloadIcon className="size-3.5" aria-hidden />
-                  )}
-                  {format === 'pdf' ? 'Download PDF' : 'Download Word'}
-                </button>
-              ))}
-              <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={onClose}>
-                Done
+            {(['pdf', 'docx'] as const).map((format) => (
+              <button
+                tabIndex={0}
+                key={format}
+                type="button"
+                className="jobs-btn-soft"
+                disabled={downloading !== null}
+                onClick={() => void download(format)}
+              >
+                {downloading === format ? (
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <DownloadIcon className="size-3.5" aria-hidden />
+                )}
+                {format === 'pdf' ? 'Download PDF' : 'Download Word'}
               </button>
-            </div>
+            ))}
+            <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={onClose}>
+              Done
+            </button>
           </>
+        ) : (
+          <>
+            <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              tabIndex={busy ? -1 : 0}
+              type="button"
+              className="jobs-btn-hue"
+              disabled={busy}
+              onClick={() => void run()}
+            >
+              {busy ? (
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <LanguagesIcon className="size-3.5" aria-hidden />
+              )}
+              {busy ? 'Translating…' : 'Translate'}
+            </button>
+          </>
+        )
+      }
+    >
+        {done ? (
+          <p className="text-[length:var(--fs-sm)] text-ink">
+            Saved as a tailored copy named “{done.language} translation”. Read it through before
+            sending: names and dates keep their spelling, but job titles may need a local
+            equivalent.
+          </p>
         ) : (
           <>
             <label htmlFor={selectId} className="text-[length:var(--fs-2xs)] font-medium text-ink2">
@@ -119,6 +144,7 @@ export function ResumeTranslateDialog({
             </label>
             <select
               id={selectId}
+              name="translateLanguage"
               disabled={busy}
               className="h-9 rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-xs)] text-ink"
               value={language}
@@ -130,26 +156,6 @@ export function ResumeTranslateDialog({
                 </option>
               ))}
             </select>
-            <div className="flex items-center justify-end gap-2">
-              <DialogShortcutHint label="to translate" className="me-auto" />
-              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
-                Cancel
-              </button>
-              <button
-                tabIndex={busy ? -1 : 0}
-                type="button"
-                className="jobs-btn-hue"
-                disabled={busy}
-                onClick={() => void run()}
-              >
-                {busy ? (
-                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                ) : (
-                  <LanguagesIcon className="size-3.5" aria-hidden />
-                )}
-                {busy ? 'Translating…' : 'Translate'}
-              </button>
-            </div>
           </>
         )}
         {error ? (
@@ -172,7 +178,6 @@ export function ResumeTranslateDialog({
             ) : null}
           </div>
         ) : null}
-      </div>
     </PipelineDialog>
   );
 }

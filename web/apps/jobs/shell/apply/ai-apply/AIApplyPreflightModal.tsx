@@ -206,10 +206,67 @@ export function AIApplyPreflightModal({
       title="Pre-flight check"
       description="What employer forms will ask for, checked before anything is sent."
       icon={ShieldCheckIcon}
+      hue="indigo"
+      loading={loading || autofixLoading}
       onClose={onClose}
       className="max-w-2xl"
+      bodyClassName="grid content-start gap-3"
+      shortcutHint={
+        <div className="flex flex-wrap items-center gap-3 text-[12px]">
+          <Link
+            to={JOBS_PATHS.applyProfile}
+            onClick={onClose}
+            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Profile and answers
+            <ArrowUpRightIcon className="size-3" aria-hidden />
+          </Link>
+          <Link
+            to={JOBS_PATHS.resumes}
+            onClick={onClose}
+            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Résumés
+            <ArrowUpRightIcon className="size-3" aria-hidden />
+          </Link>
+        </div>
+      }
+      footer={
+        <>
+          {stableAppIds.length > 0 ? (
+            <button
+              tabIndex={autofixLoading || loading ? -1 : 0}
+              type="button"
+              onClick={() => void handleAutofixResumes()}
+              disabled={autofixLoading || loading}
+              className="jobs-btn-soft"
+            >
+              {autofixLoading ? (
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              ) : null}
+              Auto-assign best résumés
+            </button>
+          ) : null}
+          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+            Close
+          </button>
+          {onProceedToQueue ? (
+            <button
+              tabIndex={0}
+              type="button"
+              disabled={data ? !data.ready : true}
+              onClick={() => {
+                onProceedToQueue();
+                onClose();
+              }}
+              className="jobs-btn-hue"
+            >
+              Queue applications
+            </button>
+          ) : null}
+        </>
+      }
     >
-      <div className="jobs-dialog__body grid max-h-[65vh] content-start gap-3 overflow-y-auto">
         {loading ? (
           <div
             role="status"
@@ -397,60 +454,6 @@ export function AIApplyPreflightModal({
             </details>
           </>
         ) : null}
-      </div>
-      <div className="jobs-dialog__foot justify-between">
-        <div className="flex flex-wrap items-center gap-3 text-[12px]">
-          <Link
-            to={JOBS_PATHS.applyProfile}
-            onClick={onClose}
-            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
-          >
-            Profile and answers
-            <ArrowUpRightIcon className="size-3" aria-hidden />
-          </Link>
-          <Link
-            to={JOBS_PATHS.resumes}
-            onClick={onClose}
-            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
-          >
-            Résumés
-            <ArrowUpRightIcon className="size-3" aria-hidden />
-          </Link>
-        </div>
-        <div className="flex items-center gap-2">
-          {stableAppIds.length > 0 ? (
-            <button
-              tabIndex={autofixLoading || loading ? -1 : 0}
-              type="button"
-              onClick={() => void handleAutofixResumes()}
-              disabled={autofixLoading || loading}
-              className="jobs-btn-soft"
-            >
-              {autofixLoading ? (
-                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-              ) : null}
-              Auto-assign best résumés
-            </button>
-          ) : null}
-          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
-            Close
-          </button>
-          {onProceedToQueue ? (
-            <button
-              tabIndex={0}
-              type="button"
-              disabled={data ? !data.ready : true}
-              onClick={() => {
-                onProceedToQueue();
-                onClose();
-              }}
-              className="jobs-btn-hue"
-            >
-              Queue applications
-            </button>
-          ) : null}
-        </div>
-      </div>
     </PipelineDialog>
   );
 }

@@ -21,6 +21,7 @@ import {
 } from '@jobs/design/components/JobsCommandRow';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { JobsScrollFrame, JobsSectionBar } from '@jobs/shell/layout/JobsSectionFrame';
 import { InPipelineLayout } from '@jobs/shell/pipeline/PipelineActions';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -187,6 +188,8 @@ export function WorkSearchPage() {
             />
             <span className="sr-only">Your state</span>
             <select
+              id="work-search-state"
+              name="state"
               className="h-full max-w-[11rem] cursor-pointer rounded-md bg-transparent pr-1 text-[length:var(--fs-xs)] font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
               value={homeState}
               onChange={(event) => {
@@ -202,6 +205,10 @@ export function WorkSearchPage() {
               ))}
             </select>
           </label>
+          <Button size="sm" variant="quiet" onClick={() => openJobsTool('work-search-audit')}>
+            <ShieldCheckIcon className="size-3.5" aria-hidden />
+            <span className="max-sm:sr-only">Compliance audit</span>
+          </Button>
           <Button size="sm" onClick={() => handleOpenLogModal()} className="text-xs font-semibold">
             <PlusIcon className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">Log activity</span>

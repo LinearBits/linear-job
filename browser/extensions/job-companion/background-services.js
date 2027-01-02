@@ -170,6 +170,7 @@ export function createCompanionServices(deps) {
 
   const features = createBackgroundFeatures({
     extensionApi,
+    ACCOUNT_ID_KEY,
     clientHeaders: companionHeaders,
     onAuthFailure: (settings, code) => connectionLifecycle.noteAuthFailure(settings, code),
     companionKit,

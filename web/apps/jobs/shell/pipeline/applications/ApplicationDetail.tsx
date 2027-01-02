@@ -143,6 +143,8 @@ export function ApplicationDetail({
     prevAppIdRef.current = app.id;
     setConfirmRemove(false);
     setScheduling(false);
+    setComposing(false);
+    setAcceptingOffer(false);
   }, [app.id]);
 
   const title = applicationTitle(app);
@@ -172,7 +174,7 @@ export function ApplicationDetail({
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };
-  useApplicationDetailNavigation({ hasNav: Boolean(nav), onStep: step });
+  useApplicationDetailNavigation({ hasNav: Boolean(nav), embedded, onStep: step });
 
   const addToCalendar = () => {
     if (interview && downloadInterviewIcs(interview)) push('Calendar file downloaded.', 'good');
@@ -393,6 +395,7 @@ export function ApplicationDetail({
       )}
       {signedIn ? (
         <ApplicationLeadMetadataPanel
+          key={`lead:${app.id}`}
           app={app}
           canWrite={canWrite}
           onPatch={async (patch, base) => {
@@ -456,8 +459,6 @@ export function ApplicationDetail({
         onStartEditing={notesState.startEditing}
       />
 
-      {/* Its own key: ApplicationDetailFeatures below is keyed by the bare id, and
-          two siblings sharing a key make React leak a copy on every render. */}
       {signedIn && app.status !== 'tentative' ? (
         <Section
           title="Employer portal"
@@ -514,7 +515,7 @@ export function ApplicationDetail({
       </Section>
 
       <ApplicationDetailFeatures
-        key={app.id}
+        key={`features:${app.id}`}
         applicationId={app.id}
         status={app.status}
         revision={app.updatedAt}

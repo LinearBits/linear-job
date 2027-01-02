@@ -15,7 +15,7 @@ import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { writeSessionDraft } from '@jobs/lib/persistence/sessionDraft';
 import { EmployerPageHeader, compactError } from './employerUi';
-import { validateWebsite } from './OrganizationOnboarding';
+import { normalizeWebsite, validateWebsite } from './OrganizationOnboarding';
 import { EmployerErpLinkCard } from './EmployerErpLinkCard';
 import {
   isValidDomain,
@@ -219,7 +219,13 @@ export function EmployerSettings({
 
   async function saveOrganization(event: FormEvent) {
     event.preventDefault();
-    if (organizationBusy || ORGANIZATION_SAVING_KEYS.includes(savingRef.current)) return;
+    if (
+      organizationBusy ||
+      ORGANIZATION_SAVING_KEYS.includes(savingRef.current) ||
+      !name.trim() ||
+      Boolean(websiteError)
+    )
+      return;
     const editRevision = organizationEditRevisionRef.current;
     savingRef.current = 'organization';
     setSaving('organization');
@@ -229,7 +235,7 @@ export function EmployerSettings({
       const updated = await updateEmployerOrganization(organization.id, {
         name: name.trim(),
         // "" clears the site; null reads as "not sent" and kept the old one.
-        website: website.trim(),
+        website: normalizeWebsite(website),
       });
       if (editRevision === organizationEditRevisionRef.current) {
         organizationDirtyRef.current.name = false;

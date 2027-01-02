@@ -81,6 +81,9 @@ function getState(runtime: AppRuntime): ApplicationEventsState {
       state.lostAt = 0;
       state.failures = 0;
       state.healthy = false;
+      if (state.running && state.listeners.size > 0 && document.visibilityState !== 'hidden') {
+        void connect(state);
+      }
     });
     return state;
   });

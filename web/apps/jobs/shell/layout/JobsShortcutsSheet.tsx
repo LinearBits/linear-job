@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { KeyboardIcon, XIcon } from 'lucide-react';
-import { ShadowScrollArea } from '@linearbits/sdk/ui';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
+import { KeyboardIcon } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { JobsSheet, JobsSheetCancel } from '@jobs/shell/components/JobsSheet';
 import { anyJobsPopoverOpen } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { RESUME_SHORTCUTS } from '@jobs/shell/resumes/workspace/resumeShortcuts';
 import { isTypingTarget } from '@jobs/lib/dom/typingTarget';
@@ -13,19 +11,15 @@ const IS_MAC =
   typeof navigator !== 'undefined' &&
   /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
 
-/** One binding: its chords (each a list of keys), read as alternatives or a pair. */
 interface JobsShortcut {
   label: string;
-  /** Keys are spelled `Mod`, `Shift`, `Alt`, or the key's own name. */
   chords: readonly (readonly string[])[];
-  /** `or`: any chord does it (j or ↓). `/`: the chords are a pair (previous / next). */
   join?: 'or' | '/';
 }
 
 export interface JobsShortcutGroup {
   id: string;
   title: string;
-  /** The page(s) these keys work on; the group under the current path is listed first. */
   matches?: (pathname: string) => boolean;
   shortcuts: readonly JobsShortcut[];
 }
@@ -33,12 +27,6 @@ export interface JobsShortcutGroup {
 const under = (base: string) => (pathname: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
-/**
- * Every key binding in Jobs, grouped by the page that owns it. Each entry
- * mirrors a real listener (JobDetailDrawer, AIApplyApplyTab, ApplicationsPage,
- * ApplicationCard, useResumeShortcuts, EmployerWorkspace/EmployerCandidates);
- * change both together.
- */
 const JOBS_SHORTCUT_GROUPS: readonly JobsShortcutGroup[] = [
   {
     id: 'global',
@@ -119,12 +107,10 @@ function keyCap(key: string): string {
   return key;
 }
 
-/** How a chord reads aloud: "Ctrl+Shift+E", "⌘+/". */
 function chordLabel(chord: readonly string[]): string {
   return chord.map(keyCap).join('+');
 }
 
-/** Groups for `pathname`: the page's own first, then the rest in their usual order. */
 export function orderShortcutGroups(pathname: string): {
   group: JobsShortcutGroup;
   current: boolean;
@@ -136,10 +122,6 @@ export function orderShortcutGroups(pathname: string): {
   return [...tagged.filter((item) => item.current), ...tagged.filter((item) => !item.current)];
 }
 
-/**
- * A modal `<dialog>` (the phone nav drawer, the dock drawer) sits in the top
- * layer: a sheet opened under it would land behind it, inert.
- */
 function nativeModalOpen(): boolean {
   try {
     return document.querySelector('dialog:modal') !== null;
@@ -162,120 +144,70 @@ function Chord({ chord }: { chord: readonly string[] }) {
 }
 
 /**
- * Every Jobs keyboard shortcut, grouped by page, as a modal sheet: `?` opens
- * it from anywhere in Jobs (outside a text field), as does "Keyboard
- * shortcuts" in the top bar's menu. Escape closes it; focus goes back.
+ * Every Jobs keyboard shortcut, grouped by page, as an ERP-style `JobsSheet`
+ * (mirroring `ErpShortcutsSheet`). `?` opens it from anywhere in Jobs.
  */
 export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { pathname } = useLocation();
-  const panelRef = useRef<HTMLDivElement>(null);
-  const titleId = useId();
   const baseId = useId();
-
-  useFocusTrap(open, panelRef, { onEscape: onClose, initialFocusSelector: '[data-autofocus]' });
-
   if (!open) return null;
   const groups = orderShortcutGroups(pathname);
 
-  return createPortal(
-    <div
-      data-hue="indigo"
-      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-3 pt-[8vh]"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+  return (
+    <JobsSheet
+      open
+      size="lg"
+      expandable={false}
+      title="Keyboard shortcuts"
+      subtitle="Press ? anywhere in Jobs outside a text field."
+      icon={KeyboardIcon}
+      closeLabel="Close keyboard shortcuts"
+      onClose={onClose}
+      footer={<JobsSheetCancel>Close</JobsSheetCancel>}
     >
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        className="flex max-h-[84dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 shadow-theme-xl outline-none"
-      >
-        <div className="flex items-center gap-2 border-b border-border-default bg-surface-75 px-4 py-2.5">
-          <span
-            aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-foreground-light"
+      <div className="grid gap-x-6 gap-y-5 @lg:grid-cols-2">
+        {groups.map(({ group, current }) => (
+          <section
+            key={group.id}
+            aria-labelledby={`${baseId}-${group.id}`}
+            className="flex min-w-0 flex-col gap-1.5"
           >
-            <KeyboardIcon className="h-3.5 w-3.5" />
-          </span>
-          <h2
-            id={titleId}
-            className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] font-semibold text-ink"
-          >
-            Keyboard shortcuts
-          </h2>
-          <span className="hidden text-[length:var(--fs-2xs)] text-ink3 sm:inline">
-            Press <kbd className="jobs-kbd">?</kbd> anywhere in Jobs
-          </span>
-          <button
-            tabIndex={0}
-            type="button"
-            data-autofocus
-            onClick={onClose}
-            aria-label="Close keyboard shortcuts"
-            className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-          >
-            <XIcon className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        </div>
-        <ShadowScrollArea
-          className="min-h-0 flex-1"
-          viewportClassName="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2"
-        >
-          {groups.map(({ group, current }) => (
-            <section
-              key={group.id}
-              aria-labelledby={`${baseId}-${group.id}`}
-              className="flex min-w-0 flex-col gap-1.5"
+            <h3
+              id={`${baseId}-${group.id}`}
+              className="heading-meta flex items-center gap-2 text-foreground-lighter"
             >
-              <h3
-                id={`${baseId}-${group.id}`}
-                className="heading-meta flex items-center gap-2 text-foreground-lighter"
-              >
-                {group.title}
-                {current ? (
-                  <span className="jobs-pill h-[1.125rem] px-1.5 font-sans normal-case tracking-normal">
-                    This page
-                  </span>
-                ) : null}
-              </h3>
-              <dl className="flex flex-col">
-                {group.shortcuts.map((shortcut) => (
-                  <div
-                    key={shortcut.label}
-                    className="flex min-h-7 items-center justify-between gap-3 border-b border-border-muted py-1 last:border-b-0"
-                  >
-                    <dt className="min-w-0 text-[length:var(--fs-xs)] text-ink2">
-                      {shortcut.label}
-                    </dt>
-                    <dd className="flex shrink-0 items-center gap-1 text-[length:var(--fs-2xs)] text-ink3">
-                      {shortcut.chords.map((chord, index) => (
-                        <span key={chord.join('+')} className="inline-flex items-center gap-1">
-                          {index > 0 ? <span>{shortcut.join === '/' ? '/' : 'or'}</span> : null}
-                          <Chord chord={chord} />
-                        </span>
-                      ))}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </ShadowScrollArea>
+              {group.title}
+              {current ? (
+                <span className="jobs-pill h-[1.125rem] px-1.5 font-sans normal-case tracking-normal">
+                  This page
+                </span>
+              ) : null}
+            </h3>
+            <dl className="flex flex-col rounded-lg border border-edge bg-panel px-3">
+              {group.shortcuts.map((shortcut) => (
+                <div
+                  key={shortcut.label}
+                  className="flex min-h-8 items-center justify-between gap-3 border-b border-border-muted py-1.5 last:border-b-0"
+                >
+                  <dt className="min-w-0 text-[length:var(--fs-xs)] text-ink2">{shortcut.label}</dt>
+                  <dd className="flex shrink-0 items-center gap-1 text-[length:var(--fs-2xs)] text-ink3">
+                    {shortcut.chords.map((chord, index) => (
+                      <span key={chord.join('+')} className="inline-flex items-center gap-1">
+                        {index > 0 ? <span>{shortcut.join === '/' ? '/' : 'or'}</span> : null}
+                        <Chord chord={chord} />
+                      </span>
+                    ))}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
       </div>
-    </div>,
-    document.body,
+    </JobsSheet>
   );
 }
 
-/**
- * Opens the sheet on `?` (Shift+/) anywhere in Jobs — not while typing in a
- * field, and not over an open modal or popover, whose own keys win (the job
- * details dialog has its own `?`).
- */
 export function useJobsShortcutsHotkey(onOpen: () => void): void {
   const onOpenRef = useRef(onOpen);
   onOpenRef.current = onOpen;

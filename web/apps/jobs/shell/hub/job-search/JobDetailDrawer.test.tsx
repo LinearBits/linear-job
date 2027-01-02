@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import * as features from '@/platform/config/useSiteConfigFeatures';
+import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import type { Answer, CoverLetter } from '../auto-apply/autoApplyApi';
 
@@ -1737,6 +1738,15 @@ describe('JobDetailDrawer Open with Companion', () => {
   });
 
   it('scans posting friction signals and persists private role notes per job', async () => {
+    const switchOwner = (userId: string | null) =>
+      setJobsAccountScope({
+        configured: true,
+        loading: false,
+        impersonating: false,
+        isAnonymous: false,
+        userId,
+      });
+    switchOwner(noteAccount.userId);
     window.localStorage.removeItem('jobs.roleNote.v2.note-owner.j1');
     window.localStorage.setItem('jobs.roleNote.v2.other-account.j1', 'Other account private note');
     mockFetchJob.mockResolvedValue({
@@ -1766,6 +1776,7 @@ describe('JobDetailDrawer Open with Companion', () => {
     rendered.unmount();
     noteAccount.userId = 'other-account';
     try {
+      switchOwner(noteAccount.userId);
       renderDrawer();
       const otherCard = await screen.findByTestId('job-friction-and-notes-card');
       expect(
@@ -1773,6 +1784,7 @@ describe('JobDetailDrawer Open with Companion', () => {
       ).toBe('Other account private note');
     } finally {
       noteAccount.userId = 'note-owner';
+      switchOwner(null);
     }
   });
 

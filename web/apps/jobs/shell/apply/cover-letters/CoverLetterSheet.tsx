@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { DialogShortcutHint, PillChoiceGroup } from '@linearbits/design/ui/DialogStudio';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
 import { SideSheet, SideSheetCancel } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -42,6 +43,7 @@ export function CoverLetterSheet({
   duplicatingAny,
   actionError,
   editTitleRef,
+  pagination,
   onClose,
   onEditTitleChange,
   onEditToneChange,
@@ -69,6 +71,14 @@ export function CoverLetterSheet({
   duplicatingAny: boolean;
   actionError: { title: string; message: string } | null;
   editTitleRef: RefObject<HTMLInputElement | null>;
+  pagination?:
+    | {
+        readonly currentIndex: number;
+        readonly total: number;
+        readonly onPrev: () => void;
+        readonly onNext: () => void;
+      }
+    | undefined;
   onClose: () => void;
   onEditTitleChange: (value: string) => void;
   onEditToneChange: (value: string) => void;
@@ -91,6 +101,23 @@ export function CoverLetterSheet({
       title={editing ? 'Edit letter' : letterTitle(openLetter)}
       subtitle={letterMeta(openLetter)}
       icon={FileTextIcon}
+      hue="indigo"
+      loading={savingEdit || deletingCurrent}
+      actions={
+        pagination ? (
+          <JobsRecordNav
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            label="Cover letter pagination"
+            prevLabel="Previous letter"
+            nextLabel="Next letter"
+            disabled={editing || savingEdit || deletingCurrent}
+          />
+        ) : undefined
+      }
+      scrollResetKey={openLetter.id}
       onClose={onClose}
       dirty={editDirty}
       discardBody="Your changes to this letter have not been saved."
@@ -158,58 +185,60 @@ export function CoverLetterSheet({
           </>
         ) : (
           <>
-            <LetterStats text={openLetter.body} className="me-auto" />
-            <MoreMenu label="More letter actions" iconOnly>
-              {(close) => (
-                <>
-                  <MenuItem
-                    icon={CopyPlusIcon}
-                    label="Duplicate"
-                    hint="Save a copy to start a variant"
-                    disabled={duplicatingAny}
-                    close={close}
-                    onClick={() => onDuplicate(openLetter)}
-                  />
-                  <MenuItem
-                    icon={DownloadIcon}
-                    label="Download .txt"
-                    hint="Plain text for any application form"
-                    close={close}
-                    onClick={() =>
-                      downloadLetterTxt(letterTitle(openLetter), openLetter.body, () =>
-                        toast('Could not download the letter. Try again.', 'bad'),
-                      )
-                    }
-                  />
-                  <MenuItem
-                    icon={Trash2Icon}
-                    label="Delete"
-                    hint="Remove this letter for good"
-                    disabled={deletingAny}
-                    close={close}
-                    onClick={() => onRequestDelete(openLetter.id)}
-                  />
-                </>
-              )}
-            </MoreMenu>
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => onCopy(openLetter.body)}
-              className={APPLY_BTN_SECONDARY}
-            >
-              <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Copy
-            </button>
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => onStartEdit(openLetter)}
-              className={APPLY_BTN_PRIMARY}
-            >
-              <PencilIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              Edit
-            </button>
+            <LetterStats text={openLetter.body} className="me-auto min-w-0 truncate" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              <MoreMenu label="More letter actions" iconOnly>
+                {(close) => (
+                  <>
+                    <MenuItem
+                      icon={CopyPlusIcon}
+                      label="Duplicate"
+                      hint="Save a copy to start a variant"
+                      disabled={duplicatingAny}
+                      close={close}
+                      onClick={() => onDuplicate(openLetter)}
+                    />
+                    <MenuItem
+                      icon={DownloadIcon}
+                      label="Download .txt"
+                      hint="Plain text for any application form"
+                      close={close}
+                      onClick={() =>
+                        downloadLetterTxt(letterTitle(openLetter), openLetter.body, () =>
+                          toast('Could not download the letter. Try again.', 'bad'),
+                        )
+                      }
+                    />
+                    <MenuItem
+                      icon={Trash2Icon}
+                      label="Delete"
+                      hint="Remove this letter for good"
+                      disabled={deletingAny}
+                      close={close}
+                      onClick={() => onRequestDelete(openLetter.id)}
+                    />
+                  </>
+                )}
+              </MoreMenu>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => onCopy(openLetter.body)}
+                className={APPLY_BTN_SECONDARY}
+              >
+                <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Copy
+              </button>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => onStartEdit(openLetter)}
+                className={APPLY_BTN_PRIMARY}
+              >
+                <PencilIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                Edit
+              </button>
+            </div>
           </>
         )
       }

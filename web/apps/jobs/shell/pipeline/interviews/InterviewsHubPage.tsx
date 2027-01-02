@@ -1,12 +1,13 @@
 import { useId } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CalendarCheck2Icon, CalendarClockIcon, MessagesSquareIcon } from 'lucide-react';
+import { CalendarCheck2Icon, CalendarClockIcon, MessagesSquareIcon, SparklesIcon } from 'lucide-react';
 import {
   JobsCommandRow,
   JobsSegmented,
   type JobsSegment,
 } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { SchedulerPage } from '@jobs/shell/pipeline/scheduler/SchedulerPage';
 import { InterviewRequestsPage } from './InterviewRequestsPage';
 import { MockInterviewsGate } from './mock/MockInterviewsGate';
@@ -71,6 +72,17 @@ export function InterviewsHubPage() {
               if (id !== activeId || mockId) void navigate(VIEW_PATHS[id]);
             }}
           />
+        }
+        actions={
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => openJobsTool('interview-dossier')}
+            className="jobs-btn-soft"
+          >
+            <SparklesIcon className="size-3.5" aria-hidden />
+            Dossier &amp; Mocks
+          </button>
         }
       />
       <div

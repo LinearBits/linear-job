@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { apiUrl } from '@linearbits/shared/api/request';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
@@ -802,7 +803,7 @@ describe('ApplicationsPage', () => {
       target: { value: 'https://boards.greenhouse.io/acme/jobs/1' },
     });
     const add = within(
-      screen.getByRole('form', { name: 'Add an application from a link' }),
+      screen.getByRole('dialog', { name: 'Add application' }),
     ).getByRole('button', { name: 'Add application' });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Add the role to continue.')).toBeTruthy();
@@ -1267,13 +1268,13 @@ describe('ApplicationsPage', () => {
     const menu = await screen.findByRole('dialog', { name: 'More' });
     const csv = within(menu).getByRole('link', { name: /All applications · CSV/ });
     expect(csv.getAttribute('href')).toBe(
-      '/api/jobs/applications/export?format=csv&status=applied',
+      apiUrl('/api/jobs/applications/export?format=csv&status=applied'),
     );
     expect(csv.textContent).toContain('Every applied role on your account');
     // The JSON export takes the same filter, so a "backup" never hides that it holds one stage.
     const json = within(menu).getByRole('link', { name: /All applications · JSON/ });
     expect(json.getAttribute('href')).toBe(
-      '/api/jobs/applications/export?format=json&status=applied',
+      apiUrl('/api/jobs/applications/export?format=json&status=applied'),
     );
     expect(json.textContent).toContain('Every applied role on your account');
     cleanup();
@@ -1286,7 +1287,7 @@ describe('ApplicationsPage', () => {
       within(closed)
         .getByRole('link', { name: /All applications · JSON/ })
         .getAttribute('href'),
-    ).toBe('/api/jobs/applications/export?format=json');
+    ).toBe(apiUrl('/api/jobs/applications/export?format=json'));
   });
 
   it('swaps a stage filter for a signal, so the list matches the signal’s count', async () => {
@@ -1469,7 +1470,7 @@ describe('ApplicationsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Role a at Acme/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Role a' });
-    expect(within(dialog).getByText('1 of 2')).toBeTruthy();
+    expect(within(dialog).getByText('1 / 2')).toBeTruthy();
     expect(
       (within(dialog).getByRole('button', { name: 'Previous application' }) as HTMLButtonElement)
         .disabled,
@@ -1499,12 +1500,12 @@ describe('ApplicationsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Role b at Acme/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Role b' });
-    expect(within(dialog).getByText('2 of 3')).toBeTruthy();
+    expect(within(dialog).getByText('2 / 3')).toBeTruthy();
 
     // Moving the stage bumps updatedAt, which re-sorts b to the top of the list.
     fireEvent.change(within(dialog).getByLabelText('Stage'), { target: { value: 'applied' } });
     await waitFor(() => expect(api.updateApplication).toHaveBeenCalled());
-    expect(within(dialog).getByText('2 of 3')).toBeTruthy();
+    expect(within(dialog).getByText('2 / 3')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next application' }));
     expect(await screen.findByRole('dialog', { name: 'Role c' })).toBeTruthy();
   });

@@ -44,7 +44,8 @@ type Handler struct {
 	erpSync   *ERPSync
 	// applyLimit returns the 402 body when the candidate's plan has no room for
 	// another application today.
-	applyLimit func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, error)
+	applyLimit         func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, error)
+	applyLimitWithUndo func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, func(), error)
 
 	streamMu      sync.Mutex
 	activeStreams map[string]int
@@ -74,6 +75,11 @@ func NewHandler(repo *Repository, auth profile.Authenticator, mailService *mail.
 // SetApplyLimit wires the plan allowance first-party applications count against.
 func (h *Handler) SetApplyLimit(limit func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, error)) {
 	h.applyLimit = limit
+}
+
+// SetApplyLimitWithUndo wires a refundable plan allowance check for first-party applications.
+func (h *Handler) SetApplyLimitWithUndo(limit func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, func(), error)) {
+	h.applyLimitWithUndo = limit
 }
 
 // SetResumeRenderer wires the PDF renderer first-party applications attach
@@ -135,6 +141,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("DELETE /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards/{scorecardId}", h.handleDeleteScorecard)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/resume", h.handleApplicantResume)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/analytics", h.handleAnalytics)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/hiring-insights", h.handleHiringInsights)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages", h.handleListThreads)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages/{threadId}", h.handleListMessages)
 	mux.HandleFunc("POST /api/employer/organizations/{orgId}/messages/{threadId}/reply", h.handleReply)
@@ -370,33 +377,33 @@ func validEmail(value string) bool {
 	return ok
 }
 
-func writeRepositoryError(w http.ResponseWriter, err error) {
+func writeRepositoryError(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, ErrNotFound):
-		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "not found")
 	case errors.Is(err, ErrLastOwner):
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 	case errors.Is(err, ErrUnverified):
-		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", err.Error())
 	case errors.Is(err, ErrInsufficientRole):
-		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", err.Error())
 	case errors.Is(err, ErrAlreadyVerified):
-		httputil.WriteErr(w, http.StatusConflict, "Your company is already verified for this domain.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "Your company is already verified for this domain.")
 	case errors.Is(err, ErrInvalidAssignee):
-		httputil.WriteErr(w, http.StatusBadRequest, "Choose an owner from your hiring team.")
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Choose an owner from your hiring team.")
 	case errors.Is(err, ErrInvalidTransition), errors.Is(err, ErrConflict),
 		errors.Is(err, ErrIdempotencyConflict), errors.Is(err, ErrJobNotAccepting),
 		errors.Is(err, ErrStalePosting):
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", err.Error())
 	case errors.Is(err, ErrCandidateEmailRequired):
-		httputil.WriteErr(w, http.StatusUnprocessableEntity, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusUnprocessableEntity, "", err.Error())
 	case errors.Is(err, ErrInvalidPosting), errors.Is(err, ErrInvalidResume),
 		errors.Is(err, ErrInvalidInterview),
 		errors.Is(err, ErrInvalidAnswers), errors.Is(err, ErrInvalidMessage):
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", err.Error())
 	case IsConflict(err):
-		httputil.WriteErr(w, http.StatusConflict, "conflict")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "conflict")
 	default:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "request failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "request failed")
 	}
 }

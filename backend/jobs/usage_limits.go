@@ -44,10 +44,10 @@ type usageSlot struct{ id int64 }
 // takeUsage spends one use of limit for the last 24 hours, or writes 429 and
 // returns false. Without the ledger (test fakes) it always allows.
 func (h *Handler) takeUsage(w http.ResponseWriter, r *http.Request, profileID string, l usageLimit) (usageSlot, bool) {
-	return h.takeUsageOr(w, r.Context(), profileID, l, fmt.Sprintf("You have used today's %d %s. Try again tomorrow.", l.limit, l.noun))
+	return h.takeUsageOr(w, r, r.Context(), profileID, l, fmt.Sprintf("You have used today's %d %s. Try again tomorrow.", l.limit, l.noun))
 }
 
-func (h *Handler) takeUsageOr(w http.ResponseWriter, ctx context.Context, profileID string, l usageLimit, refusal string) (usageSlot, bool) {
+func (h *Handler) takeUsageOr(w http.ResponseWriter, r *http.Request, ctx context.Context, profileID string, l usageLimit, refusal string) (usageSlot, bool) {
 	store := h.storesView().usageStore
 	ok := store != nil
 	if !ok {
@@ -55,11 +55,11 @@ func (h *Handler) takeUsageOr(w http.ResponseWriter, ctx context.Context, profil
 	}
 	id, allowed, err := store.TakeUsage(ctx, profileID, l.kind, l.limit, time.Now().Add(-24*time.Hour))
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 		return usageSlot{}, false
 	}
 	if !allowed {
-		httputil.WriteErr(w, http.StatusTooManyRequests, refusal)
+		httputil.WriteErrForRequest(w, r, http.StatusTooManyRequests, "", refusal)
 		return usageSlot{}, false
 	}
 	return usageSlot{id: id}, true

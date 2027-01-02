@@ -7,6 +7,28 @@ import (
 	"testing"
 )
 
+func TestPoolConfigRequiresDisposableDatabase(t *testing.T) {
+	for _, tc := range []struct {
+		target string
+		ok     bool
+	}{
+		{target: "127.0.0.1/linear_learn_audit_test", ok: true},
+		{target: "localhost/linear_learn_audit", ok: true},
+		{target: "[::1]/linear_learn_audit_integration", ok: true},
+		{target: "db.example.invalid/linear_learn_audit"},
+		{target: "localhost,db.example.invalid/linear_learn_audit"},
+		{target: "localhost/linear_learn"},
+		{target: "localhost/latest"},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			_, err := TestPoolConfig("postgres://tester@" + tc.target)
+			if (err == nil) != tc.ok {
+				t.Fatalf("accepted = %v, want %v", err == nil, tc.ok)
+			}
+		})
+	}
+}
+
 func TestResolveMigrateFSRejectsInvalidDirAndComposesBootstrap(t *testing.T) {
 	if _, err := resolveMigrateFS(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("expected error for missing MIGRATIONS_DIR")

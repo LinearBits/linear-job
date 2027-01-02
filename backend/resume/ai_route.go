@@ -27,14 +27,14 @@ var (
 	errAIProviderNotConfigured = errors.New("requested AI provider is not configured")
 )
 
-func writeAIRouteErr(w http.ResponseWriter, err error) {
+func writeAIRouteErr(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, errAIProviderDisabled):
-		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", err.Error())
 	case errors.Is(err, errAIProviderNotConfigured):
-		httputil.WriteErr(w, http.StatusServiceUnavailable, err.Error())
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", err.Error())
 	default:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
 	}
 }
 

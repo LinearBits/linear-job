@@ -18,7 +18,7 @@ func (r *Repository) QuerySearchFunnel(ctx context.Context, profileID string, da
 		  count(*) filter (where status = 'saved')::int,
 		  count(*) filter (where status = 'applied')::int,
 		  count(*) filter (where status = 'interviewing')::int,
-		  count(*) filter (where status = 'offer')::int,
+		  count(*) filter (where status in ('offer', 'accepted'))::int,
 		  count(*) filter (where status = 'rejected')::int,
 		  count(*) filter (where status = 'withdrawn')::int
 		from jobs.jobtrace_applications
@@ -41,9 +41,9 @@ func (r *Repository) QuerySearchFunnel(ctx context.Context, profileID string, da
 	rows, err := r.db.Pool().Query(ctx, `
 		select
 		  to_char(date_trunc('week', created_at), 'YYYY-MM-DD') as week_start,
-		  count(*) filter (where status in ('applied','interviewing','offer','rejected'))::int,
-		  count(*) filter (where status in ('interviewing','offer'))::int,
-		  count(*) filter (where status = 'offer')::int,
+		  count(*) filter (where status in ('applied','interviewing','offer','accepted','rejected','no_response'))::int,
+		  count(*) filter (where status in ('interviewing','offer','accepted'))::int,
+		  count(*) filter (where status in ('offer','accepted'))::int,
 		  count(*) filter (where status = 'rejected')::int
 		from jobs.jobtrace_applications
 		where profile_id = $1

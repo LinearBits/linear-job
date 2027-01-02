@@ -57,3 +57,16 @@ type interviewDebriefStore interface {
 		recommended []string,
 	) (InterviewPrepNoteDTO, error)
 }
+
+// Narrow read-only capability interfaces resolved elastically via storeCapability[T].
+type contactLister interface {
+	ListContacts(ctx context.Context, profileID, companyID, applicationID string) ([]Contact, error)
+}
+
+type mockInterviewLister interface {
+	ListMockInterviews(ctx context.Context, profileID string, limit int) ([]MockInterview, error)
+}
+
+type workSearchLister interface {
+	ListWorkSearchActivities(ctx context.Context, profileID string, limit int) ([]WorkSearchActivity, error)
+}

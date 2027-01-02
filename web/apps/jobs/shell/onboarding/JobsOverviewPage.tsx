@@ -1,16 +1,16 @@
-import { lazy, Suspense, type MouseEvent, useEffect, useState } from 'react';
+import { type MouseEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRightIcon,
-  CalendarCheck2Icon,
-  CheckCircle2Icon,
+  BriefcaseBusinessIcon,
+  CalendarClockIcon,
+  ChevronRightIcon,
+  DollarSignIcon,
   FileTextIcon,
-  KanbanSquareIcon,
-  MailIcon,
+  KanbanIcon,
+  MessageSquareTextIcon,
   SearchIcon,
-  ShieldCheckIcon,
-  UserPlusIcon,
-  WandSparklesIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -22,122 +22,83 @@ import {
   LandingSectionHeader,
 } from '@/shell/landing/LandingPrimitives';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import nessHeroArt from './art/hero-ness.webp';
-import type { JobsHeroGateId } from './JobsAiApplyFlowCanvas';
-import { JobsAiApplyShowcase } from './JobsAiApplyShowcase';
 import { JobsCompanionSection } from './JobsCompanionSection';
-import { JobsFeatureGallery } from './JobsFeatureGallery';
+import { JobsWorkflowPreview } from './JobsWorkflowPreview';
 import './jobs-overview.css';
 
-const LazyJobsAiApplyFlowCanvas = lazy(() =>
-  Promise.all([import('@xyflow/react/dist/style.css'), import('./JobsAiApplyFlowCanvas')]).then(
-    ([, m]) => ({ default: m.JobsAiApplyFlowCanvas }),
-  ),
-);
-
-const HERO_GATES: readonly {
-  readonly id: JobsHeroGateId;
-  readonly label: string;
-  readonly tone: 'emerald' | 'sky' | 'violet';
-  readonly caption: string;
-}[] = [
+const SUITE_CAPABILITIES = [
   {
-    id: 'preflight',
-    label: 'Preflight scan',
-    tone: 'emerald',
-    caption:
-      'Every queued role verifies your pinned résumé digest, posting freshness (<30d), and apply inbox before starting.',
-  },
-  {
-    id: 'approval',
-    label: 'Human approval gate',
-    tone: 'violet',
-    caption: 'New AI-drafted answers and cover letters pause at Needs You until you approve.',
-  },
-  {
-    id: 'receipts',
-    label: 'Paced ATS receipts',
-    tone: 'sky',
-    caption:
-      'Runs space themselves across employers to respect site limits and store a SHA-256 submission receipt for every send.',
-  },
-];
-
-const CAPABILITIES = [
-  {
-    id: 'scout',
     title: 'Companies & Jobs',
-    summary:
-      'See which employers are hiring, watch the ones you want, and save roles from any careers page.',
+    description:
+      'Search indexed engineering boards with sponsorship data, remote policy, pay bands, and duplicate detection.',
     href: JOBS_PATHS.search,
     icon: SearchIcon,
+    tint: 'lb-tint-icon--sky',
   },
   {
-    id: 'resumes',
     title: 'Résumé Studio & Parser',
-    summary: 'Parse an existing PDF/DOCX résumé and tailor targeted versions cleanly per role.',
+    description:
+      'Import PDF or DOCX, inspect keyword diffs against each role, and keep tailored versions synced.',
     href: JOBS_PATHS.resumes,
     icon: FileTextIcon,
+    tint: 'lb-tint-icon--emerald',
   },
   {
-    id: 'kits',
-    title: 'Writing & Application Kits',
-    summary:
-      'Keep reusable form answers, tailored cover letters, and role-specific follow-up drafts.',
-    href: JOBS_PATHS.applyCoverLetters,
-    icon: MailIcon,
-  },
-  {
-    id: 'pipeline',
-    title: 'Pipeline, Inbox & CRM',
-    summary:
-      'Track every stage, follow-up due date, recruiter thread, and hiring contact in one place.',
-    href: JOBS_PATHS.pipeline,
-    icon: KanbanSquareIcon,
-  },
-  {
-    id: 'interviews',
-    title: 'Interviews & Mock Practice',
-    summary: 'Schedule upcoming rounds, log round checklists, and practice inside Jobs.',
-    href: JOBS_PATHS.interviews,
-    icon: CalendarCheck2Icon,
-  },
-  {
-    id: 'ai-apply',
-    title: 'AI Apply & Browser Companion',
-    summary:
-      'Review strong role matches before submitting or queue applications within your controls.',
+    title: 'AI Apply & Answer Vault',
+    description:
+      'Preflight attachment checks, board-safe pacing, OTP inbox reads, and human approval before submit.',
     href: JOBS_PATHS.applyAI,
-    icon: WandSparklesIcon,
-    proBadge: true,
+    icon: SparklesIcon,
+    tint: 'lb-tint-icon--violet',
+  },
+  {
+    title: 'Pipeline & Recruiter Inbox',
+    description:
+      'Keep stages, follow-up due dates, recruiter emails, and role notes tied to one application record.',
+    href: JOBS_PATHS.pipeline,
+    icon: KanbanIcon,
+    tint: 'lb-tint-icon--amber',
+  },
+  {
+    title: 'Interviews & Mock Prep',
+    description:
+      'Rehearse system design and behavioral loops against the saved role description and scorecard.',
+    href: JOBS_PATHS.mockInterviews,
+    icon: MessageSquareTextIcon,
+    tint: 'lb-tint-icon--emerald',
+  },
+  {
+    title: 'Salaries & Search Logs',
+    description:
+      'Compare base and equity bands by role and export clean weekly work-search logs in one click.',
+    href: JOBS_PATHS.salaries,
+    icon: DollarSignIcon,
+    tint: 'lb-tint-icon--sky',
   },
 ] as const;
 
 export function JobsOverviewPage() {
   const navigate = useNavigate();
-  const extensionOn = useFeatureFlag('jobs_extension');
-  const [activeGate, setActiveGate] = useState<JobsHeroGateId>('approval');
-
-  const gate = HERO_GATES.find((item) => item.id === activeGate) ?? HERO_GATES[0]!;
+  const extensionEnabled = useFeatureFlag('jobs_extension');
 
   useEffect(() => {
-    const title = 'Linear Jobs — AI Apply & Career OS · LinearBits';
+    const title = 'Linear Jobs — AI Apply & Career Workspace · LinearBits';
     const description =
-      'Pick target engineering roles, tailor your résumé cleanly, review every AI-drafted answer before submission, and track follow-ups and interviews in one workspace.';
+      'Search engineering roles, tailor résumés cleanly, track interviews, and run approval-gated AI Apply in one workspace.';
     const previousTitle = document.title;
     document.title = title;
     const prevMeta = new Map<string, string | null>();
-    const setMeta = (selector: string, attr: string, value: string) => {
+    const setMeta = (selector: string, next: string) => {
       const el = document.querySelector(selector);
       if (!el) return;
-      prevMeta.set(selector, el.getAttribute(attr));
-      el.setAttribute(attr, value);
+      prevMeta.set(selector, el.getAttribute('content'));
+      el.setAttribute('content', next);
     };
-    setMeta('meta[name="description"]', 'content', description);
-    setMeta('meta[property="og:title"]', 'content', title);
-    setMeta('meta[property="og:description"]', 'content', description);
-    setMeta('meta[name="twitter:title"]', 'content', title);
-    setMeta('meta[name="twitter:description"]', 'content', description);
+    setMeta('meta[name="description"]', description);
+    setMeta('meta[property="og:title"]', title);
+    setMeta('meta[property="og:description"]', description);
+    setMeta('meta[name="twitter:title"]', title);
+    setMeta('meta[name="twitter:description"]', description);
     const canonical = document.querySelector('link[rel="canonical"]');
     const prevCanonical = canonical?.getAttribute('href') ?? null;
     if (canonical && typeof window !== 'undefined') {
@@ -181,55 +142,45 @@ export function JobsOverviewPage() {
       level={2}
       pillar="jobs"
       crumbs={[{ label: 'LinearBits', href: '/company' }, { label: 'Linear Jobs' }]}
-      subNav={[
-        { label: 'Overview', href: JOBS_PATHS.overview, active: true },
-        { label: 'Find Roles', href: JOBS_PATHS.search },
-        { label: 'Résumés', href: JOBS_PATHS.resumes },
-        { label: 'Pipeline', href: JOBS_PATHS.pipeline },
-        ...(extensionOn ? [{ label: 'Chrome Extension', href: '#job-companion' }] : []),
-        { label: 'AI Apply', href: JOBS_PATHS.applyAI },
-      ]}
       onNavigate={onNavigate}
       testId="jobs-overview-page"
     >
       {(viewer) => (
         <div className="jobs-site">
           <section className="jobs-site-hero" aria-labelledby="jobs-hero-title">
-            <div className="jobs-site-hero__grid-bg" aria-hidden="true" />
             <div className="lb-landing__container jobs-site-hero__layout">
               <div>
-                <p className="jobs-site-hero__kicker">
-                  <WandSparklesIcon className="size-3.5" aria-hidden="true" />
-                  <span>Linear Jobs · Human-in-the-Loop AI Apply</span>
+                <p className="jobs-site-hero__label">
+                  <BriefcaseBusinessIcon className="size-3.5" aria-hidden="true" />
+                  <span>Linear Jobs</span>
                 </p>
                 <h1 id="jobs-hero-title" className="jobs-site-hero__title">
-                  AI Apply that waits for your approval. Track every role to offer.
+                  Apply faster. Approve every step.
                 </h1>
-                <p className="lb-hero-lede">
-                  Pick target engineering roles, tailor your résumé cleanly, review every drafted
-                  answer before submission, and manage follow-ups, recruiter mail, and interviews in
-                  one workspace.
+                <p className="jobs-site-hero__lede">
+                  Tailor your résumé to engineering roles, track recruiter email and interviews, and
+                  run AI Apply—paused whenever a question needs your review.
                 </p>
 
                 <div className="lb-hero-actions">
                   {viewer.loading ? (
-                    <span className="lb-header__skeleton h-10 w-40" aria-hidden="true" />
+                    <span className="lb-header__skeleton h-10 w-44" aria-hidden="true" />
                   ) : viewer.signedIn ? (
                     <>
                       <LandingLink
-                        href={JOBS_PATHS.home}
+                        href={JOBS_PATHS.pipeline}
                         onNavigate={onNavigate}
                         className="lb-btn lb-btn--primary"
                       >
-                        <span>Open Jobs</span>
+                        <span>Open Pipeline</span>
                         <ArrowRightIcon className="size-4" aria-hidden="true" />
                       </LandingLink>
                       <LandingLink
-                        href={JOBS_PATHS.applyAI}
+                        href={JOBS_PATHS.search}
                         onNavigate={onNavigate}
                         className="lb-btn lb-btn--ghost"
                       >
-                        Open AI Apply
+                        Browse companies
                       </LandingLink>
                     </>
                   ) : (
@@ -238,15 +189,12 @@ export function JobsOverviewPage() {
                         tabIndex={0}
                         type="button"
                         onClick={() =>
-                          openAuthDialog({
-                            tab: 'signup',
-                            source: 'jobs-overview-hero',
-                          })
+                          openAuthDialog({ tab: 'signup', source: 'jobs-overview-hero' })
                         }
                         className="lb-btn lb-btn--primary"
                       >
-                        <UserPlusIcon className="size-4" aria-hidden="true" />
                         <span>Create a free account</span>
+                        <ArrowRightIcon className="size-4" aria-hidden="true" />
                       </button>
                       <LandingLink
                         href={JOBS_PATHS.search}
@@ -259,148 +207,68 @@ export function JobsOverviewPage() {
                   )}
                 </div>
 
-                {!viewer.loading && !viewer.signedIn && (
-                  <p className="lb-hero-fine">
-                    Browse companies and save roles free. Sign in to sync your pipeline and AI
-                    Apply.
-                  </p>
-                )}
-
-                <dl className="jobs-site-hero__trust">
-                  <div className="jobs-site-hero__trust-item">
-                    <dt className="jobs-site-hero__trust-dt">Selection</dt>
-                    <dd className="jobs-site-hero__trust-dd">You pick every single job</dd>
-                  </div>
-                  <div className="jobs-site-hero__trust-item">
-                    <dt className="jobs-site-hero__trust-dt">Guardrails</dt>
-                    <dd className="jobs-site-hero__trust-dd">Review gate &amp; CAPTCHA pause</dd>
-                  </div>
-                  <div className="jobs-site-hero__trust-item">
-                    <dt className="jobs-site-hero__trust-dt">ATS Coverage</dt>
-                    <dd className="jobs-site-hero__trust-dd">26+ boards &amp; Chrome runner</dd>
-                  </div>
-                  <div className="jobs-site-hero__trust-item">
-                    <dt className="jobs-site-hero__trust-dt">Proof</dt>
-                    <dd className="jobs-site-hero__trust-dd">
-                      SHA-256 receipts &amp; credit refund
-                    </dd>
-                  </div>
-                </dl>
+                <ul className="jobs-site-hero__facts">
+                  <li>Human-approved drafts</li>
+                  <li>26+ ATS boards</li>
+                  <li>SHA-256 apply receipts</li>
+                </ul>
               </div>
 
-              <div className="jobs-hero-stage">
-                <div className="jobs-hero-stage__frame">
-                  <img
-                    src={nessHeroArt}
-                    alt="Illustrated guide leaning over the interactive Linear Jobs AI Apply canvas"
-                    width={370}
-                    height={543}
-                    fetchPriority="high"
-                    decoding="async"
-                    className="jobs-hero-stage__character"
-                  />
-                  <figure className="jobs-plate jobs-plate--canvas m-0">
-                    <div className="jobs-plate__canvas">
-                      <Suspense
-                        fallback={
-                          <div className="jobs-flow-fallback" role="status">
-                            Loading AI Apply canvas…
-                          </div>
-                        }
-                      >
-                        <LazyJobsAiApplyFlowCanvas
-                          activeGate={activeGate}
-                          onSelectGate={setActiveGate}
-                        />
-                      </Suspense>
-                    </div>
-                    <figcaption className="jobs-plate__bar">
-                      <div
-                        className="jobs-gate-pills"
-                        role="group"
-                        aria-label="AI Apply safety stages"
-                      >
-                        {HERO_GATES.map((item) => (
-                          <button
-                            key={item.id}
-                            tabIndex={0}
-                            type="button"
-                            aria-pressed={activeGate === item.id}
-                            data-tone={item.tone}
-                            onClick={() => setActiveGate(item.id)}
-                            className="jobs-gate-pill"
-                          >
-                            {item.id === 'preflight' ? (
-                              <CheckCircle2Icon className="size-3.5" aria-hidden="true" />
-                            ) : item.id === 'approval' ? (
-                              <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
-                            ) : (
-                              <WandSparklesIcon className="size-3.5" aria-hidden="true" />
-                            )}
-                            <span>{item.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                      <p className="m-0 w-full text-xs leading-relaxed text-foreground-light">
-                        {gate.caption}
-                      </p>
-                    </figcaption>
-                  </figure>
-                </div>
-              </div>
+              <JobsWorkflowPreview signedIn={viewer.signedIn} onNavigate={onNavigate} />
             </div>
           </section>
 
-          <JobsAiApplyShowcase signedIn={viewer.signedIn} onNavigate={onNavigate} />
-
-          <JobsFeatureGallery onNavigate={onNavigate} />
-
-          {extensionOn ? (
-            <JobsCompanionSection signedIn={viewer.signedIn} onNavigate={onNavigate} />
-          ) : null}
-
-          <section className="lb-band" aria-labelledby="jobs-capabilities-title">
-            <div className="lb-landing__container">
+          <section className="jobs-band jobs-band--surface" aria-labelledby="jobs-suite-title">
+            <div className="lb-landing__container space-y-6">
               <LandingSectionHeader
-                titleId="jobs-capabilities-title"
-                eyebrow="Everything in Linear Jobs"
-                title="From first saved role to signed offer"
-                subtitle="Six tightly connected tools built for engineering job searches—without spreadsheets or scattered tabs."
+                titleId="jobs-suite-title"
+                title="One workspace from search to offer"
+                subtitle="Every tool shares your candidate profile, tailored résumés, and application history—without spreadsheets."
+                action={
+                  <LandingLink
+                    href={JOBS_PATHS.resumes}
+                    onNavigate={onNavigate}
+                    className="jobs-inline-link"
+                  >
+                    <span>Open Résumé Studio</span>
+                    <ChevronRightIcon className="size-4" aria-hidden="true" />
+                  </LandingLink>
+                }
               />
 
-              <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                {CAPABILITIES.map((cap) => {
-                  const Icon = cap.icon;
-                  const showPro = 'proBadge' in cap && cap.proBadge && !viewer.isPaidOrStaff;
+              <div className="jobs-suite-grid">
+                {SUITE_CAPABILITIES.map((item) => {
+                  const Icon = item.icon;
                   return (
                     <LandingLink
-                      key={cap.id}
-                      href={cap.href}
-                      onNavigate={onNavigate}
-                      className="lb-card lb-card--interactive group flex items-start gap-3 p-4"
+                      key={item.title}
+                      href={item.href}
+                      onNavigate={(href: string, event?: MouseEvent<HTMLAnchorElement>) =>
+                        onNavigate(href, event)
+                      }
+                      className="jobs-suite-cell group"
                     >
-                      <span className="lb-tint-icon--sky grid size-9 shrink-0 place-items-center rounded-lg border">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-semibold text-foreground group-hover:text-accent">
-                            {cap.title}
-                          </h3>
-                          {showPro && (
-                            <span className="rounded-full border border-border-default bg-surface-75 px-1.5 py-0.5 text-xs font-semibold text-foreground-light">
-                              Pro
-                            </span>
-                          )}
+                      <div className="space-y-3">
+                        <span
+                          className={`grid size-9 place-items-center rounded-lg border ${item.tint}`}
+                          aria-hidden="true"
+                        >
+                          <Icon className="size-4" />
+                        </span>
+                        <div>
+                          <h3 className="text-base font-semibold text-foreground">{item.title}</h3>
+                          <p className="mt-1 text-sm leading-relaxed text-foreground-light">
+                            {item.description}
+                          </p>
                         </div>
-                        <p className="mt-1 text-xs leading-relaxed text-foreground-light">
-                          {cap.summary}
-                        </p>
                       </div>
-                      <ArrowRightIcon
-                        className="mt-0.5 size-3.5 shrink-0 text-foreground-lighter transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
-                        aria-hidden="true"
-                      />
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent">
+                        <span>Explore</span>
+                        <ChevronRightIcon
+                          className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
+                      </span>
                     </LandingLink>
                   );
                 })}
@@ -408,49 +276,62 @@ export function JobsOverviewPage() {
             </div>
           </section>
 
+          {extensionEnabled ? (
+            <JobsCompanionSection signedIn={viewer.signedIn} onNavigate={onNavigate} />
+          ) : null}
+
           {!viewer.loading && viewer.isPaidOrStaff ? (
             <LandingActivePlanPill isStaff={viewer.isStaff} pillar="jobs" onNavigate={onNavigate} />
-          ) : !viewer.loading && !viewer.signedIn ? (
+          ) : !viewer.loading ? (
             <section
-              className="lb-band lb-band--tight lb-band--surface"
+              className="jobs-band jobs-band--tight jobs-band--surface"
               aria-labelledby="jobs-cta-title"
             >
               <div className="lb-landing__container">
-                <div className="lb-card lb-cta-band flex flex-wrap items-center justify-between gap-5 p-6 sm:p-8">
-                  <div className="max-w-xl">
-                    <h2
-                      id="jobs-cta-title"
-                      className="text-2xl font-bold tracking-tight text-foreground"
-                    >
-                      Run your job search with calmer precision
+                <div className="jobs-cta-band">
+                  <div className="min-w-0 max-w-xl">
+                    <h2 id="jobs-cta-title" className="jobs-section-title">
+                      {viewer.signedIn
+                        ? 'Continue your search in Linear Jobs'
+                        : 'Start tracking applications free'}
                     </h2>
-                    <p className="mt-2 text-sm leading-relaxed text-foreground-light">
-                      Start free with the employer directory, Résumé Studio, pipeline tracker, and
-                      five browser AI Apply trial runs—upgrade when you want full monthly credits.
+                    <p className="jobs-section-sub">
+                      {viewer.signedIn
+                        ? 'Pick up saved companies, tailored résumés, and pending interviews in your pipeline.'
+                        : 'Browse companies and save roles free. Create an account to tailor résumés and enable AI Apply.'}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="jobs-cta-band__actions flex flex-wrap gap-2.5">
+                    {viewer.signedIn ? (
+                      <LandingLink
+                        href={JOBS_PATHS.pipeline}
+                        onNavigate={onNavigate}
+                        className="lb-btn lb-btn--primary"
+                      >
+                        <CalendarClockIcon className="size-4" aria-hidden="true" />
+                        <span>Open Pipeline</span>
+                      </LandingLink>
+                    ) : (
+                      <button
+                        tabIndex={0}
+                        type="button"
+                        onClick={() =>
+                          openAuthDialog({ tab: 'signup', source: 'jobs-overview-cta' })
+                        }
+                        className="lb-btn lb-btn--primary"
+                      >
+                        <span>Create a free account</span>
+                        <ArrowRightIcon className="size-4" aria-hidden="true" />
+                      </button>
+                    )}
                     <button
                       tabIndex={0}
                       type="button"
-                      onClick={() =>
-                        openAuthDialog({
-                          tab: 'signup',
-                          source: 'jobs-overview-final',
-                        })
-                      }
-                      className="lb-btn lb-btn--primary"
-                    >
-                      <span>Get started free</span>
-                      <ArrowRightIcon className="size-4" aria-hidden="true" />
-                    </button>
-                    <LandingLink
-                      href={JOBS_PATHS.search}
-                      onNavigate={onNavigate}
+                      onClick={() => navigateToAppUrl(JOBS_PATHS.search)}
                       className="lb-btn lb-btn--ghost"
                     >
-                      Explore open roles
-                    </LandingLink>
+                      Browse companies
+                    </button>
                   </div>
                 </div>
               </div>

@@ -29,11 +29,22 @@ export default defineConfig(({ mode }) => {
           start_url: base,
           scope: swScope,
           display: 'standalone',
-          theme_color: '#171717',
-          background_color: '#171717',
+          theme_color: '#131413',
+          background_color: '#131413',
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+          globIgnores: ['**/on-demand/**'],
+          runtimeCaching: [{
+            urlPattern: ({ sameOrigin, url }) => sameOrigin &&
+              /\/assets\/(?:on-demand\/[^/]+\.js|pdf\.worker\.min-[\w-]+\.mjs)$/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'linear-jobs-on-demand-v1',
+              cacheableResponse: { statuses: [200] },
+              expiration: { maxEntries: 20, maxAgeSeconds: 30 * 24 * 60 * 60 },
+            },
+          }],
           navigateFallback: `${base}index.html`,
           navigateFallbackAllowlist: [/^\/jobs(?:\/|$)/],
           navigateFallbackDenylist: [/^\/api(?:\/|$)/, /^\/ws(?:\/|$)/, /^\/healthz$/],
@@ -62,6 +73,16 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: path.join(here, 'dist'),
       emptyOutDir: true,
+      rolldownOptions: {
+        output: {
+          chunkFileNames(chunk) {
+            const optionalTool = /\/(?:pdfjs-dist|@pdf-lib\/fontkit|docx|jspdf|html2canvas|@linearbits\/encyclopedia|linear-encyclopedia)\//;
+            return chunk.isDynamicEntry && optionalTool.test(chunk.facadeModuleId ?? '')
+              ? 'assets/on-demand/[name]-[hash].js'
+              : 'assets/[name]-[hash].js';
+          },
+        },
+      },
     },
   };
 });

@@ -266,6 +266,7 @@ export function ApplicantProfileSections({
           <Field label="Countries you can work in without sponsorship" className="sm:col-span-2">
             <input
               id={fieldId('authorizedCountries')}
+              name="authorizedCountries"
               className={INPUT_CLASS}
               placeholder="United States, Canada"
               defaultValue={countriesText}
@@ -297,6 +298,7 @@ export function ApplicantProfileSections({
           <Field label="Employment status">
             <select
               id={fieldId('employmentStatus')}
+              name="employmentStatus"
               aria-label="Employment status"
               className={INPUT_CLASS}
               value={profile.employmentStatus ?? ''}
@@ -315,6 +317,7 @@ export function ApplicantProfileSections({
             <Field label="Can start">
               <select
                 id={fieldId('startMode')}
+                name="startMode"
                 aria-label="Can start"
                 className={INPUT_CLASS}
                 value={profile.startMode ?? ''}
@@ -329,6 +332,7 @@ export function ApplicantProfileSections({
               <>
                 <input
                   id={fieldId('startDate')}
+                  name="startDate"
                   type="date"
                   aria-label="Start date"
                   className={INPUT_CLASS}
@@ -352,6 +356,7 @@ export function ApplicantProfileSections({
           <Field label="Currency for pay answers">
             <select
               id={fieldId('compCurrency')}
+              name="compCurrency"
               aria-label="Currency for pay answers"
               className={INPUT_CLASS}
               value={profile.compCurrency ?? 'USD'}
@@ -413,6 +418,7 @@ export function ApplicantProfileSections({
           <Field label="Out of">
             <select
               id={fieldId('gpaScale')}
+              name="gpaScale"
               aria-label="GPA out of"
               className={INPUT_CLASS}
               value={profile.gpaScale ?? ''}

@@ -59,7 +59,15 @@ describe.each(PANELS)('%s that holds a form', (_name, Panel, Cancel) => {
 
   const WAYS: [string, (panel: HTMLElement) => void][] = [
     ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
-    ['the backdrop', () => fireEvent.click(document.querySelector('.jobs-dialog-backdrop')!)],
+    [
+      'the backdrop',
+      () =>
+        fireEvent.click(
+          document.querySelector(
+            '.jobs-dialog-backdrop, [data-slot="sectioned-dialog-overlay"] > button[aria-label="Close dialog"]',
+          )!,
+        ),
+    ],
     [
       'the close icon',
       (panel) => fireEvent.click(within(panel).getByRole('button', { name: 'Close' })),

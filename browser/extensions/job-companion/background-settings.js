@@ -121,6 +121,9 @@ export function createSettingsManager(deps) {
   async function publicSettings() {
     const settings = await getSettings();
     const health = await getConnectionLifecycle().health(settings);
+    const storedAccountId = settings.connectionToken
+      ? String((await extensionApi.storage.local.get(ACCOUNT_ID_KEY))?.[ACCOUNT_ID_KEY] || '')
+      : '';
     return {
       apiBase: settings.apiBase,
       appBase: settings.appBase,
@@ -129,6 +132,7 @@ export function createSettingsManager(deps) {
       shareListings: settings.shareListings,
       captureMode: settings.captureMode,
       needsReconnect: health.needsReconnect,
+      ...(storedAccountId ? { accountId: storedAccountId } : {}),
       ...(health.reason ? { reconnectReason: health.reason } : {}),
     };
   }
@@ -373,6 +377,7 @@ export function createSettingsManager(deps) {
           const stored = await extensionApi.storage.local.get([
             AI_APPLY_STATE_KEY,
             ACCOUNT_DATA_KEY,
+            ...ACCOUNT_SCOPED_KEYS,
           ]);
           if (aiApplyBlocksAccountChange(stored[AI_APPLY_STATE_KEY])) {
             throw new Error('Pause AI Apply and let its current run finish before disconnecting.');
@@ -383,6 +388,14 @@ export function createSettingsManager(deps) {
             [BOOTSTRAP_CACHE_KEY]: null,
             ...archivesWithoutBootstrap(stored[ACCOUNT_DATA_KEY]),
           });
+          // Clear ACCOUNT_ID_KEY on disconnect when no account-scoped data is retained;
+          // retained queues/notes keep their owner id so reconnecting or switching archives properly.
+          const hasRetainedData = ACCOUNT_SCOPED_KEYS.some(
+            (key) => key !== BOOTSTRAP_CACHE_KEY && key !== AI_APPLY_STATE_KEY && stored[key] != null,
+          );
+          if (!hasRetainedData) {
+            await extensionApi.storage.local.remove?.(ACCOUNT_ID_KEY);
+          }
           return;
         }
         if (apiBaseChanged || input?.clearToken) await telemetry.clear();

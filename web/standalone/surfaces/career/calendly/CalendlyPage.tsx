@@ -102,6 +102,7 @@ export function CalendlyPage({ embedded = false }: { embedded?: boolean }) {
                     </a>
                   </div>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => void handleDelete(item.id)}
                     className="rounded p-1.5 text-foreground-light hover:bg-surface-200 hover:text-bad"

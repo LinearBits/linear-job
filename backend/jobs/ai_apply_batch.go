@@ -113,7 +113,7 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
 			return
 		}
-		if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
+		if !ensureAIApplyEnabledOrErr(w, r, ctx, store, p.ID) {
 			return
 		}
 	}
@@ -187,6 +187,9 @@ func (h *Handler) executeBatchRunAction(ctx context.Context, store aiApplyStore,
 		}
 		if run.Reason == aiApplyReviewReason {
 			return nil, "approve written answers individually before submitting"
+		}
+		if run.Reason == "resume_changed" {
+			return nil, "review the changed résumé, cancel this run and queue the job again"
 		}
 		if runNeedsOutcomeReview(run) {
 			return nil, "review outcome individually before retrying"

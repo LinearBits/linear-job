@@ -107,8 +107,10 @@ export function registerFillPassMapped() {
           note({ role: targetRole, selector: rule.selector, strategy, via: 'custom' }, 'consent');
           continue;
         }
+        const allowedVaultKeys = !aiApplyCoreOnly ? new Set(Object.values(roleToValue)) : null;
         const fallbackVaultVal =
-          typeof vault[targetRole] === 'string' || typeof vault[targetRole] === 'number'
+          allowedVaultKeys?.has(targetRole) &&
+          (typeof vault[targetRole] === 'string' || typeof vault[targetRole] === 'number')
             ? String(vault[targetRole])
             : '';
         const val = roleValue(targetRole) || fallbackVaultVal;

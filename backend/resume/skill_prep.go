@@ -193,8 +193,8 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	plan, err := h.activeSkillPrepProvider().BuildSkillPrep(ctx, techskills.SkillPrepRequest{
 		Resume:         mapping,
 		Skills:         body.Skills,
-		TargetRole:     strings.TrimSpace(body.TargetRole),
-		TargetCompany:  strings.TrimSpace(body.TargetCompany),
+		TargetRole:     clampRunes(strings.TrimSpace(body.TargetRole), maxBulletContextChars),
+		TargetCompany:  clampRunes(strings.TrimSpace(body.TargetCompany), maxBulletContextChars),
 		JobDescription: clampRunes(strings.TrimSpace(body.JobDescription), maxCustomizeJobDescriptionRunes),
 	})
 	if err != nil {
@@ -209,9 +209,12 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 	if body.UseAI && owns && len(plan.Items) > 0 && h.aiResumeEnabled(ctx, p) {
 		if aiClient, err := h.resolveAIClient(ctx, p.ID); err == nil && aiClient != nil && aiClient.Enabled() {
 			start := time.Now()
-			if enrichSkillPrepWithAI(ctx, aiClient, plan) {
+			enriched, invoked, enrichErr := enrichSkillPrepWithAI(ctx, aiClient, plan)
+			if invoked {
+				h.recordResumeAIUsage(ctx, p.ID, aiClient, start, enrichErr)
+			}
+			if enriched {
 				plan.Source = "encyclopedia+ai"
-				h.recordResumeAIUsage(ctx, p.ID, aiClient, start, nil)
 			}
 		}
 	}
@@ -222,9 +225,9 @@ func (h *Handler) handleResumeSkillPrep(w http.ResponseWriter, r *http.Request) 
 
 func enrichSkillPrepWithAI(ctx context.Context, aiClient interface {
 	Complete(ctx context.Context, systemPrompt, userPrompt string) (string, error)
-}, plan *techskills.SkillPrepPlan) bool {
+}, plan *techskills.SkillPrepPlan) (bool, bool, error) {
 	if plan == nil || len(plan.Items) == 0 {
-		return false
+		return false, false, nil
 	}
 	limit := min(6, len(plan.Items))
 	type aiPromptItem struct {
@@ -261,7 +264,7 @@ func enrichSkillPrepWithAI(ctx context.Context, aiClient interface {
 	}
 	inputBytes, err := json.Marshal(inputs)
 	if err != nil {
-		return false
+		return false, false, err
 	}
 	prompt := fmt.Sprintf(`Generate 1 sharp, realistic technical interview question per skill below, grounded in the candidate's resume evidence and the Encyclopedia pitfalls/review points.
 Target Role: %s
@@ -273,7 +276,7 @@ Return ONLY a JSON array of objects:
 
 	resp, err := aiClient.Complete(ctx, "You are a principal technical interviewer. Output valid JSON only.", prompt)
 	if err != nil {
-		return false
+		return false, true, err
 	}
 	clean := strings.TrimSpace(resp)
 	clean = strings.TrimPrefix(clean, "```json")
@@ -287,7 +290,7 @@ Return ONLY a JSON array of objects:
 		ModelAnswer string `json:"modelAnswer"`
 	}
 	if err := json.Unmarshal([]byte(clean), &enriched); err != nil || len(enriched) == 0 {
-		return false
+		return false, true, err
 	}
 	byID := make(map[string]struct{ q, a string }, len(enriched))
 	for _, row := range enriched {
@@ -315,5 +318,5 @@ Return ONLY a JSON array of objects:
 			}
 		}
 	}
-	return applied
+	return applied, true, nil
 }

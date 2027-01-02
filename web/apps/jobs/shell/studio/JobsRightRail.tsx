@@ -17,6 +17,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { Tabs } from '@linearbits/sdk/ui';
+import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
@@ -102,6 +103,18 @@ function RightRailBody({
   useEffect(() => {
     if (pendingScratch.current === null) setScratchDraft(prefs.scratchpad);
   }, [prefs.scratchpad]);
+  useEffect(
+    () =>
+      onAccountStateCleared(() => {
+        if (scratchTimer.current !== null) {
+          window.clearTimeout(scratchTimer.current);
+          scratchTimer.current = null;
+        }
+        pendingScratch.current = null;
+        setScratchDraft('');
+      }),
+    [],
+  );
   const flushScratch = useCallback(() => {
     if (scratchTimer.current !== null) {
       window.clearTimeout(scratchTimer.current);

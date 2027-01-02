@@ -551,21 +551,20 @@ export function ApplicationOfferCard({
           title={`Counter-offer plan · ${offer.companyName}`}
           description={`${offer.roleTitle}: targets set against market pay for the role.`}
           icon={HandshakeIcon}
+          padded
           onClose={() => setPlaybookOpen(false)}
           className="max-w-2xl"
         >
-          <div className="jobs-dialog__body">
-            <NegotiationPlanContent
-              companyName={offer.companyName}
-              roleTitle={offer.roleTitle}
-              baseSalary={offer.baseSalary}
-              bonusPct={offer.annualBonusPct}
-              signOnBonus={offer.signOnBonus}
-              equityTotal={offer.equityTotal}
-              equityVestYears={offer.equityVestYears}
-              currency={offer.currency || 'USD'}
-            />
-          </div>
+          <NegotiationPlanContent
+            companyName={offer.companyName}
+            roleTitle={offer.roleTitle}
+            baseSalary={offer.baseSalary}
+            bonusPct={offer.annualBonusPct}
+            signOnBonus={offer.signOnBonus}
+            equityTotal={offer.equityTotal}
+            equityVestYears={offer.equityVestYears}
+            currency={offer.currency || 'USD'}
+          />
         </PipelineDialog>
       ) : null}
     </div>

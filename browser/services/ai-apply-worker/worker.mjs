@@ -311,9 +311,12 @@ export async function startWorker(config, chromium) {
   }
 
   const settings = { apiBase: config.apiBase, appBase: config.appBase, connectionToken: token };
+  let cachedExtensionOrigin = '';
   const isRunnerWorker = (item) => {
     const url = URL.parse(item.url());
-    return url?.protocol === 'chrome-extension:' && url.pathname === '/extension-worker.js';
+    const match = url?.protocol === 'chrome-extension:' && url.pathname === '/extension-worker.js';
+    if (match && url?.origin) cachedExtensionOrigin = url.origin;
+    return match;
   };
   async function control(
     command,
@@ -340,6 +343,21 @@ export async function startWorker(config, chromium) {
       });
       // Avoid unhandled rejection if abort/delay wins the race before context.close().
       waitPromise.catch(() => {});
+      let wakePage = null;
+      if (cachedExtensionOrigin && typeof context.newPage === 'function') {
+        void context
+          .newPage()
+          .then(async (page) => {
+            wakePage = page;
+            await page
+              .goto(`${cachedExtensionOrigin}/manifest.json`, {
+                waitUntil: 'domcontentloaded',
+                timeout: Math.min(5_000, waitForWorkerMs),
+              })
+              .catch(() => {});
+          })
+          .catch(() => {});
+      }
       try {
         worker = await Promise.race([
           waitPromise,
@@ -355,6 +373,7 @@ export async function startWorker(config, chromium) {
       } finally {
         signal?.removeEventListener('abort', onAbort);
         deadline.abort();
+        if (wakePage && !wakePage.isClosed?.()) void wakePage.close?.().catch(() => {});
       }
     }
     if (!worker) throw new Error('Runner service worker unavailable.');

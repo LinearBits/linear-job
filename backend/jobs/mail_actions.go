@@ -57,13 +57,13 @@ func (h *Handler) mailThreadAction(w http.ResponseWriter, r *http.Request) (stri
 	return p.ID, id, store, true
 }
 
-func writeThreadUpdate(w http.ResponseWriter, updated bool, err error) {
+func writeThreadUpdate(w http.ResponseWriter, r *http.Request, updated bool, err error) {
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "update failed")
 		return
 	}
 	if !updated {
-		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -84,7 +84,7 @@ func (h *Handler) handleArchiveMailThread(w http.ResponseWriter, r *http.Request
 	}
 	archived := body.Archived == nil || *body.Archived
 	updated, err := store.SetEmailThreadArchived(r.Context(), profileID, threadID, archived)
-	writeThreadUpdate(w, updated, err)
+	writeThreadUpdate(w, r, updated, err)
 }
 
 func (h *Handler) handleDeleteMailThread(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +93,7 @@ func (h *Handler) handleDeleteMailThread(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	updated, err := store.SetEmailThreadDeleted(r.Context(), profileID, threadID, true)
-	writeThreadUpdate(w, updated, err)
+	writeThreadUpdate(w, r, updated, err)
 }
 
 func (h *Handler) handleRestoreMailThread(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +102,7 @@ func (h *Handler) handleRestoreMailThread(w http.ResponseWriter, r *http.Request
 		return
 	}
 	updated, err := store.SetEmailThreadDeleted(r.Context(), profileID, threadID, false)
-	writeThreadUpdate(w, updated, err)
+	writeThreadUpdate(w, r, updated, err)
 }
 
 // mailThreadTagStore is optional so handler fakes need not implement it.
@@ -284,7 +284,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	}
 	vault, err := h.careerInboxForSend(ctx, p.ID)
 	if err != nil {
-		writeApplyInboxErr(w, err, "query failed")
+		writeApplyInboxErr(w, r, err, "query failed")
 		return
 	}
 	if vault == nil || !vault.ApplyInboxEnabled || vault.ApplyInboxAddress == "" {
@@ -295,7 +295,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "apply inbox provider health is unavailable")
 		return
 	}
-	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
+	mailSlot, ok := h.allowOutboundMail(w, r, ctx, p.ID)
 	if !ok {
 		return
 	}

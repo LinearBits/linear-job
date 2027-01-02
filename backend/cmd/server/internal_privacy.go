@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -60,31 +61,33 @@ func handleInternalPrivacyErase(hub *jobhub.Hub, pool *pgxpool.Pool) http.Handle
 }
 
 func exportProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool, profileID string) (map[string]any, error) {
+	plan, ok := jobcontract.RegisteredPrivacyPlan()
+	if !ok || pool == nil {
+		return nil, errors.New("jobs privacy export unavailable")
+	}
 	out := map[string]any{}
-	if plan, ok := jobcontract.RegisteredPrivacyPlan(); ok && pool != nil {
-		var optional []string
-		for _, q := range plan.ExportQueries {
-			if q.Optional && !slices.Contains(optional, q.Table) {
-				optional = append(optional, q.Table)
+	var optional []string
+	for _, q := range plan.ExportQueries {
+		if q.Optional && !slices.Contains(optional, q.Table) {
+			optional = append(optional, q.Table)
+		}
+	}
+	present, err := presentTables(ctx, pool, optional)
+	if err != nil {
+		return nil, err
+	}
+	for _, q := range plan.ExportQueries {
+		if q.Optional {
+			if _, exists := present[q.Table]; !exists {
+				continue
 			}
 		}
-		present, err := presentTables(ctx, pool, optional)
+		rows, err := runExportQuery(ctx, pool, profileID, q.SQL)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("export %s: %w", q.Table, err)
 		}
-		for _, q := range plan.ExportQueries {
-			if q.Optional {
-				if _, exists := present[q.Table]; !exists {
-					continue
-				}
-			}
-			rows, err := runExportQuery(ctx, pool, profileID, q.SQL)
-			if err != nil {
-				return nil, fmt.Errorf("export %s: %w", q.Table, err)
-			}
-			if len(rows) > 0 {
-				out[q.Key] = rows
-			}
+		if len(rows) > 0 {
+			out[q.Key] = rows
 		}
 	}
 	if hub != nil {
@@ -101,11 +104,11 @@ func exportProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool,
 
 func eraseProfileData(ctx context.Context, hub *jobhub.Hub, pool *pgxpool.Pool, profileID string) error {
 	plan, ok := jobcontract.RegisteredPrivacyPlan()
+	if !ok || pool == nil {
+		return errors.New("jobs privacy erase unavailable")
+	}
 	if hub != nil {
 		hub.PurgeStoredFiles(ctx, profileID)
-	}
-	if !ok || pool == nil {
-		return nil
 	}
 	if plan.RevokeConnectedApps != nil {
 		tx, err := pool.Begin(ctx)

@@ -13,8 +13,10 @@ import {
   PackagePlusIcon,
   PlusIcon,
   RefreshCwIcon,
+  RocketIcon,
   Settings2Icon,
   SheetIcon,
+  SparklesIcon,
   Table2Icon,
 } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -31,6 +33,7 @@ import {
   type PipelineStageId,
 } from '@jobs/shell/hub/applications/pipelineMeta';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { preloadPipelineRules } from './PipelineRulesMenu';
 import { downloadTrackerCsv } from './trackerCsv';
 import { pipelineSummary } from './useApplicationsPageNavigation';
@@ -205,7 +208,39 @@ export function ApplicationsCommandBar({
                   )}
                   {!empty && signedIn ? (
                     <>
-                      <MenuLabel>Insights</MenuLabel>
+                      <MenuLabel>Insights &amp; Elastic Tools</MenuLabel>
+                      <MenuItem
+                        icon={RocketIcon}
+                        label="Smart Apply & Express"
+                        hint="Auto-route channel, attach best résumé, and submit"
+                        opensDialog
+                        close={close}
+                        onClick={() => openJobsTool('smart-apply')}
+                      />
+                      <MenuItem
+                        icon={SparklesIcon}
+                        label="Health & ghost-risk radar"
+                        hint="Momentum scores and revive actions across active roles"
+                        opensDialog
+                        close={close}
+                        onClick={() => openJobsTool('pipeline-health')}
+                      />
+                      <MenuItem
+                        icon={BarChart3Icon}
+                        label="Funnel forecast & Offer ETA"
+                        hint="30-day interview projection and weeks to next offer"
+                        opensDialog
+                        close={close}
+                        onClick={() => openJobsTool('pipeline-forecast')}
+                      />
+                      <MenuItem
+                        icon={PackagePlusIcon}
+                        label="Bulk pipeline triage"
+                        hint="Batch stage moves, tags, priority, snooze, and follow-ups"
+                        opensDialog
+                        close={close}
+                        onClick={() => openJobsTool('pipeline-bulk')}
+                      />
                       <MenuItem
                         icon={ActivityIcon}
                         label="Pipeline velocity"

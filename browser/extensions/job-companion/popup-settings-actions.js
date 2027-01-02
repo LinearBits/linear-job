@@ -86,6 +86,8 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
 
   function resetSessionState() {
     profileSequence += 1;
+    for (const { timer } of pendingNotesSaves.values()) clearTimeout(timer);
+    pendingNotesSaves.clear();
     state.bootstrap = null;
     state.resumes = [];
     state.activeResumeId = '';
@@ -102,6 +104,7 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
     state.atsEstimate = false;
     if (elements.applyResumeSelect) elements.applyResumeSelect.replaceChildren();
     const c = getControllers();
+    c.clearNotesDrafts?.();
     c.clearResumeRecommendation?.();
     c.clearPortalSecret?.();
     c.syncResumes?.();
@@ -114,7 +117,7 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
     const { settings } = await send('getSettings');
     if (sequence !== settingsSequence || !settings) return;
     const old = state.settings;
-    const changed = ['connected', 'apiBase', 'appBase', 'needsReconnect'].some(
+    const changed = ['connected', 'apiBase', 'appBase', 'needsReconnect', 'accountId'].some(
       (field) => (old[field] || false) !== (settings[field] || false),
     );
     state.settings = settings;
@@ -193,12 +196,18 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
       const handoff = changes?.linearJobPendingHandoffV1?.newValue;
       if (handoff?.tab && !handoff.url) applyPendingHandoff();
       if (area !== 'local' || !changes) return;
-      if (changes.linearJobAccountIdV1?.oldValue && globalThis.location?.reload) {
-        // Never carry a draft (including a pending debounce) to a different account.
-        for (const { timer } of pendingNotesSaves.values()) clearTimeout(timer);
-        pendingNotesSaves.clear();
-        globalThis.location.reload();
-        return;
+      if (changes.linearJobAccountIdV1) {
+        const { oldValue, newValue } = changes.linearJobAccountIdV1;
+        if (oldValue !== newValue) {
+          // Never carry a draft (including a pending debounce) to a different account.
+          for (const { timer } of pendingNotesSaves.values()) clearTimeout(timer);
+          pendingNotesSaves.clear();
+          getControllers().clearNotesDrafts?.();
+          if (oldValue && globalThis.location?.reload) {
+            globalThis.location.reload();
+            return;
+          }
+        }
       }
       if (changes.linearJobSettings || changes.linearJobConnectionHealthV1) {
         refreshConnection().catch(() => {});

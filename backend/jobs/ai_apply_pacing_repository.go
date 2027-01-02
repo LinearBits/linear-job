@@ -212,9 +212,12 @@ func (r *Repository) ClaimPacedAIApplyRun(ctx context.Context, profileID, runner
 	if _, err := tx.Exec(ctx, releaseExpiredRunsSQL, pid); err != nil {
 		return nil, nil, err
 	}
+	trialOnly := pacing != nil && pacing.TrialOnly
 	var running int
 	if err := tx.QueryRow(ctx, `
-select count(*) from jobs.jobtrace_ai_apply_runs where profile_id = $1 and status = 'running'`, pid).Scan(&running); err != nil {
+select count(*) from jobs.jobtrace_ai_apply_runs r
+where r.profile_id = $1 and r.status = 'running' and r.channel = 'browser'
+  and ((not $2::boolean and not `+trialReservationSQL+`) or ($2::boolean and `+trialReservationSQL+`))`, pid, trialOnly).Scan(&running); err != nil {
 		return nil, nil, err
 	}
 	if running >= maxRunning {
@@ -315,11 +318,18 @@ where profile_id = $1 and kind = 'ai_apply' and title = $2
   and job_id is null and application_id is null`, pid, aiApplyQueueHoldTitle); err != nil {
 		return nil, nil, err
 	}
+	chosenID, err := database.ParseUUID(chosen)
+	if err != nil {
+		return nil, nil, err
+	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, chosenID)
+	if err != nil {
+		return nil, nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, nil, err
 	}
-	run, err := r.GetAIApplyRun(ctx, profileID, chosen)
-	return run, nil, err
+	return run, nil, nil
 }
 
 // siteHold checks the per-employer limits and reserves the site's next start.
@@ -340,7 +350,7 @@ where profile_id = $1 and site_key = $2 and created_at >= now() - interval '24 h
 			return hold, err
 		}
 	}
-	return reserveSiteStart(ctx, tx, c.siteKey, site)
+	return reserveSiteStart(ctx, tx, c.siteKey, site, now)
 }
 
 func runningHold(ctx context.Context, tx pgx.Tx, c aiApplyCandidate, site AIApplySitePolicy, now time.Time) (*AIApplyHold, error) {
@@ -384,8 +394,9 @@ func runningHold(ctx context.Context, tx pgx.Tx, c aiApplyCandidate, site AIAppl
 // is locked (FOR UPDATE SKIP LOCKED), so a claim never waits on, or holds,
 // the pacing rows of employers it cannot use: two customers' claims cannot
 // deadlock and a busy employer never stalls claims elsewhere.
-func reserveSiteStart(ctx context.Context, tx pgx.Tx, siteKey string, site AIApplySitePolicy) (*AIApplyHold, error) {
-	var next, now time.Time
+func reserveSiteStart(ctx context.Context, tx pgx.Tx, siteKey string, site AIApplySitePolicy, fallbackNow time.Time) (*AIApplyHold, error) {
+	var next time.Time
+	now := fallbackNow
 	var cooldown *time.Time
 	err := tx.QueryRow(ctx, `
 select next_start_at, cooldown_until, now() from jobs.jobtrace_ai_apply_site_pacing where site_key = $1`, siteKey).
@@ -408,6 +419,9 @@ select next_start_at, cooldown_until, now() from jobs.jobtrace_ai_apply_site_pac
 where site_key = $1 for update skip locked`, siteKey).Scan(&next, &cooldown, &now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Another claim is starting there right now.
+		if now.IsZero() {
+			now = time.Now().UTC()
+		}
 		return &AIApplyHold{aiHoldSitePacing, now.Add(time.Duration(max(site.SiteMinGapSeconds, 5)) * time.Second)}, nil
 	}
 	if err != nil {

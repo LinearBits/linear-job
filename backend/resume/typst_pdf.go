@@ -59,7 +59,7 @@ type typstResumePayload struct {
 func buildTypstResumePayload(m Mapping) typstResumePayload {
 	layout := templateHandSet(&m)
 	hidden := map[string]bool{}
-	order := []string{"summary", "skills", "experience", "projects", "education", "certifications", "awards", "publications", "languages"}
+	order := resolvedResumeSectionOrder(m.Presentation)
 	titles := map[string]string{
 		"summary":        "Summary",
 		"skills":         "Skills",
@@ -76,9 +76,6 @@ func buildTypstResumePayload(m Mapping) typstResumePayload {
 	if m.Presentation != nil {
 		for _, id := range m.Presentation.HiddenSections {
 			hidden[id] = true
-		}
-		if len(m.Presentation.SectionOrder) > 0 {
-			order = m.Presentation.SectionOrder
 		}
 		for k, v := range m.Presentation.SectionTitles {
 			if strings.TrimSpace(v) != "" {

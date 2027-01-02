@@ -108,6 +108,8 @@ function PrepRoundForm({
         event.preventDefault();
         if (!roundName.trim()) return;
         const parsedRating = Number(rating);
+        const parsedDate = scheduledAt ? new Date(scheduledAt) : null;
+        if (parsedDate && Number.isNaN(parsedDate.getTime())) return;
         onSave({
           roundName: roundName.trim(),
           roundType,
@@ -117,13 +119,14 @@ function PrepRoundForm({
           // The API only takes 1-5, so a debrief saved without one keeps none.
           ...(parsedRating > 0 ? { rating: parsedRating } : {}),
           ...(scheduledAt !== initialScheduledAt
-            ? { scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null }
+            ? { scheduledAt: parsedDate ? parsedDate.toISOString() : null }
             : {}),
         });
       }}
     >
       <div className="flex flex-wrap gap-2">
         <input
+          name="roundName"
           autoFocus={Boolean(note)}
           type="text"
           value={roundName}
@@ -133,6 +136,7 @@ function PrepRoundForm({
           className={cn(FIELD, 'min-w-[9rem] flex-1 px-2.5')}
         />
         <select
+          name="roundType"
           value={roundType}
           onChange={(event) => setRoundType(event.target.value)}
           aria-label={label('Round type')}
@@ -141,6 +145,7 @@ function PrepRoundForm({
           {labelOptions(ROUND_TYPE_LABEL)}
         </select>
         <select
+          name="roundOutcome"
           value={outcome}
           onChange={(event) => setOutcome(event.target.value as InterviewPrepNoteRecord['outcome'])}
           aria-label={label('Round outcome')}
@@ -149,6 +154,7 @@ function PrepRoundForm({
           {labelOptions(OUTCOME_LABEL)}
         </select>
         <select
+          name="roundRating"
           value={rating}
           onChange={(event) => setRating(event.target.value)}
           aria-label={label('Confidence rating')}
@@ -179,6 +185,7 @@ function PrepRoundForm({
         <label className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
           <span>Scheduled</span>
           <input
+            name="roundScheduledAt"
             type="datetime-local"
             value={scheduledAt}
             onChange={(event) => setScheduledAt(event.target.value)}
@@ -193,6 +200,7 @@ function PrepRoundForm({
         ) : null}
       </div>
       <input
+        name="roundQuestions"
         type="text"
         value={questions}
         maxLength={PREP_MAX_LENGTH}
@@ -202,6 +210,7 @@ function PrepRoundForm({
         className={cn(FIELD, 'px-2.5')}
       />
       <textarea
+        name="roundNotes"
         rows={note ? 4 : 3}
         value={notes}
         maxLength={PREP_MAX_LENGTH}

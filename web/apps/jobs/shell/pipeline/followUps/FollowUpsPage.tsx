@@ -303,6 +303,8 @@ function SignedInFollowUps({ userId }: { userId: string }) {
               aria-hidden
             />
             <input
+              id="followups-filter-input"
+              name="followUpsFilter"
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}

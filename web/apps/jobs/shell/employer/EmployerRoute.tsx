@@ -53,8 +53,14 @@ export function EmployerRoute() {
       initialApplicantId={searchParams.get('applicant')}
       onRouteChange={(next) => {
         const nextParams = new URLSearchParams(searchParams);
+        const switchedOrg =
+          organizationIdRef.current && organizationIdRef.current !== searchParams.get('org');
         if (organizationIdRef.current) nextParams.set('org', organizationIdRef.current);
         else nextParams.delete('org');
+        if (switchedOrg) {
+          nextParams.delete('thread');
+          nextParams.delete('applicant');
+        }
         const nextSearch = nextParams.toString();
         void navigate({
           pathname: next === 'dashboard' ? JOBS_PATHS.employer : `${JOBS_PATHS.employer}/${next}`,

@@ -296,24 +296,28 @@ export function useApplicationDetailAIApply({
 
 export function useApplicationDetailNavigation({
   hasNav,
+  embedded = false,
   onStep,
 }: {
   hasNav: boolean;
+  embedded?: boolean;
   onStep: (direction: -1 | 1) => void;
 }) {
   const stepRef = useRef(onStep);
   stepRef.current = onStep;
   useEffect(() => {
     if (!hasNav) return;
+    const modalLimit = embedded ? 0 : 1;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'j' && event.key !== 'k') return;
-      if (!isPlainKey(event) || isTypingTarget(event.target) || openModalCount() > 1) return;
+      if (!isPlainKey(event) || isTypingTarget(event.target) || openModalCount() > modalLimit)
+        return;
       event.preventDefault();
       stepRef.current(event.key === 'j' ? 1 : -1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [hasNav]);
+  }, [hasNav, embedded]);
 }
 
 export function useApplicationSectionSpy({

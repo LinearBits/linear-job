@@ -3,6 +3,7 @@ package mailinbound
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"html"
 	"log/slog"
 	"net/mail"
@@ -174,23 +175,33 @@ func firstActionURL(text string) string {
 func safeActionURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
 		return ""
 	}
 	parsed.Fragment = ""
 	return parsed.String()
 }
 
+func parseMailTimestamp(raw string) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	for _, layout := range []string{time.RFC3339, time.RFC3339Nano, "2006-01-02T15:04Z07:00"} {
+		if ts, err := time.Parse(layout, raw); err == nil {
+			return ts, nil
+		}
+	}
+	return time.Time{}, errors.New("invalid timestamp")
+}
+
 func classificationTimes(classification emailClassification, now time.Time) (*time.Time, *time.Time) {
 	if classification.Label != "interview" || classification.Confidence < 60 {
 		return nil, nil
 	}
-	start, err := time.Parse(time.RFC3339, strings.TrimSpace(classification.StartsAt))
+	start, err := parseMailTimestamp(classification.StartsAt)
 	if err != nil || !start.After(now) {
 		return nil, nil
 	}
 	start = start.UTC()
-	end, err := time.Parse(time.RFC3339, strings.TrimSpace(classification.EndsAt))
+	end, err := parseMailTimestamp(classification.EndsAt)
 	if err != nil || !end.After(start) || end.Sub(start) > 24*time.Hour {
 		end = start.Add(30 * time.Minute)
 	} else {
@@ -390,10 +401,16 @@ func firstNonEmpty(vals ...string) string {
 
 var mailTextBlockBreakRe = regexp.MustCompile(`(?is)<(?:br\s*/?|/?(?:div|p|tr|blockquote))\b[^>]*>`)
 
-var hiddenHTMLBlockRe = regexp.MustCompile(`(?is)<(script|style)\b[^>]*>.*?</(script|style)>`)
+var (
+	htmlCommentBlockRe = regexp.MustCompile(`(?s)<!--.*?-->`)
+	scriptHTMLBlockRe  = regexp.MustCompile(`(?is)<script\b[^>]*>.*?</script\s*>`)
+	styleHTMLBlockRe   = regexp.MustCompile(`(?is)<style\b[^>]*>.*?</style\s*>`)
+)
 
 func stripTags(rawHTML string) string {
-	cleaned := hiddenHTMLBlockRe.ReplaceAllString(rawHTML, " ")
+	cleaned := htmlCommentBlockRe.ReplaceAllString(rawHTML, " ")
+	cleaned = scriptHTMLBlockRe.ReplaceAllString(cleaned, " ")
+	cleaned = styleHTMLBlockRe.ReplaceAllString(cleaned, " ")
 	var b strings.Builder
 	inTag := false
 	lastSpace := true

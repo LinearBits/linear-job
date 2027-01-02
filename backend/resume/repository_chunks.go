@@ -93,11 +93,14 @@ func mergeResumeChunkEmbeddings(
 		}
 	}
 	for i := range chunks {
-		if len(chunks[i].Embedding) > 0 {
+		if len(chunks[i].Embedding) > 0 && chunks[i].EmbeddingModel != LocalSemanticEmbeddingModel {
 			continue
 		}
 		stored, ok := byHash[chunks[i].ContentHash]
 		if !ok {
+			continue
+		}
+		if len(chunks[i].Embedding) > 0 && stored.model == LocalSemanticEmbeddingModel {
 			continue
 		}
 		chunks[i].Embedding = append([]float64(nil), stored.values...)

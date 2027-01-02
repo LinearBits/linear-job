@@ -128,6 +128,7 @@ export function AiProvidersPanel({
           const isCurrent = selected === def.id;
           return (
             <button
+              tabIndex={0}
               key={def.id}
               type="button"
               onClick={() => handleSelect(def.id)}

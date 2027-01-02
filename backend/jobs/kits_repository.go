@@ -141,6 +141,7 @@ select m.subject, left(regexp_replace(left(m.body_text, 2000), '\s+', ' ', 'g'),
      from jobs.jobtrace_email_messages n
      join jobs.jobtrace_email_threads t on t.id = n.thread_id
     where t.profile_id = $1 and t.application_id = $2::uuid and t.deleted_at is null
+      and not `+forwardedCopy("n")+`
     order by n.received_at desc, n.id desc
     limit 1)`, pid, applicationID).Scan(&subject, &preview, &direction, &at)
 	if database.IsNoRows(err) {

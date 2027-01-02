@@ -161,7 +161,7 @@ describe('Jobs Studio components', () => {
     expect(document.querySelector('.jobs-topbar-crumb')).toBeNull();
   });
 
-  it('keeps Jump, settings, the dock, density and shortcuts in one ⚙ menu', () => {
+  it('keeps settings, the dock and density in one ⚙ menu', () => {
     renderTopBar('/jobs/pipeline/inbox');
     // The header carries no Jump button or role switcher of its own.
     expect(screen.queryByRole('button', { name: 'Jump to a page or action' })).toBeNull();
@@ -174,8 +174,9 @@ describe('Jobs Studio components', () => {
         .getByRole('link', { name: /Jobs settings/ })
         .getAttribute('href'),
     ).toBe('/jobs/settings');
-    expect(within(menu).getByRole('button', { name: /Jump to a page or action/ })).toBeTruthy();
-    expect(within(menu).getByRole('button', { name: /Keyboard shortcuts/ })).toBeTruthy();
+    expect(within(menu).queryByRole('button', { name: /Jump to a page or action/ })).toBeNull();
+    expect(within(menu).queryByRole('button', { name: /Keyboard shortcuts/ })).toBeNull();
+    expect(within(menu).queryByRole('button', { name: /Send feedback/ })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
   });
 
@@ -187,6 +188,7 @@ describe('Jobs Studio components', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('data-requires-auth') === 'true');
     expect(members.map((link) => link.getAttribute('aria-label'))).toEqual([
+      'Follow-ups',
       'Inbox',
       'Interviews',
       'Scheduler',

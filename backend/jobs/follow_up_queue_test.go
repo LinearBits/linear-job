@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/mail"
 
 	jobdb "github.com/LinearBits/linear-job/internal/jobdb"
 )
@@ -325,5 +329,50 @@ func TestFollowUpActionsTellOpenTabs(t *testing.T) {
 		default:
 			t.Fatalf("%s: no application change was published", action)
 		}
+	}
+}
+
+func TestSendFollowUpEmailRejectsUnresolvedTemplate(t *testing.T) {
+	deliverer := &testMailDeliverer{}
+	mailSvc := mail.NewService(deliverer, mail.Config{
+		From:                "LinearBits <noreply@linearbits.test>",
+		ApplyMailDomain:     "careers.linearbits.test",
+		ResendWebhookSecret: "test-secret",
+	})
+	p := &jobcontract.Profile{ID: uuid.NewString(), Email: "candidate@example.com", IsAdmin: true}
+	store := &sendMailStore{
+		Store: &followUpEventStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}, app: Application{ID: uuid.NewString(), Status: "applied"}},
+		profile: ApplicantProfile{
+			ProfileID:         p.ID,
+			ApplyInboxAddress: "candidate.abc@careers.linearbits.test",
+			ApplyInboxEnabled: true,
+		},
+	}
+	h := newTestHandler(store, fakeAuth{p: p}, nil, nil, nil, mailSvc)
+	h.applyInboxMXHealthy = func(context.Context, string) bool { return true }
+	for _, tc := range []struct {
+		name, subject, body string
+	}{
+		{"subject placeholder", "Following up on [[Role]]", "Checking in on my application."},
+		{"body placeholder", "Following up", "Hi [[Hiring Manager]], checking in."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			payload, _ := json.Marshal(map[string]any{
+				"action":         "send_email",
+				"targetType":     "application",
+				"applicationId":  uuid.NewString(),
+				"recipientEmail": "recruiter@example.com",
+				"subject":        tc.subject,
+				"body":           tc.body,
+			})
+			rec := httptest.NewRecorder()
+			h.handleFollowUpAction(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/follow-ups/act", strings.NewReader(string(payload))))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400: %s", rec.Code, rec.Body.String())
+			}
+			if len(deliverer.sentFrom) != 0 {
+				t.Fatalf("sent %d emails for unresolved template", len(deliverer.sentFrom))
+			}
+		})
 	}
 }

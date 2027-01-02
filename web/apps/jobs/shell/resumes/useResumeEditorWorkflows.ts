@@ -381,21 +381,28 @@ export function useResumeEditorWorkflows({
     toast('Snapshot saved to History.', 'good');
   }, [history, toast]);
 
-  const exportGuard = usePlaceholderExportGuard(mapping);
+  const exportGuard = usePlaceholderExportGuard(shownMapping);
   const serverExport = (
     format: ServerExportFormat,
     opts?: { stem?: string; redactContact?: boolean; storageFormat?: 'docx' | 'pdf' },
   ): Promise<void> | void => {
-    if (draftExport?.exportVariant) return draftExport.exportVariant(format, opts);
+    if (draftExport?.exportVariant) {
+      exportGuard.guard(() => void draftExport.exportVariant!(format, opts));
+      return;
+    }
     if (draftExport) {
       toast(draftExport.blockedReason, 'info');
       return;
     }
     if (format === 'storage') {
-      return state.handleStorageExport(
-        opts?.storageFormat,
-        opts?.redactContact !== undefined ? { redactContact: opts.redactContact } : undefined,
+      exportGuard.guard(
+        () =>
+          void state.handleStorageExport(
+            opts?.storageFormat,
+            opts?.redactContact !== undefined ? { redactContact: opts.redactContact } : undefined,
+          ),
       );
+      return;
     }
     exportGuard.guard(
       () =>

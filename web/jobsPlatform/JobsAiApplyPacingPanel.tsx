@@ -249,6 +249,7 @@ export function JobsAiApplyPacingPanel() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            tabIndex={0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
@@ -259,6 +260,7 @@ export function JobsAiApplyPacingPanel() {
           </button>
           {canManage && defaults ? (
             <button
+              tabIndex={0}
               type="button"
               className={btnCls}
               disabled={saving}
@@ -274,6 +276,7 @@ export function JobsAiApplyPacingPanel() {
           ) : null}
           {canManage ? (
             <button
+              tabIndex={0}
               type="button"
               className={primaryBtnCls}
               disabled={!dirty || saving}
@@ -370,6 +373,7 @@ export function JobsAiApplyPacingPanel() {
                 </span>
                 {canManage ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     className={btnCls}
                     disabled={saving}

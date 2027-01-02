@@ -81,10 +81,11 @@ class SafeZipArchive:
                     raise ExtractionError(
                         FILE_TOO_LARGE, "document expands beyond the safe archive limit"
                     )
+                if info.file_size > 0 and info.compress_size == 0:
+                    raise ExtractionError(CORRUPT_FILE, "document ZIP metadata is invalid")
                 if (
                     info.file_size > 1024 * 1024
-                    and info.compress_size > 0
-                    and info.file_size / info.compress_size > MAX_COMPRESSION_RATIO
+                    and info.file_size / max(1, info.compress_size) > MAX_COMPRESSION_RATIO
                 ):
                     raise ExtractionError(
                         FILE_TOO_LARGE, "document contains a suspiciously compressed entry"
@@ -138,10 +139,13 @@ class SafeZipArchive:
                                 FILE_TOO_LARGE,
                                 "document expands beyond the safe archive limit",
                             )
+                        if entry_actual > 0 and info.compress_size == 0:
+                            raise ExtractionError(
+                                CORRUPT_FILE, f"document entry {name} has invalid ZIP metadata"
+                            )
                         if (
                             entry_actual > 1024 * 1024
-                            and info.compress_size > 0
-                            and entry_actual / info.compress_size > MAX_COMPRESSION_RATIO
+                            and entry_actual / max(1, info.compress_size) > MAX_COMPRESSION_RATIO
                         ):
                             raise ExtractionError(
                                 FILE_TOO_LARGE,
@@ -195,6 +199,10 @@ def _decode_xml_views(data: bytes) -> tuple[str, ...]:
         views.append(data.decode("utf-16", errors="ignore"))
     elif b"\x00" in data[:64]:
         for enc in ("utf-16-le", "utf-16-be", "utf-32-le", "utf-32-be"):
+            with suppress(ValueError):
+                views.append(data.decode(enc, errors="ignore"))
+    elif data.lstrip()[:4] == b"\x4c\x6f\xa7\x94" or data[:1] == b"\x4c":
+        for enc in ("cp037", "cp500"):
             with suppress(ValueError):
                 views.append(data.decode(enc, errors="ignore"))
     return tuple(views)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRightIcon, PlusIcon, UserCheckIcon } from 'lucide-react';
+import { ArrowRightIcon, PlusIcon, SparklesIcon, UserCheckIcon } from 'lucide-react';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import {
@@ -509,10 +510,16 @@ export function EmployerDashboard({
       <EmployerPageHeader
         title="Hiring overview"
         action={
-          <Button variant="primary" onClick={() => openRole(NEW_ROLE)}>
-            <PlusIcon className="size-4" aria-hidden />
-            Post a role
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="quiet" onClick={() => openJobsTool('employer-insights', { orgId: organization.id })}>
+              <SparklesIcon className="size-3.5" aria-hidden />
+              Hiring insights
+            </Button>
+            <Button variant="primary" onClick={() => openRole(NEW_ROLE)}>
+              <PlusIcon className="size-4" aria-hidden />
+              Post a role
+            </Button>
+          </div>
         }
       />
       {loading ? <LoadingState label="Loading the hiring overview" /> : null}

@@ -153,7 +153,7 @@ func (h *Handler) handleGetMailExtractedActions(w http.ResponseWriter, r *http.R
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "thread query failed")
 		return
 	}
-	if thread == nil {
+	if thread == nil || thread.Deleted {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
@@ -199,7 +199,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "thread query failed")
 		return
 	}
-	if thread == nil {
+	if thread == nil || thread.Deleted {
 		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "thread not found")
 		return
 	}
@@ -258,7 +258,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 		if !prepRoundTypes[roundType] {
 			roundType = firstNonBlank(extracted.RoundType, "technical")
 		}
-		noteText := strings.TrimSpace(body.Note)
+		noteText := clampLen(strings.TrimSpace(body.Note), maxPrepTextLen)
 		if noteText == "" && len(extracted.MeetingURLs) > 0 {
 			noteText = "Meeting link: " + extracted.MeetingURLs[0]
 		}
@@ -273,6 +273,10 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 		httputil.WriteJSON(w, http.StatusCreated, map[string]any{"created": "interview_round", "prepNote": created})
 
 	case "add_deadline_reminder":
+		if terminalApplicationStatus(app.Status) {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "closed applications cannot have new reminders")
+			return
+		}
 		pipeStore, ok := h.pipelineStore()
 		if !ok {
 			httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database unavailable")
@@ -305,7 +309,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 			return
 		}
 		base := 0
-		if body.BaseSalary != nil && *body.BaseSalary > 0 {
+		if body.BaseSalary != nil {
 			base = *body.BaseSalary
 		} else if extracted.EstimatedBase != nil {
 			base = *extracted.EstimatedBase
@@ -314,7 +318,7 @@ func (h *Handler) handleApplyMailExtractedAction(w http.ResponseWriter, r *http.
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid baseSalary")
 			return
 		}
-		notes := strings.TrimSpace(body.Note)
+		notes := clampLen(strings.TrimSpace(body.Note), maxPrepTextLen)
 		if notes == "" && len(extracted.CompHints) > 0 {
 			notes = "Extracted from offer email: " + strings.Join(extracted.CompHints, ", ")
 		}

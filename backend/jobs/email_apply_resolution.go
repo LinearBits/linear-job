@@ -74,6 +74,9 @@ func (h *Handler) handleResolveEmailApply(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
+	if h.refuseWhileImpersonating(w, r) {
+		return
+	}
 	operationID := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(operationID); err != nil {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid operation id")

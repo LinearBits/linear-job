@@ -82,7 +82,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("queue at most %d jobs at a time", aiApplyBatchLimit))
 		return
 	}
-	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
+	if !ensureAIApplyEnabledOrErr(w, r, ctx, store, p.ID) {
 		return
 	}
 	origin := strings.TrimSpace(body.Origin)
@@ -196,9 +196,9 @@ func ensureAIApplyEnabled(ctx context.Context, store aiApplyStore, profileID str
 	return err
 }
 
-func ensureAIApplyEnabledOrErr(w http.ResponseWriter, ctx context.Context, store aiApplyStore, profileID string) bool {
+func ensureAIApplyEnabledOrErr(w http.ResponseWriter, r *http.Request, ctx context.Context, store aiApplyStore, profileID string) bool {
 	if err := ensureAIApplyEnabled(ctx, store, profileID); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "settings query failed")
 		return false
 	}
 	return true

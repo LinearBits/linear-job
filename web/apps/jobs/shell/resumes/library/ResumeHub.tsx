@@ -29,6 +29,7 @@ import {
   useHubActiveResume,
 } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
 import { ActionMenu } from '../ActionMenu';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import type { Resume, ResumeSummary } from '../data/resumesApi';
 import type { ResumeOpenTarget } from '../useResumeStudioRouting';
 import { useResumeFormats } from '../useResumeFormats';
@@ -198,6 +199,18 @@ export function ResumeHub(props: ResumeHubProps) {
             <>
               {hasResumes && fetching ? (
                 <Loader2Icon className="size-4 animate-spin" aria-label="Refreshing résumés" />
+              ) : null}
+              {hasResumes ? (
+                <button
+                  tabIndex={0}
+                  type="button"
+                  onClick={() => openJobsTool('resume-fit-matrix', { resumeId: defaultId ?? resumes[0]?.id })}
+                  className="jobs-btn-soft"
+                  title="Compare résumé fit and audit bullet impact"
+                >
+                  <SparklesIcon size={15} aria-hidden />
+                  <span>Fit &amp; Audit</span>
+                </button>
               ) : null}
               {props.canBrowseDirectory ? (
                 <button

@@ -161,6 +161,26 @@ func TestEventBusForgetsIdleProfiles(t *testing.T) {
 	}
 }
 
+func TestEventBusResyncAfterIdleEviction(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	bus := newInProcessApplicationEvents(func() time.Time { return now })
+	bus.Publish("member", ApplicationChange{ApplicationID: "first"})
+	now = now.Add(3 * applicationEventReplayTTL)
+	bus.Publish("member", ApplicationChange{ApplicationID: "second"})
+	_, replay, closeStream, ok := bus.Subscribe("member", 1)
+	defer closeStream()
+	if !ok || len(replay) != 1 || !replay[0].Resync || replay[0].Seq <= 1 {
+		t.Fatalf("old cursor matched a new stream: %+v", replay)
+	}
+	bus.Publish("member", ApplicationChange{ApplicationID: "third"})
+	_, next, cancel, _ := bus.Subscribe("member", replay[0].Seq)
+	defer cancel()
+	if len(next) != 1 || next[0].Change.ApplicationID != "third" {
+		t.Fatalf("replay after resync: %+v", next)
+	}
+}
+
 func TestApplicationEventsStreamRequiresASession(t *testing.T) {
 	t.Parallel()
 	mux := connectionTestMux(newConnectionTestStore(), fakeAuth{}, func(h *Handler) { h.SetApplicationEventBus(NewApplicationEventBus()) })

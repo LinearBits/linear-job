@@ -88,7 +88,7 @@ func decodeExtensionUpsert(w http.ResponseWriter, r *http.Request, body *extensi
 // addExtensionBootstrapVault adds the autofill vault to bootstrap: profile,
 // saved answers and apply inbox address. A token without vault:read gets
 // profile null, answers [] and applyInboxAddress "", and provisions nothing.
-func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.Context, profileID string, scopes []string, resp map[string]any) bool {
+func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, r *http.Request, ctx context.Context, profileID string, scopes []string, resp map[string]any) bool {
 	resp["profile"], resp["answers"], resp["applyInboxAddress"] = nil, []Answer{}, ""
 	if !slices.Contains(scopes, scopeVaultRead) {
 		return true
@@ -97,7 +97,7 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 	if err != nil {
 		profile, getErr := h.repo.GetApplicantProfile(ctx, profileID)
 		if getErr != nil {
-			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "vault query failed")
+			httputil.LogAndWriteErrForRequest(w, r, getErr, http.StatusInternalServerError, "vault query failed")
 			return false
 		}
 		if profile != nil {
@@ -106,7 +106,7 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 	}
 	answers, err := h.repo.ListAnswers(ctx, profileID)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "answers query failed")
 		return false
 	}
 	// A first-time user may have neither a vault row nor a provisioned inbox.

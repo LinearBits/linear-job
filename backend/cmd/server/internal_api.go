@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
+	"github.com/LinearBits/linear-bits/shared/logging"
 	"github.com/LinearBits/linear-bits/shared/mcp"
 	"github.com/LinearBits/linear-bits/shared/serviceauth"
 	"github.com/jackc/pgx/v5"
@@ -30,7 +31,7 @@ func wrapStandaloneInternalRoutes(base http.Handler, hub *jobhub.Hub, pool *pgxp
 	guard := serviceauth.Middleware(wiring.verifier, func(w http.ResponseWriter, r *http.Request, _ error) {
 		httputil.WriteErrForRequest(w, r, http.StatusUnauthorized, "unauthorized", "invalid service token")
 	})
-	protected := guard(internalMux)
+	protected := logging.RequestIDMiddleware(true)(scopeMiddleware(recoverMiddleware(guard(internalMux))))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/api/internal/v1/") {
 			protected.ServeHTTP(w, r)
@@ -51,14 +52,14 @@ func buildStandaloneInternalMux(hub *jobhub.Hub, pool *pgxpool.Pool, client *htt
 	mux.HandleFunc("POST /api/internal/v1/search", handleInternalCareerSearch(hub))
 	mux.HandleFunc("GET /api/internal/v1/billing/career-value/{id}", handleInternalCareerValue(hub))
 	mux.HandleFunc("GET /api/internal/v1/admin/dashboard-metrics", handleInternalDashboardMetrics(hub))
-	mux.HandleFunc("GET /api/internal/v1/billing/hosted-draft-usage/{id}", handleInternalHostedDraftUsage(hub))
+	mux.HandleFunc("GET /api/internal/v1/billing/hosted-draft-usage/{id}", handleInternalHostedDraftUsage(hub, client))
 	mux.HandleFunc("GET /api/internal/v1/admin/credits/{id}", handleInternalCreditsGet(hub))
 	mux.HandleFunc("POST /api/internal/v1/admin/credits/adjust", handleInternalCreditsAdjust(hub, client))
 	mux.HandleFunc("POST /api/internal/v1/admin/credits/grant-monthly", handleInternalCreditsGrantMonthly(hub))
 	mux.HandleFunc("GET /api/internal/v1/calendly/ownership-check", handleInternalCalendlyOwnership(hub))
 	mux.HandleFunc("POST /api/internal/v1/privacy/export", handleInternalPrivacyExport(hub, pool))
 	mux.HandleFunc("POST /api/internal/v1/privacy/erase", handleInternalPrivacyErase(hub, pool))
-	mux.HandleFunc("POST /api/internal/v1/mcp/discover", handleInternalMCPDiscover(hub))
+	mux.HandleFunc("POST /api/internal/v1/mcp/discover", handleInternalMCPDiscover(hub, client))
 	mux.HandleFunc("POST /api/internal/v1/mcp/invoke", handleInternalMCPInvoke(hub, client))
 	mux.HandleFunc("POST /api/internal/v1/events/erp", handleInternalERPEvent(hub))
 	mux.HandleFunc("POST /api/internal/v1/events/webhook", handleInternalWebhook(hub, pool))
@@ -160,10 +161,19 @@ func handleInternalDashboardMetrics(hub *jobhub.Hub) http.HandlerFunc {
 	}
 }
 
-func handleInternalHostedDraftUsage(hub *jobhub.Hub) http.HandlerFunc {
+func handleInternalHostedDraftUsage(hub *jobhub.Hub, client *httpport.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := strings.TrimSpace(r.PathValue("id"))
-		allowance := hub.HostedResumeDraftUsage(r.Context(), &jobcontract.Profile{ID: id})
+		p, err := resolveProfileForInternal(r.Context(), client, id)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "profile lookup failed")
+			return
+		}
+		if p == nil {
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "not_found", "hosted resume draft usage unavailable")
+			return
+		}
+		allowance := hub.HostedResumeDraftUsage(r.Context(), p)
 		if allowance == nil {
 			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "not_found", "hosted resume draft usage unavailable")
 			return
@@ -282,18 +292,12 @@ func resolveProfileForInternal(ctx context.Context, client *httpport.Client, pro
 		return nil, nil
 	}
 	if client != nil {
-		p, err := client.ProfileByID(ctx, profileID)
-		if err == nil && p != nil {
-			return p, nil
-		}
-		if err != nil {
-			return nil, err
-		}
+		return client.ProfileByID(ctx, profileID)
 	}
 	return &jobcontract.Profile{ID: profileID}, nil
 }
 
-func handleInternalMCPDiscover(hub *jobhub.Hub) http.HandlerFunc {
+func handleInternalMCPDiscover(hub *jobhub.Hub, client *httpport.Client) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ProfileID string `json:"profile_id"`
@@ -301,9 +305,14 @@ func handleInternalMCPDiscover(hub *jobhub.Hub) http.HandlerFunc {
 		if !decodeInternalJSONBody(w, r, 16<<10, &req) {
 			return
 		}
-		var p *jobcontract.Profile
-		if strings.TrimSpace(req.ProfileID) != "" {
-			p = &jobcontract.Profile{ID: strings.TrimSpace(req.ProfileID)}
+		p, err := resolveProfileForInternal(r.Context(), client, req.ProfileID)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "profile lookup failed")
+			return
+		}
+		if !hub.MCPConnectorAllowed(r.Context(), p) {
+			httputil.WriteJSON(w, http.StatusOK, httpport.RemoteMCPContribution{Tools: []mcp.RemoteTool{}})
+			return
 		}
 		contrib := hub.MCPContribution(r.Context(), p)
 		remote := httpport.RemoteMCPContribution{
@@ -347,6 +356,20 @@ func handleInternalMCPInvoke(hub *jobhub.Hub, client *httpport.Client) http.Hand
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusServiceUnavailable, "profile lookup failed")
 			return
 		}
+		if !hub.MCPConnectorAllowed(r.Context(), p) {
+			httputil.WriteJSON(w, http.StatusOK, mcp.CallResult{
+				Content: []mcp.ContentBlock{{Type: "text", Text: "Jobs MCP connector is not available for this account."}},
+				IsError: true,
+			})
+			return
+		}
+		if req.Op != "" && req.Op != "tool" && req.Op != "tools/call" {
+			httputil.WriteJSON(w, http.StatusOK, mcp.CallResult{
+				Content: []mcp.ContentBlock{{Type: "text", Text: "Unsupported Jobs MCP operation: " + req.Op}},
+				IsError: true,
+			})
+			return
+		}
 		contrib := hub.MCPContribution(r.Context(), p)
 		for _, tool := range contrib.Tools {
 			if tool.Name != req.Name || tool.Run == nil {
@@ -354,8 +377,15 @@ func handleInternalMCPInvoke(hub *jobhub.Hub, client *httpport.Client) http.Hand
 			}
 			val, runErr := tool.Run(r.Context(), req.Arguments)
 			if runErr != nil {
+				msg := "Jobs MCP tool failed."
+				var safe mcp.UserError
+				if errors.As(runErr, &safe) {
+					msg = safe.Error()
+				} else {
+					slog.WarnContext(r.Context(), "jobs standalone: MCP tool error", "tool", req.Name, "error", runErr)
+				}
 				httputil.WriteJSON(w, http.StatusOK, mcp.CallResult{
-					Content: []mcp.ContentBlock{{Type: "text", Text: runErr.Error()}},
+					Content: []mcp.ContentBlock{{Type: "text", Text: msg}},
 					IsError: true,
 				})
 				return

@@ -113,7 +113,7 @@ export function PlacesEditor({
                   // The row and its button go away; keep focus in the editor.
                   inputRef.current?.focus();
                 }}
-                className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+                className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] max-sm:size-9"
               >
                 <XIcon className="size-3.5" aria-hidden />
               </button>

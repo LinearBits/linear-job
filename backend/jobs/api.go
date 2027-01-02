@@ -461,4 +461,5 @@ func (h *Handler) Register(mux access.Router) {
 	h.registerCompanyOpeningRoutes(mux)
 	h.registerAIApplyControlRoutes(mux)
 	h.registerNextLevelRoutes(mux)
+	h.registerElasticModules(mux)
 }

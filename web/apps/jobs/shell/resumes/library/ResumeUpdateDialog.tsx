@@ -1,7 +1,7 @@
-import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckIcon, FileUpIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { showProviderSettings } from '../data/resumeIntakeErrors';
 import { isOpenAIKeyError } from '../formatResumeAiError';
 import { previewResumeFile, type ResumeMapping } from '../data/resumesApi';
@@ -10,7 +10,6 @@ import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { useResumeImportGate } from './ResumeImportGate';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 type MergeSection =
   | 'contact'
@@ -74,7 +73,6 @@ export function ResumeUpdateDialog({
   initialFile?: File | null;
   onApplyMerge: (nextMapping: ResumeMapping, note: string) => void;
 }) {
-  const titleId = useId();
   const access = useResumeImportGate(open);
   const connectAi = useJobsConnectAIOptional();
   const openConnect = useCallback(() => {
@@ -279,10 +277,9 @@ export function ResumeUpdateDialog({
   };
 
   const filePicker = (
-    <>
-      <div
-        className="jobs-dialog__body grid gap-3"
-        onDragOver={(e) => {
+    <div
+      className="grid gap-3"
+      onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault();
             setDragOver(true);
@@ -391,45 +388,42 @@ export function ResumeUpdateDialog({
             })}
           </fieldset>
         ) : null}
-      </div>
-      {incomingMapping ? (
-        <div className="jobs-dialog__foot">
-          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
-            Cancel
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={applySelected}
-            disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
-            className="jobs-btn-hue"
-          >
-            <CheckIcon className="h-3.5 w-3.5" aria-hidden />
-            Merge selected sections
-          </button>
-        </div>
-      ) : null}
-    </>
+    </div>
   );
 
   return (
-    <ResumeDialog
+    <JobsDialog
       open={open}
       onClose={onClose}
-      labelledBy={titleId}
+      size="large"
+      hue="indigo"
+      icon={FileUpIcon}
+      title={`Update “${currentTitle}” from a file`}
+      subtitle="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
+      loading={parsing}
+      padded
+      footer={
+        incomingMapping ? (
+          <>
+            <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+              Cancel
+            </button>
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={applySelected}
+              disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
+              className="jobs-btn-hue"
+            >
+              <CheckIcon className="h-3.5 w-3.5" aria-hidden />
+              Merge selected sections
+            </button>
+          </>
+        ) : undefined
+      }
       className="resume-add-dialog max-w-2xl"
     >
-      <JobsDialogHeader
-        titleId={titleId}
-        title={`Update “${currentTitle}” from a file`}
-        description="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
-        icon={FileUpIcon}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close update dialog"
-      />
-
       {filePicker}
-    </ResumeDialog>
+    </JobsDialog>
   );
 }

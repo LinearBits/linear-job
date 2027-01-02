@@ -6,6 +6,7 @@ import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
+import { DialogShortcutHint } from '@linearbits/design/ui/DialogStudio';
 import { PipelineDialog, PipelineDialogCancel } from '../PipelineDialog';
 import {
   companyFromUrl,
@@ -362,12 +363,39 @@ export function QuickAddDialog({
           : 'Paste a job link from any careers site.'
       }
       icon={PlusIcon}
+      hue="amber"
+      loading={busy || recommending}
       onClose={onClose}
+      onSubmitShortcut={ready && !busy && !recommending ? () => save() : undefined}
       dirty={typed && !tracked && !added}
       discardBody="This application has not been added."
       busy={busy}
+      padded
+      shortcutHint={<DialogShortcutHint label="to add" className="hidden sm:inline-flex" />}
+      footer={
+        <>
+          <PipelineDialogCancel />
+          <Button
+            type="submit"
+            form={`${id}-quick-add`}
+            variant="primary"
+            size="sm"
+            disabled={!ready || recommending}
+            loading={busy}
+            aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
+          >
+            {aiApply ? (
+              <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
+            ) : (
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
+            )}
+            {aiApply ? 'Import & AI Apply' : 'Add application'}
+          </Button>
+        </>
+      }
     >
       <form
+        id={`${id}-quick-add`}
         onChange={() => {
           setTracked(null);
           setAdded(false);
@@ -379,8 +407,8 @@ export function QuickAddDialog({
         aria-label={
           entryMode === 'manual' ? 'Add a manual application' : 'Add an application from a link'
         }
+        className="grid gap-3"
       >
-        <div className="jobs-dialog__body grid gap-3">
           {signedIn ? (
             <JobsSegmented
               label="How to add application"
@@ -494,9 +522,8 @@ export function QuickAddDialog({
           {error ? (
             <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
           ) : null}
-        </div>
         {jobsLeft ? (
-          <p className="px-4 pb-2 text-end text-[length:var(--fs-xs)] text-ink3">
+          <p className="text-end text-[length:var(--fs-xs)] text-ink3">
             {jobsLeft.left} of {jobsLeft.limit} jobs left today.
             {upgrade ? (
               <>
@@ -512,31 +539,10 @@ export function QuickAddDialog({
           </p>
         ) : null}
         {missing.length > 0 ? (
-          <p
-            id={`${id}-missing`}
-            className="px-4 pb-2 text-end text-[length:var(--fs-xs)] text-ink3"
-          >
+          <p id={`${id}-missing`} className="text-end text-[length:var(--fs-xs)] text-ink3">
             Add {missing.join(' and ')} to continue.
           </p>
         ) : null}
-        <div className="jobs-dialog__foot">
-          <PipelineDialogCancel />
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            disabled={!ready || recommending}
-            loading={busy}
-            aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
-          >
-            {aiApply ? (
-              <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
-            ) : (
-              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
-            )}
-            {aiApply ? 'Import & AI Apply' : 'Add application'}
-          </Button>
-        </div>
       </form>
     </PipelineDialog>
   );

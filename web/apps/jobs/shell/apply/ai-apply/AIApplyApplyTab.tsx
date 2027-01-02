@@ -222,8 +222,12 @@ export function AIApplyApplyTab({
           idx === -1 ? 0 : (idx + delta + filteredQueueRuns.length) % filteredQueueRuns.length;
         const nextRun = filteredQueueRuns[nextIndex];
         if (nextRun) {
-          setSelectedEmailReviewId(null);
-          onSelectRun(nextRun);
+          const pick = () => {
+            setSelectedEmailReviewId(null);
+            onSelectRun(nextRun);
+          };
+          if (selectedEmailReviewId) leaveUnsaved(pick);
+          else pick();
         }
       } else if (key === 'x' && selectedQueueRun) {
         event.preventDefault();
@@ -237,7 +241,7 @@ export function AIApplyApplyTab({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [filteredQueueRuns, onSelectRun, onSetStage, selectedQueueRun, stage]);
+  }, [filteredQueueRuns, onSelectRun, onSetStage, selectedEmailReviewId, selectedQueueRun, stage]);
 
   const handleToggleCheck = (id: string) => {
     setCheckedIds((prev) => {
@@ -510,6 +514,7 @@ export function AIApplyApplyTab({
         <SideSheet
           title="AI Apply controls"
           subtitle="Guardrails, pacing and readiness"
+          hue="indigo"
           onClose={onCloseControlsDrawer}
         >
           {controlsNode}

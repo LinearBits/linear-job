@@ -157,6 +157,8 @@ export function EmployerCommandMenu({
         role="dialog"
         aria-modal="true"
         aria-labelledby="employer-command-title"
+        data-hue="orange"
+        data-instant="true"
         className="jobs-dialog w-full max-w-xl overflow-hidden"
       >
         <header className="jobs-dialog__head items-center py-2.5">
@@ -166,6 +168,8 @@ export function EmployerCommandMenu({
               Employer quick switcher
             </span>
             <input
+              id="employer-command-search"
+              name="employerCommandSearch"
               className="h-9 w-full bg-transparent text-[15px] text-ink outline-none placeholder:text-ink3"
               value={query}
               onChange={(event) => setQuery(event.target.value)}

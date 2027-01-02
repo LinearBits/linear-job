@@ -1,6 +1,8 @@
 import type { RefObject } from 'react';
+import { AlertTriangleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import { SALARY_CURRENCIES } from '@jobs/shell/salaries/salaryCurrencies';
 import type {
   EmployerJob,
@@ -160,35 +162,44 @@ export function EmployerJobEditorView({
 
       {listActionError ? <InlineAlert>{listActionError}</InlineAlert> : null}
       {unsavedChoice ? (
-        <div
+        <JobsDialog
+          open
           role="alertdialog"
-          aria-labelledby={unsavedTitleId}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') onResolveUnsaved('cancel');
-          }}
-          className="flex flex-wrap items-center gap-2 rounded-theme border border-warn/40 bg-panel px-3 py-2"
+          size="small"
+          hue="orange"
+          icon={AlertTriangleIcon}
+          title={
+            unsavedChoice === 'leave'
+              ? 'Leave with unsaved changes?'
+              : unsavedChoice === 'pause'
+                ? 'Pause role with unsaved changes?'
+                : 'Close role with unsaved changes?'
+          }
+          onClose={() => onResolveUnsaved('cancel')}
+          footer={
+            <>
+              <Button size="sm" variant="quiet" onClick={() => onResolveUnsaved('cancel')}>
+                {unsavedChoice === 'leave' ? 'Keep editing' : 'Cancel'}
+              </Button>
+              <Button size="sm" variant="danger" onClick={() => onResolveUnsaved('discard')}>
+                {UNSAVED_PROMPTS[unsavedChoice].discard}
+              </Button>
+              <Button
+                ref={unsavedPromptRef}
+                autoFocus
+                size="sm"
+                variant="primary"
+                onClick={() => onResolveUnsaved('save')}
+              >
+                {UNSAVED_PROMPTS[unsavedChoice].save}
+              </Button>
+            </>
+          }
         >
-          <p
-            id={unsavedTitleId}
-            className="min-w-0 flex-1 basis-56 text-[length:var(--fs-sm)] text-ink2"
-          >
+          <p id={unsavedTitleId} className="text-[length:var(--fs-sm)] text-ink2">
             {UNSAVED_PROMPTS[unsavedChoice].message}
           </p>
-          <Button
-            ref={unsavedPromptRef}
-            size="xs"
-            variant="primary"
-            onClick={() => onResolveUnsaved('save')}
-          >
-            {UNSAVED_PROMPTS[unsavedChoice].save}
-          </Button>
-          <Button size="xs" variant="danger" onClick={() => onResolveUnsaved('discard')}>
-            {UNSAVED_PROMPTS[unsavedChoice].discard}
-          </Button>
-          <Button size="xs" variant="quiet" onClick={() => onResolveUnsaved('cancel')}>
-            {unsavedChoice === 'leave' ? 'Keep editing' : 'Cancel'}
-          </Button>
-        </div>
+        </JobsDialog>
       ) : null}
       {roleError ? (
         <InlineAlert>

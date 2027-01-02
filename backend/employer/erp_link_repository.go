@@ -74,6 +74,11 @@ func (r *Repository) PutERPLink(ctx context.Context, organizationID, tenantID, c
 	if err != nil {
 		return ERPLink{}, err
 	}
+	if link.LastSyncedAt == nil {
+		if _, err := tx.Exec(ctx, `delete from jobs.employer_erp_sync_failures where organization_id=$1::uuid`, organizationID); err != nil {
+			return ERPLink{}, err
+		}
+	}
 	if err := auditTx(ctx, tx, organizationID, actorID, "erp_link.saved", "organization", organizationID,
 		fmt.Sprintf(`{"tenantId":%q,"companyId":%q}`, tenantID, companyID)); err != nil {
 		return ERPLink{}, err
@@ -94,6 +99,9 @@ func (r *Repository) DeleteERPLink(ctx context.Context, organizationID, actorID 
 	}
 	if tag.RowsAffected() == 0 {
 		return false, tx.Commit(ctx)
+	}
+	if _, err := tx.Exec(ctx, `delete from jobs.employer_erp_sync_failures where organization_id=$1::uuid`, organizationID); err != nil {
+		return false, err
 	}
 	if err := auditTx(ctx, tx, organizationID, actorID, "erp_link.removed", "organization", organizationID, `{}`); err != nil {
 		return false, err

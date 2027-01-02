@@ -192,8 +192,9 @@ export async function quickPairCompanion(input: {
   const label = rawName && rawName !== 'My browser' ? rawName : 'This Chrome';
   const aiApply = Boolean(input.aiApply);
   // The Companion's window is already asking the member: a second code would only replace it.
-  if (!input.restart && companionPairingPending()) return { ok: true, pending: true, reply: null };
-  if (companionPairsWithCodes())
+  if (!input.restart && companionPairingPending(input.runtime))
+    return { ok: true, pending: true, reply: null };
+  if (companionPairsWithCodes(input.runtime))
     return pairWithCode(input.pairBrowser, label, aiApply, input.runtime);
   let key = takeHeldKey(aiApply, input.runtime);
   if (!key) {

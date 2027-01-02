@@ -50,8 +50,16 @@ returning r.id::text`, pid, rid).Scan(&updatedID)
 	if err != nil {
 		return nil, err
 	}
+	uid, err := database.ParseUUID(updatedID)
+	if err != nil {
+		return nil, err
+	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, uid)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetAIApplyRun(ctx, profileID, updatedID)
+	return run, nil
 }

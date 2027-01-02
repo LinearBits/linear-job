@@ -164,7 +164,7 @@ export function EmployerInbox({
         const wasUnread = (summary?.unreadCount ?? next.unreadCount) > 0;
         setSelected(
           summary
-            ? { ...next, ...summary, unreadCount: 0, messages: next.messages }
+            ? { ...summary, ...next, unreadCount: 0, messages: next.messages }
             : { ...next, unreadCount: 0 },
         );
         setThreads((current) =>

@@ -79,7 +79,7 @@ function guestGateCopy(pathname: string) {
     icon: <SparklesIcon className="h-6 w-6" strokeWidth={1.5} />,
     eyebrow: 'AI Apply',
     title: 'Apply faster without giving up control',
-    lede: 'Keep your applicant details, screening answers, and cover letters in one place. Build a kit for each role and review it before anything is sent.',
+    lede: 'Choose the jobs you want, let AI Apply fill forms from your apply address, and approve every drafted answer before submission.',
     features: [
       { icon: <Wand2Icon className="h-4 w-4" />, label: 'Queue & review before submit' },
       { icon: <SendIcon className="h-4 w-4" />, label: 'Assisted and email apply' },

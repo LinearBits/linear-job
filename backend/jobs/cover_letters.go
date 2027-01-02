@@ -65,7 +65,7 @@ func (h *Handler) resolveCoverLetterAI(w http.ResponseWriter, r *http.Request, p
 type HostedCoverLetterPilot interface {
 	HostedDraftEligible(ctx context.Context, p *jobcontract.Profile) bool
 	GenerateHostedCoverLetterFields(ctx context.Context, p *jobcontract.Profile, resumeID, title, company, description, tone, notes string) (string, *jobcontract.Allowance, error)
-	WriteHostedDraftError(w http.ResponseWriter, err error)
+	WriteHostedDraftError(w http.ResponseWriter, r *http.Request, err error)
 }
 
 func (h *Handler) SetHostedCoverLetterPilot(drafts HostedCoverLetterPilot) {
@@ -293,7 +293,7 @@ func (h *Handler) handleGenerateCoverLetter(w http.ResponseWriter, r *http.Reque
 			body.ResumeID, job.Title, job.CompanyName, job.Description, tone, body.Instructions,
 		)
 		if err != nil {
-			h.hostedCoverLetters.WriteHostedDraftError(w, err)
+			h.hostedCoverLetters.WriteHostedDraftError(w, r, err)
 			return
 		}
 		resp := coverLetterPreview(job, tone, text)

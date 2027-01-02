@@ -11,10 +11,14 @@ import (
 	"github.com/LinearBits/linear-job/internal/postingtext"
 )
 
+func normalizeSingleLine(s string) string {
+	return strings.Join(strings.Fields(s), " ")
+}
+
 func normalizePostingInput(in PostingInput) PostingInput {
-	in.Title = strings.TrimSpace(in.Title)
-	in.Department = strings.TrimSpace(in.Department)
-	in.Location = strings.TrimSpace(in.Location)
+	in.Title = normalizeSingleLine(in.Title)
+	in.Department = normalizeSingleLine(in.Department)
+	in.Location = normalizeSingleLine(in.Location)
 	in.WorkMode = strings.TrimSpace(in.WorkMode)
 	if in.WorkMode == "" {
 		in.WorkMode = "on_site"
@@ -23,9 +27,9 @@ func normalizePostingInput(in PostingInput) PostingInput {
 	if in.EmploymentType == "" {
 		in.EmploymentType = "full_time"
 	}
-	in.Seniority = strings.TrimSpace(in.Seniority)
-	in.Industry = strings.TrimSpace(in.Industry)
-	in.CompanySize = strings.TrimSpace(in.CompanySize)
+	in.Seniority = normalizeSingleLine(in.Seniority)
+	in.Industry = normalizeSingleLine(in.Industry)
+	in.CompanySize = normalizeSingleLine(in.CompanySize)
 	in.SalaryCurrency = strings.ToUpper(strings.TrimSpace(in.SalaryCurrency))
 	if in.SalaryCurrency == "" {
 		in.SalaryCurrency = "USD"

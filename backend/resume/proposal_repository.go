@@ -3,6 +3,7 @@ package resume
 import (
 	"context"
 	"encoding/json"
+	"strings"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
@@ -104,8 +105,8 @@ select title, mapping
    and mapping_version = $3
    and parse_proposal is not null
    and parse_status <> 'processing'
-   and ($4 = '' or parse_proposal->>'createdAt' = $4)
-   for update`, resumeID, ownerUUID, database.Int32Clamp(expectedVersion), proposalCreatedAt).Scan(&previousTitle, &previousMapping)
+   and ($4 = '' or (parse_proposal->>'createdAt')::timestamptz = $4::timestamptz)
+   for update`, resumeID, ownerUUID, database.Int32Clamp(expectedVersion), strings.TrimSpace(proposalCreatedAt)).Scan(&previousTitle, &previousMapping)
 	if database.IsNoRows(err) {
 		return nil, false, nil
 	}
@@ -221,7 +222,7 @@ update jobs.resumes
    and owner_profile_id = $2::uuid
    and deleted_at is null
    and parse_proposal is not null
-   and ($3 = '' or parse_proposal->>'createdAt' = $3)`, resumeID, ownerUUID, proposalCreatedAt)
+   and ($3 = '' or (parse_proposal->>'createdAt')::timestamptz = $3::timestamptz)`, resumeID, ownerUUID, strings.TrimSpace(proposalCreatedAt))
 	if err != nil {
 		return nil, false, err
 	}

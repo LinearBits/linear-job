@@ -12,7 +12,7 @@ const ACCENT_INK = 'text-[color-mix(in_oklab,var(--accent)_62%,var(--text))]';
 export const extensionTextLinkClass = `font-semibold ${ACCENT_INK} underline underline-offset-4 decoration-1 hover:decoration-2 focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45`;
 
 export const extensionButtonClass =
-  'inline-flex min-h-10 items-center gap-1.5 rounded-theme border border-edge bg-panel px-3.5 text-[length:var(--fs-sm)] font-semibold text-ink2 shadow-theme-sm transition hover:border-accent/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45';
+  'inline-flex min-h-10 items-center gap-1.5 rounded-theme border border-edge bg-panel px-3.5 text-[length:var(--fs-sm)] font-semibold text-ink2 transition hover:border-accent/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45';
 
 export function ExtensionIcon({
   children,
@@ -25,8 +25,8 @@ export function ExtensionIcon({
     <span
       aria-hidden
       className={cn(
-        `grid shrink-0 place-items-center bg-accent/15 ${ACCENT_INK} ring-1 ring-inset ring-accent/30`,
-        size === 'md' ? 'size-12 rounded-xl' : 'size-9 rounded-lg',
+        `grid shrink-0 place-items-center bg-accent/12 ${ACCENT_INK} ring-1 ring-inset ring-accent/25`,
+        size === 'md' ? 'size-11 rounded-xl' : 'size-8 rounded-lg',
       )}
     >
       {children}
@@ -34,17 +34,19 @@ export function ExtensionIcon({
   );
 }
 
-/** One titled block of a public page: icon tile, heading, readable body. */
+/** Architectural typographic section with subtle hairline or card framing. */
 export function ExtensionSection({
   id,
   icon,
   title,
+  variant = 'card',
   className,
   children,
 }: {
   id: string;
   icon: ReactNode;
   title: string;
+  variant?: 'card' | 'flow';
   className?: string;
   children: ReactNode;
 }) {
@@ -53,7 +55,10 @@ export function ExtensionSection({
       id={id}
       aria-labelledby={`${id}-title`}
       className={cn(
-        'scroll-mt-6 rounded-xl border border-edge bg-panel p-4 shadow-theme-sm sm:p-5',
+        'scroll-mt-6',
+        variant === 'flow'
+          ? 'border-t border-edge py-6 first:border-t-0 first:pt-0'
+          : 'rounded-xl border border-edge bg-panel p-5',
         className,
       )}
     >
@@ -61,12 +66,12 @@ export function ExtensionSection({
         <ExtensionIcon size="sm">{icon}</ExtensionIcon>
         <h2
           id={`${id}-title`}
-          className="min-w-0 text-pretty break-words text-base font-semibold leading-6 text-ink"
+          className="min-w-0 text-pretty break-words font-[Outfit,var(--sans,system-ui),sans-serif] text-base font-semibold leading-6 text-ink"
         >
           {title}
         </h2>
       </header>
-      <div className="mt-3 max-w-[72ch] space-y-2 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
+      <div className="mt-3 max-w-[68ch] space-y-2.5 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
         {children}
       </div>
     </section>
@@ -94,10 +99,13 @@ export function ExtensionPublicPage({
 }) {
   const density = useOptionalWorkspaceAppearance()?.density ?? 'compact';
   return (
-    <div data-density={density} className="min-h-0 flex-1 overflow-y-auto bg-bg text-ink">
+    <div
+      data-density={density}
+      className="min-h-0 flex-1 overflow-y-auto bg-bg font-[DM_Sans,var(--sans,system-ui),sans-serif] text-ink"
+    >
       <article
         aria-labelledby={titleId}
-        className="mx-auto w-full max-w-6xl px-4 pb-14 pt-6 sm:px-6 sm:pt-10"
+        className="mx-auto w-full max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10"
       >
         <header className="flex flex-wrap items-start gap-3 border-b border-edge pb-6 sm:flex-nowrap sm:gap-4">
           <ExtensionIcon>{icon}</ExtensionIcon>
@@ -107,7 +115,7 @@ export function ExtensionPublicPage({
             </p>
             <h1
               id={titleId}
-              className="mt-0.5 text-balance text-2xl font-bold tracking-tight sm:text-3xl"
+              className="mt-0.5 text-balance font-[Outfit,var(--sans,system-ui),sans-serif] text-2xl font-bold tracking-tight sm:text-3xl"
             >
               {title}
             </h1>
@@ -116,19 +124,19 @@ export function ExtensionPublicPage({
         </header>
         <div
           className={cn(
-            'mt-6 grid items-start gap-6',
-            contents && 'lg:grid-cols-[12.5rem_minmax(0,1fr)]',
+            'mt-7 grid items-start gap-8',
+            contents && 'lg:grid-cols-[13rem_minmax(0,1fr)]',
           )}
         >
           {contents ? (
             <nav
               aria-label="On this page"
-              className="min-w-0 rounded-2xl border border-edge bg-panel p-2 lg:sticky lg:top-6"
+              className="min-w-0 rounded-xl border border-edge bg-panel/60 p-2 lg:sticky lg:top-6"
             >
               <p className="px-2.5 py-1.5 text-[length:var(--fs-xs)] font-semibold text-ink3">
                 On this page
               </p>
-              <ol className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-0.5 lg:grid-cols-1">
+              <ol className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-0.5 lg:grid-cols-1">
                 {contents.map((entry) => (
                   <li key={entry.id}>
                     <a
@@ -142,7 +150,7 @@ export function ExtensionPublicPage({
               </ol>
             </nav>
           ) : null}
-          <div className="grid min-w-0 gap-4">{children}</div>
+          <div className="min-w-0">{children}</div>
         </div>
       </article>
     </div>

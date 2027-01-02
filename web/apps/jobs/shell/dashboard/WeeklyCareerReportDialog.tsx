@@ -67,10 +67,35 @@ export function WeeklyCareerReportDialog({
       title="Weekly report"
       description="Applications, interviews, replies and practice in one place."
       icon={BarChart3Icon}
+      hue="teal"
+      loading={loading}
       onClose={onClose}
       className="max-w-2xl"
+      padded
+      bodyClassName="grid gap-4 text-[length:var(--fs-xs)]"
+      footer={
+        signedIn && report ? (
+          <>
+            <a
+              href={weeklyCareerReportExportPath(days, 'markdown')}
+              download={`linearbits-career-report-${days}d.md`}
+              className="jobs-btn-soft"
+            >
+              <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
+              Markdown
+            </a>
+            <a
+              href={weeklyCareerReportExportPath(days, 'csv')}
+              download={`linearbits-career-report-${days}d.csv`}
+              className="jobs-btn-soft"
+            >
+              <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
+              Export CSV
+            </a>
+          </>
+        ) : undefined
+      }
     >
-      <div className="jobs-dialog__body grid gap-4 text-[length:var(--fs-xs)]">
         <div>
           <JobsSegmented
             label="Report period"
@@ -153,27 +178,6 @@ export function WeeklyCareerReportDialog({
             </div>
           </>
         )}
-      </div>
-      {signedIn && report ? (
-        <div className="jobs-dialog__foot">
-          <a
-            href={weeklyCareerReportExportPath(days, 'markdown')}
-            download={`linearbits-career-report-${days}d.md`}
-            className="jobs-btn-soft"
-          >
-            <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
-            Markdown
-          </a>
-          <a
-            href={weeklyCareerReportExportPath(days, 'csv')}
-            download={`linearbits-career-report-${days}d.csv`}
-            className="jobs-btn-soft"
-          >
-            <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
-            Export CSV
-          </a>
-        </div>
-      ) : null}
     </PipelineDialog>
   );
 }

@@ -248,8 +248,14 @@ func (h *Handler) handleApproveAIApplyRun(w http.ResponseWriter, r *http.Request
 		httputil.WriteProblem(w, r, prob)
 		return
 	}
-	if !ensureAIApplyEnabledOrErr(w, ctx, store, p.ID) {
+	if !ensureAIApplyEnabledOrErr(w, r, ctx, store, p.ID) {
 		return
+	}
+	if !h.usesAIApplyTrial(ctx, p) {
+		if _, err := h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p)); err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
+			return
+		}
 	}
 	merged := mergeApprovedAnswers(run, answers)
 	var (

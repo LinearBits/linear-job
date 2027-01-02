@@ -333,9 +333,13 @@ export function createAiApplySurface({
       const url = aiApplyHttpsUrl(tab?.url, {
         allowLoopback: aiApplyIsLoopbackUrl(settings?.apiBase),
       });
-      const allowedOrigins = [
-        ...new Set(Array.isArray(target.allowedOrigins) ? target.allowedOrigins : []),
-      ];
+      const rawOrigins =
+        target.allowedOrigins instanceof Set
+          ? [...target.allowedOrigins]
+          : Array.isArray(target.allowedOrigins)
+            ? target.allowedOrigins
+            : [];
+      const allowedOrigins = [...new Set(rawOrigins)];
       if (!url || !allowedOrigins.includes(url.origin)) return null;
       const results = await executePageScript({
         target: { tabId },

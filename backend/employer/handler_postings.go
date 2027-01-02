@@ -16,7 +16,7 @@ func (h *Handler) handleListPostings(w http.ResponseWriter, r *http.Request) {
 	}
 	postings, err := h.repo.ListPostings(r.Context(), r.PathValue("orgId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"jobs": postings})
@@ -32,7 +32,7 @@ func (h *Handler) handleGetPosting(w http.ResponseWriter, r *http.Request) {
 	}
 	posting, err := h.repo.GetPosting(r.Context(), r.PathValue("orgId"), r.PathValue("postingId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"job": posting})
@@ -52,7 +52,7 @@ func (h *Handler) handleCreatePosting(w http.ResponseWriter, r *http.Request) {
 	}
 	posting, created, err := h.repo.CreatePosting(r.Context(), r.PathValue("orgId"), p.ID, input)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	status := http.StatusCreated
@@ -103,7 +103,7 @@ func (h *Handler) handleUpdatePosting(w http.ResponseWriter, r *http.Request) {
 	}
 	current, err := h.repo.GetPosting(r.Context(), r.PathValue("orgId"), r.PathValue("postingId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	input, err := mergePostingPatch(current, patch)
@@ -116,7 +116,7 @@ func (h *Handler) handleUpdatePosting(w http.ResponseWriter, r *http.Request) {
 		input, *patch.ExpectedVersion, access.CanPublish(),
 	)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"job": posting})
@@ -157,7 +157,7 @@ func (h *Handler) handlePostingAction(w http.ResponseWriter, r *http.Request) {
 			"postingId", r.PathValue("postingId"),
 			"action", action,
 		)
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	status := http.StatusOK

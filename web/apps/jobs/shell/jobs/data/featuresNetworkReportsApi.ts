@@ -1,3 +1,4 @@
+import { apiUrl } from '@linearbits/shared/api/request';
 import {
   ApiRequestError,
   platformFetch,
@@ -180,7 +181,7 @@ export async function getWeeklyCareerReport(days = 7): Promise<WeeklyCareerRepor
 }
 
 export function weeklyCareerReportExportPath(days = 7, format: 'csv' | 'markdown' = 'markdown') {
-  return `/api/jobs/reports/weekly?days=${days}&format=${format}`;
+  return apiUrl(`/api/jobs/reports/weekly?days=${days}&format=${format}`);
 }
 
 /** Interview loops with their rounds; null when the read failed (not "none"). */

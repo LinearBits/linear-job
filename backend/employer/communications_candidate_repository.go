@@ -42,7 +42,6 @@ func (r *Repository) ListCandidateMessageThreads(
 		join jobs.employer_organizations o on o.id=s.organization_id
 		where s.candidate_profile_id=$1::uuid
 		  and s.private_application_id is not null
-		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
 		    select 1 from jobs.employer_messages message
@@ -94,7 +93,6 @@ func (r *Repository) ListCandidateMessageThreads(
 		) unread on true
 		where s.candidate_profile_id=$1::uuid
 		  and s.private_application_id is not null
-		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
 		    select 1 from jobs.employer_messages message
@@ -174,7 +172,6 @@ func (r *Repository) GetCandidateMessageThread(
 		where t.id=$1::uuid
 		  and s.candidate_profile_id=$2::uuid
 		  and s.private_application_id is not null
-		  and p.application_route='internal'
 		  and o.verification_status in ('verified', 'manual_verified')
 		  and exists (
 		    select 1 from jobs.employer_messages message
@@ -255,7 +252,6 @@ func (r *Repository) MarkCandidateMessageThreadRead(
 		  where t.id=$1::uuid
 		    and s.candidate_profile_id=$2::uuid
 		    and s.private_application_id is not null
-		    and p.application_route='internal'
 		    and o.verification_status in ('verified', 'manual_verified')
 		), marked as (
 		  update jobs.employer_messages message
@@ -307,7 +303,6 @@ func (r *Repository) CreateCandidateReply(
 		join jobs.employer_organizations o on o.id=s.organization_id
 		where s.private_application_id=$1::uuid
 		  and s.candidate_profile_id=$2::uuid
-		  and p.application_route='internal'
 		  and exists (
 		    select 1 from jobs.employer_messages employer_message
 		    where employer_message.thread_id=t.id

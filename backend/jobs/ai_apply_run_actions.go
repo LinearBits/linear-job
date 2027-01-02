@@ -85,7 +85,7 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 		httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "credit balance unavailable")
 		return
 	}
-	if !ensureAIApplyEnabledOrErr(w, r.Context(), store, p.ID) {
+	if !ensureAIApplyEnabledOrErr(w, r, r.Context(), store, p.ID) {
 		return
 	}
 	updated, err := store.RequeueAIApplyRun(r.Context(), p.ID, run.ID, body.ConfirmNotSubmitted)

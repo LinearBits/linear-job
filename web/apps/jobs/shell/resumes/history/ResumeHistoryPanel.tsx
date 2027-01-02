@@ -16,6 +16,7 @@ import type { ResumeMapping } from '../data/resumesApi';
 import {
   diffResumes,
   MAX_SNAPSHOTS,
+  stableMappingJson,
   type ResumeSnapshot,
   type ResumeSnapshotKind,
 } from './resumeHistory';
@@ -69,7 +70,7 @@ function SnapshotItem({
     () => (open ? diffResumes(snapshot, current) : null),
     [current, open, snapshot],
   );
-  const snapshotJson = useMemo(() => JSON.stringify(snapshot.mapping), [snapshot.mapping]);
+  const snapshotJson = useMemo(() => stableMappingJson(snapshot.mapping), [snapshot.mapping]);
   const same = snapshot.title === current.title && snapshotJson === currentJson;
   useEffect(() => {
     if (confirming) confirmRef.current?.focus();
@@ -257,7 +258,7 @@ export function ResumeHistoryPanel({
   const [kindFilter, setKindFilter] = useState<'all' | 'manual' | 'ai' | 'save'>('all');
   const [diffSnapshot, setDiffSnapshot] = useState<ResumeSnapshot | null>(null);
   const current = useMemo(() => ({ title, mapping }), [mapping, title]);
-  const currentJson = useMemo(() => JSON.stringify(mapping), [mapping]);
+  const currentJson = useMemo(() => stableMappingJson(mapping), [mapping]);
 
   const groups = useMemo(() => {
     const all = history.snapshots;
@@ -273,7 +274,7 @@ export function ResumeHistoryPanel({
   const currentSnapshotId = useMemo(
     () =>
       history.snapshots.find(
-        (snap) => snap.title === title && JSON.stringify(snap.mapping) === currentJson,
+        (snap) => snap.title === title && stableMappingJson(snap.mapping) === currentJson,
       )?.id ?? null,
     [currentJson, history.snapshots, title],
   );

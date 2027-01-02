@@ -57,7 +57,7 @@ export function EmployerOrganizationPanel({
       title="Organization"
       action={<StatusPill status={organization.verificationStatus} />}
     >
-      <form className="grid gap-3 p-3 sm:grid-cols-2" onSubmit={onSaveOrganization}>
+      <form noValidate className="grid gap-3 p-3 sm:grid-cols-2" onSubmit={onSaveOrganization}>
         <EmployerField label="Company name" required>
           <input
             className={inputClass}

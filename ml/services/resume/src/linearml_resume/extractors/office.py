@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import io
+import xml.etree.ElementTree as std_et
+import xml.sax
+import zipfile
 from collections.abc import Iterable, Iterator
 from typing import Any
 from xml.dom import Node
@@ -10,6 +13,7 @@ from docx.opc.exceptions import PackageNotFoundError
 from docx.oxml.ns import qn
 from docx.table import Table
 from docx.text.paragraph import Paragraph
+from lxml import etree as lxml_etree
 from odf.namespaces import TABLENS, TEXTNS
 from odf.opendocument import load as load_odf
 
@@ -69,9 +73,22 @@ class DOCXExtractor:
             if b"wordprocessingml.document.main+xml" not in content_types:
                 raise ExtractionError(SPOOFED_FORMAT, "ZIP container is not a Word document")
             archive.verify_all_entries()
-            for name in names:
-                if name.lower().endswith((".xml", ".rels")):
-                    reject_unsafe_xml(archive.read(name), f"DOCX entry {name}")
+            xml_names = {n for n in names if n.lower().endswith((".xml", ".rels"))}
+            try:
+                ct_root = std_et.fromstring(content_types)
+                for elem in ct_root.iter():
+                    if not elem.tag.endswith("Override"):
+                        continue
+                    ct = (elem.attrib.get("ContentType") or "").lower()
+                    part = (elem.attrib.get("PartName") or "").lstrip("/")
+                    if part in names and (
+                        ct.endswith("+xml") or ct in {"text/xml", "application/xml"}
+                    ):
+                        xml_names.add(part)
+            except std_et.ParseError as exc:
+                raise ExtractionError(CORRUPT_FILE, "DOCX content types XML is corrupt") from exc
+            for name in sorted(xml_names):
+                reject_unsafe_xml(archive.read(name), f"DOCX entry {name}")
 
     def extract(self, source: ExtractInput, context: ExtractionContextProtocol) -> ExtractResult:
         try:
@@ -81,7 +98,14 @@ class DOCXExtractor:
             raise
         except RecursionError as exc:
             raise ExtractionError(CORRUPT_FILE, "DOCX structure is too deeply nested") from exc
-        except (PackageNotFoundError, KeyError, OSError, TypeError, ValueError) as exc:
+        except (
+            PackageNotFoundError,
+            lxml_etree.LxmlError,
+            KeyError,
+            OSError,
+            TypeError,
+            ValueError,
+        ) as exc:
             raise ExtractionError(CORRUPT_FILE, "DOCX structure is corrupt") from exc
 
         parts: list[str] = []
@@ -173,7 +197,15 @@ class ODTExtractor:
             raise
         except RecursionError as exc:
             raise ExtractionError(CORRUPT_FILE, "ODT structure is too deeply nested") from exc
-        except (KeyError, OSError, TypeError, ValueError, AttributeError) as exc:
+        except (
+            xml.sax.SAXException,
+            zipfile.BadZipFile,
+            KeyError,
+            OSError,
+            TypeError,
+            ValueError,
+            AttributeError,
+        ) as exc:
             raise ExtractionError(CORRUPT_FILE, "ODT structure is corrupt") from exc
         return finalize_result("\n\n".join(state.parts), metrics=state.metrics)
 

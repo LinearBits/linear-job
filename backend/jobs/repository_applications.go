@@ -13,6 +13,12 @@ import (
 )
 
 func (r *Repository) ListApplications(ctx context.Context, profileID string, limit, offset int, status, search string) (ApplicationsPage, error) {
+	return r.listApplicationPage(ctx, profileID, limit, offset, status, search, true)
+}
+
+func (r *Repository) listApplicationPage(
+	ctx context.Context, profileID string, limit, offset int, status, search string, needTotal bool,
+) (ApplicationsPage, error) {
 	uid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ApplicationsPage{}, err
@@ -34,24 +40,22 @@ func (r *Repository) ListApplications(ctx context.Context, profileID string, lim
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	total, err := r.countApplications(ctx, uid, status, search, offset, len(out), limit)
+	page := ApplicationsPage{Applications: out, Limit: limit, Offset: offset}
+	if !needTotal {
+		return page, nil
+	}
+	if len(out) < limit && (len(out) > 0 || offset == 0) {
+		page.Total = offset + len(out)
+		return page, nil
+	}
+	page.Total, err = r.countApplications(ctx, uid, status, search)
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	return ApplicationsPage{
-		Applications: out,
-		Total:        total,
-		Limit:        limit,
-		Offset:       offset,
-	}, nil
+	return page, nil
 }
 
-// countApplications is the size of the whole filtered list. The last page
-// already says it: only a full page, or an empty one past the start, asks.
-func (r *Repository) countApplications(ctx context.Context, profileID pgtype.UUID, status, search string, offset, got, limit int) (int, error) {
-	if got < limit && (got > 0 || offset == 0) {
-		return offset + got, nil
-	}
+func (r *Repository) countApplications(ctx context.Context, profileID pgtype.UUID, status, search string) (int, error) {
 	statusParam := pgtype.Text{String: status, Valid: status != ""}
 	if search == "" {
 		total, err := r.db.Q.CountJobtraceApplications(ctx, postgres.CountJobtraceApplicationsParams{
@@ -186,6 +190,19 @@ func (r *Repository) ListInterviewLoopApplications(ctx context.Context, profileI
 	return out, nil
 }
 
+func getApplicationTx(ctx context.Context, tx pgx.Tx, uid, pid pgtype.UUID) (*Application, error) {
+	rows, err := tx.Query(ctx, applicationSelectSQL+`
+where a.id = $1 and a.profile_id = $2`, uid, pid)
+	if err != nil {
+		return nil, err
+	}
+	apps, err := scanApplicationRows(rows, 1)
+	if err != nil || len(apps) == 0 {
+		return nil, err
+	}
+	return &apps[0], nil
+}
+
 func (r *Repository) GetApplication(ctx context.Context, id, profileID string) (*Application, error) {
 	uid, ok := database.ResourceUUID(id)
 	if !ok {
@@ -268,9 +285,18 @@ func (r *Repository) createApplication(ctx context.Context, profileID, jobID, st
 				return nil, false, err
 			}
 		}
+		uid, ok := database.ResourceUUID(id)
+		var app *Application
+		if ok {
+			app, err = getApplicationTx(ctx, tx, uid, pid)
+			if err != nil {
+				return nil, false, err
+			}
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return nil, false, err
 		}
+		return app, created, nil
 	}
 	app, err := r.GetApplication(ctx, id, profileID)
 	return app, created, err
@@ -431,14 +457,17 @@ where r.application_id=$1::uuid and r.profile_id=$2::uuid
 				return nil, err
 			}
 		}
+		app, err := getApplicationTx(ctx, tx, uid, pid)
+		if err != nil {
+			return nil, err
+		}
 		if err := tx.Commit(ctx); err != nil {
 			return nil, err
 		}
-		app, err := r.GetApplication(ctx, id, profileID)
 		if app != nil {
 			app.previousStatus = current
 		}
-		return app, err
+		return app, nil
 	}
 	if _, err := r.db.Q.UpdateJobtraceApplication(ctx, params); err != nil {
 		if database.IsNoRows(err) {

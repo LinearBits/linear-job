@@ -31,15 +31,19 @@ func newResumeMatcher(mapping json.RawMessage) *resumeMatcher {
 	}
 }
 
+func (m *resumeMatcher) score(job JobMatchData) MatchResult {
+	return withRoleAlignment(scoreJobMatch(m.skills, job), m.roles, job)
+}
+
 func (m *resumeMatcher) evaluate(job JobMatchData) MatchResult {
-	match := scoreJobMatch(m.skills, job)
+	match := m.score(job)
 	match.ResumeOnlySkills = resumeOnlySkills(m.skills, m.declared, jobSkillSet(match))
 	// The per-requirement breakdown is additive: it explains the posting's stated
 	// asks without altering the lexicon score, so board-wide scores and stored
 	// jobtrace_match_scores rows stay exactly as they were. The score answers
 	// "how well does this fit"; the breakdown answers "which asks are evidenced".
 	match.Requirements = buildRequirementVerdicts(m.corpus, extractJobRequirementsCached(job.Description))
-	return withRoleAlignment(match, m.roles, job)
+	return match
 }
 
 // requirementEvidence reports the literal surface form that evidences a

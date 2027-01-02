@@ -72,59 +72,64 @@ export function BrowserExtensionSupportPage() {
       title="Browser extension support"
       detail="Connection, sync, permission, and account help for the browser extension."
     >
-      <div className="grid gap-4 md:grid-cols-2">
-        {GUIDES.map(({ id, icon: Icon, title, body }) => (
-          <ExtensionSection key={id} id={id} icon={<Icon className="h-4 w-4" />} title={title}>
-            <p>{body}</p>
-          </ExtensionSection>
-        ))}
-      </div>
-
-      <section
-        aria-labelledby="extension-support-contact"
-        className="flex flex-col gap-4 rounded-xl border border-accent/25 bg-accent/5 p-4 sm:flex-row sm:items-center sm:p-5"
-      >
-        <ExtensionIcon>
-          <MailIcon className="h-5 w-5" />
-        </ExtensionIcon>
-        <div className="min-w-0 flex-1">
-          <h2 id="extension-support-contact" className="text-base font-semibold text-ink">
-            Still need help?
-          </h2>
-          <p className="mt-1 max-w-[70ch] text-[length:var(--fs-sm)] leading-6 text-ink2">
-            Email{' '}
-            <a className={extensionTextLinkClass} href="mailto:support@linearbits.com">
-              support@linearbits.com
-            </a>{' '}
-            — or use the button to open a message with your browser details already filled in, then
-            add what you expected to happen. Never include your connection key.
-          </p>
+      <div className="space-y-6">
+        <div className="grid gap-4 md:grid-cols-2">
+          {GUIDES.map(({ id, icon: Icon, title, body }) => (
+            <ExtensionSection key={id} id={id} icon={<Icon className="h-4 w-4" />} title={title}>
+              <p>{body}</p>
+            </ExtensionSection>
+          ))}
         </div>
-        <a href={diagnosticsSupportMailto()} className={`${extensionButtonClass} shrink-0`}>
-          <MailIcon className="h-4 w-4" aria-hidden />
-          Compose a support email with diagnostics
-        </a>
-      </section>
 
-      <nav
-        aria-label="Extension help links"
-        className="flex flex-wrap items-center gap-2 border-t border-edge pt-4"
-      >
-        {store && (
-          <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
-            Install from {store.name}
-            <ExternalLinkIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
+        <section
+          aria-labelledby="extension-support-contact"
+          className="flex flex-col gap-4 rounded-xl border border-edge bg-panel p-5 sm:flex-row sm:items-center"
+        >
+          <ExtensionIcon>
+            <MailIcon className="h-5 w-5" />
+          </ExtensionIcon>
+          <div className="min-w-0 flex-1">
+            <h2
+              id="extension-support-contact"
+              className="font-[Outfit,var(--sans,system-ui),sans-serif] text-base font-semibold text-ink"
+            >
+              Still need help?
+            </h2>
+            <p className="mt-1 max-w-[68ch] text-[length:var(--fs-sm)] leading-6 text-ink2">
+              Email{' '}
+              <a className={extensionTextLinkClass} href="mailto:support@linearbits.com">
+                support@linearbits.com
+              </a>{' '}
+              — or use the button to open a message with your browser details already filled in,
+              then add what you expected to happen. Never include your connection key.
+            </p>
+          </div>
+          <a href={diagnosticsSupportMailto()} className={`${extensionButtonClass} shrink-0`}>
+            <MailIcon className="h-4 w-4" aria-hidden />
+            Compose a support email with diagnostics
           </a>
-        )}
-        <LearnLink href={jobsHref(APPLY_CARDS.extension.to)} className={extensionButtonClass}>
-          Manage browser connections
-          <ArrowRightIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
-        </LearnLink>
-        <LearnLink href={jobsHref(JOBS_PATHS.extensionPrivacy)} className={extensionButtonClass}>
-          <ShieldCheckIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
-          Privacy &amp; permissions
-        </LearnLink>
-      </nav>
+        </section>
+
+        <nav
+          aria-label="Extension help links"
+          className="flex flex-wrap items-center gap-2 border-t border-edge pt-5"
+        >
+          {store && (
+            <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
+              Install from {store.name}
+              <ExternalLinkIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
+            </a>
+          )}
+          <LearnLink href={jobsHref(APPLY_CARDS.extension.to)} className={extensionButtonClass}>
+            Manage browser connections
+            <ArrowRightIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
+          </LearnLink>
+          <LearnLink href={jobsHref(JOBS_PATHS.extensionPrivacy)} className={extensionButtonClass}>
+            <ShieldCheckIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
+            Privacy &amp; permissions
+          </LearnLink>
+        </nav>
+      </div>
     </ExtensionPublicPage>
   );
 }

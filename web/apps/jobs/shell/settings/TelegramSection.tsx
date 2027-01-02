@@ -3,6 +3,7 @@ import { Loader2Icon, MessageCircleIcon } from 'lucide-react';
 import { ConfirmDialog, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { LoadingLine, SettingsCard } from './SettingsCard';
 import {
   createTelegramLinkCode,
@@ -201,7 +202,7 @@ export function TelegramSection({
             for 15 minutes.
           </p>
           <div className="flex flex-wrap gap-2">
-            {currentCode.deepLink ? (
+            {currentCode.deepLink && isSafeHttpUrl(currentCode.deepLink) ? (
               <a
                 href={currentCode.deepLink}
                 target="_blank"
@@ -240,19 +241,22 @@ export function TelegramSection({
             disabled={readOnly || busy}
             onClick={() => {
               const win = window.open('', 'linearbits_telegram');
+              if (win) win.opener = null;
               run(async () => {
                 try {
                   const next = await createTelegramLinkCode();
+                  const safeDeepLink =
+                    next.deepLink && isSafeHttpUrl(next.deepLink) ? next.deepLink : undefined;
                   setCodeExpired(false);
                   setCode({
                     code: next.code,
-                    deepLink: next.deepLink,
+                    deepLink: safeDeepLink,
                     expires:
                       next.expiresInSeconds === undefined
                         ? Date.parse(next.expiresAt)
                         : Date.now() + next.expiresInSeconds * 1000,
                   });
-                  if (win && next.deepLink) win.location.href = next.deepLink;
+                  if (win && safeDeepLink) win.location.href = safeDeepLink;
                   else win?.close();
                 } catch (err) {
                   win?.close();

@@ -2,7 +2,10 @@ import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BanknoteIcon, CalculatorIcon, KanbanIcon, ScaleIcon, SparklesIcon } from 'lucide-react';
 import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import {
   COMP_LEVEL_LABELS,
   COMP_REGION_LABELS,
@@ -63,6 +66,7 @@ function fmtMoney(amount: number, currency = 'USD'): string {
  * BLS/H-1B official reference bands — zero crawled market snapshots or DB load.
  */
 export function MarketHubPage() {
+  const runtime = useAppRuntime();
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -140,6 +144,15 @@ export function MarketHubPage() {
               if (next && id !== activeId) void navigate(next.to);
             }}
           />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => openJobsTool('offer-modeler')}
+            className="jobs-btn-hue inline-flex items-center gap-1.5 text-[12px]"
+          >
+            <SparklesIcon className="size-3.5" aria-hidden />
+            4-Yr Equity Modeler
+          </button>
           <Link
             to={`${JOBS_PATHS.pipeline}?stage=offer`}
             className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
@@ -166,6 +179,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Base salary ({currency})
                 <input
+                  id="offer-base-salary"
+                  name="baseSalary"
                   type="number"
                   min={0}
                   step={5000}
@@ -177,6 +192,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Target annual bonus (%)
                 <input
+                  id="offer-annual-bonus-pct"
+                  name="annualBonusPct"
                   type="number"
                   min={0}
                   max={200}
@@ -188,6 +205,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Total equity grant ({currency})
                 <input
+                  id="offer-equity-total"
+                  name="equityTotal"
                   type="number"
                   min={0}
                   step={10000}
@@ -199,6 +218,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Vesting schedule (years)
                 <input
+                  id="offer-equity-vest-years"
+                  name="equityVestYears"
                   type="number"
                   min={1}
                   max={10}
@@ -210,6 +231,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Year-1 sign-on bonus ({currency})
                 <input
+                  id="offer-sign-on-bonus"
+                  name="signOnBonus"
                   type="number"
                   min={0}
                   step={5000}
@@ -221,6 +244,8 @@ export function MarketHubPage() {
               <label className="grid gap-1 text-xs font-medium text-ink2">
                 Annual benefits / 401(k) match ({currency})
                 <input
+                  id="offer-benefits-annual"
+                  name="benefitsAnnual"
                   type="number"
                   min={0}
                   step={1000}
@@ -229,9 +254,11 @@ export function MarketHubPage() {
                   className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm tabular-nums text-ink"
                 />
               </label>
-              <label className="grid gap-1 text-xs font-medium text-ink2 sm:col-span-2">
+              <label className="grid gap-1 text-xs font-medium text-ink2 sm:max-w-[calc(50%-0.375rem)] sm:col-span-2">
                 Paid time off (days / year)
                 <input
+                  id="offer-pto-days"
+                  name="ptoDays"
                   type="number"
                   min={0}
                   max={60}
@@ -292,8 +319,10 @@ export function MarketHubPage() {
                 <SparklesIcon className="size-3.5 text-accent" aria-hidden />
                 Compare against static reference band
               </p>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1.4fr)]">
                 <select
+                  id="market-benchmark-role"
+                  name="benchmarkRole"
                   aria-label="Role category"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
@@ -306,6 +335,8 @@ export function MarketHubPage() {
                   ))}
                 </select>
                 <select
+                  id="market-benchmark-level"
+                  name="benchmarkLevel"
                   aria-label="Seniority level"
                   value={level}
                   onChange={(e) => setLevel(e.target.value as CompLevel)}
@@ -318,6 +349,8 @@ export function MarketHubPage() {
                   ))}
                 </select>
                 <select
+                  id="market-benchmark-region"
+                  name="benchmarkRegion"
                   aria-label="Market region"
                   value={region}
                   onChange={(e) => setRegion(e.target.value as CompRegion)}
@@ -369,7 +402,7 @@ export function MarketHubPage() {
             </label>
           </div>
           <Suspense fallback={<p className="text-xs text-ink3">Loading offer comparison…</p>}>
-            <OfferComparison currency={offersCurrency} bare />
+            <OfferComparison key={jobsAccountScope(runtime)} currency={offersCurrency} bare />
           </Suspense>
         </section>
       ) : (

@@ -1,8 +1,31 @@
 package jobs
 
-// handlerStores caches every typed store capability implemented by Handler.repo
+// bindCap resolves an optional domain store capability implemented by repo once
+// at binding time so request handlers never perform ad-hoc h.repo.(...) asserts.
+func bindCap[T any](repo Store) T {
+	var zero T
+	if v, ok := repo.(T); ok {
+		return v
+	}
+	return zero
+}
+
+// storeCapability resolves an elastic domain capability interface on h.repo.
+// New feature modules define their own narrow store interface (plus a
+// compile-time var _ iface = (*Repository)(nil) check in their own file) and
+// call storeCapability without editing handlerStores.
+func storeCapability[T any](h *Handler) (T, bool) {
+	var zero T
+	if h == nil || h.repo == nil {
+		return zero, false
+	}
+	v, ok := h.repo.(T)
+	return v, ok
+}
+
+// handlerStores caches typed store capabilities implemented by Handler.repo
 // once at construction (or lazily on first access for struct-literal handlers
-// in unit tests) so request handlers never perform runtime h.repo.(...) assertions.
+// in unit tests).
 type handlerStores struct {
 	activeEmailApplyOpStore        activeEmailApplyOpStore
 	adminOpsStore                  adminOpsStore
@@ -33,6 +56,7 @@ type handlerStores struct {
 	applicationFollowUpWriter      applicationFollowUpWriter
 	applicationForJobReader        applicationForJobReader
 	applicationLeadDefaultsStore   applicationLeadDefaultsStore
+	applicationPageReader          applicationPageReader
 	applyIdentityStore             applyIdentityStore
 	atsTelemetryStore              atsTelemetryStore
 	autoApplyAdminStatsStore       autoApplyAdminStatsStore
@@ -48,6 +72,7 @@ type handlerStores struct {
 	creditSnapshotReader           creditSnapshotReader
 	dailyPlanStatsStore            dailyPlanStatsStore
 	deviceNotesStore               deviceNotesStore
+	emailApplyRepairStore          emailApplyRepairStore
 	emailApplySendGuardStore       emailApplySendGuardStore
 	emailThreadLister              emailThreadLister
 	expiredRecordsPruner           expiredRecordsPruner
@@ -90,13 +115,12 @@ type handlerStores struct {
 	notificationEmailEnqueuer      notificationEmailEnqueuer
 	oauthStore                     oauthStore
 	offerLifecycleStore            offerLifecycleStore
+	offerShareStore                offerShareStore
 	onboardingDeviceStore          onboardingDeviceStore
 	outboundMailCounter            outboundMailCounter
 	pipelinePolicyStore            pipelinePolicyStore
 	pipelineVelocityStore          pipelineVelocityStore
 	preferenceEditStore            preferenceEditStore
-	emailApplyRepairStore          emailApplyRepairStore
-	offerShareStore                offerShareStore
 	profileFillStore               profileFillStore
 	profilePatchStore              profilePatchStore
 	reapplyHistoryStore            reapplyHistoryStore
@@ -119,347 +143,124 @@ type handlerStores struct {
 }
 
 func newHandlerStores(repo Store) *handlerStores {
-	s := &handlerStores{}
 	if repo == nil {
-		return s
+		return &handlerStores{}
+	}
+	return &handlerStores{
+		activeEmailApplyOpStore:        bindCap[activeEmailApplyOpStore](repo),
+		adminOpsStore:                  bindCap[adminOpsStore](repo),
+		aiApplyAnalyticsStore:          bindCap[aiApplyAnalyticsStore](repo),
+		aiApplyAnswerStore:             bindCap[aiApplyAnswerStore](repo),
+		aiApplyClaimPriorStore:         bindCap[aiApplyClaimPriorStore](repo),
+		aiApplyCredentialsStore:        bindCap[aiApplyCredentialsStore](repo),
+		aiApplyEmailCancelStore:        bindCap[aiApplyEmailCancelStore](repo),
+		aiApplyEmailPacingStore:        bindCap[aiApplyEmailPacingStore](repo),
+		aiApplyInterruptedRequeueStore: bindCap[aiApplyInterruptedRequeueStore](repo),
+		aiApplyLearningStore:           bindCap[aiApplyLearningStore](repo),
+		aiApplyNeedsYouStore:           bindCap[aiApplyNeedsYouStore](repo),
+		aiApplyPacingAdminStore:        bindCap[aiApplyPacingAdminStore](repo),
+		aiApplyPacingStore:             bindCap[aiApplyPacingStore](repo),
+		aiApplyPriorityStore:           bindCap[aiApplyPriorityStore](repo),
+		aiApplyQueueHoldStore:          bindCap[aiApplyQueueHoldStore](repo),
+		aiApplyRanStore:                bindCap[aiApplyRanStore](repo),
+		aiApplyReadinessRequestsStore:  bindCap[aiApplyReadinessRequestsStore](repo),
+		aiApplyReviewStore:             bindCap[aiApplyReviewStore](repo),
+		aiApplyScreenshotStore:         bindCap[aiApplyScreenshotStore](repo),
+		aiApplyStartsPruner:            bindCap[aiApplyStartsPruner](repo),
+		aiApplyStore:                   bindCap[aiApplyStore](repo),
+		aiApplyTrialReader:             bindCap[aiApplyTrialReader](repo),
+		aiApplySweepStore:              bindCap[aiApplySweepStore](repo),
+		applicantPhotoPurger:           bindCap[applicantPhotoPurger](repo),
+		applicantPhotoStore:            bindCap[applicantPhotoStore](repo),
+		applicationDatedCreator:        bindCap[applicationDatedCreator](repo),
+		applicationFollowUpWriter:      bindCap[applicationFollowUpWriter](repo),
+		applicationForJobReader:        bindCap[applicationForJobReader](repo),
+		applicationLeadDefaultsStore:   bindCap[applicationLeadDefaultsStore](repo),
+		applicationPageReader:          bindCap[applicationPageReader](repo),
+		applyIdentityStore:             bindCap[applyIdentityStore](repo),
+		atsTelemetryStore:              bindCap[atsTelemetryStore](repo),
+		autoApplyAdminStatsStore:       bindCap[autoApplyAdminStatsStore](repo),
+		batchApplicationEventsStore:    bindCap[batchApplicationEventsStore](repo),
+		bounceSuppressionStore:         bindCap[bounceSuppressionStore](repo),
+		captureUndoStore:               bindCap[captureUndoStore](repo),
+		companyLogoStore:               bindCap[companyLogoStore](repo),
+		companyOpeningsStore:           bindCap[companyOpeningsStore](repo),
+		contactFollowUpWriter:          bindCap[contactFollowUpWriter](repo),
+		contactLeadFieldsStore:         bindCap[contactLeadFieldsStore](repo),
+		contactStore:                   bindCap[contactStore](repo),
+		coverLetterAttacher:            bindCap[coverLetterAttacher](repo),
+		creditSnapshotReader:           bindCap[creditSnapshotReader](repo),
+		dailyPlanStatsStore:            bindCap[dailyPlanStatsStore](repo),
+		deviceNotesStore:               bindCap[deviceNotesStore](repo),
+		emailApplyRepairStore:          bindCap[emailApplyRepairStore](repo),
+		emailApplySendGuardStore:       bindCap[emailApplySendGuardStore](repo),
+		emailThreadLister:              bindCap[emailThreadLister](repo),
+		expiredRecordsPruner:           bindCap[expiredRecordsPruner](repo),
+		extensionAttributionStore:      bindCap[extensionAttributionStore](repo),
+		extensionCatalogMatcher:        bindCap[extensionCatalogMatcher](repo),
+		extensionCompanyContactsStore:  bindCap[extensionCompanyContactsStore](repo),
+		extensionConnectionStore:       bindCap[extensionConnectionStore](repo),
+		extensionDataStore:             bindCap[extensionDataStore](repo),
+		extensionRelatedAppsStore:      bindCap[extensionRelatedAppsStore](repo),
+		featureOffersPrepStore:         bindCap[featureOffersPrepStore](repo),
+		featurePipelineStore:           bindCap[featurePipelineStore](repo),
+		fileStoreSetter:                bindCap[fileStoreSetter](repo),
+		followUpContactStore:           bindCap[followUpContactStore](repo),
+		followUpCountStore:             bindCap[followUpCountStore](repo),
+		followUpHistoryStore:           bindCap[followUpHistoryStore](repo),
+		followUpQueueStore:             bindCap[followUpQueueStore](repo),
+		inProgressReminderStore:        bindCap[inProgressReminderStore](repo),
+		interviewDebriefStore:          bindCap[interviewDebriefStore](repo),
+		interviewEventReopener:         bindCap[interviewEventReopener](repo),
+		interviewLoopApplicationsStore: bindCap[interviewLoopApplicationsStore](repo),
+		interviewPrepExtrasStore:       bindCap[interviewPrepExtrasStore](repo),
+		interviewReminderDeliveryStore: bindCap[interviewReminderDeliveryStore](repo),
+		jobTargetStore:                 bindCap[jobTargetStore](repo),
+		jobTrackedStore:                bindCap[jobTrackedStore](repo),
+		jobVisibilityStore:             bindCap[jobVisibilityStore](repo),
+		jobsForMatchByOwnerStore:       bindCap[jobsForMatchByOwnerStore](repo),
+		kitStore:                       bindCap[kitStore](repo),
+		mailExportStore:                bindCap[mailExportStore](repo),
+		mailFlagStore:                  bindCap[mailFlagStore](repo),
+		mailReplyIDStore:               bindCap[mailReplyIDStore](repo),
+		mailReplyTargetStore:           bindCap[mailReplyTargetStore](repo),
+		mailSenderTrustStore:           bindCap[mailSenderTrustStore](repo),
+		mailSignatureStore:             bindCap[mailSignatureStore](repo),
+		mailSummaryStore:               bindCap[mailSummaryStore](repo),
+		mailThreadStore:                bindCap[mailThreadStore](repo),
+		mailThreadTagStore:             bindCap[mailThreadTagStore](repo),
+		manualApplicationStore:         bindCap[manualApplicationStore](repo),
+		mockInterviewStore:             bindCap[mockInterviewStore](repo),
+		networkCrmStore:                bindCap[networkCrmStore](repo),
+		notificationEmailEnqueuer:      bindCap[notificationEmailEnqueuer](repo),
+		oauthStore:                     bindCap[oauthStore](repo),
+		offerLifecycleStore:            bindCap[offerLifecycleStore](repo),
+		offerShareStore:                bindCap[offerShareStore](repo),
+		onboardingDeviceStore:          bindCap[onboardingDeviceStore](repo),
+		outboundMailCounter:            bindCap[outboundMailCounter](repo),
+		pipelinePolicyStore:            bindCap[pipelinePolicyStore](repo),
+		pipelineVelocityStore:          bindCap[pipelineVelocityStore](repo),
+		preferenceEditStore:            bindCap[preferenceEditStore](repo),
+		profileFillStore:               bindCap[profileFillStore](repo),
+		profilePatchStore:              bindCap[profilePatchStore](repo),
+		reapplyHistoryStore:            bindCap[reapplyHistoryStore](repo),
+		resumeSnapshotStore:            bindCap[resumeSnapshotStore](repo),
+		roleStore:                      bindCap[roleStore](repo),
+		savedSameJobStore:              bindCap[savedSameJobStore](repo),
+		searchFunnelStore:              bindCap[searchFunnelStore](repo),
+		sentDatesStore:                 bindCap[sentDatesStore](repo),
+		telegramLinkReader:             bindCap[telegramLinkReader](repo),
+		telegramStore:                  bindCap[telegramStore](repo),
+		trackedApplicationAdvancer:     bindCap[trackedApplicationAdvancer](repo),
+		trackedJobFinder:               bindCap[trackedJobFinder](repo),
+		unansweredApplicationsCloser:   bindCap[unansweredApplicationsCloser](repo),
+		usageReleaser:                  bindCap[usageReleaser](repo),
+		usageStore:                     bindCap[usageStore](repo),
+		waitingMatchesLister:           bindCap[waitingMatchesLister](repo),
+		weeklyReportStore:              bindCap[weeklyReportStore](repo),
+		withdrawalContactStore:         bindCap[withdrawalContactStore](repo),
+		workSearchStore:                bindCap[workSearchStore](repo),
 	}
-	if v, ok := repo.(activeEmailApplyOpStore); ok {
-		s.activeEmailApplyOpStore = v
-	}
-	if v, ok := repo.(adminOpsStore); ok {
-		s.adminOpsStore = v
-	}
-	if v, ok := repo.(aiApplyAnalyticsStore); ok {
-		s.aiApplyAnalyticsStore = v
-	}
-	if v, ok := repo.(aiApplyAnswerStore); ok {
-		s.aiApplyAnswerStore = v
-	}
-	if v, ok := repo.(aiApplyClaimPriorStore); ok {
-		s.aiApplyClaimPriorStore = v
-	}
-	if v, ok := repo.(aiApplyCredentialsStore); ok {
-		s.aiApplyCredentialsStore = v
-	}
-	if v, ok := repo.(aiApplyEmailCancelStore); ok {
-		s.aiApplyEmailCancelStore = v
-	}
-	if v, ok := repo.(aiApplyEmailPacingStore); ok {
-		s.aiApplyEmailPacingStore = v
-	}
-	if v, ok := repo.(aiApplyInterruptedRequeueStore); ok {
-		s.aiApplyInterruptedRequeueStore = v
-	}
-	if v, ok := repo.(aiApplyLearningStore); ok {
-		s.aiApplyLearningStore = v
-	}
-	if v, ok := repo.(aiApplyNeedsYouStore); ok {
-		s.aiApplyNeedsYouStore = v
-	}
-	if v, ok := repo.(aiApplyPacingAdminStore); ok {
-		s.aiApplyPacingAdminStore = v
-	}
-	if v, ok := repo.(aiApplyPacingStore); ok {
-		s.aiApplyPacingStore = v
-	}
-	if v, ok := repo.(aiApplyPriorityStore); ok {
-		s.aiApplyPriorityStore = v
-	}
-	if v, ok := repo.(aiApplyQueueHoldStore); ok {
-		s.aiApplyQueueHoldStore = v
-	}
-	if v, ok := repo.(aiApplyRanStore); ok {
-		s.aiApplyRanStore = v
-	}
-	if v, ok := repo.(aiApplyReadinessRequestsStore); ok {
-		s.aiApplyReadinessRequestsStore = v
-	}
-	if v, ok := repo.(aiApplyReviewStore); ok {
-		s.aiApplyReviewStore = v
-	}
-	if v, ok := repo.(aiApplyScreenshotStore); ok {
-		s.aiApplyScreenshotStore = v
-	}
-	if v, ok := repo.(aiApplyStartsPruner); ok {
-		s.aiApplyStartsPruner = v
-	}
-	if v, ok := repo.(aiApplyStore); ok {
-		s.aiApplyStore = v
-	}
-	if v, ok := repo.(aiApplyTrialReader); ok {
-		s.aiApplyTrialReader = v
-	}
-	if v, ok := repo.(aiApplySweepStore); ok {
-		s.aiApplySweepStore = v
-	}
-	if v, ok := repo.(applicantPhotoPurger); ok {
-		s.applicantPhotoPurger = v
-	}
-	if v, ok := repo.(applicantPhotoStore); ok {
-		s.applicantPhotoStore = v
-	}
-	if v, ok := repo.(applicationDatedCreator); ok {
-		s.applicationDatedCreator = v
-	}
-	if v, ok := repo.(applicationFollowUpWriter); ok {
-		s.applicationFollowUpWriter = v
-	}
-	if v, ok := repo.(applicationForJobReader); ok {
-		s.applicationForJobReader = v
-	}
-	if v, ok := repo.(applicationLeadDefaultsStore); ok {
-		s.applicationLeadDefaultsStore = v
-	}
-	if v, ok := repo.(applyIdentityStore); ok {
-		s.applyIdentityStore = v
-	}
-	if v, ok := repo.(atsTelemetryStore); ok {
-		s.atsTelemetryStore = v
-	}
-	if v, ok := repo.(autoApplyAdminStatsStore); ok {
-		s.autoApplyAdminStatsStore = v
-	}
-	if v, ok := repo.(batchApplicationEventsStore); ok {
-		s.batchApplicationEventsStore = v
-	}
-	if v, ok := repo.(bounceSuppressionStore); ok {
-		s.bounceSuppressionStore = v
-	}
-	if v, ok := repo.(captureUndoStore); ok {
-		s.captureUndoStore = v
-	}
-	if v, ok := repo.(companyLogoStore); ok {
-		s.companyLogoStore = v
-	}
-	if v, ok := repo.(companyOpeningsStore); ok {
-		s.companyOpeningsStore = v
-	}
-	if v, ok := repo.(contactFollowUpWriter); ok {
-		s.contactFollowUpWriter = v
-	}
-	if v, ok := repo.(contactLeadFieldsStore); ok {
-		s.contactLeadFieldsStore = v
-	}
-	if v, ok := repo.(contactStore); ok {
-		s.contactStore = v
-	}
-	if v, ok := repo.(coverLetterAttacher); ok {
-		s.coverLetterAttacher = v
-	}
-	if v, ok := repo.(creditSnapshotReader); ok {
-		s.creditSnapshotReader = v
-	}
-	if v, ok := repo.(dailyPlanStatsStore); ok {
-		s.dailyPlanStatsStore = v
-	}
-	if v, ok := repo.(deviceNotesStore); ok {
-		s.deviceNotesStore = v
-	}
-	if v, ok := repo.(emailApplySendGuardStore); ok {
-		s.emailApplySendGuardStore = v
-	}
-	if v, ok := repo.(emailThreadLister); ok {
-		s.emailThreadLister = v
-	}
-	if v, ok := repo.(expiredRecordsPruner); ok {
-		s.expiredRecordsPruner = v
-	}
-	if v, ok := repo.(extensionAttributionStore); ok {
-		s.extensionAttributionStore = v
-	}
-	if v, ok := repo.(extensionCatalogMatcher); ok {
-		s.extensionCatalogMatcher = v
-	}
-	if v, ok := repo.(extensionCompanyContactsStore); ok {
-		s.extensionCompanyContactsStore = v
-	}
-	if v, ok := repo.(extensionConnectionStore); ok {
-		s.extensionConnectionStore = v
-	}
-	if v, ok := repo.(extensionDataStore); ok {
-		s.extensionDataStore = v
-	}
-	if v, ok := repo.(extensionRelatedAppsStore); ok {
-		s.extensionRelatedAppsStore = v
-	}
-	if v, ok := repo.(featureOffersPrepStore); ok {
-		s.featureOffersPrepStore = v
-	}
-	if v, ok := repo.(featurePipelineStore); ok {
-		s.featurePipelineStore = v
-	}
-	if v, ok := repo.(fileStoreSetter); ok {
-		s.fileStoreSetter = v
-	}
-	if v, ok := repo.(followUpContactStore); ok {
-		s.followUpContactStore = v
-	}
-	if v, ok := repo.(followUpCountStore); ok {
-		s.followUpCountStore = v
-	}
-	if v, ok := repo.(followUpHistoryStore); ok {
-		s.followUpHistoryStore = v
-	}
-	if v, ok := repo.(followUpQueueStore); ok {
-		s.followUpQueueStore = v
-	}
-	if v, ok := repo.(inProgressReminderStore); ok {
-		s.inProgressReminderStore = v
-	}
-	if v, ok := repo.(interviewDebriefStore); ok {
-		s.interviewDebriefStore = v
-	}
-	if v, ok := repo.(interviewEventReopener); ok {
-		s.interviewEventReopener = v
-	}
-	if v, ok := repo.(interviewLoopApplicationsStore); ok {
-		s.interviewLoopApplicationsStore = v
-	}
-	if v, ok := repo.(interviewPrepExtrasStore); ok {
-		s.interviewPrepExtrasStore = v
-	}
-	if v, ok := repo.(interviewReminderDeliveryStore); ok {
-		s.interviewReminderDeliveryStore = v
-	}
-	if v, ok := repo.(jobTargetStore); ok {
-		s.jobTargetStore = v
-	}
-	if v, ok := repo.(jobTrackedStore); ok {
-		s.jobTrackedStore = v
-	}
-	if v, ok := repo.(jobVisibilityStore); ok {
-		s.jobVisibilityStore = v
-	}
-	if v, ok := repo.(jobsForMatchByOwnerStore); ok {
-		s.jobsForMatchByOwnerStore = v
-	}
-	if v, ok := repo.(kitStore); ok {
-		s.kitStore = v
-	}
-	if v, ok := repo.(mailExportStore); ok {
-		s.mailExportStore = v
-	}
-	if v, ok := repo.(mailFlagStore); ok {
-		s.mailFlagStore = v
-	}
-	if v, ok := repo.(mailReplyIDStore); ok {
-		s.mailReplyIDStore = v
-	}
-	if v, ok := repo.(mailReplyTargetStore); ok {
-		s.mailReplyTargetStore = v
-	}
-	if v, ok := repo.(mailSenderTrustStore); ok {
-		s.mailSenderTrustStore = v
-	}
-	if v, ok := repo.(mailSignatureStore); ok {
-		s.mailSignatureStore = v
-	}
-	if v, ok := repo.(mailSummaryStore); ok {
-		s.mailSummaryStore = v
-	}
-	if v, ok := repo.(mailThreadStore); ok {
-		s.mailThreadStore = v
-	}
-	if v, ok := repo.(mailThreadTagStore); ok {
-		s.mailThreadTagStore = v
-	}
-	if v, ok := repo.(manualApplicationStore); ok {
-		s.manualApplicationStore = v
-	}
-	if v, ok := repo.(mockInterviewStore); ok {
-		s.mockInterviewStore = v
-	}
-	if v, ok := repo.(networkCrmStore); ok {
-		s.networkCrmStore = v
-	}
-	if v, ok := repo.(notificationEmailEnqueuer); ok {
-		s.notificationEmailEnqueuer = v
-	}
-	if v, ok := repo.(oauthStore); ok {
-		s.oauthStore = v
-	}
-	if v, ok := repo.(offerLifecycleStore); ok {
-		s.offerLifecycleStore = v
-	}
-	if v, ok := repo.(onboardingDeviceStore); ok {
-		s.onboardingDeviceStore = v
-	}
-	if v, ok := repo.(outboundMailCounter); ok {
-		s.outboundMailCounter = v
-	}
-	if v, ok := repo.(pipelinePolicyStore); ok {
-		s.pipelinePolicyStore = v
-	}
-	if v, ok := repo.(pipelineVelocityStore); ok {
-		s.pipelineVelocityStore = v
-	}
-	if v, ok := repo.(preferenceEditStore); ok {
-		s.preferenceEditStore = v
-	}
-	if v, ok := repo.(profileFillStore); ok {
-		s.profileFillStore = v
-	}
-	if v, ok := repo.(profilePatchStore); ok {
-		s.profilePatchStore = v
-	}
-	if v, ok := repo.(reapplyHistoryStore); ok {
-		s.reapplyHistoryStore = v
-	}
-	if v, ok := repo.(resumeSnapshotStore); ok {
-		s.resumeSnapshotStore = v
-	}
-	if v, ok := repo.(roleStore); ok {
-		s.roleStore = v
-	}
-	if v, ok := repo.(savedSameJobStore); ok {
-		s.savedSameJobStore = v
-	}
-	if v, ok := repo.(emailApplyRepairStore); ok {
-		s.emailApplyRepairStore = v
-	}
-	if v, ok := repo.(offerShareStore); ok {
-		s.offerShareStore = v
-	}
-	if v, ok := repo.(searchFunnelStore); ok {
-		s.searchFunnelStore = v
-	}
-	if v, ok := repo.(sentDatesStore); ok {
-		s.sentDatesStore = v
-	}
-	if v, ok := repo.(telegramLinkReader); ok {
-		s.telegramLinkReader = v
-	}
-	if v, ok := repo.(telegramStore); ok {
-		s.telegramStore = v
-	}
-	if v, ok := repo.(trackedApplicationAdvancer); ok {
-		s.trackedApplicationAdvancer = v
-	}
-	if v, ok := repo.(trackedJobFinder); ok {
-		s.trackedJobFinder = v
-	}
-	if v, ok := repo.(unansweredApplicationsCloser); ok {
-		s.unansweredApplicationsCloser = v
-	}
-	if v, ok := repo.(usageReleaser); ok {
-		s.usageReleaser = v
-	}
-	if v, ok := repo.(usageStore); ok {
-		s.usageStore = v
-	}
-	if v, ok := repo.(waitingMatchesLister); ok {
-		s.waitingMatchesLister = v
-	}
-	if v, ok := repo.(weeklyReportStore); ok {
-		s.weeklyReportStore = v
-	}
-	if v, ok := repo.(withdrawalContactStore); ok {
-		s.withdrawalContactStore = v
-	}
-	if v, ok := repo.(workSearchStore); ok {
-		s.workSearchStore = v
-	}
-	return s
 }
 
 func (h *Handler) storesView() *handlerStores {
@@ -506,6 +307,7 @@ var (
 	_ applicationFollowUpWriter      = (*Repository)(nil)
 	_ applicationForJobReader        = (*Repository)(nil)
 	_ applicationLeadDefaultsStore   = (*Repository)(nil)
+	_ applicationPageReader          = (*Repository)(nil)
 	_ applyIdentityStore             = (*Repository)(nil)
 	_ atsTelemetryStore              = (*Repository)(nil)
 	_ autoApplyAdminStatsStore       = (*Repository)(nil)
@@ -521,6 +323,7 @@ var (
 	_ creditSnapshotReader           = (*Repository)(nil)
 	_ dailyPlanStatsStore            = (*Repository)(nil)
 	_ deviceNotesStore               = (*Repository)(nil)
+	_ emailApplyRepairStore          = (*Repository)(nil)
 	_ emailApplySendGuardStore       = (*Repository)(nil)
 	_ emailThreadLister              = (*Repository)(nil)
 	_ expiredRecordsPruner           = (*Repository)(nil)
@@ -562,9 +365,8 @@ var (
 	_ networkCrmStore                = (*Repository)(nil)
 	_ notificationEmailEnqueuer      = (*Repository)(nil)
 	_ oauthStore                     = (*Repository)(nil)
-	_ emailApplyRepairStore          = (*Repository)(nil)
-	_ offerShareStore                = (*Repository)(nil)
 	_ offerLifecycleStore            = (*Repository)(nil)
+	_ offerShareStore                = (*Repository)(nil)
 	_ onboardingDeviceStore          = (*Repository)(nil)
 	_ outboundMailCounter            = (*Repository)(nil)
 	_ pipelinePolicyStore            = (*Repository)(nil)

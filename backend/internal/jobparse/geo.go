@@ -8,7 +8,9 @@ import (
 const unitedStatesCountry = "United States"
 
 var (
-	usMentionRe       = regexp.MustCompile(`(?i)(?:\b(?:united states(?: of america)?|u\.?s\.?a\.?|america)\b|\bus\b|\bu\.s\.)`)
+	usMentionRe       = regexp.MustCompile(`(?i)(?:\b(?:united states(?: of america)?|u\.?s\.?a\.?)\b|\bus\b|\bu\.s\.)`)
+	nonUSAmericaRe    = regexp.MustCompile(`(?i)\b(?:latin|south|north|central)\s+america\b`)
+	americaWordRe     = regexp.MustCompile(`(?i)\bamerica\b`)
 	usCityRe          = regexp.MustCompile(`(?i)\b(?:new york city|san francisco|bay area|sf bay|silicon valley|los angeles|seattle|boston|austin|chicago|denver|washington,? d\.?c\.?|atlanta|miami|dallas|houston|san diego|san jose|palo alto|mountain view|menlo park|sunnyvale|redmond|pittsburgh|philadelphia|salt lake city|raleigh|nashville|phoenix|minneapolis|detroit|brooklyn|manhattan)\b`)
 	usCityShortRe     = regexp.MustCompile(`^(?:NYC|SF|LA|DC|SF Bay|NY|SFBA)$`)
 	locationSplitRe   = regexp.MustCompile(`[,;/|()]+`)
@@ -95,7 +97,7 @@ var geoCountryAliases = func() map[string]string {
 		"united states": "US", "united states of america": "US", "usa": "US", "u.s.": "US",
 		"u.s.a.": "US", "u.s": "US", "u.s.a": "US", "us": "US", "america": "US",
 		"dominican republic": "DO", "puerto rico": "PR", "new zealand": "NZ",
-		"united kingdom": "GB", "uk": "GB", "u.k.": "GB", "great britain": "GB", "britain": "GB",
+		"united kingdom": "GB", "uk": "GB", "u.k.": "GB", "u.k": "GB", "great britain": "GB", "britain": "GB",
 		"england": "GB", "scotland": "GB", "wales": "GB", "northern ireland": "GB",
 		"germany": "DE", "deutschland": "DE", "canada": "CA", "india": "IN", "israel": "IL",
 		"south korea": "KR", "korea": "KR", "philippines": "PH", "indonesia": "ID",
@@ -210,6 +212,28 @@ func hasUSCityState(location string) bool {
 	return false
 }
 
+func mentionsUS(lower string) bool {
+	if usMentionRe.MatchString(lower) {
+		return true
+	}
+	return americaWordRe.MatchString(lower) && !nonUSAmericaRe.MatchString(lower)
+}
+
+func resolveCollisionCityCountry(location string) string {
+	matches := usStateTrailingRe.FindAllStringSubmatch(location, -1)
+	for _, m := range matches {
+		if len(m) < 3 {
+			continue
+		}
+		city := strings.ToLower(strings.TrimSpace(m[1]))
+		code := strings.ToUpper(m[2])
+		if want, ok := geoCollisionCityCountries[city]; ok && want == code {
+			return CountryNameForCode(want)
+		}
+	}
+	return ""
+}
+
 // ResolveCountry resolves a canonical country name from a free-text location string.
 func ResolveCountry(location string) string {
 	raw := strings.TrimSpace(location)
@@ -218,11 +242,18 @@ func ResolveCountry(location string) string {
 	}
 	expanded := expandLocationCountryCodes(raw)
 	lower := strings.ToLower(expanded)
+	if country := resolveCollisionCityCountry(expanded); country != "" {
+		return country
+	}
 	switch {
-	case usMentionRe.MatchString(lower), hasUSCityState(expanded), namesUSCity(expanded):
+	case mentionsUS(lower), hasUSCityState(expanded), namesUSCity(expanded):
 		return unitedStatesCountry
+	case strings.Contains(lower, "australia"), strings.Contains(lower, "sydney"),
+		strings.Contains(lower, "melbourne"):
+		return "Australia"
 	case strings.Contains(lower, "united kingdom"), strings.Contains(lower, "england"),
-		strings.Contains(lower, "scotland"), strings.Contains(lower, "wales"),
+		strings.Contains(lower, "scotland"),
+		(strings.Contains(lower, "wales") && !strings.Contains(lower, "new south wales")),
 		ukCountryCodeRe.MatchString(lower):
 		return "United Kingdom"
 	case strings.Contains(lower, "canada"), caCountryCodeRe.MatchString(lower) &&

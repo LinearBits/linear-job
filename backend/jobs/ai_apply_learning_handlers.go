@@ -133,11 +133,19 @@ func (h *Handler) handleReviewAIApplyRunAnswers(w http.ResponseWriter, r *http.R
 			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "review save failed")
 			return
 		}
+		seenKeys := map[string]bool{}
 		for _, a := range answers {
 			if a.Review == "" && libraryWorthy(a) {
+				normKey := normalizeQuestion(a.Label)
+				if normKey != "" && seenKeys[normKey] {
+					continue
+				}
 				if err := h.saveLibraryAnswer(ctx, p.ID, "", a.Label, a.Answer, library); err != nil {
 					slog.WarnContext(r.Context(), "jobs: saving reviewed answer failed", "profile", p.ID, "error", err)
 					continue
+				}
+				if normKey != "" {
+					seenKeys[normKey] = true
 				}
 				saved++
 			}
@@ -238,6 +246,9 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	if h.refuseWhileImpersonating(w, r) {
+		return
+	}
 	var body struct {
 		Key      string `json:"key"`
 		Question string `json:"question"`
@@ -289,6 +300,9 @@ func (h *Handler) handleAnswerAnswerRequest(w http.ResponseWriter, r *http.Reque
 func (h *Handler) handleDismissAnswerRequest(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
+		return
+	}
+	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
 	var body struct {
@@ -357,6 +371,9 @@ func (h *Handler) handleAddRejectionPattern(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
+	if h.refuseWhileImpersonating(w, r) {
+		return
+	}
 	var body struct {
 		Kind  string `json:"kind"`
 		Label string `json:"label"`
@@ -390,6 +407,9 @@ func (h *Handler) handleAddRejectionPattern(w http.ResponseWriter, r *http.Reque
 func (h *Handler) handleRemoveRejectionPattern(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
+		return
+	}
+	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
 	var body struct {

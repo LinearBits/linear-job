@@ -1,11 +1,15 @@
-import { useId, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { PencilIcon, UserPlusIcon } from 'lucide-react';
 import {
   DialogShortcutHint,
+  DialogStepFooter,
+  DialogStepTabs,
+  dialogTabPanelProps,
   QuickFillChips,
   SyntaxClauseChip,
+  useDialogTabs,
+  type DialogStepTabItem,
 } from '@linearbits/design/ui/DialogStudio';
-import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
 import {
@@ -15,6 +19,7 @@ import {
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { followUpInstant, localDay } from '../followUpDay';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
 import { SideSheet, SideSheetCancel } from '../SideSheet';
 import {
   FIELD,
@@ -88,11 +93,20 @@ function changedFields(from: ContactDraft, to: ContactDraft): Parameters<typeof 
 export function ContactSheet({
   contact,
   initialCompany = '',
+  pagination,
   onClose,
   onSaved,
 }: {
   contact?: NetworkContactOverview;
   initialCompany?: string;
+  pagination?:
+    | {
+        readonly currentIndex: number;
+        readonly total: number;
+        readonly onPrev: () => void;
+        readonly onNext: () => void;
+      }
+    | undefined;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -147,6 +161,27 @@ export function ContactSheet({
     onSaved();
   };
 
+  const tabIds = useMemo(() => ['person', 'followup'] as const, []);
+  const tabs = useDialogTabs(tabIds, { resetKey: contact?.id ?? initialCompany });
+  const followUpCount =
+    [draft.email, draft.linkedinUrl, draft.nextFollowUpAt, draft.tags].filter(
+      (v) => v.trim() !== '',
+    ).length + (draft.leadStatus !== 'new' ? 1 : 0);
+  const stepTabItems: readonly DialogStepTabItem<'person' | 'followup'>[] = [
+    {
+      id: 'person',
+      label: 'Person & Role',
+      description: ready ? draft.companyName.trim() : 'Required',
+      status: ready ? 'complete' : 'pending',
+    },
+    {
+      id: 'followup',
+      label: 'Reach & Follow-up',
+      description: followUpCount > 0 ? `${followUpCount} set` : 'Optional',
+      status: followUpCount > 0 ? 'complete' : 'optional',
+    },
+  ];
+
   return (
     <SideSheet
       title={contact ? `Edit ${contact.fullName}` : 'Add contact'}
@@ -156,25 +191,54 @@ export function ContactSheet({
           : 'Someone who can refer you or tell you about the team'
       }
       icon={contact ? PencilIcon : UserPlusIcon}
+      hue="amber"
+      loading={busy}
+      actions={
+        pagination ? (
+          <JobsRecordNav
+            currentIndex={pagination.currentIndex}
+            total={pagination.total}
+            onPrev={pagination.onPrev}
+            onNext={pagination.onNext}
+            label="Contact pagination"
+            prevLabel="Previous contact"
+            nextLabel="Next contact"
+            disabled={busy || dirty}
+          />
+        ) : undefined
+      }
       onClose={onClose}
+      onSubmitShortcut={ready && !busy ? () => void save() : undefined}
       dirty={dirty}
       discardBody="This contact has not been saved."
       busy={busy}
-      shortcutHint={<DialogShortcutHint label="to save" />}
+      scrollResetKey={tabs.activeTab}
+      tabs={
+        <DialogStepTabs
+          idPrefix={formId}
+          surface="studio"
+          aria-label="Contact sections"
+          items={stepTabItems}
+          value={tabs.activeTab}
+          onChange={tabs.setActiveTab}
+        />
+      }
+      shortcutHint={null}
       footer={
-        <>
-          <SideSheetCancel />
-          <Button
-            type="submit"
-            form={formId}
-            size="sm"
-            variant="primary"
-            loading={busy}
-            disabled={!ready}
-          >
-            Save contact
-          </Button>
-        </>
+        <DialogStepFooter
+          stepIndex={tabs.stepIndex}
+          stepCount={tabs.stepCount}
+          nextStepLabel={tabs.nextTabId === 'followup' ? 'Reach & Follow-up' : undefined}
+          onBack={tabs.goBack}
+          onNext={tabs.goNext}
+          cancel={<SideSheetCancel />}
+          leading={<DialogShortcutHint label="to save" />}
+          formId={formId}
+          submitLabel="Save contact"
+          submitDisabled={!ready}
+          submitting={busy}
+          allowEarlySubmit={ready}
+        />
       }
     >
       <form
@@ -185,128 +249,144 @@ export function ContactSheet({
           void save();
         }}
       >
-        <label className="grid gap-1">
-          <span className="font-medium text-ink2">Full name</span>
-          <input
-            required
-            autoFocus
-            value={draft.fullName}
-            onChange={(e) => set({ fullName: e.target.value })}
-            placeholder="Sam Lee"
-            className={FIELD}
-          />
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">Company</span>
-            <input
-              required
-              value={draft.companyName}
-              onChange={(e) => set({ companyName: e.target.value })}
-              placeholder="Stripe"
-              className={FIELD}
-            />
-          </label>
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">Title or team</span>
-            <input
-              value={draft.role}
-              onChange={(e) => set({ role: e.target.value })}
-              placeholder="Engineering manager"
-              className={FIELD}
-            />
-          </label>
-        </div>
-        <label className="grid gap-1">
-          <span className="font-medium text-ink2">Relationship</span>
-          <select
-            value={draft.relationship}
-            onChange={(e) => set({ relationship: e.target.value as ContactRelationship })}
-            className={FIELD}
-          >
-            {relationships.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">
-              Email <span className="font-normal text-ink3">(optional)</span>
-            </span>
-            <input
-              type="email"
-              value={draft.email}
-              onChange={(e) => set({ email: e.target.value })}
-              className={FIELD}
-            />
-          </label>
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">
-              LinkedIn URL <span className="font-normal text-ink3">(optional)</span>
-            </span>
-            <input
-              type="url"
-              value={draft.linkedinUrl}
-              onChange={(e) => set({ linkedinUrl: e.target.value })}
-              placeholder="https://linkedin.com/in/…"
-              className={FIELD}
-            />
-          </label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1">
-            <span className="font-medium text-ink2">Lead status</span>
-            <select
-              value={draft.leadStatus}
-              onChange={(e) => set({ leadStatus: e.target.value as ContactLeadStatus })}
-              className={FIELD}
-            >
-              {LEAD_STATUS_OPTIONS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="grid gap-1">
-            <div className="flex items-center gap-1.5 font-medium text-ink2">
-              <label htmlFor={`${formId}-followup`}>Next follow-up</label>
-              <SyntaxClauseChip>optional</SyntaxClauseChip>
+        {tabs.activeTab === 'person' ? (
+          <div className="grid gap-3" {...dialogTabPanelProps(formId, 'person')}>
+            <label className="grid gap-1">
+              <span className="font-medium text-ink2">Full name</span>
+              <input
+                name="fullName"
+                required
+                autoFocus
+                value={draft.fullName}
+                onChange={(e) => set({ fullName: e.target.value })}
+                placeholder="Sam Lee"
+                className={FIELD}
+              />
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1">
+                <span className="font-medium text-ink2">Company</span>
+                <input
+                  name="companyName"
+                  required
+                  value={draft.companyName}
+                  onChange={(e) => set({ companyName: e.target.value })}
+                  placeholder="Stripe"
+                  className={FIELD}
+                />
+              </label>
+              <label className="grid gap-1">
+                <span className="font-medium text-ink2">Title or team</span>
+                <input
+                  name="role"
+                  value={draft.role}
+                  onChange={(e) => set({ role: e.target.value })}
+                  placeholder="Engineering manager"
+                  className={FIELD}
+                />
+              </label>
             </div>
-            <input
-              id={`${formId}-followup`}
-              type="date"
-              value={draft.nextFollowUpAt}
-              onChange={(e) => set({ nextFollowUpAt: e.target.value })}
-              className={FIELD}
-            />
-            <QuickFillChips
-              label="Quick follow-up date"
-              activeValue={draft.nextFollowUpAt}
-              onPick={(value) => set({ nextFollowUpAt: value })}
-              options={[3, 7, 14, 30].map((days) => {
-                const d = new Date();
-                d.setDate(d.getDate() + days);
-                const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                return { label: `+${days}d`, value: iso };
-              })}
-            />
+            <label className="grid gap-1">
+              <span className="font-medium text-ink2">Relationship</span>
+              <select
+                name="relationship"
+                value={draft.relationship}
+                onChange={(e) => set({ relationship: e.target.value as ContactRelationship })}
+                className={FIELD}
+              >
+                {relationships.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-        </div>
-        <label className="grid gap-1">
-          <span className="font-medium text-ink2">
-            Tags <span className="font-normal text-ink3">(optional, comma separated)</span>
-          </span>
-          <input
-            value={draft.tags}
-            onChange={(e) => set({ tags: e.target.value })}
-            placeholder="e.g. w2-contract, golang, recruiter"
-            className={FIELD}
-          />
-        </label>
+        ) : (
+          <div className="grid gap-3" {...dialogTabPanelProps(formId, 'followup')}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1">
+                <span className="font-medium text-ink2">
+                  Email <span className="font-normal text-ink3">(optional)</span>
+                </span>
+                <input
+                  name="email"
+                  type="email"
+                  value={draft.email}
+                  onChange={(e) => set({ email: e.target.value })}
+                  className={FIELD}
+                />
+              </label>
+              <label className="grid gap-1">
+                <span className="font-medium text-ink2">
+                  LinkedIn URL <span className="font-normal text-ink3">(optional)</span>
+                </span>
+                <input
+                  name="linkedinUrl"
+                  type="url"
+                  value={draft.linkedinUrl}
+                  onChange={(e) => set({ linkedinUrl: e.target.value })}
+                  placeholder="https://linkedin.com/in/…"
+                  className={FIELD}
+                />
+              </label>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="grid gap-1">
+                <span className="font-medium text-ink2">Lead status</span>
+                <select
+                  name="leadStatus"
+                  value={draft.leadStatus}
+                  onChange={(e) => set({ leadStatus: e.target.value as ContactLeadStatus })}
+                  className={FIELD}
+                >
+                  {LEAD_STATUS_OPTIONS.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="grid gap-1">
+                <div className="flex items-center gap-1.5 font-medium text-ink2">
+                  <label htmlFor={`${formId}-followup`}>Next follow-up</label>
+                  <SyntaxClauseChip>optional</SyntaxClauseChip>
+                </div>
+                <input
+                  id={`${formId}-followup`}
+                  name="nextFollowUpAt"
+                  type="date"
+                  value={draft.nextFollowUpAt}
+                  onChange={(e) => set({ nextFollowUpAt: e.target.value })}
+                  className={FIELD}
+                />
+                <QuickFillChips
+                  label="Quick follow-up date"
+                  activeValue={draft.nextFollowUpAt}
+                  onPick={(value) => set({ nextFollowUpAt: value })}
+                  options={[3, 7, 14, 30].map((days) => {
+                    const d = new Date();
+                    d.setDate(d.getDate() + days);
+                    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    return { label: `+${days}d`, value: iso };
+                  })}
+                />
+              </div>
+            </div>
+            <label className="grid gap-1">
+              <span className="font-medium text-ink2">
+                Tags <span className="font-normal text-ink3">(optional, comma separated)</span>
+              </span>
+              <input
+                name="tags"
+                value={draft.tags}
+                onChange={(e) => set({ tags: e.target.value })}
+                placeholder="e.g. w2-contract, golang, recruiter"
+                className={FIELD}
+              />
+            </label>
+          </div>
+        )}
       </form>
     </SideSheet>
   );

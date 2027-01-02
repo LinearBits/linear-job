@@ -3,7 +3,16 @@ import { configureExtensionStorageTarget } from '@linearbits/shell-kit/persisten
 import { serviceApiUrl } from '@linearbits/shared/api';
 import { publicAppUrl } from '@linearbits/shared/api/config';
 import { EntitlementsProvider } from '@linearbits/shared/billing/EntitlementsProvider';
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from 'react';
+import { Loader2Icon, LogInIcon } from 'lucide-react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AppHeaderProvider } from '@linearbits/shell-kit/chrome/AppHeaderContext';
 import { AppConfirmDialogHost } from '@linearbits/shell-kit/chrome/AppConfirmDialogHost';
@@ -28,6 +37,7 @@ import {
   useAuthDialogRequest,
 } from '@linearbits/shell-kit/session/authDialogStore';
 import { writeSignedInHint } from '@linearbits/shell-kit/session/signedInHint';
+import { useProductTheme } from '@linearbits/shell-kit/config/productTheme';
 import { DEFAULT_SITE_CONFIG } from './lib/siteConfig';
 import { pagePath, registerRouterNavigate } from './lib/navigation/appRoute';
 import {
@@ -37,6 +47,8 @@ import {
   type WorkspaceNavigationCtx,
 } from './store/workspace/useWorkspace';
 import { JobsApp } from '../apps/jobs/JobsApp';
+import { JobsOverlayProvider } from '../apps/jobs/design/components/JobsOverlayContext';
+import { JobsDialog, JobsDialogCancel } from '../apps/jobs/shell/components/JobsDialog';
 
 const standaloneQueryClient = new QueryClient({
   defaultOptions: {
@@ -51,12 +63,17 @@ registerQueryRuntime({
 
 function AuthDialogHost({ auth }: { auth: AuthApi }) {
   const req = useAuthDialogRequest();
+  const formId = useId();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!req) return null;
+
+  const handleClose = () => {
+    if (!submitting) closeAuthDialog({ signedIn: false }, req.id);
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -72,58 +89,75 @@ function AuthDialogHost({ auth }: { auth: AuthApi }) {
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Sign in to Linear Jobs"
-      className="fixed inset-0 z-[var(--z-auth,240)] grid place-items-center bg-black/60 p-4"
-    >
-      <div className="w-full max-w-sm rounded-xl border border-border-default bg-surface-100 p-5 shadow-xl">
-        <h2 className="text-base font-semibold text-foreground">Sign in to Linear Jobs</h2>
-        <p className="mt-1 text-xs text-foreground-light">
-          Use your LinearBits account credentials to sync applications, résumés, and AI Apply runs.
-        </p>
-        <form onSubmit={handleSubmit} className="mt-4 space-y-3">
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-foreground-light">Email or username</span>
-            <input
-              type="text"
-              required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              className="w-full rounded-md border border-border-default bg-surface-200 px-3 py-1.5 text-sm text-foreground"
-            />
-          </label>
-          <label className="block space-y-1 text-xs">
-            <span className="font-medium text-foreground-light">Password</span>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-md border border-border-default bg-surface-200 px-3 py-1.5 text-sm text-foreground"
-            />
-          </label>
-          {error ? <p className="text-xs text-bad">{error}</p> : null}
-          <div className="flex items-center justify-end gap-2 pt-2">
+    <JobsOverlayProvider hue="teal">
+      <JobsDialog
+        open
+        size="small"
+        hue="teal"
+        icon={LogInIcon}
+        title="Sign in to Linear Jobs"
+        subtitle="Use your LinearBits account credentials to sync applications, résumés, and AI Apply runs."
+        loading={submitting}
+        busy={submitting}
+        onClose={handleClose}
+        footer={
+          <>
+            <JobsDialogCancel />
             <button
-              type="button"
-              onClick={() => closeAuthDialog({ signedIn: false }, req.id)}
-              className="rounded-md border border-border-default px-3 py-1.5 text-xs font-medium text-foreground-light"
-            >
-              Cancel
-            </button>
-            <button
+              tabIndex={submitting ? -1 : 0}
               type="submit"
+              form={formId}
               disabled={submitting}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-semibold text-accent-contrast disabled:opacity-60"
+              className="jobs-btn-hue"
             >
+              {submitting ? (
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <LogInIcon className="h-3.5 w-3.5" aria-hidden />
+              )}
               {submitting ? 'Signing in…' : 'Sign in'}
             </button>
-          </div>
+          </>
+        }
+      >
+        <form id={formId} onSubmit={(e) => void handleSubmit(e)} className="grid gap-3">
+          <label className="grid gap-1 text-xs font-medium text-foreground-light">
+            Email or username
+            <input
+              type="text"
+              name="identifier"
+              required
+              autoComplete="username"
+              spellCheck={false}
+              value={identifier}
+              disabled={submitting}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="alex@example.com"
+              className="h-9 rounded-lg border border-border-default bg-surface-200 px-3 text-sm text-foreground focus:border-[var(--jh)] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+            />
+          </label>
+          <label className="grid gap-1 text-xs font-medium text-foreground-light">
+            Password
+            <input
+              type="password"
+              name="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              disabled={submitting}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="h-9 rounded-lg border border-border-default bg-surface-200 px-3 text-sm text-foreground focus:border-[var(--jh)] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+            />
+          </label>
+          {error ? (
+            <p role="alert" className="text-xs text-bad">
+              {error}
+            </p>
+          ) : null}
         </form>
-      </div>
-    </div>
+      </JobsDialog>
+    </JobsOverlayProvider>
   );
 }
 
@@ -268,9 +302,10 @@ function WorkspaceContextBridge({ children }: { children: ReactNode }) {
       }),
     [navigate],
   );
+  const theme = useProductTheme();
   const appearance = useMemo<WorkspaceAppearanceCtx>(
-    () => ({ theme: 'dark', density: 'compact', palette: 'default' }),
-    [],
+    () => ({ theme, density: 'compact', palette: 'default' }),
+    [theme],
   );
   const coreBase = publicAppUrl().replace(/\/+$/, '');
   const navigation = useMemo<WorkspaceNavigationCtx>(

@@ -47,10 +47,17 @@ const contact = {
 const dialog = <FollowUpQueueDialog open onClose={vi.fn()} />;
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
 
+let serverQueue: (typeof role)[] = [];
 beforeEach(() => {
   vi.resetAllMocks();
-  api.listFollowUpQueue.mockResolvedValue([role]);
-  api.actOnFollowUp.mockResolvedValue({ ok: true, data: { ok: true } });
+  serverQueue = [role];
+  api.listFollowUpQueue.mockImplementation(async () => [...serverQueue]);
+  api.actOnFollowUp.mockImplementation(async (body: { targetType?: string; contactId?: string; applicationId?: string }) => {
+    serverQueue = serverQueue.filter((item) =>
+      body.targetType === 'contact' ? item.contactId !== body.contactId : item.targetType === 'contact' || item.applicationId !== body.applicationId,
+    );
+    return { ok: true, data: { ok: true } };
+  });
 });
 afterEach(() => {
   cleanup();
@@ -99,9 +106,7 @@ describe('follow-up queue', () => {
   });
 
   it('refuses deceptive LinkedIn links and does not hide rejected changes', async () => {
-    api.listFollowUpQueue.mockResolvedValue([
-      { ...role, linkedinUrl: 'https://linkedin.com.example.test/in/person' },
-    ]);
+    serverQueue = [{ ...role, linkedinUrl: 'https://linkedin.com.example.test/in/person' }];
     api.actOnFollowUp.mockResolvedValueOnce({ ok: false, error: 'Reconnect' });
     render(dialog);
     await screen.findByText('Engineer · Example');
@@ -114,12 +119,15 @@ describe('follow-up queue', () => {
   });
 
   it('keeps contact and application updates independent, including pending actions', async () => {
-    api.listFollowUpQueue.mockResolvedValue([role, contact]);
+    serverQueue = [role, contact];
     let resolve!: (value: unknown) => void;
     api.actOnFollowUp.mockImplementationOnce(
       () =>
         new Promise((done) => {
-          resolve = done;
+          resolve = () => {
+            serverQueue = serverQueue.filter((item) => item.targetType === 'contact' || item.applicationId !== role.applicationId);
+            done({ ok: true, data: { ok: true } });
+          };
         }),
     );
     render(dialog);

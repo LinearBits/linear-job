@@ -191,8 +191,14 @@ func (d *pdfDoc) gap(h float64) { d.y -= h }
 // LINEAR_RESUME_PDF_ENGINE=typst is set.
 func BuildResumePDF(mapping json.RawMessage) ([]byte, error) {
 	if (strings.EqualFold(config.ResumePDFEngine(), "typst") || containsNonWinAnsi(mapping)) && TypstAvailable() {
-		return BuildResumePDFTypst(mapping)
+		if data, err := BuildResumePDFTypst(mapping); err == nil {
+			return data, nil
+		}
 	}
+	return buildHandSetPDFFromMapping(mapping)
+}
+
+func buildHandSetPDFFromMapping(mapping json.RawMessage) ([]byte, error) {
 	var m Mapping
 	if err := json.Unmarshal(mapping, &m); err != nil {
 		return nil, err

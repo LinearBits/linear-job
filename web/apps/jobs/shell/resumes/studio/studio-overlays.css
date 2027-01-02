@@ -202,7 +202,7 @@
 }
 @media (min-width: 768px) {
   .jobs-app .rstudio-export-dialog__grid {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   }
 }
 .jobs-app .rstudio-export-dialog__preview-col {

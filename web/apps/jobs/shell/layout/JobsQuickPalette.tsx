@@ -18,6 +18,7 @@ import {
   SearchIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   StarIcon,
   XIcon,
   type LucideIcon,
@@ -28,9 +29,12 @@ import { useFeatureFlagReader } from '@/platform/config/useSiteConfigFeatures';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { inboxPath, JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { jobsModuleForPath, type JobsModuleFlag } from '@jobs/lib/jobsModules';
+import { useJobsOverlayTheme } from '@jobs/design/components/JobsOverlayContext';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JOBS_DESTINATIONS } from '@jobs/shell/nav/jobsNav';
+import { jobsFeatureRegistry } from '@jobs/lib/featureRegistry';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
 
 interface PaletteEntry {
@@ -132,6 +136,7 @@ export function JobsQuickPalette({
   const navigate = useNavigate();
   const readFlag = useFeatureFlagReader();
   const { prefs, toggleDensity, update, clearHiddenJobs } = useJobsUiPrefs();
+  const overlay = useJobsOverlayTheme();
   const studio = useJobsStudioOptional();
   const dockInline = useStudioDockInline();
   const [query, setQuery] = useState('');
@@ -220,6 +225,19 @@ export function JobsQuickPalette({
         path: JOBS_PATHS.applyTemplates,
         run: () => go(templatesPath({ family: 'offer' })),
       },
+      ...jobsFeatureRegistry.listAll().map((tool): PaletteEntry => ({
+        id: `tool-${tool.id}`,
+        label: tool.label,
+        group: 'Action',
+        detail: tool.shortLabel,
+        icon: SparklesIcon,
+        keywords: `${tool.keywords} ${tool.summary}`,
+        ...(tool.flag ? { flag: tool.flag } : {}),
+        run: () => {
+          onClose();
+          openJobsTool(tool.id);
+        },
+      })),
       ...(onOpenShortcuts
         ? [
             {
@@ -354,7 +372,10 @@ export function JobsQuickPalette({
 
   return createPortal(
     <div
-      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[var(--z-modal,100)] flex items-start justify-center p-3 pt-[10vh]"
+      data-hue={overlay.hue}
+      data-density={overlay.density}
+      data-jobs-ui-density={overlay.uiDensity ?? prefs.density}
+      className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[70] flex items-start justify-center p-3 pt-[10vh]"
       role="presentation"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -366,15 +387,18 @@ export function JobsQuickPalette({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-xl overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 shadow-theme-xl outline-none"
+        data-instant="true"
+        className="jobs-dialog w-full max-w-xl overflow-hidden outline-none"
       >
-        <div className="flex items-center gap-2 border-b border-border-default px-3 py-2">
+        <div className="jobs-dialog__head flex items-center gap-2 px-3 py-2">
           <SearchIcon className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
           <h2 id={titleId} className="sr-only">
             Jobs quick switcher
           </h2>
           <input
             ref={inputRef}
+            id="jobs-quick-palette-search"
+            name="quickPaletteSearch"
             type="search"
             role="combobox"
             aria-expanded={filtered.length > 0}

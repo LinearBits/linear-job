@@ -175,17 +175,28 @@ func (r *Repository) candidateHold(ctx context.Context, tx pgx.Tx, pid pgtype.UU
 	if c.siteKey == "" {
 		return nil, nil
 	}
+	// Per-site daily caps depend on run origin (auto/hybrid/manual), so check
+	// them before consulting or populating the origin-independent siteHolds cache.
+	if snap != nil {
+		if st := snap.starts[c.siteKey]; st.count >= l.PerSiteDailyMax && st.oldest != nil {
+			return &AIApplyHold{aiHoldSiteDaily, st.oldest.Add(24 * time.Hour)}, nil
+		}
+	}
 	if hold, seen := siteHolds[c.siteKey]; seen {
 		return hold, nil
 	}
 	if hold := snapshotHold(c, l, pacing.Config.Site, now, snap); hold != nil {
-		siteHolds[c.siteKey] = hold
+		if hold.Reason != aiHoldSiteDaily {
+			siteHolds[c.siteKey] = hold
+		}
 		return hold, nil
 	}
 	hold, err := siteHold(ctx, tx, pid, c, l, pacing.Config.Site, now, true)
 	if err != nil {
 		return nil, err
 	}
-	siteHolds[c.siteKey] = hold
+	if hold == nil || hold.Reason != aiHoldSiteDaily {
+		siteHolds[c.siteKey] = hold
+	}
 	return hold, nil
 }

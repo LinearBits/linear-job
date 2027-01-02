@@ -344,14 +344,14 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
   const [skipped, setSkipped] = useState<ReadonlySet<SetupStep>>(() => new Set());
   const [selectedStep, setSelectedStep] = useState<SetupStep | null>(null);
 
+  const reqSeqRef = useRef(0);
   const refresh = useCallback(() => {
+    const seq = ++reqSeqRef.current;
     getSetupStatus()
-      .then((s) => {
-        setStatus(s);
-        setError(false);
-      })
-      .catch(() => setError(true));
+      .then((s) => { if (seq === reqSeqRef.current) { setStatus(s); setError(false); } })
+      .catch(() => { if (seq === reqSeqRef.current) setError(true); });
   }, []);
+  useEffect(() => () => { reqSeqRef.current += 1; }, []);
 
   useEffect(() => {
     if (signedIn) refresh();

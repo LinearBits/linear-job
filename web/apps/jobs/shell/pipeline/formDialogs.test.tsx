@@ -169,6 +169,12 @@ it.each(FIELDS)('%s asks before it drops a changed %s', async (_name, label, val
   if (value.startsWith('radio:')) {
     fireEvent.click(screen.getByRole('radio', { name: value.slice(6) }));
   } else {
+    if (!screen.queryByLabelText(label)) {
+      for (const tab of screen.queryAllByRole('tab')) {
+        fireEvent.click(tab);
+        if (screen.queryByLabelText(label)) break;
+      }
+    }
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
   fireEvent.keyDown(document, { key: 'Escape' });

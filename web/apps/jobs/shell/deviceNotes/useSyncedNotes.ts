@@ -45,6 +45,11 @@ function readRoleNote(jobId: string, owner: string, anonymousId: string | null):
  */
 function useDebouncedSave() {
   const pending = useRef<{ timer: ReturnType<typeof setTimeout>; save: () => void } | null>(null);
+  const cancel = useCallback(() => {
+    if (!pending.current) return;
+    clearTimeout(pending.current.timer);
+    pending.current = null;
+  }, []);
   const flush = useCallback(() => {
     const current = pending.current;
     if (!current) return;
@@ -59,7 +64,7 @@ function useDebouncedSave() {
     },
     [flush],
   );
-  return { schedule, flush };
+  return { schedule, flush, cancel };
 }
 
 /**
@@ -83,13 +88,18 @@ export function useUploadDeviceNotes(): void {
  * server refused the note (too long, too many notes), until it is edited.
  */
 export function useSyncedRoleNote(jobId: string): [string, (next: string) => void, string | null] {
-  const { queryClient } = useAppRuntime();
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
   const { account, anonymousId, signedIn, impersonating } = useNotesAccount();
-  const owner = account ?? GUEST_OWNER;
-  const syncs = signedIn && isServerJobId(jobId);
+  const owner = jobsAccountScope(runtime);
+  const syncs = signedIn && owner === account && isServerJobId(jobId);
   const [note, setNote] = useState(() => readRoleNote(jobId, owner, anonymousId));
   const [problem, setProblem] = useState<string | null>(null);
-  const { schedule, flush } = useDebouncedSave();
+  const activeRef = useRef({ owner, jobId });
+  activeRef.current = { owner, jobId };
+  const { schedule, flush, cancel } = useDebouncedSave();
+
+  useEffect(() => runtime.onAccountReset(cancel), [cancel, runtime]);
 
   const syncQuery = useQuery(
     {
@@ -129,19 +139,20 @@ export function useSyncedRoleNote(jobId: string): [string, (next: string) => voi
   const update = useCallback(
     (next: string) => {
       setNote(next);
+      if (!jobsAccountScopeWritable(runtime)) return;
       writeLocalRoleNote(jobId, owner, next);
       if (!syncs || impersonating) return;
       markEdited(owner, roleNoteKey(jobId));
       setProblem(null);
-      schedule(
-        () =>
-          void syncRoleNote(owner, jobId).then((result) => {
-            if (readLocalRoleNote(jobId, owner) === result.value)
-              setProblem(result.refused ?? null);
-          }),
-      );
+      schedule(() => {
+        if (jobsAccountScope(runtime) !== owner || !jobsAccountScopeWritable(runtime)) return;
+        void syncRoleNote(owner, jobId).then((result) => {
+          if (activeRef.current.owner !== owner || activeRef.current.jobId !== jobId) return;
+          if (readLocalRoleNote(jobId, owner) === result.value) setProblem(result.refused ?? null);
+        });
+      });
     },
-    [impersonating, jobId, owner, schedule, syncs],
+    [impersonating, jobId, owner, runtime, schedule, syncs],
   );
 
   return [note, update, problem];
@@ -168,7 +179,11 @@ export function useSyncedInterviewPad(): {
   padRef.current = pad;
   const [failed, setFailed] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const { schedule, flush } = useDebouncedSave();
+  const activeOwnerRef = useRef(owner);
+  activeOwnerRef.current = owner;
+  const { schedule, flush, cancel } = useDebouncedSave();
+
+  useEffect(() => runtime.onAccountReset(cancel), [cancel, runtime]);
 
   const syncQuery = useQuery(
     {
@@ -220,7 +235,9 @@ export function useSyncedInterviewPad(): {
       markEdited(owner, PAD_NOTE);
       setProblem(null);
       schedule(() => {
+        if (jobsAccountScope(runtime) !== owner || !jobsAccountScopeWritable(runtime)) return;
         void syncInterviewPad(owner, { runtime }).then((result) => {
+          if (activeOwnerRef.current !== owner) return;
           setFailed(!result.ok);
           setProblem(result.refused ?? null);
         });

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { BellIcon, CheckCheckIcon, Loader2Icon, LockKeyholeIcon, SettingsIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { useAppHeaderExtraNotificationHost } from '@/shell/jobsHostSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -96,6 +97,8 @@ function ago(iso: string, now: number): string {
 }
 
 function useJobsAlerts(active: boolean) {
+  const auth = useAuthOptional();
+  const accountKey = `${auth?.identityEpoch ?? 0}:${auth?.userId ?? 'guest'}`;
   const unread = useInboxUnread();
   const { reminders, status: reminderStatus, retry } = usePrivateReminders();
   const due = reminders?.due ?? 0;
@@ -120,6 +123,13 @@ function useJobsAlerts(active: boolean) {
         setError(err instanceof Error ? err.message : 'Could not load notifications');
       });
   }, []);
+
+  useEffect(() => {
+    requestVersion.current++;
+    setGroups(null);
+    setError(null);
+    setStatus('');
+  }, [accountKey]);
 
   useEffect(() => {
     if (!active) return;

@@ -129,7 +129,7 @@ func (h *Handler) spendHostedDraft(ctx context.Context, p *jobcontract.Profile) 
 	}, nil
 }
 
-func (h *Handler) WriteHostedDraftError(w http.ResponseWriter, err error) {
+func (h *Handler) WriteHostedDraftError(w http.ResponseWriter, r *http.Request, err error) {
 	var limit hostedDraftLimitError
 	switch {
 	case errors.As(err, &limit):
@@ -137,14 +137,14 @@ func (h *Handler) WriteHostedDraftError(w http.ResponseWriter, err error) {
 		body["error"] = limit.Error()
 		httputil.WriteJSON(w, http.StatusPaymentRequired, body)
 	case errors.Is(err, errHostedDraftPending):
-		httputil.WriteErr(w, http.StatusConflict, "A draft for this posting is already in progress. Try again when it finishes.")
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "A draft for this posting is already in progress. Try again when it finishes.")
 	case errors.Is(err, errHostedDraftSubject):
-		httputil.WriteErr(w, http.StatusNotFound, "Résumé not found or hosted drafts are unavailable.")
+		httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", "Résumé not found or hosted drafts are unavailable.")
 	case errors.Is(err, errHostedDraftUnavailable), errors.Is(err, jobcontract.ErrAllowanceUnavailable), errors.Is(err, resumeopenai.ErrCreditExhausted):
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "Hosted drafts are temporarily unavailable.")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "Hosted drafts are temporarily unavailable.")
 	default:
 		status, msg := resumeopenai.ErrorResponse(err, "hosted draft failed")
-		httputil.LogAndWriteErr(w, err, status, msg)
+		httputil.LogAndWriteErrForRequest(w, r, err, status, msg)
 	}
 }
 

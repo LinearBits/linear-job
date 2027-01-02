@@ -112,13 +112,14 @@ export function EmployerCandidates({
 
   const hasFilters = Boolean(query || jobId || stageFilter || assigneeId);
 
-  const deepLinkedApplicantRef = useRef(initialApplicantId?.trim() ?? '');
+  const handledApplicantRef = useRef('');
   useEffect(() => {
-    const id = deepLinkedApplicantRef.current;
-    if (!id) return;
-    deepLinkedApplicantRef.current = '';
+    const id = initialApplicantId?.trim() ?? '';
+    if (!id || handledApplicantRef.current === id) return;
+    handledApplicantRef.current = id;
+    setDetailId(id);
     onApplicantOpened?.(id);
-  }, [onApplicantOpened]);
+  }, [initialApplicantId, onApplicantOpened]);
 
   // j/k walk the cards in the order they read: column by column on the board.
   const keyboardOrder = useMemo(
@@ -460,6 +461,22 @@ export function EmployerCandidates({
               onMove={data.moveApplicant}
               onAssign={data.assignApplicant}
               onOpenConversation={onOpenConversation}
+              pagination={(() => {
+                const idx = data.visibleApplicants.findIndex((a) => applicantId(a) === detailId);
+                if (idx < 0 || data.visibleApplicants.length < 2) return undefined;
+                return {
+                  currentIndex: idx,
+                  total: data.visibleApplicants.length,
+                  onPrev: () => {
+                    const prev = data.visibleApplicants[idx - 1];
+                    if (prev) setDetailId(applicantId(prev));
+                  },
+                  onNext: () => {
+                    const next = data.visibleApplicants[idx + 1];
+                    if (next) setDetailId(applicantId(next));
+                  },
+                };
+              })()}
             />
           ) : null}
         </>

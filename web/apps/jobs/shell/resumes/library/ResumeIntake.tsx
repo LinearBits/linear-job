@@ -130,7 +130,7 @@ export function ResumeIntake({
               contentType: 'application/json',
               mapping: parsed.mapping,
             },
-            false,
+            access.status === 'guest',
             'Could not import this JSON résumé — please try again.',
           );
           if (!res.ok) setError(res.error);
@@ -315,7 +315,7 @@ export function ResumeIntake({
             tabIndex={0}
             type="button"
             onClick={() => inputRef.current?.click()}
-            className={compact ? 'jobs-btn-soft' : 'jobs-btn-hue'}
+            className={compact || showConnectBanner ? 'jobs-btn-soft' : 'jobs-btn-hue'}
           >
             <FileUpIcon size={15} aria-hidden />
             {compact ? 'Upload' : 'Choose a file'}

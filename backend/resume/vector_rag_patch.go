@@ -43,7 +43,9 @@ func buildChunkPatchContext(m Mapping, selected []ResumeChunk, includeTemplate b
 	selectedPaths := make(map[string]bool, len(selected))
 	selectedSections := make(map[string]bool, len(selected))
 	for _, ch := range selected {
+		base, _, _ := strings.Cut(ch.SourcePath, "#")
 		selectedPaths[ch.SourcePath] = true
+		selectedPaths[base] = true
 		selectedSections[ch.Section] = true
 	}
 
@@ -256,8 +258,44 @@ func ApplyResumePatchOrFullMapping(
 	if err := json.Unmarshal(rawResponse, &full); err != nil {
 		return original, nil, err
 	}
-	if full.Contact.Name == "" && original.Contact.Name != "" {
-		full.Contact = updated.Contact
+	if strings.TrimSpace(full.Contact.Name) == "" {
+		full.Contact.Name = updated.Contact.Name
+	}
+	if strings.TrimSpace(full.Contact.Headline) == "" {
+		full.Contact.Headline = updated.Contact.Headline
+	}
+	if strings.TrimSpace(full.Contact.Tagline) == "" {
+		full.Contact.Tagline = updated.Contact.Tagline
+	}
+	if strings.TrimSpace(full.Contact.Email) == "" {
+		full.Contact.Email = updated.Contact.Email
+	}
+	if strings.TrimSpace(full.Contact.Phone) == "" {
+		full.Contact.Phone = updated.Contact.Phone
+	}
+	if strings.TrimSpace(full.Contact.Location) == "" {
+		full.Contact.Location = updated.Contact.Location
+	}
+	if len(full.Contact.Links) == 0 && len(updated.Contact.Links) > 0 {
+		full.Contact.Links = updated.Contact.Links
+	}
+	if len(full.Education) == 0 && len(updated.Education) > 0 {
+		full.Education = updated.Education
+	}
+	if len(full.Certifications) == 0 && len(updated.Certifications) > 0 {
+		full.Certifications = updated.Certifications
+	}
+	if len(full.Awards) == 0 && len(updated.Awards) > 0 {
+		full.Awards = updated.Awards
+	}
+	if len(full.Publications) == 0 && len(updated.Publications) > 0 {
+		full.Publications = updated.Publications
+	}
+	if len(full.Languages) == 0 && len(updated.Languages) > 0 {
+		full.Languages = updated.Languages
+	}
+	if full.Glossary == nil {
+		full.Glossary = updated.Glossary
 	}
 	if !applyDesign {
 		full.TemplateID = updated.TemplateID

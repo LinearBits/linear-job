@@ -104,7 +104,7 @@ export function OfferVestingPanel({
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-[var(--jobs-linen)]">
                       <div
-                        className="h-full rounded-full bg-[var(--jobs-green)] transition-all"
+                        className="h-full rounded-full bg-[var(--jobs-green)] transition-[width] duration-200 ease-out motion-reduce:transition-none"
                         style={{ width: `${Math.round((yr.total / maxYear) * 100)}%` }}
                       />
                     </div>

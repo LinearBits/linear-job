@@ -76,6 +76,7 @@ export function ResumeCommandPalette({
       open={open}
       onClose={onClose}
       labelledBy={titleId}
+      instant
       className="max-w-xl"
       initialFocusRef={inputRef}
     >

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import {
   createCoverLetter,
   deleteCoverLetter,
@@ -57,9 +58,16 @@ export function useCoverLetterSheet({
     setActionError({ title, message: err instanceof Error ? err.message : fallback });
 
   const selectLetter = (id: string) => {
-    setConfirmDeleteId(null);
-    setActionError(null);
-    setOpenLetterId(id);
+    if (id === openLetterId) return;
+    const switchLetter = () => {
+      editRevision.current += 1;
+      setEditingId(null);
+      setConfirmDeleteId(null);
+      setActionError(null);
+      setOpenLetterId(id);
+    };
+    if (editDirty) leaveUnsaved(switchLetter);
+    else switchLetter();
   };
 
   const startEdit = (letter: CoverLetter) => {

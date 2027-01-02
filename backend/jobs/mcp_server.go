@@ -125,6 +125,7 @@ func (h *Handler) jobsMCPTools(ctx context.Context, p *jobcontract.Profile) []mc
 		}, "applicationId", "decision"),
 	}, mcpDecideMatch, ai)
 	h.mcpExtendedTools(ctx, p, add)
+	tools = append(tools, h.featureRegistry().CollectMCPTools(ctx, h, p)...)
 	return tools
 }
 

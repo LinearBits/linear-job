@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangleIcon, CheckCircle2Icon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -31,25 +31,31 @@ export function AnswerAuditCard({
 }) {
   const [audit, setAudit] = useState<AnswerAuditReport | null>(null);
   const [loading, setLoading] = useState(false);
+  const requestSeqRef = useRef(0);
 
   const runAudit = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     if (!hasAnswers) {
       setAudit(null);
+      setLoading(false);
       return;
     }
     setLoading(true);
     try {
       const report = await auditSavedAnswers();
-      setAudit(report);
+      if (seq === requestSeqRef.current) setAudit(report);
     } catch {
-      setAudit(null);
+      if (seq === requestSeqRef.current) setAudit(null);
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) setLoading(false);
     }
   }, [hasAnswers]);
 
   useEffect(() => {
     void runAudit();
+    return () => {
+      requestSeqRef.current += 1;
+    };
   }, [runAudit, revision]);
 
   if (!hasAnswers || !audit) return null;

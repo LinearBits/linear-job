@@ -9,17 +9,20 @@ import (
 var (
 	linkedInJobPathRe = regexp.MustCompile(`^/jobs/view/(?:.*-)?(\d+)/?$`)
 	boardAdIDRe       = regexp.MustCompile(`^[A-Za-z0-9]+$`)
+	indeedHostRe      = regexp.MustCompile(`^(?:[a-z0-9-]+\.)*indeed\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$`)
+	glassdoorHostRe   = regexp.MustCompile(`^(?:[a-z0-9-]+\.)*glassdoor\.(?:com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$`)
 )
 
 // jobBoard names the boards that run one site under several hosts
 // (uk.linkedin.com, de.indeed.com, glassdoor.co.uk), or "".
 func jobBoard(host string) string {
-	switch host = "." + strings.ToLower(host); {
-	case strings.HasSuffix(host, ".linkedin.com"):
+	host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	switch {
+	case host == "linkedin.com" || strings.HasSuffix(host, ".linkedin.com"):
 		return "linkedin"
-	case strings.Contains(host, ".indeed."):
+	case indeedHostRe.MatchString(host):
 		return "indeed"
-	case strings.Contains(host, ".glassdoor."):
+	case glassdoorHostRe.MatchString(host):
 		return "glassdoor"
 	}
 	return ""

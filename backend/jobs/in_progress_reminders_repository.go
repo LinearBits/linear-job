@@ -53,7 +53,7 @@ order by profile_id, updated_at asc, id`, now, staleBefore, cooldownBefore, maxC
 
 	out := make([]inProgressReminderRow, 0, 32)
 	for rows.Next() {
-		var row inProgressReminderRow
+		row := inProgressReminderRow{ClaimedAt: now}
 		var prevReminded pgtype.Timestamptz
 		if err := rows.Scan(
 			&row.ApplicationID,
@@ -73,16 +73,14 @@ order by profile_id, updated_at asc, id`, now, staleBefore, cooldownBefore, maxC
 	return out, rows.Err()
 }
 
-func (r *Repository) ReleaseInProgressReminderClaim(ctx context.Context, _ []string, prev []inProgressReminderRow) error {
+func (r *Repository) ReleaseInProgressReminderClaim(ctx context.Context, ids []string, prev []inProgressReminderRow) error {
 	if len(prev) == 0 {
 		return nil
 	}
-	ids := make([]string, len(prev))
 	profileIDs := make([]string, len(prev))
 	remindedAt := make([]*time.Time, len(prev))
 	counts := make([]int, len(prev))
 	for i, row := range prev {
-		ids[i] = row.ApplicationID
 		profileIDs[i] = row.ProfileID
 		remindedAt[i] = row.PrevRemindedAt
 		counts[i] = row.PrevCount
@@ -93,7 +91,8 @@ set in_progress_reminded_at = u.reminded_at,
     in_progress_reminder_count = u.reminder_count
 from unnest($1::uuid[], $2::uuid[], $3::timestamptz[], $4::int[])
   as u(id, profile_id, reminded_at, reminder_count)
-where a.id = u.id and a.profile_id = u.profile_id and a.status = 'in_progress'`,
-		ids, profileIDs, remindedAt, counts)
+where a.id = u.id and a.profile_id = u.profile_id and a.status = 'in_progress'
+  and a.in_progress_reminded_at = $5 and a.in_progress_reminder_count = u.reminder_count + 1`,
+		ids, profileIDs, remindedAt, counts, prev[0].ClaimedAt)
 	return err
 }

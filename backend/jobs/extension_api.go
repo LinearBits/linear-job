@@ -56,7 +56,7 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 		"scopes":     scopes,
 	}
 	h.addExtensionBootstrapConnection(r.Context(), conn, resp)
-	if !h.addExtensionBootstrapVault(w, r.Context(), profileID, scopes, resp) {
+	if !h.addExtensionBootstrapVault(w, r, r.Context(), profileID, scopes, resp) {
 		return
 	}
 	if h.repo != nil {

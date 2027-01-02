@@ -95,6 +95,14 @@ export function useEmployerCandidatesData({
   const referenceRequestRef = useRef(0);
   const movingIdsRef = useRef(new Set<string>());
   const assigningIdsRef = useRef(new Set<string>());
+  // Guards the query-to-local sync effect so an in-flight refetch started before
+  // a newer optimistic/saved write cannot overwrite the newer local row.
+  const writeVersionRef = useRef(0);
+  const completedFetchWriteVersionRef = useRef(0);
+  const applicantsQueryKey = useMemo(
+    () => ['jobs', 'employerApplicants', organization.id] as const,
+    [organization.id],
+  );
 
   const assignable = useMemo(() => members.filter((member) => member.profileId), [members]);
 
@@ -151,8 +159,9 @@ export function useEmployerCandidatesData({
       ],
       enabled: verified,
       staleTime: 0,
-      queryFn: ({ signal }) =>
-        listEmployerApplicants(
+      queryFn: async ({ signal }) => {
+        const startedAtWriteVersion = writeVersionRef.current;
+        const result = await listEmployerApplicants(
           organization.id,
           layout === 'board'
             ? { ...filters, limit: CANDIDATE_BOARD_LIMIT, offset: 0, signal }
@@ -162,7 +171,10 @@ export function useEmployerCandidatesData({
                 offset: page * CANDIDATE_PAGE_SIZE,
                 signal,
               },
-        ),
+        );
+        completedFetchWriteVersionRef.current = startedAtWriteVersion;
+        return result;
+      },
     },
     queryClient,
   );
@@ -207,6 +219,11 @@ export function useEmployerCandidatesData({
       return;
     }
     if (applicantsQuery.data) {
+      if (shownView === view && completedFetchWriteVersionRef.current < writeVersionRef.current) {
+        setRefreshing(false);
+        setLoading(false);
+        return;
+      }
       countedOutRef.current = new Set();
       setApplicants(applicantsQuery.data.items);
       setTotalApplicants(applicantsQuery.data.total);
@@ -285,24 +302,29 @@ export function useEmployerCandidatesData({
       }
       setMutating(`stage:${id}`);
       setActionError('');
+      writeVersionRef.current += 1;
+      void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
       // Move the card at once; put it back if the server refuses.
       replaceApplicant({ ...current, stage });
       try {
         const saved = await updateEmployerApplicantStage(organization.id, id, stage);
+        writeVersionRef.current += 1;
         replaceApplicant(saved);
         trackStageChange(current.stage, stage);
         setMoveAnnouncement(`Moved ${current.candidateName} to ${STAGE_LABELS[stage]}.`);
         return saved;
       } catch (nextError) {
+        writeVersionRef.current += 1;
         replaceApplicant(current);
         setActionError(compactError(nextError));
         return null;
       } finally {
         movingIdsRef.current.delete(id);
         setMutating((value) => (value === `stage:${id}` ? '' : value));
+        void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
       }
     },
-    [organization.id, replaceApplicant],
+    [applicantsQueryKey, organization.id, queryClient, replaceApplicant],
   );
 
   const assignApplicant = useCallback(
@@ -312,8 +334,11 @@ export function useEmployerCandidatesData({
       assigningIdsRef.current.add(id);
       setMutating(`assign:${id}`);
       setActionError('');
+      writeVersionRef.current += 1;
+      void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
       try {
         const saved = await assignEmployerApplicant(organization.id, id, profileId || null);
+        writeVersionRef.current += 1;
         replaceApplicant(saved);
         return saved;
       } catch (nextError) {
@@ -322,9 +347,10 @@ export function useEmployerCandidatesData({
       } finally {
         assigningIdsRef.current.delete(id);
         setMutating((value) => (value === `assign:${id}` ? '' : value));
+        void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
       }
     },
-    [organization.id, replaceApplicant],
+    [applicantsQueryKey, organization.id, queryClient, replaceApplicant],
   );
 
   const visibleApplicants = useMemo(
@@ -371,6 +397,8 @@ export function useEmployerCandidatesData({
     }
     setMutating('bulk');
     setActionError('');
+    writeVersionRef.current += 1;
+    void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
     const before = new Map(
       selectedApplicants.map((applicant) => [applicantId(applicant), applicant.stage]),
     );
@@ -379,6 +407,7 @@ export function useEmployerCandidatesData({
     const results = await Promise.allSettled(
       ids.map((id) => updateEmployerApplicantStage(organization.id, id, stage)),
     );
+    writeVersionRef.current += 1;
     for (const result of results) {
       if (result.status !== 'fulfilled') continue;
       replaceApplicant(result.value);
@@ -387,6 +416,7 @@ export function useEmployerCandidatesData({
     }
     const failed = results.filter((result) => result.status === 'rejected').length;
     setMutating((value) => (value === 'bulk' ? '' : value));
+    void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
     if (failed > 0) {
       setActionError(
         `${failed} of ${ids.length} couldn’t be moved (some may be in a final stage). The list was refreshed.`,
@@ -405,18 +435,23 @@ export function useEmployerCandidatesData({
     if (!ids.length) return;
     setMutating('bulk-assign');
     setActionError('');
+    writeVersionRef.current += 1;
+    void queryClient.cancelQueries({ queryKey: applicantsQueryKey });
     try {
       const updated = await Promise.all(
         ids.map((id) => assignEmployerApplicant(organization.id, id, profileId || null)),
       );
+      writeVersionRef.current += 1;
       updated.forEach(replaceApplicant);
       setSelected(new Map());
     } catch (nextError) {
+      writeVersionRef.current += 1;
       setActionError(
         `${compactError(nextError)} Some owners may have changed; the list was refreshed.`,
       );
       await loadApplicants();
     } finally {
+      void queryClient.invalidateQueries({ queryKey: applicantsQueryKey });
       setMutating((value) => (value === 'bulk-assign' ? '' : value));
     }
   }

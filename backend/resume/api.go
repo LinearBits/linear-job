@@ -235,6 +235,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/resumes/{id}/variants/{variantID}/export-to-storage", h.handleExportVariantToStorage)
 	mux.HandleFunc("DELETE /api/resumes/{id}/variants/{variantID}", h.handleDeleteVariant)
 	mux.HandleFunc("POST /api/resumes/{id}/skill-prep", h.handleResumeSkillPrep)
+	mux.HandleFunc("POST /api/resumes/{id}/audit", h.handleAuditResumeImpact)
 }
 
 type aiUsageRecorder interface {
@@ -395,6 +396,8 @@ func (h *Handler) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	// Browse is open to any session; for non-owners strip raw text and redact
 	// owner PII from the mapping, keeping only the public showcase (name + body).
 	if resume.OwnerProfileID != p.ID {
+		resume.OwnerProfileID = ""
+		resume.ParseError = ""
 		resume.RawText = ""
 		resume.FileSHA256 = ""
 		resume.ParseDiagnostics = nil

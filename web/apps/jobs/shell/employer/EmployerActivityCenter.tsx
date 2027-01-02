@@ -119,7 +119,7 @@ export function EmployerActivityCenter({
           role="dialog"
           aria-labelledby="employer-activity-title"
           tabIndex={-1}
-          className="jobs-dialog fixed inset-x-3 top-16 z-[var(--z-popover,400)] flex max-h-[calc(100dvh-5rem)] flex-col overflow-auto overscroll-contain outline-none sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[25rem]"
+          className="jobs-dialog fixed inset-x-3 top-16 z-[var(--z-popover,400)] flex max-h-[calc(100dvh-5rem)] origin-top flex-col overflow-auto overscroll-contain outline-none sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-[25rem] sm:origin-top-right rtl:sm:origin-top-left"
         >
           <JobsDialogHeader
             titleId="employer-activity-title"

@@ -159,8 +159,12 @@ func deliverEmailForward(ctx context.Context, sender emailForwardSender, item ap
 	} else if d, ok := sender.(interface{ ApplyMailDomain() string }); ok {
 		domains = []string{d.ApplyMailDomain()}
 	}
+	toDomain := ""
+	if at := strings.LastIndex(to, "@"); at > 0 {
+		toDomain = normalizeMailDomain(to[at+1:])
+	}
 	for _, domain := range domains {
-		if domain = strings.ToLower(strings.TrimSpace(domain)); domain != "" && strings.HasSuffix(to, "@"+domain) {
+		if domain = normalizeMailDomain(domain); domain != "" && toDomain == domain {
 			return "", fmt.Errorf("refusing to forward into the apply domain")
 		}
 	}

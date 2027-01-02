@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { apiUrl } from '@linearbits/shared/api/request';
 import {
   addApplicationReminder,
   addApplicationTimelineEvent,
@@ -77,8 +78,10 @@ describe('featuresApi & expanded source labels', () => {
     await updateInterviewPrepNote('p1', { outcome: 'passed' });
     await deleteInterviewPrepNote('p1');
 
-    expect(applicationsExportPath('csv')).toBe('/api/jobs/applications/export?format=csv');
-    expect(applicationsExportPath('json')).toBe('/api/jobs/applications/export?format=json');
+    expect(applicationsExportPath('csv')).toBe(apiUrl('/api/jobs/applications/export?format=csv'));
+    expect(applicationsExportPath('json')).toBe(
+      apiUrl('/api/jobs/applications/export?format=json'),
+    );
     expect(mockPlatformFetchResult).toHaveBeenCalled();
   });
 

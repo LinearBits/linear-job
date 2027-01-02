@@ -101,7 +101,11 @@ function cloudResumeId(
 }
 
 /** Remap (or clear) the hub active-resume pointer after uploads assign cloud ids. */
-function remapHubActiveResume(localToCloud: Map<string, string>, owner: string): void {
+function remapHubActiveResume(
+  localToCloud: Map<string, string>,
+  owner: string,
+  clearLocal = false,
+): void {
   const stored = readStorageJson<string | null | undefined>(
     STORAGE_KEYS.HUB_ACTIVE_RESUME,
     undefined,
@@ -114,9 +118,9 @@ function remapHubActiveResume(localToCloud: Map<string, string>, owner: string):
     setHubActiveResume(cloudId);
     return;
   }
-  // Stale guest pointer with no remaining local resume — drop it so match-count
+  // Stale guest pointer (or blocked by entitlements) — drop it so match-count
   // / studio URL sync never GETs /api/resumes/local-….
-  if (!listGuestResumes(owner).some((r) => r.id === stored)) {
+  if (clearLocal || !listGuestResumes(owner).some((r) => r.id === stored)) {
     setHubActiveResume(null);
   }
 }
@@ -510,7 +514,7 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
     if (!opts.canResumes) {
       // Still clear a dangling local pointer when entitlements block upload — the
       // cloud repo cannot open it, and leaving it triggers match-count / studio GETs.
-      remapHubActiveResume(new Map(), owner);
+      remapHubActiveResume(new Map(), owner, true);
     }
 
     const applications = await migrateApplications(resumeMigration.localToCloud, owner);

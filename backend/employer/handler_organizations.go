@@ -84,8 +84,9 @@ func (h *Handler) handleCreateOrganization(w http.ResponseWriter, r *http.Reques
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	explicitSlug := strings.TrimSpace(body.Slug) != ""
-	body.Slug = organizationSlug(body.Slug)
-	if !explicitSlug {
+	if explicitSlug {
+		body.Slug = organizationSlugRaw(body.Slug, false)
+	} else {
 		body.Slug = organizationSlug(body.Name)
 	}
 	body.WebsiteURL = strings.TrimSpace(body.WebsiteURL)
@@ -170,7 +171,7 @@ func (h *Handler) handleUpdateOrganization(w http.ResponseWriter, r *http.Reques
 	}
 	updated, err := h.repo.UpdateOrganization(r.Context(), r.PathValue("orgId"), p.ID, patch)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	// The update row has no membership; answer with what GET returns so the
@@ -212,7 +213,7 @@ func (h *Handler) handleCreateClaim(w http.ResponseWriter, r *http.Request) {
 	expiresAt := h.now().UTC().Add(72 * time.Hour)
 	claimID, err := h.repo.CreateClaim(r.Context(), r.PathValue("orgId"), p.ID, domain, hash[:], expiresAt)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"challenge": ClaimChallenge{
@@ -243,7 +244,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	records, err := h.lookupTXT(r.Context(), "_linearbits-verification."+domain)
@@ -259,7 +260,7 @@ func (h *Handler) handleVerifyDomain(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !errors.Is(err, ErrNotFound) {
-			writeRepositoryError(w, err)
+			writeRepositoryError(w, r, err)
 			return
 		}
 	}
@@ -287,7 +288,7 @@ func (h *Handler) requestManualVerification(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	if err := h.repo.RequestManualVerification(r.Context(), r.PathValue("orgId"), p.ID, domain); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusAccepted, map[string]any{"status": "manual_pending"})
@@ -316,7 +317,7 @@ func (h *Handler) handleApproveManualVerification(w http.ResponseWriter, r *http
 		approved = *body.Approved
 	}
 	if err := h.repo.ApproveManualVerification(r.Context(), r.PathValue("orgId"), p.ID, approved); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	status := "manual_verified"
@@ -333,7 +334,7 @@ func (h *Handler) handleListMembers(w http.ResponseWriter, r *http.Request) {
 	}
 	members, err := h.repo.ListMembers(r.Context(), r.PathValue("orgId"))
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	for i := range members {
@@ -360,9 +361,12 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 	body.Role = strings.TrimSpace(body.Role)
 	if !validRoles[body.Role] || body.Role == RoleOwner ||
 		body.ProfileID == "" && !validEmail(body.Email) ||
-		body.ProfileID != "" && !validUUID(body.ProfileID) {
+		body.ProfileID != "" && (!validUUID(body.ProfileID) || (body.Email != "" && !validEmail(body.Email))) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter a valid work email and choose a role.")
 		return
+	}
+	if body.ProfileID != "" {
+		body.Email = ""
 	}
 	if !canInviteByProfileID(body.ProfileID, access) {
 		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "Verify your company before inviting teammates by profile ID, or invite by work email.")
@@ -374,7 +378,7 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	// The membership is saved either way; the email outcome rides along so the
@@ -429,7 +433,7 @@ func (h *Handler) handleAnswerInvitation(accept bool) http.HandlerFunc {
 			return
 		}
 		if !accept {
-			httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member})
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": sanitizeInvitedMembership(member)})
 			return
 		}
 		organization, _, err := h.memberOrganization(r.Context(), p.ID, member.OrganizationID)
@@ -463,10 +467,10 @@ func (h *Handler) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 	}
 	member, err := h.repo.UpdateMemberRole(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID, body.Role)
 	if err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": sanitizeInvitedMembership(member)})
 }
 
 func (h *Handler) handleDeleteMember(w http.ResponseWriter, r *http.Request) {
@@ -479,7 +483,7 @@ func (h *Handler) handleDeleteMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.repo.RemoveMember(r.Context(), r.PathValue("orgId"), r.PathValue("memberId"), p.ID); err != nil {
-		writeRepositoryError(w, err)
+		writeRepositoryError(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -506,20 +510,18 @@ var latinFolds = strings.NewReplacer(
 	"ß", "ss", "æ", "ae", "œ", "oe", "ø", "o", "ł", "l", "đ", "d", "ð", "d", "þ", "th", "ı", "i",
 )
 
-// organizationSlug is slugify for company names: accents fold to their base
-// letter ("Zürich" → "zurich") instead of splitting the word, and the result
-// fits the 80-character column.
-func organizationSlug(value string) string {
+func organizationSlug(value string) string { return organizationSlugRaw(value, true) }
+
+func organizationSlugRaw(value string, clamp bool) string {
 	folded := latinFolds.Replace(strings.ToLower(strings.TrimSpace(value)))
 	var b strings.Builder
 	for _, r := range norm.NFD.String(folded) {
-		if unicode.Is(unicode.Mn, r) {
-			continue
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(r)
 		}
-		b.WriteRune(r)
 	}
 	slug := slugify(b.String())
-	if len(slug) > maxOrganizationSlug {
+	if clamp && len(slug) > maxOrganizationSlug {
 		slug = strings.Trim(slug[:maxOrganizationSlug], "-")
 	}
 	return slug

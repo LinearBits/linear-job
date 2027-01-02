@@ -173,7 +173,7 @@ export function createMessageRouter(deps) {
           message.key || message.fingerprint || message.url,
           message.notes,
           message.tags,
-          { applicationId: message.applicationId },
+          { applicationId: message.applicationId, accountId: message.accountId },
         );
       case 'getNotesTags': {
         const key = message.key || message.fingerprint || message.url;

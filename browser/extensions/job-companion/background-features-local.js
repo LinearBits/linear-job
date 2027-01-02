@@ -14,6 +14,7 @@ import { NOTES_MAX } from './background-sync-model.js';
 export function createBackgroundLocalFeatures(deps) {
   const {
     extensionApi,
+    ACCOUNT_ID_KEY = 'linearJobAccountIdV1',
     NOTES_TAGS_KEY,
     CUSTOM_RULES_KEY,
     REMINDERS_KEY,
@@ -115,6 +116,7 @@ export function createBackgroundLocalFeatures(deps) {
     action,
     job,
     applicationId,
+    accountId,
     write,
     patch,
     patchOptions,
@@ -123,6 +125,12 @@ export function createBackgroundLocalFeatures(deps) {
     const { saved, operation } = await withOutboxLock(async () => {
       if (!(await connectionIsCurrent(settings))) {
         throw new Error(`The connection changed while ${action}. Refresh and try again.`);
+      }
+      if (typeof accountId === 'string' && accountId) {
+        const stored = await extensionApi.storage.local.get(ACCOUNT_ID_KEY);
+        if (String(stored?.[ACCOUNT_ID_KEY] || '') !== accountId) {
+          throw new Error(`The account changed while ${action}. Refresh and try again.`);
+        }
       }
       const saved = await withStorageKeyLock(storageKey, write);
       const fields = patch(saved);
@@ -149,6 +157,7 @@ export function createBackgroundLocalFeatures(deps) {
       action: 'saving notes',
       job: noteTarget(storageKey),
       applicationId: options?.applicationId,
+      accountId: options?.accountId,
       write: async () => {
         const all = await readNotesTags();
         const existing = [all[storageKey], all[key]].find(isRecord);

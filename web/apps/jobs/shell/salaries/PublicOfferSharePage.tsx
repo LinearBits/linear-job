@@ -29,7 +29,7 @@ export function PublicOfferSharePage() {
     runtime.queryClient,
   );
 
-  if (query.isPending) {
+  if (query.isLoading) {
     return (
       <JobsScrollFrame innerClassName="jobs-scroll-frame--editorial p-8">
         <p className="text-sm text-ink3">Loading offer snapshot…</p>

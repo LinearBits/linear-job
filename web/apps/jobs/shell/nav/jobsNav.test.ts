@@ -37,6 +37,7 @@ describe('JOBS_WORKSPACES', () => {
 
   it('marks the members-only pages', () => {
     expect(pages.filter((page) => page.requiresAuth).map((page) => page.id)).toEqual([
+      'follow-ups',
       'inbox',
       'interviews',
       'writing-kit',

@@ -17,6 +17,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/egress"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 
 	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-job/internal/config"
@@ -401,6 +402,9 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 	if err != nil || !h.connectorAllowed(ctx, p) {
 		return "Your account is unavailable."
 	}
+	if !h.mcpEnabled(ctx, jobcontract.FlagJobsAiApply) {
+		return "AI Apply is temporarily unavailable."
+	}
 	app, err := h.repo.GetApplication(ctx, appID, profileID)
 	if err != nil {
 		slog.WarnContext(ctx, "jobs: telegram match lookup failed", "error", err)
@@ -431,45 +435,51 @@ func (h *Handler) telegramCallback(ctx context.Context, store telegramStore, cha
 // matches waiting for review.
 func (h *Handler) sendTelegramSummary(ctx context.Context, bot *telegramBot, profileID string, chatID int64) error {
 	lines := []string{"Your LinearBits Jobs summary"}
-	unread, err := h.repo.CountEmailUnread(ctx, profileID)
-	if err != nil {
-		return fmt.Errorf("telegram summary unread count: %w", err)
-	}
-	if unread > 0 {
-		lines = append(lines, fmt.Sprintf("• %d unread message%s in your apply inbox", unread, pluralSuffix(unread)))
-	}
-	matches, err := h.waitingMatches(ctx, profileID)
-	if err != nil {
-		return fmt.Errorf("telegram summary waiting matches: %w", err)
+	if h.mcpEnabled(ctx, jobcontract.FlagJobsInbox) {
+		unread, err := h.repo.CountEmailUnread(ctx, profileID)
+		if err != nil {
+			return fmt.Errorf("telegram summary unread count: %w", err)
+		}
+		if unread > 0 {
+			lines = append(lines, fmt.Sprintf("• %d unread message%s in your apply inbox", unread, pluralSuffix(unread)))
+		}
 	}
 	var rows [][]tgButton
-	waiting := 0
-	for _, a := range matches {
-		waiting++
-		if len(rows) < telegramMatchButtons {
-			rows = append(rows, []tgButton{
-				{Text: "✓ " + clampLen(a.JobTitle+" · "+a.JobCompany, 48), CallbackData: "a:" + a.ID},
-				{Text: "✕ Decline", CallbackData: "d:" + a.ID},
-			})
+	if h.mcpEnabled(ctx, jobcontract.FlagJobsAiApply) {
+		matches, err := h.waitingMatches(ctx, profileID)
+		if err != nil {
+			return fmt.Errorf("telegram summary waiting matches: %w", err)
+		}
+		waiting := 0
+		for _, a := range matches {
+			waiting++
+			if len(rows) < telegramMatchButtons {
+				rows = append(rows, []tgButton{
+					{Text: "✓ " + clampLen(a.JobTitle+" · "+a.JobCompany, 48), CallbackData: "a:" + a.ID},
+					{Text: "✕ Decline", CallbackData: "d:" + a.ID},
+				})
+			}
+		}
+		if waiting > 0 {
+			lines = append(lines, fmt.Sprintf("• %d match%s waiting for you", waiting, pluralSuffixES(waiting)))
 		}
 	}
-	if waiting > 0 {
-		lines = append(lines, fmt.Sprintf("• %d match%s waiting for you", waiting, pluralSuffixES(waiting)))
-	}
-	events, err := h.repo.ListInterviewEvents(ctx, profileID, false)
-	if err != nil {
-		return fmt.Errorf("telegram summary interviews: %w", err)
-	}
-	var next *InterviewEvent
-	now := time.Now()
-	for i := range events {
-		e := &events[i]
-		if e.StartsAt != nil && e.StartsAt.After(now) && (next == nil || e.StartsAt.Before(*next.StartsAt)) {
-			next = e
+	if h.mcpEnabled(ctx, jobcontract.FlagJobsInterviews) {
+		events, err := h.repo.ListInterviewEvents(ctx, profileID, false)
+		if err != nil {
+			return fmt.Errorf("telegram summary interviews: %w", err)
 		}
-	}
-	if next != nil {
-		lines = append(lines, "• Next interview: "+clampLen(next.Title, 80)+", "+next.StartsAt.UTC().Format("Mon Jan 2, 15:04 UTC"))
+		var next *InterviewEvent
+		now := time.Now()
+		for i := range events {
+			e := &events[i]
+			if e.StartsAt != nil && e.StartsAt.After(now) && (next == nil || e.StartsAt.Before(*next.StartsAt)) {
+				next = e
+			}
+		}
+		if next != nil {
+			lines = append(lines, "• Next interview: "+clampLen(next.Title, 80)+", "+interviewStartText(*next.StartsAt, next.Timezone))
+		}
 	}
 	if len(lines) == 1 {
 		lines = append(lines, "Nothing new today. We'll tell you when matches or mail arrive.")

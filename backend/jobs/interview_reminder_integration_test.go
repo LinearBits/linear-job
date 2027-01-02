@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -106,4 +107,41 @@ values($1,$2,$3,'action_required',now()-interval '2 days') returning id::text`, 
 	if listed() {
 		t.Fatal("a delivered reminder is listed on every pass")
 	}
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_interview_events
+		set status='scheduled', starts_at=now()+interval '30 minutes', updated_at=now()-interval '2 days'
+		where id=$1`, event); err != nil {
+		t.Fatal(err)
+	}
+	checkHeld := func(key string, want bool) {
+		t.Helper()
+		found := false
+		err := f.repo.visitUpcomingInterviews(f.ctx, time.Now().Add(time.Hour), func(row InterviewEvent, held []string) {
+			if row.ID == event {
+				found = true
+				if slices.Contains(held, key) != want {
+					t.Errorf("held reminders %v, want %s held=%t", held, key, want)
+				}
+			}
+		})
+		if err != nil || !found {
+			t.Fatalf("scheduled event missing: %v", err)
+		}
+	}
+	for _, key := range []string{"scheduled_1440", "scheduled_60"} {
+		checkHeld(key, false)
+		token, claimed, err := f.repo.AcquireInterviewReminder(f.ctx, event, key)
+		if err != nil || !claimed {
+			t.Fatalf("claim %s: %v, %v", key, claimed, err)
+		}
+		checkHeld(key, true)
+		if key == "scheduled_60" {
+			if err := f.repo.ReleaseInterviewReminder(f.ctx, event, key, token, "retry"); err != nil {
+				t.Fatal(err)
+			}
+			checkHeld(key, false)
+		} else if err := f.repo.CompleteInterviewReminder(f.ctx, event, key, token, true, false, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkHeld("scheduled_1440", true)
 }

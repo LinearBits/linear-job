@@ -173,10 +173,11 @@ function LabeledSelect({
   onChange: (value: string) => void;
   options: ReadonlyArray<readonly [string, string]>;
 }) {
+  const name = label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return (
     <label className="grid gap-1">
       <span className={LABEL}>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={FIELD}>
+      <select name={name} value={value} onChange={(e) => onChange(e.target.value)} className={FIELD}>
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>
             {optionLabel}
@@ -197,11 +198,13 @@ function LabeledInput({
   value: string;
   onChange: (value: string) => void;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className'>) {
+  const name = input.name ?? label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
   return (
     <label className="grid gap-1">
       <span className={LABEL}>{label}</span>
       <input
         {...input}
+        name={name}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className={FIELD}
@@ -414,6 +417,7 @@ export function ManualLeadFields({
       <label className="grid gap-1">
         <span className={LABEL}>Notes (optional)</span>
         <textarea
+          name="leadNotes"
           rows={2}
           value={draft.notes}
           onChange={(e) => set('notes')(e.target.value)}

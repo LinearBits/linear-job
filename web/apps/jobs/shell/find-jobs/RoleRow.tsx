@@ -1,5 +1,6 @@
 import { BookmarkPlusIcon, ExternalLinkIcon } from 'lucide-react';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
+import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import type { Opening } from './openings';
 
@@ -17,6 +18,7 @@ export function RoleRow({
   onSave: () => void;
 }) {
   const posted = relativeTime(role.postedAt);
+  const href = safeExternalUrl(role.url);
   const facts = [
     role.location,
     role.remote && !/remote/i.test(role.location) ? 'Remote' : '',
@@ -33,16 +35,20 @@ export function RoleRow({
         />
       ) : null}
       <div className="min-w-0 flex-1">
-        <a
-          href={role.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="wrap-anywhere text-[14px] font-medium text-ink hover:text-[var(--accent-text)] hover:underline"
-        >
-          {role.title}
-          <ExternalLinkIcon className="ms-1 inline size-3 align-baseline text-ink3" aria-hidden />
-          <span className="sr-only"> (opens the employer’s site)</span>
-        </a>
+        {href ? (
+          <a
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="wrap-anywhere text-[14px] font-medium text-ink hover:text-[var(--accent-text)] hover:underline"
+          >
+            {role.title}
+            <ExternalLinkIcon className="ms-1 inline size-3 align-baseline text-ink3" aria-hidden />
+            <span className="sr-only"> (opens the employer’s site)</span>
+          </a>
+        ) : (
+          <span className="wrap-anywhere text-[14px] font-medium text-ink">{role.title}</span>
+        )}
         <p className="mt-0.5 text-[12px] text-ink3">
           {company ? (
             <>

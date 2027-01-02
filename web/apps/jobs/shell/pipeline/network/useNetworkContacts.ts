@@ -59,7 +59,14 @@ export function useNetworkContacts(
   }, []);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      request.current += 1;
+      setContacts(null);
+      setSummary(null);
+      setLoadingMore(false);
+      setResetting(false);
+      return;
+    }
     const id = ++request.current;
     setLoadingMore(false);
     setResetting(true);

@@ -261,8 +261,8 @@ button.skill.missing:hover {
   margin: 0 auto;
   padding: 8px 8px 8px 12px;
   border-radius: var(--r-lg);
-  background: light-dark(#202020, #f2f2f2);
-  color: light-dark(#f4f5f9, #14151c);
+  background: light-dark(#181a19, #edefee);
+  color: light-dark(#edefee, #131413);
   box-shadow: var(--shadow-md);
   opacity: 0;
   pointer-events: none;
@@ -364,7 +364,7 @@ html {
 }
 
 .swatch[data-accent-choice='brand'] {
-  background: linear-gradient(135deg, #067647, #3ecf8e);
+  background: linear-gradient(135deg, #006338, #4acd8b);
 }
 
 /* LinkedIn post attribution. */

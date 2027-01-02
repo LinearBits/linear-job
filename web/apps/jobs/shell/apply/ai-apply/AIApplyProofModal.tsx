@@ -133,10 +133,45 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
         data ? `${data.roleTitle} · ${data.company}` : 'Your receipt for this application.'
       }
       icon={ReceiptTextIcon}
+      hue="indigo"
+      loading={loading}
       onClose={onClose}
       className="max-w-xl"
+      bodyClassName="grid gap-3"
+      footer={
+        <>
+          <button
+            tabIndex={!data ? -1 : 0}
+            type="button"
+            onClick={handleCopy}
+            disabled={!data}
+            className={APPLY_BTN_SECONDARY}
+          >
+            {copied === 'ok' ? (
+              <CheckIcon className="size-3.5 text-good" aria-hidden />
+            ) : (
+              <CopyIcon className="size-3.5" aria-hidden />
+            )}
+            <span aria-live="polite">
+              {copied === 'ok' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy proof'}
+            </span>
+          </button>
+          <button
+            tabIndex={!data ? -1 : 0}
+            type="button"
+            onClick={handleDownload}
+            disabled={!data}
+            className={APPLY_BTN_SECONDARY}
+          >
+            <DownloadIcon className="size-3.5" aria-hidden />
+            Download
+          </button>
+          <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
+            Done
+          </button>
+        </>
+      }
     >
-      <div className="jobs-dialog__body grid max-h-[min(70dvh,40rem)] gap-3 overflow-y-auto">
         {loading ? (
           <div
             role="status"
@@ -244,39 +279,6 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
             </details>
           </>
         ) : null}
-      </div>
-
-      <div className="jobs-dialog__foot">
-        <button
-          tabIndex={!data ? -1 : 0}
-          type="button"
-          onClick={handleCopy}
-          disabled={!data}
-          className={APPLY_BTN_SECONDARY}
-        >
-          {copied === 'ok' ? (
-            <CheckIcon className="size-3.5 text-good" aria-hidden />
-          ) : (
-            <CopyIcon className="size-3.5" aria-hidden />
-          )}
-          <span aria-live="polite">
-            {copied === 'ok' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy proof'}
-          </span>
-        </button>
-        <button
-          tabIndex={!data ? -1 : 0}
-          type="button"
-          onClick={handleDownload}
-          disabled={!data}
-          className={APPLY_BTN_SECONDARY}
-        >
-          <DownloadIcon className="size-3.5" aria-hidden />
-          Download
-        </button>
-        <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
-          Done
-        </button>
-      </div>
     </PipelineDialog>
   );
 }

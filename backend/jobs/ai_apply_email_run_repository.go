@@ -69,22 +69,41 @@ where id = $1 and profile_id = $2 for update`, rid, pid).Scan(&open)
 	}
 	status, reason := aiRunCanceled, firstNonBlank(why, canceledByCandidate)
 	if operationID != "" {
-		if _, err := tx.Exec(ctx, `
+		tag, err := tx.Exec(ctx, `
 update jobs.jobtrace_email_apply_operations
 set state='needs_review', lease_token='', lease_expires_at=null,
     last_error=$2 || ' before delivery was confirmed', updated_at=now()
-where id=$1::uuid and state <> 'needs_review'`, operationID, reason); err != nil {
+where id=$1::uuid and state not in ('sent', 'needs_review')
+  and (lease_token = '' or lease_expires_at is null or lease_expires_at <= now())`, operationID, reason)
+		if err != nil {
 			return nil, err
+		}
+		if tag.RowsAffected() == 0 {
+			var state string
+			var leased bool
+			err := tx.QueryRow(ctx, `
+select state, lease_token <> '' and coalesce(lease_expires_at > now(), false)
+from jobs.jobtrace_email_apply_operations where id=$1::uuid`, operationID).Scan(&state, &leased)
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+			if state == "sent" || leased {
+				return nil, errEmailApplyDelivering
+			}
 		}
 		status, reason = aiRunNeedsUser, "email-review"
 	}
 	if _, err := finishAIApplyRun(ctx, tx, pid, rid, status, reason, "", false, []string{aiRunQueued, aiRunRunning, aiRunNeedsUser}, ""); err != nil {
 		return nil, err
 	}
+	run, err := getAIApplyRunTx(ctx, tx, pid, rid)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
-	return r.GetAIApplyRun(ctx, profileID, runID)
+	return run, nil
 }
 
 // settleEmailAIApplyRunTx closes a deferred AI Apply email run that was left

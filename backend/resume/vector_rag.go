@@ -232,9 +232,11 @@ func SelectRelevantChunksWithQueryEmbedding(
 	if scope == "section" && targetSection != "" {
 		var selected []ResumeChunk
 		for _, ch := range chunks {
+			basePath, _, _ := strings.Cut(ch.SourcePath, "#")
 			if strings.EqualFold(ch.Section, targetSection) ||
 				strings.EqualFold(ch.SourcePath, targetSection) ||
-				strings.HasPrefix(strings.ToLower(ch.SourcePath), targetSection+"[") {
+				strings.EqualFold(basePath, targetSection) ||
+				strings.HasPrefix(strings.ToLower(basePath), targetSection+"[") {
 				selected = append(selected, ch)
 			}
 		}

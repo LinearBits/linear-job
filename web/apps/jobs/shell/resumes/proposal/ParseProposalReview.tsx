@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { AlertTriangleIcon, ListChecksIcon, Loader2Icon, XIcon } from 'lucide-react';
+import { AlertTriangleIcon, ListChecksIcon, Loader2Icon } from 'lucide-react';
+import { JobsDialog } from '@jobs/shell/components/JobsDialog';
 import {
   acceptParseProposal,
   dismissParseProposal,
@@ -10,7 +10,6 @@ import {
   type ResumeParseProposal,
 } from '../data/resumesApi';
 import type { ResumeEditorState } from '../useResumeEditorState';
-import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import {
   compareReading,
   readingBannerText,
@@ -178,34 +177,55 @@ export function ParseProposalDialog({
       return next;
     });
 
-  const host =
-    typeof document === 'undefined'
-      ? null
-      : (document.querySelector<HTMLElement>('.jobs-app') ?? document.body);
-  const dialog = (
-    <ResumeDialog open={open} onClose={onClose} labelledBy={titleId} className="rreading max-w-3xl">
-      <header className="resume-add-dialog__head">
-        <div className="min-w-0 flex-1">
-          <h2 id={titleId} className="text-[length:var(--fs-sm)] font-semibold text-ink">
-            Review the new reading
-          </h2>
-          <p className="text-[length:var(--fs-xs)] text-ink3">
-            What we read from {filename.trim() || 'your file'}, next to your current version.
-            Nothing changes until you choose.
+  return (
+    <JobsDialog
+      open={open}
+      onClose={onClose}
+      size="xlarge"
+      hue="indigo"
+      icon={ListChecksIcon}
+      title="Review the new reading"
+      subtitle={`What we read from ${filename.trim() || 'your file'}, next to your current version. Nothing changes until you choose.`}
+      loading={busy !== null}
+      busy={busy !== null}
+      padded={false}
+      className="rreading max-w-3xl"
+      footer={
+        <>
+          <p className="rreading__foot-note">
+            {blockedReason ??
+              (unsavedEdits
+                ? 'Your unsaved edits are saved first. Your current version stays in History.'
+                : 'Your current version stays in History.')}
           </p>
-        </div>
-        <button
-          tabIndex={0}
-          type="button"
-          className="jobs-btn-soft"
-          data-icon-only
-          onClick={onClose}
-          aria-label="Close"
-        >
-          <XIcon className="h-3.5 w-3.5" aria-hidden />
-        </button>
-      </header>
-
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-soft"
+            onClick={onDismiss}
+            disabled={busy !== null}
+          >
+            {busy === 'dismiss' ? (
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : null}
+            Keep my current version
+          </button>
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-hue"
+            onClick={() => onAccept(removeProposalPaths(proposal.mapping, removed))}
+            disabled={busy !== null || Boolean(blockedReason)}
+            title={blockedReason}
+          >
+            {busy === 'accept' ? (
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : null}
+            Use this reading
+          </button>
+        </>
+      }
+    >
       <div className="rreading__body">
         {reason ? <p className="rreading__note">{reason}</p> : null}
         {flagged.size > 0 ? (
@@ -261,43 +281,8 @@ export function ParseProposalDialog({
           ))
         )}
       </div>
-
-      <footer className="rreading__foot">
-        <p className="rreading__foot-note">
-          {blockedReason ??
-            (unsavedEdits
-              ? 'Your unsaved edits are saved first. Your current version stays in History.'
-              : 'Your current version stays in History.')}
-        </p>
-        <button
-          tabIndex={0}
-          type="button"
-          className="jobs-btn-soft"
-          onClick={onDismiss}
-          disabled={busy !== null}
-        >
-          {busy === 'dismiss' ? (
-            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          ) : null}
-          Keep my current version
-        </button>
-        <button
-          tabIndex={0}
-          type="button"
-          className="jobs-btn-hue"
-          onClick={() => onAccept(removeProposalPaths(proposal.mapping, removed))}
-          disabled={busy !== null || Boolean(blockedReason)}
-          title={blockedReason}
-        >
-          {busy === 'accept' ? (
-            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          ) : null}
-          Use this reading
-        </button>
-      </footer>
-    </ResumeDialog>
+    </JobsDialog>
   );
-  return host ? createPortal(dialog, host) : dialog;
 }
 
 /**

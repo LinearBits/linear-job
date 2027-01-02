@@ -283,6 +283,7 @@ export function LinkForm({
         <div role="alert" className="flex items-center justify-between gap-2 text-[12px] text-bad">
           <span>Could not load your applications.</span>
           <button
+            tabIndex={0}
             type="button"
             className="shrink-0 font-semibold text-accent hover:underline"
             onClick={() => void appsQuery.refetch()}

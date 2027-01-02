@@ -1,8 +1,8 @@
 .DEFAULT_GOAL := help
-.PHONY: browser-check help backend-vet backend-lint backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+.PHONY: browser-check help backend-vet backend-lint backend-test backend-build backend-arch sqlc-unused web-arch web-typecheck web-format arch check sqlc-generate
 
 help:
-	@echo "make backend-vet | backend-lint | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | arch | check | sqlc-generate"
+	@echo "make backend-vet | backend-lint | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | web-typecheck | web-format | arch | check | sqlc-generate"
 
 GO ?= go
 GO_TEST_COUNT ?=
@@ -34,6 +34,16 @@ sqlc-unused:
 
 web-arch:
 	node scripts/check-arch.mjs
+
+web-typecheck:
+	npm --prefix web run typecheck
+
+web-format:
+	@if [ -x ../linear-bits/node_modules/.bin/oxfmt ]; then \
+		../linear-bits/node_modules/.bin/oxfmt --check web/apps web/jobsPlatform web/modules web/standalone; \
+	else \
+		echo "skip web-format: ../linear-bits/node_modules/.bin/oxfmt not present"; \
+	fi
 
 browser-check:
 	npm --prefix browser run check

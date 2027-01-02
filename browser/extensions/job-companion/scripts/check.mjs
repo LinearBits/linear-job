@@ -5,6 +5,14 @@ import path from 'node:path';
 import { syncFieldEngine } from './field-engine.mjs';
 import { syncPolicyRules } from './policy-rules.mjs';
 
+const [nodeMajor = 0, nodeMinor = 0] = (process.versions.node || '').split('.').map(Number);
+if (nodeMajor < 24 || (nodeMajor === 24 && nodeMinor < 19)) {
+  console.error(
+    `Job Companion checks require Node.js >= 24.19.0 (running v${process.versions.node}). Run "nvm use" at the repo root first.`,
+  );
+  process.exit(1);
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scripts = [
   'ai-apply-page-driver.js',

@@ -148,20 +148,29 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 
 	var jobStatus string
 	var postedAt *time.Time
-	var firstSeenAt, lastSeenAt time.Time
-	if err := tx.QueryRow(ctx, `select status, posted_at, first_seen_at, last_seen_at
+	var firstSeenAt, lastSeenAt, dbNow time.Time
+	// Evaluate against Postgres's clock so row timestamps and "now" share the same clock.
+	if err := tx.QueryRow(ctx, `select status, posted_at, first_seen_at, last_seen_at, now()
 		from jobs.jobtrace_jobs where id=$1::uuid for share`, target.CatalogJobID).
-		Scan(&jobStatus, &postedAt, &firstSeenAt, &lastSeenAt); err != nil {
+		Scan(&jobStatus, &postedAt, &firstSeenAt, &lastSeenAt, &dbNow); err != nil {
 		return ApplyResult{}, wrapNotFound(err)
 	}
-	if result := eligibility.EvaluateWithLastSeen(jobStatus, postedAt, firstSeenAt, lastSeenAt, time.Now()); !result.CanApply {
+	if result := eligibility.EvaluateWithLastSeen(jobStatus, postedAt, firstSeenAt, lastSeenAt, dbNow); !result.CanApply {
 		return ApplyResult{}, fmt.Errorf("%w: %s", ErrJobNotAccepting, result.Reason)
 	}
 
 	var resumeID, resumeTitle, filename, contentType, parseStatus string
 	var resumeFile []byte
 	var resumeSnapshot json.RawMessage
-	if input.ResumeVariantID != "" {
+	resumeVariantID := strings.TrimSpace(input.ResumeVariantID)
+	resumeInputID := strings.TrimSpace(input.ResumeID)
+	if resumeVariantID == "" && resumeInputID == "" {
+		return ApplyResult{}, ErrInvalidResume
+	}
+	if resumeVariantID != "" {
+		if !validUUID(resumeVariantID) || (resumeInputID != "" && !validUUID(resumeInputID)) {
+			return ApplyResult{}, ErrInvalidResume
+		}
 		err = tx.QueryRow(ctx, `
 			select r.id::text, r.title, r.original_filename, r.content_type,
 			  r.file_bytes, v.mapping, r.parse_status
@@ -170,14 +179,17 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 			where v.id=$1::uuid and v.owner_profile_id=$2::uuid
 			  and r.deleted_at is null
 			  and ($3::text='' or r.id::text=$3::text)`,
-			input.ResumeVariantID, candidateID, strings.TrimSpace(input.ResumeID),
+			resumeVariantID, candidateID, resumeInputID,
 		).Scan(&resumeID, &resumeTitle, &filename, &contentType, &resumeFile, &resumeSnapshot, &parseStatus)
 	} else {
+		if !validUUID(resumeInputID) {
+			return ApplyResult{}, ErrInvalidResume
+		}
 		err = tx.QueryRow(ctx, `
 			select id::text, title, original_filename, content_type, file_bytes, mapping, parse_status
 			from jobs.resumes
 			where id=$1::uuid and owner_profile_id=$2::uuid and deleted_at is null`,
-			input.ResumeID, candidateID,
+			resumeInputID, candidateID,
 		).Scan(&resumeID, &resumeTitle, &filename, &contentType, &resumeFile, &resumeSnapshot, &parseStatus)
 	}
 	if err == nil && len(resumeFile) == 0 && r.resumeSource != nil {

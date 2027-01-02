@@ -52,7 +52,30 @@ function linkLabel(url: string): string {
 }
 
 function href(url: string): string {
-  return /^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`;
+  const trimmed = clean(url);
+  if (!trimmed) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return /^https?:/i.test(trimmed) ? trimmed : '';
+  }
+  return `https://${trimmed}`;
+}
+
+function mdLink(label: string, url: string): string {
+  const safe = href(url);
+  return safe ? `[${mdEscape(label)}](${safe})` : mdEscape(label);
+}
+
+function texHref(url: string, label: string): string {
+  const safe = href(url);
+  if (!safe) return texEscape(label);
+  const escapedUrl = safe
+    .replace(/\\/g, '%5C')
+    .replace(/%/g, '\\%')
+    .replace(/#/g, '\\#')
+    .replace(/\{/g, '%7B')
+    .replace(/\}/g, '%7D')
+    .replace(/\s+/g, '%20');
+  return `\\href{${escapedUrl}}{${texEscape(label)}}`;
 }
 
 export function resumeMarkdown(mapping: ResumeMapping): string {
@@ -75,7 +98,7 @@ export function resumeMarkdown(mapping: ResumeMapping): string {
     ...(contact.links ?? [])
       .map(clean)
       .filter(Boolean)
-      .map((link) => `[${mdEscape(linkLabel(link))}](${href(link)})`),
+      .map((link) => mdLink(linkLabel(link), link)),
   ].filter(Boolean);
   if (reach.length) out.push('', reach.join(' · '));
 
@@ -144,10 +167,10 @@ function sectionMarkdown(mapping: ResumeMapping, id: ResumeSectionId): string {
       return (mapping.projects ?? [])
         .filter((project) => clean(project.name))
         .map((project) => {
-          const name = mdEscape(clean(project.name));
+          const name = clean(project.name);
           const link = clean(project.link);
           const role = clean(project.role);
-          const heading = `${link ? `### [${name}](${href(link)})` : `### ${name}`}${
+          const heading = `### ${link ? mdLink(name, link) : mdEscape(name)}${
             role ? ` — ${mdEscape(role)}` : ''
           }`;
           const tags = (project.tags ?? []).map(clean).filter(Boolean);
@@ -182,7 +205,7 @@ function sectionMarkdown(mapping: ResumeMapping, id: ResumeSectionId): string {
         .filter((cert) => clean(cert.name))
         .map((cert) => {
           const name = clean(cert.url)
-            ? `[${mdEscape(clean(cert.name))}](${href(clean(cert.url))})`
+            ? mdLink(clean(cert.name), clean(cert.url))
             : mdEscape(clean(cert.name));
           const meta = [clean(cert.issuer), clean(cert.date)].filter(Boolean).join(', ');
           return `- ${name}${meta ? ` — ${mdEscape(meta)}` : ''}`;
@@ -285,12 +308,13 @@ export function jsonResume(mapping: ResumeMapping): Json {
       tagline: clean(contact.tagline),
       email: clean(contact.email),
       phone: clean(contact.phone),
-      url: site ? href(site) : undefined,
+      url: site ? href(site) || undefined : undefined,
       summary: clean(mapping.summary),
       location: clean(contact.location) ? { address: clean(contact.location) } : undefined,
       profiles: links
         .filter(isProfile)
-        .map((link) => ({ network: profileNetwork(link), url: href(link) })),
+        .map((link) => ({ network: profileNetwork(link), url: href(link) }))
+        .filter((profile) => Boolean(profile.url)),
     }),
     work: (mapping.experience ?? [])
       .filter((entry) => clean(entry.role) || clean(entry.company))
@@ -324,7 +348,7 @@ export function jsonResume(mapping: ResumeMapping): Json {
         compact({
           name: clean(project.name),
           roles: clean(project.role) ? [clean(project.role)] : [],
-          url: clean(project.link) ? href(clean(project.link)) : undefined,
+          url: clean(project.link) ? href(clean(project.link)) || undefined : undefined,
           highlights: bulletList(project.bullets)
             .map((b) => clean(b.text))
             .filter(Boolean),
@@ -338,7 +362,7 @@ export function jsonResume(mapping: ResumeMapping): Json {
           name: clean(cert.name),
           issuer: clean(cert.issuer),
           date: isoResumeDate(cert.date),
-          url: clean(cert.url) ? href(clean(cert.url)) : undefined,
+          url: clean(cert.url) ? href(clean(cert.url)) || undefined : undefined,
         }),
       ),
     awards: (mapping.awards ?? [])
@@ -408,7 +432,7 @@ export function resumeLatex(mapping: ResumeMapping): string {
     ...(contact.links ?? [])
       .map(clean)
       .filter(Boolean)
-      .map((link) => `\\href{${href(link)}}{${texEscape(linkLabel(link))}}`),
+      .map((link) => texHref(link, linkLabel(link))),
   ].filter(Boolean);
 
   const lines: string[] = [
@@ -499,7 +523,7 @@ function sectionLatex(mapping: ResumeMapping, id: ResumeSectionId): string {
           const head = [
             `\\textbf{${name}}`,
             role ? `\\textit{${role}}` : '',
-            link ? `\\href{${href(link)}}{${texEscape(linkLabel(link))}}` : '',
+            link ? texHref(link, linkLabel(link)) : '',
           ]
             .filter(Boolean)
             .join(' --- ');

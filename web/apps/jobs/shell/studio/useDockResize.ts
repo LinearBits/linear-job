@@ -19,6 +19,7 @@ export function useDockResize(width: number, setWidth: (next: number) => void) {
   useEffect(() => () => endDragRef.current?.(), []);
   const startResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    endDragRef.current?.();
     setResizing(true);
     const startX = e.clientX;
     const startW = width;

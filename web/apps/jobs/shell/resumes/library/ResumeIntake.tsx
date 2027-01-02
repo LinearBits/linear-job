@@ -130,7 +130,7 @@ export function ResumeIntake({
               contentType: 'application/json',
               mapping: parsed.mapping,
             },
-            false,
+            access.status === 'guest',
             'Could not import this JSON résumé — please try again.',
           );
           if (!res.ok) setError(res.error);

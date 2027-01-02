@@ -290,6 +290,16 @@ export function useResumeHistory({
               : s,
           ),
         );
+        const twins = localTwinIds(resumeId, targetCloud);
+        const twinOriginals =
+          twins.length > 0
+            ? listSnapshots(resumeId).filter((s) => twins.includes(s.id))
+            : [];
+        if (twins.length > 0) {
+          let next: ResumeSnapshot[] = [];
+          for (const twin of twins) next = renameSnapshot(resumeId, twin, label, note, kind);
+          setLocalSnapshots(next);
+        }
         // The list changed first; a refused write (the pin cap's 409, a lost
         // connection) must not leave "Pinned" on a copy the server may prune.
         void updateResumeSnapshotMeta(resumeId, id, {
@@ -299,13 +309,14 @@ export function useResumeHistory({
         }).then((res) => {
           if (res.ok) return;
           updateCloudSnapshots(cloudRef.current.map((s) => (s.id === id ? targetCloud : s)));
+          if (twinOriginals.length > 0) {
+            let rolled: ResumeSnapshot[] = listSnapshots(resumeId);
+            for (const orig of twinOriginals) {
+              rolled = renameSnapshot(resumeId, orig.id, orig.label, orig.note, orig.kind);
+            }
+            setLocalSnapshots(rolled);
+          }
         });
-        const twins = localTwinIds(resumeId, targetCloud);
-        if (twins.length > 0) {
-          let next: ResumeSnapshot[] = [];
-          for (const twin of twins) next = renameSnapshot(resumeId, twin, label, note, kind);
-          setLocalSnapshots(next);
-        }
         return;
       }
       setLocalSnapshots(renameSnapshot(resumeId, id, label, note, kind));
@@ -318,6 +329,12 @@ export function useResumeHistory({
       const targetCloud = cloudRef.current.find((s) => s.id === id);
       if (targetCloud && isCloud) {
         updateCloudSnapshots(cloudRef.current.filter((s) => s.id !== id));
+        const twins = localTwinIds(resumeId, targetCloud);
+        if (twins.length > 0) {
+          let next: ResumeSnapshot[] = [];
+          for (const twin of twins) next = deleteSnapshot(resumeId, twin);
+          setLocalSnapshots(next);
+        }
         void deleteResumeSnapshot(resumeId, id).then((deleted) => {
           if (deleted || cloudRef.current.some((s) => s.id === id)) return;
           updateCloudSnapshots(
@@ -325,14 +342,19 @@ export function useResumeHistory({
               b.createdAt.localeCompare(a.createdAt),
             ),
           );
+          if (twins.length > 0) {
+            setLocalSnapshots(
+              addSnapshot(resumeId, {
+                kind: targetCloud.kind,
+                label: targetCloud.label,
+                ...(targetCloud.note ? { note: targetCloud.note } : {}),
+                title: targetCloud.title,
+                mapping: targetCloud.mapping,
+              }),
+            );
+          }
           onError?.('Could not delete that version. It is back in your history.');
         });
-        const twins = localTwinIds(resumeId, targetCloud);
-        if (twins.length > 0) {
-          let next: ResumeSnapshot[] = [];
-          for (const twin of twins) next = deleteSnapshot(resumeId, twin);
-          setLocalSnapshots(next);
-        }
         return;
       }
       setLocalSnapshots(deleteSnapshot(resumeId, id));

@@ -59,6 +59,8 @@ export function useResumeCanvasActions({
   const [announcement, setAnnouncement] = useState('');
   const dragTargetRef = useRef<ResumeEditTarget | null>(null);
   const focusAfterMoveRef = useRef<string | null>(null);
+  const lastMappingRef = useRef(mapping);
+  const internalChangeRef = useRef(false);
 
   useEffect(() => {
     setSelection(null);
@@ -66,7 +68,23 @@ export function useResumeCanvasActions({
     setFuture([]);
     setDragTarget(null);
     dragTargetRef.current = null;
+    lastMappingRef.current = mapping;
+    internalChangeRef.current = false;
   }, [resetKey]);
+
+  useEffect(() => {
+    if (internalChangeRef.current) {
+      internalChangeRef.current = false;
+      lastMappingRef.current = mapping;
+      return;
+    }
+    const previous = lastMappingRef.current;
+    if (previous !== mapping) {
+      lastMappingRef.current = mapping;
+      setPast((items) => [...items, previous].slice(-HISTORY_LIMIT));
+      setFuture([]);
+    }
+  }, [mapping]);
 
   useEffect(() => {
     const targetKey = focusAfterMoveRef.current;
@@ -78,6 +96,7 @@ export function useResumeCanvasActions({
   const apply = useCallback(
     (next: ResumeMapping) => {
       if (next === mapping || JSON.stringify(next) === JSON.stringify(mapping)) return;
+      internalChangeRef.current = true;
       setPast((items) => [...items, mapping].slice(-HISTORY_LIMIT));
       setFuture([]);
       onChange(next);
@@ -88,6 +107,7 @@ export function useResumeCanvasActions({
   const undo = useCallback(() => {
     const previous = past[past.length - 1];
     if (!previous) return;
+    internalChangeRef.current = true;
     setPast((items) => items.slice(0, -1));
     setFuture((items) => [mapping, ...items].slice(0, HISTORY_LIMIT));
     setSelection(null);
@@ -97,6 +117,7 @@ export function useResumeCanvasActions({
   const redo = useCallback(() => {
     const next = future[0];
     if (!next) return;
+    internalChangeRef.current = true;
     setFuture((items) => items.slice(1));
     setPast((items) => [...items, mapping].slice(-HISTORY_LIMIT));
     setSelection(null);

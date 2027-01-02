@@ -212,7 +212,7 @@ function TailorBatchQueueBody({
       </div>
     );
   }
-  if (apps.length === 0) {
+  if (apps.length === 0 && !searchQuery.trim()) {
     return (
       <p className="text-[12px] text-ink3">
         Save roles in Job Search to batch-tailor this résumé while reusing its warm prompt cache.

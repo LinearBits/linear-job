@@ -119,22 +119,26 @@ func (s *ERPSync) submissionChanged(submissionID string) {
 // SyncSubmission mirrors one applicant and its posting into its
 // organization's linked company. An unlinked organization is left alone.
 func (s *ERPSync) SyncSubmission(ctx context.Context, submissionID string) error {
+	_, err := s.syncSubmissionReport(ctx, submissionID)
+	return err
+}
+
+func (s *ERPSync) syncSubmissionReport(ctx context.Context, submissionID string) (applicantMirrorResult, error) {
 	if !s.enabled(ctx) {
-		return ErrERPUnavailable
+		return applicantMirrorResult{}, ErrERPUnavailable
 	}
 	sub, link, err := s.repo.erpSyncSubmissionByID(ctx, submissionID)
 	if err != nil || link == nil {
-		return err
+		return applicantMirrorResult{}, err
 	}
 	posting, err := s.repo.erpSyncPostingByID(ctx, sub.OrganizationID, sub.PostingID)
 	if err != nil {
-		return err
+		return applicantMirrorResult{}, err
 	}
 	if err := s.erp.UpsertPosting(ctx, postingMirror(*link, posting)); err != nil {
-		return err
+		return applicantMirrorResult{}, err
 	}
-	_, err = s.mirrorApplicantReport(ctx, *link, sub)
-	return err
+	return s.mirrorApplicantReport(ctx, *link, sub)
 }
 
 type applicantMirrorResult struct {
@@ -229,8 +233,10 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				"entity_type", entityType, "entity_id", entityID, "error", rerr)
 		}
 	}
+	failedPostings := map[string]error{}
 	for _, posting := range postings {
 		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
+			failedPostings[posting.ID] = err
 			recordFailure("posting", posting.ID, err)
 			slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 				"posting_id", posting.ID, "error", err)
@@ -247,7 +253,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	missingPostingIDs := make([]string, 0)
 	seenMissing := map[string]bool{}
 	for _, sub := range submissions {
-		if !mirrored[sub.PostingID] && !seenMissing[sub.PostingID] {
+		if !mirrored[sub.PostingID] && failedPostings[sub.PostingID] == nil && !seenMissing[sub.PostingID] {
 			seenMissing[sub.PostingID] = true
 			missingPostingIDs = append(missingPostingIDs, sub.PostingID)
 		}
@@ -261,6 +267,10 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	}
 	for _, sub := range submissions {
 		if !mirrored[sub.PostingID] {
+			if perr, failed := failedPostings[sub.PostingID]; failed {
+				recordFailure("submission", sub.ID, perr)
+				continue
+			}
 			posting, found := missingPostings[sub.PostingID]
 			var perr error
 			if !found {
@@ -269,6 +279,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				perr = s.erp.UpsertPosting(ctx, postingMirror(link, posting))
 			}
 			if perr != nil {
+				failedPostings[sub.PostingID] = perr
 				recordFailure("posting", sub.PostingID, perr)
 				recordFailure("submission", sub.ID, perr)
 				slog.WarnContext(ctx, "jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
@@ -316,7 +327,8 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 					report.Postings++
 				}
 			case "submission":
-				if serr := s.SyncSubmission(ctx, item.EntityID); serr != nil {
+				mirroredSub, serr := s.syncSubmissionReport(ctx, item.EntityID)
+				if serr != nil {
 					if errors.Is(serr, ErrNotFound) {
 						_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)
 					} else {
@@ -325,6 +337,12 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				} else {
 					_ = s.repo.resolveERPSyncFailure(ctx, link.OrganizationID, "submission", item.EntityID)
 					report.Applications++
+					if mirroredSub.hired {
+						report.Hired++
+					}
+					if mirroredSub.skippedClosed {
+						report.SkippedClosedHires++
+					}
 				}
 			}
 		}

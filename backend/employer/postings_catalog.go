@@ -275,9 +275,11 @@ func InternalApplyPath(jobID string) string {
 }
 
 func employerCatalogFields(p Posting) (applyURL, canonicalApplyURL string, compMin, compMax *int, compCurrency, compUnit string) {
-	applyURL = strings.TrimSpace(p.ApplyURL)
-	if applyURL != "" && p.ApplicationRoute != "internal" {
-		canonicalApplyURL = postingtext.CanonicalizeApplyURL(applyURL)
+	if p.ApplicationRoute == "external" {
+		applyURL = strings.TrimSpace(p.ApplyURL)
+		if applyURL != "" {
+			canonicalApplyURL = postingtext.CanonicalizeApplyURL(applyURL)
+		}
 	}
 	if p.SalaryMin != nil || p.SalaryMax != nil {
 		compMin = p.SalaryMin

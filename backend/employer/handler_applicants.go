@@ -1,6 +1,7 @@
 package employer
 
 import (
+	"context"
 	"encoding/json"
 	"mime"
 	"net/http"
@@ -51,6 +52,9 @@ func (h *Handler) handleGetApplicant(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeRepositoryError(w, r, err)
 		return
+	}
+	if imp, ok := h.auth.(interface{ IsImpersonating(context.Context) bool }); ok && imp.IsImpersonating(r.Context()) {
+		applicant.Notes = nil
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"applicant": applicant})
 }
@@ -116,6 +120,9 @@ func (h *Handler) handleApplicantAssignment(w http.ResponseWriter, r *http.Reque
 	if err != nil {
 		writeRepositoryError(w, r, err)
 		return
+	}
+	if imp, ok := h.auth.(interface{ IsImpersonating(context.Context) bool }); ok && imp.IsImpersonating(r.Context()) {
+		applicant.Notes = nil
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"applicant": applicant})
 }
@@ -520,7 +527,21 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteProblem(w, r, p)
 		return
 	}
-	if h.applyLimit != nil {
+	undoLimit := func() {}
+	if h.applyLimitWithUndo != nil {
+		refusal, undo, err := h.applyLimitWithUndo(r.Context(), p, jobID)
+		if err != nil {
+			writeRepositoryError(w, r, err)
+			return
+		}
+		if refusal != nil {
+			httputil.WriteJSON(w, http.StatusPaymentRequired, refusal)
+			return
+		}
+		if undo != nil {
+			undoLimit = undo
+		}
+	} else if h.applyLimit != nil {
 		refusal, err := h.applyLimit(r.Context(), p, jobID)
 		if err != nil {
 			writeRepositoryError(w, r, err)
@@ -533,6 +554,7 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 	}
 	result, err := h.repo.CreateSubmission(r.Context(), p.ID, target, input)
 	if err != nil {
+		undoLimit()
 		telemetry.Failure(
 			r.Context(), "application.first_party.submit", err,
 			"catalogJobId", jobID,
@@ -540,6 +562,9 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		)
 		writeRepositoryError(w, r, err)
 		return
+	}
+	if !result.Created {
+		undoLimit()
 	}
 	status := http.StatusCreated
 	if !result.Created {

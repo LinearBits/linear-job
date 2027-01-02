@@ -215,9 +215,9 @@ func (r *Repository) GetMessageThread(
 func (r *Repository) ListMessages(ctx context.Context, organizationID, threadID string) ([]Message, error) {
 	tag, err := r.db.Pool().Exec(ctx, `
 		update jobs.employer_messages
-		set read_at=coalesce(read_at, now())
+		set read_at=now()
 		where organization_id=$1::uuid and thread_id=$2::uuid
-		  and direction='candidate'`, organizationID, threadID)
+		  and direction='candidate' and read_at is null`, organizationID, threadID)
 	if err != nil {
 		return nil, err
 	}

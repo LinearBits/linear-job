@@ -84,8 +84,9 @@ func (h *Handler) handleCreateOrganization(w http.ResponseWriter, r *http.Reques
 	}
 	body.Name = strings.TrimSpace(body.Name)
 	explicitSlug := strings.TrimSpace(body.Slug) != ""
-	body.Slug = organizationSlug(body.Slug)
-	if !explicitSlug {
+	if explicitSlug {
+		body.Slug = organizationSlugRaw(body.Slug, false)
+	} else {
 		body.Slug = organizationSlug(body.Name)
 	}
 	body.WebsiteURL = strings.TrimSpace(body.WebsiteURL)
@@ -360,9 +361,12 @@ func (h *Handler) handleAddMember(w http.ResponseWriter, r *http.Request) {
 	body.Role = strings.TrimSpace(body.Role)
 	if !validRoles[body.Role] || body.Role == RoleOwner ||
 		body.ProfileID == "" && !validEmail(body.Email) ||
-		body.ProfileID != "" && !validUUID(body.ProfileID) {
+		body.ProfileID != "" && (!validUUID(body.ProfileID) || (body.Email != "" && !validEmail(body.Email))) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Enter a valid work email and choose a role.")
 		return
+	}
+	if body.ProfileID != "" {
+		body.Email = ""
 	}
 	if !canInviteByProfileID(body.ProfileID, access) {
 		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "Verify your company before inviting teammates by profile ID, or invite by work email.")
@@ -429,7 +433,7 @@ func (h *Handler) handleAnswerInvitation(accept bool) http.HandlerFunc {
 			return
 		}
 		if !accept {
-			httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member})
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": sanitizeInvitedMembership(member)})
 			return
 		}
 		organization, _, err := h.memberOrganization(r.Context(), p.ID, member.OrganizationID)
@@ -466,7 +470,7 @@ func (h *Handler) handleUpdateMember(w http.ResponseWriter, r *http.Request) {
 		writeRepositoryError(w, r, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": sanitizeInvitedMembership(member)})
 }
 
 func (h *Handler) handleDeleteMember(w http.ResponseWriter, r *http.Request) {
@@ -506,20 +510,18 @@ var latinFolds = strings.NewReplacer(
 	"ß", "ss", "æ", "ae", "œ", "oe", "ø", "o", "ł", "l", "đ", "d", "ð", "d", "þ", "th", "ı", "i",
 )
 
-// organizationSlug is slugify for company names: accents fold to their base
-// letter ("Zürich" → "zurich") instead of splitting the word, and the result
-// fits the 80-character column.
-func organizationSlug(value string) string {
+func organizationSlug(value string) string { return organizationSlugRaw(value, true) }
+
+func organizationSlugRaw(value string, clamp bool) string {
 	folded := latinFolds.Replace(strings.ToLower(strings.TrimSpace(value)))
 	var b strings.Builder
 	for _, r := range norm.NFD.String(folded) {
-		if unicode.Is(unicode.Mn, r) {
-			continue
+		if !unicode.Is(unicode.Mn, r) {
+			b.WriteRune(r)
 		}
-		b.WriteRune(r)
 	}
 	slug := slugify(b.String())
-	if len(slug) > maxOrganizationSlug {
+	if clamp && len(slug) > maxOrganizationSlug {
 		slug = strings.Trim(slug[:maxOrganizationSlug], "-")
 	}
 	return slug

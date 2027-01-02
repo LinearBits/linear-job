@@ -127,6 +127,7 @@ func New(deps Deps, cfg Config) *Hub {
 	employerHandler := employer.NewHandler(employerRepo, deps.Auth, deps.Mail)
 	employerHandler.SetResumeRenderer(resume.BuildResumePDF)
 	employerHandler.SetApplyLimit(jobsHandler.ApplyLimit)
+	employerHandler.SetApplyLimitWithUndo(jobsHandler.ApplyLimitWithUndo)
 
 	mailIn := mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI)
 	mailIn.SetApplicationChangeHook(func(ctx context.Context, profileID, applicationID string) {

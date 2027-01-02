@@ -132,6 +132,10 @@ func (h *Handler) handleListScorecards(w http.ResponseWriter, r *http.Request) {
 	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
+	if err := h.repo.RequireApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId")); err != nil {
+		writeRepositoryError(w, r, err)
+		return
+	}
 	cards, err := h.repo.ListInterviewScorecards(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
 	if err != nil {
 		writeRepositoryError(w, r, err)

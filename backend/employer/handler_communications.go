@@ -269,12 +269,19 @@ func (h *Handler) preferences(w http.ResponseWriter, r *http.Request, profileID,
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "preferences required")
 		return
 	}
+	seen := make(map[string]bool, len(body.Preferences))
 	for i := range body.Preferences {
 		body.Preferences[i] = normalizePreference(body.Preferences[i])
 		if !validPreference(body.Preferences[i]) {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid notification preference")
 			return
 		}
+		key := body.Preferences[i].Event + "\x00" + body.Preferences[i].Channel
+		if seen[key] {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "duplicate notification preference")
+			return
+		}
+		seen[key] = true
 		if !knownPreferenceEvent(workspace, body.Preferences[i].Event) {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "unknown notification event: "+body.Preferences[i].Event)
 			return

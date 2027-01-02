@@ -190,7 +190,7 @@ func (h *Handler) handleResendInvite(w http.ResponseWriter, r *http.Request) {
 		writeRepositoryError(w, r, err)
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": member, "emailStatus": status})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"member": sanitizeInvitedMembership(member), "emailStatus": status})
 }
 
 var inviteRoleLabels = map[string]string{

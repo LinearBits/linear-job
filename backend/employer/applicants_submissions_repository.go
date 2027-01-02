@@ -91,6 +91,9 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	}); ok {
 		lockedCandidate, lookupErr = locker.LockProfileSummaryTx(ctx, tx, candidateID)
 	} else {
+		if _, lockErr := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('employer-submission:' || $1, 0))`, candidateID); lockErr != nil {
+			return ApplyResult{}, lockErr
+		}
 		lockedCandidate, lookupErr = r.profileLookup.ProfileSummaryByID(ctx, candidateID)
 	}
 	if lookupErr != nil {
@@ -268,8 +271,12 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		)
 		on conflict (profile_id, job_id) do update set
 		  status=case
-		    when jobs.jobtrace_applications.status in ('saved', 'rejected', 'withdrawn') then 'applied'
+		    when jobs.jobtrace_applications.status in ('tentative', 'saved', 'in_progress', 'rejected', 'withdrawn', 'no_response') then 'applied'
 		    else jobs.jobtrace_applications.status
+		  end,
+		  in_progress_reminded_at=case
+		    when jobs.jobtrace_applications.status = 'in_progress' then null
+		    else jobs.jobtrace_applications.in_progress_reminded_at
 		  end,
 		  resume_id=excluded.resume_id,
 		  resume_variant_id=excluded.resume_variant_id,

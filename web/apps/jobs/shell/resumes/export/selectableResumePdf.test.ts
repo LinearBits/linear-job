@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
+import fontkit from '@pdf-lib/fontkit';
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ResumeMapping } from '../data/resumesApi';
@@ -15,17 +16,28 @@ import {
 } from './selectableResumePdf';
 
 const require = createRequire(import.meta.url);
-const unifontPath = require.resolve('@fontsource/unifont/files/unifont-latin-400-normal.woff2', {
-  paths: [process.cwd(), new URL('.', import.meta.url).pathname],
-});
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 async function stubUnicodeFontFetch() {
-  const bytes = await readFile(unifontPath);
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes, { status: 200 }));
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const file = new URL(String(input), 'http://localhost').pathname.split('/').at(-1);
+    const path = require.resolve('@fontsource/unifont/files/' + file, {
+      paths: [process.cwd(), new URL('.', import.meta.url).pathname],
+    });
+    return new Response(await readFile(path), { status: 200 });
+  });
+}
+
+function embeddedFace(pdf: PDFDocument) {
+  for (const [, object] of pdf.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFDict)) continue;
+    const stream = object.lookupMaybe(PDFName.of('FontFile2'), PDFRawStream);
+    if (stream) return fontkit.create(decodePDFRawStream(stream).decode());
+  }
+  throw new Error('Missing embedded TrueType font');
 }
 
 function decodedPdfStreams(pdf: PDFDocument): string[] {
@@ -416,8 +428,14 @@ describe('buildSelectableResumePdf', () => {
     const loaded = await PDFDocument.load(bytes);
 
     expect(fetchSpy).toHaveBeenCalledOnce();
-    expect(extractEmbeddedUnicodeText(loaded)).toContain(multilingual);
-    expect(extractEmbeddedUnicodeText(loaded)).not.toContain('?');
+    const extracted = extractEmbeddedUnicodeText(loaded);
+    expect(extracted).toContain(multilingual);
+    expect(extracted).not.toContain('?');
+    const face = embeddedFace(loaded);
+    const drawn = Array.from({ length: face.numGlyphs - 1 }, (_, i) => face.getGlyph(i + 1)).filter(
+      (glyph) => glyph.path.toSVG().length > 0,
+    );
+    expect(drawn.length).toBeGreaterThanOrEqual(new Set(multilingual.replaceAll(' ', '')).size);
   }, 45_000);
 
   it('loads Unicode support for characters introduced by heading capitalization', async () => {

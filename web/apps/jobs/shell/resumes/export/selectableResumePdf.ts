@@ -1,4 +1,5 @@
-import unifontUrl from '@fontsource/unifont/files/unifont-latin-400-normal.woff2?url';
+// Fontkit's WOFF2 subset can keep Unicode mappings while dropping the glyph outlines.
+import unifontUrl from '@fontsource/unifont/files/unifont-latin-400-normal.woff?url';
 import { PDFDocument, StandardFonts, setCharacterSpacing, type PDFFont } from 'pdf-lib';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
@@ -40,12 +41,50 @@ export {
   type SelectableResumePdfTheme,
 };
 
+// Fontkit inflates the entire WOFF glyph table for each distinct character.
+// Store that table uncompressed once, leaving the other font tables untouched.
+async function expandUnifontOutlines(buffer: ArrayBuffer): Promise<Uint8Array> {
+  const bytes = new Uint8Array(buffer);
+  if (typeof DecompressionStream === 'undefined') return bytes;
+  const source = new DataView(buffer);
+  const entries = Array.from({ length: source.getUint16(12) }, (_, index) => 44 + index * 20);
+  const glyf = entries.find((entry) => source.getUint32(entry) === 0x676c7966); // 'glyf'
+  if (glyf === undefined) return bytes;
+  const start = source.getUint32(glyf + 4);
+  const compressed = source.getUint32(glyf + 8);
+  const length = source.getUint32(glyf + 12);
+  if (compressed === length) return bytes;
+
+  const stream = new Blob([bytes.subarray(start, start + compressed)])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'));
+  const outlines = await new Response(stream).arrayBuffer();
+  if (outlines.byteLength !== length) throw new Error('Invalid Unicode PDF font outlines');
+
+  const padded = (size: number) => Math.ceil(size / 4) * 4;
+  const delta = padded(length) - padded(compressed);
+  const result = new Uint8Array(bytes.length + delta);
+  result.set(bytes.subarray(0, start));
+  result.set(new Uint8Array(outlines), start);
+  result.set(bytes.subarray(start + padded(compressed)), start + padded(length));
+
+  const header = new DataView(result.buffer);
+  header.setUint32(8, result.byteLength);
+  header.setUint32(glyf + 8, length);
+  // The WOFF metadata, private data and table offsets are absolute.
+  for (const field of [24, 36, ...entries.map((entry) => entry + 4)]) {
+    const offset = source.getUint32(field);
+    if (offset > start) header.setUint32(field, offset + delta);
+  }
+  return result;
+}
+
 async function loadUnicodeFontBytes(): Promise<Uint8Array> {
   const response = await fetch(unifontUrl);
   if (!response.ok) {
     throw new Error(`Unable to load the Unicode PDF font (${response.status})`);
   }
-  return new Uint8Array(await response.arrayBuffer());
+  return expandUnifontOutlines(await response.arrayBuffer());
 }
 
 function buildDrawCommands(

@@ -65,7 +65,8 @@ export function ResumeSnapshotDiffDialog({
       icon={HistoryIcon}
       title={`Compare snapshot: “${snapshot.label}”`}
       subtitle={`Saved ${new Date(snapshot.createdAt).toLocaleString()} · strength ${snapScore} vs ${currentScore} now (${scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta})`}
-      padded={false}
+      padded
+      bodyClassName="grid gap-3"
       className="rstudio-diff-dialog max-w-4xl"
       footer={
         <>
@@ -131,7 +132,6 @@ export function ResumeSnapshotDiffDialog({
         </>
       }
     >
-      <div className="jobs-dialog__body grid gap-3">
         {snapshot.note ? (
           <p className="rounded-lg border border-edge bg-surface px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
             Note: {snapshot.note}
@@ -175,7 +175,6 @@ export function ResumeSnapshotDiffDialog({
             </pre>
           </div>
         </div>
-      </div>
     </JobsDialog>
   );
 }

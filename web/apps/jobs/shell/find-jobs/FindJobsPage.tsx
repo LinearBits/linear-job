@@ -1,6 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Building2Icon, PlusIcon } from 'lucide-react';
+import { Building2Icon, PlusIcon, RadarIcon, SparklesIcon } from 'lucide-react';
 import { LoadMoreSentinel, WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
@@ -15,7 +15,8 @@ import {
   type RadarCompany,
 } from '@jobs/lib/radar/radarIndex';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
@@ -221,15 +222,35 @@ function FindJobs() {
           title="Companies & Jobs"
 
           actions={
-            <button
-              tabIndex={0}
-              type="button"
-              onClick={() => saveRole(undefined, selected?.n ?? '')}
-              className="jobs-btn-hue"
-            >
-              <PlusIcon className="size-4" aria-hidden />
-              Add a job
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => openJobsTool('jd-analyzer', { company: selected?.n ?? '' })}
+                className="jobs-btn-soft"
+              >
+                <SparklesIcon className="size-3.5" aria-hidden />
+                Analyze JD
+              </button>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => openJobsTool('company-radar')}
+                className="jobs-btn-soft"
+              >
+                <RadarIcon className="size-3.5" aria-hidden />
+                Surge Radar
+              </button>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={() => saveRole(undefined, selected?.n ?? '')}
+                className="jobs-btn-hue"
+              >
+                <PlusIcon className="size-4" aria-hidden />
+                Add a job
+              </button>
+            </div>
           }
         />
         <FindFilters
@@ -369,14 +390,16 @@ function FindJobs() {
       </div>
 
       {!wide && panel && !state.adding ? (
-        <PipelineDialog
+        <SideSheet
           title={selected?.n ?? state.company}
           icon={Building2Icon}
-          className="max-w-xl"
+          hue="emerald"
+          size="md"
+          expandable={false}
           onClose={() => set({ company: '' })}
         >
           {panel}
-        </PipelineDialog>
+        </SideSheet>
       ) : null}
       {state.adding ? (
         <AddJobDialog

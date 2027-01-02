@@ -257,7 +257,7 @@ export function JobsSheet({
         data-hue={hue}
         data-density={overlayTheme.density}
         data-jobs-ui-density={overlayTheme.uiDensity}
-        className="jobs-overlay jobs-app fixed inset-0 z-[70] flex justify-end sm:p-2"
+        className="jobs-overlay jobs-app fixed inset-0 z-[70] flex items-end justify-end sm:items-stretch sm:p-2"
       >
         <button
           type="button"
@@ -277,7 +277,7 @@ export function JobsSheet({
           data-jobs-ui-density={overlayTheme.uiDensity}
           onKeyDown={handleSubmitKey}
           className={cn(
-            'jobs-sheet relative flex h-full w-full flex-col overflow-hidden rounded-[calc(var(--radius)+0.375rem)] transition-[max-width] duration-150 motion-reduce:transition-none max-sm:rounded-none max-sm:border-0 md:flex-row',
+            'jobs-sheet relative flex w-full flex-col overflow-hidden rounded-[calc(var(--radius)+0.375rem)] overscroll-contain transition-[max-width] duration-200 ease-[var(--jobs-ease-drawer,cubic-bezier(0.32,0.72,0,1))] motion-reduce:transition-none max-sm:mt-auto max-sm:h-auto max-sm:max-h-[92dvh] max-sm:rounded-t-2xl max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 sm:h-full md:flex-row',
             showRail ? sizeWidths.rail : wide ? sizeWidths.wide : sizeWidths.base,
             className,
           )}

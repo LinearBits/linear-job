@@ -145,11 +145,12 @@ export function FollowUpQueueDialog({
         icon={BellRingIcon}
         hue="amber"
         loading={queueQuery.isFetching}
+        padded
         onClose={onClose}
         className="max-w-3xl"
       >
         <div
-          className="jobs-dialog__body ph-no-capture grid min-w-0 gap-3 text-[length:var(--fs-xs)]"
+          className="ph-no-capture grid min-w-0 gap-3 text-[length:var(--fs-xs)]"
           data-analytics-sensitive="true"
           data-route-replay="blocked"
         >

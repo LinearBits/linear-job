@@ -18,6 +18,7 @@ import {
   SearchIcon,
   Settings2Icon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   StarIcon,
   XIcon,
   type LucideIcon,
@@ -32,6 +33,8 @@ import { useJobsOverlayTheme } from '@jobs/design/components/JobsOverlayContext'
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { leaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JOBS_DESTINATIONS } from '@jobs/shell/nav/jobsNav';
+import { jobsFeatureRegistry } from '@jobs/lib/featureRegistry';
+import { openJobsTool } from '@jobs/shell/tools/jobsToolsStore';
 import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
 
 interface PaletteEntry {
@@ -222,6 +225,19 @@ export function JobsQuickPalette({
         path: JOBS_PATHS.applyTemplates,
         run: () => go(templatesPath({ family: 'offer' })),
       },
+      ...jobsFeatureRegistry.listAll().map((tool): PaletteEntry => ({
+        id: `tool-${tool.id}`,
+        label: tool.label,
+        group: 'Action',
+        detail: tool.shortLabel,
+        icon: SparklesIcon,
+        keywords: `${tool.keywords} ${tool.summary}`,
+        ...(tool.flag ? { flag: tool.flag } : {}),
+        run: () => {
+          onClose();
+          openJobsTool(tool.id);
+        },
+      })),
       ...(onOpenShortcuts
         ? [
             {
@@ -371,6 +387,7 @@ export function JobsQuickPalette({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
+        data-instant="true"
         className="jobs-dialog w-full max-w-xl overflow-hidden outline-none"
       >
         <div className="jobs-dialog__head flex items-center gap-2 px-3 py-2">

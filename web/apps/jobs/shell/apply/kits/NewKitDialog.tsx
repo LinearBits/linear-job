@@ -155,31 +155,32 @@ export function NewKitDialog({
         hue="indigo"
         onClose={onClose}
         className="max-w-4xl"
-      >
-        <div className="jobs-dialog__body grid min-h-0 gap-3">
-          {warnings.length ? (
-            <ul className="grid gap-1 rounded-lg border border-[color-mix(in_oklab,var(--warn)_30%,transparent)] bg-[color-mix(in_oklab,var(--warn)_8%,transparent)] px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
-              {warnings.map((w) => (
-                <li key={w}>{w}</li>
-              ))}
-            </ul>
-          ) : null}
-          <KitDocuments kit={kit} columns />
-        </div>
-        <div className="jobs-dialog__foot">
-          {pathname === JOBS_PATHS.applyKits ? (
-            <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
-              Done
-            </button>
-          ) : (
-            <Link to={kitPath(kit.applicationId)} onClick={onClose} className="jobs-btn-soft">
-              All kits
+        bodyClassName="grid min-h-0 gap-3"
+        footer={
+          <>
+            {pathname === JOBS_PATHS.applyKits ? (
+              <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+                Done
+              </button>
+            ) : (
+              <Link to={kitPath(kit.applicationId)} onClick={onClose} className="jobs-btn-soft">
+                All kits
+              </Link>
+            )}
+            <Link to={trackerPath} onClick={onClose} className="jobs-btn-hue">
+              Open in tracker
             </Link>
-          )}
-          <Link to={trackerPath} onClick={onClose} className="jobs-btn-hue">
-            Open in tracker
-          </Link>
-        </div>
+          </>
+        }
+      >
+        {warnings.length ? (
+          <ul className="grid gap-1 rounded-lg border border-[color-mix(in_oklab,var(--warn)_30%,transparent)] bg-[color-mix(in_oklab,var(--warn)_8%,transparent)] px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
+            {warnings.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        ) : null}
+        <KitDocuments kit={kit} columns />
       </PipelineDialog>
     );
   }
@@ -232,6 +233,8 @@ export function NewKitDialog({
       dirty={!busy && typed}
       discardBody="What you entered for this kit has not been used yet."
       scrollResetKey={tabs.activeTab}
+      shortcutHint={null}
+      padded
       tabs={
         <DialogStepTabs
           idPrefix={ids}
@@ -241,10 +244,41 @@ export function NewKitDialog({
           onChange={tabs.setActiveTab}
         />
       }
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'tailoring' ? 'Résumé & Tailoring' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            cancel={<PipelineDialogCancel />}
+            leading={
+              <FormProgressPill
+                completed={readySteps}
+                total={2}
+                nextLabel={
+                  tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
+                }
+              />
+            }
+            formId={`${ids}-form`}
+            submitLabel="Build kit"
+            submittingLabel="Building your kit…"
+            submitIcon={<SparklesIcon className="size-3.5" aria-hidden />}
+            submitDisabled={!canBuild}
+            submitting={busy}
+            allowEarlySubmit={canBuild}
+          />
+        </div>
+      }
       className="max-w-3xl"
     >
-      <form id={`${ids}-form`} className="flex min-h-0 flex-col" onSubmit={(e) => void submit(e)}>
-        <div className="jobs-dialog__body flex flex-col gap-4">
+      <form
+        id={`${ids}-form`}
+        className="flex min-h-0 flex-col gap-4"
+        onSubmit={(e) => void submit(e)}
+      >
           {error ? (
             <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
               {error}
@@ -407,33 +441,6 @@ export function NewKitDialog({
               <KitOutputs busy={busy} />
             </div>
           )}
-        </div>
-        <div className="jobs-dialog__foot">
-          <DialogStepFooter
-            stepIndex={tabs.stepIndex}
-            stepCount={tabs.stepCount}
-            nextStepLabel={tabs.nextTabId === 'tailoring' ? 'Résumé & Tailoring' : undefined}
-            onBack={tabs.goBack}
-            onNext={tabs.goNext}
-            cancel={<PipelineDialogCancel />}
-            leading={
-              <FormProgressPill
-                completed={readySteps}
-                total={2}
-                nextLabel={
-                  tooShort ? 'Job description (80+ chars)' : !activeResumeId ? 'Résumé' : undefined
-                }
-              />
-            }
-            formId={`${ids}-form`}
-            submitLabel="Build kit"
-            submittingLabel="Building your kit…"
-            submitIcon={<SparklesIcon className="size-3.5" aria-hidden />}
-            submitDisabled={!canBuild}
-            submitting={busy}
-            allowEarlySubmit={canBuild}
-          />
-        </div>
       </form>
     </PipelineDialog>
   );

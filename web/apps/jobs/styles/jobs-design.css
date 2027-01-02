@@ -590,6 +590,22 @@
     0 24px 48px -20px rgb(0 0 0 / 0.38);
 }
 
+:where(.jobs-app) {
+  --jobs-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --jobs-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+:where(.jobs-app :is(button, a, [role='button'], [role='tab'])) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(.jobs-app :is(.jobs-btn, .jobs-btn-soft, .jobs-btn-hue, .jobs-btn-danger, .jobs-cmd__btn)):not(
+    :disabled
+  ):active {
+  transform: scale(0.97);
+}
+
 :where(.jobs-app .jobs-dialog__head) {
   display: flex;
   align-items: center;
@@ -603,16 +619,22 @@
 }
 
 :where(.jobs-app .jobs-dialog__body) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 1rem;
 }
 
 :where(.jobs-app .jobs-dialog__foot) {
   display: flex;
+  flex-shrink: 0;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
   padding: 0.625rem 1rem;
+  padding-block-end: max(0.625rem, env(safe-area-inset-bottom));
   border-top: 1px solid var(--jobs-hairline);
   background: var(--surface-75, color-mix(in srgb, var(--surface) 96%, var(--text) 4%));
   border-bottom-left-radius: inherit;
@@ -624,15 +646,17 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :where(.jobs-app .jobs-dialog) {
-    animation: jobs-dialog-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  :where(.jobs-app.jobs-dialog:not([data-instant='true']), .jobs-app .jobs-dialog:not([data-instant='true'])):not(
+      .jobs-dialog .jobs-dialog
+    ) {
+    animation: jobs-dialog-in 190ms var(--jobs-ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   }
 }
 
 @keyframes jobs-dialog-in {
   from {
     opacity: 0;
-    transform: translateY(4px) scale(0.99);
+    transform: translateY(6px) scale(0.975);
   }
   to {
     opacity: 1;

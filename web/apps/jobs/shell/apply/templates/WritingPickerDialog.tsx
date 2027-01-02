@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { ArrowLeftIcon, LayoutTemplateIcon } from 'lucide-react';
 import type { TemplateValues } from '@linearbits/shared/templates';
 import { TemplateGallery } from '@linearbits/shared/templates/ui';
@@ -80,7 +79,7 @@ export function WritingPickerDialog({
     onClose();
   };
 
-  return createPortal(
+  return (
     <PipelineDialog
       title={template ? template.title : 'Templates'}
       description={
@@ -93,62 +92,65 @@ export function WritingPickerDialog({
       onClose={onClose}
       dirty={Boolean(template) && draft.touched}
       discardBody="This text has not been added to your message."
+      padded={!template}
       className="max-w-4xl"
+      shortcutHint={
+        template ? (
+          <button
+            type="button"
+            tabIndex={0}
+            className={APPLY_BTN_SECONDARY}
+            onClick={() => {
+              setView('preview');
+              setTemplateId(null);
+            }}
+          >
+            <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
+            All templates
+          </button>
+        ) : undefined
+      }
+      footer={
+        template ? (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <span role="status" className="text-[12px] text-ink3">
+              {left > 0 ? 'You can also finish the gaps in your message.' : ''}
+            </span>
+            <PipelineDialogCancel />
+            <button type="button" tabIndex={0} className={APPLY_BTN_PRIMARY} onClick={insert}>
+              Add to message
+            </button>
+          </div>
+        ) : undefined
+      }
     >
       {template ? (
-        <>
-          <WritingEditor
-            key={template.id}
-            draft={draft}
-            view={view}
-            onViewChange={setView}
-            hasSubject={withSubject && Boolean(template.payload.subject)}
-            isEmail={false}
-            limit={template.limit}
-            contextLabel={contextLabel}
-          />
-          <div className="jobs-dialog__foot !justify-between">
-            <button
-              type="button"
-              tabIndex={0}
-              className={APPLY_BTN_SECONDARY}
-              onClick={() => {
-                setView('preview');
-                setTemplateId(null);
-              }}
-            >
-              <ArrowLeftIcon className="size-3.5 rtl:rotate-180" aria-hidden />
-              All templates
-            </button>
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <span role="status" className="text-[12px] text-ink3">
-                {left > 0 ? 'You can also finish the gaps in your message.' : ''}
-              </span>
-              <PipelineDialogCancel />
-              <button type="button" tabIndex={0} className={APPLY_BTN_PRIMARY} onClick={insert}>
-                Add to message
-              </button>
-            </div>
-          </div>
-        </>
+        <WritingEditor
+          key={template.id}
+          draft={draft}
+          view={view}
+          onViewChange={setView}
+          hasSubject={withSubject && Boolean(template.payload.subject)}
+          isEmail={false}
+          limit={template.limit}
+          contextLabel={contextLabel}
+        />
       ) : (
-        <div className="jobs-dialog__body">
-          <TemplateGallery<JobTemplate>
-            templates={templates}
-            onPick={(picked) => setTemplateId(picked.id)}
-            categories={WRITING_CATEGORIES.filter((item) => FAMILIES[channel].includes(item.id))}
-            savedIds={library.savedIds}
-            stars={library.stars}
-            recent={library.recent}
-            onStar={library.star}
-            onDuplicate={(picked) => library.duplicate(picked)}
-            onEdit={(editing) => setSeed({ editing })}
-            onDelete={library.remove}
-            onCreate={() => setSeed({ known })}
-            renderMeta={(item) => TEMPLATE_KIND_LABELS[item.kind]}
-            searchPlaceholder="Thank you, salary, referral…"
-          />
-        </div>
+        <TemplateGallery<JobTemplate>
+          templates={templates}
+          onPick={(picked) => setTemplateId(picked.id)}
+          categories={WRITING_CATEGORIES.filter((item) => FAMILIES[channel].includes(item.id))}
+          savedIds={library.savedIds}
+          stars={library.stars}
+          recent={library.recent}
+          onStar={library.star}
+          onDuplicate={(picked) => library.duplicate(picked)}
+          onEdit={(editing) => setSeed({ editing })}
+          onDelete={library.remove}
+          onCreate={() => setSeed({ known })}
+          renderMeta={(item) => TEMPLATE_KIND_LABELS[item.kind]}
+          searchPlaceholder="Thank you, salary, referral…"
+        />
       )}
       {seed ? (
         <SaveTemplateDialog
@@ -160,7 +162,6 @@ export function WritingPickerDialog({
           }}
         />
       ) : null}
-    </PipelineDialog>,
-    document.body,
+    </PipelineDialog>
   );
 }

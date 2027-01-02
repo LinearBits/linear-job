@@ -82,8 +82,55 @@ export function ResumeTranslateDialog({
       loading={busy || downloading !== null}
       onClose={onClose}
       onSubmitShortcut={!done && !busy ? () => void run() : undefined}
+      bodyClassName="grid gap-3"
+      shortcutHint={done ? null : <DialogShortcutHint label="to translate" />}
+      footer={
+        done ? (
+          <>
+            {(['pdf', 'docx'] as const).map((format) => (
+              <button
+                tabIndex={0}
+                key={format}
+                type="button"
+                className="jobs-btn-soft"
+                disabled={downloading !== null}
+                onClick={() => void download(format)}
+              >
+                {downloading === format ? (
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <DownloadIcon className="size-3.5" aria-hidden />
+                )}
+                {format === 'pdf' ? 'Download PDF' : 'Download Word'}
+              </button>
+            ))}
+            <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={onClose}>
+              Done
+            </button>
+          </>
+        ) : (
+          <>
+            <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
+              Cancel
+            </button>
+            <button
+              tabIndex={busy ? -1 : 0}
+              type="button"
+              className="jobs-btn-hue"
+              disabled={busy}
+              onClick={() => void run()}
+            >
+              {busy ? (
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <LanguagesIcon className="size-3.5" aria-hidden />
+              )}
+              {busy ? 'Translating…' : 'Translate'}
+            </button>
+          </>
+        )
+      }
     >
-      <div className="jobs-dialog__body grid gap-3">
         {done ? (
           <p className="text-[length:var(--fs-sm)] text-ink">
             Saved as a tailored copy named “{done.language} translation”. Read it through before
@@ -131,54 +178,6 @@ export function ResumeTranslateDialog({
             ) : null}
           </div>
         ) : null}
-      </div>
-      <div className="jobs-dialog__foot">
-        {done ? (
-          <>
-            {(['pdf', 'docx'] as const).map((format) => (
-              <button
-                tabIndex={0}
-                key={format}
-                type="button"
-                className="jobs-btn-soft"
-                disabled={downloading !== null}
-                onClick={() => void download(format)}
-              >
-                {downloading === format ? (
-                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-                ) : (
-                  <DownloadIcon className="size-3.5" aria-hidden />
-                )}
-                {format === 'pdf' ? 'Download PDF' : 'Download Word'}
-              </button>
-            ))}
-            <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={onClose}>
-              Done
-            </button>
-          </>
-        ) : (
-          <>
-            <DialogShortcutHint label="to translate" className="me-auto" />
-            <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              tabIndex={busy ? -1 : 0}
-              type="button"
-              className="jobs-btn-hue"
-              disabled={busy}
-              onClick={() => void run()}
-            >
-              {busy ? (
-                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-              ) : (
-                <LanguagesIcon className="size-3.5" aria-hidden />
-              )}
-              {busy ? 'Translating…' : 'Translate'}
-            </button>
-          </>
-        )}
-      </div>
     </PipelineDialog>
   );
 }

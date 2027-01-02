@@ -41,6 +41,7 @@ export function ProfileCharacterAvatar({
 
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => openAuthDialog({ source: 'profile-avatar' })}
       title={name}

@@ -22,6 +22,12 @@ export function PipelineDialog({
   hue,
   headerActions,
   tabs,
+  footer,
+  shortcutHint,
+  size,
+  role,
+  padded,
+  bodyClassName,
   scrollResetKey,
   onClose,
   className,
@@ -44,6 +50,12 @@ export function PipelineDialog({
   hue?: JobsHue;
   headerActions?: ReactNode;
   tabs?: ReactNode;
+  footer?: ReactNode;
+  shortcutHint?: ReactNode;
+  size?: 'small' | 'medium' | 'large' | 'xlarge';
+  role?: 'dialog' | 'alertdialog';
+  padded?: boolean;
+  bodyClassName?: string;
   scrollResetKey?: unknown;
   onClose: () => void;
   className?: string;
@@ -80,7 +92,12 @@ export function PipelineDialog({
       discardBody={discardBody}
       discardMode="confirm"
       busy={busy}
-      padded={false}
+      footer={footer}
+      shortcutHint={shortcutHint}
+      size={size}
+      role={role}
+      padded={padded ?? footer !== undefined}
+      bodyClassName={bodyClassName}
       className={cn(className)}
     >
       {children}

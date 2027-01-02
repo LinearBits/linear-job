@@ -876,10 +876,13 @@ Jobs dialogs and slide-over sheets share one ERP-style standard built on `@linea
   `Alt+←` / `Alt+→`, optional circular `wrap`) used in `ApplicationDetail`, `CandidateDetailDrawer`,
   `CoverLetterSheet`, `NetworkContactSheet`, and `RoleStarters` (`RolePreview`).
 - `web/apps/jobs/shell/components/JobsDialog.tsx` and `JobsSheet.tsx`: canonical centered dialog
-  and right-hand slide-over sheet wrappers (`discardMode: 'inline' | 'confirm'`, `loading` bar,
+  and slide-over sheet wrappers (`discardMode: 'inline' | 'confirm'`, `loading` bar,
   `sideRail` template toggle, persisted expand width `lb:jobs-sheet-wide`, `onSubmitShortcut`, and
-  `scrollResetKey`). `PipelineDialog` and `SideSheet` (`web/apps/jobs/shell/pipeline/`) delegate
-  directly to `JobsDialog` and `JobsSheet` with `padded={false}` and `discardMode="confirm"`.
+  `scrollResetKey`), docking as bottom sheets with safe-area padding on phone viewports while
+  keeping `role="alertdialog"` centered and `[data-instant='true']` command palettes un-animated.
+  `PipelineDialog` and `SideSheet` (`web/apps/jobs/shell/pipeline/`) delegate directly to
+  `JobsDialog` and `JobsSheet` with `discardMode="confirm"`; `PipelineDialog` forwards `footer`,
+  `shortcutHint`, `size`, and `role` (defaulting `padded` to `true` when `footer` is supplied).
 
 Standalone modals and drawers (`LogActivityModal`, `StateComplianceDrawer`,
 `WorkSearchExportDialog`, `JobsShortcutsSheet`, `CandidateDetailDrawer`, `CandidateCompareDialog`,
@@ -2103,3 +2106,49 @@ pass. What remains matters when you change this code:
 
 Do not add a new caller to these routes, tables or components. Score a posting with
 `POST /api/jobs/ats-score` or read the saved description on the application instead.
+
+### Elastic Feature Registry & Unified ATS Adapter Catalog
+
+Linear Jobs uses an Open/Closed, capability-driven architecture across Go, React, and Job Companion
+so new capabilities plug in without editing central routers, store-binding boilerplate, or core pages:
+
+- **Backend Elastic Core (`backend/jobs/feature_registry.go`, `backend/jobs/stores_bind.go`, `backend/jobs/request_helpers.go`).**
+  Generic `bindCap[T]` / `storeCapability[T]` helpers resolve narrow read/write store traits lazily.
+  Feature modules self-register via `RegisterFeatureModule(StaticFeatureModule{...})` with strict
+  slug validation, duplicate rejection, deterministic mounting, optional `HealthCheckFeature` and
+  `MCPFeatureContributor` traits (with centralized nil-profile guard and `mcp.UserError` translation),
+  and live capability discovery at `GET /api/jobs/capabilities`.
+- **Unified 24-Provider ATS Adapter Registry (`backend/jobs/ats_registry.go`, `browser/extensions/job-companion/ats-registry.js`).**
+  Declares 24 ATS adapters (first-party `linearbits`, Greenhouse, Lever, Ashby, Workday,
+  SmartRecruiters, BambooHR, Workable, Rippling, iCIMS, Taleo, Oracle Cloud HCM, SAP SuccessFactors,
+  Jobvite, Breezy, Recruitee, Personio, Pinpoint, Dover, Gem, Eightfold, JazzHR, Teamtailor, Comeet)
+  with automation tiers, host suffixes, typical fill times, screening prompts, and live telemetry
+  (`GET /api/jobs/ats/adapters`). The browser extension exports a self-contained `registerAtsRegistry`
+  page dependency plus `getAtsAdapter` and `listAtsAdapters`.
+- **Extended Career OS API Surface (23 endpoints, zero schema migrations).**
+  Covers Smart Apply Readiness Planner & Auto-Router (`POST /api/jobs/apply/plan`), 1-Click Express
+  Apply (`POST /api/jobs/apply/express`), ATS Screening Question Predictor
+  (`POST /api/jobs/ai-apply/predict-questions`), AI Apply Queue Optimizer
+  (`POST /api/jobs/ai-apply/optimize-queue`), Bulk Pipeline Triage (`POST /api/jobs/applications/bulk`),
+  Application Health & Ghost-Risk Radar (`GET /api/jobs/applications/health`), Pipeline Forecast &
+  Offer-ETA (`GET /api/jobs/analytics/forecast`), Deep JD Analyzer (`POST /api/jobs/analyze-jd`),
+  Company Surge Radar Insights (`GET /api/jobs/companies/radar-insights`), Multi-Résumé Fit Matrix
+  (`POST /api/jobs/resumes/compare-fit`), Résumé Bullet Impact Audit (`POST /api/resumes/{id}/audit`),
+  Cover Letter 3-Angle A/B Studio (`POST /api/jobs/cover-letters/variants`), Answer Library Readiness
+  Matrix (`GET /api/jobs/answers/readiness-matrix`), 3-Touch Follow-Up Sequence Planner
+  (`GET /api/jobs/applications/{id}/sequence`), Apply Inbox Recruiter SLA Insights
+  (`GET /api/jobs/mail/insights`), Interview Day Dossier (`GET /api/jobs/applications/{id}/dossier`),
+  Mock Interview Mastery Analytics (`GET /api/jobs/mock-interviews/analytics`), Referral Warm-Path
+  Matcher (`GET /api/jobs/network/warm-paths`), 4-Year Equity/Tax/COL Offer Modeler
+  (`POST /api/jobs/offers/model`), Weekly Work-Search Compliance Auditor
+  (`GET /api/jobs/work-search/compliance`), and Employer Hiring Funnel & Scorecard Calibration
+  (`GET /api/employer/organizations/{orgId}/hiring-insights`).
+- **Frontend Elastic Tool Registry & Drawer (`web/apps/jobs/lib/featureRegistry.ts`, `web/apps/jobs/shell/tools/`).**
+  `JobsFeatureRegistry` registers all 19 UI tool entries declaratively. `<JobsToolsHost />` (mounted
+  in `JobsLayout.tsx`) renders the unified `JobsToolsDrawer` via a runtime-scoped `AppRuntime` token
+  and `openJobsTool(...)`, reachable from `Alt+J` / `⌥J` (`JobsQuickPalette.tsx`) and contextual
+  triggers across Home, Companies & Jobs, Pipeline, AI Apply, Inbox, Résumé Studio, Interviews,
+  Network CRM, Salaries & Offers, Work Search, and Hiring Studio. Express Apply and Bulk Triage
+  broadcast `notifyApplicationsChanged(...)` so Home, sidebar, and Pipeline counts stay immediately
+  in sync.
+

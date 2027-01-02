@@ -112,23 +112,24 @@ export function listResumeTextFields(
     fields.push({ path, label, value: value ?? '', kind, section });
   };
 
-  add(['contact', 'name'], 'Name', mapping.contact.name, 'header');
-  if (mapping.contact.headline) {
-    add(['contact', 'headline'], 'Headline', mapping.contact.headline, 'header');
+  const contact = mapping?.contact;
+  add(['contact', 'name'], 'Name', contact?.name, 'header');
+  if (contact?.headline) {
+    add(['contact', 'headline'], 'Headline', contact.headline, 'header');
   }
-  if (mapping.contact.tagline) {
-    add(['contact', 'tagline'], 'Tagline', mapping.contact.tagline, 'header');
+  if (contact?.tagline) {
+    add(['contact', 'tagline'], 'Tagline', contact.tagline, 'header');
   }
-  add(['contact', 'email'], 'Email', mapping.contact.email, 'header');
-  add(['contact', 'phone'], 'Phone', mapping.contact.phone, 'header');
-  add(['contact', 'location'], 'Location', mapping.contact.location, 'header');
-  mapping.contact.links?.forEach((link, index) => {
+  add(['contact', 'email'], 'Email', contact?.email, 'header');
+  add(['contact', 'phone'], 'Phone', contact?.phone, 'header');
+  add(['contact', 'location'], 'Location', contact?.location, 'header');
+  contact?.links?.forEach((link, index) => {
     add(['contact', 'links', index], `Link ${index + 1}`, link, 'header');
   });
 
-  add(['summary'], 'Summary', mapping.summary, 'summary', 'summary');
+  add(['summary'], 'Summary', mapping?.summary, 'summary', 'summary');
 
-  mapping.skills?.forEach((skill, index) => {
+  mapping?.skills?.forEach((skill, index) => {
     add(['skills', index, 'name'], `Skill ${index + 1}`, skill.name, 'item', 'skills');
     if (!isInternalSkillCategory(skill.category)) {
       add(
@@ -217,8 +218,8 @@ export function listResumeTextFields(
     );
   });
 
-  certList(mapping.certifications).forEach((certification, index) => {
-    const raw = mapping.certifications[index];
+  certList(mapping?.certifications).forEach((certification, index) => {
+    const raw = mapping?.certifications?.[index];
     add(
       typeof raw === 'string' ? ['certifications', index] : ['certifications', index, 'name'],
       `Certification ${index + 1} name`,
@@ -345,19 +346,17 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
   const charactersPerLine = Math.max(52, Math.round(marginCharacters / fontScale));
   const linesPerPage = Math.max(34, Math.round(baseCapacity / (fontScale * lineHeightFactor)));
 
-  const contactLine = [mapping.contact.email, mapping.contact.phone, mapping.contact.location]
+  const contact = mapping?.contact;
+  const contactLine = [contact?.email, contact?.phone, contact?.location]
     .map(clean)
     .filter(Boolean)
     .join(' · ');
   let lines =
-    wrappedLines(mapping.contact.name, charactersPerLine) +
-    wrappedLines(mapping.contact.headline, charactersPerLine) +
-    wrappedLines(mapping.contact.tagline, charactersPerLine) +
+    wrappedLines(contact?.name, charactersPerLine) +
+    wrappedLines(contact?.headline, charactersPerLine) +
+    wrappedLines(contact?.tagline, charactersPerLine) +
     wrappedLines(contactLine, charactersPerLine) +
-    (mapping.contact.links ?? []).reduce(
-      (sum, link) => sum + wrappedLines(link, charactersPerLine),
-      0,
-    );
+    (contact?.links ?? []).reduce((sum, link) => sum + wrappedLines(link, charactersPerLine), 0);
 
   const beginSection = (section: ResumeSectionId): boolean => {
     if (!visible(mapping, section) || !sectionIsPopulated(mapping, section)) return false;
@@ -366,10 +365,10 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
   };
 
   if (beginSection('summary')) {
-    lines += wrappedLines(mapping.summary, charactersPerLine);
+    lines += wrappedLines(mapping?.summary, charactersPerLine);
   }
   if (beginSection('skills')) {
-    const skillsLine = mapping.skills
+    const skillsLine = (mapping?.skills ?? [])
       .map((skill) =>
         !isInternalSkillCategory(skill.category) && clean(skill.category)
           ? `${clean(skill.name)} (${clean(skill.category)})`
@@ -380,7 +379,7 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
     lines += wrappedLines(skillsLine, charactersPerLine);
   }
   if (beginSection('experience')) {
-    mapping.experience.forEach((entry) => {
+    (mapping?.experience ?? []).forEach((entry) => {
       lines +=
         Math.max(
           1,
@@ -400,7 +399,7 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
     });
   }
   if (beginSection('projects')) {
-    mapping.projects.forEach((project) => {
+    (mapping?.projects ?? []).forEach((project) => {
       lines += wrappedLines(project.name, charactersPerLine);
       lines += wrappedLines(project.link, charactersPerLine);
       bulletList(project.bullets).forEach((bullet) => {
@@ -410,7 +409,7 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
     });
   }
   if (beginSection('education')) {
-    mapping.education.forEach((education) => {
+    (mapping?.education ?? []).forEach((education) => {
       lines += wrappedLines(
         [education.degree, education.school].map(clean).filter(Boolean).join(' — '),
         charactersPerLine,
@@ -460,8 +459,12 @@ export function estimateResumePages(mapping: ResumeMapping): ResumePageEstimate 
 
 function populatedBullets(mapping: ResumeMapping): string[] {
   const entries = [
-    ...(mapping.presentation?.hiddenSections?.includes('experience') ? [] : mapping.experience),
-    ...(mapping.presentation?.hiddenSections?.includes('projects') ? [] : mapping.projects),
+    ...(mapping?.presentation?.hiddenSections?.includes('experience')
+      ? []
+      : (mapping?.experience ?? [])),
+    ...(mapping?.presentation?.hiddenSections?.includes('projects')
+      ? []
+      : (mapping?.projects ?? [])),
   ];
   return entries.flatMap((entry) =>
     bulletList(entry.bullets)

@@ -119,9 +119,10 @@ export function ResumeShareDialog({
       icon={Link2Icon}
       hue="indigo"
       loading={busy || shareQuery.isFetching}
+      padded
+      bodyClassName="grid gap-3"
       onClose={onClose}
     >
-      <div className="jobs-dialog__body grid gap-3">
         {share === null && !error ? (
           <p className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
             <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
@@ -284,7 +285,6 @@ export function ResumeShareDialog({
         <p role="status" className="sr-only">
           {notice}
         </p>
-      </div>
     </PipelineDialog>
   );
 }

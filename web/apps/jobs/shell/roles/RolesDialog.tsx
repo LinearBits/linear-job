@@ -184,8 +184,29 @@ export function RolesDialog({
       discardBody="The new role search has not been added."
       busy={busy === 'add'}
       className="max-w-xl"
+      bodyClassName="grid gap-3"
+      shortcutHint={
+        adding || !roles ? null : (
+          <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
+            {roles.length} of {limit} roles
+          </span>
+        )
+      }
+      footer={
+        adding ? undefined : (
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-hue"
+            disabled={full || roles === null}
+            title={full ? `You can run up to ${limit} role searches` : undefined}
+            onClick={() => setAdding(true)}
+          >
+            Add a role search
+          </button>
+        )
+      }
     >
-      <div className="jobs-dialog__body grid gap-3">
         {roles === null && !error ? (
           <p role="status" className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
             <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
@@ -507,24 +528,6 @@ export function RolesDialog({
             {error}
           </p>
         ) : null}
-      </div>
-      {adding ? null : (
-        <div className="jobs-dialog__foot !justify-between">
-          <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
-            {roles ? `${roles.length} of ${limit} roles` : ''}
-          </span>
-          <button
-            tabIndex={0}
-            type="button"
-            className="jobs-btn-hue"
-            disabled={full || roles === null}
-            title={full ? `You can run up to ${limit} role searches` : undefined}
-            onClick={() => setAdding(true)}
-          >
-            Add a role search
-          </button>
-        </div>
-      )}
     </PipelineDialog>
   );
 }

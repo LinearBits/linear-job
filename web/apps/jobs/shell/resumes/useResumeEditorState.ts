@@ -13,6 +13,7 @@ import { useAiResumeAccess } from './useAiResumeAccess';
 import {
   focusResumeField,
   mappingForSave,
+  normalizeResumeMapping,
   RESUME_PROCESS_POLL_MS,
   saveResumeOrPresentation,
 } from './resumeEditorHelpers';
@@ -80,7 +81,8 @@ export function useResumeEditorState({
   const canUseAI = aiAccess.allowed;
   const canImproveBullets = canUseAI && !isGuestResumeId(resume.id);
 
-  const [mapping, setMapping] = useState<ResumeMapping>(resume.mapping);
+  const baseMapping = useMemo(() => normalizeResumeMapping(resume.mapping), [resume.mapping]);
+  const [mapping, setMapping] = useState<ResumeMapping>(baseMapping);
   const [title, setTitle] = useState(resume.title);
   const [isPublic, setIsPublic] = useState(resume.isPublic);
   const [busy, setBusy] = useState(false);
@@ -132,7 +134,7 @@ export function useResumeEditorState({
   const serverVersion = useCallback(() => serverVersionRef.current, []);
 
   const applyProcessedResume = useCallback((next: Resume) => {
-    setMapping(next.mapping);
+    setMapping(normalizeResumeMapping(next.mapping));
     setTitle(next.title);
     setIsPublic(next.isPublic);
     if (next.parseMode) setIntakeParseMode(next.parseMode);
@@ -158,7 +160,7 @@ export function useResumeEditorState({
   }, []);
 
   useEffect(() => {
-    setMapping(resume.mapping);
+    setMapping(baseMapping);
     setTitle(resume.title);
     setIsPublic(resume.isPublic);
     setSaveError('');
@@ -246,7 +248,7 @@ export function useResumeEditorState({
   // The baseline only changes on save; serializing it on every keystroke
   // doubled the per-keystroke cost of the dirty check. Both sides use sorted
   // keys: the saved copy comes back from jsonb with its keys reordered.
-  const baselineMappingJson = useMemo(() => stableMappingJson(resume.mapping), [resume.mapping]);
+  const baselineMappingJson = useMemo(() => stableMappingJson(baseMapping), [baseMapping]);
   const mappingJson = useMemo(() => stableMappingJson(mapping), [mapping]);
   // What the last successful save sent, next to the server copy it produced:
   // if the server tidied the text (or the title), the editor still holds what
@@ -263,7 +265,7 @@ export function useResumeEditorState({
       ((title !== resume.title &&
         !(accepted && accepted.serverTitle === resume.title && accepted.sentTitle === title)) ||
         isPublic !== resume.isPublic ||
-        (mapping !== resume.mapping &&
+        (mapping !== baseMapping &&
           mappingJson !== baselineMappingJson &&
           !(accepted && accepted.server === baselineMappingJson && accepted.sent === mappingJson))),
     [
@@ -275,7 +277,7 @@ export function useResumeEditorState({
       accepted,
       resume.title,
       resume.isPublic,
-      resume.mapping,
+      baseMapping,
       baselineMappingJson,
     ],
   );
@@ -384,7 +386,7 @@ export function useResumeEditorState({
         serverVersionRef.current = updated.mappingVersion;
         setAccepted({
           sent: stableMappingJson(cleanedMapping),
-          server: stableMappingJson(updated.mapping),
+          server: stableMappingJson(normalizeResumeMapping(updated.mapping)),
           sentTitle: title,
           serverTitle: updated.title,
         });
@@ -411,7 +413,7 @@ export function useResumeEditorState({
    */
   const adoptServerResume = useCallback(
     (next: Resume) => {
-      const json = stableMappingJson(next.mapping);
+      const json = stableMappingJson(normalizeResumeMapping(next.mapping));
       dirtyRef.current = false;
       setAccepted({ sent: json, server: json, sentTitle: next.title, serverTitle: next.title });
       applyProcessedResume(next);

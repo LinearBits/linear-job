@@ -277,10 +277,9 @@ export function ResumeUpdateDialog({
   };
 
   const filePicker = (
-    <>
-      <div
-        className="jobs-dialog__body grid gap-3"
-        onDragOver={(e) => {
+    <div
+      className="grid gap-3"
+      onDragOver={(e) => {
           if (e.dataTransfer.types.includes('Files')) {
             e.preventDefault();
             setDragOver(true);
@@ -389,25 +388,7 @@ export function ResumeUpdateDialog({
             })}
           </fieldset>
         ) : null}
-      </div>
-      {incomingMapping ? (
-        <div className="jobs-dialog__foot">
-          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
-            Cancel
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={applySelected}
-            disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
-            className="jobs-btn-hue"
-          >
-            <CheckIcon className="h-3.5 w-3.5" aria-hidden />
-            Merge selected sections
-          </button>
-        </div>
-      ) : null}
-    </>
+    </div>
   );
 
   return (
@@ -420,7 +401,26 @@ export function ResumeUpdateDialog({
       title={`Update “${currentTitle}” from a file`}
       subtitle="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
       loading={parsing}
-      padded={false}
+      padded
+      footer={
+        incomingMapping ? (
+          <>
+            <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+              Cancel
+            </button>
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={applySelected}
+              disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
+              className="jobs-btn-hue"
+            >
+              <CheckIcon className="h-3.5 w-3.5" aria-hidden />
+              Merge selected sections
+            </button>
+          </>
+        ) : undefined
+      }
       className="resume-add-dialog max-w-2xl"
     >
       {filePicker}

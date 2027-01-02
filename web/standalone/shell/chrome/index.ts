@@ -1,6 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import {
-  DEFAULT_SIDEBAR_BEHAVIOR,
   isSidebarBehavior,
   type SidebarBehavior,
 } from '@linearbits/design/ui/SidebarControl';
@@ -10,6 +9,7 @@ import { currentAppRuntime } from '../../lib/runtime/currentAppRuntime';
 
 export { useAppHeader } from '../AppHeaderContext';
 
+const DEFAULT_JOBS_SIDEBAR_BEHAVIOR: SidebarBehavior = 'open';
 const SIDEBAR_STORAGE_KEY = 'linear-erp:sidebar-prefs';
 
 interface SidebarBehaviorState {
@@ -23,7 +23,7 @@ const SIDEBAR_TOKEN = createRuntimeToken<SidebarBehaviorState>('standalone/shell
 function readInitialBehavior(): { behavior: SidebarBehavior; explicit: boolean } {
   try {
     const raw = safeLocalStorage()?.getItem(SIDEBAR_STORAGE_KEY);
-    if (!raw) return { behavior: DEFAULT_SIDEBAR_BEHAVIOR, explicit: false };
+    if (!raw) return { behavior: DEFAULT_JOBS_SIDEBAR_BEHAVIOR, explicit: false };
     const parsed = JSON.parse(raw) as { behavior?: unknown } | null;
     if (isSidebarBehavior(parsed?.behavior)) {
       return { behavior: parsed.behavior, explicit: true };
@@ -31,7 +31,7 @@ function readInitialBehavior(): { behavior: SidebarBehavior; explicit: boolean }
   } catch {
     // Ignore storage read errors.
   }
-  return { behavior: DEFAULT_SIDEBAR_BEHAVIOR, explicit: false };
+  return { behavior: DEFAULT_JOBS_SIDEBAR_BEHAVIOR, explicit: false };
 }
 
 function sidebarState(runtime: AppRuntime = currentAppRuntime()): SidebarBehaviorState {
@@ -63,7 +63,7 @@ export function setAppSidebarBehavior(behavior: SidebarBehavior): void {
 
 export function resetAppSidebarPrefsForTests(): void {
   const state = sidebarState();
-  state.behavior = DEFAULT_SIDEBAR_BEHAVIOR;
+  state.behavior = DEFAULT_JOBS_SIDEBAR_BEHAVIOR;
   state.explicit = false;
   try {
     safeLocalStorage()?.removeItem(SIDEBAR_STORAGE_KEY);
@@ -81,6 +81,10 @@ export function useAppSidebarBehavior(): readonly [SidebarBehavior, (behavior: S
       state.listeners.delete(listener);
     };
   }, []);
-  const behavior = useSyncExternalStore(subscribe, readAppSidebarBehavior, () => DEFAULT_SIDEBAR_BEHAVIOR);
+  const behavior = useSyncExternalStore(
+    subscribe,
+    readAppSidebarBehavior,
+    () => DEFAULT_JOBS_SIDEBAR_BEHAVIOR,
+  );
   return [behavior, setAppSidebarBehavior] as const;
 }

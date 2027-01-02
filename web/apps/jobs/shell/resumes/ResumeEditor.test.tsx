@@ -1884,4 +1884,30 @@ describe('ResumeEditor draft status strip', () => {
     openDraftStatus();
     expect(await screen.findByRole('region', { name: 'Draft status' })).toBeTruthy();
   });
+
+  it('mounts cleanly without marking dirty when a stored mapping omits contact and sections', () => {
+    const onDirtyChange = vi.fn();
+    const sparse = {
+      ...resume,
+      id: 'resume-sparse',
+      isPublic: false,
+      mapping: {} as Resume['mapping'],
+    };
+
+    const { container } = render(
+      <ToastProvider>
+        <ResumeEditor
+          resume={sparse}
+          owned
+          initialTab="edit"
+          onSaved={vi.fn()}
+          onDirtyChange={onDirtyChange}
+        />
+      </ToastProvider>,
+    );
+
+    expect(container.querySelector('.rstudio')).not.toBeNull();
+    expect(statusSave(container).getAttribute('data-save')).toBe('clean');
+    expect(onDirtyChange).not.toHaveBeenCalledWith(true);
+  });
 });

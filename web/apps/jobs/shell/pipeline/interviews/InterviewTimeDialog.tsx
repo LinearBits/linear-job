@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { CalendarClockIcon } from 'lucide-react';
 import { DialogShortcutHint, QuickFillChips } from '@linearbits/design/ui/DialogStudio';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -17,6 +17,7 @@ export function InterviewTimeDialog({
   current: InterviewEvent;
   onClose: () => void;
 }) {
+  const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const { schedule, reload } = useInterviewEvents();
   const { push: toast } = useToast();
@@ -68,9 +69,24 @@ export function InterviewTimeDialog({
         if (!busy && value && !stale) formRef.current?.requestSubmit();
       }}
       busy={busy}
+      shortcutHint={<DialogShortcutHint label="to save" />}
+      footer={
+        <>
+          <PipelineDialogCancel />
+          <Button
+            type="submit"
+            form={formId}
+            variant="primary"
+            size="sm"
+            loading={busy}
+            disabled={!value || stale}
+          >
+            {event.startsAt ? 'Save new time' : 'Save to calendar'}
+          </Button>
+        </>
+      }
     >
-      <form ref={formRef} onSubmit={(form) => void submit(form)}>
-        <div className="jobs-dialog__body grid gap-3">
+      <form ref={formRef} id={formId} onSubmit={(form) => void submit(form)} className="grid gap-3">
           <div className="grid gap-1.5">
             <label className="grid gap-1.5 text-sm font-medium text-ink">
               Interview date and time
@@ -109,20 +125,6 @@ export function InterviewTimeDialog({
                 : error}
             </p>
           ) : null}
-        </div>
-        <div className="jobs-dialog__foot">
-          <DialogShortcutHint className="me-auto" label="to save" />
-          <PipelineDialogCancel />
-          <Button
-            type="submit"
-            variant="primary"
-            size="sm"
-            loading={busy}
-            disabled={!value || stale}
-          >
-            {event.startsAt ? 'Save new time' : 'Save to calendar'}
-          </Button>
-        </div>
       </form>
     </PipelineDialog>
   );

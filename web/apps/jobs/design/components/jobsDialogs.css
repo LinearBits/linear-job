@@ -140,21 +140,46 @@
     outline-offset: -2px;
   }
 
+  /* Safe-area bottom padding when a scrollable dialog/sheet body sits at the bottom edge. */
+  :where(.jobs-dialog, .jobs-overlay .jobs-sheet)
+    :is(.jobs-dialog-body, .jobs-sheet__body, .jobs-dialog__body):last-child {
+    padding-block-end: max(var(--jobs-dialog-pad, 1rem), env(safe-area-inset-bottom));
+  }
+
+  /* Touch-first coarse pointer target sizing in dialog/sheet chrome and footers. */
+  @media (pointer: coarse) {
+    :is(.jobs-dialog, .jobs-overlay .jobs-sheet)
+      :is([data-slot='dialog-header'], .jobs-dialog__head)
+      button {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+
+    :is(.jobs-dialog, .jobs-overlay .jobs-sheet)
+      :is([data-slot='dialog-footer'], .jobs-dialog__foot)
+      button {
+      min-height: 2.5rem;
+    }
+  }
+
   /* Keep Jobs dialogs below AppConfirmDialogHost (`Overlay` z-[80]) while supporting stacked alerts. */
   [data-slot='sectioned-dialog-overlay']:has(> .jobs-dialog) {
     z-index: 70;
+    overscroll-behavior: contain;
   }
 
   /* Backdrop shared across dialogs and sheets; kept under `.jobs-dialog-backdrop` for tests. */
   .jobs-dialog-backdrop {
     background: color-mix(in srgb, var(--bg) 68%, transparent);
     backdrop-filter: blur(2px);
+    overscroll-behavior: contain;
   }
 
   .jobs-sheet {
     border-inline-start: 1px solid var(--jh-line);
     background: var(--surface-100, var(--surface));
     color: var(--text);
+    overscroll-behavior: contain;
     box-shadow:
       0 1px 2px rgb(0 0 0 / 0.16),
       0 24px 48px -18px rgb(0 0 0 / 0.44);
@@ -176,16 +201,92 @@
     line-height: 1.25;
   }
 
-  @media (prefers-reduced-motion: no-preference) {
+  /* Native phone adaptation: non-alert dialogs and sheets dock as bottom sheets with a grip handle. */
+  @media (max-width: 639px) {
+    [data-slot='sectioned-dialog-overlay']:has(> .jobs-dialog:not([role='alertdialog'])) {
+      align-items: flex-end;
+      padding: 0;
+    }
+
+    [data-slot='sectioned-dialog-overlay'] > .jobs-dialog:not([role='alertdialog']) {
+      max-height: min(92dvh, 100%);
+      border-top-left-radius: 1.125rem;
+      border-top-right-radius: 1.125rem;
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-inline: 0;
+      border-bottom: 0;
+      margin-bottom: 0;
+    }
+
+    [data-slot='sectioned-dialog-overlay']
+      > .jobs-dialog:not([role='alertdialog'])
+      [data-slot='dialog-header'],
+    .jobs-overlay .jobs-sheet [data-slot='dialog-header'] {
+      position: relative;
+      padding-block-start: 0.9375rem;
+    }
+
+    [data-slot='sectioned-dialog-overlay']
+      > .jobs-dialog:not([role='alertdialog'])
+      [data-slot='dialog-header']::before,
+    .jobs-overlay .jobs-sheet [data-slot='dialog-header']::before {
+      content: '';
+      position: absolute;
+      inset-block-start: 0.375rem;
+      inset-inline-start: 50%;
+      width: 2.25rem;
+      height: 0.25rem;
+      border-radius: 999px;
+      background: color-mix(in oklab, var(--text-3) 38%, transparent);
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+  }
+
+  @media (min-width: 640px) and (prefers-reduced-motion: no-preference) {
     .jobs-overlay .jobs-sheet {
-      animation: jobs-sheet-in 170ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation: jobs-sheet-in 260ms var(--jobs-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
+    }
+
+    [dir='rtl'] .jobs-overlay .jobs-sheet {
+      animation-name: jobs-sheet-in-rtl;
+    }
+  }
+
+  @media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+    .jobs-overlay .jobs-sheet,
+    [data-slot='sectioned-dialog-overlay'] > .jobs-dialog:not([role='alertdialog']) {
+      animation: jobs-sheet-mobile-in 260ms var(--jobs-ease-drawer, cubic-bezier(0.32, 0.72, 0, 1));
     }
   }
 
   @keyframes jobs-sheet-in {
     from {
-      opacity: 0.6;
-      transform: translateX(18px);
+      opacity: 0.72;
+      transform: translate3d(24px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes jobs-sheet-in-rtl {
+    from {
+      opacity: 0.72;
+      transform: translate3d(-24px, 0, 0);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes jobs-sheet-mobile-in {
+    from {
+      opacity: 0.78;
+      transform: translate3d(0, 28px, 0);
     }
     to {
       opacity: 1;

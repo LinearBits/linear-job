@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { AwardIcon, CheckCircle2Icon, Loader2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -36,6 +36,7 @@ export function AcceptOfferDialog({
   const [notes, setNotes] = useState(app.notes || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
 
   const title = applicationTitle(app);
@@ -72,9 +73,27 @@ export function AcceptOfferDialog({
       discardBody="Your notes on this offer have not been saved."
       busy={busy}
       onSubmitShortcut={() => formRef.current?.requestSubmit()}
+      shortcutHint={<DialogShortcutHint label="to accept" className="hidden sm:inline-flex" />}
+      footer={
+        <>
+          <PipelineDialogCancel />
+          <Button type="submit" form={formId} variant="primary" size="sm" disabled={busy}>
+            {busy ? (
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <CheckCircle2Icon className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Accept offer
+          </Button>
+        </>
+      }
     >
-      <form ref={formRef} onSubmit={(event) => void handleSubmit(event)} className="grid">
-        <div className="jobs-dialog__body grid gap-2.5">
+      <form
+        ref={formRef}
+        id={formId}
+        onSubmit={(event) => void handleSubmit(event)}
+        className="grid gap-2.5"
+      >
           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-edge bg-panel2/40 p-3">
             <input
               type="checkbox"
@@ -137,19 +156,6 @@ export function AcceptOfferDialog({
           />
 
           {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
-        </div>
-        <div className="jobs-dialog__foot">
-          <DialogShortcutHint label="to accept" className="me-auto hidden sm:inline-flex" />
-          <PipelineDialogCancel />
-          <Button type="submit" variant="primary" size="sm" disabled={busy}>
-            {busy ? (
-              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <CheckCircle2Icon className="h-3.5 w-3.5" aria-hidden />
-            )}
-            Accept offer
-          </Button>
-        </div>
       </form>
     </PipelineDialog>
   );

@@ -9,7 +9,7 @@ import { cn } from '../../lib/utils/cn';
 
 export interface LandingSectionHeaderProps {
   readonly titleId?: string | undefined;
-  readonly eyebrow?: string | undefined;
+  readonly eyebrow?: ReactNode | undefined;
   readonly title: ReactNode;
   readonly subtitle?: ReactNode | undefined;
   readonly action?: ReactNode | undefined;
@@ -78,6 +78,7 @@ export function LandingSegmentedTabs<T extends string>({
             key={item.id}
             type="button"
             role="tab"
+            tabIndex={0}
             aria-selected={selected}
             aria-controls={panelId}
             onClick={() => onChange(item.id)}

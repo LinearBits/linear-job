@@ -111,38 +111,40 @@ export function WeeklyActivityChart({
         <summary className="min-h-9 cursor-pointer rounded-md py-2 text-[length:var(--fs-xs)] font-semibold leading-5 text-ink2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
           View weekly counts
         </summary>
-        <table className="mb-2 w-full border-collapse text-start text-[length:var(--fs-xs)] text-ink2">
-          <caption className="sr-only">Weekly application totals and goal status</caption>
-          <thead className="text-ink3">
-            <tr>
-              <th scope="col" className="p-1 text-start font-medium">
-                Week ending
-              </th>
-              <th scope="col" className="p-1 text-end font-medium">
-                Sent
-              </th>
-              <th scope="col" className="p-1 text-end font-medium">
-                Status
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {weeks
-              .slice()
-              .reverse()
-              .map((week) => (
-                <tr key={week.end} className="border-t border-[var(--jobs-hairline)]">
-                  <th scope="row" className="p-1 text-start font-medium">
-                    {shortDate(week.end)}
-                  </th>
-                  <td className="p-1 text-end tabular-nums">{week.applied}</td>
-                  <td className="p-1 text-end">
-                    {week.applied >= goal ? 'Goal met' : 'Below goal'}
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="mb-2 w-full border-collapse text-start text-[length:var(--fs-xs)] text-ink2">
+            <caption className="sr-only">Weekly application totals and goal status</caption>
+            <thead className="text-ink3">
+              <tr>
+                <th scope="col" className="p-1 text-start font-medium">
+                  Week ending
+                </th>
+                <th scope="col" className="p-1 text-end font-medium">
+                  Sent
+                </th>
+                <th scope="col" className="p-1 text-end font-medium">
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {weeks
+                .slice()
+                .reverse()
+                .map((week) => (
+                  <tr key={week.end} className="border-t border-[var(--jobs-hairline)]">
+                    <th scope="row" className="p-1 text-start font-medium">
+                      {shortDate(week.end)}
+                    </th>
+                    <td className="p-1 text-end tabular-nums">{week.applied}</td>
+                    <td className="p-1 text-end">
+                      {week.applied >= goal ? 'Goal met' : 'Below goal'}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </div>
       </details>
     </figure>
   );

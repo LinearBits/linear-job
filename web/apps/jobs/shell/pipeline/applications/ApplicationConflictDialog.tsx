@@ -66,59 +66,60 @@ export function ApplicationConflictDialog({
       hue="amber"
       className="max-w-2xl"
       onClose={() => onChoose('cancel')}
+      bodyClassName="grid gap-3"
+      footer={
+        <>
+          <Button type="button" variant="quiet" size="sm" onClick={() => onChoose('theirs')}>
+            Use theirs
+          </Button>
+          <Button type="button" variant="primary" size="sm" onClick={() => onChoose('mine')}>
+            Keep mine
+          </Button>
+        </>
+      }
     >
-      <div className="jobs-dialog__body grid gap-3">
-        {fields.map((field) => {
-          const label = FIELD_LABELS[field] ?? field;
-          const mineValue = (mine as Record<string, unknown>)[field];
-          const theirValue = (theirs as unknown as Record<string, unknown>)[field];
-          return (
-            <section key={field} aria-label={label} className="grid gap-1.5">
-              <h3 className="text-[length:var(--fs-xs)] font-semibold text-ink">{label}</h3>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {field === 'notes' ? (
-                  <>
-                    <Version label="Yours">
-                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-edge bg-panel2/40 p-2 font-sans text-[length:var(--fs-xs)] text-ink">
-                        {shown(field, mineValue)}
-                      </pre>
-                    </Version>
-                    <Version label="Saved elsewhere">
-                      <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-edge bg-panel2/40 p-2 font-sans text-[length:var(--fs-xs)] text-ink">
-                        {shown(field, theirValue)}
-                      </pre>
-                    </Version>
-                  </>
-                ) : (
-                  <>
-                    <Version label="Yours">
-                      <span className="text-[length:var(--fs-xs)] text-ink">
-                        {shown(field, mineValue)}
-                      </span>
-                    </Version>
-                    <Version label="Saved elsewhere">
-                      <span className="text-[length:var(--fs-xs)] text-ink">
-                        {shown(field, theirValue)}
-                      </span>
-                    </Version>
-                  </>
-                )}
-              </div>
-            </section>
-          );
-        })}
-        <p className="text-[length:var(--fs-xs)] text-ink3">
-          Changes to other fields were kept from both sides.
-        </p>
-      </div>
-      <div className="jobs-dialog__foot">
-        <Button type="button" variant="quiet" size="sm" onClick={() => onChoose('theirs')}>
-          Use theirs
-        </Button>
-        <Button type="button" variant="primary" size="sm" onClick={() => onChoose('mine')}>
-          Keep mine
-        </Button>
-      </div>
+      {fields.map((field) => {
+        const label = FIELD_LABELS[field] ?? field;
+        const mineValue = (mine as Record<string, unknown>)[field];
+        const theirValue = (theirs as unknown as Record<string, unknown>)[field];
+        return (
+          <section key={field} aria-label={label} className="grid gap-1.5">
+            <h3 className="text-[length:var(--fs-xs)] font-semibold text-ink">{label}</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {field === 'notes' ? (
+                <>
+                  <Version label="Yours">
+                    <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-edge bg-panel2/40 p-2 font-sans text-[length:var(--fs-xs)] text-ink">
+                      {shown(field, mineValue)}
+                    </pre>
+                  </Version>
+                  <Version label="Saved elsewhere">
+                    <pre className="max-h-56 overflow-auto whitespace-pre-wrap rounded-md border border-edge bg-panel2/40 p-2 font-sans text-[length:var(--fs-xs)] text-ink">
+                      {shown(field, theirValue)}
+                    </pre>
+                  </Version>
+                </>
+              ) : (
+                <>
+                  <Version label="Yours">
+                    <span className="text-[length:var(--fs-xs)] text-ink">
+                      {shown(field, mineValue)}
+                    </span>
+                  </Version>
+                  <Version label="Saved elsewhere">
+                    <span className="text-[length:var(--fs-xs)] text-ink">
+                      {shown(field, theirValue)}
+                    </span>
+                  </Version>
+                </>
+              )}
+            </div>
+          </section>
+        );
+      })}
+      <p className="text-[length:var(--fs-xs)] text-ink3">
+        Changes to other fields were kept from both sides.
+      </p>
     </PipelineDialog>
   );
 }

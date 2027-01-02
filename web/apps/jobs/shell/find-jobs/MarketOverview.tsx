@@ -65,49 +65,51 @@ export function MarketOverview({
               : 'Sign in to see how many roles each company has open.'}
         </p>
       </header>
-      <table className="w-full text-[12px]">
-        <thead>
-          <tr className="text-start text-ink3">
-            <th scope="col" className="pb-1 text-start font-normal">
-              Type
-            </th>
-            <th scope="col" className="pb-1 text-end font-normal">
-              Companies
-            </th>
-            <th scope="col" className="pb-1 text-end font-normal">
-              Open roles
-            </th>
-            <th scope="col" className="pb-1 text-end font-normal">
-              New
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {byType.map((type) => (
-            <tr key={type.id} className="border-t border-edge">
-              <th scope="row" className="py-1.5 text-start font-medium">
-                <button
-                  tabIndex={0}
-                  type="button"
-                  onClick={() => onPickType(type.id)}
-                  className="text-ink hover:text-accent hover:underline"
-                >
-                  {type.label}
-                </button>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[20rem] text-[12px]">
+          <thead>
+            <tr className="text-start text-ink3">
+              <th scope="col" className="pb-1 text-start font-normal">
+                Type
               </th>
-              <td className="text-end tabular-nums text-ink2">
-                {type.companies.toLocaleString()}
-              </td>
-              <td className="text-end tabular-nums text-ink">
-                {type.open ? type.open.toLocaleString() : '–'}
-              </td>
-              <td className="text-end tabular-nums text-good">
-                {type.fresh ? `+${type.fresh.toLocaleString()}` : '–'}
-              </td>
+              <th scope="col" className="pb-1 text-end font-normal">
+                Companies
+              </th>
+              <th scope="col" className="pb-1 text-end font-normal">
+                Open roles
+              </th>
+              <th scope="col" className="pb-1 text-end font-normal">
+                New
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {byType.map((type) => (
+              <tr key={type.id} className="border-t border-edge">
+                <th scope="row" className="py-1.5 text-start font-medium">
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    onClick={() => onPickType(type.id)}
+                    className="text-ink hover:text-accent hover:underline"
+                  >
+                    {type.label}
+                  </button>
+                </th>
+                <td className="text-end tabular-nums text-ink2">
+                  {type.companies.toLocaleString()}
+                </td>
+                <td className="text-end tabular-nums text-ink">
+                  {type.open ? type.open.toLocaleString() : '–'}
+                </td>
+                <td className="text-end tabular-nums text-good">
+                  {type.fresh ? `+${type.fresh.toLocaleString()}` : '–'}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {growing.length ? (
         <section aria-label="Adding the most roles this week" className="grid gap-1.5">
           <h3 className="text-xs font-medium text-ink2">Adding the most roles this week</h3>

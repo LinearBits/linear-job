@@ -92,6 +92,7 @@ export function JobsDialog({
   restoreFocusTo,
   padded = true,
   bodyClassName,
+  testId,
   className,
   children,
 }: GuardedCloseProps & {
@@ -124,6 +125,7 @@ export function JobsDialog({
   readonly restoreFocusTo?: RefObject<HTMLElement | null> | undefined;
   readonly padded?: boolean | undefined;
   readonly bodyClassName?: string | undefined;
+  readonly testId?: string | undefined;
   readonly className?: string | undefined;
   readonly children: ReactNode;
 }) {
@@ -275,6 +277,7 @@ export function JobsDialog({
       >
         <div
           ref={contentRef}
+          data-testid={testId}
           data-hue={hue}
           data-density={overlayTheme.density}
           data-jobs-ui-density={overlayTheme.uiDensity}

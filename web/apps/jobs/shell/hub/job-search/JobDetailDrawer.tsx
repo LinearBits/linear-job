@@ -24,6 +24,8 @@ import { displayMatchScore } from './matchExplain';
 import { resolveJobIntel } from '@jobs/shell/jobs/detail';
 import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
 import { useJobDetailLoader } from './useJobDetailLoader';
+import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
+import { useJobsOverlayTheme } from '@jobs/design/components/JobsOverlayContext';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
@@ -102,6 +104,8 @@ export function JobDetailDrawer({
   onNotInterested?: (job: JobSummary) => void;
 }) {
   const runtime = useAppRuntime();
+  const overlayTheme = useJobsOverlayTheme();
+  useBodyScrollLock(true);
   const [copyFlash, setCopyFlash] = useState<'ok' | 'err' | null>(null);
   const copyFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -364,7 +368,12 @@ export function JobDetailDrawer({
   const notice = actions.notice;
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
+    <div
+      data-hue={overlayTheme.hue}
+      data-density={overlayTheme.density}
+      data-jobs-ui-density={overlayTheme.uiDensity}
+      className="jobs-overlay fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4 lg:p-8"
+    >
       <button
         tabIndex={0}
         type="button"
@@ -379,8 +388,10 @@ export function JobDetailDrawer({
         aria-label={job ? undefined : 'Job details'}
         aria-labelledby={job ? headingId : undefined}
         data-hue="sky"
+        data-density={overlayTheme.density}
+        data-jobs-ui-density={overlayTheme.uiDensity}
         tabIndex={-1}
-        className="jobs-app jobs-dialog jobs-job-dialog relative flex h-[100dvh] w-full max-w-[72rem] flex-col overflow-hidden border-t-2 border-t-[var(--jh)] outline-none max-sm:rounded-none max-sm:border-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:min-h-[24rem]"
+        className="jobs-app jobs-dialog jobs-job-dialog relative flex w-full max-w-[72rem] flex-col overflow-hidden overscroll-contain border-t-2 border-t-[var(--jh)] outline-none max-sm:mt-auto max-sm:h-[94dvh] max-sm:max-h-[94dvh] max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0 sm:h-auto sm:max-h-[min(92dvh,60rem)] sm:min-h-[24rem]"
       >
         <LoadingLine loading={loading} label="Loading posting" />
         {loading && !job ? (
@@ -473,7 +484,7 @@ export function JobDetailDrawer({
             <div
               ref={bodyRef}
               aria-busy={loading || undefined}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-6 sm:py-4"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4"
             >
               {loading ? (
                 <div role="status" className="flex min-h-[12rem] items-center justify-center">

@@ -21,6 +21,7 @@ export function AuthButton({
   }
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => openAuthDialog({ source: 'auth-button' })}
       className={cn(

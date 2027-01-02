@@ -285,8 +285,32 @@ export function CsvImportDialog({
       dirty={!outcomes && (text.trim() !== '' || workbook !== null)}
       discardBody="These rows have not been imported yet."
       className="max-w-2xl"
+      bodyClassName="grid gap-3"
+      footer={
+        done ? (
+          <Button variant="primary" size="sm" onClick={finish}>
+            Done
+          </Button>
+        ) : running ? (
+          <Button variant="quiet" size="sm" onClick={stop}>
+            Stop after this row
+          </Button>
+        ) : (
+          <>
+            <PipelineDialogCancel />
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={ready.length === 0}
+              onClick={() => void runImport()}
+            >
+              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
+              {ready.length === 1 ? 'Import 1 application' : `Import ${ready.length} applications`}
+            </Button>
+          </>
+        )
+      }
     >
-      <div className="jobs-dialog__body grid max-h-[min(70dvh,40rem)] gap-3 overflow-y-auto">
         {!outcomes ? (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -426,31 +450,6 @@ export function CsvImportDialog({
             </div>
           </div>
         ) : null}
-      </div>
-      <div className="jobs-dialog__foot">
-        {done ? (
-          <Button variant="primary" size="sm" onClick={finish}>
-            Done
-          </Button>
-        ) : running ? (
-          <Button variant="quiet" size="sm" onClick={stop}>
-            Stop after this row
-          </Button>
-        ) : (
-          <>
-            <PipelineDialogCancel />
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={ready.length === 0}
-              onClick={() => void runImport()}
-            >
-              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
-              {ready.length === 1 ? 'Import 1 application' : `Import ${ready.length} applications`}
-            </Button>
-          </>
-        )}
-      </div>
     </PipelineDialog>
   );
 }

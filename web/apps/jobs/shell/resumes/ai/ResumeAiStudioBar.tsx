@@ -220,9 +220,8 @@ export function ResumeAiStudioBar({
         </div>
       ) : (
         <fieldset disabled={Boolean(blockedReason)} className="contents">
-          <>
-            <JobsSegmented
-              label="AI action"
+          <JobsSegmented
+            label="AI action"
               size="sm"
               fill
               value={mode}
@@ -387,7 +386,6 @@ export function ResumeAiStudioBar({
                 </label>
               </div>
             ) : null}
-          </>
         </fieldset>
       )}
     </div>

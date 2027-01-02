@@ -803,7 +803,7 @@ describe('ApplicationsPage', () => {
       target: { value: 'https://boards.greenhouse.io/acme/jobs/1' },
     });
     const add = within(
-      screen.getByRole('form', { name: 'Add an application from a link' }),
+      screen.getByRole('dialog', { name: 'Add application' }),
     ).getByRole('button', { name: 'Add application' });
     expect((add as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Add the role to continue.')).toBeTruthy();

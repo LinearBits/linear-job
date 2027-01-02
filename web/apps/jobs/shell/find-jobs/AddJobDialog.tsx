@@ -242,6 +242,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
       discardBody="This job has not been saved."
       busy={saving}
       scrollResetKey={tabs.activeTab}
+      shortcutHint={null}
       tabs={
         <DialogStepTabs
           idPrefix={formId}
@@ -250,6 +251,24 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
           value={tabs.activeTab}
           onChange={tabs.setActiveTab}
         />
+      }
+      footer={
+        <div className="flex w-full items-center justify-end gap-2">
+          <DialogStepFooter
+            stepIndex={tabs.stepIndex}
+            stepCount={tabs.stepCount}
+            nextStepLabel={tabs.nextTabId === 'posting' ? 'Description & Match' : undefined}
+            onBack={tabs.goBack}
+            onNext={tabs.goNext}
+            cancel={<PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>}
+            leading={<DialogShortcutHint label="to save" />}
+            formId={formId}
+            submitLabel="Save to Pipeline"
+            submittingLabel="Saving…"
+            submitting={saving}
+            allowEarlySubmit
+          />
+        </div>
       }
     >
       <form
@@ -263,9 +282,9 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
           event.preventDefault();
           void save();
         }}
-        className="contents"
+        className="grid min-w-0 gap-3"
       >
-        <fieldset disabled={saving} className="jobs-dialog__body grid min-w-0 gap-3">
+        <fieldset disabled={saving} className="grid min-w-0 gap-3">
           {tabs.activeTab === 'role' ? (
             <div className="grid min-w-0 gap-3" {...dialogTabPanelProps(formId, 'role')}>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -418,22 +437,6 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
             </div>
           ) : null}
         </fieldset>
-        <div className="jobs-dialog__foot">
-          <DialogStepFooter
-            stepIndex={tabs.stepIndex}
-            stepCount={tabs.stepCount}
-            nextStepLabel={tabs.nextTabId === 'posting' ? 'Description & Match' : undefined}
-            onBack={tabs.goBack}
-            onNext={tabs.goNext}
-            cancel={<PipelineDialogCancel>{saved ? 'Done' : 'Cancel'}</PipelineDialogCancel>}
-            leading={<DialogShortcutHint label="to save" />}
-            formId={formId}
-            submitLabel="Save to Pipeline"
-            submittingLabel="Saving…"
-            submitting={saving}
-            allowEarlySubmit
-          />
-        </div>
       </form>
     </PipelineDialog>
   );

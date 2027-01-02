@@ -12,8 +12,12 @@
   --ink-2: var(--lb-text-2);
   --muted: var(--lb-text-3);
   --line: var(--lb-border);
-  --line-strong: light-dark(#d4d4d4, #444444);
-  --control-border: light-dark(#898989, #777777);
+  --line-strong: var(--lb-border-strong);
+  --control-border: var(--lb-border-strong);
+  --control-hover: color-mix(in oklab, var(--ink) 29%, transparent);
+  --field: light-dark(oklch(0 0 0 / 1.5%), oklch(0 0 0 / 12%));
+  --button-shadow: 0 1px 3px light-dark(rgb(0 0 0 / 4%), rgb(0 0 0 / 20%)),
+    inset 0 1px rgb(255 255 255 / 8%);
   --accent-strong: color-mix(in oklab, var(--a) 82%, light-dark(black, white));
   --accent-soft: light-dark(
     color-mix(in oklab, var(--a) 10%, transparent),
@@ -29,7 +33,7 @@
     var(--fill-2)
   );
   --primary-bg: var(--fill);
-  --primary-bg-hover: color-mix(in oklab, var(--fill) 91%, var(--ink));
+  --primary-bg-hover: var(--fill-2);
   --r-lg: 8px;
   --r-md: 6px;
   --accent: var(--a);

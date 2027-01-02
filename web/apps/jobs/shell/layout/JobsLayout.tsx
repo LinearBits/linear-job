@@ -42,6 +42,7 @@ import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
 import { DailyJobLimitNotice } from '@jobs/shell/components/DailyJobLimitNotice';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
 import { useUploadDeviceNotes } from '@jobs/shell/deviceNotes/useSyncedNotes';
+import { JobsOverlayProvider } from '@jobs/design/components/JobsOverlayContext';
 import { JobsAreaTabs } from '@jobs/shell/nav/JobsAreaTabs';
 import { jobsPageTitle, jobsRouteHasTour, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import '@jobs/shell/studio/studio.css';
@@ -241,7 +242,8 @@ function JobsLayoutContent() {
   );
 
   return (
-    <JobsStudioProvider>
+    <JobsOverlayProvider hue={hue} density={density} uiDensity={prefs.density}>
+      <JobsStudioProvider>
       <div
         key={`${identityEpoch}:${userId ?? 'guest'}:${accountScope}`}
         data-density={density}
@@ -318,6 +320,7 @@ function JobsLayoutContent() {
         <RolesDialogHost />
         <MailOutboxBar />
       </div>
-    </JobsStudioProvider>
+      </JobsStudioProvider>
+    </JobsOverlayProvider>
   );
 }

@@ -24,20 +24,39 @@ afterEach(() => {
 async function stubUnicodeFontFetch() {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
     const file = new URL(String(input), 'http://localhost').pathname.split('/').at(-1);
-    const path = require.resolve('@fontsource/unifont/files/' + file, {
+    const family = file?.startsWith('cairo-') ? 'cairo' : 'unifont';
+    const path = require.resolve(`@fontsource/${family}/files/${file}`, {
       paths: [process.cwd(), new URL('.', import.meta.url).pathname],
     });
     return new Response(await readFile(path), { status: 200 });
   });
 }
 
-function embeddedFace(pdf: PDFDocument) {
+function countVisibleGlyphs(pdf: PDFDocument) {
+  let count = 0;
   for (const [, object] of pdf.context.enumerateIndirectObjects()) {
     if (!(object instanceof PDFDict)) continue;
     const stream = object.lookupMaybe(PDFName.of('FontFile2'), PDFRawStream);
-    if (stream) return fontkit.create(decodePDFRawStream(stream).decode());
+    if (!stream) continue;
+    const face = fontkit.create(decodePDFRawStream(stream).decode());
+    for (let id = 1; id < face.numGlyphs; id++) {
+      if (face.getGlyph(id).path.toSVG().length > 0) count++;
+    }
   }
-  throw new Error('Missing embedded TrueType font');
+  return count;
+}
+
+async function selectedText(bytes: Uint8Array) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0 });
+  try {
+    const document = await task.promise;
+    const page = await document.getPage(1);
+    const content = await page.getTextContent();
+    return content.items.map((item) => ('str' in item ? item.str : '')).join('');
+  } finally {
+    await task.destroy();
+  }
 }
 
 function decodedPdfStreams(pdf: PDFDocument): string[] {
@@ -427,15 +446,13 @@ describe('buildSelectableResumePdf', () => {
     const { bytes } = await buildSelectableResumePdf(mapping);
     const loaded = await PDFDocument.load(bytes);
 
-    expect(fetchSpy).toHaveBeenCalledOnce();
-    const extracted = extractEmbeddedUnicodeText(loaded);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const extracted = await selectedText(bytes);
     expect(extracted).toContain(multilingual);
     expect(extracted).not.toContain('?');
-    const face = embeddedFace(loaded);
-    const drawn = Array.from({ length: face.numGlyphs - 1 }, (_, i) => face.getGlyph(i + 1)).filter(
-      (glyph) => glyph.path.toSVG().length > 0,
+    expect(countVisibleGlyphs(loaded)).toBeGreaterThanOrEqual(
+      new Set(multilingual.replaceAll(' ', '')).size,
     );
-    expect(drawn.length).toBeGreaterThanOrEqual(new Set(multilingual.replaceAll(' ', '')).size);
   }, 45_000);
 
   it('loads Unicode support for characters introduced by heading capitalization', async () => {

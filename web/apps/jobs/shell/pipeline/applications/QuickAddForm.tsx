@@ -362,6 +362,8 @@ export function QuickAddDialog({
           : 'Paste a job link from any careers site.'
       }
       icon={PlusIcon}
+      hue="amber"
+      loading={busy || recommending}
       onClose={onClose}
       dirty={typed && !tracked && !added}
       discardBody="This application has not been added."

@@ -117,6 +117,8 @@ export function ResumeShareDialog({
       title="Share link"
       description="A read-only page for anyone with the link, kept out of search engines."
       icon={Link2Icon}
+      hue="indigo"
+      loading={busy || shareQuery.isFetching}
       onClose={onClose}
     >
       <div className="jobs-dialog__body grid gap-3">

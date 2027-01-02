@@ -156,6 +156,8 @@ export function ScheduleInterviewDrawer({
       title="Interview booking link"
       subtitle={[job.title, job.companyName].filter(Boolean).join(' · ')}
       icon={CalendarClockIcon}
+      hue="amber"
+      loading={busy || scheduleQuery.isFetching}
       onClose={onClose}
       busy={busy}
     >

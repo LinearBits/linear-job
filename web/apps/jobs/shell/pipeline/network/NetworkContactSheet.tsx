@@ -181,6 +181,8 @@ export function ContactSheet({
           : 'Someone who can refer you or tell you about the team'
       }
       icon={contact ? PencilIcon : UserPlusIcon}
+      hue="amber"
+      loading={busy}
       onClose={onClose}
       dirty={dirty}
       discardBody="This contact has not been saved."

@@ -39,6 +39,7 @@ export function EmailApplyConfirmDialog({
       title="Send your application by email?"
       description={`Check the email before it goes to ${company}.`}
       icon={MailIcon}
+      hue="sky"
       className="max-w-2xl"
       onClose={onCancel}
     >

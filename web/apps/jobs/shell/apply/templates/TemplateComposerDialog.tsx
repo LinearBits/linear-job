@@ -35,6 +35,7 @@ export function TemplateComposerDialog({
       title="Draft a message"
       description={[role, company].filter(Boolean).join(' · ') || 'Templates for this role'}
       icon={PenLineIcon}
+      hue="indigo"
       onClose={onClose}
       className="max-w-5xl"
     >

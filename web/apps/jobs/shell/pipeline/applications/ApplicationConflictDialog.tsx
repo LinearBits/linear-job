@@ -63,6 +63,7 @@ export function ApplicationConflictDialog({
       title="This application changed somewhere else"
       description={`${applicationTitle(theirs)} at ${applicationCompany(theirs)} was saved from another place (the Companion or another tab) while you were editing.`}
       icon={GitMergeIcon}
+      hue="amber"
       className="max-w-2xl"
       onClose={() => onChoose('cancel')}
     >

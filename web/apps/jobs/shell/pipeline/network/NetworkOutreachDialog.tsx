@@ -111,6 +111,8 @@ export function OutreachDialog({
       title={`Reach out to ${contact.fullName}`}
       description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
       icon={SendIcon}
+      hue="amber"
+      loading={busy || polishing}
       onClose={onClose}
       dirty={edited}
       discardBody="This outreach has not been logged."

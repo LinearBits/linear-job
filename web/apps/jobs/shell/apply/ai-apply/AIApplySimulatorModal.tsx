@@ -172,6 +172,8 @@ export function AIApplySimulatorModal({
       title="Preview this application"
       description="How AI Apply would fill this form. Nothing is submitted."
       icon={SparklesIcon}
+      hue="indigo"
+      loading={loading || fetchingCandidates}
       onClose={onClose}
       className="max-w-2xl"
     >

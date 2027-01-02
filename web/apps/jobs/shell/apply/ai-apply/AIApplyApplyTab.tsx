@@ -510,6 +510,7 @@ export function AIApplyApplyTab({
         <SideSheet
           title="AI Apply controls"
           subtitle="Guardrails, pacing and readiness"
+          hue="indigo"
           onClose={onCloseControlsDrawer}
         >
           {controlsNode}

@@ -206,6 +206,8 @@ export function AIApplyPreflightModal({
       title="Pre-flight check"
       description="What employer forms will ask for, checked before anything is sent."
       icon={ShieldCheckIcon}
+      hue="indigo"
+      loading={loading || autofixLoading}
       onClose={onClose}
       className="max-w-2xl"
     >

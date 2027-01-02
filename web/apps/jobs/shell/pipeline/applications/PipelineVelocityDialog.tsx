@@ -47,6 +47,8 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
       title="Pipeline velocity"
       description="How long roles sit in each stage, and which channels get replies."
       icon={ActivityIcon}
+      hue="amber"
+      loading={loading}
       onClose={onClose}
       className="max-w-3xl"
     >

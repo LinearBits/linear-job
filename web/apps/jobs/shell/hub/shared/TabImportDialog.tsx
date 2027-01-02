@@ -314,6 +314,8 @@ export function TabImportDialog({
       title="Import from an open tab"
       description="Save jobs listed in another Chrome tab through Job Companion. Postings already in the LinearBits catalog are linked to it."
       icon={PanelTopIcon}
+      hue="amber"
+      loading={busy !== null}
       onClose={busy === 'import' ? () => undefined : finish}
       className="max-w-2xl"
     >

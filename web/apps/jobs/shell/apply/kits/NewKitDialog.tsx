@@ -152,6 +152,7 @@ export function NewKitDialog({
         title="Your application kit"
         description={kitHeading(kit)}
         icon={PackagePlusIcon}
+        hue="indigo"
         onClose={onClose}
         className="max-w-4xl"
       >
@@ -220,6 +221,8 @@ export function NewKitDialog({
       title="New application kit"
       description="Paste a job description; get a tracked application with a tailored résumé, a cover letter and a follow-up."
       icon={PackagePlusIcon}
+      hue="indigo"
+      loading={busy || resumesQuery.isFetching}
       onClose={onClose}
       onSubmitShortcut={() => {
         if (!busy && canBuild && jobLink !== null) {

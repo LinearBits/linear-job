@@ -61,6 +61,8 @@ export function InterviewTimeDialog({
       title={event.startsAt ? 'Reschedule interview' : 'Schedule interview'}
       description={event.title}
       icon={CalendarClockIcon}
+      hue="amber"
+      loading={busy}
       onClose={onClose}
       onSubmitShortcut={() => {
         if (!busy && value && !stale) formRef.current?.requestSubmit();

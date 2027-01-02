@@ -65,6 +65,8 @@ export function AcceptOfferDialog({
       title="Accept offer"
       description={`${title} at ${company} will be marked hired.`}
       icon={AwardIcon}
+      hue="amber"
+      loading={busy}
       onClose={onClose}
       dirty={notes !== (app.notes || '')}
       discardBody="Your notes on this offer have not been saved."
@@ -112,6 +114,7 @@ export function AcceptOfferDialog({
           <label className="grid gap-1 text-xs font-medium text-ink2">
             Notes (optional)
             <textarea
+              name="offerNotes"
               rows={3}
               value={notes}
               disabled={busy}

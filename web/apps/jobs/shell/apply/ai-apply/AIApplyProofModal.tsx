@@ -133,6 +133,8 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
         data ? `${data.roleTitle} · ${data.company}` : 'Your receipt for this application.'
       }
       icon={ReceiptTextIcon}
+      hue="indigo"
+      loading={loading}
       onClose={onClose}
       className="max-w-xl"
     >

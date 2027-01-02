@@ -129,6 +129,7 @@ export function ResumeAIDiffModal({
       open
       size="xlarge"
       icon={SparklesIcon}
+      hue="indigo"
       title={title}
       subtitle="Review proposed changes below. Check the edits you wish to accept into your résumé draft."
       onClose={onClose}
@@ -187,31 +188,27 @@ export function ResumeAIDiffModal({
         </div>
       )}
 
-      <div className="mb-3 flex items-center justify-between border-b border-edge pb-2 text-xs text-ink3">
-        <span>
-          {changes.length} {changes.length === 1 ? 'change' : 'changes'} proposed ·{' '}
-          <strong className="font-semibold text-ink">{totalAccepted} accepted</strong>
-        </span>
+      <div className="mb-3 flex items-center justify-end border-b border-edge pb-2 text-xs text-ink3">
         <button
           tabIndex={0}
           type="button"
           onClick={toggleAll}
           className="flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
         >
-            {allAccepted ? (
-              <>
-                <SquareIcon className="size-3.5" /> Deselect all
-              </>
-            ) : (
-              <>
-                <CheckSquareIcon className="size-3.5" /> Select all
-              </>
-            )}
-          </button>
-        </div>
+          {allAccepted ? (
+            <>
+              <SquareIcon className="size-3.5" /> Deselect all
+            </>
+          ) : (
+            <>
+              <CheckSquareIcon className="size-3.5" /> Select all
+            </>
+          )}
+        </button>
+      </div>
 
-        {/* Diff list */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      {/* Diff list */}
+      <div className="space-y-4">
           {design && (
             <div
               className={cn(

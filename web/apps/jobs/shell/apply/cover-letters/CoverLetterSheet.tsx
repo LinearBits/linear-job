@@ -91,6 +91,8 @@ export function CoverLetterSheet({
       title={editing ? 'Edit letter' : letterTitle(openLetter)}
       subtitle={letterMeta(openLetter)}
       icon={FileTextIcon}
+      hue="indigo"
+      loading={savingEdit || deletingCurrent}
       onClose={onClose}
       dirty={editDirty}
       discardBody="Your changes to this letter have not been saved."

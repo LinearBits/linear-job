@@ -67,6 +67,8 @@ export function WeeklyCareerReportDialog({
       title="Weekly report"
       description="Applications, interviews, replies and practice in one place."
       icon={BarChart3Icon}
+      hue="teal"
+      loading={loading}
       onClose={onClose}
       className="max-w-2xl"
     >

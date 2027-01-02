@@ -89,6 +89,7 @@ export function WritingPickerDialog({
           : 'Pick one, fill in what changes, and add it to your message.'
       }
       icon={LayoutTemplateIcon}
+      hue="indigo"
       onClose={onClose}
       dirty={Boolean(template) && draft.touched}
       discardBody="This text has not been added to your message."

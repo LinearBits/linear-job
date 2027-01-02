@@ -143,6 +143,8 @@ export function FollowUpQueueDialog({
         title="Follow-up queue"
         description="Review reminders, prepare a message and record the outcome."
         icon={BellRingIcon}
+        hue="amber"
+        loading={queueQuery.isFetching}
         onClose={onClose}
         className="max-w-3xl"
       >

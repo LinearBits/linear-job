@@ -172,6 +172,8 @@ export function RolesDialog({
       title="Role searches"
       description="Search for several kinds of role at once. AI Apply’s daily limit is shared."
       icon={LayersIcon}
+      hue="indigo"
+      loading={busy !== null || roles === null}
       onClose={onClose}
       dirty={
         adding &&

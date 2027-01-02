@@ -131,6 +131,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         to: JOBS_PATHS.followUps,
         icon: CalendarClockIcon,
         end: true,
+        requiresAuth: true,
       },
       {
         id: 'inbox',

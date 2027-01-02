@@ -187,6 +187,8 @@ export function WorkSearchPage() {
             />
             <span className="sr-only">Your state</span>
             <select
+              id="work-search-state"
+              name="state"
               className="h-full max-w-[11rem] cursor-pointer rounded-md bg-transparent pr-1 text-[length:var(--fs-xs)] font-medium text-ink outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
               value={homeState}
               onChange={(event) => {

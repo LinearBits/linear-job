@@ -25,7 +25,11 @@ import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { clearDailyJobLimit } from '@jobs/platform/api/dailyJobLimitSignal';
-import { clearJobsAccessDenied, useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
+import {
+  clearJobsAccessDenied,
+  useJobsAccessDenialReason,
+  type JobsAccessDenialReason,
+} from '@jobs/platform/api/jobsAccessSignal';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { JobsRightRail } from '@jobs/shell/studio/JobsRightRail';
 import { JobsNavDrawer } from '@jobs/shell/studio/JobsNavDrawer';
@@ -46,7 +50,39 @@ import { useJobsDensity } from './useJobsDensity';
 
 export { JobsPageFallback };
 
-function JobsAccessDenied() {
+function JobsAccessDenied({
+  reason,
+  onRecheckVerification,
+}: {
+  reason: Exclude<JobsAccessDenialReason, 'none'>;
+  onRecheckVerification?: (() => void) | undefined;
+}) {
+  if (reason === 'unverified') {
+    return (
+      <div className="grid flex-1 place-items-center p-6">
+        <div role="status">
+          <JobsEmptyState
+            art="lock"
+            headingLevel="h1"
+            title="Confirm your email to open Linear Jobs"
+            hint="We sent an activation link to your email address. Open it, then continue — use the banner above if you need a new link."
+            actions={
+              onRecheckVerification ? (
+                <button
+                  type="button"
+                  tabIndex={0}
+                  onClick={onRecheckVerification}
+                  className="jobs-btn-hue"
+                >
+                  I’ve confirmed my email
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="grid flex-1 place-items-center p-6">
       <div role="status">
@@ -167,7 +203,23 @@ function JobsLayoutContent() {
   const density = useJobsDensity();
   const { prefs } = useJobsUiPrefs();
   const { pathname } = useLocation();
-  const accessDenied = useJobsAccessDenied();
+  const denialReason = useJobsAccessDenialReason();
+  const accessDenied = denialReason !== 'none';
+  const emailVerified = Boolean(auth.profile?.email_verified_at);
+  useEffect(() => {
+    if (denialReason === 'unverified' && emailVerified) {
+      clearJobsAccessDenied(runtime);
+    }
+  }, [denialReason, emailVerified, runtime]);
+  const recheckVerification = () => {
+    if (typeof auth.refreshProfile === 'function') {
+      void Promise.resolve(auth.refreshProfile()).then(() => {
+        clearJobsAccessDenied(runtime);
+      });
+    } else {
+      clearJobsAccessDenied(runtime);
+    }
+  };
   const actionsInHeader = useAppHeaderActionsAvailable();
   const signedIn = Boolean(auth.configured && !auth.loading && userId && !auth.isAnonymous);
   const jobsRoute = resolveJobsRoute(pathname);
@@ -204,11 +256,11 @@ function JobsLayoutContent() {
                 <Link to="/jobs" className="app-header__crumb">
                   Linear Jobs
                 </Link>
-                {jobsRoute.workspace?.label ? (
+                {jobsRoute.workspace?.label || jobsRoute.page?.label ? (
                   <>
                     <span className="studio-path-divider" aria-hidden="true" />
                     <span className="app-header__location" aria-current="page">
-                      {jobsRoute.workspace.label}
+                      {jobsRoute.workspace?.label ?? jobsRoute.page?.label}
                     </span>
                   </>
                 ) : null}
@@ -244,8 +296,13 @@ function JobsLayoutContent() {
         <DailyJobLimitNotice />
         <div className="jobs-studio-shell">
           <div className="jobs-studio-canvas">
-            {accessDenied ? (
-              <JobsAccessDenied />
+            {denialReason !== 'none' ? (
+              <JobsAccessDenied
+                reason={denialReason}
+                onRecheckVerification={
+                  denialReason === 'unverified' ? recheckVerification : undefined
+                }
+              />
             ) : (
               <ErrorBoundary label="jobs" resetKey={pathname}>
                 <Suspense fallback={<JobsPageFallback />}>

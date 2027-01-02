@@ -187,6 +187,7 @@ export function SettingsSearchField({
   readonly autoFocus?: boolean;
   readonly className?: string;
 }) {
+  const inputId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const { query, setQuery, clear, finder } = search;
 
@@ -226,6 +227,8 @@ export function SettingsSearchField({
       />
       <input
         ref={inputRef}
+        id={inputId}
+        name="settingsFinderSearch"
         type="search"
         aria-label={label}
         placeholder={placeholder}

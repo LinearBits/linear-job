@@ -33,7 +33,7 @@
   --r-lg: 8px;
   --r-md: 6px;
   --accent: var(--a);
-  --accent-ink: var(--lb-accent-contrast);
+  --accent-ink: #ffffff;
   --good: var(--lb-good);
   --good-soft: color-mix(in srgb, var(--good) 10%, transparent);
   --warn: var(--lb-warn);

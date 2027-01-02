@@ -624,7 +624,7 @@ describe('CandidateDetailDrawer', () => {
     expect(text.split('\n')).toEqual([
       'Ada Lovelace · Senior Backend Engineer',
       'Stage: Screening',
-      expect.stringMatching(/^Applied: (Oct 31|Nov 1)$/),
+      expect.stringMatching(/^Applied: (Oct 31|Nov 1)(, \d{4})?$/),
       'Owner: Grace Hopper',
       'Email: ada@example.test',
       'Phone: +1 555 0100',

@@ -68,7 +68,7 @@ export function MarketOverview({
       <table className="w-full text-[12px]">
         <thead>
           <tr className="text-start text-ink3">
-            <th scope="col" className="pb-1 font-normal">
+            <th scope="col" className="pb-1 text-start font-normal">
               Type
             </th>
             <th scope="col" className="pb-1 text-end font-normal">
@@ -102,7 +102,7 @@ export function MarketOverview({
                 {type.open ? type.open.toLocaleString() : '–'}
               </td>
               <td className="text-end tabular-nums text-good">
-                {type.fresh ? `+${type.fresh.toLocaleString()}` : ''}
+                {type.fresh ? `+${type.fresh.toLocaleString()}` : '–'}
               </td>
             </tr>
           ))}

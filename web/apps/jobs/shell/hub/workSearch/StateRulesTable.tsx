@@ -32,7 +32,7 @@ const COVERAGE: Record<Coverage, { label: string; detail: string; icon: LucideIc
   linked: {
     label: 'Generic log + state form',
     detail: 'You get our log; the state’s form is one click away.',
-    icon: ExternalLinkIcon,
+    icon: FileTextIcon,
   },
   generic: {
     label: 'Generic log',
@@ -162,6 +162,8 @@ export function StateRulesTable({
             aria-hidden
           />
           <input
+            id="work-search-state-filter"
+            name="stateFilter"
             className="h-8 w-full rounded-lg border border-edge bg-panel pl-8 pr-8 text-[length:var(--fs-xs)] text-ink outline-none transition-colors focus:border-edge2 focus:ring-2 focus:ring-[var(--jh-glow)]"
             value={query}
             onChange={(event) => setQuery(event.target.value)}

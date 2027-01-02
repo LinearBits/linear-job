@@ -68,6 +68,8 @@ function SidebarSettingsSearch({ onSearch }: { readonly onSearch: (query: string
   return (
     <form onSubmit={submit} className="relative min-w-32 flex-1">
       <input
+        id="jobs-settings-search"
+        name="settingsSearch"
         type="search"
         aria-label="Search all settings"
         placeholder="Search settings"
@@ -305,6 +307,8 @@ export function JobsSettingsWorkspace() {
                 <label className="min-w-52 flex-1 @min-[58rem]/settings:hidden">
                   <span className="sr-only">Settings section</span>
                   <select
+                    id="jobs-settings-section"
+                    name="settingsSection"
                     className={cn(INPUT_CLS, 'w-full')}
                     value={active}
                     onChange={(event) => open(event.target.value)}

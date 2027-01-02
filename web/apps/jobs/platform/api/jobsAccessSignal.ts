@@ -4,16 +4,20 @@ import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /**
- * The refusal the Jobs API gives an account outside the current audience
- * (`jobs_customers` off and not an admin). It is an access state, not a failed
- * request: the module stops rendering pages and says so once, instead of every
- * panel raising its own error.
+ * Refusals the Jobs API gives when an account cannot access Jobs yet:
+ * - `admin-preview`: `jobs_customers` is off and the account is not staff.
+ * - `unverified`: `accountActivation.required` is on and email is unconfirmed.
+ * Either is an access state, not a failed request: the module stops rendering
+ * pages and says so once, instead of every panel raising its own error.
  */
+export type JobsAccessDenialReason = 'none' | 'admin-preview' | 'unverified';
+
 const ADMIN_PREVIEW_ERROR = 'Jobs is in admin preview';
+const ACCOUNT_NOT_ACTIVATED_ERROR = 'account not activated';
 const ACCESS_EVENT = 'linear-jobs:access-denied';
 
 interface JobsAccessState {
-  denied: boolean;
+  reason: JobsAccessDenialReason;
   listeners: Set<() => void>;
 }
 
@@ -21,48 +25,60 @@ const JOBS_ACCESS_TOKEN = createRuntimeToken<JobsAccessState>('jobs/access-denie
 
 function getState(runtime: AppRuntime): JobsAccessState {
   return runtime.get(JOBS_ACCESS_TOKEN, (rt) => {
-    const state: JobsAccessState = { denied: false, listeners: new Set() };
+    const state: JobsAccessState = { reason: 'none', listeners: new Set() };
     rt.onAccountReset(() => {
-      if (!state.denied) return;
-      state.denied = false;
+      if (state.reason === 'none') return;
+      state.reason = 'none';
       for (const listener of [...state.listeners]) listener();
     });
     return state;
   });
 }
 
-function emit(denied: boolean): void {
+function emit(reason: JobsAccessDenialReason): void {
   if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
-  window.dispatchEvent(new CustomEvent<boolean>(ACCESS_EVENT, { detail: denied }));
+  window.dispatchEvent(new CustomEvent<JobsAccessDenialReason>(ACCESS_EVENT, { detail: reason }));
 }
 
-/** Broadcasts the refusal when a response is the admin-preview 403. */
+function parseReason(detail: unknown): JobsAccessDenialReason {
+  if (detail === 'admin-preview' || detail === 'unverified') return detail;
+  if (detail === true) return 'admin-preview';
+  return 'none';
+}
+
+/** Broadcasts the refusal when a response is the admin-preview or activation 403. */
 export function noteJobsAccessResponse(status: number, error: string | undefined): void {
-  if (status !== 403 || error !== ADMIN_PREVIEW_ERROR) return;
-  emit(true);
+  if (status !== 403) return;
+  if (error === ADMIN_PREVIEW_ERROR) {
+    emit('admin-preview');
+    return;
+  }
+  if (error === ACCOUNT_NOT_ACTIVATED_ERROR) {
+    emit('unverified');
+  }
 }
 
-/** Forget a refusal, e.g. when a different account signs in. */
+/** Forget a refusal, e.g. when a different account signs in or email is verified. */
 export function clearJobsAccessDenied(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) {
     const state = getState(runtime);
-    if (state.denied) {
-      state.denied = false;
+    if (state.reason !== 'none') {
+      state.reason = 'none';
       for (const listener of [...state.listeners]) listener();
     }
   }
-  emit(false);
+  emit('none');
 }
 
-export function useJobsAccessDenied(): boolean {
+export function useJobsAccessDenialReason(): JobsAccessDenialReason {
   const runtime = useAppRuntime();
   const state = getState(runtime);
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const denied = Boolean((event as CustomEvent<boolean>).detail);
-      if (state.denied === denied) return;
-      state.denied = denied;
+      const reason = parseReason((event as CustomEvent<unknown>).detail);
+      if (state.reason === reason) return;
+      state.reason = reason;
       for (const listener of [...state.listeners]) listener();
     };
     window.addEventListener(ACCESS_EVENT, handler);
@@ -81,7 +97,11 @@ export function useJobsAccessDenied(): boolean {
 
   return useSyncExternalStore(
     subscribe,
-    () => state.denied,
-    () => false,
+    () => state.reason,
+    () => 'none',
   );
+}
+
+export function useJobsAccessDenied(): boolean {
+  return useJobsAccessDenialReason() !== 'none';
 }

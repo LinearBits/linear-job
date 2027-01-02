@@ -9,13 +9,12 @@ import {
   shortHash,
   uniqueId,
 } from './background-helpers.js';
-import { ACCOUNT_ID_KEY as DEFAULT_ACCOUNT_ID_KEY } from './background-constants.js';
 import { NOTES_MAX } from './background-sync-model.js';
 
 export function createBackgroundLocalFeatures(deps) {
   const {
     extensionApi,
-    ACCOUNT_ID_KEY = DEFAULT_ACCOUNT_ID_KEY,
+    ACCOUNT_ID_KEY = 'linearJobAccountIdV1',
     NOTES_TAGS_KEY,
     CUSTOM_RULES_KEY,
     REMINDERS_KEY,

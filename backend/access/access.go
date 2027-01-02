@@ -47,6 +47,9 @@ func Require(ctx context.Context, e jobcontract.EntitlementEngine, p *jobcontrac
 	}
 	code, msg := e.Require(ctx, opts, flag)
 	if code == http.StatusPaymentRequired && !e.GrantedByAnyPlan(ctx, flag) {
+		if flag == jobcontract.FlagAIResume {
+			return http.StatusForbidden, label(flag) + " are not included in any plan yet; connect your own AI key in Settings to use them"
+		}
 		return http.StatusForbidden, label(flag) + " is not included in any plan yet"
 	}
 	return code, msg

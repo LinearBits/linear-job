@@ -208,6 +208,14 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "subject and body are required")
 		return
 	}
+	if applymail.HasUnresolvedTemplateFields(subject) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(subject))
+		return
+	}
+	if applymail.HasUnresolvedTemplateFields(text) {
+		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", applymail.UnfinishedTemplateMessage(text))
+		return
+	}
 	if tooLong(text, maxFollowUpEmailLen) {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "Keep the email to 6,000 characters or fewer.")
 		return

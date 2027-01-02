@@ -7,7 +7,7 @@ test('the Tools tab shows a tile for each tool with what it holds', async (t) =>
   const { $, tile, text } = await mount(t);
   $('tab-tools').click();
   assert.equal($('panel-tools').hidden, false);
-  assert.equal($('toolGrid').children.length, 15);
+  assert.equal($('toolGrid').children.length, 16);
   assert.match(text(tile('history')), /^2\s*History/);
   assert.match(text(tile('stats')), /4 this week/);
   assert.match(text(tile('board')), /^Off/);
@@ -227,7 +227,7 @@ test('with no tools reply the popup still opens and shows no numbers', async (t)
   assert.equal($('homeToday').hidden, true);
   assert.equal($('homeJobLater').hidden, true);
   assert.equal($('briefCard').hidden, true);
-  assert.equal($('toolGrid').children.length, 15);
+  assert.equal($('toolGrid').children.length, 16);
 });
 
 test('a note, or the part of it that is selected, opens as a new template', async (t) => {
@@ -290,4 +290,50 @@ test('notes are kept when the sheet is opened again', async (t) => {
   assert.equal(last('tools:saveScratch').text, 'Ask about on-call');
   $('toolSheet').close();
   assert.equal((await open('scratch')).querySelector('textarea').value, 'Ask about on-call');
+});
+
+test('Memory Rooms sheet shows rooms studio links and toggles the LeetCode drawer', async (t) => {
+  let enabled = false;
+  const { $, open, last, text } = await mount(t, {
+    replies: {
+      'leetcode:getState': () => ({
+        ok: true,
+        enabled,
+        hasPermission: enabled,
+        learnOrigin: 'https://learn.example.org',
+        activeSlug: 'two-sum',
+        activeRoom: {
+          pattern: 'Prefix Sum & Cumulative Hashing',
+          roomTitle: 'The Precalculated Archives',
+          character: 'Vaughn',
+          district: 'Central Ledger District',
+          chamber: 'prefix-sum',
+          invariant: 'sum(i..j) = prefix[j] - prefix[i-1].',
+          spatialCue: 'Stacked stone tablets.',
+          matched: true,
+          roomUrl: 'https://learn.example.org/learn/rooms-studio?palace=algorithms-house&chamber=prefix-sum&ref=leetcode_ext',
+        },
+      }),
+      'leetcode:setEnabled': ({ enabled: next }) => {
+        enabled = next;
+        return {
+          ok: true,
+          enabled,
+          hasPermission: enabled,
+          learnOrigin: 'https://learn.example.org',
+        };
+      },
+    },
+  });
+  const body = await open('leetcode');
+  assert.equal($('toolSheetTitle').textContent, 'Memory Rooms');
+  assert.match(text(body), /The Precalculated Archives/);
+  assert.match(text(body), /Open 3D Rooms Studio/);
+  assert.match(text(body), /Browse LeetCode Problems/);
+  const toggle = body.querySelector('[role="switch"]');
+  assert.equal(toggle.getAttribute('aria-checked'), 'false');
+  toggle.click();
+  await settle();
+  assert.equal(last('leetcode:setEnabled').enabled, true);
+  assert.equal($('leetcodeRoomsToggle').getAttribute('aria-checked'), 'true');
 });

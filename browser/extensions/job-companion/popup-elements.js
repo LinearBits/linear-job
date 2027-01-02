@@ -190,6 +190,7 @@ const POPUP_ELEMENT_IDS = [
   'eraseLocalData',
   'retry',
   'overlayPillToggle',
+  'leetcodeRoomsToggle',
   'tracking',
   'refreshTrackedJobs',
   'shareListings',

@@ -37,7 +37,7 @@ Third-party libraries retain their own license terms and notices. Key dependenci
 | [adm-zip](https://github.com/cthackers/adm-zip) | MIT | `browser/extensions/job-companion` / historical `extensions/creators` |
 | [sharp](https://sharp.pixelplumbing.com/) | Apache-2.0 | Historical `extensions/creators` (icon rendering) |
 | [Playwright](https://playwright.dev/) | Apache-2.0 | `browser/services/ai-apply-worker` |
-| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | `browser/extensions/job-companion`, historical `extensions/creators` / `extensions/leetcode` |
+| [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 | `browser/extensions/job-companion`, historical `extensions/creators` / `extensions/leetcode` (merged into `job-companion`) |
 | [Vitest](https://vitest.dev/) & [happy-dom](https://github.com/capricorn86/happy-dom) | MIT | `browser/` test suites |
 
 See the root and extension manifests and lockfiles for browser dependencies. The self-hosted worker uses `browser/services/ai-apply-worker/package.json` and its own lockfile.

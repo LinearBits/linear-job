@@ -43,6 +43,7 @@ export function createMessageRouter(deps) {
     capture,
     sites,
     toolkit,
+    leetcode,
   } = deps;
 
   return async function handleMessage(message, sender) {
@@ -59,6 +60,9 @@ export function createMessageRouter(deps) {
     }
     if (PRIVILEGED_ACTIONS.has(message?.action) && message.action.startsWith('tools:')) {
       return toolkit.handle(message);
+    }
+    if (PRIVILEGED_ACTIONS.has(message?.action) && message.action.startsWith('leetcode:')) {
+      return leetcode.handle(message);
     }
     switch (message?.action) {
       case 'inspect': {

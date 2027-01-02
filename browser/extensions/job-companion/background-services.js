@@ -40,6 +40,7 @@ import { createUpsertAndSubmissionHandlers } from './background-upsert.js';
 import { createPortalController } from './background-portal.js';
 import { COMPARE_KEY, SITES_KEY, SITE_REMINDER_KEY, SITE_SEARCH_KEY, createSites } from './background-sites.js';
 import { createToolkit } from './background-toolkit.js';
+import { createLeetCodeRooms } from './background-leetcode.js';
 
 export function createCompanionServices(deps) {
   const {
@@ -421,6 +422,13 @@ export function createCompanionServices(deps) {
     onAuthFailure: (settings, code) => connectionLifecycle.noteAuthFailure(settings, code),
   });
 
+  const leetcode = createLeetCodeRooms({
+    extensionApi,
+    getSettings,
+    getActiveTab,
+    defaultWorkspaceOrigin,
+  });
+
   return {
     tracking,
     refreshJobOverlay,
@@ -438,6 +446,7 @@ export function createCompanionServices(deps) {
     capture,
     sites,
     toolkit,
+    leetcode,
     portal,
     handleBridgeMessage: surfaces.handleBridgeMessage,
     handleOverlayMessage: surfaces.handleOverlayMessage,

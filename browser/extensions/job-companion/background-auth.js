@@ -165,6 +165,8 @@ export const PRIVILEGED_ACTIONS = new Set([
   'tools:markQuiet',
   'tools:makeBackup',
   'tools:restoreBackup',
+  'leetcode:getState',
+  'leetcode:setEnabled',
 ]);
 
 const CONTENT_SCRIPT_ACTIONS = new Set([

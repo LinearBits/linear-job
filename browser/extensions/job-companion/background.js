@@ -515,6 +515,7 @@ const {
   capture,
   sites,
   toolkit,
+  leetcode,
   portal,
   handleBridgeMessage,
   handleOverlayMessage,
@@ -553,7 +554,7 @@ const handleMessage = createMessageRouter({
   upsertFromPopup, refreshJobOverlay, getActiveTab, cachedStatus, catalogMatch,
   fetchExtensionJobFit, getDiagnostics, flushOutbox, retryDeadLetters, handleWatcher,
   getSettings, localDataSummary, exportLegacyArchive, restoreLegacyArchive, discardLegacyArchive, eraseLocalData, pairing, connectionLifecycle, tabImport, telemetry,
-  dailyPlan, aiApplyRunner, applicationSync, tracking, features, portal, capture, sites, toolkit,
+  dailyPlan, aiApplyRunner, applicationSync, tracking, features, portal, capture, sites, toolkit, leetcode,
 });
 
 extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -594,5 +595,6 @@ registerBackgroundLifecycle({
   capture,
   sites,
   toolkit,
+  leetcode,
   withPendingSubmissionLock, withStorageKeyLock,
 });

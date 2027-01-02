@@ -44,7 +44,7 @@ test('popup keeps keyboard, status, reduced-motion, and form-control affordances
   assert.ok(buttons.every((button) => /\btype="button"/.test(button)));
   assert.doesNotMatch(
     html,
-    /<script(?![^>]*src="(?:theme-init|companion-kit(?:-[a-z-]+)?|popup(?:-[a-z-]+)?)\.js")/,
+    /<script(?![^>]*src="(?:theme-init|companion-kit(?:-[a-z-]+)?|leetcode-room-catalog|popup(?:-[a-z-]+)?)\.js")/,
   );
 });
 

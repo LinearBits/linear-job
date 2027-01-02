@@ -25,7 +25,7 @@ An optional **AI Apply** runner can submit applications you queued in Linear Job
 | --- | --- |
 | Find | Open [97 job sites](#home-and-job-sites), or your own, with one search. Drag them into any order, as a grid or a list |
 | Understand | Read each posting [in brief](#tools-and-the-newer-role-sections), with what to check, how long it has been open and a copy you can keep |
-| Organize | Use the [Tools tab](#tools-and-the-newer-role-sections): history, a later list, your numbers, templates for messages and answers, checklists, a pay converter, a focus sprint, reminders, time zones, a scratchpad, history insights and backup |
+| Organize | Use the [Tools tab](#tools-and-the-newer-role-sections): history, a later list, your numbers, templates for messages and answers, checklists, a pay converter, a focus sprint, reminders, time zones, a scratchpad, history insights, interview stories, LeetCode Memory Rooms and backup |
 | Capture | Read a job posting or a LinkedIn hiring post, edit the details and save it to your pipeline. Choose [Ask me or Automatic](#ask-me-or-automatic) to have Companion check the jobs you open |
 | Recognize | See when a job is already in your pipeline, even when you saved it from another website |
 | Review | Check the résumé match, your must-haves, posting credibility, visa and work eligibility wording, pay and closing date. Compare up to four jobs, and skip companies |
@@ -428,6 +428,7 @@ The package has no runtime dependencies. Source modules sit in this directory an
 | `background-catalog.js`, `background-features*.js`, `background-daily-plan.js`, `background-portal.js`, `background-fill-report.js` | Catalog and fit lookups, résumés, notes, follow-ups, goals, portal logins and the Finish this form actions |
 | `background-surfaces.js`, `background-live-sync.js`, `background-import.js`, `background-tracking.js` | Bridge, overlay, menus and address-bar search, live updates, bulk import, submit detection and autofill |
 | `background-toolkit.js` | The Tools tab: history, later list, saved copies, checklists, stories, sprint, numbers, board marks and backup |
+| `background-leetcode.js`, `leetcode-room-catalog.js`, `leetcode-room-overlay.js`, `leetcode-content.js`, `leetcode-content.css`, `popup-tools-leetcode.js` | Opt-in LeetCode Spatial Memory Rooms drawer, pattern matcher, dynamic content script registration, Tools sheet and Settings toggle |
 | `background-templates.js` | Your templates, stars and recent ones, the right-click menus, and typing a template into the page |
 | `companion-kit-templates.js` | The template language: fields, defaults, conditions, dates, and finding what is unfinished |
 | `companion-kit-template-*.js` | The ready templates, what fills them in, story starters and checklists |

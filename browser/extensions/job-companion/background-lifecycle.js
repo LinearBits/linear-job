@@ -34,6 +34,7 @@ export function registerBackgroundLifecycle(deps) {
     capture,
     sites,
     toolkit,
+    leetcode,
     withPendingSubmissionLock,
     withStorageKeyLock,
   } = deps;
@@ -172,6 +173,7 @@ export function registerBackgroundLifecycle(deps) {
     aiApplyRunner.resume({ updated: details?.reason === 'update' }).catch(() => {});
     restoreReminderAlarms().catch(() => {});
     sites.remind().catch(() => {});
+    leetcode?.syncRegistration?.().catch(() => {});
     telemetry.resume().catch(() => {});
   });
 
@@ -182,6 +184,7 @@ export function registerBackgroundLifecycle(deps) {
     aiApplyRunner.resume().catch(() => {});
     restoreReminderAlarms().catch(() => {});
     sites.remind().catch(() => {});
+    leetcode?.syncRegistration?.().catch(() => {});
     telemetry.resume().catch(() => {});
   });
 
@@ -254,6 +257,7 @@ export function registerBackgroundLifecycle(deps) {
 
   extensionApi.permissions?.onRemoved?.addListener?.(() => {
     void capture.handleAccessRemoved().catch(() => {});
+    void leetcode?.syncRegistration?.().catch(() => {});
   });
 
   extensionApi.tabs.onCreated?.addListener?.((tab) => {

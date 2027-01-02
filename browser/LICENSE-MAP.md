@@ -2,7 +2,7 @@
 
 Linear Bits LLC operates LinearBits. See [NOTICE](NOTICE) for copyright attribution. Third-party materials retain their own terms. Contributions are accepted under the [Contributor Assignment Agreement](CLA.md). For use outside these terms, see [Commercial licensing](COMMERCIAL-LICENSE.md).
 
-The [AGPL-3.0-or-later license](LICENSE) covers the first-party software in Creators, Job Companion, the LeetCode integration and the self-hosted AI Apply worker. Hosted API and service access is separate from the software license.
+The [AGPL-3.0-or-later license](LICENSE) covers the first-party software in Creators, Job Companion (including the merged LeetCode Spatial Memory Rooms integration) and the self-hosted AI Apply worker. Hosted API and service access is separate from the software license.
 
 ## Community and other terms
 

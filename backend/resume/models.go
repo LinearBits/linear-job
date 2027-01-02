@@ -11,7 +11,7 @@ import (
 // Resume is a user-uploaded resume with structured mapping.
 type Resume struct {
 	ID               string          `json:"id"`
-	OwnerProfileID   string          `json:"ownerProfileId"`
+	OwnerProfileID   string          `json:"ownerProfileId,omitempty"`
 	Title            string          `json:"title"`
 	OriginalFilename string          `json:"originalFilename"`
 	ContentType      string          `json:"contentType"`

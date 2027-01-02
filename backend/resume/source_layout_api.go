@@ -2,7 +2,6 @@ package resume
 
 import (
 	"context"
-	"io"
 	"log/slog"
 	"net/http"
 
@@ -51,17 +50,14 @@ func (h *Handler) handleGetResumeSourceLayout(w http.ResponseWriter, r *http.Req
 	httputil.WriteJSON(w, http.StatusOK, layout)
 }
 
-// resumeSourceBytes loads a résumé's original for its owner: the media-store
-// copy first, the database copy otherwise.
+// resumeSourceBytes loads a résumé's original for its owner: the verified
+// media-store copy first (checking owner, purpose, prefix, size, and SHA-256),
+// falling back to the database copy otherwise.
 func (h *Handler) resumeSourceBytes(ctx context.Context, resumeID, ownerID string) (filename, contentType string, data []byte, found bool, err error) {
 	if store, repo, ok := h.originalFiles(); ok {
 		if file, lookupErr := repo.ResumeOriginalFileForOwner(ctx, resumeID, ownerID); lookupErr == nil && file != nil && file.StorageKey != "" {
-			if body, downloadErr := store.Download(ctx, file.StorageKey); downloadErr == nil {
-				stored, readErr := io.ReadAll(io.LimitReader(body, maxSourceLayoutBytes+1))
-				body.Close()
-				if readErr == nil && len(stored) > 0 {
-					return file.FileName, file.ContentType, stored, true, nil
-				}
+			if stored, verifyErr := readVerifiedOriginal(ctx, store, file, resumeID, ownerID); verifyErr == nil && len(stored) > 0 {
+				return file.FileName, file.ContentType, stored, true, nil
 			}
 		}
 	}

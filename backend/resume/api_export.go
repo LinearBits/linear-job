@@ -257,7 +257,7 @@ func renderResumeDocument(mapping json.RawMessage, format string) (data []byte, 
 				return data, "application/pdf", nil
 			}
 		}
-		data, err = BuildResumePDF(mapping)
+		data, err = buildHandSetPDFFromMapping(mapping)
 		contentType = "application/pdf"
 	case "docx":
 		data, err = BuildResumeDocx(mapping)

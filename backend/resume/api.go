@@ -395,6 +395,8 @@ func (h *Handler) handleGetResume(w http.ResponseWriter, r *http.Request) {
 	// Browse is open to any session; for non-owners strip raw text and redact
 	// owner PII from the mapping, keeping only the public showcase (name + body).
 	if resume.OwnerProfileID != p.ID {
+		resume.OwnerProfileID = ""
+		resume.ParseError = ""
 		resume.RawText = ""
 		resume.FileSHA256 = ""
 		resume.ParseDiagnostics = nil

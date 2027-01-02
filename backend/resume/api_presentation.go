@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type resumePresentationUpdater interface {
@@ -43,12 +45,17 @@ func (h *Handler) handleUpdateResumePresentation(w http.ResponseWriter, r *http.
 		writeJSONBodyErr(w, r, err, "invalid json")
 		return
 	}
-	if len(body.Presentation) > 0 && string(body.Presentation) != "null" && !isJSONObject(body.Presentation) {
-		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "presentation must be a JSON object")
-		return
+	hasPres := len(body.Presentation) > 0 && string(body.Presentation) != "null"
+	if hasPres {
+		safePres, ok := validateAndSanitizePresentation(body.Presentation)
+		if !ok {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid presentation")
+			return
+		}
+		body.Presentation = safePres
 	}
 	body.TemplateID = strings.TrimSpace(body.TemplateID)
-	if body.TemplateID == "" && (len(body.Presentation) == 0 || string(body.Presentation) == "null") {
+	if body.TemplateID == "" && !hasPres {
 		httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "templateId or presentation required")
 		return
 	}
@@ -132,9 +139,13 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 		presentation = nil
 	} else {
 		hasPres := len(presentation) > 0 && string(presentation) != "null"
-		if hasPres && !isJSONObject(presentation) {
-			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "presentation must be a JSON object")
-			return
+		if hasPres {
+			safePres, ok := validateAndSanitizePresentation(presentation)
+			if !ok {
+				httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid presentation")
+				return
+			}
+			presentation = safePres
 		}
 		if templateID == "" && !hasPres {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "templateId, presentation, or inheritTemplate: true is required")
@@ -151,6 +162,24 @@ func (h *Handler) handleUpdateVariantTemplate(w http.ResponseWriter, r *http.Req
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, variant)
+}
+
+func validateAndSanitizePresentation(raw json.RawMessage) (json.RawMessage, bool) {
+	if !isJSONObject(raw) {
+		return nil, false
+	}
+	safeRaw, err := database.JSONBSafe(raw)
+	if err != nil {
+		return nil, false
+	}
+	var pres ResumePresentation
+	if err := json.Unmarshal(safeRaw, &pres); err != nil {
+		return nil, false
+	}
+	if !validResumePresentation(&pres) {
+		return nil, false
+	}
+	return sanitizePresentationJSON(safeRaw), true
 }
 
 func sanitizePresentationJSON(raw json.RawMessage) json.RawMessage {

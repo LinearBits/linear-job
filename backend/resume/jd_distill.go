@@ -212,6 +212,8 @@ func compressJDText(raw string, maxRunes int) string {
 			}
 			if jdHighSignalSectionRe.MatchString(headerProbe) {
 				skipSection = false
+			} else if skipSection && looksLikeJDHeading(clean, headerProbe) {
+				skipSection = false
 			}
 		}
 		if skipSection {
@@ -237,6 +239,26 @@ func compressJDText(raw string, maxRunes int) string {
 
 	joined := strings.Join(kept, "\n")
 	return clampRunes(joined, maxRunes)
+}
+
+func looksLikeJDHeading(clean, probe string) bool {
+	if probe == "" || strings.ContainsAny(probe, ".?!") {
+		return false
+	}
+	if strings.HasPrefix(clean, "#") || strings.HasSuffix(clean, ":") {
+		return true
+	}
+	words := strings.Fields(probe)
+	if len(words) == 0 || len(words) > 6 {
+		return false
+	}
+	upperCount := 0
+	for _, w := range words {
+		if r := []rune(w); len(r) > 0 && r[0] >= 'A' && r[0] <= 'Z' {
+			upperCount++
+		}
+	}
+	return upperCount >= (len(words)+1)/2
 }
 
 func buildTailorFingerprint(focus, targetRole, distilledJD string) TailorFingerprint {
@@ -348,6 +370,9 @@ func jaccardSets(a, b []string) float64 {
 func ComputeTailorSimilarity(a, b TailorFingerprint) float64 {
 	// Require a non-trivial signal floor so 1-word inputs don't collide falsely.
 	if len(a.ReqTokens)+len(a.Skills) < 2 || len(b.ReqTokens)+len(b.Skills) < 2 {
+		return 0
+	}
+	if a.Focus != "" && b.Focus != "" && !strings.EqualFold(strings.TrimSpace(a.Focus), strings.TrimSpace(b.Focus)) {
 		return 0
 	}
 

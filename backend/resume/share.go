@@ -20,6 +20,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/ttlcache"
 	"golang.org/x/text/unicode/norm"
 
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
@@ -505,8 +506,14 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 	}
 	// Only the content went out: the template, design, section titles and
 	// order, hidden sections and current-role flags come back from the
-	// original.
-	translated = restoreTranslatedMetadata(mapping, resumefocus.PreservePresentationMetadata(mapping, translated))
+	// original. Also preserve contact details and sanitize JSONB characters.
+	translated = restoreTranslatedMetadata(mapping, mergePresentationMetadata(mapping, resumefocus.PreservePresentationMetadata(mapping, translated)))
+	safeTranslated, safeErr := database.JSONBSafe(translated)
+	if safeErr != nil {
+		httputil.WriteErrForRequest(w, r, http.StatusBadGateway, "", "the translation returned invalid JSON; try again")
+		return
+	}
+	translated = safeTranslated
 	var variant *ResumeVariant
 	meta := VariantMeta{
 		BaseMapping: mapping,

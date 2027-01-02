@@ -116,21 +116,34 @@ func (r *Repository) PurgeOrphanedOriginal(ctx context.Context, id string, befor
 	if linked {
 		return false, nil
 	}
-	candidates, err := port.ListUserFilesByPurposeBefore(ctx, userFilePurposeResumeOriginal, before.UTC(), "", originalCleanupBatch)
-	if err != nil {
-		return false, err
-	}
-	for _, file := range candidates {
-		if file.ID != id {
-			continue
-		}
-		if !strings.HasPrefix(file.StorageKey, "private/resumes/"+file.OwnerProfileID+"/") {
-			return false, fmt.Errorf("invalid private original key")
-		}
-		if err := remove(ctx, file.StorageKey); err != nil && !errors.Is(err, jobcontract.ErrFileNotFound) {
+	cursor := ""
+	for {
+		candidates, err := port.ListUserFilesByPurposeBefore(ctx, userFilePurposeResumeOriginal, before.UTC(), cursor, originalCleanupBatch)
+		if err != nil {
 			return false, err
 		}
-		return port.PurgeExpiredUserFile(ctx, id, userFilePurposeResumeOriginal, before.UTC())
+		if len(candidates) == 0 {
+			return false, nil
+		}
+		for _, file := range candidates {
+			if file.ID != id {
+				continue
+			}
+			if !strings.HasPrefix(file.StorageKey, "private/resumes/"+file.OwnerProfileID+"/") {
+				return false, fmt.Errorf("invalid private original key")
+			}
+			if err := remove(ctx, file.StorageKey); err != nil && !errors.Is(err, jobcontract.ErrFileNotFound) {
+				return false, err
+			}
+			return port.PurgeExpiredUserFile(ctx, id, userFilePurposeResumeOriginal, before.UTC())
+		}
+		if len(candidates) < originalCleanupBatch {
+			return false, nil
+		}
+		next := candidates[len(candidates)-1].ID
+		if next == "" || next == cursor {
+			return false, nil
+		}
+		cursor = next
 	}
-	return false, nil
 }

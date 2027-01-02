@@ -252,8 +252,11 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Non-owner previews get the same PII redaction as the public GET so the
-	// reorder preview can't be used to read another user's contact details.
+	// reorder preview can't be used to read another user's contact details or
+	// hidden sections (including via changes[].before).
+	baseMapping := resume.Mapping
 	if !owns {
+		baseMapping = redactContactForPublic(baseMapping)
 		customized = redactContactForPublic(customized)
 	}
 
@@ -268,7 +271,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		resp[key] = value
 	}
 
-	if changes, _, diffErr := DiffResumeMappings(resume.Mapping, customized); diffErr == nil && len(changes) > 0 {
+	if changes, _, diffErr := DiffResumeMappings(baseMapping, customized); diffErr == nil && len(changes) > 0 {
 		resp["changes"] = changes
 	}
 
@@ -369,7 +372,7 @@ func (h *Handler) tailorResumeWithRAG(
 	patchCtx := BuildChunkPatchContext(origMapping, selected)
 	cacheScope := "tailor_" + depth
 	if hosted != nil {
-		cacheScope = "hosted_job_draft"
+		cacheScope = "hosted_job_draft_" + depth
 	}
 	cacheRequest := resumeAICacheRequest{
 		Operation: aiCacheOpCustomize, Provider: ai.Provider(), Model: ai.Model(),

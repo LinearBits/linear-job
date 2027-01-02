@@ -12,6 +12,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 
 	"github.com/LinearBits/linear-job/internal/jobai"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 // decodeOptionalAIBody reads an AI request's options. An empty body keeps
@@ -34,6 +35,7 @@ func mergePresentationMetadata(original, updated json.RawMessage) json.RawMessag
 	if err := json.Unmarshal(original, &orig); err != nil {
 		return updated
 	}
+	updated = resumefocus.PreservePresentationMetadata(original, updated)
 	if err := json.Unmarshal(updated, &upd); err != nil {
 		return updated
 	}
@@ -188,6 +190,13 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 		},
 		func(raw json.RawMessage) error {
 			if scope == "full" {
+				var check Mapping
+				if err := json.Unmarshal(raw, &check); err != nil {
+					return err
+				}
+				if strings.TrimSpace(check.Summary) == "" && len(check.Experience) == 0 && len(check.Skills) == 0 && len(check.Projects) == 0 {
+					return errors.New("ai returned empty resume mapping")
+				}
 				polished = raw
 				return nil
 			}
@@ -343,6 +352,13 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		},
 		func(raw json.RawMessage) error {
 			if scope == "full" {
+				var check Mapping
+				if err := json.Unmarshal(raw, &check); err != nil {
+					return err
+				}
+				if strings.TrimSpace(check.Summary) == "" && len(check.Experience) == 0 && len(check.Skills) == 0 && len(check.Projects) == 0 {
+					return errors.New("ai returned empty resume mapping")
+				}
 				edited = raw
 				return nil
 			}

@@ -372,170 +372,168 @@ function ConnectDialogBody({
       className="rconnect"
       onClose={onClose}
     >
-
-        {phase === 'done' ? (
-          <div className="rconnect__done" role="status">
-            <CircleCheckIcon className="size-10" aria-hidden />
-            <p>
-              <strong>{connectedLabel}</strong> is your active LLM
-              {model.trim() ? (
-                <>
-                  {' '}
-                  on <code>{model.trim()}</code>
-                </>
-              ) : null}
-              . Only the parts of your résumé a request needs are sent.
-            </p>
-          </div>
-        ) : access.needsSignIn ? (
-          <div className="rconnect__gate">
-            <LockKeyholeIcon className="size-5" aria-hidden />
-            <p>Sign in to connect your own LLM provider.</p>
-            <button
-              tabIndex={0}
-              type="button"
-              className="rconnect__primary"
-              onClick={() => access.requireAccount()}
-            >
-              Sign in
-            </button>
-          </div>
-        ) : (
-          <form
-            className="jobs-dialog__body rconnect__body"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!busy && !loading && !providerDisabled) void connect();
-            }}
+      {phase === 'done' ? (
+        <div className="rconnect__done" role="status">
+          <CircleCheckIcon className="size-10" aria-hidden />
+          <p>
+            <strong>{connectedLabel}</strong> is your active LLM
+            {model.trim() ? (
+              <>
+                {' '}
+                on <code>{model.trim()}</code>
+              </>
+            ) : null}
+            . Only the parts of your résumé a request needs are sent.
+          </p>
+        </div>
+      ) : access.needsSignIn ? (
+        <div className="rconnect__gate">
+          <LockKeyholeIcon className="size-5" aria-hidden />
+          <p>Sign in to connect your own LLM provider.</p>
+          <button
+            tabIndex={0}
+            type="button"
+            className="rconnect__primary"
+            onClick={() => access.requireAccount()}
           >
-            <ConnectAIProviderPicker
-              providers={providers}
+            Sign in
+          </button>
+        </div>
+      ) : (
+        <form
+          className="jobs-dialog__body rconnect__body"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (!busy && !loading && !providerDisabled) void connect();
+          }}
+        >
+          <ConnectAIProviderPicker
+            providers={providers}
+            provider={provider}
+            saved={saved}
+            providerDisabled={providerDisabled}
+            localEndpointsAllowed={localEndpointsAllowed}
+            localBlocked={localBlocked}
+            disabled={disabled}
+            busy={busy}
+            savedFor={savedFor}
+            onPick={pick}
+            onSwitchToSaved={() => void switchToSaved()}
+          />
+
+          {isCustomOrLocal && !providerDisabled ? (
+            <CustomEndpointFields
+              ids={ids}
+              urlRef={urlRef}
+              provider={provider}
+              customPresets={customPresets}
+              baseUrl={baseUrl}
+              label={label}
+              busy={busy}
+              onApplyPreset={applyCustomPreset}
+              onBaseUrlChange={(value) => {
+                urlEdited.current = true;
+                setBaseUrl(value);
+                setError('');
+              }}
+              onLabelChange={(value) => {
+                labelEdited.current = true;
+                setLabel(value);
+              }}
+            />
+          ) : null}
+
+          {providerDisabled ? null : (
+            <ConnectAIProviderKeySection
+              ids={ids}
+              keyRef={keyRef}
               provider={provider}
               saved={saved}
-              providerDisabled={providerDisabled}
-              localEndpointsAllowed={localEndpointsAllowed}
-              localBlocked={localBlocked}
-              disabled={disabled}
+              apiKey={apiKey}
+              showKey={showKey}
+              keyOptional={keyOptional}
+              isCustomOrLocal={isCustomOrLocal}
               busy={busy}
-              savedFor={savedFor}
-              onPick={pick}
-              onSwitchToSaved={() => void switchToSaved()}
+              error={error}
+              switchNote={switchNote}
+              onKeyChange={onKeyChange}
+              onPasteKey={(text) => adoptKey(normalizePastedApiKey(text))}
+              onToggleShowKey={() => setShowKey((value) => !value)}
+              wrapHandoff={(child) => (
+                <ProviderKeyHandoffSteps
+                  provider={provider.id}
+                  label={provider.label}
+                  handoff={handoff}
+                  configured={Boolean(saved)}
+                  connecting={busy}
+                  disabled={busy}
+                  onPasteFromClipboard={() => void pasteFromClipboard()}
+                >
+                  {child}
+                </ProviderKeyHandoffSteps>
+              )}
             />
+          )}
 
-            {isCustomOrLocal && !providerDisabled ? (
-              <CustomEndpointFields
-                ids={ids}
-                urlRef={urlRef}
-                provider={provider}
-                customPresets={customPresets}
-                baseUrl={baseUrl}
-                label={label}
-                busy={busy}
-                onApplyPreset={applyCustomPreset}
-                onBaseUrlChange={(value) => {
-                  urlEdited.current = true;
-                  setBaseUrl(value);
-                  setError('');
-                }}
-                onLabelChange={(value) => {
-                  labelEdited.current = true;
-                  setLabel(value);
-                }}
-              />
-            ) : null}
+          {providerDisabled ? null : (
+            <ModelPickerRow
+              ids={ids}
+              provider={provider}
+              saved={saved}
+              model={model}
+              modelOpen={modelOpen}
+              isCustomOrLocal={isCustomOrLocal}
+              modelChangedFromSaved={modelChangedFromSaved}
+              saveLabel={
+                isCustomOrLocal &&
+                (baseUrl.trim() !== (saved?.baseUrl ?? '') || label.trim() !== (saved?.label ?? ''))
+                  ? 'Save settings'
+                  : 'Save model'
+              }
+              busy={busy}
+              onOpen={() => setModelOpen(true)}
+              onModelChange={(value) => {
+                modelEdited.current = true;
+                setModel(value);
+              }}
+              onSaveModel={() => void saveModelChange()}
+            />
+          )}
 
-            {providerDisabled ? null : (
-              <ConnectAIProviderKeySection
-                ids={ids}
-                keyRef={keyRef}
-                provider={provider}
-                saved={saved}
-                apiKey={apiKey}
-                showKey={showKey}
-                keyOptional={keyOptional}
-                isCustomOrLocal={isCustomOrLocal}
-                busy={busy}
-                error={error}
-                switchNote={switchNote}
-                onKeyChange={onKeyChange}
-                onPasteKey={(text) => adoptKey(normalizePastedApiKey(text))}
-                onToggleShowKey={() => setShowKey((value) => !value)}
-                wrapHandoff={(child) => (
-                  <ProviderKeyHandoffSteps
-                    provider={provider.id}
-                    label={provider.label}
-                    handoff={handoff}
-                    configured={Boolean(saved)}
-                    connecting={busy}
-                    disabled={busy}
-                    onPasteFromClipboard={() => void pasteFromClipboard()}
-                  >
-                    {child}
-                  </ProviderKeyHandoffSteps>
-                )}
-              />
-            )}
-
-            {providerDisabled ? null : (
-              <ModelPickerRow
-                ids={ids}
-                provider={provider}
-                saved={saved}
-                model={model}
-                modelOpen={modelOpen}
-                isCustomOrLocal={isCustomOrLocal}
-                modelChangedFromSaved={modelChangedFromSaved}
-                saveLabel={
-                  isCustomOrLocal &&
-                  (baseUrl.trim() !== (saved?.baseUrl ?? '') ||
-                    label.trim() !== (saved?.label ?? ''))
-                    ? 'Save settings'
-                    : 'Save model'
-                }
-                busy={busy}
-                onOpen={() => setModelOpen(true)}
-                onModelChange={(value) => {
-                  modelEdited.current = true;
-                  setModel(value);
-                }}
-                onSaveModel={() => void saveModelChange()}
-              />
-            )}
-
-            {note ? (
-              <p className="rconnect__note" role="status">
-                {note}
-              </p>
-            ) : null}
-
-            {error ? (
-              <p id={`${ids}-error`} className="rconnect__error" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            <p className="rconnect__privacy">
-              <ShieldCheckIcon className="size-3.5" aria-hidden />
-              Encrypted at rest, used only for your requests. Only matching résumé chunks are sent
-              so your tokens stay low.
+          {note ? (
+            <p className="rconnect__note" role="status">
+              {note}
             </p>
-          </form>
-        )}
+          ) : null}
 
-        <ConnectAIProviderFooter
-          phase={phase}
-          needsSignIn={access.needsSignIn}
-          doneRef={doneRef}
-          providerLabel={provider.label}
-          busy={busy}
-          loading={loading}
-          providerDisabled={providerDisabled}
-          keyOptional={keyOptional}
-          hasApiKey={Boolean(apiKey.trim())}
-          onClose={onClose}
-          onOpenSettings={onOpenSettings}
-          onConnect={() => void connect()}
-        />
+          {error ? (
+            <p id={`${ids}-error`} className="rconnect__error" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <p className="rconnect__privacy">
+            <ShieldCheckIcon className="size-3.5" aria-hidden />
+            Encrypted at rest, used only for your requests. Only matching résumé chunks are sent so
+            your tokens stay low.
+          </p>
+        </form>
+      )}
+
+      <ConnectAIProviderFooter
+        phase={phase}
+        needsSignIn={access.needsSignIn}
+        doneRef={doneRef}
+        providerLabel={provider.label}
+        busy={busy}
+        loading={loading}
+        providerDisabled={providerDisabled}
+        keyOptional={keyOptional}
+        hasApiKey={Boolean(apiKey.trim())}
+        onClose={onClose}
+        onOpenSettings={onOpenSettings}
+        onConnect={() => void connect()}
+      />
     </JobsDialog>
   );
 }

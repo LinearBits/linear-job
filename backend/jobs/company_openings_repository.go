@@ -28,7 +28,7 @@ func (r *Repository) ListCompanyOpeningStats(ctx context.Context, slugs []string
 	if slugs == nil {
 		rows, err = r.db.Pool().Query(ctx, `
 select company_slug, source, open_roles, new_roles_7d, remote_roles,
-       '[]'::jsonb,
+       null::jsonb,
        checked_at, failures > 0
   from jobs.company_opening_stats
  where checked_at is not null
@@ -52,6 +52,9 @@ select company_slug, source, open_roles, new_roles_7d, remote_roles,
 		if err != nil {
 			return s, err
 		}
+		if mix == nil {
+			return s, nil
+		}
 		return s, json.Unmarshal(mix, &s.RoleMix)
 	})
 }
@@ -68,11 +71,14 @@ func (r *Repository) ClaimCompanyBoards(ctx context.Context, slugs []string, max
 insert into jobs.company_opening_stats as s (company_slug, attempted_at)
 select slug, now() from unnest($1::text[]) as slug order by slug
 on conflict (company_slug) do update set attempted_at = now()
- where (s.checked_at is null or s.checked_at < now() - make_interval(secs => $2))
+ where (s.checked_at is null or s.checked_at < now() - make_interval(secs => $2)
+        or (s.open_roles > 0 and not exists (
+            select 1 from jobs.company_openings o where o.company_slug = s.company_slug
+              and o.last_seen_at > now() - make_interval(secs => $3))))
    and (s.attempted_at is null
         or s.attempted_at < now() - make_interval(mins => least(1440, 10 * (1 << least(s.failures, 8))))
         or (s.failures = 0 and s.checked_at >= s.attempted_at))
-returning company_slug`, slugs, maxAge.Seconds())
+returning company_slug`, slugs, maxAge.Seconds(), openingsSearchMaxAge.Seconds())
 	if err != nil {
 		return nil, err
 	}
@@ -151,13 +157,12 @@ on conflict (company_slug) do update set
 		}
 		// A role missing from a partial read may still be open, so it stays until
 		// it has gone unseen as long as a shared one may.
-		grace := time.Duration(0)
 		if board.Partial {
-			grace = sharedOpeningMaxAge
+			return pruneCompanyOpenings(ctx, tx, slug)
 		}
 		_, err := tx.Exec(ctx, `
 delete from jobs.company_openings
- where company_slug = $1 and last_seen_at < now() - make_interval(secs => $2)`, slug, grace.Seconds())
+ where company_slug = $1 and last_seen_at < now()`, slug)
 		return err
 	})
 }
@@ -199,6 +204,17 @@ on conflict (company_slug, url) do update set
 	return err
 }
 
+func pruneCompanyOpenings(ctx context.Context, tx pgx.Tx, slug string) error {
+	_, err := tx.Exec(ctx, `
+delete from jobs.company_openings o
+ where o.company_slug = $1
+   and (o.last_seen_at < now() - make_interval(secs => $2)
+        or o.url in (select url from jobs.company_openings where company_slug = $1
+                      order by last_seen_at desc, first_seen_at desc, url offset $3))`,
+		slug, sharedOpeningMaxAge.Seconds(), careersite.MaxOpenings)
+	return err
+}
+
 func (r *Repository) ShareCompanyOpenings(ctx context.Context, slug string, openings []careersite.Opening) error {
 	return pgx.BeginFunc(ctx, r.db.Pool(), func(tx pgx.Tx) error {
 		// The upsert holds the employer's row, so two members sharing one page
@@ -211,13 +227,7 @@ on conflict (company_slug) do update set source = 'companion', checked_at = now(
 		if err := putOpenings(ctx, tx, slug, openings); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `
-delete from jobs.company_openings o
- where o.company_slug = $1
-   and (o.last_seen_at < now() - make_interval(secs => $2)
-        or o.url in (select url from jobs.company_openings where company_slug = $1
-                      order by last_seen_at desc, first_seen_at desc, url offset $3))`,
-			slug, sharedOpeningMaxAge.Seconds(), careersite.MaxOpenings); err != nil {
+		if err := pruneCompanyOpenings(ctx, tx, slug); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `
@@ -262,7 +272,9 @@ func (r *Repository) ListCompanyOpenings(ctx context.Context, slug string) ([]Co
 	rows, err := r.db.Pool().Query(ctx, `
 select `+openingColumns+` from jobs.company_openings o
  where o.company_slug = $1
- order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url`, slug)
+   and o.last_seen_at > now() - make_interval(secs => $2)
+ order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url
+ limit $3`, slug, sharedOpeningMaxAge.Seconds(), careersite.MaxOpenings)
 	if err != nil {
 		return nil, err
 	}
@@ -299,8 +311,9 @@ func (r *Repository) SearchCompanyOpenings(ctx context.Context, q openingsQuery)
 select `+openingColumns+`
   from jobs.company_openings o
   join jobs.company_opening_stats s on s.company_slug = o.company_slug
- where s.checked_at > now() - make_interval(secs => $1)`+where.String()+`
- order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url
+ where s.checked_at > now() - make_interval(secs => $1)
+   and o.last_seen_at > now() - make_interval(secs => $1)`+where.String()+`
+ order by o.posted_at desc nulls last, o.last_seen_at desc, o.title, o.url, o.company_slug
  limit $2 offset $3`, args...)
 	if err != nil {
 		return nil, err

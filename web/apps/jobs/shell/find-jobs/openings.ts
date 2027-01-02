@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   accountQuery,
   invalidateAccountQueries,
@@ -101,7 +101,9 @@ export function openingSearch(search: OpeningSearch, offset: number) {
 }
 
 export function isCountedToday(stats: OpeningStats | undefined): boolean {
-  return Boolean(stats?.checkedAt && Date.now() - Date.parse(stats.checkedAt) < FRESH_MS);
+  if (!stats?.checkedAt) return false;
+  const age = Date.now() - Date.parse(stats.checkedAt);
+  return age >= 0 && age < FRESH_MS;
 }
 
 /**
@@ -114,41 +116,79 @@ export function useOpeningCounts() {
   const canRead = Boolean(auth?.configured && !auth.loading && auth.userId);
   const canCount = canRead && !auth?.isAnonymous && !auth?.impersonating;
   const query = useAccountQuery(canRead ? allStats : null);
-  const [counted, setCounted] = useState<ReadonlyMap<string, OpeningStats>>(new Map());
-  const [counting, setCounting] = useState<ReadonlySet<string>>(new Set());
-  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
+  const [counted, setCounted] = useState<ReadonlyMap<string, OpeningStats>>(() => new Map());
+  const [counting, setCounting] = useState<ReadonlySet<string>>(() => new Set());
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(() => new Set());
+  const pending = useRef(new Map<string, Promise<boolean>>());
 
   const data = query.data ?? NO_STATS;
   const loaded = useMemo(() => new Map(data.map((item) => [item.slug, item])), [data]);
-  const stats = useMemo(() => new Map([...loaded, ...counted]), [loaded, counted]);
-
-  const count = useCallback(async (slugs: readonly string[], force = false): Promise<boolean> => {
-    setCounting((now) => new Set([...now, ...slugs]));
-    const result = await platformFetchResult<{ companies: OpeningStats[] }>(
-      '/api/jobs/companies/openings/refresh',
-      {
-        method: 'POST',
-        body: JSON.stringify({ companies: slugs, force }),
-        timeoutMs: COUNT_TIMEOUT_MS,
-      },
-    );
-    if (result.ok) {
-      const found = new Map((result.data?.companies ?? []).map((item) => [item.slug, item]));
-      setCounted((now) => new Map([...now, ...found]));
-      setWaiting((now) => {
-        const next = new Set(now);
-        for (const slug of slugs) {
-          const item = found.get(slug);
-          if (item?.failed || isCountedToday(item)) next.delete(slug);
-          else next.add(slug);
-        }
-        return next;
-      });
-      for (const slug of slugs) void invalidateAccountQueries(['jobs', 'company-openings', slug]);
+  const stats = useMemo(() => {
+    if (!counted.size) return loaded;
+    const next = new Map(loaded);
+    for (const [slug, item] of counted) {
+      const prior = loaded.get(slug);
+      if (
+        !prior?.checkedAt ||
+        (item.checkedAt && Date.parse(item.checkedAt) >= Date.parse(prior.checkedAt))
+      ) {
+        next.set(slug, item);
+      }
     }
-    setCounting((now) => new Set([...now].filter((slug) => !slugs.includes(slug))));
-    return result.ok;
-  }, []);
+    return next;
+  }, [loaded, counted]);
+
+  const refresh = useCallback(
+    async (slugs: readonly string[], force: boolean): Promise<boolean> => {
+      const result = await platformFetchResult<{ companies: OpeningStats[] }>(
+        '/api/jobs/companies/openings/refresh',
+        {
+          method: 'POST',
+          body: JSON.stringify({ companies: slugs, force }),
+          timeoutMs: COUNT_TIMEOUT_MS,
+        },
+      );
+      if (result.ok) {
+        const found = new Map((result.data?.companies ?? []).map((item) => [item.slug, item]));
+        setCounted((now) => new Map([...now, ...found]));
+        setWaiting((now) => {
+          const next = new Set(now);
+          for (const slug of slugs) {
+            const item = found.get(slug);
+            if (item?.failed || isCountedToday(item)) next.delete(slug);
+            else next.add(slug);
+          }
+          return next;
+        });
+        for (const slug of slugs) void invalidateAccountQueries(['jobs', 'company-openings', slug]);
+      }
+      return result.ok;
+    },
+    [],
+  );
+
+  const count = useCallback(
+    async (slugs: readonly string[], force = false): Promise<boolean> => {
+      const requests = new Set<Promise<boolean>>();
+      const fresh: string[] = [];
+      for (const slug of new Set(slugs)) {
+        const request = pending.current.get(slug);
+        if (request) requests.add(request);
+        else fresh.push(slug);
+      }
+      if (fresh.length) {
+        const request = refresh(fresh, force).finally(() => {
+          for (const slug of fresh) pending.current.delete(slug);
+          setCounting(new Set(pending.current.keys()));
+        });
+        for (const slug of fresh) pending.current.set(slug, request);
+        setCounting(new Set(pending.current.keys()));
+        requests.add(request);
+      }
+      return (await Promise.all(requests)).every(Boolean);
+    },
+    [refresh],
+  );
 
   return {
     canRead,

@@ -195,7 +195,9 @@ export function CompanyPanel({
     if (!(await count([company.s], force))) setFailed(true);
   };
 
-  const due = ready && canCount && radarReadable(company) && !isCountedToday(listed);
+  const needsTitles = query.isSuccess && !roles.length && (stats?.openRoles ?? 0) > 0;
+  const due =
+    ready && canCount && radarReadable(company) && (!isCountedToday(stats) || needsTitles);
   const asked = useRef(false);
   useEffect(() => {
     if (!due || asked.current) return;

@@ -1,11 +1,20 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RadarDataset } from '@jobs/lib/radar/radarIndex';
-import type { Opening, OpeningStats } from './openings';
+import { useOpeningCounts, type Opening, type OpeningStats } from './openings';
 
 const env = vi.hoisted(() => ({
   signedIn: true,
@@ -247,6 +256,8 @@ describe('Companies & Jobs: companies', () => {
     await waitFor(() => expect(names()[0]).toBe('Beacon Consulting'));
     expect(names()).toHaveLength(4);
     // Neither the totals nor the automatic counts include it.
+    expect(screen.getByRole('button', { name: 'Consulting 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Government services 0' })).toBeTruthy();
     expect(screen.getByText(/^12 open roles across 1 company with recent counts/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe(
       '/jobs/settings/matching',
@@ -273,6 +284,29 @@ describe('Companies & Jobs: companies', () => {
 });
 
 describe('Companies & Jobs: one company', () => {
+  it('shares a pending count between a selected employer and a visible batch', async () => {
+    const { result } = renderHook(useOpeningCounts);
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    await act(async () => {
+      const first = result.current.count(['acme']);
+      const second = result.current.count(['echo', 'acme', 'echo']);
+      await Promise.all([first, second]);
+    });
+    expect(counted().map(({ companies }) => companies)).toEqual([['acme'], ['echo']]);
+    expect(result.current.counting.size).toBe(0);
+  });
+
+  it('fetches missing titles even when the weekly summary is fresh', async () => {
+    detail = { company: board('beacon', 12), roles: [] };
+    refresh = () => {
+      detail = { company: board('beacon', 12), roles: [role('New engineer')] };
+      return { ok: true, data: { companies: [detail.company] } };
+    };
+    open('/jobs/search?company=beacon');
+    expect(await screen.findByRole('link', { name: /^New engineer/ })).toBeTruthy();
+    expect(counted().filter((entry) => entry.companies.includes('beacon'))).toHaveLength(1);
+  });
+
   it('shows its numbers, what it hires for and its titles, and saves one', async () => {
     detail = {
       company: board('beacon', 412, { newRoles: 3, roleMix: [{ label: 'Engineering', count: 9 }] }),
@@ -306,7 +340,7 @@ describe('Companies & Jobs: one company', () => {
     refresh = () => ({ ok: true, data: { companies: [board('acme', 77)] } });
     fireEvent.click(screen.getByRole('button', { name: 'Count now' }));
     await waitFor(() => expect(screen.getAllByText('77').length).toBeGreaterThan(0));
-    expect(counted().at(-1)).toEqual({ companies: ['acme'], force: true });
+    expect(counted().filter(({ force }) => force)).toEqual([{ companies: ['acme'], force: true }]);
   });
 
   it('explains a platform that is taking no more requests', async () => {

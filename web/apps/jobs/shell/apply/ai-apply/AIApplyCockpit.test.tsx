@@ -159,7 +159,7 @@ describe('AIApplyQueueRail', () => {
     expect(within(toolbar).getByText('2 sel')).toBeTruthy();
 
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Top' }));
-    expect(onBatchAction).toHaveBeenCalledWith('prioritize', ['r-a', 'r-b']);
+    expect(onBatchAction).toHaveBeenCalledExactlyOnceWith('prioritize', ['r-a']);
 
     fireEvent.click(within(toolbar).getByRole('button', { name: 'Cancel' }));
     expect(onBatchAction).toHaveBeenCalledWith('cancel', ['r-a', 'r-b']);

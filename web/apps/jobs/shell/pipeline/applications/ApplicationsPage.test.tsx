@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
+import { apiUrl } from '@linearbits/shared/api/request';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { AIApplyOpenApplication } from '@jobs/shell/apply/ai-apply/aiApplyApi';
@@ -1267,13 +1268,13 @@ describe('ApplicationsPage', () => {
     const menu = await screen.findByRole('dialog', { name: 'More' });
     const csv = within(menu).getByRole('link', { name: /All applications · CSV/ });
     expect(csv.getAttribute('href')).toBe(
-      '/api/jobs/applications/export?format=csv&status=applied',
+      apiUrl('/api/jobs/applications/export?format=csv&status=applied'),
     );
     expect(csv.textContent).toContain('Every applied role on your account');
     // The JSON export takes the same filter, so a "backup" never hides that it holds one stage.
     const json = within(menu).getByRole('link', { name: /All applications · JSON/ });
     expect(json.getAttribute('href')).toBe(
-      '/api/jobs/applications/export?format=json&status=applied',
+      apiUrl('/api/jobs/applications/export?format=json&status=applied'),
     );
     expect(json.textContent).toContain('Every applied role on your account');
     cleanup();
@@ -1286,7 +1287,7 @@ describe('ApplicationsPage', () => {
       within(closed)
         .getByRole('link', { name: /All applications · JSON/ })
         .getAttribute('href'),
-    ).toBe('/api/jobs/applications/export?format=json');
+    ).toBe(apiUrl('/api/jobs/applications/export?format=json'));
   });
 
   it('swaps a stage filter for a signal, so the list matches the signal’s count', async () => {

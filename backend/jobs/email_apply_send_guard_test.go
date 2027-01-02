@@ -151,16 +151,26 @@ func TestEmailApplySendGuardAndRefundPreserveLaterPipelineStages(t *testing.T) {
 				t.Fatal(err)
 			}
 			h := &Handler{repo: repo}
-			if err := h.deliverEmailApplyOperation(ctx, op, time.Now); !errors.Is(err, errEmailApplyNeedsReview) {
-				t.Fatalf("changed application was not held: %v", err)
-			}
 			input := EmailApplyResolutionInput{OperationID: op.ID, ActorID: owner, Resolution: EmailApplyConfirmedNotSent, Note: "Verified no delivery in the local test."}
 			balance := 5
 			if tc.sent {
+				held, err := repo.QuarantineEmailApply(ctx, op, "provider timed out after accepting the message")
+				if err != nil || !held {
+					t.Fatalf("uncertain delivery held = %v, error = %v", held, err)
+				}
 				input.Resolution = EmailApplyConfirmedSent
 				input.ProviderID = "verified-local-provider-id"
 				input.Note = "Verified earlier delivery in the local test."
 				balance = 4
+			} else {
+				if err := h.deliverEmailApplyOperation(ctx, op, time.Now); !errors.Is(err, errEmailApplyNeedsReview) {
+					t.Fatalf("changed application was not held: %v", err)
+				}
+				invalid := input
+				invalid.Resolution = EmailApplyConfirmedSent
+				if _, err := repo.ResolveEmailApply(ctx, invalid); !errors.Is(err, ErrEmailApplyResolutionConflict) {
+					t.Fatalf("stopped email accepted as sent: %v", err)
+				}
 			}
 			for attempt := 0; attempt < 2; attempt++ {
 				result, err := repo.ResolveEmailApply(ctx, input)

@@ -85,4 +85,33 @@ describe('coming back to AI Apply', () => {
       id: 'recent',
     });
   });
+
+  it('continues from the last history page after a completion outside the live window', async () => {
+    const live = { id: 'live', status: 'failed', queuedAt: '2026-10-01T00:00:00Z' };
+    const newer = { ...live, id: 'newer', queuedAt: '2026-11-01T00:00:00Z' };
+    api.getAIApplyOverview.mockResolvedValue({
+      runs: [live],
+      counts: { failed: 2 },
+      credits: { balance: 3 },
+    });
+    api.getAIApplyActivity.mockResolvedValue({ runs: [live], counts: { failed: 3 } });
+    api.getAIApplyHistory
+      .mockReset()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ runs: [newer], hasMore: true })
+      .mockResolvedValueOnce({ runs: [live], hasMore: false });
+    const { result } = renderHook(() => useAIApplyData('activity'));
+    await waitFor(() => expect(result.current.completedLoaded).toBe(1));
+    await showTab();
+    await act(async () => result.current.loadHistory());
+    expect(result.current.historyError).toBeTruthy();
+    await act(async () => result.current.loadHistory());
+    await act(async () => result.current.loadHistory());
+    expect(api.getAIApplyHistory.mock.calls).toEqual([
+      [undefined],
+      [undefined],
+      [{ at: newer.queuedAt, id: newer.id }],
+    ]);
+    expect(result.current.completedLoaded).toBe(2);
+  });
 });

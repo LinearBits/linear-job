@@ -227,7 +227,8 @@ export function LogActivityModal({
       subtitle="Counts toward your weekly requirement and goes into your exported record."
       icon={ClipboardListIcon}
       dirty={dirty}
-      discardBody="Discard this activity?"
+      discardMode="confirm"
+      discardBody="This activity has not been saved."
       onClose={onClose}
       scrollResetKey={tabs.activeTab}
       onSubmitShortcut={() => formRef.current?.requestSubmit()}

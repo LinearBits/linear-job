@@ -131,6 +131,7 @@ export function JobsSheet({
   discardMode = 'inline',
   busy = false,
   restoreFocusTo,
+  closeLabel = 'Close',
   padded = true,
   bodyClassName,
   className,
@@ -161,6 +162,7 @@ export function JobsSheet({
   readonly loading?: boolean | undefined;
   readonly discardMode?: 'inline' | 'confirm' | undefined;
   readonly restoreFocusTo?: RefObject<HTMLElement | null> | undefined;
+  readonly closeLabel?: string | undefined;
   readonly padded?: boolean | undefined;
   readonly bodyClassName?: string | undefined;
   readonly className?: string | undefined;
@@ -332,7 +334,7 @@ export function JobsSheet({
                     tabIndex={0}
                     type="button"
                     onClick={requestClose}
-                    aria-label="Close"
+                    aria-label={closeLabel}
                     className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 pointer-coarse:size-11"
                   >
                     <XIcon className="size-4" aria-hidden />

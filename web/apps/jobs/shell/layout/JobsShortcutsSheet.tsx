@@ -157,9 +157,11 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
     <JobsSheet
       open
       size="lg"
+      expandable={false}
       title="Keyboard shortcuts"
       subtitle="Press ? anywhere in Jobs outside a text field."
       icon={KeyboardIcon}
+      closeLabel="Close keyboard shortcuts"
       onClose={onClose}
       footer={<JobsSheetCancel>Close</JobsSheetCancel>}
     >

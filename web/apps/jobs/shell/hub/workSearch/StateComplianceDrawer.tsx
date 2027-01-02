@@ -52,6 +52,7 @@ export function StateComplianceDrawer({
           </span>
         ) : undefined
       }
+      closeLabel="Close drawer"
       onClose={onClose}
       footer={
         <>

@@ -141,6 +141,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("DELETE /api/employer/organizations/{orgId}/applicants/{submissionId}/scorecards/{scorecardId}", h.handleDeleteScorecard)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/resume", h.handleApplicantResume)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/analytics", h.handleAnalytics)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/hiring-insights", h.handleHiringInsights)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages", h.handleListThreads)
 	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages/{threadId}", h.handleListMessages)
 	mux.HandleFunc("POST /api/employer/organizations/{orgId}/messages/{threadId}/reply", h.handleReply)

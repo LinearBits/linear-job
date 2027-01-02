@@ -235,6 +235,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/resumes/{id}/variants/{variantID}/export-to-storage", h.handleExportVariantToStorage)
 	mux.HandleFunc("DELETE /api/resumes/{id}/variants/{variantID}", h.handleDeleteVariant)
 	mux.HandleFunc("POST /api/resumes/{id}/skill-prep", h.handleResumeSkillPrep)
+	mux.HandleFunc("POST /api/resumes/{id}/audit", h.handleAuditResumeImpact)
 }
 
 type aiUsageRecorder interface {

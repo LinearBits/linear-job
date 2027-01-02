@@ -103,6 +103,7 @@ var jobsModuleRoutePatterns = []struct {
 	{"/api/jobs/applications/{id}/offer", jobcontract.FlagJobsMarket},
 	{"/api/jobs/applications/{id}/prep", jobcontract.FlagJobsInterviews},
 	{"/api/jobs/applications/{id}/prep-from-session", jobcontract.FlagJobsInterviews},
+	{"/api/jobs/applications/{id}/dossier", jobcontract.FlagJobsInterviews},
 }
 
 func routePatternMatches(pattern, path string) bool {

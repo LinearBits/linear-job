@@ -28,6 +28,7 @@ import {
   useAuthDialogRequest,
 } from '@linearbits/shell-kit/session/authDialogStore';
 import { writeSignedInHint } from '@linearbits/shell-kit/session/signedInHint';
+import { useProductTheme } from '@linearbits/shell-kit/config/productTheme';
 import { DEFAULT_SITE_CONFIG } from './lib/siteConfig';
 import { pagePath, registerRouterNavigate } from './lib/navigation/appRoute';
 import {
@@ -268,9 +269,10 @@ function WorkspaceContextBridge({ children }: { children: ReactNode }) {
       }),
     [navigate],
   );
+  const theme = useProductTheme();
   const appearance = useMemo<WorkspaceAppearanceCtx>(
-    () => ({ theme: 'dark', density: 'compact', palette: 'default' }),
-    [],
+    () => ({ theme, density: 'compact', palette: 'default' }),
+    [theme],
   );
   const coreBase = publicAppUrl().replace(/\/+$/, '');
   const navigation = useMemo<WorkspaceNavigationCtx>(

@@ -287,14 +287,14 @@ export function CoverLetterComposer({
                   </>
                 ) : generateBlocker === 'job' ? (
                   <>
-                    Select a tracked posting to generate a letter.{' '}
+                    AI needs a job posting to write a letter. You haven’t saved one yet.{' '}
                     <Link
                       to={JOBS_PATHS.search}
                       className="font-medium text-accent hover:underline"
                     >
                       Find jobs
-                    </Link>{' '}
-                    to save one.
+                    </Link>
+                    .
                   </>
                 ) : (
                   'Pick a résumé and a job to generate a letter.'

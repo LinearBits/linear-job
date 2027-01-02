@@ -60,6 +60,9 @@ func TestErasureRulesStayInTheJobsSchemaAndSayWhy(t *testing.T) {
 func TestExportQueriesAreKeyedScopedAndWhole(t *testing.T) {
 	keys := map[string]bool{}
 	for _, q := range Plan().ExportQueries {
+		if q.Key == "applicant_photo" && !strings.Contains(q.SQL, "coalesce(byte_size, octet_length(bytes))") {
+			t.Errorf("applicant_photo export must read coalesce(byte_size, octet_length(bytes)): %s", q.SQL)
+		}
 		if q.Key == "" || keys[q.Key] {
 			t.Errorf("export key %q is empty or repeated", q.Key)
 		}
@@ -105,6 +108,15 @@ func TestRetentionRulesAreBoundedByTheCutoff(t *testing.T) {
 	cache := Plan().Retention[0]
 	if cache.Name != "resume_ai_cache" || cache.Window != 14*24*time.Hour {
 		t.Fatalf("résumé AI cache rule = %+v, want the 14-day expires_at window", cache)
+	}
+	hasInboundDeliveries := false
+	for _, r := range Plan().Retention {
+		if r.Name == "inbound_webhook_deliveries" && r.Table == "jobs.inbound_webhook_deliveries" && r.Window == 30*24*time.Hour {
+			hasInboundDeliveries = true
+		}
+	}
+	if !hasInboundDeliveries {
+		t.Fatal("retention plan missing 30-day rule for jobs.inbound_webhook_deliveries")
 	}
 }
 

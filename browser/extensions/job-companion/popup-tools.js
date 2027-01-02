@@ -75,6 +75,7 @@ globalThis.LinearJobPopupTools = function createPopupTools(ctx) {
   const work = globalThis.LinearJobPopupToolWork(api);
   const templates = globalThis.LinearJobPopupTemplates(api);
   const starters = globalThis.LinearJobPopupStarters(api);
+  const leetcode = globalThis.LinearJobPopupLeetCode(api);
   const role = globalThis.LinearJobPopupBrief(api);
 
   const count = (number) => (number ? String(number) : '');
@@ -183,6 +184,16 @@ globalThis.LinearJobPopupTools = function createPopupTools(ctx) {
       about: 'Your best examples, ready to tell',
       stat: (t) => count(t.stories.length),
       draw: starters.stories,
+    },
+    {
+      id: 'leetcode',
+      icon: 'layers',
+      tone: 'violet',
+      title: 'Memory Rooms',
+      about: 'LeetCode pattern cues and 3D rooms',
+      stat: () => (leetcode.isEnabled() ? 'On' : 'Off'),
+      on: () => leetcode.isEnabled(),
+      draw: leetcode.draw,
     },
     {
       id: 'checklist',
@@ -440,7 +451,10 @@ globalThis.LinearJobPopupTools = function createPopupTools(ctx) {
   extensionApi.storage?.onChanged?.addListener?.((changes, area) => {
     if (area === 'local' && Object.keys(changes || {}).some((key) => KEYS.test(key)))
       refresh().catch(() => {});
+    if (area === 'local' && changes?.linearJobLeetCodeRoomsEnabled)
+      leetcode.refreshState().then(() => renderTiles()).catch(() => {});
   });
+  leetcode.refreshState().then(() => renderTiles()).catch(() => {});
   renderTiles();
 
   return {

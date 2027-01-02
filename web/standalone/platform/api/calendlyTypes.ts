@@ -170,7 +170,8 @@ export interface CalendlyManageView {
 }
 
 export type CalendlyWriteResult<T> =
-  { ok: true; data: T } | { ok: false; error: string; status?: number };
+  | { ok: true; data: T }
+  | { ok: false; error: string; status?: number };
 
 /**
  * One calendar provider and the owner's connection to it. The server lists

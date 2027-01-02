@@ -31,11 +31,11 @@ func knownMailLabel(label string) bool {
 
 const maxForwardNoteLen = 4000
 
-func (h *Handler) mailThreadStore(w http.ResponseWriter) (mailThreadStore, bool) {
+func (h *Handler) mailThreadStore(w http.ResponseWriter, r *http.Request) (mailThreadStore, bool) {
 	store := h.storesView().mailThreadStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 	}
 	return store, ok
 }
@@ -45,7 +45,7 @@ func (h *Handler) mailThreadAction(w http.ResponseWriter, r *http.Request) (stri
 	if !ok {
 		return "", "", nil, false
 	}
-	store, ok := h.mailThreadStore(w)
+	store, ok := h.mailThreadStore(w, r)
 	if !ok {
 		return "", "", nil, false
 	}
@@ -233,7 +233,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	store, ok := h.mailThreadStore(w)
+	store, ok := h.mailThreadStore(w, r)
 	if !ok {
 		return
 	}
@@ -270,7 +270,7 @@ func (h *Handler) handleForwardMailMessage(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if h.mail == nil || !h.mail.Available() {
-		writeMailNotConfigured(w)
+		writeMailNotConfigured(w, r)
 		return
 	}
 	original, err := store.GetEmailMessage(ctx, p.ID, messageID)
@@ -334,7 +334,7 @@ func (h *Handler) handleGetMailForwarding(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	store, ok := h.mailThreadStore(w)
+	store, ok := h.mailThreadStore(w, r)
 	if !ok {
 		return
 	}
@@ -351,7 +351,7 @@ func (h *Handler) handlePutMailForwarding(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	store, ok := h.mailThreadStore(w)
+	store, ok := h.mailThreadStore(w, r)
 	if !ok {
 		return
 	}

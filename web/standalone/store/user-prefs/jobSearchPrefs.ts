@@ -16,7 +16,13 @@ import {
 
 export type JobSearchView = 'grid' | 'list';
 export type JobSearchSort =
-  'relevance' | 'fresh' | 'posted' | 'salary' | 'match' | 'ghost' | 'company';
+  | 'relevance'
+  | 'fresh'
+  | 'posted'
+  | 'salary'
+  | 'match'
+  | 'ghost'
+  | 'company';
 export type JobSearchWorkMode = '' | 'remote' | 'hybrid' | 'on_site';
 
 export interface JobSearchSignals {

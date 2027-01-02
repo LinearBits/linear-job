@@ -1,11 +1,5 @@
 import { useState } from 'react';
-import {
-  AwardIcon,
-  FileSearchIcon,
-  FlameIcon,
-  LayersIcon,
-  Loader2Icon,
-} from 'lucide-react';
+import { AwardIcon, FileSearchIcon, FlameIcon, LayersIcon, Loader2Icon } from 'lucide-react';
 import {
   analyzeJobDescription,
   auditResumeImpact,
@@ -84,17 +78,32 @@ export function JDAnalyzerPanel({ context }: { readonly context?: JobsToolContex
         />
       </label>
       <div>
-        <button tabIndex={0} type="button" onClick={() => void run()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <FileSearchIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void run()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <FileSearchIcon className="size-3.5" />
+          )}
           Analyze Job Description
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {result ? (
         <section className="grid gap-2.5 rounded-lg border border-edge bg-surface-100 p-3.5 text-[12px]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <strong className="text-sm text-ink">
-              Quality {result.qualityScore}/100 · {result.seniority || 'general'} · {result.workMode || 'unspecified'}
+              Quality {result.qualityScore}/100 · {result.seniority || 'general'} ·{' '}
+              {result.workMode || 'unspecified'}
             </strong>
             <span className="text-ink2">
               ATS: {result.ats.label} · Sponsorship: {result.sponsorship}
@@ -108,7 +117,10 @@ export function JDAnalyzerPanel({ context }: { readonly context?: JobsToolContex
           {result.skills.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {result.skills.slice(0, 16).map((sk) => (
-                <span key={sk} className="rounded-full border border-edge bg-panel px-2 py-0.5 text-[12px] text-ink">
+                <span
+                  key={sk}
+                  className="rounded-full border border-edge bg-panel px-2 py-0.5 text-[12px] text-ink"
+                >
                   {sk}
                 </span>
               ))}
@@ -118,14 +130,16 @@ export function JDAnalyzerPanel({ context }: { readonly context?: JobsToolContex
             <ul className="grid gap-1">
               {result.flags.map((f) => (
                 <li key={f.code} className="rounded-md border border-edge bg-panel px-2.5 py-1.5">
-                  <strong className="text-ink">{f.label}:</strong> <span className="text-ink2">{f.detail}</span>
+                  <strong className="text-ink">{f.label}:</strong>{' '}
+                  <span className="text-ink2">{f.detail}</span>
                 </li>
               ))}
             </ul>
           ) : null}
           {result.bestResume ? (
             <p className="text-ink2">
-              Best matching résumé: <strong className="text-ink">{result.bestResume.title}</strong> ({result.bestResume.score}%)
+              Best matching résumé: <strong className="text-ink">{result.bestResume.title}</strong>{' '}
+              ({result.bestResume.score}%)
             </p>
           ) : null}
         </section>
@@ -169,16 +183,31 @@ export function CompanyRadarPanel() {
             className="h-9 rounded-md border border-edge bg-panel px-2.5 text-sm text-ink"
           />
         </label>
-        <button tabIndex={0} type="button" onClick={() => void load()} disabled={busy} className="jobs-btn-hue h-9">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <FlameIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void load()}
+          disabled={busy}
+          className="jobs-btn-hue h-9"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <FlameIcon className="size-3.5" />
+          )}
           Scan Hiring Surges
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {data ? (
         <div className="grid gap-2 text-[12px]">
           <p className="text-ink2">
-            Scanned {data.totalTrackedStats} employers · <strong className="text-ink">{data.surgeCount} surging</strong> ·{' '}
+            Scanned {data.totalTrackedStats} employers ·{' '}
+            <strong className="text-ink">{data.surgeCount} surging</strong> ·{' '}
             <strong className="text-ink">{data.warmOverlapCount} with warm CRM contacts</strong>
           </p>
           {data.insights.map((it) => (
@@ -186,10 +215,13 @@ export function CompanyRadarPanel() {
               <div className="flex items-center justify-between gap-2">
                 <strong className="capitalize text-ink">{it.companyName}</strong>
                 <span className="font-medium text-ink2">
-                  Surge {it.surgeScore}/100 · {it.openRoles} open ({it.newRoles} new) · {it.remoteRatioPct}% remote
+                  Surge {it.surgeScore}/100 · {it.openRoles} open ({it.newRoles} new) ·{' '}
+                  {it.remoteRatioPct}% remote
                 </span>
               </div>
-              {it.highlights.length > 0 ? <p className="mt-0.5 text-ink2">{it.highlights.join(' · ')}</p> : null}
+              {it.highlights.length > 0 ? (
+                <p className="mt-0.5 text-ink2">{it.highlights.join(' · ')}</p>
+              ) : null}
             </div>
           ))}
         </div>
@@ -198,7 +230,11 @@ export function CompanyRadarPanel() {
   );
 }
 
-export function ResumeFitAndAuditPanel({ context }: { readonly context?: JobsToolContext | undefined }) {
+export function ResumeFitAndAuditPanel({
+  context,
+}: {
+  readonly context?: JobsToolContext | undefined;
+}) {
   const [title, setTitle] = useState(context?.title ?? 'Senior Backend Engineer');
   const [description, setDescription] = useState(context?.description ?? '');
   const [resumeId, setResumeId] = useState(context?.resumeId ?? '');
@@ -277,23 +313,50 @@ export function ResumeFitAndAuditPanel({ context }: { readonly context?: JobsToo
         />
       </label>
       <div className="flex flex-wrap gap-2">
-        <button tabIndex={0} type="button" onClick={() => void runMatrix()} disabled={busy !== null} className="jobs-btn-hue">
-          {busy === 'fit' ? <Loader2Icon className="size-3.5 animate-spin" /> : <LayersIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void runMatrix()}
+          disabled={busy !== null}
+          className="jobs-btn-hue"
+        >
+          {busy === 'fit' ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <LayersIcon className="size-3.5" />
+          )}
           Compare All Résumés
         </button>
-        <button tabIndex={0} type="button" onClick={() => void runAudit()} disabled={busy !== null} className="jobs-btn-soft">
-          {busy === 'audit' ? <Loader2Icon className="size-3.5 animate-spin" /> : <AwardIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void runAudit()}
+          disabled={busy !== null}
+          className="jobs-btn-soft"
+        >
+          {busy === 'audit' ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <AwardIcon className="size-3.5" />
+          )}
           Audit Bullet Impact &amp; ATS
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {matrix ? (
         <section className="grid gap-2 rounded-lg border border-edge bg-surface-100 p-3 text-[12px]">
           <p className="font-semibold text-ink">
             Compared {matrix.resumeCount} résumé(s) across {matrix.targetCount} target(s)
           </p>
           {matrix.rows[0]?.rankings.map((r, i) => (
-            <div key={r.resumeId} className="flex items-center justify-between gap-2 rounded-md border border-edge bg-panel px-2.5 py-1.5">
+            <div
+              key={r.resumeId}
+              className="flex items-center justify-between gap-2 rounded-md border border-edge bg-panel px-2.5 py-1.5"
+            >
               <span>
                 #{i + 1} <strong className="text-ink">{r.title}</strong> ({r.verdict})
               </span>
@@ -305,7 +368,8 @@ export function ResumeFitAndAuditPanel({ context }: { readonly context?: JobsToo
       {audit ? (
         <section className="grid gap-2 rounded-lg border border-edge bg-surface-100 p-3 text-[12px]">
           <p className="text-sm font-semibold text-ink">
-            Impact Audit: Grade {audit.grade} ({audit.overallScore}/100) · {audit.quantificationPct}% quantified · {audit.strongVerbPct}% strong verbs
+            Impact Audit: Grade {audit.grade} ({audit.overallScore}/100) · {audit.quantificationPct}
+            % quantified · {audit.strongVerbPct}% strong verbs
           </p>
           {audit.prioritizedFixes.length > 0 ? (
             <ul className="grid gap-1 text-ink2">

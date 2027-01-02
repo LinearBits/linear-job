@@ -758,4 +758,55 @@ describe('usePipelineApplications', () => {
     await act(async () => resolveCloud(page(['cloud'], 1)));
     expect(result.current.applications.map((row) => row.id)).toEqual(guestIds);
   });
+
+  it('persists imported leadFields on catalog jobs and retries failed metadata patches without recreating the application', async () => {
+    fetchResult.mockResolvedValue(page([], 0));
+    const created = { id: 'app-cat-1', jobId: 'job-cat-1', status: 'saved', notes: '' };
+    createApplicationMock.mockResolvedValue({ ok: true, data: created, created: true });
+    updateApplicationMock
+      .mockResolvedValueOnce({ ok: false, status: 500, error: 'Temporary metadata failure' })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: { ...created, notes: 'Contact back', priority: 'high', nextAction: 'Call' },
+      });
+
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const leadFields = {
+      notes: 'Contact back',
+      priority: 'high' as const,
+      nextAction: 'Call',
+      nextFollowUpAt: '2027-01-05T15:00:00.000Z',
+      compMin: 120_000,
+      compCurrency: 'USD',
+      compUnit: 'year' as const,
+    };
+
+    let first!: Awaited<ReturnType<typeof result.current.addJob>>;
+    await act(async () => {
+      first = await result.current.addJob('job-cat-1', { status: 'saved', leadFields });
+    });
+    expect(createApplicationMock).toHaveBeenCalledTimes(1);
+    expect(updateApplicationMock).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ ok: false, application: created });
+
+    let retry!: Awaited<ReturnType<typeof result.current.addJob>>;
+    await act(async () => {
+      retry = await result.current.addJob('job-cat-1', {
+        status: 'saved',
+        leadFields,
+        existingApplicationId: first.ok ? undefined : first.application?.id,
+      });
+    });
+    expect(createApplicationMock).toHaveBeenCalledTimes(1);
+    expect(updateApplicationMock).toHaveBeenCalledTimes(2);
+    expect(retry.ok).toBe(true);
+    expect(result.current.applications[0]).toMatchObject({
+      id: 'app-cat-1',
+      priority: 'high',
+      nextAction: 'Call',
+      notes: 'Contact back',
+    });
+  });
 });

@@ -45,7 +45,7 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 	if h.refuseCredentialWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}
@@ -80,7 +80,7 @@ func (h *Handler) handleListExtensionTokens(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}
@@ -102,7 +102,7 @@ func (h *Handler) handleRevokeExtensionToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}

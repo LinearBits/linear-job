@@ -257,7 +257,7 @@ func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	if err := decodeStrict(w, r, target); err != nil {
-		writeDecodeErr(w, err)
+		writeDecodeErr(w, r, err)
 		return false
 	}
 	return true
@@ -288,12 +288,12 @@ func decodeStrict(w http.ResponseWriter, r *http.Request, target any) error {
 	return decoder.Decode(target)
 }
 
-func writeDecodeErr(w http.ResponseWriter, err error) {
+func writeDecodeErr(w http.ResponseWriter, r *http.Request, err error) {
 	if errors.As(err, new(*http.MaxBytesError)) {
-		httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request too large")
+		httputil.WriteErrForRequest(w, r, http.StatusRequestEntityTooLarge, "", "request too large")
 		return
 	}
-	httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", "invalid json")
 }
 
 func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, target any) bool {
@@ -301,7 +301,7 @@ func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, target any) bool
 		return true
 	}
 	if err := decodeStrict(w, r, target); err != nil && !errors.Is(err, io.EOF) {
-		writeDecodeErr(w, err)
+		writeDecodeErr(w, r, err)
 		return false
 	}
 	return true
@@ -348,11 +348,11 @@ func validUUID(value string) bool {
 	return err == nil
 }
 
-func requireUUID(w http.ResponseWriter, value, notFoundMessage string) bool {
+func requireUUID(w http.ResponseWriter, r *http.Request, value, notFoundMessage string) bool {
 	if validUUID(strings.TrimSpace(value)) {
 		return true
 	}
-	httputil.WriteErr(w, http.StatusNotFound, notFoundMessage)
+	httputil.WriteErrForRequest(w, r, http.StatusNotFound, "", notFoundMessage)
 	return false
 }
 

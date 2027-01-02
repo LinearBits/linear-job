@@ -60,9 +60,15 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
   let popupWindowId = null;
 
   const ERASE_LABEL = 'Disconnect and erase local data';
+  const RESTORE_LEGACY_LABEL = 'Restore to this account';
+  const DISCARD_LEGACY_LABEL = 'Discard';
   const ERASE_CONFIRM_MS = 10_000;
   let eraseArmedUntil = 0;
   let eraseResetTimer = null;
+  let restoreLegacyArmedUntil = 0;
+  let restoreLegacyResetTimer = null;
+  let discardLegacyArmedUntil = 0;
+  let discardLegacyResetTimer = null;
 
   function disarmErase() {
     eraseArmedUntil = 0;
@@ -70,6 +76,55 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
     if (eraseResetTimer !== null && typeof clearTimeout === 'function')
       clearTimeout(eraseResetTimer);
     eraseResetTimer = null;
+  }
+
+  function disarmLegacyActions() {
+    restoreLegacyArmedUntil = 0;
+    discardLegacyArmedUntil = 0;
+    if (elements.restoreLegacyArchiveBtn)
+      elements.restoreLegacyArchiveBtn.textContent = RESTORE_LEGACY_LABEL;
+    if (elements.discardLegacyArchiveBtn)
+      elements.discardLegacyArchiveBtn.textContent = DISCARD_LEGACY_LABEL;
+    if (restoreLegacyResetTimer !== null && typeof clearTimeout === 'function')
+      clearTimeout(restoreLegacyResetTimer);
+    if (discardLegacyResetTimer !== null && typeof clearTimeout === 'function')
+      clearTimeout(discardLegacyResetTimer);
+    restoreLegacyResetTimer = null;
+    discardLegacyResetTimer = null;
+  }
+
+  function renderLegacyArchive(legacy) {
+    if (!elements.legacyArchiveBox) return;
+    const present = Boolean(legacy?.present);
+    elements.legacyArchiveBox.hidden = !present;
+    if (!present) {
+      disarmLegacyActions();
+      return;
+    }
+    const parts = [];
+    if (legacy.notesCount) parts.push(`${legacy.notesCount} note${legacy.notesCount === 1 ? '' : 's'}`);
+    if (legacy.historyCount) parts.push(`${legacy.historyCount} history`);
+    if (legacy.laterCount) parts.push(`${legacy.laterCount} saved for later`);
+    if (legacy.snapshotsCount) parts.push(`${legacy.snapshotsCount} saved cop${legacy.snapshotsCount === 1 ? 'y' : 'ies'}`);
+    if (legacy.recentJobsCount) parts.push(`${legacy.recentJobsCount} recent job${legacy.recentJobsCount === 1 ? '' : 's'}`);
+    if (legacy.queuedCount) parts.push(`${legacy.queuedCount} queued`);
+    const summaryText = parts.length ? parts.join(', ') : `${legacy.totalItems} item${legacy.totalItems === 1 ? '' : 's'}`;
+    if (elements.legacyArchiveText) {
+      elements.legacyArchiveText.textContent = `Older browser data saved before pairing (${summaryText}) is kept aside and never added automatically.`;
+    }
+    if (elements.restoreLegacyArchiveBtn) {
+      elements.restoreLegacyArchiveBtn.disabled = !(state.settings?.connected && !state.settings?.needsReconnect);
+    }
+  }
+
+  async function refreshLegacyArchive() {
+    if (!elements.legacyArchiveBox) return;
+    try {
+      const summary = await send('localDataSummary');
+      renderLegacyArchive(summary?.legacyArchive || null);
+    } catch {
+      renderLegacyArchive(null);
+    }
   }
 
   async function refreshProfile(refresh = false) {
@@ -124,6 +179,7 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
     if (elements.apiBase.value === old.apiBase) elements.apiBase.value = settings.apiBase;
     if (elements.appBase.value === old.appBase) elements.appBase.value = settings.appBase;
     syncControls();
+    refreshLegacyArchive().catch(() => {});
     if (!changed) return;
     resetSessionState();
     refreshAiApply(true);
@@ -492,6 +548,7 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
         refreshPendingPairing().catch(() => {});
         updateNextAction();
         await loadRecentJobs();
+        renderLegacyArchive(null);
         return {
           message: 'Disconnected and erased local Linear Jobs data in this browser.',
           kind: 'ok',
@@ -530,6 +587,66 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
       }),
     );
 
+    elements.restoreLegacyArchiveBtn?.addEventListener('click', (event) => {
+      if (event?.detail > 1) return;
+      return withBusy('Checking earlier browser data…', async () => {
+        if (Date.now() > restoreLegacyArmedUntil) {
+          disarmLegacyActions();
+          restoreLegacyArmedUntil = Date.now() + ERASE_CONFIRM_MS;
+          elements.restoreLegacyArchiveBtn.textContent = 'Click again to restore';
+          if (typeof setTimeout === 'function')
+            restoreLegacyResetTimer = setTimeout(disarmLegacyActions, ERASE_CONFIRM_MS);
+          return {
+            message: 'Merge older browser notes and saved items into this connected account without overwriting newer entries? Click again to confirm.',
+            kind: 'warn',
+          };
+        }
+        disarmLegacyActions();
+        const res = await send('restoreLegacyArchive');
+        renderLegacyArchive(res?.legacyArchive || null);
+        await loadRecentJobs();
+        loadWeeklyGoal()
+          .then(() => renderToday())
+          .catch(() => {});
+        loadOutboxDetails().catch(() => {});
+        return {
+          message: `Restored ${res?.restored?.totalItems || 0} item${res?.restored?.totalItems === 1 ? '' : 's'} into this account.`,
+          kind: 'ok',
+        };
+      });
+    });
+
+    elements.exportLegacyArchiveBtn?.addEventListener('click', () =>
+      withBusy('Preparing export…', async () => {
+        const res = await send('exportLegacyArchive');
+        if (typeof downloadFile === 'function') {
+          downloadFile(res.filename, res.text, 'application/json');
+        }
+        return { message: 'Downloaded older browser data as JSON.', kind: 'ok' };
+      }),
+    );
+
+    elements.discardLegacyArchiveBtn?.addEventListener('click', (event) => {
+      if (event?.detail > 1) return;
+      return withBusy('Checking earlier browser data…', async () => {
+        if (Date.now() > discardLegacyArmedUntil) {
+          disarmLegacyActions();
+          discardLegacyArmedUntil = Date.now() + ERASE_CONFIRM_MS;
+          elements.discardLegacyArchiveBtn.textContent = 'Click again to discard';
+          if (typeof setTimeout === 'function')
+            discardLegacyResetTimer = setTimeout(disarmLegacyActions, ERASE_CONFIRM_MS);
+          return {
+            message: 'Permanently discard the older unpaired browser data? Click again to confirm.',
+            kind: 'warn',
+          };
+        }
+        disarmLegacyActions();
+        const res = await send('discardLegacyArchive');
+        renderLegacyArchive(res?.legacyArchive || null);
+        return { message: 'Discarded older unpaired browser data.', kind: 'ok' };
+      });
+    });
+
     elements.helpToggle.addEventListener('click', () => toggleShortcutHelp());
     elements.shortcutHelp.addEventListener('toggle', syncShortcutHelp);
     elements.outbox?.addEventListener('click', () =>
@@ -544,6 +661,7 @@ globalThis.LinearJobPopupSettingsActions = function createPopupSettingsActions(c
   return {
     refreshProfile,
     refreshConnection,
+    refreshLegacyArchive,
     followStageChange,
     applyPendingHandoff,
     showInspectionFailure,

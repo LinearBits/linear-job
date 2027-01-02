@@ -89,20 +89,6 @@ func (h *Handler) handleExpressApply(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 
-	var followUpAt *time.Time
-	if req.FollowUpDays > 0 && req.FollowUpDays <= 60 {
-		t := time.Now().UTC().AddDate(0, 0, req.FollowUpDays)
-		followUpAt = &t
-		nextAction := "Follow up on application"
-		if updated, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{
-			SetNextFollowUpAt: true,
-			NextFollowUpAt:    &t,
-			NextAction:        &nextAction,
-		}); err == nil && updated != nil {
-			app = updated
-		}
-	}
-
 	resolvedChannel := channel
 	if resolvedChannel == "auto" {
 		plan := h.buildSmartApplyPlan(ctx, p, SmartApplyPlanRequest{
@@ -125,7 +111,6 @@ func (h *Handler) handleExpressApply(w http.ResponseWriter, r *http.Request) {
 		Application:    app,
 		CreatedApp:     created,
 		ResumeSelected: selectedResumeID,
-		FollowUpSetAt:  followUpAt,
 	}
 
 	switch resolvedChannel {
@@ -133,7 +118,7 @@ func (h *Handler) handleExpressApply(w http.ResponseWriter, r *http.Request) {
 		resp.Status = "saved"
 		resp.NextStep = "Saved to your pipeline with the best matching résumé attached."
 	case "ai_apply":
-		store, ok := h.aiApplyStore(w)
+		store, ok := h.aiApplyStore(w, r)
 		if !ok {
 			return
 		}
@@ -165,23 +150,55 @@ func (h *Handler) handleExpressApply(w http.ResponseWriter, r *http.Request) {
 			resp.NextStep = "Queued for AI Apply. Monitor live progress in AI Apply Activity."
 		}
 	case "assisted":
-		if app.Status == "saved" {
-			submitted, err := h.repo.SubmitApplication(ctx, app.ID, p.ID, "assisted")
-			if err != nil {
-				httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not mark application applied")
-				return
-			}
-			if submitted {
-				if refreshed, err := h.repo.GetApplication(ctx, app.ID, p.ID); err == nil && refreshed != nil {
-					app = refreshed
-					resp.Application = app
-				}
-				h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
-				h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", "saved", "applied", "Applied via Express Apply (assisted)")
-			}
+		if app.Status != "saved" {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "invalid_status",
+				"application cannot be marked applied from status "+app.Status)
+			return
 		}
+		if reason, err := h.applicationEligibilityReason(ctx, app.JobID, p.ID); err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not verify job availability")
+			return
+		} else if reason != "" {
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "posting_ineligible", reason)
+			return
+		}
+		undoDaily, derr := h.takeDailyApplyWithUndo(ctx, p, app)
+		if writeDailyJobLimit(w, derr) {
+			return
+		}
+		submitted, err := h.repo.SubmitApplication(ctx, app.ID, p.ID, "assisted")
+		if err != nil {
+			undoDaily()
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "could not mark application applied")
+			return
+		}
+		if !submitted {
+			undoDaily()
+			httputil.WriteErrForRequest(w, r, http.StatusConflict, "submission_conflict",
+				"application could not be marked applied; an active submission may already be in progress")
+			return
+		}
+		if refreshed, err := h.repo.GetApplication(ctx, app.ID, p.ID); err == nil && refreshed != nil {
+			app = refreshed
+			resp.Application = app
+		}
+		h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
+		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", "saved", "applied", "Applied via Express Apply (assisted)")
 		resp.Status = "applied"
 		resp.NextStep = "Recorded as Applied in your pipeline. A follow-up reminder keeps momentum moving."
+	}
+
+	if req.FollowUpDays > 0 && req.FollowUpDays <= 60 {
+		t := time.Now().UTC().AddDate(0, 0, req.FollowUpDays)
+		resp.FollowUpSetAt = &t
+		nextAction := "Follow up on application"
+		if updated, err := h.repo.UpdateApplication(ctx, app.ID, p.ID, ApplicationUpdate{
+			SetNextFollowUpAt: true,
+			NextFollowUpAt:    &t,
+			NextAction:        &nextAction,
+		}); err == nil && updated != nil {
+			resp.Application = updated
+		}
 	}
 
 	writeNoStoreJSON(w, http.StatusOK, resp)
@@ -208,6 +225,15 @@ func (h *Handler) resolveExpressApplication(w http.ResponseWriter, r *http.Reque
 	if jid := strings.TrimSpace(req.JobID); jid != "" {
 		if _, err := database.ParseUUID(jid); err != nil {
 			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_id", "invalid jobId")
+			return nil, false, true
+		}
+		visible, err := h.jobVisibleTo(ctx, jid, p.ID)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
+			return nil, false, true
+		}
+		if !visible {
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "not_found", "job not found")
 			return nil, false, true
 		}
 		job, err := h.repo.GetJob(ctx, jid)

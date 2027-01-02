@@ -154,6 +154,21 @@ function guestApplicationPatch(
   ) {
     patch.resumeVariantId = guest.resumeVariantId;
   }
+  if (guest.priority && !server.priority) patch.priority = guest.priority;
+  if (guest.leadSource && !server.leadSource) patch.leadSource = guest.leadSource;
+  if (guest.employmentType && !server.employmentType) patch.employmentType = guest.employmentType;
+  if (guest.contractType && !server.contractType) patch.contractType = guest.contractType;
+  if (guest.workMode && !server.workMode) patch.workMode = guest.workMode;
+  if (guest.compMin !== undefined && guest.compMin !== null && server.compMin === undefined) {
+    patch.compMin = guest.compMin;
+  }
+  if (guest.compMax !== undefined && guest.compMax !== null && server.compMax === undefined) {
+    patch.compMax = guest.compMax;
+  }
+  if (guest.compCurrency && !server.compCurrency) patch.compCurrency = guest.compCurrency;
+  if (guest.compUnit && !server.compUnit) patch.compUnit = guest.compUnit;
+  if (guest.nextFollowUpAt && !server.nextFollowUpAt) patch.nextFollowUpAt = guest.nextFollowUpAt;
+  if (guest.nextAction && !server.nextAction) patch.nextAction = guest.nextAction;
   return patch;
 }
 

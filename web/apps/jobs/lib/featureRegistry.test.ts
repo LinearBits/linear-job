@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BUILTIN_JOBS_FEATURES,
-  JobsFeatureRegistry,
-  jobsFeatureRegistry,
-} from './featureRegistry';
+import { BUILTIN_JOBS_FEATURES, JobsFeatureRegistry, jobsFeatureRegistry } from './featureRegistry';
 
 describe('JobsFeatureRegistry', () => {
   it('validates slugs, rejects duplicates, and iterates deterministically', () => {

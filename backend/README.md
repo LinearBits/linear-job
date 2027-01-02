@@ -1,8 +1,10 @@
 # Jobs backend
 
-The Go module `github.com/LinearBits/linear-job`. It has no `main` package: the
-[LinearBits](https://github.com/LinearBits/linear-bits) server links it when built with
-`-tags jobs_embedded`. See [Injecting Jobs into LinearBits](../docs/DEVELOPMENT.md#injecting-jobs-into-linearbits).
+The Go module `github.com/LinearBits/linear-job`. It runs both standalone (`backend/cmd/server` for
+`jobs-server` and `backend/cmd/migrate` for `jobs-migrate`) and embedded inside the
+[LinearBits](https://github.com/LinearBits/linear-bits) server when built with `-tags jobs_embedded`.
+See [Injecting Jobs into LinearBits](../docs/DEVELOPMENT.md#injecting-jobs-into-linearbits) and
+[Standalone server](../docs/CONFIGURATION.md#standalone-server).
 
 ## Check a change
 
@@ -10,7 +12,8 @@ From the root of the repository:
 
 ```bash
 make backend-vet backend-build
-GOWORK=off go -C backend test ./jobs -count=1
+make backend-test
+make backend-lint
 make backend-arch sqlc-unused
 ```
 
@@ -21,6 +24,7 @@ packages at `../../linear-bits/backend/shared`, so keep `linear-bits` beside thi
 
 | Path | Contents |
 | --- | --- |
+| `cmd/server/`, `cmd/migrate/` | Standalone `jobs-server` and `jobs-migrate` entrypoints |
 | `register.go` | Registers this module with the host |
 | `hub.go` | Builds the handlers and mounts their routes |
 | `guard.go` | Release flags, audience and impersonation checks in front of every route |

@@ -46,10 +46,10 @@ type OfferYearProjection struct {
 
 // OfferEquityScenario models 4-year total comp under equity valuation shifts.
 type OfferEquityScenario struct {
-	Label       string `json:"label"`
+	Label       string  `json:"label"`
 	Multiplier  float64 `json:"multiplier"`
-	FourYearTC  int    `json:"fourYearTotalComp"`
-	AnnualAvgTC int    `json:"annualAverageComp"`
+	FourYearTC  int     `json:"fourYearTotalComp"`
+	AnnualAvgTC int     `json:"annualAverageComp"`
 }
 
 // OfferModelResponse is returned by POST /api/jobs/offers/model.

@@ -317,7 +317,7 @@ export function createSurfaceHandlers(deps) {
     if (extensionApi.omnibox?.onInputChanged?.addListener) {
       extensionApi.omnibox.setDefaultSuggestion?.({
         description:
-          'Linear Jobs — search tracked roles or type "ai", "resumes", "inbox", or "learn"',
+          'Linear Jobs — search tracked roles or type "ai", "resumes", "inbox", "rooms", or "learn"',
       });
       extensionApi.omnibox.onInputChanged.addListener(async (text, suggest) => {
         try {
@@ -370,6 +370,9 @@ export function createSurfaceHandlers(deps) {
           } else if (/^learn$/i.test(trimmed)) {
             const origin = new URL(settings.appBase).origin;
             targetUrl = `${origin}/learn`;
+          } else if (/^(?:leetcode|rooms?)$/i.test(trimmed)) {
+            const origin = new URL(settings.appBase).origin;
+            targetUrl = `${origin}/learn/rooms-studio?palace=algorithms-house&ref=leetcode_ext`;
           } else if (trimmed) {
             targetUrl = `${settings.appBase}/pipeline?q=${encodeURIComponent(trimmed)}`;
           }

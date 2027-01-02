@@ -45,7 +45,7 @@ func (h *Handler) handleGetApplicant(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	applicant, err := h.repo.GetApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
@@ -64,7 +64,7 @@ func (h *Handler) handleApplicantStage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	var body struct {
@@ -93,7 +93,7 @@ func (h *Handler) handleApplicantAssignment(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	var body struct {
@@ -144,7 +144,7 @@ func (h *Handler) handleInterviews(w http.ResponseWriter, r *http.Request) {
 	}
 	organizationID := r.PathValue("orgId")
 	submissionID := r.PathValue("submissionId")
-	if !requireUUID(w, submissionID, "applicant not found") {
+	if !requireUUID(w, r, submissionID, "applicant not found") {
 		return
 	}
 	if r.Method == http.MethodGet {
@@ -197,8 +197,8 @@ func (h *Handler) handleUpdateInterview(w http.ResponseWriter, r *http.Request) 
 	organizationID := r.PathValue("orgId")
 	submissionID := r.PathValue("submissionId")
 	interviewID := r.PathValue("interviewId")
-	if !requireUUID(w, submissionID, "applicant not found") ||
-		!requireUUID(w, interviewID, "interview not found") {
+	if !requireUUID(w, r, submissionID, "applicant not found") ||
+		!requireUUID(w, r, interviewID, "interview not found") {
 		return
 	}
 	var body interviewBody
@@ -356,7 +356,7 @@ func (h *Handler) handleListApplicantNotes(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	if err := h.repo.RequireApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId")); err != nil {
@@ -376,7 +376,7 @@ func (h *Handler) handleAddApplicantNote(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	var body struct {
@@ -408,7 +408,7 @@ func (h *Handler) handleApplicantResume(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	if r.URL.Query().Get("view") == "sections" {

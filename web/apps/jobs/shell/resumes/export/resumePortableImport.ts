@@ -116,7 +116,13 @@ export function parseJsonResumeImport(rawText: string): {
         ? (doc.contact as Record<string, unknown>)
         : null;
     if (doc.contact !== undefined && !rawContact) return null;
-    for (const key of ['skills', 'experience', 'projects', 'education', 'certifications'] as const) {
+    for (const key of [
+      'skills',
+      'experience',
+      'projects',
+      'education',
+      'certifications',
+    ] as const) {
       if (doc[key] !== undefined && !Array.isArray(doc[key])) return null;
     }
     const direct = doc as Partial<ResumeMapping>;

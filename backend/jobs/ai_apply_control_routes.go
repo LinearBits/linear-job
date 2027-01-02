@@ -33,7 +33,7 @@ func (h *Handler) aiApplyRunFromPath(w http.ResponseWriter, r *http.Request) (*j
 	if !ok || r.Method != http.MethodGet && h.refuseWhileImpersonating(w, r) {
 		return nil, nil, nil, false
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return nil, nil, nil, false
 	}

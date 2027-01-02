@@ -4,17 +4,7 @@ import (
 	"context"
 )
 
-// RepairCanceledRetryingEmailApplies moves any email AI Apply run that was
-// canceled while its delivery was still retrying into needs_user/needs_review
-// so operators and candidates can safely resolve it (MISSING_FEATURES #160).
-func (r *Repository) RepairCanceledRetryingEmailApplies(ctx context.Context) (int, error) {
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	rows, err := tx.Query(ctx, `
-select o.id::text, o.application_id::text, o.profile_id::text, r.id::text
+const canceledRetryingEmailAppliesFromSQL = `
 from jobs.jobtrace_email_apply_operations o
 join jobs.jobtrace_ai_apply_runs r on r.application_id = o.application_id and r.profile_id = o.profile_id
 where r.channel = 'email'
@@ -34,7 +24,28 @@ where r.channel = 'email'
       and newer.channel = 'email' and newer.id <> r.id
       and newer.status in ('queued', 'running', 'needs_user', 'submitted')
       and (newer.created_at, newer.id) >= (r.created_at, r.id)
-  )
+  )`
+
+// CountCanceledRetryingEmailApplies reports how many canceled email runs
+// currently have an unfinished, unleased delivery waiting to retry.
+func (r *Repository) CountCanceledRetryingEmailApplies(ctx context.Context) (int, error) {
+	var count int
+	err := r.db.Pool().QueryRow(ctx, `select count(*)::int `+canceledRetryingEmailAppliesFromSQL).Scan(&count)
+	return count, err
+}
+
+// RepairCanceledRetryingEmailApplies moves any email AI Apply run that was
+// canceled while its delivery was still retrying into needs_user/needs_review
+// so operators and candidates can safely resolve it (MISSING_FEATURES #160).
+func (r *Repository) RepairCanceledRetryingEmailApplies(ctx context.Context) (int, error) {
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	rows, err := tx.Query(ctx, `
+select o.id::text, o.application_id::text, o.profile_id::text, r.id::text
+`+canceledRetryingEmailAppliesFromSQL+`
 for update of o skip locked`)
 	if err != nil {
 		return 0, err

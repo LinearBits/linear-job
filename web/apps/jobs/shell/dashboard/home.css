@@ -62,12 +62,11 @@
   justify-content: space-between;
   gap: 0.75rem 1rem;
   padding-bottom: 0.625rem;
-  border-bottom: 1px solid
-    color-mix(in oklab, var(--jobs-ink-warm, var(--text)) 10%, var(--border-default, var(--border)));
+  border-bottom: 1px solid var(--jobs-blue-line);
 }
 .jobs-app .jobs-home-head__title {
   margin: 0;
-  color: var(--text);
+  color: var(--jobs-blue-ink);
   font-family: var(--jobs-font-display);
   font-size: clamp(1.75rem, 2.5vw, 2.375rem);
   font-weight: 500;
@@ -78,6 +77,12 @@
   display: flex;
   align-items: center;
   gap: 0.375rem;
+}
+.jobs-app .jobs-home-card > header {
+  background: var(--jobs-blue-soft);
+  border-color: var(--jobs-blue-line);
+  border-start-start-radius: inherit;
+  border-start-end-radius: inherit;
 }
 @media (pointer: coarse), (max-width: 639px) {
   .jobs-app .jobs-home-head .jobs-btn-hue,

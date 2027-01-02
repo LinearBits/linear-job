@@ -129,7 +129,7 @@ func (h *Handler) handleListScorecards(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	if err := h.repo.RequireApplicant(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId")); err != nil {
@@ -152,7 +152,7 @@ func (h *Handler) handleUpsertScorecard(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") {
 		return
 	}
 	var raw UpsertScorecardInput
@@ -177,7 +177,7 @@ func (h *Handler) handleDeleteScorecard(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") || !requireUUID(w, r.PathValue("scorecardId"), "scorecard not found") {
+	if !requireUUID(w, r, r.PathValue("submissionId"), "applicant not found") || !requireUUID(w, r, r.PathValue("scorecardId"), "scorecard not found") {
 		return
 	}
 	deleted, err := h.repo.DeleteInterviewScorecard(

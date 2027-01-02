@@ -69,8 +69,7 @@ export function JobsToolsHost() {
 
   const close = useCallback(() => setRequest(runtime, null), [runtime]);
   const selectTool = useCallback(
-    (toolId: BuiltInJobsToolId) =>
-      setRequest(runtime, { toolId, context: state.request?.context }),
+    (toolId: BuiltInJobsToolId) => setRequest(runtime, { toolId, context: state.request?.context }),
     [runtime, state],
   );
 

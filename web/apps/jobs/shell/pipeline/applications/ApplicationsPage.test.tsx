@@ -802,9 +802,10 @@ describe('ApplicationsPage', () => {
     fireEvent.change(await screen.findByLabelText('Job link'), {
       target: { value: 'https://boards.greenhouse.io/acme/jobs/1' },
     });
-    const add = within(
-      screen.getByRole('dialog', { name: 'Add application' }),
-    ).getByRole('button', { name: 'Add application' });
+    const add = within(screen.getByRole('dialog', { name: 'Add application' })).getByRole(
+      'button',
+      { name: 'Add application' },
+    );
     expect((add as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Add the role to continue.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Engineer' } });

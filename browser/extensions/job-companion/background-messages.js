@@ -26,6 +26,9 @@ export function createMessageRouter(deps) {
     handleWatcher,
     getSettings,
     localDataSummary,
+    exportLegacyArchive,
+    restoreLegacyArchive,
+    discardLegacyArchive,
     eraseLocalData,
     pairing,
     connectionLifecycle,
@@ -40,6 +43,7 @@ export function createMessageRouter(deps) {
     capture,
     sites,
     toolkit,
+    leetcode,
   } = deps;
 
   return async function handleMessage(message, sender) {
@@ -56,6 +60,9 @@ export function createMessageRouter(deps) {
     }
     if (PRIVILEGED_ACTIONS.has(message?.action) && message.action.startsWith('tools:')) {
       return toolkit.handle(message);
+    }
+    if (PRIVILEGED_ACTIONS.has(message?.action) && message.action.startsWith('leetcode:')) {
+      return leetcode.handle(message);
     }
     switch (message?.action) {
       case 'inspect': {
@@ -226,6 +233,12 @@ export function createMessageRouter(deps) {
         );
       case 'localDataSummary':
         return { ok: true, ...(await localDataSummary()) };
+      case 'exportLegacyArchive':
+        return { ok: true, ...(await exportLegacyArchive()) };
+      case 'restoreLegacyArchive':
+        return { ok: true, ...(await restoreLegacyArchive()) };
+      case 'discardLegacyArchive':
+        return { ok: true, ...(await discardLegacyArchive()) };
       case 'eraseLocalData':
         return { ok: true, ...(await eraseLocalData()) };
       case 'aiApply:getState':

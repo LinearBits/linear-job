@@ -155,101 +155,101 @@ export function OutreachDialog({
           void submit();
         }}
       >
-          <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_10rem]">
-            <div className="grid gap-1">
-              <span id="outreach-channel-label" className="font-medium text-ink2">
-                Channel
-              </span>
-              <PillChoiceGroup
-                aria-labelledby="outreach-channel-label"
-                value={channel}
-                onChange={setChannel}
-                showIndicator={false}
-                options={[
-                  { value: 'linkedin', label: 'LinkedIn' },
-                  { value: 'email', label: 'Email' },
-                  { value: 'call', label: 'Call' },
-                ]}
-              />
-            </div>
-            <div className="grid gap-1">
-              <div className="flex items-center gap-1.5 font-medium text-ink2">
-                <label htmlFor="outreach-follow-days">Follow up in (days)</label>
-                <SyntaxClauseChip>days</SyntaxClauseChip>
-              </div>
-              <input
-                id="outreach-follow-days"
-                type="number"
-                min={1}
-                max={90}
-                value={followDays}
-                onChange={(e) => setFollowDays(e.target.value)}
-                onBlur={() => setFollowDays(String(followUpDays))}
-                className={FIELD}
-              />
-              <QuickFillChips
-                label="Follow-up days"
-                activeValue={followDays}
-                onPick={setFollowDays}
-                options={[
-                  { label: '3d', value: '3' },
-                  { label: '7d', value: '7' },
-                  { label: '14d', value: '14' },
-                  { label: '30d', value: '30' },
-                ]}
-              />
-            </div>
-          </div>
-          {contact.matchingApplications.length > 0 ? (
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Application (optional)</span>
-              <select value={appId} onChange={(e) => setAppId(e.target.value)} className={FIELD}>
-                <option value="">None</option>
-                {contact.matchingApplications.map((m) => (
-                  <option key={m.applicationId} value={m.applicationId}>
-                    {m.title} · {statusLabel(m.status as ApplicationStatus)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+        <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <div className="grid gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-ink2">Message or note</span>
-              <Button
-                type="button"
-                size="xs"
-                variant="quiet"
-                disabled={polishing || !summary.trim()}
-                onClick={() => void polish()}
-              >
-                {polishing ? (
-                  <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
-                ) : (
-                  <SparklesIcon className="h-3 w-3" aria-hidden />
-                )}
-                Polish with AI
-              </Button>
-            </div>
-            <textarea
-              required
-              rows={6}
-              aria-label="Message or note"
-              placeholder={
-                channel === 'call'
-                  ? 'Talked for 15 minutes about the team. She will pass on my résumé.'
-                  : 'Hi Sara, it has been a while since we worked together…'
-              }
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              className="rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] leading-5 text-ink"
+            <span id="outreach-channel-label" className="font-medium text-ink2">
+              Channel
+            </span>
+            <PillChoiceGroup
+              aria-labelledby="outreach-channel-label"
+              value={channel}
+              onChange={setChannel}
+              showIndicator={false}
+              options={[
+                { value: 'linkedin', label: 'LinkedIn' },
+                { value: 'email', label: 'Email' },
+                { value: 'call', label: 'Call' },
+              ]}
             />
-            {gaps.length > 0 ? (
-              <p role="status" className="text-[12px] text-warn">
-                Fill in {gaps.join(', ')} before you send this.
-              </p>
-            ) : null}
           </div>
+          <div className="grid gap-1">
+            <div className="flex items-center gap-1.5 font-medium text-ink2">
+              <label htmlFor="outreach-follow-days">Follow up in (days)</label>
+              <SyntaxClauseChip>days</SyntaxClauseChip>
+            </div>
+            <input
+              id="outreach-follow-days"
+              type="number"
+              min={1}
+              max={90}
+              value={followDays}
+              onChange={(e) => setFollowDays(e.target.value)}
+              onBlur={() => setFollowDays(String(followUpDays))}
+              className={FIELD}
+            />
+            <QuickFillChips
+              label="Follow-up days"
+              activeValue={followDays}
+              onPick={setFollowDays}
+              options={[
+                { label: '3d', value: '3' },
+                { label: '7d', value: '7' },
+                { label: '14d', value: '14' },
+                { label: '30d', value: '30' },
+              ]}
+            />
+          </div>
+        </div>
+        {contact.matchingApplications.length > 0 ? (
+          <label className="grid gap-1">
+            <span className="font-medium text-ink2">Application (optional)</span>
+            <select value={appId} onChange={(e) => setAppId(e.target.value)} className={FIELD}>
+              <option value="">None</option>
+              {contact.matchingApplications.map((m) => (
+                <option key={m.applicationId} value={m.applicationId}>
+                  {m.title} · {statusLabel(m.status as ApplicationStatus)}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <div className="grid gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium text-ink2">Message or note</span>
+            <Button
+              type="button"
+              size="xs"
+              variant="quiet"
+              disabled={polishing || !summary.trim()}
+              onClick={() => void polish()}
+            >
+              {polishing ? (
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
+              ) : (
+                <SparklesIcon className="h-3 w-3" aria-hidden />
+              )}
+              Polish with AI
+            </Button>
+          </div>
+          <textarea
+            required
+            rows={6}
+            aria-label="Message or note"
+            placeholder={
+              channel === 'call'
+                ? 'Talked for 15 minutes about the team. She will pass on my résumé.'
+                : 'Hi Sara, it has been a while since we worked together…'
+            }
+            value={summary}
+            onChange={(e) => setSummary(e.target.value)}
+            className="rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] leading-5 text-ink"
+          />
+          {gaps.length > 0 ? (
+            <p role="status" className="text-[12px] text-warn">
+              Fill in {gaps.join(', ')} before you send this.
+            </p>
+          ) : null}
+        </div>
       </form>
     </PipelineDialog>
   );

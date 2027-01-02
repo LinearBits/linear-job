@@ -455,6 +455,42 @@ describe('buildSelectableResumePdf', () => {
     );
   }, 45_000);
 
+  it('draws multi-clause and mixed Arabic/Latin lines in right-to-left visual order', async () => {
+    await stubUnicodeFontFetch();
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+
+    for (const [summary, firstPhrase, secondPhrase] of [
+      ['مهندس برمجيات، الرياض', 'مهندس برمجيات', 'الرياض'],
+      ['تطوير أنظمة React و Go', 'تطوير أنظمة', 'Go'],
+    ] as const) {
+      const mapping = mappingFixture();
+      mapping.summary = summary;
+      const { bytes } = await buildSelectableResumePdf(mapping);
+      const extracted = await selectedText(bytes);
+      expect(extracted).toContain(firstPhrase);
+      expect(extracted).toContain(secondPhrase);
+
+      const task = getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0 });
+      const doc = await task.promise;
+      const page = await doc.getPage(1);
+      const content = await page.getTextContent();
+      await task.destroy();
+      const positioned = content.items
+        .filter(
+          (item): item is { str: string; transform: number[] } =>
+            'str' in item && item.str.trim() !== '',
+        )
+        .map((item) => ({ text: item.str, x: item.transform[4] ?? 0, y: item.transform[5] ?? 0 }));
+      const firstHit = positioned.find((item) => item.text.includes(firstPhrase));
+      const secondHit = positioned.find((item) => item.text.includes(secondPhrase));
+      expect(firstHit).toBeDefined();
+      expect(secondHit).toBeDefined();
+      expect(Math.round(firstHit!.y)).toBe(Math.round(secondHit!.y));
+      // Right-to-left line puts the beginning phrase further right (larger x) than later phrase.
+      expect(firstHit!.x).toBeGreaterThan(secondHit!.x);
+    }
+  }, 45_000);
+
   it('loads Unicode support for characters introduced by heading capitalization', async () => {
     const fetchSpy = await stubUnicodeFontFetch();
     const mapping = mappingFixture();

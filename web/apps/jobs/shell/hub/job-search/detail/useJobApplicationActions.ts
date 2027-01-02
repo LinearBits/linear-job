@@ -249,12 +249,12 @@ export function useJobApplicationActions({
         ...(activeResumeId
           ? {
               actionButtonLabel: 'Open in Tailor Studio',
-            onAction: () => {
-              seedTargetJobInStudio();
-              void close(onOpenResumes);
-            },
-          }
-        : {}),
+              onAction: () => {
+                seedTargetJobInStudio();
+                void close(onOpenResumes);
+              },
+            }
+          : {}),
       });
     } finally {
       if (!leftRole(forJob)) setTailoring(false);

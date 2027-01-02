@@ -51,13 +51,13 @@ The runner itself (`ai-apply.js`, `ai-apply-page.js`, `fill.js` and their local 
 You need Node.js `24.19.0`. The browser test also needs `openssl` to create a temporary certificate. Run these commands from the repository root. The worker has its own lockfile, so you can run them without installing the root workspace, building the Chrome packages or providing a connection token.
 
 ```sh
-npm ci --prefix services/ai-apply-worker
-npm --prefix services/ai-apply-worker test
-npm --prefix services/ai-apply-worker run browser:install
-npm --prefix services/ai-apply-worker run test:browser
+npm ci --prefix browser/services/ai-apply-worker
+npm --prefix browser/services/ai-apply-worker test
+npm --prefix browser/services/ai-apply-worker run browser:install
+npm --prefix browser/services/ai-apply-worker run test:browser
 ```
 
-`make test-worker-browser` installs what is missing and runs the browser test in one step.
+`npm --prefix browser run test:worker` runs the unit suite and `npm --prefix browser run test:worker:browser` runs the browser suite.
 
 The browser tests start temporary Chromium profiles, a local API and simulated employers on loopback. They check recovery after a restart and delivery of a pending report. Each platform fixture exercises account creation, email verification, a new question that requires approval and sign-in on retry. The simulated employer must receive the approved résumé bytes exactly once.
 
@@ -75,7 +75,7 @@ Live operation requires a Jobs API that offers AI Apply and a connection token i
 export AI_APPLY_API_URL=https://jobs.example.org
 export AI_APPLY_TOKEN_FILE="$HOME/.config/ai-apply/token"
 export AI_APPLY_PROFILE_DIR="$HOME/.local/share/ai-apply/profile"
-npm --prefix services/ai-apply-worker start
+npm --prefix browser/services/ai-apply-worker start
 ```
 
 The profile holds persistent browser state and can include signed-in employer sessions. Treat it like a password store. The worker creates the directory with mode `0700`.
@@ -90,18 +90,18 @@ The profile holds persistent browser state and can include signed-in employer se
 | `LINEARBITS_JOB_COMPANION_DIR` | No | Unset | Directory that contains Job Companion's source (`ai-apply.js`). Takes precedence over the next variable. |
 | `LINEARBITS_BROWSER_EXTENSION_ROOT` | No | Unset | Path to the `browser/` directory of a Linear Job checkout. The worker reads `extensions/job-companion` inside it. |
 
-Relative paths resolve against the process's working directory. `npm --prefix services/ai-apply-worker start` runs in the worker's directory, so prefer absolute paths.
+Relative paths resolve against the process's working directory. `npm --prefix browser/services/ai-apply-worker start` runs in the worker's directory, so prefer absolute paths.
 
 When neither optional variable is set, the worker looks for Job Companion's source in this order:
 
-1. `.release-deps/linear-browser-extension/extensions/job-companion` inside the worker directory (a staged deployment).
-2. `../../extensions/job-companion` (this checkout).
-3. `/linear-browser-extension/extensions/job-companion`.
+1. `../../extensions/job-companion` (this `linear-job/browser` checkout).
+2. `.release-deps/linear-browser-extension/extensions/job-companion` inside the worker directory (a staged deployment).
+3. `/linear-browser-extension/extensions/job-companion` (container fallback).
 4. An installed `@linearbits/extension-job-companion` package.
 
 ### Command-line flags
 
-Pass flags after `--`, as in `npm --prefix services/ai-apply-worker start -- --headed`. Any other flag is an error.
+Pass flags after `--`, as in `npm --prefix browser/services/ai-apply-worker start -- --headed`. Any other flag is an error.
 
 | Flag | Effect |
 | --- | --- |
@@ -183,9 +183,9 @@ The worker names a setup problem it recognizes. Any other failure gets one gener
 To update, stop the worker, update the checkout, reinstall the locked dependencies and browser, then start it again with the same profile:
 
 ```sh
-npm ci --prefix services/ai-apply-worker
-npm --prefix services/ai-apply-worker run browser:install
-npm --prefix services/ai-apply-worker start
+npm ci --prefix browser/services/ai-apply-worker
+npm --prefix browser/services/ai-apply-worker run browser:install
+npm --prefix browser/services/ai-apply-worker start
 ```
 
 The worker sends its [`package.json`](package.json) version with every request, and the API can refuse an older one. The runner code comes from the Job Companion source it finds, so keep both at the same revision.

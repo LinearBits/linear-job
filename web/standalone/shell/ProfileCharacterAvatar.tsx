@@ -36,8 +36,7 @@ export function ProfileCharacterAvatar({
         : size === 'lg'
           ? 'size-11 text-sm'
           : 'size-7 text-[12px]';
-  const style =
-    typeof size === 'number' ? { width: `${size}px`, height: `${size}px` } : undefined;
+  const style = typeof size === 'number' ? { width: `${size}px`, height: `${size}px` } : undefined;
 
   return (
     <button

@@ -2,13 +2,11 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   CloudUploadIcon,
-  CopyIcon,
   Loader2Icon,
   PlusIcon,
   RotateCcwIcon,
   SparklesIcon,
   Undo2Icon,
-  XIcon,
 } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { LIVE_READ } from '@jobs/platform/api/liveRead';
@@ -30,8 +28,15 @@ import { MarketCard } from '@jobs/shell/market/marketUi';
 import { NegotiationPlanContent } from '@jobs/shell/pipeline/applications/ApplicationOfferCard';
 import { parseAmount } from './offerAmount';
 import {
+  OFFER_CELL_INPUT_CLASS,
+  OfferColumnHeader,
+  OfferConflictBanner,
+  TotalRow,
+} from './OfferComparisonRows';
+import {
   blankOffer,
   blankOffers,
+  draftFromRecord,
   FIELDS,
   isBlank,
   MAX_OFFERS,
@@ -44,6 +49,7 @@ import {
   padOffers,
   readOffers,
   sampleOffers,
+  snapshotFromDraft,
   writeOffers,
 } from './offerDraft';
 
@@ -64,72 +70,8 @@ function ordinal(value: number): string {
   return `${n}${suffix}`;
 }
 
-const cellInput =
-  'h-7 w-full min-w-[6.5rem] rounded-md border border-edge bg-panel px-2 text-[length:var(--fs-xs,0.75rem)] tabular-nums text-ink placeholder:text-ink3 focus:border-[color-mix(in_srgb,var(--text)_30%,var(--border))] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]';
+const cellInput = OFFER_CELL_INPUT_CLASS;
 
-function TotalRow({
-  label,
-  hint,
-  values,
-  currency,
-}: {
-  label: string;
-  hint: string;
-  values: number[];
-  currency: string;
-}) {
-  const best = Math.max(...values);
-  const ranked = values.filter((value) => value > 0).length >= 2;
-  return (
-    <tr className="border-t border-[var(--jobs-hairline)]">
-      <th scope="row" className="py-2 pr-3 text-left align-top font-semibold text-ink">
-        {label}
-        <span className="block text-[length:var(--fs-xs,0.75rem)] font-normal text-ink3">
-          {hint}
-        </span>
-      </th>
-      {values.map((value, index) => {
-        const highest = ranked && value === best;
-        return (
-          <td key={index} className="px-1 py-2 align-top">
-            <div className="px-2">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={cn(
-                    'text-[length:var(--fs-sm,0.8125rem)] tabular-nums',
-                    highest ? 'font-semibold text-ink' : 'font-medium text-ink2',
-                  )}
-                >
-                  {value > 0
-                    ? formatMoney(value, currency, { compact: false, maxFractionDigits: 0 })
-                    : '—'}
-                </span>
-                {highest ? (
-                  <span className="jobs-tag">
-                    <span className="jobs-dot jobs-dot--good" aria-hidden />
-                    Highest
-                  </span>
-                ) : null}
-              </span>
-              {ranked && !highest && value > 0 ? (
-                <span className="block text-[length:var(--fs-xs,0.75rem)] tabular-nums text-ink3">
-                  {formatMoney(best - value, currency, { compact: false, maxFractionDigits: 0 })}{' '}
-                  less
-                </span>
-              ) : null}
-            </div>
-          </td>
-        );
-      })}
-    </tr>
-  );
-}
-
-/**
- * Two or three offers side by side: base, target bonus, yearly equity,
- * sign-on and benefits roll up to first-year and annualized totals. Figures
- * stay on this device; signed in, Sync also saves them to the account.
- */
 export function OfferComparison({
   currency,
   bare = false,
@@ -175,6 +117,14 @@ export function OfferComparison({
   }, [signedIn, currency, serverOffersQuery.data]);
 
   const totals = offers.map(offerTotals);
+  const offerCurrency = (offer: OfferDraft) => offer.currency || currency;
+  const colCurrencies = offers.map(offerCurrency);
+  const activeCurrencies = new Set(
+    offers
+      .map((offer, index) => (totals[index]!.annualized > 0 ? offerCurrency(offer) : ''))
+      .filter(Boolean),
+  );
+  const mixedUnits = activeCurrencies.size > 1;
   const names = offers.map((offer, index) => offer.name.trim() || `Offer ${index + 1}`);
   const topAnnual = Math.max(...totals.map((t) => t.annualized), 0);
 
@@ -184,6 +134,10 @@ export function OfferComparison({
     const valid = offers.filter((o) => o.name.trim() || parseAmount(o.base) > 0);
     if (valid.length === 0) {
       setSyncMsg('Enter at least one offer with a company name or base salary.');
+      return;
+    }
+    if (valid.some((o) => Boolean(o.conflict))) {
+      setSyncMsg('Choose Keep my edits or Use saved copy to resolve conflicts before saving.');
       return;
     }
     setSyncing(true);
@@ -199,8 +153,9 @@ export function OfferComparison({
     let saved = 0;
     let failed = 0;
     let lastError = '';
+    const dirtyOrNew = valid.filter((offer) => !offer.serverId || offer.dirty === true);
     if (signedIn) {
-      for (const offer of valid) {
+      for (const offer of dirtyOrNew) {
         const payload = offerPayload(offer, offers.indexOf(offer), currency);
         let res = offer.serverId ? await updateJobOffer(offer.serverId, payload) : null;
         // Deleted from the account elsewhere: save it again as a new offer.
@@ -209,11 +164,26 @@ export function OfferComparison({
         }
         if (res.ok) {
           saved++;
-          const serverId = res.data?.offer?.id;
+          const savedRecord = res.data?.offer;
+          const serverId = savedRecord?.id;
           if (serverId) {
-            const linked = { serverId, currency: payload.currency, grant: offerGrant(offer) };
+            const grant = offerGrant(offer);
+            const nextSnap = savedRecord
+              ? snapshotFromDraft(draftFromRecord(savedRecord, offer.id))
+              : snapshotFromDraft({ ...offer, serverId, currency: payload.currency, grant });
             setOffers((current) =>
-              current.map((item) => (item.id === offer.id ? { ...item, ...linked } : item)),
+              current.map((item) => {
+                if (item.id !== offer.id) return item;
+                const { conflict: _c, ...rest } = item;
+                return {
+                  ...rest,
+                  serverId,
+                  currency: payload.currency,
+                  grant,
+                  dirty: false,
+                  serverSnapshot: nextSnap,
+                };
+              }),
             );
           }
         } else {
@@ -222,7 +192,7 @@ export function OfferComparison({
         }
       }
     }
-    if (topAnnual > 0) {
+    if (!mixedUnits && topAnnual > 0 && activeCurrencies.has(currency)) {
       const benchRegion =
         currency === 'EUR' ? 'europe' : currency === 'CAD' ? 'canada' : 'us_tier1';
       const band = listStaticCompBands(benchRegion).find(
@@ -246,6 +216,8 @@ export function OfferComparison({
       setSyncMsg(
         `${saved > 0 ? `Saved ${saved} offer${saved === 1 ? '' : 's'}; ` : ''}${failed} couldn’t be saved${lastError ? ` (${lastError})` : ''}. They’re still on this device.`,
       );
+    } else if (dirtyOrNew.length === 0) {
+      setSyncMsg('All saved offers are already up to date.');
     } else {
       setSyncMsg(`Saved ${saved} offer${saved === 1 ? '' : 's'} to your account.`);
     }
@@ -295,10 +267,53 @@ export function OfferComparison({
     setOffers((current) =>
       current.map((offer) => {
         if (offer.id !== id) return offer;
-        // Edited figures are in the page's currency; untouched saved offers keep theirs.
-        const { currency: _saved, ...rest } = offer;
-        return { ...rest, [key]: value };
+        const baseline =
+          offer.serverId && !offer.serverSnapshot ? snapshotFromDraft(offer) : offer.serverSnapshot;
+        return {
+          ...offer,
+          [key]: value,
+          dirty: true,
+          ...(baseline ? { serverSnapshot: baseline } : {}),
+        };
       }),
+    );
+  };
+  const changeCurrency = (id: string, nextCurrency: string) => {
+    setCleared(null);
+    setOffers((current) =>
+      current.map((offer) => {
+        if (offer.id !== id) return offer;
+        const baseline =
+          offer.serverId && !offer.serverSnapshot ? snapshotFromDraft(offer) : offer.serverSnapshot;
+        return {
+          ...offer,
+          currency: nextCurrency,
+          dirty: true,
+          ...(baseline ? { serverSnapshot: baseline } : {}),
+        };
+      }),
+    );
+  };
+  const keepMineConflict = (id: string) => {
+    setSyncMsg(null);
+    setOffers((current) =>
+      current.map((offer) => {
+        if (offer.id !== id || !offer.conflict) return offer;
+        const { conflict, ...rest } = offer;
+        return {
+          ...rest,
+          dirty: true,
+          serverSnapshot: snapshotFromDraft(draftFromRecord(conflict, offer.id)),
+        };
+      }),
+    );
+  };
+  const useServerConflict = (id: string) => {
+    setSyncMsg(null);
+    setOffers((current) =>
+      current.map((offer) =>
+        offer.id === id && offer.conflict ? draftFromRecord(offer.conflict, offer.id) : offer,
+      ),
     );
   };
 
@@ -407,6 +422,11 @@ export function OfferComparison({
   );
   const content = (
     <>
+      <OfferConflictBanner
+        offers={offers}
+        onKeepMine={keepMineConflict}
+        onUseServer={useServerConflict}
+      />
       <div className="-mx-1 overflow-x-auto">
         <table className="w-full min-w-[26rem] border-collapse text-[length:var(--fs-xs,0.75rem)]">
           <thead>
@@ -415,41 +435,18 @@ export function OfferComparison({
                 <span className="sr-only">Offer detail</span>
               </th>
               {offers.map((offer, index) => (
-                <th key={offer.id} scope="col" className="px-1 pb-1.5 text-left font-normal">
-                  <span className="flex items-center gap-1">
-                    <input
-                      aria-label={`Offer ${index + 1} name`}
-                      value={offer.name}
-                      maxLength={60}
-                      placeholder={`Offer ${index + 1}`}
-                      onChange={(event) => edit(offer.id, 'name', event.target.value)}
-                      className={cn(cellInput, 'font-semibold')}
-                    />
-                    {offers.length < MAX_OFFERS ? (
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        aria-label={`Duplicate ${names[index]}`}
-                        title="Duplicate offer"
-                        onClick={() => cloneOffer(offer)}
-                        className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                      >
-                        <CopyIcon className="size-3" aria-hidden />
-                      </button>
-                    ) : null}
-                    {offers.length > MIN_OFFERS || offer.serverId ? (
-                      <button
-                        tabIndex={0}
-                        type="button"
-                        aria-label={`Remove ${names[index]}`}
-                        onClick={() => void removeOffer(offer)}
-                        className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                      >
-                        <XIcon className="size-3.5" aria-hidden />
-                      </button>
-                    ) : null}
-                  </span>
-                </th>
+                <OfferColumnHeader
+                  key={offer.id}
+                  offer={offer}
+                  index={index}
+                  name={names[index]!}
+                  currency={colCurrencies[index]!}
+                  totalColumns={offers.length}
+                  onNameChange={(value) => edit(offer.id, 'name', value)}
+                  onCurrencyChange={(value) => changeCurrency(offer.id, value)}
+                  onClone={() => cloneOffer(offer)}
+                  onRemove={() => void removeOffer(offer)}
+                />
               ))}
             </tr>
           </thead>
@@ -486,7 +483,7 @@ export function OfferComparison({
                     {field.percent && totals[index]!.bonus > 0 ? (
                       <span className="mt-0.5 block px-1 text-[length:var(--fs-xs,0.75rem)] tabular-nums text-ink3">
                         ≈{' '}
-                        {formatMoney(totals[index]!.bonus, currency, {
+                        {formatMoney(totals[index]!.bonus, colCurrencies[index] ?? currency, {
                           compact: false,
                           maxFractionDigits: 0,
                         })}
@@ -502,13 +499,13 @@ export function OfferComparison({
               label="First-year total"
               hint="Includes the sign-on bonus"
               values={totals.map((total) => total.firstYear)}
-              currency={currency}
+              currencies={colCurrencies}
             />
             <TotalRow
               label="Annualized total"
               hint="Each year after, without sign-on"
               values={totals.map((total) => total.annualized)}
-              currency={currency}
+              currencies={colCurrencies}
             />
           </tfoot>
         </table>
@@ -539,7 +536,7 @@ export function OfferComparison({
           annualized: totals[idx]?.annualized ?? 0,
         }))}
         negotiationSlot={
-          signedIn && topAnnual > 0
+          signedIn && !mixedUnits && topAnnual > 0
             ? (() => {
                 const bestIdx = totals.findIndex((t) => t.annualized === topAnnual);
                 const leadOffer = offers[Math.max(0, bestIdx)] ?? offers[0]!;

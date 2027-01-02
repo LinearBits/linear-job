@@ -1,6 +1,7 @@
 package employer
 
 import (
+	"context"
 	"math"
 	"net/http"
 	"sort"
@@ -22,14 +23,14 @@ type HiringStageBottleneck struct {
 // ScorecardCalibrationItem compares panel scores across candidates to surface
 // strong-hire consensus or high-variance split decisions.
 type ScorecardCalibrationItem struct {
-	SubmissionID     string  `json:"submissionId"`
-	CandidateName    string  `json:"candidateName"`
-	JobTitle         string  `json:"jobTitle"`
-	ScorecardCount   int     `json:"scorecardCount"`
-	AverageScore     float64 `json:"averageScore"`
-	ScoreSpread      int     `json:"scoreSpread"`
-	Consensus        string  `json:"consensus"` // "strong_hire" | "aligned" | "split_decision" | "pass"
-	Recommendation   string  `json:"recommendation"`
+	SubmissionID   string  `json:"submissionId"`
+	CandidateName  string  `json:"candidateName"`
+	JobTitle       string  `json:"jobTitle"`
+	ScorecardCount int     `json:"scorecardCount"`
+	AverageScore   float64 `json:"averageScore"`
+	ScoreSpread    int     `json:"scoreSpread"`
+	Consensus      string  `json:"consensus"` // "strong_hire" | "aligned" | "split_decision" | "pass"
+	Recommendation string  `json:"recommendation"`
 }
 
 // HiringInsightsReport is returned by GET /api/employer/organizations/{orgId}/hiring-insights.
@@ -47,40 +48,51 @@ type HiringInsightsReport struct {
 	Recommendations      []string                   `json:"recommendations"`
 }
 
+type hiringInsightsStore interface {
+	ListPostings(ctx context.Context, organizationID string) ([]Posting, error)
+	ListApplicants(ctx context.Context, organizationID string, filter ApplicantFilter) (ApplicantPage, error)
+	ListInterviewScorecardsBySubmissions(ctx context.Context, organizationID string, submissionIDs []string) (map[string][]InterviewScorecard, error)
+}
+
 func (h *Handler) handleHiringInsights(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	_, access, ok := h.access(w, r, accessApplicants, false)
+	_, access, ok := h.access(w, r, accessApplicants, true)
 	if !ok {
 		return
 	}
-	postings, err := h.repo.ListPostings(ctx, access.OrganizationID)
+	report, err := loadHiringInsightsReport(ctx, h.repo, access.OrganizationID, h.now().UTC())
 	if err != nil {
 		writeRepositoryError(w, r, err)
 		return
 	}
-	page, err := h.repo.ListApplicants(ctx, access.OrganizationID, ApplicantFilter{Limit: maxApplicantBoardSize})
-	if err != nil {
-		writeRepositoryError(w, r, err)
-		return
-	}
-
-	scorecardsBySubmission := map[string][]InterviewScorecard{}
-	checked := 0
-	for _, app := range page.Applicants {
-		if checked >= 40 {
-			break
-		}
-		if app.Stage == "interview" || app.Stage == "offer" || app.Stage == "hired" {
-			if scs, scErr := h.repo.ListInterviewScorecards(ctx, access.OrganizationID, app.ID); scErr == nil && len(scs) > 0 {
-				scorecardsBySubmission[app.ID] = scs
-			}
-			checked++
-		}
-	}
-
-	report := computeHiringInsights(postings, page.Applicants, scorecardsBySubmission, h.now().UTC())
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, report)
+}
+
+func loadHiringInsightsReport(ctx context.Context, store hiringInsightsStore, organizationID string, now time.Time) (HiringInsightsReport, error) {
+	postings, err := store.ListPostings(ctx, organizationID)
+	if err != nil {
+		return HiringInsightsReport{}, err
+	}
+	page, err := store.ListApplicants(ctx, organizationID, ApplicantFilter{Limit: maxApplicantBoardSize})
+	if err != nil {
+		return HiringInsightsReport{}, err
+	}
+
+	submissionIDs := make([]string, 0)
+	for _, app := range page.Applicants {
+		if app.Stage == "interview" || app.Stage == "offer" || app.Stage == "hired" {
+			submissionIDs = append(submissionIDs, app.ID)
+		}
+	}
+	scorecardsBySubmission, err := store.ListInterviewScorecardsBySubmissions(ctx, organizationID, submissionIDs)
+	if err != nil {
+		return HiringInsightsReport{}, err
+	}
+	if scorecardsBySubmission == nil {
+		scorecardsBySubmission = map[string][]InterviewScorecard{}
+	}
+	return computeHiringInsights(postings, page.Applicants, scorecardsBySubmission, now), nil
 }
 
 func computeHiringInsights(
@@ -109,7 +121,7 @@ func computeHiringInsights(
 	for _, app := range applicants {
 		out.StageCounts[app.Stage]++
 		switch app.Stage {
-		case "reviewing":
+		case "screening":
 			progressedReview++
 		case "interview":
 			progressedReview++

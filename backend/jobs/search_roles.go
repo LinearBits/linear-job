@@ -202,10 +202,10 @@ func copyTargeting(into, from RoleTargeting, parts []string) RoleTargeting {
 	return into
 }
 
-func (h *Handler) roleStoreOrError(w http.ResponseWriter) (roleStore, bool) {
+func (h *Handler) roleStoreOrError(w http.ResponseWriter, r *http.Request) (roleStore, bool) {
 	store, ok := h.roles()
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "role searches are not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "role searches are not available")
 	}
 	return store, ok
 }
@@ -242,7 +242,7 @@ func (h *Handler) handleListRoles(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.roleStoreOrError(w)
+	store, ok := h.roleStoreOrError(w, r)
 	if !ok {
 		return
 	}
@@ -260,7 +260,7 @@ func (h *Handler) handleCreateRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.roleStoreOrError(w)
+	store, ok := h.roleStoreOrError(w, r)
 	if !ok {
 		return
 	}
@@ -362,7 +362,7 @@ func (h *Handler) handleUpdateRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.roleStoreOrError(w)
+	store, ok := h.roleStoreOrError(w, r)
 	if !ok {
 		return
 	}
@@ -415,7 +415,7 @@ func (h *Handler) handleDeleteRole(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.roleStoreOrError(w)
+	store, ok := h.roleStoreOrError(w, r)
 	if !ok {
 		return
 	}

@@ -19,10 +19,7 @@ export function JobsOverlayProvider({
   uiDensity,
   children,
 }: JobsOverlayTheme & { readonly children: ReactNode }) {
-  const value = useMemo(
-    () => ({ hue, density, uiDensity }),
-    [hue, density, uiDensity],
-  );
+  const value = useMemo(() => ({ hue, density, uiDensity }), [hue, density, uiDensity]);
   return <JobsOverlayContext.Provider value={value}>{children}</JobsOverlayContext.Provider>;
 }
 

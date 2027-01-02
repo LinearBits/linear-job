@@ -23,14 +23,31 @@ export const FIELDS = [
 
 type FieldKey = (typeof FIELDS)[number]['key'];
 
+export interface OfferServerSnapshot {
+  name: string;
+  base: string;
+  bonusPct: string;
+  equity: string;
+  signOn: string;
+  benefits: string;
+  currency?: string;
+  grant?: Pick<JobOfferRecord, 'equityTotal' | 'equityVestYears'>;
+}
+
 export type OfferDraft = {
   id: string;
   name: string;
   /** The account's copy of this offer, once saved: Save updates it instead of adding another. */
   serverId?: string;
-  /** The currency it was saved in; unset (new, or edited since) follows the page's. */
+  /** The currency it was saved in or explicitly set to; new offers follow the page's currency. */
   currency?: string;
   grant?: Pick<JobOfferRecord, 'equityTotal' | 'equityVestYears'>;
+  /** True once edited locally and not yet saved to the server. */
+  dirty?: boolean;
+  /** Server values at the time this draft was last loaded/saved, for conflict checks. */
+  serverSnapshot?: OfferServerSnapshot;
+  /** Newer server copy detected while this draft also has unsaved local edits. */
+  conflict?: JobOfferRecord;
 } & Record<FieldKey, string>;
 
 export interface OfferTotals {
@@ -107,6 +124,10 @@ export function readOffers(runtime: AppRuntime = currentAppRuntime()): OfferDraf
       }
       if (typeof raw?.serverId === 'string' && raw.serverId) offer.serverId = raw.serverId;
       if (typeof raw?.currency === 'string' && raw.currency) offer.currency = raw.currency;
+      if (typeof raw?.dirty === 'boolean') offer.dirty = raw.dirty;
+      if (raw?.serverSnapshot && typeof raw.serverSnapshot === 'object') {
+        offer.serverSnapshot = raw.serverSnapshot;
+      }
       if (raw?.grant) {
         const { equityTotal, equityVestYears } = raw.grant;
         if (
@@ -168,14 +189,14 @@ function amountText(value: number | undefined): string {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? String(value) : '';
 }
 
-function draftFromRecord(record: JobOfferRecord): OfferDraft {
+export function draftFromRecord(record: JobOfferRecord, existingId?: string): OfferDraft {
   const grant = savedGrant(record);
   const yearlyEquity =
     record.annualEquity > 0
       ? record.annualEquity
       : (record.equityTotal ?? 0) / grant.equityVestYears;
-  return {
-    id: randomId(),
+  const baseDraft: OfferDraft = {
+    id: existingId ?? randomId(),
     serverId: record.id,
     grant,
     ...(record.currency ? { currency: record.currency } : {}),
@@ -185,7 +206,53 @@ function draftFromRecord(record: JobOfferRecord): OfferDraft {
     equity: amountText(Math.round(yearlyEquity)),
     signOn: amountText(record.signOnBonus),
     benefits: amountText(record.benefitsAnnual),
+    dirty: false,
   };
+  return {
+    ...baseDraft,
+    serverSnapshot: snapshotFromDraft(baseDraft),
+  };
+}
+
+export function snapshotFromDraft(offer: OfferDraft): OfferServerSnapshot {
+  return {
+    name: offer.name.trim(),
+    base: offer.base,
+    bonusPct: offer.bonusPct,
+    equity: offer.equity,
+    signOn: offer.signOn,
+    benefits: offer.benefits,
+    ...(offer.currency ? { currency: offer.currency } : {}),
+    ...(offer.grant ? { grant: offer.grant } : {}),
+  };
+}
+
+function snapshotsEqual(a: OfferServerSnapshot, b: OfferServerSnapshot): boolean {
+  return (
+    a.name === b.name &&
+    a.base === b.base &&
+    a.bonusPct === b.bonusPct &&
+    a.equity === b.equity &&
+    a.signOn === b.signOn &&
+    a.benefits === b.benefits &&
+    (a.currency ?? '') === (b.currency ?? '') &&
+    a.grant?.equityTotal === b.grant?.equityTotal &&
+    a.grant?.equityVestYears === b.grant?.equityVestYears
+  );
+}
+
+function offerDiffersFromRecord(offer: OfferDraft, record: JobOfferRecord): boolean {
+  const serverSnap = snapshotFromDraft(draftFromRecord(record));
+  const localSnap = snapshotFromDraft(offer);
+  return (
+    localSnap.name !== serverSnap.name ||
+    Math.round(parseAmount(localSnap.base)) !== Math.round(parseAmount(serverSnap.base)) ||
+    parseAmount(localSnap.bonusPct) !== parseAmount(serverSnap.bonusPct) ||
+    Math.round(parseAmount(localSnap.equity)) !== Math.round(parseAmount(serverSnap.equity)) ||
+    Math.round(parseAmount(localSnap.signOn)) !== Math.round(parseAmount(serverSnap.signOn)) ||
+    Math.round(parseAmount(localSnap.benefits)) !== Math.round(parseAmount(serverSnap.benefits)) ||
+    Boolean(localSnap.currency && serverSnap.currency && localSnap.currency !== serverSnap.currency)
+  );
 }
 
 function isBlankOffer(offer: OfferDraft): boolean {
@@ -193,10 +260,9 @@ function isBlankOffer(offer: OfferDraft): boolean {
 }
 
 /**
- * Folds the account's saved offers (in this currency) into the comparison.
- * Offers already on screen keep their typed figures; an unlinked offer whose
- * name matches a saved one adopts its id, so the next save updates rather than
- * duplicates. New saved offers fill empty columns first, up to the maximum.
+ * Folds the account's saved offers into the comparison.
+ * Untouched linked drafts refresh from newer server records; edited linked drafts
+ * preserve user changes and attach a `conflict` when the server changed concurrently.
  */
 export function mergeServerOffers(
   local: readonly OfferDraft[],
@@ -210,10 +276,21 @@ export function mergeServerOffers(
       (record.currency ?? '').trim().toUpperCase() === wanted &&
       !local.some((offer) => offer.serverId === record.id),
   );
-  const merged = local.map((offer) => {
+  const merged = local.map((offer): OfferDraft => {
     if (offer.serverId) {
       const saved = records.find((record) => record.id === offer.serverId);
-      return saved ? { ...offer, grant: savedGrant(saved) } : offer;
+      if (!saved) return offer;
+      if (!offer.dirty) {
+        return draftFromRecord(saved, offer.id);
+      }
+      const nextSnap = snapshotFromDraft(draftFromRecord(saved));
+      const serverChanged =
+        !offer.serverSnapshot || !snapshotsEqual(offer.serverSnapshot, nextSnap);
+      if (serverChanged && offerDiffersFromRecord(offer, saved)) {
+        return { ...offer, grant: savedGrant(saved), conflict: saved };
+      }
+      const { conflict: _clearedConflict, ...rest } = offer;
+      return { ...rest, grant: savedGrant(saved), serverSnapshot: nextSnap };
     }
     if (!offer.name.trim()) return offer;
     const key = offer.name.trim().toLowerCase();
@@ -222,7 +299,15 @@ export function mergeServerOffers(
     );
     if (index < 0) return offer;
     const [match] = pending.splice(index, 1);
-    return { ...offer, serverId: match!.id, grant: savedGrant(match!) };
+    const snap = snapshotFromDraft(draftFromRecord(match!));
+    return {
+      ...offer,
+      serverId: match!.id,
+      ...(match!.currency && !offer.currency ? { currency: match!.currency } : {}),
+      grant: savedGrant(match!),
+      serverSnapshot: snap,
+      dirty: offerDiffersFromRecord(offer, match!),
+    };
   });
   for (const record of pending) {
     const slot = merged.findIndex(isBlankOffer);

@@ -280,114 +280,112 @@ export function ResumeUpdateDialog({
     <div
       className="grid gap-3"
       onDragOver={(e) => {
-          if (e.dataTransfer.types.includes('Files')) {
-            e.preventDefault();
-            setDragOver(true);
-          }
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault();
-          setDragOver(false);
-          const dropped = e.dataTransfer.files?.[0];
-          if (dropped) void handleFile(dropped);
+          setDragOver(true);
+        }
+      }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragOver(false);
+        const dropped = e.dataTransfer.files?.[0];
+        if (dropped) void handleFile(dropped);
+      }}
+    >
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void handleFile(file);
+          e.target.value = '';
         }}
+      />
+
+      {/* One drop row: the file (or the formats it takes) and the button. */}
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-3 py-2.5',
+          dragOver ? 'border-accent bg-panel' : 'border-[var(--jobs-hairline)]',
+        )}
       >
-        <input
-          ref={inputRef}
-          type="file"
-          accept={accept}
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void handleFile(file);
-            e.target.value = '';
-          }}
-        />
-
-        {/* One drop row: the file (or the formats it takes) and the button. */}
-        <div
-          className={cn(
-            'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-3 py-2.5',
-            dragOver ? 'border-accent bg-panel' : 'border-[var(--jobs-hairline)]',
+        <span className="min-w-0 flex-1 text-[length:var(--fs-xs)]">
+          {incomingName ? (
+            <span className="block truncate font-medium text-ink">{incomingName}</span>
+          ) : (
+            <span className="block text-ink2">Drop a file here, or choose one</span>
           )}
+          {parsing ? (
+            <span role="status" className="flex items-center gap-1.5 text-ink3">
+              <RefreshCwIcon className="h-3 w-3 animate-spin" aria-hidden />
+              Reading sections…
+            </span>
+          ) : (
+            <span className="block text-[12px] text-ink3">{extensionSentence}</span>
+          )}
+        </span>
+        <button
+          tabIndex={parsing ? -1 : 0}
+          type="button"
+          disabled={parsing}
+          onClick={() => inputRef.current?.click()}
+          className={incomingMapping ? 'jobs-btn-soft' : 'jobs-btn-hue'}
         >
-          <span className="min-w-0 flex-1 text-[length:var(--fs-xs)]">
-            {incomingName ? (
-              <span className="block truncate font-medium text-ink">{incomingName}</span>
-            ) : (
-              <span className="block text-ink2">Drop a file here, or choose one</span>
-            )}
-            {parsing ? (
-              <span role="status" className="flex items-center gap-1.5 text-ink3">
-                <RefreshCwIcon className="h-3 w-3 animate-spin" aria-hidden />
-                Reading sections…
-              </span>
-            ) : (
-              <span className="block text-[12px] text-ink3">{extensionSentence}</span>
-            )}
-          </span>
-          <button
-            tabIndex={parsing ? -1 : 0}
-            type="button"
-            disabled={parsing}
-            onClick={() => inputRef.current?.click()}
-            className={incomingMapping ? 'jobs-btn-soft' : 'jobs-btn-hue'}
-          >
-            {parsing ? (
-              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : (
-              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
-            )}
-            {incomingMapping ? 'Choose another file' : 'Choose updated résumé file'}
-          </button>
-        </div>
+          {parsing ? (
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : (
+            <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
+          )}
+          {incomingMapping ? 'Choose another file' : 'Choose updated résumé file'}
+        </button>
+      </div>
 
-        {error ? (
-          <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
-            {error.message}
-            {(showProviderSettings(error.code) || isOpenAIKeyError(error.message)) && (
-              <button tabIndex={0} type="button" className="ml-2 underline" onClick={openConnect}>
-                Connect your LLM
-              </button>
-            )}
-          </p>
-        ) : null}
+      {error ? (
+        <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
+          {error.message}
+          {(showProviderSettings(error.code) || isOpenAIKeyError(error.message)) && (
+            <button tabIndex={0} type="button" className="ml-2 underline" onClick={openConnect}>
+              Connect your LLM
+            </button>
+          )}
+        </p>
+      ) : null}
 
-        {incomingMapping ? (
-          <fieldset className="grid gap-1">
-            <legend className="mb-1 flex w-full items-center justify-between gap-2 text-[length:var(--fs-xs)] font-semibold text-ink">
-              <span>Detected changes ({changes.length})</span>
-              <span className="font-normal text-ink3">Template and design stay as they are</span>
-            </legend>
-            {MERGE_SECTIONS.map((sec) => {
-              const present = inFile(incomingMapping, sec.id);
-              const detail = changeBySection.get(sec.id);
-              return (
-                <label
-                  key={sec.id}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[length:var(--fs-xs)]',
-                    present ? 'cursor-pointer hover:bg-[var(--jobs-muted-fill)]' : 'opacity-60',
-                  )}
-                >
-                  <input
-                    type="checkbox"
-                    checked={present && selected[sec.id]}
-                    disabled={!present}
-                    onChange={(e) =>
-                      setSelected((prev) => ({ ...prev, [sec.id]: e.target.checked }))
-                    }
-                  />
-                  <span className="w-36 shrink-0 font-medium text-ink">{sec.label}</span>
-                  <span className="min-w-0 flex-1 truncate text-ink3" title={detail}>
-                    {!present ? 'Not in file' : (detail ?? 'No change')}
-                  </span>
-                </label>
-              );
-            })}
-          </fieldset>
-        ) : null}
+      {incomingMapping ? (
+        <fieldset className="grid gap-1">
+          <legend className="mb-1 flex w-full items-center justify-between gap-2 text-[length:var(--fs-xs)] font-semibold text-ink">
+            <span>Detected changes ({changes.length})</span>
+            <span className="font-normal text-ink3">Template and design stay as they are</span>
+          </legend>
+          {MERGE_SECTIONS.map((sec) => {
+            const present = inFile(incomingMapping, sec.id);
+            const detail = changeBySection.get(sec.id);
+            return (
+              <label
+                key={sec.id}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[length:var(--fs-xs)]',
+                  present ? 'cursor-pointer hover:bg-[var(--jobs-muted-fill)]' : 'opacity-60',
+                )}
+              >
+                <input
+                  type="checkbox"
+                  checked={present && selected[sec.id]}
+                  disabled={!present}
+                  onChange={(e) => setSelected((prev) => ({ ...prev, [sec.id]: e.target.checked }))}
+                />
+                <span className="w-36 shrink-0 font-medium text-ink">{sec.label}</span>
+                <span className="min-w-0 flex-1 truncate text-ink3" title={detail}>
+                  {!present ? 'Not in file' : (detail ?? 'No change')}
+                </span>
+              </label>
+            );
+          })}
+        </fieldset>
+      ) : null}
     </div>
   );
 
@@ -412,7 +410,9 @@ export function ResumeUpdateDialog({
               tabIndex={0}
               type="button"
               onClick={applySelected}
-              disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
+              disabled={
+                !MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))
+              }
               className="jobs-btn-hue"
             >
               <CheckIcon className="h-3.5 w-3.5" aria-hidden />

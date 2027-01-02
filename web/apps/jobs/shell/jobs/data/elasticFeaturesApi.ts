@@ -357,7 +357,13 @@ export interface InterviewDossier {
   questionsToAsk: string[];
   prepReadinessScore: number;
   checklistSummary: string;
-  companyContacts: { id: string; fullName: string; role: string; relationship: string; email: string }[];
+  companyContacts: {
+    id: string;
+    fullName: string;
+    role: string;
+    relationship: string;
+    email: string;
+  }[];
   recentMocks: { id: string; title: string; score?: number; answered: number; total: number }[];
 }
 
@@ -371,7 +377,13 @@ export interface MockInterviewAnalytics {
   topStrengths: string[];
   recurringGaps: string[];
   recommendedDrill: string;
-  trend: { sessionId: string; title: string; company: string; score: number; completedAt: string }[];
+  trend: {
+    sessionId: string;
+    title: string;
+    company: string;
+    score: number;
+    completedAt: string;
+  }[];
 }
 
 export interface WarmPathsResponse {
@@ -386,7 +398,13 @@ export interface WarmPathsResponse {
     status: string;
     warmthScore: number;
     warmthTier: 'hot' | 'warm' | 'cool';
-    bestContact: { contactId: string; fullName: string; role?: string; relationship: string; email?: string };
+    bestContact: {
+      contactId: string;
+      fullName: string;
+      role?: string;
+      relationship: string;
+      email?: string;
+    };
     suggestedPitch: string;
   }[];
 }
@@ -417,7 +435,12 @@ export interface OfferModelResponse {
     estimatedNet: number;
     colAdjustedGross: number;
   }[];
-  equityScenarios: { label: string; multiplier: number; fourYearTotalComp: number; annualAverageComp: number }[];
+  equityScenarios: {
+    label: string;
+    multiplier: number;
+    fourYearTotalComp: number;
+    annualAverageComp: number;
+  }[];
 }
 
 export interface WorkSearchComplianceReport {
@@ -450,7 +473,13 @@ export interface EmployerHiringInsightsReport {
   slaBreachCount: number;
   stageCounts: Record<string, number>;
   stageConversionRates: Record<string, number>;
-  bottlenecks: { submissionId: string; candidateName: string; jobTitle: string; stage: string; daysWaiting: number }[];
+  bottlenecks: {
+    submissionId: string;
+    candidateName: string;
+    jobTitle: string;
+    stage: string;
+    daysWaiting: number;
+  }[];
   calibration: {
     submissionId: string;
     candidateName: string;
@@ -472,7 +501,8 @@ function jsonPost<T>(path: string, body: unknown): Promise<ApiOutcome<T>> {
   });
 }
 
-export const getJobsCapabilities = () => jobsRequest<CapabilitiesResponse>('/api/jobs/capabilities');
+export const getJobsCapabilities = () =>
+  jobsRequest<CapabilitiesResponse>('/api/jobs/capabilities');
 export const listATSAdapters = (url?: string) =>
   jobsRequest<{ adapters?: ATSAdapterSpec[]; matched?: ATSAdapterSpec; total?: number }>(
     url ? `/api/jobs/ats/adapters?url=${encodeURIComponent(url)}` : '/api/jobs/ats/adapters',
@@ -521,8 +551,7 @@ export const getFollowUpSequence = (applicationId: string) =>
   jobsRequest<FollowUpSequencePlan>(
     `/api/jobs/applications/${encodeURIComponent(applicationId)}/sequence`,
   );
-export const getMailInboxInsights = () =>
-  jobsRequest<MailInboxInsights>('/api/jobs/mail/insights');
+export const getMailInboxInsights = () => jobsRequest<MailInboxInsights>('/api/jobs/mail/insights');
 export const getInterviewDossier = (applicationId: string) =>
   jobsRequest<InterviewDossier>(
     `/api/jobs/applications/${encodeURIComponent(applicationId)}/dossier`,

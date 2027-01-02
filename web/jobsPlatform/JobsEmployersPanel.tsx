@@ -169,7 +169,9 @@ export function JobsEmployersPanel({
           loading={state.loading}
           defaultSort={{ id: 'requested', direction: 'asc' }}
           minWidth="34rem"
-          empty={<div className={consoleChrome.empty}>No employer is waiting for verification.</div>}
+          empty={
+            <div className={consoleChrome.empty}>No employer is waiting for verification.</div>
+          }
         />
       )}
       <div className={FOOTER_CLASS}>

@@ -123,168 +123,168 @@ export function ResumeShareDialog({
       bodyClassName="grid gap-3"
       onClose={onClose}
     >
-        {share === null && !error ? (
-          <p className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
-            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
-            Loading…
-          </p>
-        ) : null}
-        {share ? (
-          <>
+      {share === null && !error ? (
+        <p className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
+          <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+          Loading…
+        </p>
+      ) : null}
+      {share ? (
+        <>
+          <label
+            htmlFor={switchId}
+            className="flex cursor-pointer items-center justify-between gap-3"
+          >
+            <span className="text-[length:var(--fs-xs)] font-medium text-ink">
+              Anyone with the link can view
+            </span>
+            <input
+              id={switchId}
+              type="checkbox"
+              role="switch"
+              aria-checked={share.enabled}
+              checked={share.enabled}
+              disabled={busy}
+              onChange={(e) => void toggle(e.target.checked)}
+              className="size-4 accent-[var(--accent)]"
+            />
+          </label>
+          {/* Credentials ride on the shared page, so the choice appears once there is one. */}
+          {share.enabled ? (
             <label
-              htmlFor={switchId}
+              htmlFor={credentialsSwitchId}
               className="flex cursor-pointer items-center justify-between gap-3"
+              title="Attaches signed certificates (with public verification links) and verified practice metrics."
             >
-              <span className="text-[length:var(--fs-xs)] font-medium text-ink">
-                Anyone with the link can view
+              <span className="min-w-0 text-[length:var(--fs-xs)] text-ink2">
+                Show verified LinearBits credentials and solved stats
               </span>
               <input
-                id={switchId}
+                id={credentialsSwitchId}
                 type="checkbox"
                 role="switch"
-                aria-checked={share.enabled}
-                checked={share.enabled}
+                aria-checked={Boolean(share.includeVerifiedCredentials)}
+                checked={Boolean(share.includeVerifiedCredentials)}
                 disabled={busy}
-                onChange={(e) => void toggle(e.target.checked)}
-                className="size-4 accent-[var(--accent)]"
+                onChange={(e) => void toggleCredentials(e.target.checked)}
+                className="size-4 shrink-0 accent-[var(--accent)]"
               />
             </label>
-            {/* Credentials ride on the shared page, so the choice appears once there is one. */}
-            {share.enabled ? (
-              <label
-                htmlFor={credentialsSwitchId}
-                className="flex cursor-pointer items-center justify-between gap-3"
-                title="Attaches signed certificates (with public verification links) and verified practice metrics."
-              >
-                <span className="min-w-0 text-[length:var(--fs-xs)] text-ink2">
-                  Show verified LinearBits credentials and solved stats
-                </span>
+          ) : null}
+          {share.enabled && url ? (
+            <div className="grid gap-2">
+              <div className="flex min-w-0 gap-1.5">
                 <input
-                  id={credentialsSwitchId}
-                  type="checkbox"
-                  role="switch"
-                  aria-checked={Boolean(share.includeVerifiedCredentials)}
-                  checked={Boolean(share.includeVerifiedCredentials)}
-                  disabled={busy}
-                  onChange={(e) => void toggleCredentials(e.target.checked)}
-                  className="size-4 shrink-0 accent-[var(--accent)]"
+                  ref={linkRef}
+                  readOnly
+                  aria-label="Link to your résumé"
+                  value={url}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 font-mono text-[12px] text-ink"
                 />
-              </label>
-            ) : null}
-            {share.enabled && url ? (
-              <div className="grid gap-2">
-                <div className="flex min-w-0 gap-1.5">
-                  <input
-                    ref={linkRef}
-                    readOnly
-                    aria-label="Link to your résumé"
-                    value={url}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 font-mono text-[12px] text-ink"
-                  />
-                  <button
-                    tabIndex={0}
-                    type="button"
-                    className="jobs-btn-soft shrink-0"
-                    onClick={() => void copy()}
-                  >
-                    {copied ? (
-                      <CheckIcon className="size-3.5" aria-hidden />
-                    ) : (
-                      <CopyIcon className="size-3.5" aria-hidden />
-                    )}
-                    {copied ? 'Copied' : 'Copy'}
-                  </button>
-                  <a
-                    href={`${url}?preview=1`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="jobs-btn-soft shrink-0"
-                  >
-                    <ExternalLinkIcon className="size-3.5" aria-hidden />
-                    Open
-                  </a>
-                </div>
-                <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
-                  <EyeIcon className="size-3.5" aria-hidden />
-                  {share.views === 0
-                    ? 'Not opened yet'
-                    : share.views === 1
-                      ? 'Opened once'
-                      : `Opened ${share.views.toLocaleString()} times`}
-                  <span className="sr-only">. Your own visits through Open are not counted.</span>
-                </p>
-                {confirmRotate ? (
-                  <div className="flex flex-wrap items-center gap-2 text-[length:var(--fs-xs)]">
-                    <span className="text-ink2">
-                      Anyone using the current link will see “not active”.
-                    </span>
-                    <button
-                      tabIndex={busy ? -1 : 0}
-                      type="button"
-                      className="jobs-btn-soft"
-                      disabled={busy}
-                      autoFocus
-                      onClick={() => void toggle(true, true)}
-                    >
-                      {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
-                      Make the new link
-                    </button>
-                    <button
-                      tabIndex={busy ? -1 : 0}
-                      type="button"
-                      className="jobs-btn-soft"
-                      disabled={busy}
-                      onClick={() => setConfirmRotate(false)}
-                    >
-                      Keep this link
-                    </button>
-                  </div>
-                ) : (
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className="jobs-btn-soft shrink-0"
+                  onClick={() => void copy()}
+                >
+                  {copied ? (
+                    <CheckIcon className="size-3.5" aria-hidden />
+                  ) : (
+                    <CopyIcon className="size-3.5" aria-hidden />
+                  )}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+                <a
+                  href={`${url}?preview=1`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="jobs-btn-soft shrink-0"
+                >
+                  <ExternalLinkIcon className="size-3.5" aria-hidden />
+                  Open
+                </a>
+              </div>
+              <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
+                <EyeIcon className="size-3.5" aria-hidden />
+                {share.views === 0
+                  ? 'Not opened yet'
+                  : share.views === 1
+                    ? 'Opened once'
+                    : `Opened ${share.views.toLocaleString()} times`}
+                <span className="sr-only">. Your own visits through Open are not counted.</span>
+              </p>
+              {confirmRotate ? (
+                <div className="flex flex-wrap items-center gap-2 text-[length:var(--fs-xs)]">
+                  <span className="text-ink2">
+                    Anyone using the current link will see “not active”.
+                  </span>
                   <button
                     tabIndex={busy ? -1 : 0}
                     type="button"
-                    className="justify-self-start text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline disabled:opacity-50"
+                    className="jobs-btn-soft"
                     disabled={busy}
-                    onClick={() => setConfirmRotate(true)}
+                    autoFocus
+                    onClick={() => void toggle(true, true)}
                   >
-                    Make a new link (the current one stops working)
+                    {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
+                    Make the new link
                   </button>
-                )}
-              </div>
-            ) : (
-              <p className="text-[length:var(--fs-xs)] text-ink3">
-                {share.slug
-                  ? 'The link is off. Turn it back on and the same link works again.'
-                  : 'Turn it on to make a link you can paste into applications and emails.'}
-              </p>
-            )}
-          </>
-        ) : null}
-        {error ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-2 text-[length:var(--fs-xs)] text-bad"
-          >
-            <p>{error}</p>
-            {share === null ? (
-              <button
-                tabIndex={0}
-                type="button"
-                className="jobs-btn-soft"
-                onClick={() => {
-                  setError(null);
-                  void shareQuery.refetch();
-                }}
-              >
-                Try again
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        <p role="status" className="sr-only">
-          {notice}
-        </p>
+                  <button
+                    tabIndex={busy ? -1 : 0}
+                    type="button"
+                    className="jobs-btn-soft"
+                    disabled={busy}
+                    onClick={() => setConfirmRotate(false)}
+                  >
+                    Keep this link
+                  </button>
+                </div>
+              ) : (
+                <button
+                  tabIndex={busy ? -1 : 0}
+                  type="button"
+                  className="justify-self-start text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline disabled:opacity-50"
+                  disabled={busy}
+                  onClick={() => setConfirmRotate(true)}
+                >
+                  Make a new link (the current one stops working)
+                </button>
+              )}
+            </div>
+          ) : (
+            <p className="text-[length:var(--fs-xs)] text-ink3">
+              {share.slug
+                ? 'The link is off. Turn it back on and the same link works again.'
+                : 'Turn it on to make a link you can paste into applications and emails.'}
+            </p>
+          )}
+        </>
+      ) : null}
+      {error ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-2 text-[length:var(--fs-xs)] text-bad"
+        >
+          <p>{error}</p>
+          {share === null ? (
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => {
+                setError(null);
+                void shareQuery.refetch();
+              }}
+            >
+              Try again
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      <p role="status" className="sr-only">
+        {notice}
+      </p>
     </PipelineDialog>
   );
 }

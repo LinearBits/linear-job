@@ -25,7 +25,7 @@ An optional **AI Apply** runner can submit applications you queued in Linear Job
 | --- | --- |
 | Find | Open [97 job sites](#home-and-job-sites), or your own, with one search. Drag them into any order, as a grid or a list |
 | Understand | Read each posting [in brief](#tools-and-the-newer-role-sections), with what to check, how long it has been open and a copy you can keep |
-| Organize | Use the [Tools tab](#tools-and-the-newer-role-sections): history, a later list, your numbers, templates for messages and answers, checklists, a pay converter, a focus sprint, reminders, time zones, a scratchpad, history insights and backup |
+| Organize | Use the [Tools tab](#tools-and-the-newer-role-sections): history, a later list, your numbers, templates for messages and answers, checklists, a pay converter, a focus sprint, reminders, time zones, a scratchpad, history insights, interview stories, LeetCode Memory Rooms and backup |
 | Capture | Read a job posting or a LinkedIn hiring post, edit the details and save it to your pipeline. Choose [Ask me or Automatic](#ask-me-or-automatic) to have Companion check the jobs you open |
 | Recognize | See when a job is already in your pipeline, even when you saved it from another website |
 | Review | Check the résumé match, your must-haves, posting credibility, visa and work eligibility wording, pay and closing date. Compare up to four jobs, and skip companies |
@@ -40,7 +40,7 @@ Longer work, such as managing the pipeline, contacts, interviews, cover letters 
 
 **Chrome Web Store.** Install [Linear Job Companion](https://chromewebstore.google.com/detail/linear-job-companion/lcjpmhejmdalhfmnomhkiaknlhdahfig). Chrome updates it for you.
 
-**From a release.** Download `linear-job-chrome-v<version>.zip` from the [latest release](https://github.com/LinearBits/linear-browser-extension/releases/latest) and extract it. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder that contains `manifest.json`.
+**From a release.** Download `linear-job-chrome-v<version>.zip` from the [latest release](https://github.com/LinearBits/linear-job/releases/latest) (or build locally with `npm --prefix browser run package`) and extract it. Open `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked** and select the folder that contains `manifest.json`.
 
 **From source.** The source is version `0.11.1`. Build it as described in [Local development](#local-development), then load `dist/chrome/` the same way.
 
@@ -320,7 +320,7 @@ works in embedded frames and shadow DOM, and its toast offers **Undo** until you
 
 ### AI Apply runner (opt-in)
 
-The same runner can execute on one self-hosted Chromium worker (`services/ai-apply-worker/` in
+The same runner can execute on one self-hosted Chromium worker (`browser/services/ai-apply-worker/` in
 this repository); see
 [worker operation](../../services/ai-apply-worker/README.md).
 Successful answers are reused in memory only within the current run when the page URL,
@@ -428,6 +428,7 @@ The package has no runtime dependencies. Source modules sit in this directory an
 | `background-catalog.js`, `background-features*.js`, `background-daily-plan.js`, `background-portal.js`, `background-fill-report.js` | Catalog and fit lookups, résumés, notes, follow-ups, goals, portal logins and the Finish this form actions |
 | `background-surfaces.js`, `background-live-sync.js`, `background-import.js`, `background-tracking.js` | Bridge, overlay, menus and address-bar search, live updates, bulk import, submit detection and autofill |
 | `background-toolkit.js` | The Tools tab: history, later list, saved copies, checklists, stories, sprint, numbers, board marks and backup |
+| `background-leetcode.js`, `leetcode-room-catalog.js`, `leetcode-room-overlay.js`, `leetcode-content.js`, `leetcode-content.css`, `popup-tools-leetcode.js` | Opt-in LeetCode Spatial Memory Rooms drawer, pattern matcher, dynamic content script registration, Tools sheet and Settings toggle |
 | `background-templates.js` | Your templates, stars and recent ones, the right-click menus, and typing a template into the page |
 | `companion-kit-templates.js` | The template language: fields, defaults, conditions, dates, and finding what is unfinished |
 | `companion-kit-template-*.js` | The ready templates, what fills them in, story starters and checklists |
@@ -478,4 +479,4 @@ The package has no runtime dependencies. Source modules sit in this directory an
 | `… carry outdated copies of their inlined modules.` | An inlined source changed | Run `npm run build:job-companion` at the repository root |
 | `Unreviewed Linear Jobs input …` | The sibling `linear-job` rules differ from the reviewed ones | Use the matching `linear-job` revision, or point `LINEAR_JOB_ROOT` at one |
 
-See [API.md](API.md) for the server contract, [BRIDGE.md](BRIDGE.md) for the web app contract, [Architecture](../../docs/ARCHITECTURE.md) for how the packages fit together and [store/privacy-policy.md](store/privacy-policy.md) for the user-facing policy.
+See [API.md](API.md) for the server contract, [BRIDGE.md](BRIDGE.md) for the web app contract, [Architecture](../../../docs/ARCHITECTURE.md) for how the packages fit together and [store/privacy-policy.md](store/privacy-policy.md) for the user-facing policy.

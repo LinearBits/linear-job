@@ -17,6 +17,7 @@ export default defineConfig({
     },
   },
   test: {
+    server: { deps: { inline: [/@linearbits\//] } },
     environment: 'node',
     globals: true,
     clearMocks: true,

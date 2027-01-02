@@ -10,6 +10,7 @@ import {
   noteDailyJobLimitResponse,
 } from '@jobs/platform/api/dailyJobLimitSignal';
 import { CsvImportDialog } from './CsvImportDialog';
+import { parseImportCompensation, planEnhancedCsvText } from './trackerLeadImport';
 import type { PipelineMutationResult } from './usePipelineApplications';
 import JSZip from 'jszip';
 
@@ -231,5 +232,204 @@ describe('CsvImportDialog', () => {
     const file = new File(['PK'], 'legacy.numbers', { type: 'application/octet-stream' });
     fireEvent.change(within(dialog).getByLabelText('CSV file'), { target: { files: [file] } });
     expect(await within(dialog).findByText(/Save as \.xlsx or \.csv first/)).toBeTruthy();
+  });
+
+  it('keeps paired catalog and external lead fields and retries metadata without recreating catalog rows', async () => {
+    const catalogId = '00000000-0000-4000-8000-000000000001';
+    const createdApp = { id: 'app-created-1', jobId: catalogId, status: 'saved' } as any;
+    let firstCatalogAttempt = true;
+    const onAddJob = vi.fn(async (_jobId: string, opts?: any): Promise<PipelineMutationResult> => {
+      if (firstCatalogAttempt) {
+        firstCatalogAttempt = false;
+        return {
+          ok: false,
+          error: 'Could not save notes.',
+          application: createdApp,
+        };
+      }
+      expect(opts?.existingApplicationId).toBe(createdApp.id);
+      return { ok: true, application: createdApp };
+    });
+    const onAddUrl = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
+    render(
+      <RuntimeProvider runtime={runtime}>
+        <CsvImportDialog
+          onAddJob={onAddJob}
+          onAddUrl={onAddUrl}
+          onClose={() => {}}
+          onDone={() => {}}
+        />
+      </RuntimeProvider>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Import from CSV' });
+    fireEvent.change(within(dialog).getByLabelText('CSV text'), {
+      target: {
+        value: [
+          'URL,Title,Status,Notes,Priority,Follow-up date,Next action,Salary',
+          `${catalogId},Tester,Saved,Contact back,high,2027-01-05,Call,120000`,
+          'https://jobs.example.com/ext,Tester,Saved,Contact back,high,2027-01-05,Call,120000',
+        ].join('\n'),
+      },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 2 applications' }));
+    expect(await within(dialog).findByText('Imported 1 · Skipped 0 · 1 not added')).toBeTruthy();
+
+    const expectedLead = {
+      notes: 'Contact back',
+      priority: 'high',
+      nextFollowUpAt: new Date(2027, 0, 5, 9).toISOString(),
+      nextAction: 'Call',
+      compMin: 120_000,
+      compCurrency: 'USD',
+      compUnit: 'year',
+    };
+    expect(onAddJob.mock.calls[0]?.[1]).toMatchObject({ leadFields: expectedLead });
+    expect(onAddUrl.mock.calls[0]?.[0]).toMatchObject(expectedLead);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Retry failed' }));
+    expect(await within(dialog).findByText('Imported 2 · Skipped 0')).toBeTruthy();
+    expect(onAddUrl).toHaveBeenCalledTimes(1);
+    expect(onAddJob).toHaveBeenCalledTimes(2);
+    expect(onAddJob.mock.calls[1]?.[1]).toMatchObject({
+      existingApplicationId: createdApp.id,
+      leadFields: expectedLead,
+    });
+  });
+
+  it('rejects impossible dates, prevents invalid duplicates from blocking valid rows, and warns on unsupported/ambiguous pay', async () => {
+    expect(parseImportCompensation('CAD 120k')).toEqual({
+      compMin: 120_000,
+      compCurrency: 'CAD',
+      compUnit: 'year',
+    });
+    expect(parseImportCompensation('EUR 85000 per year')).toEqual({
+      compMin: 85_000,
+      compCurrency: 'EUR',
+      compUnit: 'year',
+    });
+    expect(parseImportCompensation('£2,500 per month')).toEqual({
+      compMin: 2500,
+      compCurrency: 'GBP',
+      compUnit: 'month',
+    });
+    expect(parseImportCompensation('€85.000')).toEqual({
+      compMin: 85_000,
+      compCurrency: 'EUR',
+      compUnit: 'year',
+    });
+    expect(parseImportCompensation('120000')).toEqual({
+      compMin: 120_000,
+      compCurrency: 'USD',
+      compUnit: 'year',
+    });
+    expect(parseImportCompensation('$50/hr')).toEqual({
+      compMin: 50,
+      compCurrency: 'USD',
+      compUnit: 'hour',
+    });
+    expect(parseImportCompensation('JPY 10000000').warning).toMatch(/Unsupported currency/i);
+    expect(parseImportCompensation('2,500').warning).toMatch(/Ambiguous payment period/i);
+
+    const csv = [
+      'URL,Title,Applied Date,Follow-up Date,Salary',
+      'https://jobs.example.com/item,Bad Applied,"Feb 30, 2026",,CAD 120k',
+      'https://jobs.example.com/item,Bad Followup,,2026-02-31,CAD 120k',
+      'https://jobs.example.com/item,Valid Role,Nov 2 2026,2027-01-05,JPY 10000000',
+    ].join('\n');
+    const planned = planEnhancedCsvText(csv);
+    expect(planned.rows.map((r) => r.ok)).toEqual([false, false, true]);
+
+    const onAddUrl = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
+    const { dialog } = setup(onAddUrl);
+    fireEvent.change(within(dialog).getByLabelText('CSV text'), { target: { value: csv } });
+    expect(within(dialog).getByText(/Applied date: Feb 30, 2026/)).toBeTruthy();
+    expect(within(dialog).getByText(/Invalid follow-up date “2026-02-31”/)).toBeTruthy();
+    expect(within(dialog).getByText(/Unsupported currency \(JPY\)/)).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 application' }));
+    await waitFor(() => expect(onAddUrl).toHaveBeenCalledTimes(1));
+    expect(onAddUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://jobs.example.com/item',
+        title: 'Valid Role',
+        notes: 'Compensation: JPY 10000000',
+      }),
+    );
+  });
+
+  it('maps each workbook sheet independently and deduplicates across sheets in All sheets mode', async () => {
+    const buildWorkbook = async (reversed: boolean) => {
+      const zip = new JSZip();
+      const s1 = {
+        name: 'First',
+        rows: [
+          ['URL', 'Title'],
+          ['https://a.example/one', 'One'],
+        ],
+      };
+      const s2 = {
+        name: 'Second',
+        rows: [
+          ['Link', 'Role', 'Notes'],
+          ['https://a.example/two', 'Two', 'Keep note'],
+          ['https://a.example/one', 'Duplicate One', 'Ignored dup'],
+        ],
+      };
+      const ordered = reversed ? [s2, s1] : [s1, s2];
+      zip.file(
+        'xl/workbook.xml',
+        `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${ordered
+          .map((s, i) => `<sheet name="${s.name}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`)
+          .join('')}</sheets></workbook>`,
+      );
+      zip.file(
+        'xl/_rels/workbook.xml.rels',
+        `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${ordered
+          .map(
+            (_s, i) => `<Relationship Id="rId${i + 1}" Target="/xl/worksheets/sheet${i + 1}.xml"/>`,
+          )
+          .join('')}</Relationships>`,
+      );
+      ordered.forEach((s, i) => {
+        zip.file(
+          `xl/worksheets/sheet${i + 1}.xml`,
+          `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${s.rows
+            .map(
+              (r, ri) =>
+                `<row r="${ri + 1}">${r
+                  .map(
+                    (val, ci) =>
+                      `<c r="${String.fromCharCode(65 + ci)}${ri + 1}" t="inlineStr"><is><t>${val}</t></is></c>`,
+                  )
+                  .join('')}</row>`,
+            )
+            .join('')}</sheetData></worksheet>`,
+        );
+      });
+      return new File([await zip.generateAsync({ type: 'uint8array' })], 'multi.xlsx', {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+    };
+
+    for (const reversed of [false, true]) {
+      const onAddUrl = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
+      const { dialog } = setup(onAddUrl);
+      fireEvent.change(within(dialog).getByLabelText('CSV file'), {
+        target: { files: [await buildWorkbook(reversed)] },
+      });
+      const select = await within(dialog).findByLabelText('Workbook sheet');
+      fireEvent.change(select, { target: { value: '__ALL__' } });
+      expect(within(dialog).getByText('2 ready · 1 skipped')).toBeTruthy();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Import 2 applications' }));
+      await waitFor(() => expect(onAddUrl).toHaveBeenCalledTimes(2));
+      expect(onAddUrl.mock.calls.map((c) => c[0])).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ url: 'https://a.example/one' }),
+          expect.objectContaining({ url: 'https://a.example/two', notes: 'Keep note' }),
+        ]),
+      );
+      cleanup();
+    }
   });
 });

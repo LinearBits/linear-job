@@ -117,6 +117,28 @@ func (h *Handler) handleSmartApplyPlan(w http.ResponseWriter, r *http.Request) {
 			"Provide an applicationId, jobId, url, title, or job description to plan an application.")
 		return
 	}
+	if jid := strings.TrimSpace(req.JobID); jid != "" {
+		if _, err := database.ParseUUID(jid); err != nil {
+			httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "invalid_id", "invalid jobId")
+			return
+		}
+		visible, err := h.jobVisibleTo(r.Context(), jid, p.ID)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if !visible {
+			httputil.WriteErrForRequest(w, r, http.StatusNotFound, "not_found", "job not found")
+			return
+		}
+		if h.repo != nil {
+			job, err := h.repo.GetJob(r.Context(), jid)
+			if err != nil || job == nil || (job.OwnerProfileID != "" && job.OwnerProfileID != p.ID) {
+				httputil.WriteErrForRequest(w, r, http.StatusNotFound, "not_found", "job not found")
+				return
+			}
+		}
+	}
 	plan := h.buildSmartApplyPlan(r.Context(), p, req)
 	writeNoStoreJSON(w, http.StatusOK, plan)
 }
@@ -145,9 +167,12 @@ func (h *Handler) buildSmartApplyPlan(ctx context.Context, p *jobcontract.Profil
 	}
 	if jobID != "" {
 		if _, err := database.ParseUUID(jobID); err == nil && h.repo != nil {
-			if loaded, err := h.repo.GetJob(ctx, jobID); err == nil && loaded != nil &&
-				(loaded.OwnerProfileID == "" || loaded.OwnerProfileID == p.ID) {
-				job = loaded
+			visible, verr := h.jobVisibleTo(ctx, jobID, p.ID)
+			if verr == nil && visible {
+				if loaded, err := h.repo.GetJob(ctx, jobID); err == nil && loaded != nil &&
+					(loaded.OwnerProfileID == "" || loaded.OwnerProfileID == p.ID) {
+					job = loaded
+				}
 			}
 		}
 	}

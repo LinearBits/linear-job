@@ -297,7 +297,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			variant, err = h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, label, focus, targetRole, mode, customized, job)
 		}
 		if errors.Is(err, ErrVariantLimit) {
-			writeVariantLimit(w)
+			writeVariantLimit(w, r)
 			return
 		}
 		if err != nil {
@@ -566,7 +566,7 @@ func (h *Handler) handleRewriteBullet(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"rewritten": strings.TrimSpace(rewritten)})
 }
 
-func writeVariantLimit(w http.ResponseWriter) {
-	httputil.WriteErr(w, http.StatusConflict, fmt.Sprintf(
+func writeVariantLimit(w http.ResponseWriter, r *http.Request) {
+	httputil.WriteErrForRequest(w, r, http.StatusConflict, "", fmt.Sprintf(
 		"you can keep up to %d saved versions of a résumé; delete one first", maxSavedVariantsPerResume))
 }

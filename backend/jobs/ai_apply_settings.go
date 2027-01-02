@@ -23,7 +23,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -119,7 +119,7 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -231,7 +231,7 @@ func (h *Handler) handleRevealSiteAccountPassword(w http.ResponseWriter, r *http
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -275,7 +275,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -369,7 +369,7 @@ func (h *Handler) handleDeleteSiteAccount(w http.ResponseWriter, r *http.Request
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

@@ -278,3 +278,75 @@ func TestNewFollowUpDateEndsAnEarlierSnooze(t *testing.T) {
 		t.Fatalf("after a new date: next=%v snoozed=%v", got.NextFollowUpAt, got.SnoozedUntil)
 	}
 }
+
+func TestRepairCanceledRetryingEmailAppliesDryRunAndPreservesOtherStates(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	f.credits(8)
+
+	// 1) Historical canceled email run whose delivery is still retrying (unleased).
+	retryingApp := f.application(`{}`)
+	retryingRun := f.emailRun(retryingApp, aiRunRunning, "", 0)
+	prepRetry, err := f.prepareEmail(retryingApp, retryingRun)
+	if err != nil || prepRetry.Operation == nil {
+		t.Fatalf("prepare retrying = %+v %v", prepRetry, err)
+	}
+	if ok, err := f.repo.RescheduleEmailApply(f.ctx, *prepRetry.Operation, time.Now().Add(time.Minute), "mail temporary error"); err != nil || !ok {
+		t.Fatalf("reschedule retrying = %v %v", ok, err)
+	}
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_ai_apply_runs set status='canceled', reason='canceled by candidate' where id=$1::uuid`, retryingRun); err != nil {
+		t.Fatal(err)
+	}
+
+	// 2) Sent delivery whose run is canceled historically must remain 'sent'.
+	sentApp := f.application(`{}`)
+	sentRun := f.emailRun(sentApp, aiRunRunning, "", 0)
+	prepSent, err := f.prepareEmail(sentApp, sentRun)
+	if err != nil || prepSent.Operation == nil {
+		t.Fatalf("prepare sent = %+v %v", prepSent, err)
+	}
+	if ok, err := f.repo.MarkEmailApplySent(f.ctx, *prepSent.Operation, "provider-123"); err != nil || !ok {
+		t.Fatalf("mark sent = %v %v", ok, err)
+	}
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_ai_apply_runs set status='canceled' where id=$1::uuid`, sentRun); err != nil {
+		t.Fatal(err)
+	}
+
+	// 3) Actively leased in-flight delivery must remain untouched.
+	leasedApp := f.application(`{}`)
+	leasedRun := f.emailRun(leasedApp, aiRunRunning, "", 0)
+	if prepLeased, err := f.prepareEmail(leasedApp, leasedRun); err != nil || prepLeased.Operation == nil {
+		t.Fatalf("prepare leased = %+v %v", prepLeased, err)
+	}
+	if _, err := f.pool.Exec(f.ctx, `update jobs.jobtrace_ai_apply_runs set status='canceled' where id=$1::uuid`, leasedRun); err != nil {
+		t.Fatal(err)
+	}
+
+	// 4) Canceled before delivery was prepared has nothing to repair.
+	neverPreparedApp := f.application(`{}`)
+	_ = f.emailRun(neverPreparedApp, aiRunCanceled, "", 0)
+
+	wouldRepair, err := f.repo.CountCanceledRetryingEmailApplies(f.ctx)
+	if err != nil || wouldRepair != 1 {
+		t.Fatalf("dry-run count = %d %v, want 1", wouldRepair, err)
+	}
+	repaired, err := f.repo.RepairCanceledRetryingEmailApplies(f.ctx)
+	if err != nil || repaired != 1 {
+		t.Fatalf("repaired = %d %v, want 1", repaired, err)
+	}
+	if got := f.get(retryingRun); got.Status != aiRunNeedsUser || got.Reason != "email-review" {
+		t.Fatalf("repaired run = %s/%s, want needs_user/email-review", got.Status, got.Reason)
+	}
+	if state, _ := f.emailDelivery(retryingApp); state != "needs_review" {
+		t.Fatalf("repaired delivery = %q, want needs_review", state)
+	}
+	if state, _ := f.emailDelivery(sentApp); state != "sent" {
+		t.Fatalf("sent delivery = %q, want sent", state)
+	}
+	if state, _ := f.emailDelivery(leasedApp); state != "sending" {
+		t.Fatalf("leased delivery = %q, want sending", state)
+	}
+	// Idempotent second dry-run reports 0 discrepancies.
+	if remaining, err := f.repo.CountCanceledRetryingEmailApplies(f.ctx); err != nil || remaining != 0 {
+		t.Fatalf("second dry-run = %d %v, want 0", remaining, err)
+	}
+}

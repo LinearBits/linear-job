@@ -367,202 +367,192 @@ export function WorkSearchExportDialog({
             }
           >
             {building ? null : <FileDownIcon className="size-4" aria-hidden />}
-            {building
-              ? 'Generating…'
-              : effectiveFormat === 'csv'
-                ? 'Download CSV'
-                : 'Download PDF'}
+            {building ? 'Generating…' : effectiveFormat === 'csv' ? 'Download CSV' : 'Download PDF'}
           </Button>
         </>
       }
     >
       {loadError || manualError ? (
-            <div className="flex flex-col gap-3 rounded-xl border border-edge border-s-2 border-s-bad bg-panel2 p-4">
-              <p className="flex items-start gap-2 text-[length:var(--fs-xs)] font-semibold text-bad">
-                <AlertTriangleIcon className="mt-px size-4 shrink-0" aria-hidden />
-                {loadError
-                  ? 'Couldn’t load your full application history — exporting now would produce an incomplete record.'
-                  : 'Couldn’t load the activities you logged by hand — exporting now would produce an incomplete record.'}
-              </p>
-              <p className="text-[length:var(--fs-xs)] text-ink2">{loadError || manualError}</p>
-              <Button
-                className="self-start"
-                onClick={() => {
-                  if (loadError) {
-                    setProgress(null);
-                    void appsQuery.refetch();
-                  }
-                  if (manualError) manual.retry();
-                }}
-              >
-                Retry
-              </Button>
-            </div>
-          ) : apps === null || manualActivities === null ? (
-            <div className="flex items-center justify-center gap-2.5 py-12 text-[length:var(--fs-xs)] text-ink2">
-              <Loader2Icon
-                className="size-4 animate-spin text-[var(--jh,var(--accent))]"
-                aria-hidden
-              />
-              {progress
-                ? `Loading applications… ${progress.loaded} of ${progress.total}`
-                : 'Loading applications…'}
-            </div>
-          ) : (
-            <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_18.5rem]">
-              <div className="flex min-w-0 flex-col gap-4">
-                <p className="flex items-start gap-2 rounded-lg bg-[var(--jobs-muted-fill)] px-3 py-2.5 text-[length:var(--fs-xs)] leading-snug text-ink2">
-                  <ShieldCheckIcon className="mt-px size-3.5 shrink-0 text-good" aria-hidden />
-                  <span>
-                    ID and SSN fields are always left blank — fill them in by hand after
-                    downloading. Nothing sensitive is stored or sent.
+        <div className="flex flex-col gap-3 rounded-xl border border-edge border-s-2 border-s-bad bg-panel2 p-4">
+          <p className="flex items-start gap-2 text-[length:var(--fs-xs)] font-semibold text-bad">
+            <AlertTriangleIcon className="mt-px size-4 shrink-0" aria-hidden />
+            {loadError
+              ? 'Couldn’t load your full application history — exporting now would produce an incomplete record.'
+              : 'Couldn’t load the activities you logged by hand — exporting now would produce an incomplete record.'}
+          </p>
+          <p className="text-[length:var(--fs-xs)] text-ink2">{loadError || manualError}</p>
+          <Button
+            className="self-start"
+            onClick={() => {
+              if (loadError) {
+                setProgress(null);
+                void appsQuery.refetch();
+              }
+              if (manualError) manual.retry();
+            }}
+          >
+            Retry
+          </Button>
+        </div>
+      ) : apps === null || manualActivities === null ? (
+        <div className="flex items-center justify-center gap-2.5 py-12 text-[length:var(--fs-xs)] text-ink2">
+          <Loader2Icon className="size-4 animate-spin text-[var(--jh,var(--accent))]" aria-hidden />
+          {progress
+            ? `Loading applications… ${progress.loaded} of ${progress.total}`
+            : 'Loading applications…'}
+        </div>
+      ) : (
+        <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_18.5rem]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <p className="flex items-start gap-2 rounded-lg bg-[var(--jobs-muted-fill)] px-3 py-2.5 text-[length:var(--fs-xs)] leading-snug text-ink2">
+              <ShieldCheckIcon className="mt-px size-3.5 shrink-0 text-good" aria-hidden />
+              <span>
+                ID and SSN fields are always left blank — fill them in by hand after downloading.
+                Nothing sensitive is stored or sent.
+              </span>
+            </p>
+
+            <section className="grid gap-2">
+              <StepHeading step={1}>Your name, as on your claim</StepHeading>
+              <div className="grid grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,1fr)] gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className={labelClass}>First name</span>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className={inputClass}
+                    placeholder={nameLoaded ? undefined : 'First'}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className={labelClass}>MI</span>
+                  <input
+                    type="text"
+                    value={middleInitial}
+                    maxLength={1}
+                    onChange={(e) => setMiddleInitial(e.target.value)}
+                    className={cn(inputClass, 'text-center')}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className={labelClass}>Last name</span>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className={inputClass}
+                    placeholder={nameLoaded ? undefined : 'Last'}
+                  />
+                </label>
+              </div>
+            </section>
+
+            <section className="grid gap-2">
+              <StepHeading step={2}>State and benefit weeks</StepHeading>
+              <div className="grid gap-2.5">
+                <label className="flex flex-col gap-1">
+                  <span className={labelClass}>State</span>
+                  <select
+                    value={state}
+                    onChange={(e) => handleStateChange(e.target.value as StateCode)}
+                    className={inputClass}
+                  >
+                    {WORK_SEARCH_STATE_LIST.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="flex flex-col gap-1">
+                  <span id="work-search-period-label" className={labelClass}>
+                    Period
                   </span>
-                </p>
-
-                <section className="grid gap-2">
-                  <StepHeading step={1}>Your name, as on your claim</StepHeading>
-                  <div className="grid grid-cols-[minmax(0,1fr)_3.25rem_minmax(0,1fr)] gap-2">
+                  <PillChoiceGroup
+                    aria-labelledby="work-search-period-label"
+                    value={preset}
+                    onChange={setPreset}
+                    showIndicator={false}
+                    options={[
+                      { value: 'last4', label: '4w' },
+                      { value: 'last8', label: '8w' },
+                      { value: 'last12', label: '12w' },
+                      { value: 'all', label: 'All' },
+                      { value: 'custom', label: 'Custom' },
+                    ]}
+                  />
+                </div>
+                {preset === 'custom' && (
+                  <div className="grid grid-cols-2 gap-2">
                     <label className="flex flex-col gap-1">
-                      <span className={labelClass}>First name</span>
+                      <span className={labelClass}>From</span>
                       <input
-                        type="text"
-                        value={firstName}
-                        onChange={(e) => setFirstName(e.target.value)}
+                        type="date"
+                        min="1900-01-01"
+                        max="9999-12-31"
+                        value={customFrom}
+                        onChange={(e) => setCustomFrom(e.target.value)}
                         className={inputClass}
-                        placeholder={nameLoaded ? undefined : 'First'}
                       />
                     </label>
                     <label className="flex flex-col gap-1">
-                      <span className={labelClass}>MI</span>
+                      <span className={labelClass}>To</span>
                       <input
-                        type="text"
-                        value={middleInitial}
-                        maxLength={1}
-                        onChange={(e) => setMiddleInitial(e.target.value)}
-                        className={cn(inputClass, 'text-center')}
-                      />
-                    </label>
-                    <label className="flex flex-col gap-1">
-                      <span className={labelClass}>Last name</span>
-                      <input
-                        type="text"
-                        value={lastName}
-                        onChange={(e) => setLastName(e.target.value)}
+                        type="date"
+                        min="1900-01-01"
+                        max="9999-12-31"
+                        value={customTo}
+                        onChange={(e) => setCustomTo(e.target.value)}
                         className={inputClass}
-                        placeholder={nameLoaded ? undefined : 'Last'}
                       />
                     </label>
-                  </div>
-                </section>
-
-                <section className="grid gap-2">
-                  <StepHeading step={2}>State and benefit weeks</StepHeading>
-                  <div className="grid gap-2.5">
-                    <label className="flex flex-col gap-1">
-                      <span className={labelClass}>State</span>
-                      <select
-                        value={state}
-                        onChange={(e) => handleStateChange(e.target.value as StateCode)}
-                        className={inputClass}
-                      >
-                        {WORK_SEARCH_STATE_LIST.map((s) => (
-                          <option key={s.code} value={s.code}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="flex flex-col gap-1">
-                      <span id="work-search-period-label" className={labelClass}>
-                        Period
-                      </span>
-                      <PillChoiceGroup
-                        aria-labelledby="work-search-period-label"
-                        value={preset}
-                        onChange={setPreset}
-                        showIndicator={false}
-                        options={[
-                          { value: 'last4', label: '4w' },
-                          { value: 'last8', label: '8w' },
-                          { value: 'last12', label: '12w' },
-                          { value: 'all', label: 'All' },
-                          { value: 'custom', label: 'Custom' },
-                        ]}
-                      />
-                    </div>
-                    {preset === 'custom' && (
-                      <div className="grid grid-cols-2 gap-2">
-                        <label className="flex flex-col gap-1">
-                          <span className={labelClass}>From</span>
-                          <input
-                            type="date"
-                            min="1900-01-01"
-                            max="9999-12-31"
-                            value={customFrom}
-                            onChange={(e) => setCustomFrom(e.target.value)}
-                            className={inputClass}
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1">
-                          <span className={labelClass}>To</span>
-                          <input
-                            type="date"
-                            min="1900-01-01"
-                            max="9999-12-31"
-                            value={customTo}
-                            onChange={(e) => setCustomTo(e.target.value)}
-                            className={inputClass}
-                          />
-                        </label>
-                        {customRangeError && (
-                          <p
-                            role="alert"
-                            className="col-span-2 text-[length:var(--fs-xs)] text-bad"
-                          >
-                            {customRangeError}
-                          </p>
-                        )}
-                      </div>
+                    {customRangeError && (
+                      <p role="alert" className="col-span-2 text-[length:var(--fs-xs)] text-bad">
+                        {customRangeError}
+                      </p>
                     )}
                   </div>
-                </section>
-
-                <WorkSearchFormatSection
-                  spec={spec}
-                  hasOfficial={hasOfficial}
-                  effectiveFormat={effectiveFormat}
-                  formCopies={formCopies}
-                  keepFillable={keepFillable}
-                  missingDateBase={missingDateBase}
-                  useCreatedAtFallback={useCreatedAtFallback}
-                  choiceClass={choiceClass}
-                  onFormatChange={setFormat}
-                  onKeepFillableChange={setKeepFillable}
-                  onFallbackChange={setUseCreatedAtFallback}
-                />
+                )}
               </div>
+            </section>
 
-              <WorkSearchExportPreview
-                spec={spec}
-                range={range}
-                weeks={grouped.weeks}
-                outsideRangeCount={grouped.outsideRange.length}
-                effectiveFormat={effectiveFormat}
-                formCopies={formCopies}
-                totalPrinted={totalPrinted}
-                deficientCount={deficientCount}
-                notSubmittedCount={notSubmittedCount}
-                missingDateBase={missingDateBase}
-                useCreatedAtFallback={useCreatedAtFallback}
-              />
+            <WorkSearchFormatSection
+              spec={spec}
+              hasOfficial={hasOfficial}
+              effectiveFormat={effectiveFormat}
+              formCopies={formCopies}
+              keepFillable={keepFillable}
+              missingDateBase={missingDateBase}
+              useCreatedAtFallback={useCreatedAtFallback}
+              choiceClass={choiceClass}
+              onFormatChange={setFormat}
+              onKeepFillableChange={setKeepFillable}
+              onFallbackChange={setUseCreatedAtFallback}
+            />
+          </div>
 
-              {buildError && (
-                <p role="alert" className="text-[length:var(--fs-xs)] text-bad md:col-span-2">
-                  {buildError}
-                </p>
-              )}
-            </div>
+          <WorkSearchExportPreview
+            spec={spec}
+            range={range}
+            weeks={grouped.weeks}
+            outsideRangeCount={grouped.outsideRange.length}
+            effectiveFormat={effectiveFormat}
+            formCopies={formCopies}
+            totalPrinted={totalPrinted}
+            deficientCount={deficientCount}
+            notSubmittedCount={notSubmittedCount}
+            missingDateBase={missingDateBase}
+            useCreatedAtFallback={useCreatedAtFallback}
+          />
+
+          {buildError && (
+            <p role="alert" className="text-[length:var(--fs-xs)] text-bad md:col-span-2">
+              {buildError}
+            </p>
           )}
+        </div>
+      )}
     </JobsDialog>
   );
 }

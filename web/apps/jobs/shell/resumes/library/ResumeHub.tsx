@@ -204,7 +204,9 @@ export function ResumeHub(props: ResumeHubProps) {
                 <button
                   tabIndex={0}
                   type="button"
-                  onClick={() => openJobsTool('resume-fit-matrix', { resumeId: defaultId ?? resumes[0]?.id })}
+                  onClick={() =>
+                    openJobsTool('resume-fit-matrix', { resumeId: defaultId ?? resumes[0]?.id })
+                  }
                   className="jobs-btn-soft"
                   title="Compare résumé fit and audit bullet impact"
                 >

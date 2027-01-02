@@ -175,25 +175,84 @@ export function parseImportStatus(value: string): ApplicationStatus | null {
   return key ? (STATUS_WORDS[key] ?? null) : null;
 }
 
-/** An applied date as YYYY-MM-DD, or null when the cell is not a date. */
+const MONTH_NUMBERS: Record<string, number> = {
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+};
+
+/** Canonical dedup key for an import row (`jobId` or normalized HTTP URL), or null when invalid. */
+export function importLinkKey(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const jobId = linearBitsJobId(trimmed);
+  if (jobId) return jobId;
+  return parseHttpUrl(trimmed)?.toString() ?? null;
+}
+
+/** An applied date as YYYY-MM-DD, or null when the cell is not a valid calendar date. */
 export function parseImportDate(value: string): string | null {
   const text = value.trim();
   if (!text) return null;
   const iso = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:$|[T\s])/.exec(text);
-  const us = /^(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})$/.exec(text);
   if (iso) return importCalendarDate(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+  const us = /^(\d{1,2})[-/](\d{1,2})[-/](\d{2}|\d{4})$/.exec(text);
   if (us) {
     const year = Number(us[3]) < 100 ? 2000 + Number(us[3]) : Number(us[3]);
     return importCalendarDate(year, Number(us[1]), Number(us[2]));
   }
-  // "Mar 5, 2026" parses as local midnight: its UTC date is the day before east of UTC.
-  const parsed = new Date(text);
-  return Number.isFinite(parsed.getTime())
-    ? importCalendarDate(parsed.getFullYear(), parsed.getMonth() + 1, parsed.getDate())
-    : null;
+  const monthFirst = /^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,\s*|\s+)(\d{4})(?:$|\s)/.exec(
+    text,
+  );
+  if (monthFirst) {
+    const month = MONTH_NUMBERS[monthFirst[1]!.toLowerCase()];
+    return month ? importCalendarDate(Number(monthFirst[3]), month, Number(monthFirst[2])) : null;
+  }
+  const dayFirst = /^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?(?:,\s*|\s+)(\d{4})(?:$|\s)/.exec(
+    text,
+  );
+  if (dayFirst) {
+    const month = MONTH_NUMBERS[dayFirst[2]!.toLowerCase()];
+    return month ? importCalendarDate(Number(dayFirst[3]), month, Number(dayFirst[1])) : null;
+  }
+  return null;
 }
 
 function importCalendarDate(year: number, month: number, day: number): string | null {
+  if (
+    !Number.isInteger(year) ||
+    !Number.isInteger(month) ||
+    !Number.isInteger(day) ||
+    year < 1900 ||
+    year > 9999 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31
+  ) {
+    return null;
+  }
   const date = new Date(0);
   date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year &&
@@ -231,7 +290,13 @@ export type ImportRow =
       title: string;
       company: string;
       reason: string;
+      note?: string | null;
     };
+
+export interface PlanCsvImportOptions {
+  /** Extra skip/validation reason for a row; returning a string marks the row invalid before URL deduplication. */
+  excludeLine?: (line: number) => string | null;
+}
 
 export interface ImportPlan {
   rows: ImportRow[];
@@ -256,7 +321,7 @@ const STAGE_LABEL: Record<ApplicationStatus, string> = {
 };
 
 /** Reads a CSV into rows to import, each valid or skipped with its reason. */
-export function planCsvImport(text: string): ImportPlan {
+export function planCsvImport(text: string, options?: PlanCsvImportOptions): ImportPlan {
   const table = parseCsv(text);
   const [header, ...data] = table;
   if (!header) {
@@ -287,20 +352,24 @@ export function planCsvImport(text: string): ImportPlan {
     const jobId = linearBitsJobId(rawUrl);
     const url = jobId ? null : parseHttpUrl(rawUrl);
     if (!jobId && !url) return { ...base, ok: false, reason: 'Not a web link' };
-    const key = jobId ?? url!.toString();
-    const earlier = seen.get(key);
-    if (earlier !== undefined) {
-      return { ...base, ok: false, reason: `Same link as row ${earlier}` };
-    }
-    seen.set(key, line);
     const company = rawCompany || (url ? companyFromUrl(url) : '');
+    const preExclusion = options?.excludeLine?.(line);
+    if (preExclusion) {
+      return { ...base, company, ok: false, reason: preExclusion };
+    }
     if (!jobId && !title) return { ...base, company, ok: false, reason: 'No role title' };
     const notes: string[] = [];
     const rawStatus = cell(row, 'status');
     const rawAppliedDate = cell(row, 'applied');
     const appliedOn = parseImportDate(rawAppliedDate);
     if (rawAppliedDate && !appliedOn) {
-      return { ...base, company, ok: false, reason: 'Invalid applied date' };
+      return {
+        ...base,
+        company,
+        ok: false,
+        reason: 'Invalid applied date',
+        note: `Applied date: ${rawAppliedDate}`,
+      };
     }
     const status = parseImportStatus(rawStatus);
     // A closed role (rejected, withdrawn) would land in the active pipeline as
@@ -318,6 +387,12 @@ export function planCsvImport(text: string): ImportPlan {
         reason: `${STAGE_LABEL[status]}: closed roles are not imported`,
       };
     }
+    const key = jobId ?? url!.toString();
+    const earlier = seen.get(key);
+    if (earlier !== undefined) {
+      return { ...base, company, ok: false, reason: `Same link as row ${earlier}` };
+    }
+    seen.set(key, line);
     if (rawStatus && !status) notes.push(`Unknown stage “${rawStatus}”`);
     let stage: ImportStage = status === 'saved' ? 'saved' : status ? 'applied' : 'saved';
     if (!status && appliedOn) stage = 'applied';

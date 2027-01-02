@@ -71,7 +71,7 @@ jobs:
         with:
           version: v2.16.0
           working-directory: linear-job/backend
-          args: ${{ github.event_name == 'pull_request' && '--config .golangci.yml --new-from-rev=HEAD^1' || '--config .golangci.yml' }}
+          args: --config .golangci.yml
 
   check-web-arch:
     needs: host
@@ -100,6 +100,19 @@ jobs:
       - run: node scripts/check-sqlc-unused.mjs
       - run: node scripts/check-arch.mjs
       - run: node ../linear-bits/scripts/check-case-hazards.mjs --root .
+
+  check-web-standalone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm --prefix web install --no-audit --no-fund --no-package-lock
+      - run: make web-typecheck
 
   browser:
     runs-on: ubuntu-latest

@@ -1,7 +1,9 @@
 # Jobs web code
 
-React and TypeScript source that the [LinearBits](https://github.com/LinearBits/linear-bits) web project
-imports. It has no `package.json` or build of its own.
+React and TypeScript source for Linear Jobs (`@linearbits/jobs-web`), imported by the
+[LinearBits](https://github.com/LinearBits/linear-bits) web host (`-tags jobs_embedded` / `@jobs/*`)
+and also runnable standalone via `web/package.json`, `web/vite.config.ts`, `web/standalone/`, and
+`web/host-contracts/`.
 
 | Path                            | Import name        | Contents                                       |
 | ------------------------------- | ------------------ | ---------------------------------------------- |
@@ -9,11 +11,21 @@ imports. It has no `package.json` or build of its own.
 | `jobsPlatform/`                 | `@jobs-platform/*` | The [operator console](jobsPlatform/README.md) |
 | `modules/career/career-jobs/`   | found by the host  | Adds the Jobs pages to the host's navigation   |
 | `modules/career/resume-parser/` | found by the host  | Adds the résumé parser page                    |
+| `standalone/`                   | `@/*`              | Standalone runtime, auth, shell, and surfaces  |
 
 ## Run and test
 
-Start the app from the host, as described in [Run the app](../docs/DEVELOPMENT.md#run-the-app). Then, from
-the root of this repository:
+From the root of this repository (Node `24.19.0`):
+
+```bash
+npm --prefix web run dev
+npm --prefix web run typecheck
+npm --prefix web test
+npm --prefix web run build
+make web-arch
+```
+
+When developing against the host app (`linear-bits`), run the embedded suite from the root of this repository:
 
 ```bash
 npm --prefix ../linear-bits/web run test:jobs -- <file>

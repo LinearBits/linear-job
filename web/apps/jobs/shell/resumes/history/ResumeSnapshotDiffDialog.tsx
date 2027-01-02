@@ -132,49 +132,49 @@ export function ResumeSnapshotDiffDialog({
         </>
       }
     >
-        {snapshot.note ? (
-          <p className="rounded-lg border border-edge bg-surface px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
-            Note: {snapshot.note}
-          </p>
-        ) : null}
+      {snapshot.note ? (
+        <p className="rounded-lg border border-edge bg-surface px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
+          Note: {snapshot.note}
+        </p>
+      ) : null}
 
-        <div className="rounded-xl border border-edge bg-surface p-3">
-          <p className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-            Section changes ({changes.length})
+      <div className="rounded-xl border border-edge bg-surface p-3">
+        <p className="mb-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
+          Section changes ({changes.length})
+        </p>
+        {changes.length === 0 ? (
+          <p className="text-[length:var(--fs-xs)] text-ink3">
+            Snapshot matches the current editor state.
           </p>
-          {changes.length === 0 ? (
-            <p className="text-[length:var(--fs-xs)] text-ink3">
-              Snapshot matches the current editor state.
-            </p>
-          ) : (
-            <ul className="grid gap-1 text-[length:var(--fs-xs)] text-ink2">
-              {changes.map((c) => (
-                <li key={c.section}>
-                  <strong>{c.label}:</strong> {c.detail}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        ) : (
+          <ul className="grid gap-1 text-[length:var(--fs-xs)] text-ink2">
+            {changes.map((c) => (
+              <li key={c.section}>
+                <strong>{c.label}:</strong> {c.detail}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-edge bg-panel p-3">
-            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
-              Snapshot ({snapshot.label})
-            </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink2">
-              {resumeMarkdown(snapshot.mapping)}
-            </pre>
-          </div>
-          <div className="rounded-xl border border-edge bg-panel p-3">
-            <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
-              Current editor ({currentTitle})
-            </p>
-            <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink">
-              {resumeMarkdown(currentMapping)}
-            </pre>
-          </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-xl border border-edge bg-panel p-3">
+          <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
+            Snapshot ({snapshot.label})
+          </p>
+          <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink2">
+            {resumeMarkdown(snapshot.mapping)}
+          </pre>
         </div>
+        <div className="rounded-xl border border-edge bg-panel p-3">
+          <p className="mb-2 text-[length:var(--fs-xs)] font-semibold text-ink3">
+            Current editor ({currentTitle})
+          </p>
+          <pre className="max-h-80 overflow-auto whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-ink">
+            {resumeMarkdown(currentMapping)}
+          </pre>
+        </div>
+      </div>
     </JobsDialog>
   );
 }

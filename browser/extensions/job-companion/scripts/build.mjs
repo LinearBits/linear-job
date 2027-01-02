@@ -147,6 +147,8 @@ const workerSources = [
   'background-sites.js',
   'background-templates.js',
   'background-toolkit.js',
+  'leetcode-room-catalog.js',
+  'background-leetcode.js',
   'background-checked-tabs.js',
   'background-upsert.js',
   'background-messages.js',
@@ -215,6 +217,19 @@ for (const [target, manifestFile] of Object.entries(targets)) {
     cp(path.join(root, 'job-overlay-tools.js'), path.join(targetDir, 'job-overlay-tools.js')),
     cp(path.join(root, 'job-overlay-render.js'), path.join(targetDir, 'job-overlay-render.js')),
     cp(path.join(root, 'job-overlay.js'), path.join(targetDir, 'job-overlay.js')),
+    cp(path.join(root, 'leetcode-room-overlay.js'), path.join(targetDir, 'leetcode-room-overlay.js')),
+    cp(path.join(root, 'leetcode-content.js'), path.join(targetDir, 'leetcode-content.js')),
+    cp(path.join(root, 'leetcode-content.css'), path.join(targetDir, 'leetcode-content.css')),
+    (async () => {
+      const catalogSource = await readFile(path.join(root, 'leetcode-room-catalog.js'), 'utf8');
+      const outputCatalog = workspace
+        ? catalogSource.replace(
+            "const DEFAULT_LEARN_ORIGIN = 'https://linearbits.com';",
+            `const DEFAULT_LEARN_ORIGIN = ${JSON.stringify(workspace.origin)};`,
+          )
+        : catalogSource;
+      await writeFile(path.join(targetDir, 'leetcode-room-catalog.js'), outputCatalog);
+    })(),
     cp(path.join(root, 'linearbits-bridge.js'), path.join(targetDir, 'linearbits-bridge.js')),
     cp(path.join(root, 'popup.css'), path.join(targetDir, 'popup.css')),
     cp(path.join(root, 'tokens.css'), path.join(targetDir, 'tokens.css')),
@@ -289,6 +304,7 @@ for (const [target, manifestFile] of Object.entries(targets)) {
       'popup-template-fields.js',
       'popup-templates.js',
       'popup-starters.js',
+      'popup-tools-leetcode.js',
       'popup-brief.js',
       'popup-tools.js',
       'popup-home.js',

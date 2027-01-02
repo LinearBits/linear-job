@@ -6,8 +6,175 @@ import { ADOPTED_KEYS, DEVICE_SITE_KEYS } from './background-constants.js';
 import { SITES_ALARM } from './background-sites.js';
 import { NUDGES_KEY, NUDGE_ALARM, SPRINT_ALARM, SPRINT_KEY } from './background-toolkit.js';
 
+const PROTECTED_ARCHIVE_KEY_FALLBACKS = [
+  'linearJobNotesTags',
+  'linearJobCustomRules',
+  'linearJobSnippetsV1',
+];
+
+const LEGACY_ARCHIVE_KEY = 'legacy:unidentified';
+const LEGACY_ARRAY_CAPS = {
+  linearJobSnapshotsV1: 25,
+  linearJobRecentJobsV1: 5,
+  linearJobCustomRules: 50,
+  linearJobSnippetsV1: 100,
+  linearJobOutbox: 100,
+  linearJobDeadLetters: 100,
+  linearJobHistoryV1: 600,
+  linearJobLaterV1: 200,
+  linearJobCopiesV1: 25,
+  linearJobStoriesV1: 100,
+  linearJobNudgesV1: 50,
+  linearJobTemplatesV1: 100,
+  linearJobActivityV1: 500,
+  linearJobCompareV1: 4,
+};
+
+function hasNonEmptyWorkValue(value) {
+  if (Array.isArray(value)) return value.length > 0;
+  if (isRecord(value)) return Object.keys(value).length > 0;
+  return value != null && value !== '';
+}
+
 function captureModeOf(value) {
   return value === 'automatic' || value === 'ask' ? value : 'manual';
+}
+
+function legacyItemIdentity(item) {
+  if (item == null) return '';
+  if (typeof item !== 'object') return `p:${String(item)}`;
+  for (const field of ['clientEventId', 'id', 'canonicalUrl', 'url', 'key', 'selector', 'name', 'title']) {
+    const val = typeof item[field] === 'string' ? item[field].trim() : '';
+    if (val) return `${field}:${val}`;
+  }
+  try {
+    return `j:${JSON.stringify(item)}`;
+  } catch {
+    return '';
+  }
+}
+
+function mergeNotesTagsMap(currentMap, legacyMap) {
+  const cur = isRecord(currentMap) ? { ...currentMap } : {};
+  const leg = isRecord(legacyMap) ? legacyMap : {};
+  for (const [key, entry] of Object.entries(leg)) {
+    if (!isRecord(entry)) continue;
+    const existing = cur[key];
+    if (!isRecord(existing)) {
+      cur[key] = entry;
+      continue;
+    }
+    const existingNotes = typeof existing.notes === 'string' ? existing.notes : '';
+    const legacyNotes = typeof entry.notes === 'string' ? entry.notes : '';
+    const mergedTags = Array.from(
+      new Set([
+        ...(Array.isArray(existing.tags) ? existing.tags : []),
+        ...(Array.isArray(entry.tags) ? entry.tags : []),
+      ]),
+    );
+    cur[key] = {
+      ...entry,
+      ...existing,
+      notes: existingNotes.trim() ? existingNotes : legacyNotes,
+      tags: mergedTags,
+    };
+  }
+  return cur;
+}
+
+function mergeDeduplicatedArray(currentArr, legacyArr, maxItems) {
+  const cur = Array.isArray(currentArr) ? [...currentArr] : [];
+  const leg = Array.isArray(legacyArr) ? legacyArr : [];
+  const seen = new Set(cur.map(legacyItemIdentity).filter(Boolean));
+  for (const item of leg) {
+    const id = legacyItemIdentity(item);
+    if (id && seen.has(id)) continue;
+    if (id) seen.add(id);
+    cur.push(item);
+  }
+  return maxItems ? cur.slice(0, maxItems) : cur;
+}
+
+function mergeLegacyScopedValue(key, currentValue, legacyValue, aiApplyStateKey) {
+  if (key === aiApplyStateKey) return currentValue;
+  if (!hasNonEmptyWorkValue(legacyValue)) return currentValue;
+  if (key === 'linearJobNotesTags') return mergeNotesTagsMap(currentValue, legacyValue);
+  if (key === 'linearJobScratchV1') {
+    const existing = typeof currentValue === 'string' ? currentValue : '';
+    const older = typeof legacyValue === 'string' ? legacyValue : '';
+    return existing.trim() ? existing : older;
+  }
+  if (Array.isArray(legacyValue) || Array.isArray(currentValue)) {
+    return mergeDeduplicatedArray(currentValue, legacyValue, LEGACY_ARRAY_CAPS[key]);
+  }
+  if (isRecord(legacyValue)) {
+    return isRecord(currentValue) ? { ...legacyValue, ...currentValue } : { ...legacyValue };
+  }
+  return hasNonEmptyWorkValue(currentValue) ? currentValue : legacyValue;
+}
+
+function summarizeLegacyArchive(archive, { outboxKey, deadLetterKey, aiApplyStateKey }) {
+  if (!isRecord(archive)) return { present: false, totalItems: 0 };
+  const recordLen = (k) => (isRecord(archive[k]) ? Object.keys(archive[k]).length : 0);
+  const arrayLen = (k) => (Array.isArray(archive[k]) ? archive[k].length : 0);
+  const notesCount = recordLen('linearJobNotesTags');
+  const remindersCount = recordLen('linearJobReminders');
+  const snapshotsCount = arrayLen('linearJobSnapshotsV1');
+  const recentJobsCount = arrayLen('linearJobRecentJobsV1');
+  const customRulesCount = arrayLen('linearJobCustomRules');
+  const snippetsCount = arrayLen('linearJobSnippetsV1');
+  const historyCount = arrayLen('linearJobHistoryV1');
+  const laterCount = arrayLen('linearJobLaterV1');
+  const copiesCount = arrayLen('linearJobCopiesV1');
+  const storiesCount = arrayLen('linearJobStoriesV1');
+  const templatesCount = arrayLen('linearJobTemplatesV1');
+  const nudgesCount = arrayLen('linearJobNudgesV1');
+  const checklistsCount = recordLen('linearJobChecklistsV1');
+  const activityCount = arrayLen('linearJobActivityV1');
+  const queuedCount = arrayLen(outboxKey) + arrayLen(deadLetterKey);
+  const hasScratch = Boolean(typeof archive.linearJobScratchV1 === 'string' && archive.linearJobScratchV1.trim());
+  let totalItems =
+    notesCount +
+    remindersCount +
+    snapshotsCount +
+    recentJobsCount +
+    customRulesCount +
+    snippetsCount +
+    historyCount +
+    laterCount +
+    copiesCount +
+    storiesCount +
+    templatesCount +
+    nudgesCount +
+    checklistsCount +
+    activityCount +
+    queuedCount +
+    (hasScratch ? 1 : 0);
+  if (totalItems === 0) {
+    const extraCount = Object.entries(archive).filter(
+      ([k, v]) => k !== aiApplyStateKey && hasNonEmptyWorkValue(v),
+    ).length;
+    totalItems = extraCount;
+  }
+  if (totalItems === 0) return { present: false, totalItems: 0 };
+  return {
+    present: true,
+    totalItems,
+    notesCount,
+    remindersCount,
+    snapshotsCount,
+    recentJobsCount,
+    customRulesCount,
+    snippetsCount,
+    historyCount,
+    laterCount,
+    copiesCount,
+    storiesCount,
+    templatesCount,
+    nudgesCount,
+    queuedCount,
+    hasScratch,
+  };
 }
 
 export function createSettingsManager(deps) {
@@ -47,6 +214,36 @@ export function createSettingsManager(deps) {
     resumeAuthenticationOperations,
     flushOutbox,
   } = deps;
+
+  const PROTECTED_ARCHIVE_KEYS = new Set(
+    [
+      OUTBOX_KEY,
+      DEAD_LETTER_KEY,
+      PENDING_KEY,
+      REMINDERS_KEY,
+      WEEKLY_GOAL_KEY,
+      ...PROTECTED_ARCHIVE_KEY_FALLBACKS,
+    ].filter(Boolean),
+  );
+
+  const archiveHasProtectedWork = (archive) =>
+    isRecord(archive) &&
+    Array.from(PROTECTED_ARCHIVE_KEYS).some((key) => hasNonEmptyWorkValue(archive[key]));
+
+  const selectBoundedArchives = (archives, maxArchives) => {
+    const entries = Object.entries(archives);
+    const protectedKeys = new Set(
+      entries.filter(([, archive]) => archiveHasProtectedWork(archive)).map(([key]) => key),
+    );
+    const disposableCap = Math.max(0, maxArchives - protectedKeys.size);
+    const disposableEntries = entries.filter(([key]) => !protectedKeys.has(key));
+    const disposableKeys = new Set(
+      (disposableCap > 0 ? disposableEntries.slice(-disposableCap) : []).map(([key]) => key),
+    );
+    return Object.fromEntries(
+      entries.filter(([key]) => protectedKeys.has(key) || disposableKeys.has(key)),
+    );
+  };
 
   let cachedAppBase = DEFAULT_SETTINGS.appBase;
   let cachedAppBaseLoaded = false;
@@ -227,10 +424,128 @@ export function createSettingsManager(deps) {
       ACCOUNT_DATA_KEY,
       AI_APPLY_STATE_KEY,
     ]);
+    const archives = isRecord(stored[ACCOUNT_DATA_KEY]) ? stored[ACCOUNT_DATA_KEY] : {};
     return {
       ...countQueuedUpdates(stored),
       aiApplyBusy: aiApplyBlocksAccountChange(stored[AI_APPLY_STATE_KEY]),
+      legacyArchive: summarizeLegacyArchive(archives[LEGACY_ARCHIVE_KEY], {
+        outboxKey: OUTBOX_KEY,
+        deadLetterKey: DEAD_LETTER_KEY,
+        aiApplyStateKey: AI_APPLY_STATE_KEY,
+      }),
     };
+  }
+
+  function armRestoredAlarms(scoped) {
+    for (const [key, reminder] of Object.entries(scoped[REMINDERS_KEY] || {})) {
+      const when = Date.parse(reminder?.targetDate || '');
+      if (when > Date.now() || reminder?.ring) {
+        extensionApi.alarms?.create?.(`${REMINDER_ALARM_PREFIX}${key}`, {
+          when: Math.max(when, Date.now() + 1000),
+        });
+      }
+    }
+    if (Array.isArray(scoped[NUDGES_KEY]) && scoped[NUDGES_KEY].length) {
+      extensionApi.alarms?.create?.(NUDGE_ALARM, { when: Date.now() + 1000 });
+    }
+  }
+
+  async function exportLegacyArchive() {
+    return withOutboxLock(async () => {
+      const stored = await extensionApi.storage.local.get(ACCOUNT_DATA_KEY);
+      const archives = isRecord(stored[ACCOUNT_DATA_KEY]) ? stored[ACCOUNT_DATA_KEY] : {};
+      const legacy = archives[LEGACY_ARCHIVE_KEY];
+      const summary = summarizeLegacyArchive(legacy, {
+        outboxKey: OUTBOX_KEY,
+        deadLetterKey: DEAD_LETTER_KEY,
+        aiApplyStateKey: AI_APPLY_STATE_KEY,
+      });
+      if (!summary.present) {
+        throw new Error('No older browser data is waiting to be exported.');
+      }
+      const sanitized = {};
+      for (const key of ARCHIVE_SCOPED_KEYS) {
+        if (key !== AI_APPLY_STATE_KEY && hasNonEmptyWorkValue(legacy[key])) {
+          sanitized[key] = legacy[key];
+        }
+      }
+      const payload = {
+        format: 'linear-job-companion-legacy-archive',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        summary,
+        data: sanitized,
+      };
+      return {
+        filename: `job-companion-legacy-archive-${new Date().toISOString().slice(0, 10)}.json`,
+        text: JSON.stringify(payload, null, 2),
+        summary,
+      };
+    });
+  }
+
+  async function restoreLegacyArchive() {
+    return withOutboxLock(async () => {
+      const current = await getSettings();
+      const stored = await extensionApi.storage.local.get([
+        ACCOUNT_ID_KEY,
+        ACCOUNT_DATA_KEY,
+        ...ARCHIVE_SCOPED_KEYS,
+      ]);
+      const accountId = String(stored[ACCOUNT_ID_KEY] || '').trim();
+      if (!current.connectionToken || !accountId) {
+        throw new Error(
+          'Connect your Linear Jobs account before restoring earlier browser data into this profile.',
+        );
+      }
+      const archives = isRecord(stored[ACCOUNT_DATA_KEY]) ? stored[ACCOUNT_DATA_KEY] : {};
+      const legacy = archives[LEGACY_ARCHIVE_KEY];
+      const summary = summarizeLegacyArchive(legacy, {
+        outboxKey: OUTBOX_KEY,
+        deadLetterKey: DEAD_LETTER_KEY,
+        aiApplyStateKey: AI_APPLY_STATE_KEY,
+      });
+      if (!summary.present) {
+        throw new Error('No older browser data is waiting to be restored.');
+      }
+      const updates = {};
+      for (const key of ARCHIVE_SCOPED_KEYS) {
+        if (key === AI_APPLY_STATE_KEY || !hasNonEmptyWorkValue(legacy[key])) continue;
+        updates[key] = mergeLegacyScopedValue(key, stored[key], legacy[key], AI_APPLY_STATE_KEY);
+      }
+      const { [LEGACY_ARCHIVE_KEY]: _removed, ...restArchives } = archives;
+      const nextArchives = stripArchivedBootstrap(restArchives);
+      try {
+        await extensionApi.storage.local.set({
+          ...updates,
+          [ACCOUNT_DATA_KEY]: nextArchives,
+        });
+      } catch (storageError) {
+        if (/quota/i.test(String(storageError?.message || storageError))) {
+          throw new Error(
+            'Extension storage is full, so the older browser data was left untouched in archive.',
+          );
+        }
+        throw storageError;
+      }
+      armRestoredAlarms(updates);
+      return { restored: summary, restoredKeys: Object.keys(updates), legacyArchive: { present: false, totalItems: 0 } };
+    });
+  }
+
+  async function discardLegacyArchive() {
+    return withOutboxLock(async () => {
+      const stored = await extensionApi.storage.local.get(ACCOUNT_DATA_KEY);
+      const archives = isRecord(stored[ACCOUNT_DATA_KEY]) ? stored[ACCOUNT_DATA_KEY] : {};
+      if (!isRecord(archives[LEGACY_ARCHIVE_KEY])) {
+        return { discarded: false, legacyArchive: { present: false, totalItems: 0 } };
+      }
+      const { [LEGACY_ARCHIVE_KEY]: _removed, ...restArchives } = archives;
+      await extensionApi.storage.local.set({
+        [ACCOUNT_DATA_KEY]: stripArchivedBootstrap(restArchives),
+      });
+      return { discarded: true, legacyArchive: { present: false, totalItems: 0 } };
+    });
   }
 
   // "Disconnect and erase local data": every account-scoped key, every archive,
@@ -447,8 +762,7 @@ export function createSettingsManager(deps) {
         );
         const restored = isRecord(archives[accountId]) ? archives[accountId] : {};
         delete archives[accountId];
-        const trimmedEntries = Object.entries(archives).slice(-MAX_ARCHIVED_ACCOUNTS);
-        const boundedArchives = Object.fromEntries(trimmedEntries);
+        const boundedArchives = selectBoundedArchives(archives, MAX_ARCHIVED_ACCOUNTS);
         const defaults = {
           [OUTBOX_KEY]: [],
           [DEAD_LETTER_KEY]: [],
@@ -472,7 +786,6 @@ export function createSettingsManager(deps) {
           ]),
         );
         scoped[AI_APPLY_STATE_KEY] = { ...scoped[AI_APPLY_STATE_KEY], enabled: false };
-        await telemetry.clear();
         try {
           await extensionApi.storage.local.set({
             ...scoped,
@@ -481,17 +794,14 @@ export function createSettingsManager(deps) {
             [SETTINGS_KEY]: nextRecord,
           });
         } catch (storageError) {
-          if (!/quota/i.test(String(storageError?.message || storageError))) throw storageError;
-          await extensionApi.storage.local.set({
-            ...scoped,
-            [ACCOUNT_DATA_KEY]:
-              prevArchiveKey in boundedArchives
-                ? { [prevArchiveKey]: boundedArchives[prevArchiveKey] }
-                : {},
-            [ACCOUNT_ID_KEY]: accountId,
-            [SETTINGS_KEY]: nextRecord,
-          });
+          if (/quota/i.test(String(storageError?.message || storageError))) {
+            throw new Error(
+              'Extension storage is full, so switching accounts could not archive offline queues or saved notes. Keep your current account connected to retry or clear local data first.',
+            );
+          }
+          throw storageError;
         }
+        await telemetry.clear();
         const previousReminders = stored.linearJobReminders || {};
         for (const key of Object.keys(previousReminders)) {
           await extensionApi.alarms?.clear?.(`${REMINDER_ALARM_PREFIX}${key}`);
@@ -576,6 +886,9 @@ export function createSettingsManager(deps) {
     aiApplyRunBusy,
     scrubLegacyVaultCopies,
     localDataSummary,
+    exportLegacyArchive,
+    restoreLegacyArchive,
+    discardLegacyArchive,
     eraseLocalData,
     saveSettings,
     replaceConnectionToken,

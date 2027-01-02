@@ -1,34 +1,28 @@
 # Chrome Web Store submission sheet
 
-Field-by-field values for the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) for **Job Companion 0.10.0**. The listing and disclosure wording follows `listing.md`, `permissions.md`, and `privacy-policy.md`.
+Field-by-field values for the [Developer Dashboard](https://chrome.google.com/webstore/devconsole) for **Job Companion 0.11.1** (source version in `package.json` and `manifest.json`). The listing and disclosure wording follows `listing.md`, `permissions.md`, and `privacy-policy.md`.
 
-> **0.11.0 is not packaged or submitted yet.** The source is `0.11.0` (new look, the Tools tab and the newer Role sections; see `release-notes-0.11.0.md`). Before submitting it: recapture the screenshots, because the popup looks different; run `npm run release:check`; and replace the `0.10.0` values below. It keeps the extension ID and adds no permissions.
+> **Pending owner Chrome Web Store release action (`0.11.0` published -> `0.11.1` ready in source).** `0.11.0` was published on the Chrome Web Store, while `0.11.1` is current in source (`package.json` and `manifest.json`, no new permissions, same extension ID). Before uploading `artifacts/linear-job-chrome-v0.11.1.zip`, the owner must complete Google Chrome Web Store publisher verification, recapture/verify updated store screenshots (including template features against `media/spec.json`), run `npm --prefix browser/extensions/job-companion run release:check`, and enter reviewer credentials below.
 
-## Preflight result (0.10.0)
+## Current release preparation (`0.11.1`)
 
-`0.10.0` retains the existing permissions and opens on **Home**: the detected job with its next step, one search across **97 job sites** (plus custom URLs, drag-to-reorder grid/list), saved searches, daily rounds with an optional reminder, **must-haves check** with copyable questions, side-by-side comparison (up to four jobs), **skipped companies** shared with Linear Jobs, batch-saving open job tabs, and a server-gated **Plan** row in Settings. See `release-notes-0.10.0.md`.
+| Check | Status |
+|-------|--------|
+| Version consistency | `0.11.1` in `package.json` and `manifest.json` |
+| Packaging command | `npm --prefix browser/extensions/job-companion run release:check` |
+| Expected upload artifact | `artifacts/linear-job-chrome-v0.11.1.zip` |
+| Remaining owner prerequisites | Google publisher verification, updated `0.11.1` screenshot capture (`store/media/`), and reviewer test credentials |
 
-| Verified | Result |
-|----------|--------|
-| Local verification | `npm run release:check` passed: 157 JS / 2 JSON checks, 529 Node tests + 128 Vitest tests (657 total), reproducible package build, and all 7 marketplace media checks (`0.10.0` screenshots refreshed in `#31`) |
-| Version consistency | `0.10.0` in `package.json`, `manifest.json`, and `WHATS_NEW.version` |
-| Upload artifact | `artifacts/linear-job-chrome-v0.10.0.zip` (71 files) |
-| Archive contents | manifest, popup HTML/CSS/JS (including `popup-home.{css,js}`, `popup-sites.js`, `popup-sortable.js`, `popup-decide.js`, `popup-portal.{css,js}`, and `popup-apply-studio.{css,js}`), `companion-kit*.js` (including `needs`, `plan`, `search`, and `sites`), `theme-init.js`, `background.bundle.js`, bridge, overlay, watcher, 5 icons, and 7 license/notice files only — no tests, `dist/`, or source maps |
-| Remote code | none; network API requests use the configured Linear Jobs origin, no `eval` or `new Function` |
-| Hardcoded secrets | none found in the packaged bundle |
-| Reviewer credentials | **Required before submit** — maintainer must provide a dedicated test account and pre-generated token in the Developer Dashboard reviewer notes |
+Only one version can be in review. If a draft is still "Pending review", cancel it in the dashboard (Package → Cancel review), upload `artifacts/linear-job-chrome-v0.11.1.zip`, verify `artifacts/SHA256SUMS`, and submit.
 
-Only one version can be in review. If an older draft is still "Pending review", cancel it in the dashboard (Package → Cancel review), then upload the `0.10.0` ZIP and submit. The published version stays live until a review passes. Deploy the matching `linear-job` server release (`#50` and `#51`) **before** publishing so shared skipped companies and the Settings Plan row activate (on older servers, skipped companies stay in the browser and the Plan row stays hidden).
+## Historical release snapshot (`0.10.0`)
 
-## Current package
+`0.10.0` (superseded on Chrome Web Store by `0.11.0`) retained existing permissions and opened on **Home**: the detected job with its next step, one search across **97 job sites** (plus custom URLs, drag-to-reorder grid/list), saved searches, daily rounds with an optional reminder, **must-haves check** with copyable questions, side-by-side comparison (up to four jobs), **skipped companies** shared with Linear Jobs, batch-saving open job tabs, and a server-gated **Plan** row in Settings. See `release-notes-0.10.0.md`.
 
-Version `0.10.0` retains the extension ID and permissions, keeps `compact.css`, and adds Home (97 job sites, grid/list drag reorder, one search, saved searches), daily rounds and optional daily reminder, must-haves check, four-job comparison, skipped companies synced with Linear Jobs, batch save of open job tabs, and the server-driven Plan row in Settings.
-
-## Package tab
-
-Upload `artifacts/linear-job-chrome-v0.10.0.zip`.
-
-SHA-256: `ae580669ca4aee90436aade1a0a1facb2ba21a9b0f0c9dc05564716f5d64e609`
+| Historical check (`0.10.0`) | Recorded result |
+|-----------------------------|-----------------|
+| Local verification | `npm run release:check` passed at `0.10.0` (`#31`) |
+| Historical artifact | `artifacts/linear-job-chrome-v0.10.0.zip` (71 files), SHA-256 `ae580669ca4aee90436aade1a0a1facb2ba21a9b0f0c9dc05564716f5d64e609` |
 
 ## Store listing tab
 

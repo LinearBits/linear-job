@@ -72,7 +72,11 @@ describe('JobsToolsDrawer', () => {
     render(
       <JobsToolsDrawer
         toolId="smart-apply"
-        context={{ title: 'Staff Go Engineer', company: 'Stripe', url: 'https://boards.greenhouse.io/stripe/jobs/1' }}
+        context={{
+          title: 'Staff Go Engineer',
+          company: 'Stripe',
+          url: 'https://boards.greenhouse.io/stripe/jobs/1',
+        }}
         onSelectTool={onSelect}
         onClose={() => {}}
       />,
@@ -107,21 +111,31 @@ describe('JobsToolsDrawer', () => {
         colAdjustedAnnual: 315144,
         effectiveHourly: 170,
         years: [
-          { year: 1, vestPct: 25, base: 210000, bonus: 31500, signOn: 25000, equity: 80000, benefits: 0, grossTotal: 346500, estimatedNet: 244282, colAdjustedGross: 333173 },
+          {
+            year: 1,
+            vestPct: 25,
+            base: 210000,
+            bonus: 31500,
+            signOn: 25000,
+            equity: 80000,
+            benefits: 0,
+            grossTotal: 346500,
+            estimatedNet: 244282,
+            colAdjustedGross: 333173,
+          },
         ],
         equityScenarios: [
-          { label: 'Base (grant value)', multiplier: 1, fourYearTotalComp: 1311000, annualAverageComp: 327750 },
+          {
+            label: 'Base (grant value)',
+            multiplier: 1,
+            fourYearTotalComp: 1311000,
+            annualAverageComp: 327750,
+          },
         ],
       },
     });
 
-    render(
-      <JobsToolsDrawer
-        toolId="offer-modeler"
-        onSelectTool={() => {}}
-        onClose={() => {}}
-      />,
-    );
+    render(<JobsToolsDrawer toolId="offer-modeler" onSelectTool={() => {}} onClose={() => {}} />);
 
     fireEvent.click(screen.getByRole('button', { name: /model 4-year total comp/i }));
     await waitFor(() => {

@@ -300,7 +300,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	profileID := conn.ProfileID
-	store, ok := h.extensionStore(w)
+	store, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}

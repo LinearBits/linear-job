@@ -285,7 +285,7 @@ func (h *Handler) handleAIApplyReadiness(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	if _, ok := h.aiApplyStore(w); !ok {
+	if _, ok := h.aiApplyStore(w, r); !ok {
 		return
 	}
 	vault, err := h.ensureApplyInbox(ctx, p.ID)

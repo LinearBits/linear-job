@@ -65,7 +65,15 @@ export function usePersonalizationAccess(options?: {
       });
     }
     return false;
-  }, [canMark, options?.lede, options?.source, options?.title, premiumUpgrade, signedIn, verifiedAccountId]);
+  }, [
+    canMark,
+    options?.lede,
+    options?.source,
+    options?.title,
+    premiumUpgrade,
+    signedIn,
+    verifiedAccountId,
+  ]);
 
   return useMemo(
     () => ({
@@ -82,6 +90,16 @@ export function usePersonalizationAccess(options?: {
       accountBlocked,
       requireAccount,
     }),
-    [accountBlocked, accountId, auth?.identityEpoch, auth?.impersonating, canMark, pending, requireAccount, signedIn, verifiedAccountId],
+    [
+      accountBlocked,
+      accountId,
+      auth?.identityEpoch,
+      auth?.impersonating,
+      canMark,
+      pending,
+      requireAccount,
+      signedIn,
+      verifiedAccountId,
+    ],
   );
 }

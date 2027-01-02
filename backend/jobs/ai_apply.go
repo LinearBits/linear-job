@@ -108,11 +108,11 @@ func (h *Handler) impersonating(ctx context.Context) bool {
 	return ok && state.IsImpersonating(ctx)
 }
 
-func (h *Handler) aiApplyStore(w http.ResponseWriter) (aiApplyStore, bool) {
+func (h *Handler) aiApplyStore(w http.ResponseWriter, r *http.Request) (aiApplyStore, bool) {
 	store := h.storesView().aiApplyStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "AI Apply is unavailable")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "AI Apply is unavailable")
 		return nil, false
 	}
 	return store, true
@@ -204,7 +204,7 @@ func (h *Handler) handleAIApplyActivity(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -230,7 +230,7 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -302,7 +302,7 @@ func (h *Handler) handleAIApplyOpenApplications(w http.ResponseWriter, r *http.R
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -340,7 +340,7 @@ func (h *Handler) handleAIApplyHistory(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -378,7 +378,7 @@ func (h *Handler) handleAIApplySearch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

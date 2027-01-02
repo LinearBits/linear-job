@@ -11,8 +11,8 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
-func writeDBUnavailable(w http.ResponseWriter) {
-	httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+func writeDBUnavailable(w http.ResponseWriter, r *http.Request) {
+	httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 }
 
 // mailFlagAction checks the caller, the thread id and the store, in that
@@ -30,7 +30,7 @@ func (h *Handler) mailFlagAction(w http.ResponseWriter, r *http.Request) (string
 	store := h.storesView().mailFlagStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return "", "", nil, false
 	}
 	return p.ID, id, store, true
@@ -182,7 +182,7 @@ func (h *Handler) handleBulkMailThreads(w http.ResponseWriter, r *http.Request) 
 	store := h.storesView().mailFlagStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return
 	}
 	if len(ids) == 0 {
@@ -206,7 +206,7 @@ func (h *Handler) handleMailCounts(w http.ResponseWriter, r *http.Request) {
 	store := h.storesView().mailSummaryStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return
 	}
 	counts, err := store.CountMailFolders(r.Context(), p.ID)
@@ -244,7 +244,7 @@ func (h *Handler) handleMailApplications(w http.ResponseWriter, r *http.Request)
 	store := h.storesView().mailSummaryStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return
 	}
 	summaries, err := store.SummarizeApplicationMail(r.Context(), p.ID, ids)
@@ -263,7 +263,7 @@ func (h *Handler) handleGetMailSignature(w http.ResponseWriter, r *http.Request)
 	store := h.storesView().mailSignatureStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return
 	}
 	sig, err := store.GetMailSignature(r.Context(), p.ID)
@@ -294,7 +294,7 @@ func (h *Handler) handlePutMailSignature(w http.ResponseWriter, r *http.Request)
 	store := h.storesView().mailSignatureStore
 	ok = store != nil
 	if !ok {
-		writeDBUnavailable(w)
+		writeDBUnavailable(w, r)
 		return
 	}
 	saved, err := store.PutMailSignature(r.Context(), p.ID, sig)

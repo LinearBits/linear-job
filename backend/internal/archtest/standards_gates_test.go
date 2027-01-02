@@ -50,7 +50,15 @@ func TestBareHTTPClientAndHandBuiltErrorGates(t *testing.T) {
 				}
 			case *ast.CallExpr:
 				sel, ok := n.Fun.(*ast.SelectorExpr)
-				if !ok || sel.Sel.Name != "WriteJSON" || len(n.Args) != 3 {
+				if !ok {
+					return true
+				}
+				if pkg, ok := sel.X.(*ast.Ident); ok && pkg.Name == "httputil" && sel.Sel.Name == "WriteErr" {
+					pos := fset.Position(n.Pos())
+					t.Errorf("%s:%d: bare httputil.WriteErr — use httputil.WriteErrForRequest", rel, pos.Line)
+					return true
+				}
+				if sel.Sel.Name != "WriteJSON" || len(n.Args) != 3 {
 					return true
 				}
 				if !isErrorStatusExpr(n.Args[1]) {

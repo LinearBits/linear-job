@@ -104,7 +104,12 @@ export function DirectoryPeekModal({
       bodyClassName="grid gap-3 text-xs"
       footer={
         <>
-          <button tabIndex={0} type="button" onClick={() => onView(resume)} className="jobs-btn-soft">
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={() => onView(resume)}
+            className="jobs-btn-soft"
+          >
             View in Studio
           </button>
           <button

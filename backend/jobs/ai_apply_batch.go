@@ -59,7 +59,7 @@ func (h *Handler) handleBatchAIApplyRuns(w http.ResponseWriter, r *http.Request)
 	if !ok || h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

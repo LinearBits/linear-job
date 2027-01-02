@@ -31,14 +31,14 @@ type MailSLAAlert struct {
 
 // MailInboxInsights is returned by GET /api/jobs/mail/insights.
 type MailInboxInsights struct {
-	GeneratedAt         time.Time      `json:"generatedAt"`
-	TotalThreads        int            `json:"totalThreads"`
-	UnreadThreads       int            `json:"unreadThreads"`
-	WaitingOnCandidate  int            `json:"waitingOnCandidate"`
-	WaitingOnRecruiter  int            `json:"waitingOnRecruiter"`
-	UrgentActionCount   int            `json:"urgentActionCount"`
-	LabelBreakdown      map[string]int `json:"labelBreakdown"`
-	ActionQueue         []MailSLAAlert `json:"actionQueue"`
+	GeneratedAt        time.Time      `json:"generatedAt"`
+	TotalThreads       int            `json:"totalThreads"`
+	UnreadThreads      int            `json:"unreadThreads"`
+	WaitingOnCandidate int            `json:"waitingOnCandidate"`
+	WaitingOnRecruiter int            `json:"waitingOnRecruiter"`
+	UrgentActionCount  int            `json:"urgentActionCount"`
+	LabelBreakdown     map[string]int `json:"labelBreakdown"`
+	ActionQueue        []MailSLAAlert `json:"actionQueue"`
 }
 
 func init() {
@@ -92,19 +92,25 @@ func (h *Handler) computeMailInsights(ctx context.Context, profileID string) (Ma
 func summarizeMailInsights(threads []EmailThread, now time.Time) MailInboxInsights {
 	out := MailInboxInsights{
 		GeneratedAt:    now,
-		TotalThreads:   len(threads),
 		LabelBreakdown: map[string]int{},
 		ActionQueue:    []MailSLAAlert{},
 	}
 
 	importantLabels := map[string]bool{
-		"interview": true, "offer": true, "assessment": true, "incomplete": true, "recruiter": true,
+		"interview":              true,
+		"offer":                  true,
+		"assessment_invite":      true,
+		"incomplete_application": true,
+		"assessment":             true,
+		"incomplete":             true,
+		"recruiter":              true,
 	}
 
 	for _, th := range threads {
 		if th.Deleted || th.Archived {
 			continue
 		}
+		out.TotalThreads++
 		label := strings.ToLower(strings.TrimSpace(th.Label))
 		if label == "" {
 			label = "other"
@@ -121,14 +127,18 @@ func summarizeMailInsights(threads []EmailThread, now time.Time) MailInboxInsigh
 				urgency := "normal"
 				action := "Review and reply"
 				switch {
-				case label == "offer" || label == "interview" || label == "assessment":
+				case label == "offer" || label == "interview":
 					urgency = "urgent"
 					action = "Reply promptly — " + label + " thread"
+					out.UrgentActionCount++
+				case label == "assessment_invite" || label == "assessment":
+					urgency = "urgent"
+					action = "Reply promptly — assessment invite thread"
 					out.UrgentActionCount++
 				case hours >= 24 && label == "recruiter":
 					urgency = "attention"
 					action = "Recruiter waiting >24h for reply"
-				case label == "incomplete":
+				case label == "incomplete_application" || label == "incomplete":
 					urgency = "urgent"
 					action = "Finish incomplete application step"
 					out.UrgentActionCount++

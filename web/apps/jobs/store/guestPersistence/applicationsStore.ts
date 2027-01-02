@@ -39,6 +39,39 @@ export function claimGuestApplications(userId: string, ids?: ReadonlySet<string>
   store.update((prev) => stampOwner(prev, userId, ids));
 }
 
+const LEAD_FIELD_KEYS = [
+  'employmentType',
+  'contractType',
+  'workMode',
+  'compMin',
+  'compMax',
+  'compCurrency',
+  'compUnit',
+  'priority',
+  'leadSource',
+  'tags',
+  'nextFollowUpAt',
+  'nextAction',
+  'snoozedUntil',
+] as const;
+
+type GuestLeadInput = {
+  [K in keyof ApplicationPatch]?: (K extends 'priority' ? string : ApplicationPatch[K]) | undefined;
+};
+
+function pickDefinedLeadFields(
+  source: GuestLeadInput | LocalApplication,
+): Partial<ApplicationPatch> {
+  const out: Record<string, unknown> = {};
+  for (const key of LEAD_FIELD_KEYS) {
+    const val = source[key];
+    if (val === undefined) continue;
+    if (key === 'priority' && val !== 'high' && val !== 'medium' && val !== 'low') continue;
+    out[key] = val;
+  }
+  return out as Partial<ApplicationPatch>;
+}
+
 export function guestApplicationToApi(app: LocalApplication): Application {
   const lastActivity = Math.max(
     Date.parse(app.pipelineActivityAt ?? app.createdAt),
@@ -62,6 +95,7 @@ export function guestApplicationToApi(app: LocalApplication): Application {
     resumeVariantId: app.resumeVariantId,
     jobTitle: app.jobTitle,
     jobCompany: app.jobCompany,
+    ...pickDefinedLeadFields(app),
     ...(app.sourceUrl ? { sourceUrl: app.sourceUrl } : {}),
     ...(app.capturedLocation ? { capturedLocation: app.capturedLocation } : {}),
     job: null,
@@ -175,23 +209,40 @@ export function createGuestApplicationByJobId(
  * Like the server's by-link save, a row already tracked only moves from Saved
  * to Applied.
  */
-export function createGuestApplicationFromUrl(input: {
-  url?: string;
-  notes?: string;
-  title: string;
-  company: string;
-  location?: string;
-  status?: ApplicationStatus;
-  /** When the role was applied to (spreadsheet imports). */
-  appliedAt?: string;
-}): LocalApplication {
+export function createGuestApplicationFromUrl(
+  input: {
+    url?: string;
+    notes?: string;
+    title: string;
+    company: string;
+    location?: string;
+    status?: ApplicationStatus;
+    /** When the role was applied to (spreadsheet imports). */
+    appliedAt?: string;
+  } & GuestLeadInput,
+): LocalApplication {
   const status = input.status ?? 'saved';
   const url = input.url?.trim();
   const existing = url && listGuestApplications().find((a) => a.sourceUrl === url);
+  const incomingLead = pickDefinedLeadFields(input);
   if (existing) {
-    return existing.status === 'saved' && status === 'applied'
-      ? promoteGuestApplication(existing, status, input.appliedAt)
-      : existing;
+    const promoted =
+      existing.status === 'saved' && status === 'applied'
+        ? promoteGuestApplication(existing, status, input.appliedAt)
+        : existing;
+    const fillMissing: ApplicationPatch = {};
+    for (const key of LEAD_FIELD_KEYS) {
+      if (incomingLead[key] !== undefined && promoted[key] === undefined) {
+        (fillMissing as Record<string, unknown>)[key] = incomingLead[key];
+      }
+    }
+    if (input.notes?.trim() && !promoted.notes.trim()) {
+      fillMissing.notes = input.notes.trim();
+    }
+    if (Object.keys(fillMissing).length > 0) {
+      return updateGuestApplication(promoted.id, fillMissing) ?? promoted;
+    }
+    return promoted;
   }
   const ts = nowIso();
   const app: LocalApplication = {
@@ -203,6 +254,7 @@ export function createGuestApplicationFromUrl(input: {
     resumeVariantId: null,
     jobTitle: input.title.trim(),
     jobCompany: input.company.trim(),
+    ...incomingLead,
     ...(url ? { sourceUrl: url } : { manualEntry: true as const }),
     ...(input.location?.trim() ? { capturedLocation: input.location.trim() } : {}),
     appliedAt: status === 'applied' ? appliedTime(input.appliedAt, ts) : null,
@@ -218,11 +270,13 @@ export function updateGuestApplication(
   patch: ApplicationPatch,
 ): LocalApplication | null {
   let updated: LocalApplication | null = null;
+  const leadPatch = pickDefinedLeadFields(patch);
   store.update((prev) =>
     prev.map((app) => {
       if (app.id !== id) return app;
       const next: LocalApplication = {
         ...app,
+        ...leadPatch,
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
         ...(patch.resumeId !== undefined

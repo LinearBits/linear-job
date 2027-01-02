@@ -183,7 +183,7 @@ func (h *Handler) handleExtensionRevealCredential(w http.ResponseWriter, r *http
 		return
 	}
 
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

@@ -53,7 +53,7 @@ to it.
 | [LinearBits testing](https://github.com/LinearBits/linear-bits/blob/main/docs/TESTING.md) | Host test lanes and disposable databases |
 | [LinearBits deployment](https://github.com/LinearBits/linear-bits/blob/main/docs/DEPLOYMENT.md) | Releasing the server that contains Jobs |
 | [Feature flags](https://github.com/LinearBits/linear-bits/blob/main/docs/FEATURE-FLAGS.md#jobs-module-flags) | The flags that open and close Jobs features |
-| [Job Companion API](https://github.com/LinearBits/linear-browser-extension/blob/main/extensions/job-companion/API.md) | The contract between the browser extension and this backend |
+| [Job Companion API](../browser/extensions/job-companion/API.md) | The contract between the browser extension and this backend |
 
 ## Images
 

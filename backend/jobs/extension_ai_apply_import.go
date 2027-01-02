@@ -121,11 +121,11 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		return
 	}
 	profileID := conn.ProfileID
-	extStore, ok := h.extensionStore(w)
+	extStore, ok := h.extensionStore(w, r)
 	if !ok {
 		return
 	}
-	aiStore, ok := h.aiApplyStore(w)
+	aiStore, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

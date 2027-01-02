@@ -154,7 +154,9 @@ describe('ApplicationDetail › posting state', () => {
       renderDetail('applied');
       await openMore();
       await screen.findByRole('button', { name: /Copy application link/ });
-      const collisions = errors.mock.calls.filter(([message]) => String(message).includes('same key'));
+      const collisions = errors.mock.calls.filter(([message]) =>
+        String(message).includes('same key'),
+      );
       expect(collisions).toHaveLength(0);
     } finally {
       errors.mockRestore();

@@ -183,7 +183,7 @@ func TestHandleInternalWebhookErrorsAndRetryableErasure(t *testing.T) {
 		erased := false
 		h := handleInternalWebhookWithOps(internalWebhookOps{
 			recordDelivery: func(context.Context, string, string) (bool, error) { return false, nil },
-			eraseProfile: func(context.Context, string) error {
+			eraseProfile: func(context.Context, string, string) error {
 				erased = true
 				return nil
 			},
@@ -198,7 +198,7 @@ func TestHandleInternalWebhookErrorsAndRetryableErasure(t *testing.T) {
 		erased := false
 		h := handleInternalWebhookWithOps(internalWebhookOps{
 			recordDelivery: func(context.Context, string, string) (bool, error) { return false, errors.New("db down") },
-			eraseProfile: func(context.Context, string) error {
+			eraseProfile: func(context.Context, string, string) error {
 				erased = true
 				return nil
 			},
@@ -217,7 +217,7 @@ func TestHandleInternalWebhookErrorsAndRetryableErasure(t *testing.T) {
 				deletedEvent, deletedTopic = eventID, topic
 				return nil
 			},
-			eraseProfile: func(context.Context, string) error { return errors.New("erase failed") },
+			eraseProfile: func(context.Context, string, string) error { return errors.New("erase failed") },
 		})
 		rec := post(h, `{"id":3,"topic":"account.erased","profile_id":"p1"}`)
 		if rec.Code != http.StatusInternalServerError {
@@ -228,19 +228,23 @@ func TestHandleInternalWebhookErrorsAndRetryableErasure(t *testing.T) {
 		}
 	})
 
-	t.Run("erasure success retains delivery row and returns 204", func(t *testing.T) {
+	t.Run("erasure success retains delivery row and propagates verified email", func(t *testing.T) {
 		deleted := false
+		var gotProfile, gotEmail string
 		h := handleInternalWebhookWithOps(internalWebhookOps{
 			recordDelivery: func(context.Context, string, string) (bool, error) { return true, nil },
 			deleteDelivery: func(context.Context, string, string) error {
 				deleted = true
 				return nil
 			},
-			eraseProfile: func(context.Context, string) error { return nil },
+			eraseProfile: func(_ context.Context, pid, email string) error {
+				gotProfile, gotEmail = pid, email
+				return nil
+			},
 		})
-		rec := post(h, `{"id":4,"topic":"account.erased","profile_id":"p1"}`)
-		if rec.Code != http.StatusNoContent || deleted {
-			t.Fatalf("code=%d deleted=%v, want 204/false", rec.Code, deleted)
+		rec := post(h, `{"id":4,"topic":"account.erased","profile_id":"p1","payload":{"verified_email":"Ada@Example.COM"}}`)
+		if rec.Code != http.StatusNoContent || deleted || gotProfile != "p1" || gotEmail != "Ada@Example.COM" {
+			t.Fatalf("code=%d deleted=%v profile=%q email=%q", rec.Code, deleted, gotProfile, gotEmail)
 		}
 	})
 }

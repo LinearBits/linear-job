@@ -52,12 +52,16 @@ beforeEach(() => {
   vi.resetAllMocks();
   serverQueue = [role];
   api.listFollowUpQueue.mockImplementation(async () => [...serverQueue]);
-  api.actOnFollowUp.mockImplementation(async (body: { targetType?: string; contactId?: string; applicationId?: string }) => {
-    serverQueue = serverQueue.filter((item) =>
-      body.targetType === 'contact' ? item.contactId !== body.contactId : item.targetType === 'contact' || item.applicationId !== body.applicationId,
-    );
-    return { ok: true, data: { ok: true } };
-  });
+  api.actOnFollowUp.mockImplementation(
+    async (body: { targetType?: string; contactId?: string; applicationId?: string }) => {
+      serverQueue = serverQueue.filter((item) =>
+        body.targetType === 'contact'
+          ? item.contactId !== body.contactId
+          : item.targetType === 'contact' || item.applicationId !== body.applicationId,
+      );
+      return { ok: true, data: { ok: true } };
+    },
+  );
 });
 afterEach(() => {
   cleanup();
@@ -125,7 +129,9 @@ describe('follow-up queue', () => {
       () =>
         new Promise((done) => {
           resolve = () => {
-            serverQueue = serverQueue.filter((item) => item.targetType === 'contact' || item.applicationId !== role.applicationId);
+            serverQueue = serverQueue.filter(
+              (item) => item.targetType === 'contact' || item.applicationId !== role.applicationId,
+            );
             done({ ok: true, data: { ok: true } });
           };
         }),

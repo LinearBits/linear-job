@@ -92,7 +92,9 @@ async function integrationsCall(
   const res = await send(path, init);
   if (!res.ok) return res;
   const data = normalizeProfileIntegrations(res.body);
-  return data ? { ok: true, data } : { ok: false, status: res.status, error: 'Unexpected response' };
+  return data
+    ? { ok: true, data }
+    : { ok: false, status: res.status, error: 'Unexpected response' };
 }
 
 function emitChanged(res: ProfileIntegrationsResult): ProfileIntegrationsResult {

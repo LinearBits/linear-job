@@ -14,33 +14,33 @@ import (
 
 // BulletAuditFinding highlights one résumé bullet that can be strengthened.
 type BulletAuditFinding struct {
-	Path        string   `json:"path"`
-	Company     string   `json:"company,omitempty"`
-	Text        string   `json:"text"`
-	HasMetric   bool     `json:"hasMetric"`
-	StrongVerb  bool     `json:"strongVerb"`
-	Issues      []string `json:"issues"`
-	Suggestion  string   `json:"suggestion"`
+	Path       string   `json:"path"`
+	Company    string   `json:"company,omitempty"`
+	Text       string   `json:"text"`
+	HasMetric  bool     `json:"hasMetric"`
+	StrongVerb bool     `json:"strongVerb"`
+	Issues     []string `json:"issues"`
+	Suggestion string   `json:"suggestion"`
 }
 
 // ResumeImpactAudit is the deterministic, zero-token structural and impact
 // report returned by POST /api/resumes/{id}/audit.
 type ResumeImpactAudit struct {
-	ResumeID            string               `json:"resumeId"`
-	Title               string               `json:"title"`
-	OverallScore        int                  `json:"overallScore"` // 0..100
-	Grade               string               `json:"grade"`        // "A" | "B" | "C" | "D"
-	WordCount           int                  `json:"wordCount"`
-	EstimatedPages      int                  `json:"estimatedPages"`
-	TotalBullets        int                  `json:"totalBullets"`
-	QuantifiedBullets   int                  `json:"quantifiedBullets"`
-	QuantificationPct   int                  `json:"quantificationPct"`
-	StrongVerbPct       int                  `json:"strongVerbPct"`
-	UniqueActionVerbs   int                  `json:"uniqueActionVerbs"`
-	ATSSafetyScore      int                  `json:"atsSafetyScore"`
-	Strengths           []string             `json:"strengths"`
-	PrioritizedFixes    []string             `json:"prioritizedFixes"`
-	BulletFindings      []BulletAuditFinding `json:"bulletFindings"`
+	ResumeID          string               `json:"resumeId"`
+	Title             string               `json:"title"`
+	OverallScore      int                  `json:"overallScore"` // 0..100
+	Grade             string               `json:"grade"`        // "A" | "B" | "C" | "D"
+	WordCount         int                  `json:"wordCount"`
+	EstimatedPages    int                  `json:"estimatedPages"`
+	TotalBullets      int                  `json:"totalBullets"`
+	QuantifiedBullets int                  `json:"quantifiedBullets"`
+	QuantificationPct int                  `json:"quantificationPct"`
+	StrongVerbPct     int                  `json:"strongVerbPct"`
+	UniqueActionVerbs int                  `json:"uniqueActionVerbs"`
+	ATSSafetyScore    int                  `json:"atsSafetyScore"`
+	Strengths         []string             `json:"strengths"`
+	PrioritizedFixes  []string             `json:"prioritizedFixes"`
+	BulletFindings    []BulletAuditFinding `json:"bulletFindings"`
 }
 
 var (

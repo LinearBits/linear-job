@@ -94,68 +94,67 @@ export function AcceptOfferDialog({
         onSubmit={(event) => void handleSubmit(event)}
         className="grid gap-2.5"
       >
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-edge bg-panel2/40 p-3">
+          <input
+            type="checkbox"
+            checked={pauseAIApply}
+            disabled={busy}
+            onChange={(e) => setPauseAIApply(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+          />
+          <span className="grid gap-0.5 text-xs">
+            <span className="font-medium text-ink">Pause AI Apply &amp; cancel pending queue</span>
+            <span className="text-ink3">No more applications go out automatically.</span>
+          </span>
+        </label>
+
+        {otherOpenCount > 0 ? (
           <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-edge bg-panel2/40 p-3">
             <input
               type="checkbox"
-              checked={pauseAIApply}
+              checked={withdrawOtherOpen}
               disabled={busy}
-              onChange={(e) => setPauseAIApply(e.target.checked)}
+              onChange={(e) => setWithdrawOtherOpen(e.target.checked)}
               className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
             />
             <span className="grid gap-0.5 text-xs">
               <span className="font-medium text-ink">
-                Pause AI Apply &amp; cancel pending queue
+                Withdraw {otherOpenCount} other open application{otherOpenCount === 1 ? '' : 's'}
               </span>
-              <span className="text-ink3">No more applications go out automatically.</span>
+              <span className="text-ink3">
+                Other roles in Saved, In progress, Applied, Interviewing and Offer move to
+                Withdrawn.
+              </span>
             </span>
           </label>
+        ) : null}
 
-          {otherOpenCount > 0 ? (
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-edge bg-panel2/40 p-3">
-              <input
-                type="checkbox"
-                checked={withdrawOtherOpen}
-                disabled={busy}
-                onChange={(e) => setWithdrawOtherOpen(e.target.checked)}
-                className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-              />
-              <span className="grid gap-0.5 text-xs">
-                <span className="font-medium text-ink">
-                  Withdraw {otherOpenCount} other open application{otherOpenCount === 1 ? '' : 's'}
-                </span>
-                <span className="text-ink3">
-                  Other roles in Saved, In progress, Applied, Interviewing and Offer move to Withdrawn.
-                </span>
-              </span>
-            </label>
-          ) : null}
-
-          <label className="grid gap-1 text-xs font-medium text-ink2">
-            Notes (optional)
-            <textarea
-              name="offerNotes"
-              rows={3}
-              value={notes}
-              disabled={busy}
-              maxLength={NOTES_MAX_LENGTH}
-              placeholder="Pay: $124,000 a year. Start: March 2. Pay review promised after six months."
-              onChange={(e) => setNotes(e.target.value)}
-              className="w-full rounded-theme border border-edge bg-panel p-2.5 text-sm font-normal text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
-            />
-          </label>
-          <TextTemplateTools
-            surface="offer-accept-notes"
-            templates={ACCEPT_NOTE_TEMPLATES}
-            context={applicationTemplateContext(app)}
-            noun="notes"
+        <label className="grid gap-1 text-xs font-medium text-ink2">
+          Notes (optional)
+          <textarea
+            name="offerNotes"
+            rows={3}
             value={notes}
-            onChange={setNotes}
-            maxLength={NOTES_MAX_LENGTH}
             disabled={busy}
-            label="Note templates"
+            maxLength={NOTES_MAX_LENGTH}
+            placeholder="Pay: $124,000 a year. Start: March 2. Pay review promised after six months."
+            onChange={(e) => setNotes(e.target.value)}
+            className="w-full rounded-theme border border-edge bg-panel p-2.5 text-sm font-normal text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
           />
+        </label>
+        <TextTemplateTools
+          surface="offer-accept-notes"
+          templates={ACCEPT_NOTE_TEMPLATES}
+          context={applicationTemplateContext(app)}
+          noun="notes"
+          value={notes}
+          onChange={setNotes}
+          maxLength={NOTES_MAX_LENGTH}
+          disabled={busy}
+          label="Note templates"
+        />
 
-          {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
+        {error ? <Notice compact badge="Not saved" badgeTone="warning" title={error} /> : null}
       </form>
     </PipelineDialog>
   );

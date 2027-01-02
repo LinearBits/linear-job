@@ -91,7 +91,7 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -233,7 +233,7 @@ func validSiteAccountKey(key string) bool {
 
 func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Request, profileID string, requireVaultForShared bool) {
 	ctx := r.Context()
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}

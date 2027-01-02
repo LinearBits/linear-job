@@ -39,6 +39,7 @@ import {
 } from '@jobs/shell/jobsPages';
 import './styles/jobs.css';
 import './styles/jobs-design.css';
+import './styles/jobs-fields.css';
 import './styles/jobs-command.css';
 
 export { preloadJobsRoute } from '@jobs/shell/jobsPages';

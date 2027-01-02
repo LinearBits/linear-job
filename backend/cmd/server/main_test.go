@@ -313,3 +313,186 @@ func TestSPADistDirServesJobsClientRoutes(t *testing.T) {
 		t.Fatalf("/api/jobs/unknown status=%d, want 404", recAPI.Code)
 	}
 }
+
+func TestInitStandaloneMailAndFetchReceivedEmail(t *testing.T) {
+	var authHeader string
+	var requestPath string
+	resendMock := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authHeader = r.Header.Get("Authorization")
+		requestPath = r.URL.Path
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id":      "email-99",
+			"from":    "recruiter@example.com",
+			"to":      []string{"ada@careers.example.com"},
+			"subject": "Interview invite",
+			"text":    "Are you free Tuesday?",
+		})
+	}))
+	defer resendMock.Close()
+
+	t.Setenv("RESEND_API_KEY", "re_test_key")
+	t.Setenv("RESEND_WEBHOOK_SECRET", "whsec_test_secret")
+	t.Setenv("RESEND_API_BASE_URL", resendMock.URL)
+	t.Setenv("APP_URL", "https://jobs.example.com")
+	t.Setenv("SMTP_FROM", "apply@example.com")
+	t.Setenv("CAREERS_MAIL_DOMAIN", "careers.example.com")
+
+	svc := initStandaloneMail()
+	cfg := svc.Config()
+	if cfg.ResendAPIKey != "re_test_key" || cfg.ResendWebhookSecret != "whsec_test_secret" {
+		t.Fatalf("mail Config missing Resend fields: %+v", cfg)
+	}
+	if svc.AppBaseURL() != "https://jobs.example.com" {
+		t.Fatalf("AppBaseURL = %q, want https://jobs.example.com", svc.AppBaseURL())
+	}
+	received, err := svc.FetchReceivedEmail(context.Background(), "email-99")
+	if err != nil {
+		t.Fatalf("FetchReceivedEmail error: %v", err)
+	}
+	if authHeader != "Bearer re_test_key" || requestPath != "/emails/receiving/email-99" {
+		t.Fatalf("FetchReceivedEmail hit %q with auth %q", requestPath, authHeader)
+	}
+	if received == nil || received.Subject != "Interview invite" {
+		t.Fatalf("FetchReceivedEmail = %+v", received)
+	}
+
+	// Empty RESEND_API_KEY still constructs a non-nil service carrying webhook/app metadata.
+	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("RESEND_WEBHOOK_SECRET", "whsec_inbound_only")
+	inboundOnly := initStandaloneMail()
+	if inboundOnly == nil || inboundOnly.Config().ResendWebhookSecret != "whsec_inbound_only" || inboundOnly.AppBaseURL() != "https://jobs.example.com" {
+		t.Fatalf("expected non-nil inbound-only mail service with webhook & app metadata")
+	}
+}
+
+func TestStandaloneOpenCORSAndMCPCookieGuard(t *testing.T) {
+	hub := jobhub.New(jobcontract.Deps{Auth: fakeStandaloneAuth{}}, jobcontract.Config{})
+	handler := buildHTTPHandlerWithOptions(hub, nil, false, []string{"https://app.example.com"})
+
+	cases := []struct {
+		name    string
+		method  string
+		path    string
+		origin  string
+		cookie  string
+		want403 bool
+	}{
+		{
+			name:    "cookie-auth authorize rejects unlisted origin",
+			method:  http.MethodPost,
+			path:    "/api/mcp/oauth/authorize",
+			origin:  "https://evil.example",
+			cookie:  "lb_session=good",
+			want403: true,
+		},
+		{
+			name:    "cookie-auth connected-apps list rejects unlisted origin",
+			method:  http.MethodGet,
+			path:    "/api/mcp/connected-apps",
+			origin:  "https://evil.example",
+			cookie:  "lb_session=good",
+			want403: true,
+		},
+		{
+			name:    "cookie-auth connected-apps delete rejects unlisted origin",
+			method:  http.MethodDelete,
+			path:    "/api/mcp/connected-apps/123",
+			origin:  "https://evil.example",
+			cookie:  "lb_session=good",
+			want403: true,
+		},
+		{
+			name:    "mcp endpoint rejects cookie-bearing cross-origin request",
+			method:  http.MethodPost,
+			path:    "/api/mcp",
+			origin:  "https://claude.ai",
+			cookie:  "lb_session=good",
+			want403: true,
+		},
+		{
+			name:    "oauth token rejects cookie-bearing cross-origin request",
+			method:  http.MethodPost,
+			path:    "/api/oauth/token",
+			origin:  "https://claude.ai",
+			cookie:  "lb_session=good",
+			want403: true,
+		},
+		{
+			name:    "mcp endpoint allows cookieless well-formed https origin",
+			method:  http.MethodPost,
+			path:    "/api/mcp",
+			origin:  "https://claude.ai",
+			want403: false,
+		},
+		{
+			name:    "oauth token allows cookieless well-formed https origin",
+			method:  http.MethodPost,
+			path:    "/api/oauth/token",
+			origin:  "https://claude.ai",
+			want403: false,
+		},
+		{
+			name:    "discovery metadata allows cookieless well-formed https origin",
+			method:  http.MethodGet,
+			path:    "/.well-known/oauth-protected-resource",
+			origin:  "https://claude.ai",
+			want403: false,
+		},
+		{
+			name:    "discovery metadata rejects opaque null origin",
+			method:  http.MethodGet,
+			path:    "/.well-known/oauth-protected-resource",
+			origin:  "null",
+			want403: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(context.Background(), tc.method, tc.path, nil)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if tc.cookie != "" {
+				req.Header.Set("Cookie", tc.cookie)
+			}
+			rec := httptest.NewRecorder()
+			handler.ServeHTTP(rec, req)
+			got403 := rec.Code == http.StatusForbidden && strings.Contains(rec.Body.String(), "origin_not_allowed")
+			if got403 != tc.want403 {
+				t.Fatalf("status=%d body=%q got403=%v want403=%v", rec.Code, rec.Body.String(), got403, tc.want403)
+			}
+		})
+	}
+}
+
+func TestStandaloneDefaultsAndHostedDraftCeiling(t *testing.T) {
+	flags := defaultStandaloneFlags()
+	if !flags[string(jobcontract.FlagJobsAiApply)] {
+		t.Fatalf("expected FlagJobsAiApply default true in standalone flags")
+	}
+	if !flags[string(jobcontract.FlagJobs)] || !flags[string(jobcontract.FlagJobsHiring)] {
+		t.Fatalf("expected core standalone flags enabled: %+v", flags)
+	}
+
+	if got := hostedDraftDailyCeilingCents(); got != 50 {
+		t.Fatalf("default hostedDraftDailyCeilingCents = %d, want 50", got)
+	}
+	t.Setenv("ACCOUNT_AI_DAILY_CEILING_CENTS", "125")
+	if got := hostedDraftDailyCeilingCents(); got != 125 {
+		t.Fatalf("ACCOUNT_AI_DAILY_CEILING_CENTS override = %d, want 125", got)
+	}
+	t.Setenv("ACCOUNT_AI_DAILY_CEILING_CENTS", "0")
+	t.Setenv("AI_HOSTED_DRAFT_DAILY_CEILING_CENTS", "75")
+	if got := hostedDraftDailyCeilingCents(); got != 0 {
+		t.Fatalf("explicit canonical 0 should override legacy var, got %d", got)
+	}
+}
+
+type fakeStandaloneAuth struct{}
+
+func (fakeStandaloneAuth) ProfileFromRequest(context.Context, *http.Request) (*jobcontract.Profile, int, string) {
+	return nil, http.StatusUnauthorized, "unauthorized"
+}
+func (fakeStandaloneAuth) IsImpersonating(context.Context) bool { return false }

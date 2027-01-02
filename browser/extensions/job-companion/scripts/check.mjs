@@ -5,6 +5,14 @@ import path from 'node:path';
 import { syncFieldEngine } from './field-engine.mjs';
 import { syncPolicyRules } from './policy-rules.mjs';
 
+const [nodeMajor = 0, nodeMinor = 0] = (process.versions.node || '').split('.').map(Number);
+if (nodeMajor < 24 || (nodeMajor === 24 && nodeMinor < 19)) {
+  console.error(
+    `Job Companion checks require Node.js >= 24.19.0 (running v${process.versions.node}). Run "nvm use" at the repo root first.`,
+  );
+  process.exit(1);
+}
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const scripts = [
   'ai-apply-page-driver.js',
@@ -56,6 +64,7 @@ const scripts = [
   'background-sites.js',
   'background-templates.js',
   'background-toolkit.js',
+  'background-leetcode.js',
   'background-settings.js',
   'background-surfaces.js',
   'background-tabs.js',
@@ -113,6 +122,9 @@ const scripts = [
   'job-overlay-tools.js',
   'job-overlay-render.js',
   'job-overlay.js',
+  'leetcode-room-catalog.js',
+  'leetcode-room-overlay.js',
+  'leetcode-content.js',
   'capture-mode.js',
   'linearbits-bridge.js',
   'page-deps.js',
@@ -136,6 +148,7 @@ const scripts = [
   'popup-template-fields.js',
   'popup-templates.js',
   'popup-starters.js',
+  'popup-tools-leetcode.js',
   'popup-brief.js',
   'popup-tools.js',
   'popup-finish.js',
@@ -172,6 +185,7 @@ const scripts = [
   'tests/background.test.mjs',
   'tests/extract.test.mjs',
   'tests/fill.test.mjs',
+  'tests/leetcodeRooms.test.mjs',
   'tests/background-load.test.mjs',
   'tests/connection.test.mjs',
   'tests/manifests.test.mjs',

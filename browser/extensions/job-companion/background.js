@@ -260,6 +260,9 @@ const {
   aiApplyRunBusy,
   scrubLegacyVaultCopies,
   localDataSummary,
+  exportLegacyArchive,
+  restoreLegacyArchive,
+  discardLegacyArchive,
   eraseLocalData,
   saveSettings,
   replaceConnectionToken,
@@ -512,6 +515,7 @@ const {
   capture,
   sites,
   toolkit,
+  leetcode,
   portal,
   handleBridgeMessage,
   handleOverlayMessage,
@@ -549,8 +553,8 @@ const handleMessage = createMessageRouter({
   inspectActiveTab, inspectActiveJob, publicSettings, saveSettings, testConnectionSettings,
   upsertFromPopup, refreshJobOverlay, getActiveTab, cachedStatus, catalogMatch,
   fetchExtensionJobFit, getDiagnostics, flushOutbox, retryDeadLetters, handleWatcher,
-  getSettings, localDataSummary, eraseLocalData, pairing, connectionLifecycle, tabImport, telemetry,
-  dailyPlan, aiApplyRunner, applicationSync, tracking, features, portal, capture, sites, toolkit,
+  getSettings, localDataSummary, exportLegacyArchive, restoreLegacyArchive, discardLegacyArchive, eraseLocalData, pairing, connectionLifecycle, tabImport, telemetry,
+  dailyPlan, aiApplyRunner, applicationSync, tracking, features, portal, capture, sites, toolkit, leetcode,
 });
 
 extensionApi.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -591,5 +595,6 @@ registerBackgroundLifecycle({
   capture,
   sites,
   toolkit,
+  leetcode,
   withPendingSubmissionLock, withStorageKeyLock,
 });

@@ -5,6 +5,7 @@ import type {
   ApplicationStatus,
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { ApplicationUrlInput } from './applicationsByUrlApi';
+import type { ParsedSpreadsheetLeadFields } from './trackerLeadImport';
 
 export type PipelineMutationResult =
   | {
@@ -20,7 +21,7 @@ export type PipelineMutationResult =
       /** Patches only: the row changed elsewhere and the person kept that version. */
       resolution?: 'theirs';
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; application?: Application };
 
 export interface PipelineApplications {
   applications: Application[];
@@ -58,6 +59,10 @@ export interface AddJobOptions {
   resumeId?: string;
   status?: ApplicationStatus;
   appliedAt?: string;
+  /** Lead metadata & notes imported or captured alongside a catalog role. */
+  leadFields?: ParsedSpreadsheetLeadFields;
+  /** Previously created application id when retrying a failed metadata patch. */
+  existingApplicationId?: string;
   /**
    * What the server says this job is tracked at (from `trackedStatuses`): a
    * stage, or null when it is not tracked. Left out when that read failed or

@@ -123,6 +123,9 @@ export const PRIVILEGED_ACTIONS = new Set([
   'getTodayCounts',
   'consumePendingHandoff',
   'localDataSummary',
+  'exportLegacyArchive',
+  'restoreLegacyArchive',
+  'discardLegacyArchive',
   'eraseLocalData',
   'getPendingPairing',
   'confirmPairing',
@@ -162,6 +165,8 @@ export const PRIVILEGED_ACTIONS = new Set([
   'tools:markQuiet',
   'tools:makeBackup',
   'tools:restoreBackup',
+  'leetcode:getState',
+  'leetcode:setEnabled',
 ]);
 
 const CONTENT_SCRIPT_ACTIONS = new Set([

@@ -153,6 +153,7 @@ export async function setupReliabilityHarness(t) {
           return { ...storage };
         },
         async set(values) {
+          if (storageSetHook) await storageSetHook(values, storage);
           Object.assign(storage, values);
         },
         async remove(key) {
@@ -175,6 +176,8 @@ export async function setupReliabilityHarness(t) {
 
   let fetchMode = 'failure';
   let bootstrapAnswers = [];
+  let storageSetHook = null;
+  let bootstrapProfiles = {};
   const requests = [];
   const acknowledgedCaptures = new Map();
   globalThis.fetch = async (url, options) => {
@@ -249,17 +252,16 @@ export async function setupReliabilityHarness(t) {
       status: 200,
       async json() {
         if (String(url).endsWith('/bootstrap')) {
+          const auth = String(options.headers?.Authorization || '');
+          const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+          const mappedProfile = bootstrapProfiles[token];
           return {
             apiVersion: '2026-11-11',
-            profile: {
+            profile: mappedProfile || {
               profileId:
-                options.headers.Authorization === 'Bearer other-account-token'
-                  ? 'profile-b'
-                  : 'profile-a',
+                auth === 'Bearer other-account-token' ? 'profile-b' : 'profile-a',
               fullName:
-                options.headers.Authorization === 'Bearer other-account-token'
-                  ? 'Person B'
-                  : 'Person A',
+                auth === 'Bearer other-account-token' ? 'Person B' : 'Person A',
             },
             answers: bootstrapAnswers,
           };
@@ -312,6 +314,12 @@ export async function setupReliabilityHarness(t) {
     },
     setBootstrapAnswers: (answers) => {
       bootstrapAnswers = answers;
+    },
+    setStorageSetHook: (fn) => {
+      storageSetHook = fn;
+    },
+    setBootstrapProfiles: (profiles) => {
+      bootstrapProfiles = profiles || {};
     },
   };
 }

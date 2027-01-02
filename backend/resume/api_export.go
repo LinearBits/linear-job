@@ -252,12 +252,7 @@ func (h *Handler) writeStorageExport(w http.ResponseWriter, r *http.Request, pro
 func renderResumeDocument(mapping json.RawMessage, format string) (data []byte, contentType string, err error) {
 	switch format {
 	case "pdf":
-		if TypstAvailable() {
-			if data, err = BuildResumePDFTypst(mapping); err == nil {
-				return data, "application/pdf", nil
-			}
-		}
-		data, err = buildHandSetPDFFromMapping(mapping)
+		data, err = BuildResumePDF(mapping)
 		contentType = "application/pdf"
 	case "docx":
 		data, err = BuildResumeDocx(mapping)

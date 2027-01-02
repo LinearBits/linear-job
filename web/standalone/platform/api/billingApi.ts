@@ -11,7 +11,12 @@ import {
   normalizePlanId,
   planDisplayName,
 } from '@linearbits/shared/billing/helpers';
-import type { BillingPlan, EntitlementKey, FeatureKey, PlanId } from '@linearbits/shared/billing/types';
+import type {
+  BillingPlan,
+  EntitlementKey,
+  FeatureKey,
+  PlanId,
+} from '@linearbits/shared/billing/types';
 import { platformFetchResult, type PlatformResult } from './platformClient';
 
 export type { BillingPlan, EntitlementKey, FeatureKey, PlanId };

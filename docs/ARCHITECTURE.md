@@ -218,7 +218,7 @@ means the plan could not be read and the client asks again).
 | Apply Kit     | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai`                                                                              | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply                                                                                                                                                                                                                                                                                                                                                                        |
 | Hiring        | `/jobs/employer/*`                                                                                                                                                                                              | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp))                                                                                                                                                                                                                                                                |
 | Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace`                                                                                                           | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace                                                                                                                                                                                                                                                                                                                                                        |
-| Public pages  | `/jobs/r/{slug}`, `/jobs/legal/browser-extension-privacy`, `/jobs/support/browser-extension`                                                                                                                    | A shared résumé and the Job Companion privacy and support pages. They load without the Jobs bundle                                                                                                                                                                                                                                                                                                                                                                                |
+| Public pages  | `/jobs/r/{slug}`, `/jobs/offers/s/{slug}`, `/jobs/legal/browser-extension-privacy`, `/jobs/support/browser-extension` | A shared résumé, a shared offer comparison, and the Job Companion privacy and support pages. They load without the Jobs bundle |
 
 The Hiring activity feed subscribes for domain-verified and manually verified organizations. It shows earlier events as read and marks new arrivals unread. Switching organizations clears the previous activity.
 
@@ -237,7 +237,9 @@ Private role notes and the interview prep pad are saved to the account
 `GET|PUT /api/jobs/interview-pad`). The browser keeps a copy under an account key and retries a failed
 save (`web/apps/jobs/shell/deviceNotes/deviceNotesSync.ts`). Guest notes stay on the device and are
 uploaded after sign-up. An operator impersonating a member can read these notes but not change them.
-Older notes without an account key are not imported because their owner cannot be established.
+Older notes without an account key are not imported automatically because their owner cannot be
+established; in Job Companion (`Settings → Manage local data`), an owner can explicitly preview,
+download, restore into their connected account, or discard any `legacy:unidentified` browser archive.
 
 Role-readiness snapshots also use account-and-job keys; older unscoped snapshots are not imported.
 Résumé enrichment fills blank preferences without replacing explicit choices, identifies current
@@ -859,9 +861,12 @@ and advertises the `followUpSync`, `fastTrack` and `personClipper` capabilities 
 Jobs inherits Learn's selected palette, including color-blind mode. Use `--accent` with
 `--accent-contrast` on solid actions, `--accent-text` on neutral surfaces, and `--ring` for focus.
 The same convention applies to status colors such as `--bad`, `--bad-contrast`, and `--bad-text`.
-`web/apps/jobs/styles/jobs-design.css` uses one host accent across workspaces. The section and
-portal roots derive quiet fills, lines and ink from `--jh-soft`, `--jh-line` and `--jh-ink`. Keep
-the brand gradient for artwork and AI affordances. Mix colors in `oklab` to avoid hue shifts.
+`web/apps/jobs/styles/jobs-design.css` pairs sky blue navigation, headings and labels with the
+selected theme accent for current tabs, footer actions and selections (green by default).
+Monochrome gray and color-blind modes use the theme's accent ink in place of sky blue.
+`jobs-fields.css` colors the outer control, keeps inner editors transparent and uses the theme's
+focus and error colors. Jobs dialogs and sheets inherit the same palette through their own
+`.jobs-app` roots. Keep the brand gradient for artwork and AI affordances. Mix colors in `oklab`.
 Company initials tiles (`Monogram` in `web/apps/jobs/shell/hub/shared/hubUi.tsx`) take a stable
 green/aqua/sky tint per name. Cards use neutral surfaces and shared hairlines. Primary actions use
 the theme accent and contrast pair. Every `JobsCommandRow`

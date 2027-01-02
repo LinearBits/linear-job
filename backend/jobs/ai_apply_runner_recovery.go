@@ -58,12 +58,12 @@ func (h *Handler) runnerFinishRun(w http.ResponseWriter, r *http.Request, store 
 }
 
 // runnerMayFinish is runnerRun's status check plus runnerHoldsActiveLease.
-func runnerMayFinish(w http.ResponseWriter, run *AIApplyRun, runnerID string) bool {
+func runnerMayFinish(w http.ResponseWriter, r *http.Request, run *AIApplyRun, runnerID string) bool {
 	if run.Status != aiRunRunning && run.Status != aiRunNeedsUser {
-		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
+		httputil.WriteErrForRequest(w, r, http.StatusConflict, "", "this run is "+run.Status)
 		return false
 	}
-	return runnerHoldsActiveLease(w, run, runnerID)
+	return runnerHoldsActiveLease(w, r, run, runnerID)
 }
 
 // lateRunnerSubmit reports whether a submitted finish is the run's own

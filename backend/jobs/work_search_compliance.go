@@ -162,7 +162,7 @@ func auditWorkSearchWeeks(
 		if total < required {
 			if i == 0 {
 				status = "at_risk"
-				issues = append(issues, fmt.Sprintf("Need %d more activit%s before Saturday to meet %s requirement.", required-total, pluralY(required-total), state))
+				issues = append(issues, fmt.Sprintf("Need %d more %s before Saturday to meet %s requirement.", required-total, activityNoun(required-total), state))
 			} else {
 				status = "short"
 				issues = append(issues, fmt.Sprintf("Recorded %d of %d required activities.", total, required))
@@ -209,9 +209,9 @@ func auditWorkSearchWeeks(
 	}
 }
 
-func pluralY(n int) string {
+func activityNoun(n int) string {
 	if n == 1 {
-		return "y"
+		return "activity"
 	}
-	return "ies"
+	return "activities"
 }

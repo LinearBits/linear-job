@@ -224,7 +224,7 @@ func applicationReapplyTarget(app *Application) reapplyTarget {
 // one is a lookup.
 const maxReapplyCheckIDs = 50
 
-func tooManyReapplyIDs(w http.ResponseWriter, ids ...[]string) bool {
+func tooManyReapplyIDs(w http.ResponseWriter, r *http.Request, ids ...[]string) bool {
 	total := 0
 	for _, list := range ids {
 		total += len(list)
@@ -232,7 +232,7 @@ func tooManyReapplyIDs(w http.ResponseWriter, ids ...[]string) bool {
 	if total <= maxReapplyCheckIDs {
 		return false
 	}
-	httputil.WriteErr(w, http.StatusBadRequest, fmt.Sprintf("check at most %d jobs and applications at a time", maxReapplyCheckIDs))
+	httputil.WriteErrForRequest(w, r, http.StatusBadRequest, "", fmt.Sprintf("check at most %d jobs and applications at a time", maxReapplyCheckIDs))
 	return true
 }
 
@@ -254,7 +254,7 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 	}
 	body.JobIDs = uniqueAIApplyIDs(body.JobIDs)
 	body.ApplicationIDs = uniqueAIApplyIDs(body.ApplicationIDs)
-	if tooManyReapplyIDs(w, body.JobIDs, body.ApplicationIDs) {
+	if tooManyReapplyIDs(w, r, body.JobIDs, body.ApplicationIDs) {
 		return
 	}
 	cooldownDays := defaultReapplyCooldownDays

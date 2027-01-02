@@ -37,10 +37,7 @@ export function CandidateCompareDialog({
       footer={<JobsDialogCancel>Close comparison</JobsDialogCancel>}
     >
       <div
-        className={cn(
-          'grid gap-3 @sm:grid-cols-2',
-          COLUMNS[applicants.length] ?? 'lg:grid-cols-4',
-        )}
+        className={cn('grid gap-3 @sm:grid-cols-2', COLUMNS[applicants.length] ?? 'lg:grid-cols-4')}
       >
         {applicants.map((applicant) => (
           <article key={applicantId(applicant)} className="jobs-card flex min-w-0 flex-col p-3.5">

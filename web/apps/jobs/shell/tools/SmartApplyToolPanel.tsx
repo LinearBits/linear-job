@@ -165,7 +165,11 @@ export function SmartApplyPanel({ context }: { readonly context?: JobsToolContex
           disabled={busy !== null}
           className="jobs-btn-soft h-9"
         >
-          {busy === 'plan' ? <Loader2Icon className="size-3.5 animate-spin" /> : <SparklesIcon className="size-3.5" />}
+          {busy === 'plan' ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <SparklesIcon className="size-3.5" />
+          )}
           Check Readiness
         </button>
         <button
@@ -175,13 +179,20 @@ export function SmartApplyPanel({ context }: { readonly context?: JobsToolContex
           disabled={busy !== null}
           className="jobs-btn-hue h-9"
         >
-          {busy === 'apply' ? <Loader2Icon className="size-3.5 animate-spin" /> : <RocketIcon className="size-3.5" />}
+          {busy === 'apply' ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <RocketIcon className="size-3.5" />
+          )}
           Express Apply Now
         </button>
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-[12px] text-bad">
+        <p
+          role="alert"
+          className="rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-[12px] text-bad"
+        >
           {error}
         </p>
       ) : null}
@@ -249,7 +260,11 @@ export function SmartApplyPanel({ context }: { readonly context?: JobsToolContex
   );
 }
 
-export function QuestionPredictorPanel({ context }: { readonly context?: JobsToolContext | undefined }) {
+export function QuestionPredictorPanel({
+  context,
+}: {
+  readonly context?: JobsToolContext | undefined;
+}) {
   const [url, setUrl] = useState(context?.url ?? 'https://boards.greenhouse.io/company/jobs/123');
   const [company, setCompany] = useState(context?.company ?? '');
   const [description, setDescription] = useState(context?.description ?? '');
@@ -301,12 +316,26 @@ export function QuestionPredictorPanel({ context }: { readonly context?: JobsToo
         />
       </label>
       <div>
-        <button tabIndex={0} type="button" onClick={() => void predict()} disabled={busy} className="jobs-btn-hue">
-          {busy ? <Loader2Icon className="size-3.5 animate-spin" /> : <ShieldCheckIcon className="size-3.5" />}
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void predict()}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
+          {busy ? (
+            <Loader2Icon className="size-3.5 animate-spin" />
+          ) : (
+            <ShieldCheckIcon className="size-3.5" />
+          )}
           Predict ATS Questions &amp; Gaps
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {result ? (
         <div className="grid gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-surface-100 px-3 py-2 text-[12px]">
@@ -314,7 +343,8 @@ export function QuestionPredictorPanel({ context }: { readonly context?: JobsToo
               {result.ats.label} · {result.coveragePct}% Auto-Fill Coverage
             </strong>
             <span className="text-ink2">
-              {result.resolvedCount} resolved · {result.gapCount} gaps · {result.manualOnlyCount} manual
+              {result.resolvedCount} resolved · {result.gapCount} gaps · {result.manualOnlyCount}{' '}
+              manual
             </span>
           </div>
           <ul className="grid gap-1.5">
@@ -328,7 +358,7 @@ export function QuestionPredictorPanel({ context }: { readonly context?: JobsToo
                   <p className="text-ink2">
                     {q.status === 'resolved'
                       ? `Answer (${q.source}): ${q.suggestedValue}`
-                      : q.fixHint ?? 'Requires candidate input'}
+                      : (q.fixHint ?? 'Requires candidate input')}
                   </p>
                 </div>
                 <span className="rounded-full border border-edge px-2 py-0.5 text-[12px] font-medium text-ink2">
@@ -376,36 +406,66 @@ export function QueueAndATSPanel() {
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <button tabIndex={0} type="button" onClick={() => void loadOptimization(false)} disabled={busy} className="jobs-btn-soft">
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void loadOptimization(false)}
+          disabled={busy}
+          className="jobs-btn-soft"
+        >
           <ZapIcon className="size-3.5" />
           Preview Queue Optimization
         </button>
-        <button tabIndex={0} type="button" onClick={() => void loadOptimization(true)} disabled={busy} className="jobs-btn-hue">
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void loadOptimization(true)}
+          disabled={busy}
+          className="jobs-btn-hue"
+        >
           Apply Optimal Order
         </button>
-        <button tabIndex={0} type="button" onClick={() => void loadAdapters()} disabled={busy} className="jobs-btn-soft">
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={() => void loadAdapters()}
+          disabled={busy}
+          className="jobs-btn-soft"
+        >
           Inspect 24 ATS Adapters
         </button>
       </div>
-      {error ? <p role="alert" className="text-[12px] text-bad">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-[12px] text-bad">
+          {error}
+        </p>
+      ) : null}
       {queue ? (
         <section className="grid gap-2 rounded-lg border border-edge bg-surface-100 p-3 text-[12px]">
           <p className="font-semibold text-ink">
-            Queued runs: {queue.totalQueued} {queue.applied ? `(reordered ${queue.reordered})` : '(preview)'}
+            Queued runs: {queue.totalQueued}{' '}
+            {queue.applied ? `(reordered ${queue.reordered})` : '(preview)'}
           </p>
           {queue.rankedRuns.length === 0 ? (
-            <p className="text-ink2">No queued runs right now. Queue applications from Smart Apply or AI Apply.</p>
+            <p className="text-ink2">
+              No queued runs right now. Queue applications from Smart Apply or AI Apply.
+            </p>
           ) : (
             <ul className="grid gap-1.5">
               {queue.rankedRuns.map((item) => (
-                <li key={item.runId} className="flex items-center justify-between gap-2 rounded-md border border-edge bg-panel px-2.5 py-1.5">
+                <li
+                  key={item.runId}
+                  className="flex items-center justify-between gap-2 rounded-md border border-edge bg-panel px-2.5 py-1.5"
+                >
                   <div>
                     <p className="font-medium text-ink">
                       #{item.optimalPosition} {item.jobTitle} · {item.jobCompany}
                     </p>
                     <p className="text-ink2">{item.reasons.join(' · ')}</p>
                   </div>
-                  <span className="font-semibold tabular-nums text-ink">{item.priorityScore}/100</span>
+                  <span className="font-semibold tabular-nums text-ink">
+                    {item.priorityScore}/100
+                  </span>
                 </li>
               ))}
             </ul>
@@ -414,10 +474,15 @@ export function QueueAndATSPanel() {
       ) : null}
       {adapters ? (
         <section className="grid gap-2">
-          <h3 className="text-sm font-semibold text-ink">Supported ATS Adapters ({adapters.length})</h3>
+          <h3 className="text-sm font-semibold text-ink">
+            Supported ATS Adapters ({adapters.length})
+          </h3>
           <div className="grid gap-1.5 sm:grid-cols-2">
             {adapters.map((a) => (
-              <div key={a.id} className="rounded-md border border-edge bg-panel px-3 py-2 text-[12px]">
+              <div
+                key={a.id}
+                className="rounded-md border border-edge bg-panel px-3 py-2 text-[12px]"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <strong className="text-ink">{a.label}</strong>
                   <span className="rounded-full border border-edge px-2 py-0.5 text-[12px] text-ink2">
@@ -425,7 +490,8 @@ export function QueueAndATSPanel() {
                   </span>
                 </div>
                 <p className="mt-0.5 text-ink2">
-                  ~{a.typicalFillSeconds}s · {a.requiresAccount ? 'Portal account' : 'No account needed'}
+                  ~{a.typicalFillSeconds}s ·{' '}
+                  {a.requiresAccount ? 'Portal account' : 'No account needed'}
                   {a.successRate !== undefined ? ` · ${Math.round(a.successRate)}% success` : ''}
                 </p>
               </div>

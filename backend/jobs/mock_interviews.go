@@ -54,11 +54,11 @@ var (
 	mockInterviewLevels = map[string]bool{"": true, "junior": true, "mid": true, "senior": true, "staff": true}
 )
 
-func (h *Handler) mockInterviewStore(w http.ResponseWriter) (mockInterviewStore, bool) {
+func (h *Handler) mockInterviewStore(w http.ResponseWriter, r *http.Request) (mockInterviewStore, bool) {
 	store := h.storesView().mockInterviewStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "database not available")
 	}
 	return store, ok
 }
@@ -104,7 +104,7 @@ func (h *Handler) handleListMockInterviews(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	store, ok := h.mockInterviewStore(w)
+	store, ok := h.mockInterviewStore(w, r)
 	if !ok {
 		return
 	}
@@ -122,7 +122,7 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 	if !ok {
 		return
 	}
-	store, ok := h.mockInterviewStore(w)
+	store, ok := h.mockInterviewStore(w, r)
 	if !ok {
 		return
 	}
@@ -378,7 +378,7 @@ func (h *Handler) mockInterviewFromPath(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return nil, nil, nil, false
 	}
-	store, ok := h.mockInterviewStore(w)
+	store, ok := h.mockInterviewStore(w, r)
 	if !ok {
 		return nil, nil, nil, false
 	}

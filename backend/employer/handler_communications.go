@@ -46,7 +46,7 @@ func (h *Handler) handleListMessages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("threadId"), "message thread not found") {
+	if !requireUUID(w, r, r.PathValue("threadId"), "message thread not found") {
 		return
 	}
 	messages, err := h.repo.ListMessages(r.Context(), r.PathValue("orgId"), r.PathValue("threadId"))
@@ -71,7 +71,7 @@ func (h *Handler) handleReply(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("threadId"), "message thread not found") {
+	if !requireUUID(w, r, r.PathValue("threadId"), "message thread not found") {
 		return
 	}
 	var body struct {
@@ -358,7 +358,7 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 	}
 	organizationID := strings.TrimSpace(r.URL.Query().Get("organizationId"))
 	if organizationID != "" {
-		if !requireUUID(w, organizationID, "organization not found") {
+		if !requireUUID(w, r, organizationID, "organization not found") {
 			return
 		}
 		a, err := h.repo.GetAccess(r.Context(), organizationID, p.ID)

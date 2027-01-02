@@ -177,7 +177,12 @@ function LabeledSelect({
   return (
     <label className="grid gap-1">
       <span className={LABEL}>{label}</span>
-      <select name={name} value={value} onChange={(e) => onChange(e.target.value)} className={FIELD}>
+      <select
+        name={name}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className={FIELD}
+      >
         {options.map(([optionValue, optionLabel]) => (
           <option key={optionValue} value={optionValue}>
             {optionLabel}

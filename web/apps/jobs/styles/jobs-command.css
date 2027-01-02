@@ -210,7 +210,7 @@
 .jobs-app .jobs-stat__icon {
   width: 0.8125rem;
   height: 0.8125rem;
-  color: var(--jh-ink);
+  color: var(--jobs-blue-ink);
 }
 .jobs-app .jobs-stat__dot {
   width: 0.4375rem;
@@ -223,7 +223,7 @@
   font-size: max(12px, 0.75rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--text);
+  color: var(--jobs-blue-ink);
 }
 .jobs-app .jobs-stat__label {
   color: var(--text-2);
@@ -306,6 +306,10 @@
   padding: 0 0.5625rem;
 }
 /* The sliding pill of a small choice lines up with its options. */
+.jobs-app [data-slot='toggle-group-indicator'] {
+  background: var(--jobs-selection);
+  border-color: var(--jh-line);
+}
 .jobs-app .jobs-seg > [data-slot='toggle-group-indicator'] {
   inset-block: 0.1875rem;
 }
@@ -323,20 +327,20 @@
 .jobs-app .jobs-seg__btn:hover {
   color: var(--text);
 }
-.jobs-app .jobs-seg__btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px var(--ring);
-}
 .jobs-app .jobs-seg__btn[aria-checked='true'] {
   color: var(--text);
 }
 .jobs-app .jobs-seg__btn[aria-selected='true'] {
-  background: var(--control, var(--surface-100, var(--surface)));
-  color: var(--text);
+  background: var(--jobs-selection);
+  color: var(--jh-ink);
   font-weight: 500;
   box-shadow:
-    0 0 0 1px var(--border-control, var(--border-default, var(--border))),
+    0 0 0 1px var(--jh-line),
     var(--jobs-shadow-card);
+}
+.jobs-app .jobs-seg__btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .jobs-app .jobs-seg__icon {
   width: 0.875rem;
@@ -417,7 +421,10 @@
     0 0 0 4px var(--ring, var(--jobs-aqua-ink));
 }
 
-/* Secondary actions stay neutral. */
+:where(.jobs-app .jobs-btn-soft > svg) {
+  color: var(--jobs-blue-ink);
+}
+
 .jobs-app .jobs-btn-soft {
   border: 1px solid transparent;
   box-shadow: var(--button-shadow-default);
@@ -429,9 +436,9 @@
     background-color 0.14s ease;
 }
 .jobs-app .jobs-btn-soft:hover:not(:disabled) {
-  border-color: var(--border-control-hover, var(--border-strong));
-  background: var(--jobs-muted-fill);
-  color: var(--text);
+  border-color: var(--jobs-blue-line);
+  background: var(--jobs-blue-soft);
+  color: var(--jobs-blue-ink);
 }
 .jobs-app .jobs-btn-soft:disabled {
   opacity: 0.55;

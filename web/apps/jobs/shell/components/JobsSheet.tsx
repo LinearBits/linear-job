@@ -17,10 +17,7 @@ import {
   DialogShortcutHint,
   LoadingLine,
 } from '@linearbits/sdk/ui';
-import {
-  DialogTemplateToggle,
-  useDialogSubmitShortcut,
-} from '@linearbits/design/ui/DialogStudio';
+import { DialogTemplateToggle, useDialogSubmitShortcut } from '@linearbits/design/ui/DialogStudio';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { PanelContext } from '@jobs/hooks/panelContext';
@@ -288,7 +285,9 @@ export function JobsSheet({
                 data-slot="dialog-header"
                 className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
               >
-                {resolvedLeading ? <div className="shrink-0 self-center">{resolvedLeading}</div> : null}
+                {resolvedLeading ? (
+                  <div className="shrink-0 self-center">{resolvedLeading}</div>
+                ) : null}
                 <div className="min-w-0 flex-1 self-center">
                   <h2 id={titleId} title={title} className="truncate">
                     {title}

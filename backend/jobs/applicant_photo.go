@@ -24,11 +24,11 @@ func sniffPhotoType(data []byte) (string, bool) {
 	return contentType, ok
 }
 
-func (h *Handler) photoStore(w http.ResponseWriter) (applicantPhotoStore, bool) {
+func (h *Handler) photoStore(w http.ResponseWriter, r *http.Request) (applicantPhotoStore, bool) {
 	store := h.storesView().applicantPhotoStore
 	ok := store != nil
 	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "photo storage not available")
+		httputil.WriteErrForRequest(w, r, http.StatusServiceUnavailable, "", "photo storage not available")
 	}
 	return store, ok
 }
@@ -42,7 +42,7 @@ func (h *Handler) handleGetApplicantPhoto(w http.ResponseWriter, r *http.Request
 		httputil.WriteErrForRequest(w, r, http.StatusForbidden, "", "hidden while impersonating")
 		return
 	}
-	store, ok := h.photoStore(w)
+	store, ok := h.photoStore(w, r)
 	if !ok {
 		return
 	}
@@ -63,7 +63,7 @@ func (h *Handler) handlePutApplicantPhoto(w http.ResponseWriter, r *http.Request
 	if !ok {
 		return
 	}
-	store, ok := h.photoStore(w)
+	store, ok := h.photoStore(w, r)
 	if !ok {
 		return
 	}
@@ -94,7 +94,7 @@ func (h *Handler) handleDeleteApplicantPhoto(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
-	store, ok := h.photoStore(w)
+	store, ok := h.photoStore(w, r)
 	if !ok {
 		return
 	}
@@ -116,10 +116,10 @@ func (h *Handler) handleRunnerPhoto(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
+	if !runnerHoldsActiveLease(w, r, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
 		return
 	}
-	store, ok := h.photoStore(w)
+	store, ok := h.photoStore(w, r)
 	if !ok {
 		return
 	}

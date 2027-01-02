@@ -9,7 +9,6 @@ import {
   ShieldAlertIcon,
   ShieldCheckIcon,
 } from 'lucide-react';
-import { apiUrl } from '@linearbits/shared/api/request';
 import { cn } from '@/lib/utils/cn';
 import { useUnsavedGuard } from '@jobs/hooks/useUnsavedGuard';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
@@ -57,6 +56,7 @@ import {
   AIApplyRunAnswerBlocker,
   AIApplyRunFooterActions,
   AIApplyRunSteps,
+  AIApplyRunSubmittedResume,
 } from './AIApplyRunInspectorParts';
 
 export interface AIApplyRunInspectorProps {
@@ -280,7 +280,10 @@ export function AIApplyRunInspector({
       }
     } catch (err) {
       if (currentRunIdRef.current === forRun) {
-        setAnswerNotice({ kind: 'err', text: errorText(err, 'Could not save the answer. Try again.') });
+        setAnswerNotice({
+          kind: 'err',
+          text: errorText(err, 'Could not save the answer. Try again.'),
+        });
       }
     } finally {
       if (currentRunIdRef.current === forRun) setSavingAnswer(false);
@@ -288,7 +291,8 @@ export function AIApplyRunInspector({
   };
 
   const handleSaveSitePassword = async () => {
-    if (!siteAccount || newPassword.length < 6 || newPassword.length > 200 || savingPassword) return;
+    if (!siteAccount || newPassword.length < 6 || newPassword.length > 200 || savingPassword)
+      return;
     const forRun = run.id;
     setSavingPassword(true);
     setPasswordNotice(null);
@@ -297,12 +301,18 @@ export function AIApplyRunInspector({
       if (currentRunIdRef.current === forRun) {
         setNewPassword('');
         setEditingPassword(false);
-        setPasswordNotice({ kind: 'ok', text: 'Password updated. AI Apply will use it on the next attempt.' });
+        setPasswordNotice({
+          kind: 'ok',
+          text: 'Password updated. AI Apply will use it on the next attempt.',
+        });
       }
       onAccountsChanged();
     } catch (err) {
       if (currentRunIdRef.current === forRun) {
-        setPasswordNotice({ kind: 'err', text: errorText(err, 'Could not update the site password.') });
+        setPasswordNotice({
+          kind: 'err',
+          text: errorText(err, 'Could not update the site password.'),
+        });
       }
     } finally {
       if (currentRunIdRef.current === forRun) setSavingPassword(false);
@@ -552,28 +562,7 @@ export function AIApplyRunInspector({
         onPrioritize={onPrioritize}
       />
 
-      {run.channel === 'browser' && run.resumeSnapshot ? (
-        <div className="flex flex-col gap-1 text-sm">
-          {run.status === 'submitted' && run.resumeSnapshot.uploadedAt ? (
-            <a
-              className="font-medium underline underline-offset-2"
-              href={apiUrl(
-                `/api/jobs/ai-apply/runs/${encodeURIComponent(run.id)}/submitted-resume`,
-              )}
-              download={run.resumeSnapshot.filename}
-            >
-              Download submitted résumé · {run.resumeSnapshot.filename}
-            </a>
-          ) : (
-            <span>Selected résumé · {run.resumeSnapshot.filename}</span>
-          )}
-          {run.reason === 'resume_changed' ? (
-            <p role="alert">
-              The résumé changed after queueing. Cancel this run and queue the updated version.
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      <AIApplyRunSubmittedResume run={run} />
       <AIApplyRunScreenshots shots={run.proofScreenshots} />
 
       {run.status !== 'queued' ? (

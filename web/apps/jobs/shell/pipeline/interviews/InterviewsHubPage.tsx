@@ -1,6 +1,11 @@
 import { useId } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CalendarCheck2Icon, CalendarClockIcon, MessagesSquareIcon, SparklesIcon } from 'lucide-react';
+import {
+  CalendarCheck2Icon,
+  CalendarClockIcon,
+  MessagesSquareIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import {
   JobsCommandRow,
   JobsSegmented,

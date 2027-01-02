@@ -95,11 +95,15 @@ export function JobsNotificationPreferencesSection({
       />
       <FormCardContent className="space-y-3">
         {!signedIn ? (
-          <p className="text-xs text-foreground-light">Sign in to manage notification preferences.</p>
+          <p className="text-xs text-foreground-light">
+            Sign in to manage notification preferences.
+          </p>
         ) : query.isLoading ? (
           <p className="text-xs text-foreground-light">Loading notification preferences…</p>
         ) : rows.length === 0 ? (
-          <p className="text-xs text-foreground-light">No customizable notification channels yet.</p>
+          <p className="text-xs text-foreground-light">
+            No customizable notification channels yet.
+          </p>
         ) : (
           <div className="space-y-2">
             {rows.map((row, idx) => (

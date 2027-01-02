@@ -1053,6 +1053,14 @@
               <details class="subsec">
                 <summary>Manage local data</summary>
                 <p class="muted">Disconnect keeps queued updates and notes for when this account pairs again. Erasing removes them, every saved account in this browser, and the connection.</p>
+                <div id="legacyArchiveBox" class="subsec" hidden>
+                  <p id="legacyArchiveText" class="muted"></p>
+                  <div class="btn-row">
+                    <button id="restoreLegacyArchiveBtn" type="button" class="btn btn-primary btn-sm">Restore to this account</button>
+                    <button id="exportLegacyArchiveBtn" type="button" class="btn btn-sm">Download JSON</button>
+                    <button id="discardLegacyArchiveBtn" type="button" class="btn btn-sm btn-danger">Discard</button>
+                  </div>
+                </div>
                 <div class="btn-row">
                   <button id="eraseLocalData" type="button" class="btn btn-sm btn-danger">Disconnect and erase local data</button>
                 </div>
@@ -1133,6 +1141,10 @@
               <div class="setting-row">
                 <div><strong>Floating companion</strong><span class="muted">A small pill on job sites you have allowed.</span></div>
                 <button id="overlayPillToggle" aria-label="Floating companion" type="button" class="switch" role="switch" aria-checked="true">On</button>
+              </div>
+              <div class="setting-row">
+                <div><strong>LeetCode memory rooms</strong><span class="muted">Shows the LinearBits spatial memory room drawer on leetcode.com problem pages.</span></div>
+                <button id="leetcodeRoomsToggle" aria-label="LeetCode memory rooms" type="button" class="switch" role="switch" aria-checked="false">Off</button>
               </div>
               <div class="setting-row">
                 <div><strong>Refresh saved job details</strong><span class="muted">On supported employer ATS pages, fill missing details for tracked jobs while Companion is open. Never changes your stage.</span></div>
@@ -1388,6 +1400,8 @@
     <script src="popup-template-fields.js"></script>
     <script src="popup-templates.js"></script>
     <script src="popup-starters.js"></script>
+    <script src="leetcode-room-catalog.js"></script>
+    <script src="popup-tools-leetcode.js"></script>
     <script src="popup-brief.js"></script>
     <script src="popup-tools.js"></script>
     <script src="popup-home.js"></script>

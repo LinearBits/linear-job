@@ -27,7 +27,7 @@ func (h *Handler) handleGetPosting(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("postingId"), "job not found") {
+	if !requireUUID(w, r, r.PathValue("postingId"), "job not found") {
 		return
 	}
 	posting, err := h.repo.GetPosting(r.Context(), r.PathValue("orgId"), r.PathValue("postingId"))
@@ -90,7 +90,7 @@ func (h *Handler) handleUpdatePosting(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("postingId"), "job not found") {
+	if !requireUUID(w, r, r.PathValue("postingId"), "job not found") {
 		return
 	}
 	var patch postingPatch
@@ -140,7 +140,7 @@ func (h *Handler) handlePostingAction(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if !requireUUID(w, r.PathValue("postingId"), "job not found") {
+	if !requireUUID(w, r, r.PathValue("postingId"), "job not found") {
 		return
 	}
 	var posting Posting

@@ -164,7 +164,7 @@ func (h *Handler) handleResendInvite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	memberID := r.PathValue("memberId")
-	if !requireUUID(w, memberID, "This invitation no longer exists.") {
+	if !requireUUID(w, r, memberID, "This invitation no longer exists.") {
 		return
 	}
 	organizationID := r.PathValue("orgId")

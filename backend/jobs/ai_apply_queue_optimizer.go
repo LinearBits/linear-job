@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -29,10 +30,10 @@ type OptimizedQueueItem struct {
 
 // OptimizeQueueResponse is returned by POST /api/jobs/ai-apply/optimize-queue.
 type OptimizeQueueResponse struct {
-	Applied       bool                 `json:"applied"`
-	Reordered     int                  `json:"reordered"`
-	TotalQueued   int                  `json:"totalQueued"`
-	RankedRuns    []OptimizedQueueItem `json:"rankedRuns"`
+	Applied     bool                 `json:"applied"`
+	Reordered   int                  `json:"reordered"`
+	TotalQueued int                  `json:"totalQueued"`
+	RankedRuns  []OptimizedQueueItem `json:"rankedRuns"`
 }
 
 func init() {
@@ -64,7 +65,7 @@ func (h *Handler) handleOptimizeAIApplyQueue(w http.ResponseWriter, r *http.Requ
 	if body.Apply && h.refuseWhileImpersonating(w, r) {
 		return
 	}
-	store, ok := h.aiApplyStore(w)
+	store, ok := h.aiApplyStore(w, r)
 	if !ok {
 		return
 	}
@@ -98,8 +99,12 @@ func (h *Handler) handleOptimizeAIApplyQueue(w http.ResponseWriter, r *http.Requ
 	appByID := map[string]Application{}
 	if len(appIDs) > 0 {
 		if apps, err := h.repo.ListApplicationsByIDs(ctx, p.ID, appIDs); err == nil {
-			for _, a := range apps {
-				appByID[a.ID] = a
+			ptrs := appPointers(apps)
+			h.attachApplicationFits(ctx, p.ID, ptrs)
+			for _, a := range ptrs {
+				if a != nil {
+					appByID[a.ID] = *a
+				}
 			}
 		}
 	}
@@ -120,12 +125,14 @@ func (h *Handler) handleOptimizeAIApplyQueue(w http.ResponseWriter, r *http.Requ
 		if priStore := h.storesView().aiApplyPriorityStore; priStore != nil {
 			// Apply in reverse order so item 0 lands at the front of the queue.
 			for i := len(ranked) - 1; i >= 0; i-- {
+				if _, err := priStore.PrioritizeAIApplyRun(ctx, p.ID, ranked[i].RunID); err != nil {
+					slog.WarnContext(ctx, "ai_apply: optimize queue prioritize failed", "runId", ranked[i].RunID, "error", err)
+					continue
+				}
 				if ranked[i].CurrentPosition != ranked[i].OptimalPosition {
 					reordered++
 				}
-				if _, err := priStore.PrioritizeAIApplyRun(ctx, p.ID, ranked[i].RunID); err == nil {
-					h.PublishApplicationChange(ctx, p.ID, ranked[i].ApplicationID, ApplicationChangeSourceAIApply)
-				}
+				h.PublishApplicationChange(ctx, p.ID, ranked[i].ApplicationID, ApplicationChangeSourceAIApply)
 			}
 		}
 	}

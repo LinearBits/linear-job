@@ -371,7 +371,7 @@ export function JobsQuickPalette({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="jobs-dialog w-full max-w-xl overflow-hidden border-t-2 border-t-[var(--jh)] outline-none"
+        className="jobs-dialog w-full max-w-xl overflow-hidden outline-none"
       >
         <div className="jobs-dialog__head flex items-center gap-2 px-3 py-2">
           <SearchIcon className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
@@ -380,6 +380,8 @@ export function JobsQuickPalette({
           </h2>
           <input
             ref={inputRef}
+            id="jobs-quick-palette-search"
+            name="quickPaletteSearch"
             type="search"
             role="combobox"
             aria-expanded={filtered.length > 0}

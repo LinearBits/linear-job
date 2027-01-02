@@ -234,7 +234,9 @@ export function WorkSearchExportPreview({
               {week.deficient && <AlertTriangleIcon className="h-3 w-3" aria-hidden />}
               {week.entries.length} {week.entries.length === 1 ? 'activity' : 'activities'}
               {week.deficient &&
-                ` — below ${spec.minActivitiesPerWeek}/week${spec.minActivitiesLabel ? '*' : ''}`}
+                (week.entries.length === 0 && /no fixed|varies/i.test(spec.minActivitiesLabel ?? '')
+                  ? ' — none logged*'
+                  : ` — below ${spec.minActivitiesPerWeek}/week${spec.minActivitiesLabel ? '*' : ''}`)}
             </span>
           </li>
         ))}

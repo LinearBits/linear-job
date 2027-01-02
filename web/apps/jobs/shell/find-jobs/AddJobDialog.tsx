@@ -285,6 +285,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
                     id={urlInputId}
                     name="url"
                     type="url"
+                    autoComplete="url"
                     value={url}
                     onChange={(event) => {
                       setUrl(event.target.value);
@@ -322,6 +323,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
                   <input
                     name="title"
                     type="text"
+                    autoComplete="organization-title"
                     required
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
@@ -333,6 +335,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
                   <input
                     name="company"
                     type="text"
+                    autoComplete="organization"
                     required
                     value={company}
                     onChange={(event) => setCompany(event.target.value)}
@@ -346,6 +349,7 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
                   <input
                     name="location"
                     type="text"
+                    autoComplete="off"
                     value={location}
                     onChange={(event) => setLocation(event.target.value)}
                     placeholder="Remote (US) or Austin, TX"

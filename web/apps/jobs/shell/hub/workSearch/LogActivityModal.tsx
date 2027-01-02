@@ -281,7 +281,7 @@ export function LogActivityModal({
                   <div
                     role="radiogroup"
                     aria-label="Type of activity"
-                    className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+                    className="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
                     onKeyDown={onCategoryKey}
                   >
                     {CATEGORY_LIST.map(({ id, label, icon: Icon }) => {

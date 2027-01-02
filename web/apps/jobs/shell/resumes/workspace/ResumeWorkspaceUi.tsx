@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import { cn } from '@/lib/utils/cn';
 import '@jobs/design/components/jobsDialogs.css';
@@ -105,7 +106,7 @@ export function ResumeDialog({
   }, [initialFocusRef, open]);
 
   if (!open) return null;
-  return (
+  const content = (
     <div
       data-hue="indigo"
       className="jobs-app jobs-dialog-backdrop fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[min(10vh,5rem)]"
@@ -130,6 +131,7 @@ export function ResumeDialog({
       </div>
     </div>
   );
+  return typeof document === 'undefined' ? content : createPortal(content, document.body);
 }
 
 function quoteAttr(value: string): string {

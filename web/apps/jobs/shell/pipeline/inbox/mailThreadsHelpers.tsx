@@ -67,6 +67,51 @@ export function unreadFirstPartyKeys(messages: FirstPartyMessage[]): string[] {
   return messages.filter((m) => m.direction !== 'candidate' && !m.readAt).map((m) => `fp:${m.id}`);
 }
 
+export function buildInboxItems(
+  threads: readonly EmailThread[],
+  firstPartyThreads: readonly FirstPartyMessageThread[],
+  visibleUpdates: readonly JobsNotification[],
+  {
+    includeOtherSources,
+    unreadOnly,
+    activeId,
+  }: {
+    includeOtherSources: boolean;
+    unreadOnly: boolean;
+    activeId: string | null;
+  },
+): InboxListItem[] {
+  const items: InboxListItem[] = threads.map((thread) => ({
+    key: `mail:${thread.id}`,
+    source: 'mail',
+    at: thread.lastMessageAt,
+    thread,
+  }));
+  if (includeOtherSources) {
+    items.push(
+      ...firstPartyThreads.map((thread): InboxListItem => ({
+        key: `first-party:${thread.id}`,
+        source: 'first-party',
+        at: thread.lastMessageAt,
+        thread,
+      })),
+      ...visibleUpdates.map((notification): InboxListItem => ({
+        key: `update:${notification.id}`,
+        source: 'update',
+        at: notification.createdAt,
+        notification,
+      })),
+    );
+  }
+  const sorted = items.sort((left, right) => Date.parse(right.at) - Date.parse(left.at));
+  if (!unreadOnly) return sorted;
+  return sorted.filter((item) =>
+    item.source === 'update'
+      ? !item.notification.readAt || `update:${item.notification.id}` === activeId
+      : item.thread.unreadCount > 0 || item.thread.id === activeId,
+  );
+}
+
 export const BULK_UNDO: Partial<Record<MailBulkAction, MailBulkAction>> = {
   archive: 'unarchive',
   unarchive: 'archive',

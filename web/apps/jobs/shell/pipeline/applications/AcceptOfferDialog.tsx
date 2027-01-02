@@ -124,7 +124,7 @@ export function AcceptOfferDialog({
                   Withdraw {otherOpenCount} other open application{otherOpenCount === 1 ? '' : 's'}
                 </span>
                 <span className="text-ink3">
-                  Saved, applied and interviewing roles move to Withdrawn.
+                  Other roles in Saved, In progress, Applied, Interviewing and Offer move to Withdrawn.
                 </span>
               </span>
             </label>

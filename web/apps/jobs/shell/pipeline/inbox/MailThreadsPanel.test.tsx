@@ -567,6 +567,16 @@ describe('MailThreadsPanel', () => {
     expect(screen.getByText('2 / 2')).toBeTruthy();
   });
 
+  it('returns to the last available page when the mailbox shrinks', async () => {
+    render(<MailThreadsPanel />);
+    const next = await screen.findByText('Next');
+    threadsBody = { threads: [], total: 30, limit: 30, offset: 30, unread: 0 };
+    fireEvent.click(next);
+    await waitFor(() => expect(listCalls().some((c) => c.url.includes('offset=30'))).toBe(true));
+    await waitFor(() => expect(listCalls().at(-1)?.url).not.toContain('offset=30'));
+    expect(screen.queryByText('2 / 1')).toBeNull();
+  });
+
   // First-party (employer) threads and updates are non-paginated sources loaded
   // only from page 1. Merging them onto every mail page duplicated the same
   // employer threads on page 2, so they belong on the first page alone.
@@ -1425,10 +1435,13 @@ describe('MailThreadsPanel', () => {
       expect(screen.queryByText('Fifth note.')).toBeNull();
     });
 
-    it('undoes a bulk star only for the threads it starred', async () => {
+    it.each([
+      ['Star selected', 'starred', 'unstar'],
+      ['Archive selected', 'archived', 'unarchive'],
+    ])('undoes %s only for threads that changed', async (button, flag, undo) => {
       threadsBody = {
         threads: [
-          thread({ starred: true }),
+          thread({ [flag]: true }),
           thread({ id: 't2', subject: 'Frontend Engineer', unreadCount: 0 }),
         ],
         total: 2,
@@ -1448,11 +1461,11 @@ describe('MailThreadsPanel', () => {
       await screen.findByText('Frontend Engineer');
       fireEvent.click(screen.getByLabelText(/^Select .*: Backend Engineer/));
       fireEvent.click(screen.getByLabelText(/^Select .*: Frontend Engineer/));
-      fireEvent.click(screen.getByRole('button', { name: 'Star selected' }));
+      fireEvent.click(screen.getByRole('button', { name: button }));
       fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
       await waitFor(() =>
         expect(calls.filter((c) => c.url.endsWith('/mail/threads/bulk')).at(-1)?.body).toBe(
-          JSON.stringify({ ids: ['t2'], action: 'unstar' }),
+          JSON.stringify({ ids: ['t2'], action: undo }),
         ),
       );
     });
@@ -1590,6 +1603,27 @@ describe('MailThreadsPanel redesign pass', () => {
     expect(within(list).getByRole('status').textContent).toContain('No mail about this role');
     fireEvent.click(showAll);
     await waitFor(() => expect(screen.queryByText('Data Engineer · Globex')).toBeNull());
+  });
+
+  it('requires a fresh confirmation when the selected trash changes', async () => {
+    threadsBody = {
+      threads: [thread({ deleted: true }), thread({ id: 't2', subject: 'Other', deleted: true })],
+      total: 2,
+      limit: 30,
+      offset: 0,
+      unread: 0,
+    };
+    render(<MailThreadsPanel initialFolder="trash" />);
+    fireEvent.click(await screen.findByLabelText(/^Select .*: Backend Engineer/));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected forever' }));
+    expect(screen.getByRole('button', { name: 'Delete 1 forever' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    fireEvent.click(screen.getByLabelText(/^Select .*: Other/));
+    expect(screen.queryByRole('button', { name: 'Delete 1 forever' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected forever' }));
+    fireEvent.click(screen.getByLabelText(/^Select .*: Backend Engineer/));
+    expect(screen.getByRole('button', { name: 'Delete selected forever' })).toBeTruthy();
+    expect(calls.some((c) => c.url.endsWith('/mail/threads/bulk'))).toBe(false);
   });
 
   it('lets a bulk "delete forever" be taken back before it runs', async () => {

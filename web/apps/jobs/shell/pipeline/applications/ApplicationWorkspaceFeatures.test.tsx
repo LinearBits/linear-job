@@ -192,6 +192,32 @@ describe('ApplicationDetailFeatures', () => {
     expect(api.listInterviewPrepNotes).toHaveBeenCalled();
   });
 
+  it('rejects a skipped local hour but allows a past debrief', async () => {
+    vi.stubEnv('TZ', 'America/Chicago');
+    try {
+      render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Add a round' }));
+      fireEvent.change(screen.getByLabelText('Round name'), { target: { value: 'Phone' } });
+      const time = screen.getByLabelText('Scheduled time');
+      const save = screen.getByRole('button', { name: 'Save round' });
+      fireEvent.change(time, { target: { value: '2024-03-10T02:30' } });
+      fireEvent.click(save);
+      expect(screen.getByText(/doesn’t exist in your time zone/)).toBeTruthy();
+      expect(api.createInterviewPrepNote).not.toHaveBeenCalled();
+      api.createInterviewPrepNote.mockResolvedValueOnce({ ok: true });
+      fireEvent.change(time, { target: { value: '2024-03-10T03:30' } });
+      fireEvent.click(save);
+      await waitFor(() =>
+        expect(api.createInterviewPrepNote).toHaveBeenCalledWith(
+          'a1',
+          expect.objectContaining({ scheduledAt: '2024-03-10T08:30:00.000Z' }),
+        ),
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('clears a scheduled interview time by sending scheduledAt: null', async () => {
     api.listInterviewPrepNotes.mockResolvedValueOnce([
       {

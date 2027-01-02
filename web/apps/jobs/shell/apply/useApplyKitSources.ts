@@ -2,12 +2,13 @@ import { useCallback } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
-import { fetchApplicationsPage, type JobSummary } from '@jobs/shell/jobs/data/jobsApi';
+import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
+import { trackedLetterJobs, type LetterJob } from './cover-letters/coverLetterHelpers';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 
 interface ApplyKitSourcesData {
   resumes: ResumeSummary[];
-  jobs: JobSummary[];
+  jobs: LetterJob[];
   error: string | null;
 }
 
@@ -17,7 +18,7 @@ interface ApplyKitSourcesData {
  */
 export function useApplyKitSources(): {
   resumes: ResumeSummary[];
-  jobs: JobSummary[];
+  jobs: LetterJob[];
   loading: boolean;
   /** Set when the résumés or the tracked jobs could not be read. */
   error: string | null;
@@ -39,14 +40,9 @@ export function useApplyKitSources(): {
         let resumes: ResumeSummary[] = [];
         if (resumeResult?.ok) resumes = resumeResult.data;
         else failed.push('your résumés');
-        let jobs: JobSummary[] = [];
+        let jobs: LetterJob[] = [];
         if (page) {
-          const seen = new Set<string>();
-          jobs = page.applications.flatMap((app) => {
-            if (!app.job || seen.has(app.job.id)) return [];
-            seen.add(app.job.id);
-            return [app.job];
-          });
+          jobs = trackedLetterJobs(page.applications);
         } else {
           failed.push('your tracked jobs');
         }

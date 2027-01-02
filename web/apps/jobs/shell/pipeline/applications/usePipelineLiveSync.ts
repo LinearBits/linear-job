@@ -99,6 +99,7 @@ export function mergeChangedApplications(
   const moves: [ApplicationStatus, ApplicationStatus][] = [];
   const added: Application[] = [];
   let deleted = 0;
+  let changedDatesOrHistory = false;
   let changed = false;
   for (const [id, row] of fresh) {
     if (pending.has(id)) continue;
@@ -109,6 +110,9 @@ export function mergeChangedApplications(
       added.push(row);
     } else if (isNewerRow(row, current)) {
       changed = true;
+      if (row.appliedAt !== current.appliedAt || row.historyReason !== current.historyReason) {
+        changedDatesOrHistory = true;
+      }
       byId.set(id, row);
       if (row.status !== current.status) moves.push([current.status, row.status]);
     }
@@ -117,6 +121,7 @@ export function mergeChangedApplications(
   return {
     rows: changed || resized ? [...added.reverse(), ...byId.values()] : rows,
     moves,
+    changedDatesOrHistory,
     resized,
     shift: added.length - deleted,
   };

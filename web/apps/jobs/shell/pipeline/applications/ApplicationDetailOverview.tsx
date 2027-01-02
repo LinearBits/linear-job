@@ -581,8 +581,8 @@ export function ApplicationDetailStatusBanners({
       ) : null}
       {app.status === 'no_response' ? (
         <p className="text-[length:var(--fs-xs)] text-ink3">
-          Closed without a reply, not a rejection. Move it back to Applied, or a recruiter reply
-          reopens it.
+          Closed without a reply. If the recruiter responds later, move the role back to Applied to
+          reopen it.
         </p>
       ) : null}
     </>

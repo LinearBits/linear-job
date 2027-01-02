@@ -703,6 +703,8 @@ member’s applications and an explicit null for each missing or inaccessible ID
 omitted key leaves the displayed record intact. If a tab is waiting for a stream slot, another
 tab's live event signals it to read fresh data from its own authenticated API. Only the signal
 crosses tabs. Interview changes refresh the tracker, requests, calendar and interview-stage list.
+When an event overlaps a local save on the same application, the tracker reads the row again
+after the save settles so a later edit from another tab wins.
 
 ### Pipeline lifecycle rules
 
@@ -744,6 +746,13 @@ without the scheduling link, the application or a stage move. Reminder emails ne
 scheduling link; Interviews shows it in-app. Closed applications keep their outcome unless the user reopens them. Older messages cannot override a newer stage. A meaningful reply clears pending follow-ups. Closing an application cancels pending reminders and interview tasks while keeping their history.
 
 ### Changing and deleting applications
+
+Bulk changes use the same stage checks, daily allowance, timeline and live notifications as
+single edits. A failed batch read stops all writes. After a successful read, failed items are
+reported individually, including forwarded applications that still need review.
+Accepting an offer can optionally withdraw every other Saved, In progress, Applied, Interviewing
+and Offer role. A late reply leaves a No response role closed until the member reopens it.
+Interview debriefs allow past dates but reject local times skipped by a daylight saving change.
 
 Deleting a tracked application returns a conflict while an AI Apply run is queued, running, or
 waiting for user input, or while email delivery remains unresolved. Stop the run or resolve the
@@ -1019,6 +1028,10 @@ rejection reply promises feedback.
 
 ### The writing library
 
+The cover-letter picker includes tracked postings and roles added by hand. A letter for a
+manual role saves its company and title without a posting ID. The member can use a template
+or write the letter directly. Generating a letter from the picker needs a linked posting.
+
 `/jobs/apply/templates`, Draft a message on an application, the inbox reply box, New message and the
 Reach out dialog share one library (`web/apps/jobs/shell/apply/templates/`): 99 written templates,
 the 32 letters and 214 answers above, and the person's own
@@ -1166,6 +1179,8 @@ and `jobs.company_opening_stats`.
 **Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
 offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`.
+The comparison preserves the exact equity grant and vesting term when the displayed annual
+amount is unchanged. Editing annual equity uses the saved term, or four years for a new offer.
 `PATCH /api/jobs/offers/{id}` clears `expiresAt`, and `PATCH /api/jobs/prep/{id}` clears
 `scheduledAt`, when it is null or `""`; leaving the field out keeps the date. The pay bands
 it shows beside an offer are fixed reference figures in
@@ -1333,6 +1348,10 @@ two settings put on queued email runs; the next claim checks every limit again. 
 limits and lift rests under **Admin → Jobs → AI Providers**
 (`GET|PUT /api/jobs/admin/ai-apply/pacing`, `POST …/pacing/clear-cooldown`); the Automation card
 shows today's usage and the personal limit.
+
+**Expired browser leases.** Status checks and direct claims both release expired leases before
+looking for new work. The request or background sweep that moves a run publishes the change
+and alerts the applicant if the run failed or needs review. Later polls leave that alert alone.
 
 **Canceling a run that may have gone out.** A cancel never claims more than is known. A browser run
 that already pressed Submit becomes `needs_user`/`uncertain-submit`. An email run whose delivery is
@@ -1726,6 +1745,10 @@ browser's speech recognition (gated by the `microphone` permissions policy). A p
 sessions a day. Roles in the interview stage link straight to a session for that application.
 
 ### Apply inbox
+
+Permanent deletion confirms only the selected conversations. Changing the selection cancels
+confirmation. Undo restores only the conversations a bulk action changed. If a mailbox shrinks
+past the current page, the list returns to its last available page.
 
 **Sender verification.** The webhook records a verified inbound sender when the provider reports
 DMARC pass. Inbox search and the open thread use the same stored `sender_verified` value.

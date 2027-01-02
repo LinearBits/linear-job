@@ -3,7 +3,7 @@ import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { COVER_LETTER_TONES } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
+import type { LetterJob } from './coverLetterHelpers';
 import { APPLY_INPUT as INPUT_CLASS, APPLY_LABEL, ApplyField } from '../applyUi';
 
 /** Résumé, tone, tracked-job select, and tracked-job search controls for a new cover letter. */
@@ -32,7 +32,7 @@ export function CoverLetterSourcePickers({
   tone: string;
   onToneChange: (tone: string) => void;
   jobId: string;
-  jobOptions: JobSummary[];
+  jobOptions: LetterJob[];
   onJobChange: (id: string) => void;
   jobSearch: string;
   onJobSearchChange: (value: string) => void;

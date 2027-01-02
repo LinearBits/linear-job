@@ -422,12 +422,7 @@ export function usePipelineApplications(
     [replaceRow, rereadCounts, signedIn, supersedeRead],
   );
 
-  /**
-   * Reads changed applications again and merges them in (live sync): a newer
-   * save replaces the row (an open editor keeps its draft and base, so its save
-   * still merges), a gone one leaves, a new one joins. A row with a change of
-   * this tab's still in flight, or a board mid-reload, is left to that write or read.
-   */
+  // Live updates must leave an open editor's draft and base untouched.
   const refreshRows = useCallback(
     async (ids: readonly string[]): Promise<boolean> => {
       if (!signedIn || ids.length === 0) return true;
@@ -436,6 +431,12 @@ export function usePipelineApplications(
       const fresh = await readChangedApplications(ids);
       if (request !== requestRef.current || readingRef.current || writes !== writeVersion.current)
         return false;
+      const pending = ids.map((id) => rowMutations.current.get(id)).filter(Boolean);
+      if (pending.length) {
+        // A different tab may already have committed a newer version of the same row.
+        await Promise.allSettled(pending);
+        return false;
+      }
       if (linkedRef.current && fresh.get(linkedRef.current.id) === null) {
         reload();
         return true;
@@ -448,12 +449,6 @@ export function usePipelineApplications(
       }
       const merged = mergeChangedApplications(rowsRef.current, fresh, rowMutations.current);
       if (merged.rows !== rowsRef.current || missing) {
-        const changedDatesOrHistory = rowsRef.current.some((old) => {
-          const next = fresh.get(old.id);
-          return (
-            next && (next.appliedAt !== old.appliedAt || next.historyReason !== old.historyReason)
-          );
-        });
         writeVersion.current += 1;
         updateRows(() => merged.rows);
         if (merged.moves.length) {
@@ -465,7 +460,7 @@ export function usePipelineApplications(
           offsetShift.current += merged.shift;
           setNextOffset((value) => Math.max(0, value + merged.shift));
         }
-        if (merged.resized || missing || changedDatesOrHistory) rereadCounts();
+        if (merged.resized || missing || merged.changedDatesOrHistory) rereadCounts();
       }
       if (fresh.size < ids.length) setCountsStale(true);
       return true;

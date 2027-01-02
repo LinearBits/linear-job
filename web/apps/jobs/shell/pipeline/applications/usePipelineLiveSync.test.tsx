@@ -216,7 +216,28 @@ describe('usePipelineApplications live sync', () => {
       finish({ ok: true, data: row('a', 'applied', '2026-12-15T11:00:00Z') });
       await moving;
     });
+    await waitFor(() => expect(singleReads()).toHaveLength(2));
     expect(result.current.applications[0]?.status).toBe('applied');
+  });
+
+  it('reconciles a newer remote move that arrives while the local save is pending', async () => {
+    const { result } = await board([row('a', 'saved')], { a: row('a', 'interviewing', LATER) });
+    const save = Promise.withResolvers<unknown>();
+    hoisted.updateApplication.mockReturnValueOnce(save.promise);
+    let moving!: Promise<unknown>;
+    act(() => {
+      moving = result.current.move('a', 'applied');
+    });
+    change('a', 'interviewing');
+    await waitFor(() => expect(singleReads()).toHaveLength(1));
+    expect(result.current.applications[0]?.status).toBe('applied');
+    await act(async () => {
+      save.resolve({ ok: true, data: row('a', 'applied', '2026-12-15T09:45:00Z') });
+      await moving;
+    });
+    await waitFor(() => expect(result.current.applications[0]?.status).toBe('interviewing'));
+    expect(singleReads()).toHaveLength(2);
+    expect(listReads()).toHaveLength(1);
   });
 
   it('reloads the board when the stream may have missed changes', async () => {

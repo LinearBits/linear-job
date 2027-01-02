@@ -7,6 +7,25 @@ import type { MailActionPanel } from './MailThreadActions';
 import { mailLabelText } from './mailUi';
 import { BULK_UNDO, type InboxListItem, type InboxSource } from './mailThreadsHelpers';
 
+function changesThread(action: MailBulkAction, thread: EmailThread): boolean {
+  switch (action) {
+    case 'archive':
+      return !thread.archived;
+    case 'unarchive':
+      return !!thread.archived;
+    case 'star':
+      return !thread.starred;
+    case 'unstar':
+      return !!thread.starred;
+    case 'read':
+      return thread.unreadCount > 0;
+    case 'unread':
+      return !thread.unreadCount;
+    default:
+      return true;
+  }
+}
+
 export function useInboxBulkAndKeyboard({
   inboxItems,
   threads,
@@ -50,10 +69,10 @@ export function useInboxBulkAndKeyboard({
     action?: { label: string; onClick: () => void },
   ) => void;
 }) {
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [selected, updateSelection] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkTagOpen, setBulkTagOpen] = useState(false);
-  const [bulkPurgeArmed, setBulkPurgeArmed] = useState(false);
+  const [purgeIds, setPurgeIds] = useState<readonly string[] | null>(null);
   const lastCheckedRef = useRef<string | null>(null);
 
   const mailRowIds = useMemo(
@@ -62,6 +81,13 @@ export function useInboxBulkAndKeyboard({
     [inboxItems],
   );
   const selectedIds = mailRowIds.filter((id) => selected.has(id));
+  const bulkPurgeArmed =
+    purgeIds?.length === selectedIds.length && purgeIds.every((id, i) => id === selectedIds[i]);
+  const setBulkPurgeArmed = (armed: boolean) => setPurgeIds(armed ? selectedIds : null);
+  const setSelected = (next: React.SetStateAction<Set<string>>) => {
+    setPurgeIds(null);
+    updateSelection(next);
+  };
 
   const checkRow = (id: string, checked: boolean, shiftKey: boolean) => {
     setSelected((prev) => {
@@ -87,18 +113,12 @@ export function useInboxBulkAndKeyboard({
 
   const runBulk = async (action: MailBulkAction, tag?: string) => {
     const ids = selectedIds;
-    if (ids.length === 0 || bulkBusy) return;
+    if (ids.length === 0 || bulkBusy || (action === 'purge' && !bulkPurgeArmed)) return;
     const before = new Map(threads.map((thread) => [thread.id, thread]));
-    const changed =
-      action === 'star'
-        ? ids.filter((id) => !before.get(id)?.starred)
-        : action === 'unstar'
-          ? ids.filter((id) => before.get(id)?.starred)
-          : action === 'read'
-            ? ids.filter((id) => (before.get(id)?.unreadCount ?? 0) > 0)
-            : action === 'unread'
-              ? ids.filter((id) => (before.get(id)?.unreadCount ?? 0) === 0)
-              : ids;
+    const changed = ids.filter((id) => {
+      const thread = before.get(id);
+      return thread && changesThread(action, thread);
+    });
     setBulkBusy(true);
     try {
       const updated = await bulkMailThreads(ids, action, tag);
@@ -141,7 +161,6 @@ export function useInboxBulkAndKeyboard({
       }
       setSelected(new Set());
       setBulkTagOpen(false);
-      setBulkPurgeArmed(false);
       setRetryKey((value) => value + 1);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'That did not work. Try again.', 'bad');

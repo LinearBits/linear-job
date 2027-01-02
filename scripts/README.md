@@ -7,6 +7,7 @@ in continuous integration and as part of `make arch`.
 | --- | --- | --- |
 | [`check-arch.mjs`](check-arch.mjs) | `make web-arch` | Only with `--prune-frozen-imports` |
 | [`check-sqlc-unused.mjs`](check-sqlc-unused.mjs) | `make sqlc-unused` | No |
+| [`jobs-chrome.mjs`](jobs-chrome.mjs) | [Chrome workflow checks](../docs/DEVELOPMENT.md#chrome-workflow-checks) | Uses a disposable local account and temporary downloads |
 | [`export-companies-radar.mjs`](export-companies-radar.mjs) | `node scripts/export-companies-radar.mjs` | Yes |
 | [`company-kinds.json`](company-kinds.json) | Data for `export-companies-radar.mjs` | |
 | [`fileSizeRatchet.mjs`](fileSizeRatchet.mjs) | Data for `check-arch.mjs` | |

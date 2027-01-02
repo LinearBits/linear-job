@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -87,15 +88,19 @@ func (h *Handler) handleBulkApplications(w http.ResponseWriter, r *http.Request)
 	}
 
 	existing := map[string]Application{}
-	if len(validIDs) > 0 && h.repo != nil {
-		if list, err := h.repo.ListApplicationsByIDs(ctx, p.ID, validIDs); err == nil {
-			for _, a := range list {
-				existing[a.ID] = a
-			}
+	if len(validIDs) > 0 {
+		list, err := h.repo.ListApplicationsByIDs(ctx, p.ID, validIDs)
+		if err != nil {
+			httputil.LogAndWriteErrForRequest(w, r, err, http.StatusInternalServerError, "load failed")
+			return
+		}
+		for _, a := range list {
+			existing[a.ID] = a
 		}
 	}
 
 	now := time.Now().UTC()
+	writer := applicationWriter{ProfileID: p.ID, Source: ApplicationChangeSourceWeb}
 	updated := make([]Application, 0, len(validIDs))
 	for _, id := range validIDs {
 		app, found := existing[id]
@@ -108,15 +113,11 @@ func (h *Handler) handleBulkApplications(w http.ResponseWriter, r *http.Request)
 			failures = append(failures, BulkApplicationFailure{ID: id, Reason: "no change required"})
 			continue
 		}
-		saved, err := h.repo.UpdateApplication(ctx, id, p.ID, upd)
+		saved, err := h.patchApplication(ctx, writer, id, upd)
 		if err != nil || saved == nil {
-			failures = append(failures, BulkApplicationFailure{ID: id, Reason: "update failed"})
+			failures = append(failures, BulkApplicationFailure{ID: id, Reason: bulkUpdateFailure(err)})
 			continue
 		}
-		if action == "move_status" && upd.Status != nil && *upd.Status != app.Status {
-			h.recordApplicationStageEvent(ctx, saved.ID, p.ID, "stage_change", app.Status, *upd.Status, "Bulk moved to "+*upd.Status)
-		}
-		h.publishApplication(p.ID, saved, ApplicationChangeSourceWeb)
 		updated = append(updated, *saved)
 	}
 
@@ -127,6 +128,22 @@ func (h *Handler) handleBulkApplications(w http.ResponseWriter, r *http.Request)
 		Applications: updated,
 		Failures:     failures,
 	})
+}
+
+func bulkUpdateFailure(err error) string {
+	var limit *dailyJobLimitError
+	switch {
+	case err == nil, errors.Is(err, errApplicationStageMissing):
+		return "application not found"
+	case errors.Is(err, errTentativeReviewRequired):
+		return "Review the forwarded application before changing its stage"
+	case errors.As(err, &limit):
+		return limit.msg
+	case errors.Is(err, errApplicationVersionConflict):
+		return applicationConflictMessage
+	default:
+		return "update failed"
+	}
 }
 
 func validateBulkApplicationRequest(action string, req BulkApplicationRequest) string {

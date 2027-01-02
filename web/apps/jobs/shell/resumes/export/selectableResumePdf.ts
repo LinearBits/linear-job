@@ -1,5 +1,17 @@
-import unifontUrl from '@fontsource/unifont/files/unifont-latin-400-normal.woff2?url';
-import { PDFDocument, StandardFonts, setCharacterSpacing, type PDFFont } from 'pdf-lib';
+import cairoUrl from '@fontsource/cairo/files/cairo-arabic-400-normal.woff?url';
+// Fontkit's WOFF2 subset can keep Unicode mappings while dropping the glyph outlines.
+import unifontUrl from '@fontsource/unifont/files/unifont-latin-400-normal.woff?url';
+import {
+  PDFDocument,
+  StandardFonts,
+  setCharacterSpacing,
+  pushGraphicsState,
+  popGraphicsState,
+  scale,
+  translate,
+  type PDFPage,
+  type PDFFont,
+} from 'pdf-lib';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
   PAGE_HEIGHT,
@@ -24,6 +36,7 @@ import {
   pdfDesignFor,
   type DrawCommand,
   type EmbeddedFonts,
+  type TextCommand,
 } from './selectableResumePdfDesign';
 import {
   createColumn,
@@ -40,12 +53,51 @@ export {
   type SelectableResumePdfTheme,
 };
 
-async function loadUnicodeFontBytes(): Promise<Uint8Array> {
-  const response = await fetch(unifontUrl);
+// Fontkit inflates the entire WOFF glyph table for each distinct character.
+// Store that table uncompressed once, leaving the other font tables untouched.
+async function expandUnifontOutlines(buffer: ArrayBuffer): Promise<Uint8Array> {
+  const bytes = new Uint8Array(buffer);
+  if (typeof DecompressionStream === 'undefined') return bytes;
+  const source = new DataView(buffer);
+  const entries = Array.from({ length: source.getUint16(12) }, (_, index) => 44 + index * 20);
+  const glyf = entries.find((entry) => source.getUint32(entry) === 0x676c7966); // 'glyf'
+  if (glyf === undefined) return bytes;
+  const start = source.getUint32(glyf + 4);
+  const compressed = source.getUint32(glyf + 8);
+  const length = source.getUint32(glyf + 12);
+  if (compressed === length) return bytes;
+
+  const stream = new Blob([bytes.subarray(start, start + compressed)])
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate'));
+  const outlines = await new Response(stream).arrayBuffer();
+  if (outlines.byteLength !== length) throw new Error('Invalid Unicode PDF font outlines');
+
+  const padded = (size: number) => Math.ceil(size / 4) * 4;
+  const delta = padded(length) - padded(compressed);
+  const result = new Uint8Array(bytes.length + delta);
+  result.set(bytes.subarray(0, start));
+  result.set(new Uint8Array(outlines), start);
+  result.set(bytes.subarray(start + padded(compressed)), start + padded(length));
+
+  const header = new DataView(result.buffer);
+  header.setUint32(8, result.byteLength);
+  header.setUint32(glyf + 8, length);
+  // The WOFF metadata, private data and table offsets are absolute.
+  for (const field of [24, 36, ...entries.map((entry) => entry + 4)]) {
+    const offset = source.getUint32(field);
+    if (offset > start) header.setUint32(field, offset + delta);
+  }
+  return result;
+}
+
+async function loadUnicodeFontBytes(url: string): Promise<Uint8Array> {
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Unable to load the Unicode PDF font (${response.status})`);
   }
-  return new Uint8Array(await response.arrayBuffer());
+  const data = await response.arrayBuffer();
+  return url === unifontUrl ? expandUnifontOutlines(data) : new Uint8Array(data);
 }
 
 function buildDrawCommands(
@@ -200,7 +252,7 @@ async function embedResumeFonts(
   if (contentRequiresUnicodeFont(content)) {
     const [{ default: unicodeFontkit }, unicodeFontBytes] = await Promise.all([
       import('@pdf-lib/fontkit'),
-      loadUnicodeFontBytes(),
+      loadUnicodeFontBytes(unifontUrl),
     ]);
     pdf.registerFontkit(unicodeFontkit);
     fonts.unicode = await pdf.embedFont(unicodeFontBytes, { subset: true });
@@ -224,6 +276,34 @@ export async function buildSelectableResumeDrawLayout(
   };
 }
 
+const ARABIC_RUN =
+  /(\p{Script=Arabic}(?:[\p{Script=Arabic}\p{M}\u200c\u200d]| +(?=\p{Script=Arabic}))*)/u;
+
+function drawResumeText(page: PDFPage, command: TextCommand, font: PDFFont, arabic?: PDFFont) {
+  const { text, size, color, x, y } = command;
+  if (!arabic || !ARABIC_RUN.test(text)) {
+    if (command.tracking) page.pushOperators(setCharacterSpacing(command.tracking));
+    page.drawText(text, { x, y, size, font, color });
+    return;
+  }
+
+  // Shape each Arabic run separately. Keep it within the width reserved during line wrapping.
+  const runs = text.split(ARABIC_RUN).map((part, index) => {
+    const face = index % 2 ? arabic : font;
+    return { text: part, font: face, width: part ? face.widthOfTextAtSize(part, size) : 0 };
+  });
+  const width = runs.reduce((sum, run) => sum + run.width, 0);
+  const available = font.widthOfTextAtSize(text, size);
+  const ratio = width > available && available > 0 ? available / width : 1;
+  page.pushOperators(pushGraphicsState(), translate(x, y), scale(ratio, 1), setCharacterSpacing(0));
+  let offset = 0;
+  for (const run of runs) {
+    if (run.text) page.drawText(run.text, { x: offset, y: 0, size, font: run.font, color });
+    offset += run.width;
+  }
+  page.pushOperators(popGraphicsState());
+}
+
 export async function buildSelectableResumePdf(
   mapping: ResumeMapping,
 ): Promise<SelectableResumePdfBuildResult> {
@@ -231,6 +311,12 @@ export async function buildSelectableResumePdf(
   const pdf = await PDFDocument.create();
   const fonts = await embedResumeFonts(pdf, content);
   const { pages: commands, truncated } = buildDrawCommands(content, fonts);
+  const needsArabic = commands.some((page) =>
+    page.some((command) => command.kind === 'text' && ARABIC_RUN.test(command.text)),
+  );
+  const arabic = needsArabic
+    ? await pdf.embedFont(await loadUnicodeFontBytes(cairoUrl), { subset: true })
+    : undefined;
   const creator = 'LinearBits Jobs';
   pdf.setTitle(`${content.header.name} Resume`);
   pdf.setAuthor(content.header.name);
@@ -241,15 +327,7 @@ export async function buildSelectableResumePdf(
     const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     for (const command of pageCommands) {
       if (command.kind === 'text') {
-        // Letter spacing is the text state's Tc; drawText keeps it inside its q…Q.
-        if (command.tracking) page.pushOperators(setCharacterSpacing(command.tracking));
-        page.drawText(command.text, {
-          x: command.x,
-          y: command.y,
-          size: command.size,
-          font: fontFor(fonts, command.font),
-          color: command.color,
-        });
+        drawResumeText(page, command, fontFor(fonts, command.font), arabic);
         if (command.tracking) page.pushOperators(setCharacterSpacing(0));
       } else if (command.kind === 'rect') {
         page.drawRectangle({

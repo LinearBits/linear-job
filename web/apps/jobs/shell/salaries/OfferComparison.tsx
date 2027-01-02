@@ -32,17 +32,18 @@ import { parseAmount } from './offerAmount';
 import {
   blankOffer,
   blankOffers,
-  EQUITY_VEST_YEARS,
   FIELDS,
   isBlank,
   MAX_OFFERS,
   mergeServerOffers,
   MIN_OFFERS,
   type OfferDraft,
+  offerGrant,
   offerPayload,
   offerTotals,
   padOffers,
   readOffers,
+  sampleOffers,
   writeOffers,
 } from './offerDraft';
 
@@ -209,8 +210,8 @@ export function OfferComparison({
         if (res.ok) {
           saved++;
           const serverId = res.data?.offer?.id;
-          if (serverId && (serverId !== offer.serverId || offer.currency !== payload.currency)) {
-            const linked = { serverId, currency: payload.currency };
+          if (serverId) {
+            const linked = { serverId, currency: payload.currency, grant: offerGrant(offer) };
             setOffers((current) =>
               current.map((item) => (item.id === offer.id ? { ...item, ...linked } : item)),
             );
@@ -229,7 +230,11 @@ export function OfferComparison({
       );
       setBench(
         band
-          ? { offeredPercentile: estimateBandPercentile(topAnnual, band), p50: band.p50, currency: band.currency }
+          ? {
+              offeredPercentile: estimateBandPercentile(topAnnual, band),
+              p50: band.p50,
+              currency: band.currency,
+            }
           : null,
       );
     } else {
@@ -272,13 +277,17 @@ export function OfferComparison({
     void deleteSaved(offer.serverId).catch(() => {
       setOffers((current) => {
         const cleaned = addedBlankId
-          ? current.filter((item) => item.id !== addedBlankId || item.name.trim() || parseAmount(item.base) > 0)
+          ? current.filter(
+              (item) => item.id !== addedBlankId || item.name.trim() || parseAmount(item.base) > 0,
+            )
           : current;
         if (cleaned.length >= MAX_OFFERS) return cleaned;
         const pos = Math.min(Math.max(index, 0), cleaned.length);
         return [...cleaned.slice(0, pos), offer, ...cleaned.slice(pos)];
       });
-      setSyncMsg(`Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`);
+      setSyncMsg(
+        `Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`,
+      );
     });
   };
   const edit = (id: string, key: keyof OfferDraft, value: string) => {
@@ -324,29 +333,6 @@ export function OfferComparison({
 
   const allBlank = offers.every((o) => !o.name.trim() && !o.base.trim());
 
-  const loadSampleOffers = () => {
-    setOffers([
-      {
-        id: randomId(),
-        name: 'Offer A',
-        base: '175k',
-        bonusPct: '15',
-        equity: '40k',
-        signOn: '20k',
-        benefits: '12k',
-      },
-      {
-        id: randomId(),
-        name: 'Offer B',
-        base: '190k',
-        bonusPct: '10',
-        equity: '25k',
-        signOn: '10k',
-        benefits: '10k',
-      },
-    ]);
-  };
-
   const cloneOffer = (source: OfferDraft) => {
     if (offers.length >= MAX_OFFERS) return;
     const copy: OfferDraft = {
@@ -366,7 +352,7 @@ export function OfferComparison({
   const toolbar = (
     <div className="flex flex-wrap items-center gap-1">
       {allBlank ? (
-        <Button variant="ghost" size="xs" onClick={loadSampleOffers}>
+        <Button variant="ghost" size="xs" onClick={() => setOffers(sampleOffers())}>
           <SparklesIcon className="size-3.5" aria-hidden />
           Try sample
         </Button>
@@ -564,8 +550,7 @@ export function OfferComparison({
                     baseSalary={Math.round(parseAmount(leadOffer.base))}
                     bonusPct={parseAmount(leadOffer.bonusPct)}
                     signOnBonus={Math.round(parseAmount(leadOffer.signOn))}
-                    equityTotal={Math.round(parseAmount(leadOffer.equity) * EQUITY_VEST_YEARS)}
-                    equityVestYears={EQUITY_VEST_YEARS}
+                    {...offerGrant(leadOffer)}
                     currency={currency}
                   />
                 );

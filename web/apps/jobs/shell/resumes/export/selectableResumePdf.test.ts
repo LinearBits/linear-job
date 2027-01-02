@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
+import fontkit from '@pdf-lib/fontkit';
 import { decodePDFRawStream, PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ResumeMapping } from '../data/resumesApi';
@@ -15,17 +16,47 @@ import {
 } from './selectableResumePdf';
 
 const require = createRequire(import.meta.url);
-const unifontPath = require.resolve('@fontsource/unifont/files/unifont-latin-400-normal.woff2', {
-  paths: [process.cwd(), new URL('.', import.meta.url).pathname],
-});
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 async function stubUnicodeFontFetch() {
-  const bytes = await readFile(unifontPath);
-  return vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(bytes, { status: 200 }));
+  return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+    const file = new URL(String(input), 'http://localhost').pathname.split('/').at(-1);
+    const family = file?.startsWith('cairo-') ? 'cairo' : 'unifont';
+    const path = require.resolve(`@fontsource/${family}/files/${file}`, {
+      paths: [process.cwd(), new URL('.', import.meta.url).pathname],
+    });
+    return new Response(await readFile(path), { status: 200 });
+  });
+}
+
+function countVisibleGlyphs(pdf: PDFDocument) {
+  let count = 0;
+  for (const [, object] of pdf.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFDict)) continue;
+    const stream = object.lookupMaybe(PDFName.of('FontFile2'), PDFRawStream);
+    if (!stream) continue;
+    const face = fontkit.create(decodePDFRawStream(stream).decode());
+    for (let id = 1; id < face.numGlyphs; id++) {
+      if (face.getGlyph(id).path.toSVG().length > 0) count++;
+    }
+  }
+  return count;
+}
+
+async function selectedText(bytes: Uint8Array) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const task = getDocument({ data: bytes.slice(), useSystemFonts: true, verbosity: 0 });
+  try {
+    const document = await task.promise;
+    const page = await document.getPage(1);
+    const content = await page.getTextContent();
+    return content.items.map((item) => ('str' in item ? item.str : '')).join('');
+  } finally {
+    await task.destroy();
+  }
 }
 
 function decodedPdfStreams(pdf: PDFDocument): string[] {
@@ -415,9 +446,13 @@ describe('buildSelectableResumePdf', () => {
     const { bytes } = await buildSelectableResumePdf(mapping);
     const loaded = await PDFDocument.load(bytes);
 
-    expect(fetchSpy).toHaveBeenCalledOnce();
-    expect(extractEmbeddedUnicodeText(loaded)).toContain(multilingual);
-    expect(extractEmbeddedUnicodeText(loaded)).not.toContain('?');
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    const extracted = await selectedText(bytes);
+    expect(extracted).toContain(multilingual);
+    expect(extracted).not.toContain('?');
+    expect(countVisibleGlyphs(loaded)).toBeGreaterThanOrEqual(
+      new Set(multilingual.replaceAll(' ', '')).size,
+    );
   }, 45_000);
 
   it('loads Unicode support for characters introduced by heading capitalization', async () => {

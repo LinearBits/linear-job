@@ -25,12 +25,9 @@ func TestFloodMailIsNotForwardedToThePersonalInbox(t *testing.T) {
 	if dsn == "" {
 		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	cfg, err := pgxpool.ParseConfig(dsn)
+	cfg, err := database.TestPoolConfig(dsn)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if !strings.Contains(strings.ToLower(cfg.ConnConfig.Database), "test") {
-		t.Fatalf("refusing to use non-test database %q", cfg.ConnConfig.Database)
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

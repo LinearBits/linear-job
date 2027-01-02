@@ -83,6 +83,8 @@ export function InboxCommandToolbar({
                 />
                 <input
                   ref={searchRef}
+                  id="inbox-search-input"
+                  name="inboxSearch"
                   type="search"
                   value={q}
                   onChange={(e) => onSearchChange(e.target.value)}

@@ -139,6 +139,8 @@ export function ApplicationDetailFeatures({
             }}
           >
             <input
+              id={`rem-note-${applicationId}`}
+              name="reminderNote"
               type="text"
               value={remNote}
               onChange={(e) => setRemNote(e.target.value)}
@@ -147,6 +149,8 @@ export function ApplicationDetailFeatures({
               className="h-8 min-w-[10rem] flex-1 rounded-theme border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink"
             />
             <input
+              id={`rem-due-${applicationId}`}
+              name="reminderDue"
               type="date"
               value={remDue}
               onChange={(e) => {

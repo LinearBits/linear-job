@@ -246,6 +246,8 @@ export function MailComposer({
       ) : null}
       <textarea
         ref={ref}
+        id={`mail-reply-${draftKey}`}
+        name="replyBody"
         value={reply}
         onChange={(event) => update(event.target.value)}
         onKeyDown={(event) => {

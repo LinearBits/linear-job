@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { JobsRecordNav } from '@jobs/design/components/JobsRecordNav';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PinButton } from '@jobs/shell/studio/PinButton';
@@ -14,9 +14,6 @@ export interface ApplicationDetailNav {
   total: number;
   onStep: (direction: -1 | 1) => void;
 }
-
-const NAV_BUTTON =
-  'grid size-8 shrink-0 place-items-center rounded-lg text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:pointer-events-none disabled:opacity-40';
 
 const TemplateComposerDialog = lazy(() =>
   import('@jobs/shell/apply/templates/TemplateComposerDialog').then((m) => ({
@@ -58,35 +55,16 @@ export function ApplicationDetailHeaderActions({
         }}
       />
       {nav ? (
-        <>
-          <span className="text-[12px] tabular-nums text-ink3 max-sm:sr-only">
-            {nav.index + 1} of {nav.total}
-          </span>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={() => onStep(-1)}
-            disabled={busy || nav.index === 0}
-            aria-label="Previous application"
-            aria-keyshortcuts="k"
-            title="Previous application (k)"
-            className={NAV_BUTTON}
-          >
-            <ChevronUpIcon className="h-4 w-4" aria-hidden />
-          </button>
-          <button
-            tabIndex={0}
-            type="button"
-            onClick={() => onStep(1)}
-            disabled={busy || nav.index >= nav.total - 1}
-            aria-label="Next application"
-            aria-keyshortcuts="j"
-            title="Next application (j)"
-            className={NAV_BUTTON}
-          >
-            <ChevronDownIcon className="h-4 w-4" aria-hidden />
-          </button>
-        </>
+        <JobsRecordNav
+          currentIndex={nav.index}
+          total={nav.total}
+          onPrev={() => onStep(-1)}
+          onNext={() => onStep(1)}
+          label="Application pagination"
+          prevLabel="Previous application"
+          nextLabel="Next application"
+          disabled={busy}
+        />
       ) : null}
     </>
   );

@@ -16,6 +16,8 @@ export interface JobsRecordNavProps {
   readonly onPrev: () => void;
   readonly onNext: () => void;
   readonly label?: string | undefined;
+  readonly prevLabel?: string | undefined;
+  readonly nextLabel?: string | undefined;
   readonly disabled?: boolean | undefined;
   readonly keyboardShortcuts?: boolean | undefined;
   readonly className?: string | undefined;
@@ -32,6 +34,8 @@ export function JobsRecordNav({
   onPrev,
   onNext,
   label = 'Record pagination',
+  prevLabel = 'Previous record',
+  nextLabel = 'Next record',
   disabled = false,
   keyboardShortcuts = true,
   className,
@@ -77,8 +81,8 @@ export function JobsRecordNav({
       <button
         tabIndex={disabled || !hasPrev ? -1 : 0}
         type="button"
-        aria-label="Previous record"
-        title="Previous record (Alt+←)"
+        aria-label={prevLabel}
+        title={`${prevLabel} (Alt+←)`}
         aria-keyshortcuts="Alt+ArrowLeft"
         disabled={disabled || !hasPrev}
         onClick={onPrev}
@@ -95,8 +99,8 @@ export function JobsRecordNav({
       <button
         tabIndex={disabled || !hasNext ? -1 : 0}
         type="button"
-        aria-label="Next record"
-        title="Next record (Alt+→)"
+        aria-label={nextLabel}
+        title={`${nextLabel} (Alt+→)`}
         aria-keyshortcuts="Alt+ArrowRight"
         disabled={disabled || !hasNext}
         onClick={onNext}

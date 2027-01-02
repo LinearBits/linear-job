@@ -1469,7 +1469,7 @@ describe('ApplicationsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Role a at Acme/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Role a' });
-    expect(within(dialog).getByText('1 of 2')).toBeTruthy();
+    expect(within(dialog).getByText('1 / 2')).toBeTruthy();
     expect(
       (within(dialog).getByRole('button', { name: 'Previous application' }) as HTMLButtonElement)
         .disabled,
@@ -1499,12 +1499,12 @@ describe('ApplicationsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Role b at Acme/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Role b' });
-    expect(within(dialog).getByText('2 of 3')).toBeTruthy();
+    expect(within(dialog).getByText('2 / 3')).toBeTruthy();
 
     // Moving the stage bumps updatedAt, which re-sorts b to the top of the list.
     fireEvent.change(within(dialog).getByLabelText('Stage'), { target: { value: 'applied' } });
     await waitFor(() => expect(api.updateApplication).toHaveBeenCalled());
-    expect(within(dialog).getByText('2 of 3')).toBeTruthy();
+    expect(within(dialog).getByText('2 / 3')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Next application' }));
     expect(await screen.findByRole('dialog', { name: 'Role c' })).toBeTruthy();
   });

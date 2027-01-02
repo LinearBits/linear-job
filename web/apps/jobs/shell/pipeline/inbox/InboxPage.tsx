@@ -5,6 +5,7 @@ import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { JOBS_PATHS, searchJobPath, type InboxFolderParam } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { publishInboxUnread } from '../pipelineBadges';
 import type { ComposeInitial } from './EmailComposeDialog';
@@ -107,18 +108,25 @@ export function InboxPage() {
   if (loading) return <JobsPageFallback label="Loading inbox…" />;
   if (!signedIn) {
     return (
-      <ProductAuthGate
-        variant="pipeline"
-        icon={<InboxIcon className="h-6 w-6" strokeWidth={1.5} />}
-        eyebrow="Inbox"
-        title="Keep every hiring conversation together"
-        lede="Sign in to read employer messages, application mail, and interview replies in one private inbox."
-        features={[
-          { icon: <InboxIcon className="h-4 w-4" />, label: 'Threaded conversations' },
-          { icon: <SendIcon className="h-4 w-4" />, label: 'Reply from LinearBits' },
-          { icon: <FolderLockIcon className="h-4 w-4" />, label: 'Linked to each application' },
-        ]}
-      />
+      <div className="grid gap-3">
+        <JobsCommandRow
+          title="Inbox"
+          hue="sky"
+          subtitle="Employer messages, replies, and application updates"
+        />
+        <ProductAuthGate
+          variant="pipeline"
+          icon={<InboxIcon className="h-6 w-6" strokeWidth={1.5} />}
+          eyebrow="Inbox"
+          title="Keep every hiring conversation together"
+          lede="Sign in to read employer messages, application mail, and interview replies in one private inbox."
+          features={[
+            { icon: <InboxIcon className="h-4 w-4" />, label: 'Threaded conversations' },
+            { icon: <SendIcon className="h-4 w-4" />, label: 'Reply from LinearBits' },
+            { icon: <FolderLockIcon className="h-4 w-4" />, label: 'Linked to each application' },
+          ]}
+        />
+      </div>
     );
   }
   return (

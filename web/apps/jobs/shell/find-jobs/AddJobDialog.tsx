@@ -225,6 +225,8 @@ export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () 
   return (
     <PipelineDialog
       title="Add a job"
+      hue="sky"
+      loading={saving || fetchingPreview}
       description={
         signedIn
           ? 'Saving is private and sends nothing to the employer.'

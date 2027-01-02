@@ -254,6 +254,7 @@ function ComposeForm({
   return (
     <PipelineDialog
       title="New message"
+      hue="amber"
       description={
         app
           ? `About ${app.jobTitle || 'a role'}${app.jobCompany ? ` at ${app.jobCompany}` : ''}`
@@ -312,6 +313,7 @@ function ComposeForm({
           <input
             ref={toRef}
             id={`${ids}-to`}
+            name="to"
             type="email"
             value={to}
             onChange={(e) => setTo(e.target.value)}
@@ -328,6 +330,7 @@ function ComposeForm({
           <input
             ref={subjectRef}
             id={`${ids}-subject`}
+            name="subject"
             type="text"
             value={subject}
             onChange={(e) => {
@@ -348,6 +351,7 @@ function ComposeForm({
           </label>
           <select
             id={`${ids}-role`}
+            name="applicationId"
             value={applicationId}
             onChange={(e) => setApplicationId(e.target.value)}
             disabled={apps === null}
@@ -371,6 +375,7 @@ function ComposeForm({
         <textarea
           ref={bodyRef}
           id={`${ids}-body`}
+          name="body"
           value={body}
           onChange={(e) => {
             touchedBody.current = true;
@@ -412,8 +417,8 @@ function ComposeForm({
           />
           <div className="flex items-center gap-2">
             <span className="hidden items-center gap-1 text-[12px] text-ink3 sm:inline-flex">
-              <span className="mx-kbd">{MOD_KEY_LABEL}</span>
-              <span className="mx-kbd">↵</span>
+              <kbd className="jobs-kbd">{MOD_KEY_LABEL}</kbd>
+              <kbd className="jobs-kbd">↵</kbd>
             </span>
             <PipelineDialogCancel />
             <button

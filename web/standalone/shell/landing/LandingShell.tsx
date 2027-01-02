@@ -1,4 +1,5 @@
 import { type ReactNode } from 'react';
+import { ProductLandingHeader } from '@linearbits/shell-kit/landing/ProductLandingHeader';
 import {
   LandingFeedbackBadge,
   LandingLink,
@@ -39,36 +40,25 @@ export function LandingShell({
     isPaidOrStaff: isPro || isStaff,
   };
   const header = (
-    <header className="lb-header">
-      <div className="lb-landing__container flex items-center justify-between gap-4 py-3">
+    <ProductLandingHeader mode="jobs" onNavigate={onNavigate}>
+      {viewer.signedIn ? (
         <LandingLink
-          href="/"
+          href="/jobs"
           onNavigate={onNavigate}
-          className="text-sm font-semibold tracking-tight text-foreground"
+          className="lb-btn lb-btn--primary lb-btn--sm"
         >
-          LinearBits
+          Jobs Cockpit
         </LandingLink>
-        <div className="flex items-center gap-2">
-          {viewer.signedIn ? (
-            <LandingLink
-              href="/jobs"
-              onNavigate={onNavigate}
-              className="lb-btn lb-btn--primary lb-btn--sm"
-            >
-              Jobs Cockpit
-            </LandingLink>
-          ) : (
-            <LandingLink
-              href="/jobs/search"
-              onNavigate={onNavigate}
-              className="lb-btn lb-btn--ghost lb-btn--sm"
-            >
-              Browse roles
-            </LandingLink>
-          )}
-        </div>
-      </div>
-    </header>
+      ) : (
+        <LandingLink
+          href="/jobs/search"
+          onNavigate={onNavigate}
+          className="lb-btn lb-btn--ghost lb-btn--sm"
+        >
+          Browse roles
+        </LandingLink>
+      )}
+    </ProductLandingHeader>
   );
   return (
     <LandingShellFrame {...rest} signedIn={viewer.signedIn} onNavigate={onNavigate} header={header}>

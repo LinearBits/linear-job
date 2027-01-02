@@ -7,6 +7,7 @@
 @import '@linearbits/design/components/tailwind-theme.css';
 @import 'tailwindcss/preflight.css';
 @import 'tailwindcss/utilities.css' source(none);
+@import '@linearbits/design/components/landing-shell.css';
 
 @source '../../index.html';
 @source '../';

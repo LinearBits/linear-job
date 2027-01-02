@@ -2360,7 +2360,9 @@ describe('AIApplyPage', () => {
 
   it('shows the plan gate without auto-apply and lets downgraded users cancel runs or forget accounts', async () => {
     can.mockReturnValue(false);
-    api.cancelAIApplyRun.mockResolvedValueOnce(run({ id: 'run-q', status: 'canceled' }));
+    api.cancelAIApplyRun.mockResolvedValueOnce(
+      run({ id: 'run-need', jobTitle: 'Data Engineer', status: 'canceled' }),
+    );
     renderPage();
     expect(screen.getByText('Unlock AI Apply')).toBeTruthy();
     expect(screen.queryByRole('tab', { name: 'Apply' })).toBeNull();
@@ -2369,8 +2371,11 @@ describe('AIApplyPage', () => {
     });
     expect(within(savedSection).getByText('Acme (Workday)')).toBeTruthy();
     expect(within(savedSection).getByRole('button', { name: 'View proof' })).toBeTruthy();
-    fireEvent.click(within(savedSection).getAllByRole('button', { name: 'Cancel' })[0]!);
-    await waitFor(() => expect(api.cancelAIApplyRun).toHaveBeenCalled());
+    const dataRole = within(savedSection).getByText(/Data Engineer/).closest('li')!;
+    fireEvent.click(within(dataRole).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(within(dataRole).queryByRole('button', { name: 'Cancel' })).toBeNull());
+    expect(api.cancelAIApplyRun).toHaveBeenCalledWith('run-need');
+    expect(within(savedSection).getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
     expect(api.queueAIApply).not.toHaveBeenCalled();
     can.mockReturnValue(true);
   });

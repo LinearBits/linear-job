@@ -357,7 +357,7 @@ function JobsHomeContent() {
               <SearchIcon className="size-3.5" aria-hidden />
               Find jobs
             </Link>
-            <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
+            <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-btn-hue">
               <PlusIcon className="size-3.5" aria-hidden />
               Add a job
             </Link>

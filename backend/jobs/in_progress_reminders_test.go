@@ -139,6 +139,9 @@ func TestInProgressReminderReleaseOnlyOwnClaimPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
+		if _, err := db.Pool().Exec(context.Background(), "delete from jobs.jobtrace_applications where profile_id=$1", owner); err != nil {
+			t.Error(err)
+		}
 		if _, err := db.Pool().Exec(context.Background(), "delete from identity.users where id=$1", owner); err != nil {
 			t.Error(err)
 		}

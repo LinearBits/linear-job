@@ -2,11 +2,42 @@ package jobdb
 
 import (
 	"context"
+	"errors"
+	"net"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
+
+// TestPoolConfig checks the migration target before opening an integration test connection.
+func TestPoolConfig(raw string) (*pgxpool.Config, error) {
+	cfg, err := pgxpool.ParseConfig(raw)
+	if err != nil {
+		return nil, errors.New("invalid test database configuration")
+	}
+	name := strings.ToLower(cfg.ConnConfig.Database)
+	for _, part := range strings.FieldsFunc(name, func(r rune) bool { return r == '_' || r == '-' }) {
+		if part == "test" || part == "tests" {
+			return cfg, nil
+		}
+	}
+	if name != "linear_learn_audit" && name != "linear_learn_audit_integration" {
+		return nil, errors.New("refusing to use non-test database")
+	}
+	local := func(host string) bool { return host == "localhost" || net.ParseIP(host).IsLoopback() }
+	if !local(cfg.ConnConfig.Host) {
+		return nil, errors.New("audit database must be local")
+	}
+	for _, fallback := range cfg.ConnConfig.Fallbacks {
+		if !local(fallback.Host) {
+			return nil, errors.New("audit database fallback must be local")
+		}
+	}
+	return cfg, nil
+}
 
 // CleanProfileJobsData removes test rows created for profileIDs across the jobs schema.
 // Because v2 isolates schemas with no cross-schema foreign keys from identity.users,

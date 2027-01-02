@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"errors"
-	"net"
 	"os"
 	"strings"
 	"sync"
@@ -496,21 +495,16 @@ func openJobsIntegrationDatabase(t *testing.T) *database.DB {
 	if databaseURL == "" {
 		t.Skip("TEST_DATABASE_URL is not set")
 	}
-	cfg, err := pgxpool.ParseConfig(databaseURL)
+	cfg, err := database.TestPoolConfig(databaseURL)
 	if err != nil {
 		t.Fatal(err)
-	}
-	name, host := cfg.ConnConfig.Database, cfg.ConnConfig.Host
-	loopback := host == "localhost" || net.ParseIP(host).IsLoopback()
-	auditDatabase := loopback && (name == "linear_learn_audit" || name == "linear_learn_audit_integration")
-	if !strings.Contains(strings.ToLower(name), "test") && !auditDatabase {
-		t.Fatalf("refusing to use non-test database %q", cfg.ConnConfig.Database)
 	}
 	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := database.Migrate(context.Background(), pool); err != nil {
+		pool.Close()
 		t.Fatal(err)
 	}
 	return database.NewDB(pool)

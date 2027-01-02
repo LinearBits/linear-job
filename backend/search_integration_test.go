@@ -23,26 +23,33 @@ func TestCareerSearchOpensTheApplicationOnTheTracker(t *testing.T) {
 	t.Cleanup(cleanup)
 	var applicationID string
 	if err := e.db.Pool().QueryRow(e.ctx, `
-insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company)
-values ($1::uuid, 'applied', 'Search Link Engineer', 'Searchlight Co')
+insert into jobs.jobtrace_applications (profile_id, status, job_title, job_company, notes)
+values ($1::uuid, 'applied', 'Search Link Engineer', 'Searchlight Co', 'Résumé 10%_off')
 returning id::text`, member).Scan(&applicationID); err != nil {
 		t.Fatal(err)
 	}
 
-	hits, err := e.hub().SearchCareerEntities(e.ctx, member, "Searchlight", 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, hit := range hits {
-		if hit.Kind != "job_application" || hit.ID != applicationID {
-			continue
+	for query, want := range map[string]bool{
+		"Searchlight": true, "link engineer": true, "10%_off": true,
+		"Engineer Searchlight": false, "10%_of_": false, "é": false,
+	} {
+		hits, err := e.hub().SearchCareerEntities(e.ctx, member, query, 10)
+		if err != nil {
+			t.Fatal(err)
 		}
-		if want := "/jobs/pipeline?app=" + applicationID; hit.URL != want {
-			t.Fatalf("application hit url = %q, want %q", hit.URL, want)
+		found := false
+		for _, hit := range hits {
+			if hit.Kind == "job_application" && hit.ID == applicationID {
+				found = true
+				if target := "/jobs/pipeline?app=" + applicationID; hit.URL != target {
+					t.Fatalf("application hit url = %q, want %q", hit.URL, target)
+				}
+			}
 		}
-		return
+		if found != want {
+			t.Errorf("%q found application = %v, want %v", query, found, want)
+		}
 	}
-	t.Fatalf("search did not return application %s: %+v", applicationID, hits)
 }
 
 func TestCareerSearchHidesPrivateExtensionAndJoblessCompanies(t *testing.T) {
@@ -184,6 +191,23 @@ select c.id from jobs.jobtrace_companies c, q where `+companyMatchSQL,
 	for _, index := range []string{"jobtrace_companies_name_trgm_idx", "jobtrace_companies_domain_trgm_idx"} {
 		if !strings.Contains(plan, index) {
 			t.Errorf("company search does not use %s:\n%s", index, plan)
+		}
+	}
+	rows, err = tx.Query(e.ctx, `
+explain with q as not materialized (select $1::text as pat)
+select a.id from jobs.jobtrace_applications a, q where `+applicationMatchSQL,
+		pgx.QueryExecModeCacheDescribe, "%quartz%")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines, err = pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan = strings.Join(lines, "\n")
+	for _, index := range []string{"jobtrace_applications_ai_apply_search_trgm", "jobtrace_applications_notes_trgm_idx"} {
+		if !strings.Contains(plan, index) {
+			t.Errorf("application search does not use %s:\n%s", index, plan)
 		}
 	}
 }

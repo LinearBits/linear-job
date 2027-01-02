@@ -11,6 +11,7 @@ Read [ARCHITECTURE.md](ARCHITECTURE.md) before you change behavior and
 - [Injecting Jobs into LinearBits](#injecting-jobs-into-linearbits)
 - [Make targets](#make-targets)
 - [Web tests and type checks](#web-tests-and-type-checks)
+- [Chrome workflow checks](#chrome-workflow-checks)
 - [Go tests](#go-tests)
 - [Architecture checks](#architecture-checks)
 - [Database and SQL changes](#database-and-sql-changes)
@@ -159,7 +160,8 @@ workspace file does not change what is built.
 
 | Target | What it does |
 | --- | --- |
-| `make check` | Runs `backend-vet`, `backend-build`, `arch` and `backend-test` |
+| `make check` | Runs `backend-vet`, `backend-build`, `arch`, `backend-test` and `browser-check` |
+| `make browser-check` | Checks, tests and builds the browser packages |
 | `make backend-vet` | `go vet ./...` |
 | `make backend-build` | `go build ./...` |
 | `make backend-test` | Go tests with `-short` |
@@ -172,11 +174,11 @@ workspace file does not change what is built.
 
 ## Web tests and type checks
 
-Web tests use the host's Vitest setup. Name the files you changed; without a name the whole suite runs
-with coverage.
+Use the host's Vitest configuration for a focused test. Run the full Jobs suite to check coverage.
 
 ```bash
-npm --prefix ../linear-bits/web run test:jobs -- jobsPaths.test.ts
+(cd ../linear-bits/web && ../node_modules/.bin/vitest run --config vitest.jobs.config.ts jobsPaths.test.ts)
+npm --prefix ../linear-bits/web run test:jobs
 npm --prefix ../linear-bits/web run typecheck
 npm --prefix ../linear-bits run lint:ratchet:jobs
 ```
@@ -190,6 +192,33 @@ even when you run the test on its own.
 
 Jobs supports a dedicated `JOBS_DATABASE_URL` pool, standalone `backend/cmd/server` and
 `backend/cmd/migrate` entry points, and `make backend-lint` (`golangci-lint`).
+
+## Chrome workflow checks
+
+Install Google Chrome and the host workspace dependencies. From `linear-job`, start a disposable
+community stack with the default local owner. Use an empty loopback PostgreSQL database for each
+full run. The journey creates synthetic records, including a résumé, an application, an offer
+and an unpublished employer draft. Keep external providers disabled.
+
+```bash
+export PAD_DEV_STATE_DIR="$(mktemp -d)"
+printf '%s\n' "$PAD_DEV_STATE_DIR"
+createdb -h 127.0.0.1 -p 5432 jobs_chrome_test
+export PAD_DEV_DATABASE_URL="postgres://$USER@127.0.0.1:5432/jobs_chrome_test"
+export PAD_DEV_API_RATE_LIMIT=10000
+make -C ../linear-bits community-dev
+```
+
+Set the database URL to match your disposable database. In a second terminal, use the same absolute
+`PAD_DEV_STATE_DIR` and any custom `PAD_DEV_WEB_PORT` and `PAD_DEV_API_PORT`. Run from `linear-job`.
+
+```bash
+node scripts/jobs-chrome.mjs
+```
+
+Use `--routes-only` to check public pages, signed-in navigation, phone and desktop widths and
+the operator console. Use `--journey-only` to run just the workflow with a fresh account. The
+runner reads the local password from the stack directory and launches an isolated Chrome profile.
 
 ## Go tests
 

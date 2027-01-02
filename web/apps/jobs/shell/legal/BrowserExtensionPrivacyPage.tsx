@@ -97,81 +97,92 @@ export function BrowserExtensionPrivacyPage() {
       }
       contents={CONTENTS}
     >
-      <p className="rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
-        Job Companion helps you capture job postings, track applications, explicitly autofill
-        application forms, and, only if you turn on AI Apply, submit queued applications for you
-        through your LinearBits account.
-      </p>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {SECTIONS.map((section) => (
+      <div className="max-w-[68ch] space-y-6">
+        <p className="border-l-2 border-accent/60 pl-4 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
+          Job Companion helps you capture job postings, track applications, explicitly autofill
+          application forms, and, only if you turn on AI Apply, submit queued applications for you
+          through your LinearBits account.
+        </p>
+        <div>
+          {SECTIONS.map((section) => (
+            <ExtensionSection
+              key={section.id}
+              id={section.id}
+              icon={section.icon}
+              title={section.title}
+              variant="flow"
+            >
+              <p>{section.body}</p>
+            </ExtensionSection>
+          ))}
           <ExtensionSection
-            key={section.id}
-            id={section.id}
-            icon={section.icon}
-            title={section.title}
+            id="permissions"
+            icon={<KeyRoundIcon className="h-4 w-4" />}
+            title="Permissions"
+            variant="flow"
           >
-            <p>{section.body}</p>
+            <p>
+              The extension reads the active page after you open it. Persistent job-site access is
+              optional and limited to the current job site plus any detected embedded application
+              origin needed for the same flow. It supports the on-page companion, optional
+              tracked-job detail refresh, and submit and confirmation detection across navigation or
+              approved embedded frames.
+            </p>
+            <p>
+              Turning on AI Apply requests access to HTTPS sites, used only in the tab AI Apply
+              opens. Turning on proof screenshots requests access to all sites, because Chrome lets
+              an extension capture a tab it opened only with that permission; it is used only to
+              capture the AI Apply tab, and screenshots stop if you remove it. Access is requested
+              only from your action and can be revoked from the popup or Chrome’s extension
+              settings.
+            </p>
           </ExtensionSection>
-        ))}
-      </div>
-      <ExtensionSection
-        id="permissions"
-        icon={<KeyRoundIcon className="h-4 w-4" />}
-        title="Permissions"
-      >
-        <p>
-          The extension reads the active page after you open it. Persistent job-site access is
-          optional and limited to the current job site plus any detected embedded application origin
-          needed for the same flow. It supports the on-page companion, optional tracked-job detail
-          refresh, and submit and confirmation detection across navigation or approved embedded
-          frames.
-        </p>
-        <p>
-          Turning on AI Apply requests access to HTTPS sites, used only in the tab AI Apply opens.
-          Turning on proof screenshots requests access to all sites, because Chrome lets an
-          extension capture a tab it opened only with that permission; it is used only to capture
-          the AI Apply tab, and screenshots stop if you remove it. Access is requested only from
-          your action and can be revoked from the popup or Chrome’s extension settings.
-        </p>
-      </ExtensionSection>
-      <ExtensionSection
-        id="contact"
-        icon={<MailIcon className="h-4 w-4" />}
-        title="Contact and deletion"
-      >
-        <p>
-          Email{' '}
-          <a className={extensionTextLinkClass} href="mailto:support@linearbits.com">
-            support@linearbits.com
-          </a>{' '}
-          for privacy or account-deletion requests. Disconnecting removes the browser token, the
-          profile summary, and saved answers. Disconnect and erase local data in the extension’s
-          Settings, or uninstalling, clears all local extension storage. Pipeline records remain
-          under your account controls until you delete them.
-        </p>
-        <p>
-          To receive a copy of the data tied to your account, request a{' '}
-          <a className={extensionTextLinkClass} href={DATA_EXPORT_MAILTO}>
-            data export
-          </a>
-          . To sever every connected browser at once, ask us to{' '}
-          <a className={extensionTextLinkClass} href={REVOKE_ALL_MAILTO}>
-            revoke all connections
-          </a>
-          , or manage them yourself below.
-        </p>
-        <div className="flex flex-wrap gap-2 pt-2">
-          {store && (
-            <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
-              {store.name}
-              <ExternalLinkIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
-            </a>
-          )}
-          <LearnLink href={jobsHref(APPLY_CARDS.extension.to)} className={extensionButtonClass}>
-            Manage browser connections
-          </LearnLink>
+          <ExtensionSection
+            id="contact"
+            icon={<MailIcon className="h-4 w-4" />}
+            title="Contact and deletion"
+            variant="flow"
+          >
+            <p>
+              Email{' '}
+              <a className={extensionTextLinkClass} href="mailto:support@linearbits.com">
+                support@linearbits.com
+              </a>{' '}
+              for privacy or account-deletion requests. Disconnecting removes the browser token, the
+              profile summary, and saved answers. Disconnect and erase local data in the extension’s
+              Settings, or uninstalling, clears all local extension storage. Pipeline records remain
+              under your account controls until you delete them.
+            </p>
+            <p>
+              To receive a copy of the data tied to your account, request a{' '}
+              <a className={extensionTextLinkClass} href={DATA_EXPORT_MAILTO}>
+                data export
+              </a>
+              . To sever every connected browser at once, ask us to{' '}
+              <a className={extensionTextLinkClass} href={REVOKE_ALL_MAILTO}>
+                revoke all connections
+              </a>
+              , or manage them yourself below.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-2">
+              {store && (
+                <a
+                  href={store.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={extensionButtonClass}
+                >
+                  {store.name}
+                  <ExternalLinkIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
+                </a>
+              )}
+              <LearnLink href={jobsHref(APPLY_CARDS.extension.to)} className={extensionButtonClass}>
+                Manage browser connections
+              </LearnLink>
+            </div>
+          </ExtensionSection>
         </div>
-      </ExtensionSection>
+      </div>
     </ExtensionPublicPage>
   );
 }

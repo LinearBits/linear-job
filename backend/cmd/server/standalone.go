@@ -9,7 +9,6 @@ import (
 	"github.com/LinearBits/linear-bits/shared/aispend"
 	sharedconfig "github.com/LinearBits/linear-bits/shared/config"
 	"github.com/LinearBits/linear-bits/shared/flagsync"
-	"github.com/LinearBits/linear-bits/shared/hiringcontract"
 	hiringhttpport "github.com/LinearBits/linear-bits/shared/hiringcontract/httpport"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/jobcontract/httpport"
@@ -139,6 +138,12 @@ func wireStandaloneHub(hub *jobhub.Hub, wiring standaloneWiring) {
 	}
 	if wiring.flags != nil {
 		hub.SetFeatureGate(jobsFlagSyncGate{gate: wiring.flags})
+	} else {
+		fallback := make(jobcontract.StaticGate, len(defaultStandaloneFlags()))
+		for k, v := range defaultStandaloneFlags() {
+			fallback[jobcontract.FeatureFlagKey(k)] = v
+		}
+		hub.SetFeatureGate(fallback)
 	}
 	if wiring.erpHiring != nil {
 		hub.SetERPHiring(wiring.erpHiring)
@@ -184,12 +189,11 @@ func (a erpHiringHTTPAdapter) AdministeredCompanies(ctx context.Context, verifie
 }
 
 func (a erpHiringHTTPAdapter) UpsertPosting(ctx context.Context, p jobcontract.ERPPostingMirror) error {
-	return a.client.UpsertPosting(ctx, hiringcontract.PostingMirror(p))
+	return a.client.UpsertPosting(ctx, p)
 }
 
 func (a erpHiringHTTPAdapter) UpsertApplication(ctx context.Context, app jobcontract.ERPApplicationMirror) (jobcontract.ERPApplicationState, error) {
-	res, err := a.client.UpsertApplication(ctx, hiringcontract.ApplicationMirror(app))
-	return hiringcontract.ApplicationState(res), err
+	return a.client.UpsertApplication(ctx, app)
 }
 
 func (a erpHiringHTTPAdapter) HiredApplications(ctx context.Context, tenantID string, submissionIDs []string) ([]string, error) {

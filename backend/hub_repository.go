@@ -11,6 +11,9 @@ import (
 )
 
 func queryCareerValue(ctx context.Context, db *database.DB, pid pgtype.UUID) (jobcontract.CareerValue, error) {
+	if db == nil || db.Pool() == nil {
+		return jobcontract.CareerValue{}, nil
+	}
 	var out jobcontract.CareerValue
 	err := db.Pool().QueryRow(ctx, `
 select
@@ -32,6 +35,9 @@ select
   (select count(*) from jobs.jobtrace_applications)::int`
 
 func queryDashboardMetrics(ctx context.Context, db *database.DB) (jobcontract.DashboardMetrics, error) {
+	if db == nil || db.Pool() == nil {
+		return jobcontract.DashboardMetrics{}, nil
+	}
 	var out jobcontract.DashboardMetrics
 	err := db.Pool().QueryRow(ctx, dashboardMetricsQuery).Scan(
 		&out.Companies, &out.ActiveJobs, &out.Applications,
@@ -40,6 +46,9 @@ func queryDashboardMetrics(ctx context.Context, db *database.DB) (jobcontract.Da
 }
 
 func queryOwnsApplication(ctx context.Context, db *database.DB, id, owner pgtype.UUID) (bool, error) {
+	if db == nil || db.Pool() == nil {
+		return false, nil
+	}
 	var owns bool
 	err := db.Pool().QueryRow(ctx, `
 select exists (
@@ -50,6 +59,9 @@ select exists (
 }
 
 func queryOwnsJob(ctx context.Context, db *database.DB, id, owner pgtype.UUID) (bool, error) {
+	if db == nil || db.Pool() == nil {
+		return false, nil
+	}
 	var owns bool
 	err := db.Pool().QueryRow(ctx, `
 select exists (

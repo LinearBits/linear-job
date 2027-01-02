@@ -94,8 +94,10 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 	if len(q) < 2 {
 		return []CareerSearchHit{}, nil
 	}
-	if limit <= 0 || limit > 25 {
+	if limit <= 0 {
 		limit = 12
+	} else if limit > 25 {
+		limit = 25
 	}
 	pat := "%" + careerSearchLikeEscaper.Replace(q) + "%"
 	return queryCareerSearchEntities(ctx, h.db, uid, q, pat, limit)

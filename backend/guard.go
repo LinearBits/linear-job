@@ -61,8 +61,10 @@ var jobsModuleRoutes = []struct {
 	{"/api/jobs/mock-interviews", jobcontract.FlagJobsInterviews},
 	{"/api/jobs/prep", jobcontract.FlagJobsInterviews},
 	{"/api/jobs/interviews", jobcontract.FlagJobsInterviews},
+	{"/api/jobs/interview-pad", jobcontract.FlagJobsInterviews},
 
 	{"/api/jobs/offers", jobcontract.FlagJobsMarket},
+	{"/api/jobs/offer-shares", jobcontract.FlagJobsMarket},
 	{"/api/public/offer-shares", jobcontract.FlagJobsMarket},
 
 	{"/api/jobs/answers", jobcontract.FlagJobsWritingKit},
@@ -74,6 +76,10 @@ var jobsModuleRoutes = []struct {
 
 	{"/api/extension", jobcontract.FlagJobsExtension},
 	{"/api/extension/v1/ai-apply", jobcontract.FlagJobsAiApply},
+	{"/api/extension/v1/inbox", jobcontract.FlagJobsInbox},
+	{"/api/extension/v1/resumes", jobcontract.FlagJobsResumes},
+	{"/api/extension/v1/cover-letters", jobcontract.FlagJobsWritingKit},
+	{"/api/extension/v1/answers", jobcontract.FlagJobsWritingKit},
 
 	{"/api/mcp", jobcontract.FlagJobsConnectors},
 	{"/api/oauth", jobcontract.FlagJobsConnectors},
@@ -93,6 +99,10 @@ var jobsModuleRoutePatterns = []struct {
 	{"/api/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/applications/{applicationId}/messages/reply", jobcontract.FlagJobsHiring},
+	{"/api/jobs/applications/{id}/apply-by-email", jobcontract.FlagJobsAiApply},
+	{"/api/jobs/applications/{id}/offer", jobcontract.FlagJobsMarket},
+	{"/api/jobs/applications/{id}/prep", jobcontract.FlagJobsInterviews},
+	{"/api/jobs/applications/{id}/prep-from-session", jobcontract.FlagJobsInterviews},
 }
 
 func routePatternMatches(pattern, path string) bool {

@@ -129,7 +129,7 @@ func (c *corePorts) ProfileFromRequest(ctx context.Context, r *http.Request) (*j
 	if c == nil || c.client == nil || r == nil {
 		return nil, http.StatusUnauthorized, "unauthorized"
 	}
-	cookie := strings.TrimSpace(r.Header.Get("Cookie"))
+	cookie := joinCookieHeader(r)
 	if cookie == "" {
 		return nil, http.StatusUnauthorized, "unauthorized"
 	}

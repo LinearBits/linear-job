@@ -186,11 +186,17 @@ func (h *Hub) ReconcileERPHiring(ctx context.Context) {
 
 // CareerPresence is a member's Jobs footprint, for the People view.
 func (h *Hub) CareerPresence(ctx context.Context, profileID string) (jobcontract.CareerPresence, error) {
+	if h == nil || h.employer == nil {
+		return jobcontract.CareerPresence{}, nil
+	}
 	return h.employer.CareerPresence(ctx, profileID)
 }
 
 // MembershipsForProfiles reads several members' employer memberships.
 func (h *Hub) MembershipsForProfiles(ctx context.Context, profileIDs []string) (map[string][]jobcontract.MembershipSummary, error) {
+	if h == nil || h.employer == nil {
+		return map[string][]jobcontract.MembershipSummary{}, nil
+	}
 	return h.employer.MembershipsForProfiles(ctx, profileIDs)
 }
 
@@ -220,6 +226,9 @@ func (h *Hub) OwnsJob(ctx context.Context, ownerID, jobID string) (bool, error) 
 
 // SetFeatureGate wires the release-flag gate.
 func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
+	if h == nil {
+		return
+	}
 	h.flags = flags
 	if h.jobs != nil {
 		h.jobs.SetMCPFlags(flags)
@@ -227,6 +236,9 @@ func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
 }
 
 func (h *Hub) SetMCPProvider(provider jobcontract.MCPProvider) {
+	if h == nil || h.jobs == nil {
+		return
+	}
 	h.jobs.SetMCPProvider(provider)
 }
 

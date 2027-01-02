@@ -133,6 +133,7 @@ func run() error {
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           handler,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
 		ReadHeaderTimeout: defaultReadHeaderTimeout,
 		ReadTimeout:       defaultReadTimeout,
 		MaxHeaderBytes:    1 << 20,
@@ -173,15 +174,15 @@ func run() error {
 	cancelWorkers()
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), defaultShutdownTimeout)
 	defer cancelShutdown()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		slog.WarnContext(shutdownCtx, "http shutdown error", logging.ErrorAttr(err))
-		_ = srv.Close()
-	}
 	workersDone := make(chan struct{})
 	safe.GoFunc("jobs.workers_wait", func() {
 		workerWG.Wait()
 		close(workersDone)
 	})
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		slog.WarnContext(shutdownCtx, "http shutdown error", logging.ErrorAttr(err))
+		_ = srv.Close()
+	}
 	select {
 	case <-workersDone:
 	case <-shutdownCtx.Done():
@@ -275,21 +276,36 @@ func originGuardMiddleware(allowedOrigins []string, next http.Handler) http.Hand
 		trimmedOrigin := ""
 		if len(origins) == 1 {
 			trimmedOrigin = strings.TrimSpace(origins[0])
-		}
-		normalized := strings.TrimRight(strings.ToLower(trimmedOrigin), "/")
-		if normalized != "" {
-			if _, ok := allowed[normalized]; !ok {
+			if trimmedOrigin == "" {
 				w.Header().Add("Vary", "Origin")
 				httputil.WriteErrForRequest(w, r, http.StatusForbidden, "origin_not_allowed", "origin not allowed")
 				return
 			}
-			w.Header().Set("Access-Control-Allow-Origin", trimmedOrigin)
-			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Add("Vary", "Origin")
+		}
+		normalized := strings.TrimRight(strings.ToLower(trimmedOrigin), "/")
+		openCORS := false
+		if normalized != "" {
+			if _, ok := allowed[normalized]; ok {
+				w.Header().Set("Access-Control-Allow-Origin", trimmedOrigin)
+				w.Header().Set("Access-Control-Allow-Credentials", "true")
+				w.Header().Add("Vary", "Origin")
+			} else if isStandaloneOpenCORSRequest(r, normalized) {
+				openCORS = true
+				w.Header().Set("Access-Control-Allow-Origin", trimmedOrigin)
+				w.Header().Add("Vary", "Origin")
+			} else {
+				w.Header().Add("Vary", "Origin")
+				httputil.WriteErrForRequest(w, r, http.StatusForbidden, "origin_not_allowed", "origin not allowed")
+				return
+			}
 		}
 		if r.Method == http.MethodOptions && normalized != "" {
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version, X-Companion-Build")
+			if openCORS {
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version, X-Companion-Build, MCP-Protocol-Version, Mcp-Session-Id")
+			} else {
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Request-ID, X-Companion-Version, X-Companion-Build")
+			}
 			w.Header().Set("Access-Control-Max-Age", "600")
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -300,8 +316,40 @@ func originGuardMiddleware(allowedOrigins []string, next http.Handler) http.Hand
 
 func impersonationMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r.WithContext(withRequestAuthState(r.Context(), r.Header.Get("Cookie"))))
+		next.ServeHTTP(w, r.WithContext(withRequestAuthState(r.Context(), joinCookieHeader(r))))
 	})
+}
+
+func joinCookieHeader(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	return strings.TrimSpace(strings.Join(r.Header.Values("Cookie"), "; "))
+}
+
+func isStandaloneOpenCORSRequest(r *http.Request, normalizedOrigin string) bool {
+	path := r.URL.Path
+	if path == "/api/mcp" || strings.HasPrefix(path, "/api/mcp/") ||
+		path == "/api/oauth" || strings.HasPrefix(path, "/api/oauth/") ||
+		strings.HasPrefix(path, "/.well-known/oauth-") {
+		return strings.HasPrefix(normalizedOrigin, "https://") || strings.HasPrefix(normalizedOrigin, "http://")
+	}
+	isExtOrigin := strings.HasPrefix(normalizedOrigin, "chrome-extension://") ||
+		strings.HasPrefix(normalizedOrigin, "moz-extension://")
+	if !isExtOrigin {
+		return false
+	}
+	if path == "/api/extension/v1/tokens/redeem" {
+		return r.Method == http.MethodOptions || (r.Method == http.MethodPost && joinCookieHeader(r) == "")
+	}
+	if strings.HasPrefix(path, "/api/extension/v1/") {
+		if r.Method == http.MethodOptions {
+			return true
+		}
+		auth := strings.TrimSpace(r.Header.Get("Authorization"))
+		return strings.HasPrefix(auth, "Bearer ljx_") && joinCookieHeader(r) == ""
+	}
+	return false
 }
 
 type statusWriter struct {

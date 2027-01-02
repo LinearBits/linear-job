@@ -28,6 +28,7 @@ type inProgressReminderRow struct {
 	JobCompany     string
 	StartedAt      time.Time
 	UpdatedAt      time.Time
+	ClaimedAt      time.Time
 	PrevRemindedAt *time.Time
 	PrevCount      int
 }
@@ -83,6 +84,10 @@ func (h *Handler) runInProgressReminderPass(ctx context.Context, now time.Time) 
 		return
 	}
 	for start := 0; start < len(rows); {
+		if ctx.Err() != nil {
+			releaseInProgressClaims(ctx, store, rows[start:])
+			return
+		}
 		end := start + 1
 		for end < len(rows) && rows[end].ProfileID == rows[start].ProfileID {
 			end++
@@ -132,13 +137,19 @@ func (h *Handler) deliverInProgressDigest(ctx context.Context, store inProgressR
 	}
 
 	if !delivered {
-		ids := make([]string, len(items))
-		for i, item := range items {
-			ids[i] = item.ApplicationID
-		}
-		if err := store.ReleaseInProgressReminderClaim(ctx, ids, items); err != nil {
-			slog.WarnContext(ctx, "jobs: in-progress reminder release failed", "profile", profileID, "error", err)
-		}
+		releaseInProgressClaims(ctx, store, items)
+	}
+}
+
+func releaseInProgressClaims(ctx context.Context, store inProgressReminderStore, items []inProgressReminderRow) {
+	ids := make([]string, len(items))
+	for i, item := range items {
+		ids[i] = item.ApplicationID
+	}
+	releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := store.ReleaseInProgressReminderClaim(releaseCtx, ids, items); err != nil {
+		slog.WarnContext(ctx, "jobs: in-progress reminder release failed", "profile", items[0].ProfileID, "error", err)
 	}
 }
 

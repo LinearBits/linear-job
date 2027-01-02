@@ -313,6 +313,18 @@ func interviewEventStatusRank(status string) int {
 // isFirstPartyInterview reports whether id is an interview a verified employer
 func (r *Repository) ListUpcomingInterviewEvents(ctx context.Context, horizon time.Time) ([]InterviewEvent, error) {
 	out := make([]InterviewEvent, 0, interviewEventQueryPageSize)
+	err := r.visitUpcomingInterviews(ctx, horizon, func(event InterviewEvent, _ []string) {
+		out = append(out, event)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (r *Repository) visitUpcomingInterviews(
+	ctx context.Context, horizon time.Time, visit func(InterviewEvent, []string),
+) error {
 	var afterStartsAt pgtype.Timestamptz
 	var afterID pgtype.UUID
 	hasCursor := false
@@ -325,15 +337,18 @@ func (r *Repository) ListUpcomingInterviewEvents(ctx context.Context, horizon ti
 			PageSize:      interviewEventQueryPageSize,
 		})
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, row := range rows {
-			out = append(out, interviewEventFromFields(
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			visit(interviewEventFromFields(
 				row.ID, row.ProfileID, row.SourceMessageID, row.ThreadID, row.ApplicationID, row.JobID,
 				row.Status, row.Title, row.Counterpart, row.Summary, row.Confidence,
 				row.StartsAt, row.EndsAt, row.Timezone, row.Location, row.ActionUrl,
 				row.CreatedAt, row.UpdatedAt,
-			))
+			), row.HeldReminders)
 		}
 		if len(rows) < int(interviewEventQueryPageSize) {
 			break
@@ -342,11 +357,11 @@ func (r *Repository) ListUpcomingInterviewEvents(ctx context.Context, horizon ti
 		afterStartsAt = last.StartsAt
 		afterID, err = database.ParseUUID(last.ID)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		hasCursor = true
 	}
-	return out, nil
+	return nil
 }
 
 func (r *Repository) ListStaleInterviewActions(ctx context.Context, cutoff time.Time) ([]InterviewEvent, error) {

@@ -29,15 +29,17 @@ type reminderRelease struct {
 
 type reminderWorkerStore struct {
 	Store
-	upcoming        []InterviewEvent
-	actions         []InterviewEvent
-	notificationErr error
-	emailQueueErr   error
-	emailQueued     bool
-	emailParams     []notify.Params
-	claimed         []string
-	completed       []reminderCompletion
-	released        []reminderRelease
+	upcoming          []InterviewEvent
+	actions           []InterviewEvent
+	notificationErr   error
+	emailQueueErr     error
+	emailQueued       bool
+	emailParams       []notify.Params
+	claimed           []string
+	completed         []reminderCompletion
+	released          []reminderRelease
+	afterEmail        context.CancelFunc
+	boundedCompletion bool
 }
 
 func (s *reminderWorkerStore) ListUpcomingInterviewEvents(context.Context, time.Time) ([]InterviewEvent, error) {
@@ -67,10 +69,17 @@ func (s *reminderWorkerStore) CreateNotification(context.Context, string, string
 
 func (s *reminderWorkerStore) EnqueueNotificationEmail(_ context.Context, params notify.Params) (bool, error) {
 	s.emailParams = append(s.emailParams, params)
+	if s.afterEmail != nil {
+		s.afterEmail()
+	}
 	return s.emailQueued, s.emailQueueErr
 }
 
-func (s *reminderWorkerStore) CompleteInterviewReminder(_ context.Context, eventID, reminderKey, leaseToken string, inAppDelivered, emailDelivered bool, lastError string) error {
+func (s *reminderWorkerStore) CompleteInterviewReminder(ctx context.Context, eventID, reminderKey, leaseToken string, inAppDelivered, emailDelivered bool, lastError string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	_, s.boundedCompletion = ctx.Deadline()
 	s.completed = append(s.completed, reminderCompletion{
 		eventID:          eventID,
 		reminderKey:      reminderKey,
@@ -151,6 +160,22 @@ func TestInterviewReminderCompletesOnlyAfterCandidateDelivery(t *testing.T) {
 	}
 	if len(store.released) != 0 {
 		t.Fatalf("released reminders = %d, want 0", len(store.released))
+	}
+}
+
+func TestInterviewReminderShutdownCompletesDelivery(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	now := time.Now()
+	store := &reminderWorkerStore{
+		upcoming:    []InterviewEvent{dueInterviewEvent("first", now), dueInterviewEvent("second", now)},
+		afterEmail:  cancel,
+		emailQueued: true,
+	}
+	h := &Handler{repo: store}
+	h.runInterviewReminderPass(ctx, now, []int{60}, 60)
+	if ctx.Err() == nil || !store.boundedCompletion || len(store.completed) != 1 || len(store.claimed) != 1 {
+		t.Fatalf("claimed %v, completed %v", store.claimed, store.completed)
 	}
 }
 

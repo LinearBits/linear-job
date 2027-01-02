@@ -396,7 +396,12 @@ select
   location,
   action_url,
   created_at,
-  updated_at
+  updated_at,
+  array(
+    select r.reminder_key from jobs.jobtrace_interview_event_reminders r
+    where r.event_id = jobtrace_interview_events.id
+      and (r.delivered_at is not null or r.lease_expires_at > now())
+  )::text[] as held_reminders
 from jobs.jobtrace_interview_events
 where status = 'scheduled'
   and starts_at > now()
@@ -439,6 +444,7 @@ type ListUpcomingJobtraceInterviewEventsRow struct {
 	ActionUrl       string             `json:"action_url"`
 	CreatedAt       pgtype.Timestamptz `json:"created_at"`
 	UpdatedAt       pgtype.Timestamptz `json:"updated_at"`
+	HeldReminders   []string           `json:"held_reminders"`
 }
 
 func (q *Queries) ListUpcomingJobtraceInterviewEvents(ctx context.Context, arg ListUpcomingJobtraceInterviewEventsParams) ([]ListUpcomingJobtraceInterviewEventsRow, error) {
@@ -475,6 +481,7 @@ func (q *Queries) ListUpcomingJobtraceInterviewEvents(ctx context.Context, arg L
 			&i.ActionUrl,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.HeldReminders,
 		); err != nil {
 			return nil, err
 		}
